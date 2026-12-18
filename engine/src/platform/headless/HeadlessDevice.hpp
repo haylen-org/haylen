@@ -79,8 +79,8 @@ class Package;
 
 namespace haylen::platform {
 
-// The device of the headless runtime, a desktop without a screen, a GPU or a sound device that the runtime provides as the services of its platform, so the player and the host of every app run on it as they run on a real device. Its window draws through the null GPU device, which the API `port` makes, and records what each frame did. It records what the engine asks of the platform, and the program that runs it changes what the platform reports, as the engine tests do.
-class HeadlessDevice final : public port::PlatformService, public NativeWindow {
+// The device of the headless runtime, a desktop without a screen, a GPU or a sound device that the runtime provides as the services of its platform, so the player and the host of every app run on it as they run on a real device. Its window draws through the null GPU device, which the API `port` makes, and records what each frame did. It records what the engine asks of the platform, which the test device of the engine tests reads back, and that device also changes what the platform reports.
+class HeadlessDevice : public port::PlatformService, public NativeWindow {
   public:
     struct PlatformCall {
         std::uint64_t id = 0;
@@ -139,253 +139,33 @@ class HeadlessDevice final : public port::PlatformService, public NativeWindow {
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept;
     [[nodiscard]] float getDpiScale() const noexcept;
 
-    // Sets the pixels per window point of the headless screen, as a dense screen would, which the framebuffer keeps unless the pixel density cap lowers it.
-    void setDpiScale(float value) noexcept {
-        dpiScale = value;
-    }
-
     // Resizes the window in pixels, whose drawable the pixel density cap may shrink, and tells the app, as a window that the person resizes does.
     void resize(math::Vec2 size);
-
-    // The null device of the app that runs, which tests read what the frames did from.
-    [[nodiscard]] gpu::NullDevice& getGpu() const;
 
     // Makes the devices of the apps that run instead of the null device, such as a real device that draws offscreen in the GPU tests.
     void setGpuDeviceMaker(std::function<std::unique_ptr<gpu::Device>()> maker) {
         gpuDeviceMaker = std::move(maker);
     }
 
-    // Provides the audio output of a test, before the process starts, whose playbacks the mixers of the engines open their devices through, which simulates an output that plays, refuses or never answers.
-    void setAudioOutput(AudioOutputClient value) noexcept {
-        audioOutput = value;
-    }
-
-    // Runs the process without native parts of plugins, as a platform without them does, before the process starts.
-    void removeNativeParts() noexcept {
-        nativeParts = false;
-    }
-
-    // What the window shows and how the platform answered the engine.
-    [[nodiscard]] float getMaxPixelDensity() const noexcept {
-        return maxPixelDensity;
-    }
+    // Whether the window fills the screen, whether the app closed it and whether it is transparent, as the engine asked for them.
     [[nodiscard]] bool isFullscreen() const noexcept {
         return fullscreen;
-    }
-    [[nodiscard]] const Window::Fullscreen& getFullscreenTarget() const noexcept {
-        return fullscreenTarget;
-    }
-    [[nodiscard]] const std::string& getTitle() const noexcept {
-        return title;
-    }
-    [[nodiscard]] Window::Cursor getCursor() const noexcept {
-        return cursor;
-    }
-    [[nodiscard]] bool isQuitRequested() const noexcept {
-        return quitRequested;
     }
     [[nodiscard]] bool isClosed() const noexcept {
         return closed;
     }
-    [[nodiscard]] bool isScreenKeptOn() const noexcept {
-        return screenKeptOn;
-    }
-    [[nodiscard]] int getFrameRate() const noexcept {
-        return frameRate;
-    }
-    [[nodiscard]] bool isFocusable() const noexcept {
-        return focusable;
-    }
-    [[nodiscard]] Orientation getOrientationLock() const noexcept {
-        return orientationLock;
-    }
-    [[nodiscard]] Window::StatusBar getStatusBar() const noexcept {
-        return statusBar;
-    }
-    [[nodiscard]] Window::SystemGestures getSystemGestures() const noexcept {
-        return systemGestures;
-    }
-
-    // The desktop options that the window has, as the engine applies them.
-    [[nodiscard]] bool isResizable() const noexcept {
-        return style.resizable;
-    }
     [[nodiscard]] bool isTransparent() const noexcept {
         return style.transparent;
-    }
-    [[nodiscard]] bool isDecorated() const noexcept {
-        return style.decorated;
-    }
-    [[nodiscard]] bool isAlwaysOnTop() const noexcept {
-        return style.alwaysOnTop;
-    }
-    [[nodiscard]] bool isShownInTaskbar() const noexcept {
-        return style.shownInTaskbar;
-    }
-    [[nodiscard]] Window::Passthrough getMousePassthrough() const noexcept {
-        return passthrough;
-    }
-    [[nodiscard]] const std::vector<math::Polygon::Outline>& getPassthroughRegions() const noexcept {
-        return passthroughRegions;
-    }
-    [[nodiscard]] int getDragCount() const noexcept {
-        return dragCount;
     }
 
     // Where the window is on the desktop, which the person moves and which follows what the app asks for.
     [[nodiscard]] math::Rect getFrame() const noexcept {
         return frame;
     }
-    void setFrame(const math::Rect& value) noexcept {
-        frame = value;
-    }
 
-    // Makes the window take frames or not, the way a Wayland compositor that holds its frame callbacks or suspends the window takes none.
+    // Whether the window takes frames, which a window that a Wayland compositor holds or suspends does not.
     [[nodiscard]] bool isTakingFrames() const noexcept {
         return takingFrames;
-    }
-    void setTakingFrames(bool value) noexcept {
-        takingFrames = value;
-    }
-
-    // Whether the platform asks a halted frame to finish, as a quit does.
-    void setFinishingHalts(bool value) noexcept {
-        finishingHalts = value;
-    }
-
-    // How often the debugger kept the platform responsive while it halted, which ends at a bound, since no person lets a headless halt go on.
-    [[nodiscard]] int getHaltedPumps() const noexcept {
-        return haltedPumps;
-    }
-
-    // How the window answers fullscreen, the modes of the mouse and keeping the screen on, at once, the way a browser refuses them without an input of the person.
-    void setWindowAnswer(SystemAnswer value) {
-        windowAnswer = std::move(value);
-    }
-
-    // Keeps the answer of the next mode of the mouse until `answerHeldMouseMode` gives it, the way a browser answers a lock of the pointer only once the person clicks.
-    void holdMouseModeAnswer() noexcept {
-        holdingMouseModeAnswer = true;
-    }
-    void answerHeldMouseMode(SystemAnswer value);
-
-    // The screen around the app: its cutouts in framebuffer pixels, its fold, its safe area and the height of its status bar, which covers the top of the screen while it shows, like the status bar of a phone.
-    void setCutouts(std::vector<math::Rect> value) {
-        screenCutouts = std::move(value);
-    }
-    void setFold(std::optional<Fold> value) noexcept {
-        fold = value;
-    }
-    void setSafeAreaInsets(const math::Insets& value) noexcept {
-        safeAreaInsets = value;
-    }
-    void setStatusBarHeight(float value) noexcept {
-        statusBarHeight = value;
-    }
-
-    // The turn screen of the device, which the engine covers a window of the other shape with.
-    void setWindowShapeFree(bool value) noexcept {
-        turnScreen.setWindowShapeFree(value);
-    }
-    void setWindowFillingScreen(bool value) noexcept {
-        turnScreen.setWindowFillingScreen(value);
-    }
-    [[nodiscard]] const std::optional<TurnScreenClient::Request>& getTurnScreen() const noexcept {
-        return turnScreen.getShown();
-    }
-
-    // The controllers of the device, their motion sensors that run now and the rumbles that the engine asked for.
-    void setGamepad(std::size_t index, input::GamepadState state) {
-        gamepads.at(index) = std::move(state);
-    }
-    [[nodiscard]] input::GamepadMotion::Sensors getGamepadMotion() const noexcept {
-        return gamepadMotion;
-    }
-    [[nodiscard]] const std::vector<Rumble>& getRumbles() const noexcept {
-        return rumbles;
-    }
-
-    // What the system reports to the apps that start after the change. It starts as a desktop of the operating system that runs the device, with a pointer.
-    void setSystemInfo(SystemInfo value) {
-        system.setInfo(std::move(value));
-    }
-    void setPointerDevice(bool value) noexcept {
-        system.setPointerDevice(value);
-    }
-
-    // Makes the keyboard report presses and releases alone, as the hardware keyboards of iPhones and iPads do, for the UIs that the engine creates afterwards.
-    void setKeyRepeats(bool value) noexcept {
-        system.setKeyRepeats(value);
-    }
-
-    // Changes the theme, the battery, the power saving, the thermal state, the time zone, the accessibility settings and the languages from any thread, the way platform services report them. The engine publishes the change at its next frame.
-    void setTheme(Theme value);
-    void setBattery(const Battery& value);
-    void setPowerSaving(std::optional<bool> value);
-    void setThermalState(ThermalState value);
-    void setTimeZone(std::string value);
-    void setAccessibilitySettings(const AccessibilitySettings& value);
-    void setLanguages(std::span<const std::string> value);
-
-    // Keeps the user data from the apps that start afterwards with the sentence, as a web page whose user data another tab holds does, or gives it back with an empty text.
-    void setUserDataRefusal(std::string value) {
-        userData.setRefusal(std::move(value));
-    }
-    [[nodiscard]] int getPersistCount() const noexcept {
-        return userData.getPersists();
-    }
-
-    // The displays of the desktop. The window is on the display that holds most of its frame, like a desktop window, and a browser may know of more screens than the page sees until the person answers.
-    [[nodiscard]] const std::vector<Display>& getDisplays() const noexcept {
-        return displays;
-    }
-    void setDisplays(std::vector<Display> value) {
-        displays = std::move(value);
-    }
-    void setUnlistedDisplays(bool value) noexcept {
-        unlistedDisplays = value;
-    }
-    void setEveryScreenAnswer(SystemAnswer value) {
-        everyScreenAnswer = std::move(value);
-    }
-
-    // Outputs open as the requests record them, unless `setOutputRefusal` refuses them with its sentence, and tests report them with `setOutputReport` and the event `OutputChanged`.
-    [[nodiscard]] const std::vector<OutputRequest>& getOutputRequests() const noexcept {
-        return outputRequests;
-    }
-    [[nodiscard]] const std::vector<std::uint32_t>& getClosedOutputs() const noexcept {
-        return closedOutputs;
-    }
-
-    // The surfaces beyond the window that the null device still had as each output closed.
-    [[nodiscard]] const std::vector<std::size_t>& getSurfacesAtClose() const noexcept {
-        return surfacesAtClose;
-    }
-    void setOutputReport(std::uint32_t number, OutputReport value) {
-        outputReports[number] = std::move(value);
-    }
-    void setOutputRefusal(std::string value) {
-        outputRefusal = std::move(value);
-    }
-    [[nodiscard]] bool hasExternalDisplays() const noexcept {
-        return externalDisplays;
-    }
-
-    // The ids of the plugins whose native part the platform reports as loaded, the calls, the screens and the reports that reach the native parts, which tests answer through `BridgeRelay` and `ScreenRelay` the way native code does.
-    void setNativePlugins(std::vector<std::string> value) {
-        nativePlugins = std::move(value);
-    }
-    [[nodiscard]] const std::vector<PlatformCall>& getPlatformCalls() const noexcept {
-        return platformCalls;
-    }
-    [[nodiscard]] const std::vector<std::uint64_t>& getCancelledCalls() const noexcept {
-        return cancelledCalls;
-    }
-    [[nodiscard]] const std::vector<ScreenRequest>& getScreenRequests() const noexcept {
-        return screenRequests;
-    }
-    [[nodiscard]] const std::vector<std::uint64_t>& getCancelledScreens() const noexcept {
-        return cancelledScreens;
     }
 
     // The JSON reports of the errors that stopped the apps of the device, in order.
@@ -393,66 +173,10 @@ class HeadlessDevice final : public port::PlatformService, public NativeWindow {
         return errorReports;
     }
 
-    void setVideoOpener(VideoOpener value) {
-        videoOpener = std::move(value);
-    }
-
-    // Makes the face of the file a font of the system that draws the code points, before the app looks any of them up from the I/O pool, and counts the lookups and the reads.
-    void addSystemFont(std::u32string_view codePoints, const std::filesystem::path& file, int face = 0);
-    [[nodiscard]] int getSystemFontLookups() const noexcept {
-        return systemFontLookups;
-    }
-    [[nodiscard]] int getSystemFontReads() const noexcept {
-        return systemFontReads;
-    }
-
-    // Whether the platform wants the tree of accessible elements, as a platform does while a screen reader runs, and the trees and the announcements that the engine handed it, in order.
-    void setAccessibilityTreeWanted(bool value) noexcept {
-        accessibilityWanted = value;
-    }
-    [[nodiscard]] const std::vector<AccessibilityTree>& getAccessibilityTrees() const noexcept {
-        return accessibilityTrees;
-    }
-    [[nodiscard]] const std::vector<Announcement>& getAnnouncements() const noexcept {
-        return announcements;
-    }
-
-    // Whether the app that starts next declared to the system that it plays audio in the background, and whether the app that started last plays there. The device keeps every app running in the background, as a desktop does, until a test says otherwise.
-    void setBackgroundAudioDeclared(bool value) noexcept {
-        backgroundAudio.setDeclared(value);
-    }
-    [[nodiscard]] bool isBackgroundAudio() const noexcept {
-        return backgroundAudio.isEnabled();
-    }
-
-    // The clipboard keeps the text unless the answer refuses it, the way a browser refuses a page, and answers at once.
-    void setClipboardAnswer(SystemAnswer value) {
-        clipboardAnswer = std::move(value);
-    }
+    // The clipboard keeps the text unless its answer refuses it, the way a browser refuses a page, and answers at once.
     void setClipboard(std::string_view value, const std::function<void(SystemAnswer answer)>& callback);
     [[nodiscard]] std::string getClipboard() const {
         return clipboard;
-    }
-
-    // What the failures of the sockets that open after the change end with, the way a platform reports what the project of the app lacks for network access.
-    void setNetworkRequirement(std::string value) noexcept {
-        network.setRequirement(std::move(value));
-    }
-
-    // The native views of plugins over the app, which tests reserve edges and cover the app with from any thread, the way native code does.
-    [[nodiscard]] static NativeViews& getNativeViews() {
-        return Process::getCurrent().getNativeViews();
-    }
-
-    // The text input of the platform under the one that the engine shares, which records what reaches it, and whether it shows the plain keyboard, as the last field that it edits.
-    [[nodiscard]] HeadlessTextInput& getPlatformTextInput() noexcept {
-        return platformInput;
-    }
-    [[nodiscard]] bool isKeyboardVisible() const noexcept;
-
-    // The report file and the context that the engine handed the reports of native crashes.
-    [[nodiscard]] const HeadlessCrashReports& getCrashReports() const noexcept {
-        return crashReports;
     }
 
     // What the window service of the device answers, which `HeadlessWindowService` hands to the engine.
@@ -544,6 +268,7 @@ class HeadlessDevice final : public port::PlatformService, public NativeWindow {
 
     static constexpr int kMaxHaltedPumps = 2000;
 
+  protected:
     struct TestSystemFont {
         SystemFont font;
         std::unordered_set<char32_t> codePoints;
@@ -618,13 +343,23 @@ class HeadlessDevice final : public port::PlatformService, public NativeWindow {
     std::unordered_map<std::uint32_t, OutputReport> outputReports;
     std::string outputRefusal;
 
-    HeadlessSystem system;
+    // What the parts of the device report, which a device that a test drives changes.
+    HeadlessSystem::State systemState;
+    std::string userDataRefusal;
+    bool backgroundAudioDeclared = true;
+    std::string networkRequirement;
+    HeadlessTurnScreen::Shape windowShape;
+    bool nativeTextInput = false;
+
+    HeadlessSystem system{systemState};
     HeadlessUserData userData;
-    HeadlessBackgroundAudio backgroundAudio;
+    HeadlessBackgroundAudio backgroundAudio{backgroundAudioDeclared};
     HeadlessCrashReports crashReports;
-    HeadlessNetwork network;
-    HeadlessTurnScreen turnScreen;
-    HeadlessTextInput platformInput;
+    HeadlessNetwork network{networkRequirement};
+    HeadlessTurnScreen turnScreen{windowShape};
+    HeadlessTextInput platformInput{nativeTextInput};
+
+  private:
     HeadlessWindowService windowService{*this};
 
     // clang-format off
