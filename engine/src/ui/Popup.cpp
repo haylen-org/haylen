@@ -78,7 +78,7 @@ std::optional<math::Rect> Popup::begin(Context& context, const char* name, ImGui
     return box;
 }
 
-// The popup takes the wheel and the finger while the pointer lies over its frame, where the node that draws it says so, or where Dear ImGui finds it for a popup whose content ImGui answers, such as a color picker, and the focus that lands on a control in it brings the control into view.
+// The popup takes the wheel and the finger while the pointer lies over its frame, where the node that draws it says so or where Dear ImGui finds its window, such as over the padding around the content, and the focus that lands on a control in it brings the control into view.
 void Popup::end(Context& context) {
     if (faded) {
         ScrollFade::end(context);
