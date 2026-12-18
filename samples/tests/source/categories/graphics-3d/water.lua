@@ -18,8 +18,8 @@ local kSeas = {
     storm = {{direction = {1, 0.3}, wavelength = 16, amplitude = 0.7, steepness = 0.85}, {direction = {-0.2, 1}, wavelength = 7, amplitude = 0.25, steepness = 0.8}, {direction = {0.8, -0.5}, wavelength = 3, amplitude = 0.08, steepness = 0.6}},
 }
 
--- The lift of the crests where the foam starts in each weather, a little under the highest crests, so only the sharp crests foam.
-local kFoamLift = {calm = 0.2, choppy = 0.4, storm = 0.85}
+-- The sharpness of the crests where the foam starts in each weather, so the foam grows from a few crests of the calm sea to many crests of the storm.
+local kFoamStart = {calm = 0.38, choppy = 0.33, storm = 0.25}
 
 -- The parts of the buoy, each a mesh with its paint, the glow of the lamp and its place above the waterline in meters: a red float, a white band, a red cone and a lamp on top.
 local kBuoyParts = {
@@ -79,7 +79,7 @@ end
 
 function Water:weather(name)
     self.waves = m.gerstnerWaves3d(kSeas[name])
-    self.sea:set('water_foam', {0.9, 0.95, 1, kFoamLift[name]})
+    self.sea:set('water_foam', {0.9, 0.95, 1, kFoamStart[name]})
 end
 
 function Water:update(dt)
