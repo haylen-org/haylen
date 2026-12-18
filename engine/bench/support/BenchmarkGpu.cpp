@@ -5,7 +5,7 @@
 #include <format>
 #include <string_view>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -21,7 +21,7 @@ BenchmarkGpu::BenchmarkGpu(int argc, char** argv) {
         }
 
         const std::string_view name = argv[++index];
-        api = gpu::DeviceFactory::findApi(name);
+        api = gpu::Devices::findApi(name);
         if (!api || *api == gpu::Device::Api::None) {
             throw std::invalid_argument(std::format("The name \"{}\" is not a graphics API of \"gpu::Device::kApiNames\".", name));
         }
@@ -63,11 +63,11 @@ void BenchmarkGpu::install(platform::HeadlessHost& host) {
 std::unique_ptr<gpu::Device> BenchmarkGpu::makeDevice() {
     try {
         surface = std::make_unique<test::OffscreenSurface>(*api);
-        auto made = std::make_unique<OffscreenSwapchain>(gpu::DeviceFactory::create(*api, surface->getSurface(), {}), width, height);
+        auto made = std::make_unique<OffscreenSwapchain>(gpu::Devices::create(*api, surface->getSurface(), {}), width, height);
         device = made.get();
         return made;
     } catch (const std::runtime_error& error) {
-        throw Unavailable(std::format("The device of \"{}\" cannot start on this machine: {}", gpu::DeviceFactory::getApiName(*api), error.what()));
+        throw Unavailable(std::format("The device of \"{}\" cannot start on this machine: {}", gpu::Devices::getApiName(*api), error.what()));
     }
 }
 
@@ -91,7 +91,7 @@ void BenchmarkGpu::resetFrames() noexcept {
 
 void BenchmarkGpu::addFrame(core::Engine& engine, double milliseconds) {
     if (device != nullptr && device->isLost()) {
-        throw Lost(std::format("The GPU lost the device of \"{}\", so the benchmark stops.", gpu::DeviceFactory::getApiName(*api)));
+        throw Lost(std::format("The GPU lost the device of \"{}\", so the benchmark stops.", gpu::Devices::getApiName(*api)));
     }
 
     frameMilliseconds += milliseconds;

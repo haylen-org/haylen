@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <stdexcept>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -125,7 +125,7 @@ class SecondSurface::Native final {
 };
 
 SecondSurface::SecondSurface(const gpu::Device& device, OffscreenSurface& offscreen, int width, int height) {
-    if (gpu::DeviceFactory::usesGlContext(device.getApi())) {
+    if (gpu::Devices::usesGlContext(device.getApi())) {
         drawable = offscreen.makeDrawable(width, height);
         surface = {.kind = gpu::Surface::Kind::Gl, .gl = drawable.get()};
     } else {

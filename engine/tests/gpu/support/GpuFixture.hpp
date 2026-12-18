@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "graphics/ResourceGraveyard.hpp"
