@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
+from haylen.cli.server_arguments import ServerArguments
 from haylen.development.package_server import PackageServer
-from haylen.development.server_options import ServerOptions
 
 
 class AppServeCommand(Command):
@@ -14,7 +14,7 @@ class AppServeCommand(Command):
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_app(parser)
-        ServerOptions.add_address(
+        ServerArguments.add_address(
             parser,
             "Address that the server listens on, every address of this machine by default, while the address of the zip names the address of this machine on the local network.",
             "Port of the server, which serves the zip of the package and the development server,",

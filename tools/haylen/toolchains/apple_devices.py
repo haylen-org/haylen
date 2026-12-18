@@ -9,6 +9,7 @@ from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.device import Device
+from haylen.model.device_group import DeviceGroup
 from haylen.toolchains.apple_simulators import AppleSimulators
 
 
@@ -21,6 +22,8 @@ class AppleDevices:
     # The system that people know each family of simulator runtimes by, and the one of an iPad, which runs iPadOS from the iOS runtime and the iOS platform.
     SYSTEMS: ClassVar[dict[str, str]] = {"iOS": "iOS", "tvOS": "tvOS", "xrOS": "visionOS", "visionOS": "visionOS"}
     IPAD = "iPadOS"
+    # The groups of "haylen devices" that the devices of Apple platforms show in.
+    GROUPS = (DeviceGroup("iOS and iPadOS", ("iOS", IPAD)), DeviceGroup("tvOS", ("tvOS",)), DeviceGroup("visionOS", ("visionOS",)))
     # The bound of the uninstall of an app and of the copy of a folder of an app from a device.
     UNINSTALL_SECONDS = 120
     COPY_SECONDS = 300

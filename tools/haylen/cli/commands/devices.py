@@ -6,22 +6,14 @@ from haylen.cli.command_session import CommandSession
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.terminal import Terminal
 from haylen.model.device import Device
+from haylen.model.device_group import DeviceGroup
 from haylen.model.operation import Operation
 
 
 class DevicesCommand(Command):
     PATH = ("devices",)
-    HELP = 'List the simulators, emulators and devices that the backends of this machine launch apps on, grouped by platform, with their system, their state and the identifier that "--device" takes.'
+    HELP = 'List the simulators, emulators and devices that the backends of this machine launch apps on, in the groups that the backends declare, with their system, their state and the identifier that "--device" takes.'
 
-    # The groups of the listing in the order that developers look for them, each with the systems it holds. A system that no group names, such as one of a backend from outside the repository, gets a group of its own after them.
-    GROUPS = (
-        ("Android", ("Android",)),
-        ("iOS and iPadOS", ("iOS", "iPadOS")),
-        ("tvOS", ("tvOS",)),
-        ("visionOS", ("visionOS",)),
-        ("Desktop", ("macOS", "Windows", "Linux")),
-        ("Web", ("Web",)),
-    )
     # The states that the backends report, by their sign: ready to launch an app, off until a run starts it, and every other state, which keeps a run from reaching the device.
     READY = frozenset({"ready", "booted", "connected"})
     IDLE = frozenset({"shutdown"})
@@ -41,9 +33,11 @@ class DevicesCommand(Command):
         registry.require_healthy()
         found: list[tuple[str, Device]] = []
         missing = []
+        declared: list[DeviceGroup] = []
         for entry in registry.entries:
             if Operation.DEVICES not in entry.description.operations:
                 continue
+            declared += entry.description.device_groups
             try:
                 devices = entry.backend.devices()
             except HaylenError as error:
@@ -53,15 +47,15 @@ class DevicesCommand(Command):
 
         if not session.structured:
             devices = [device for _, device in found]
-            DevicesCommand.show(session.terminal, devices, [problem["problem"] for problem in missing])
+            DevicesCommand.show(session.terminal, devices, tuple(declared), [problem["problem"] for problem in missing])
         return {"devices": [{"backend": backend, **device.describe()} for backend, device in found], "problems": missing}
 
     @staticmethod
-    def show(terminal: Terminal, devices: list[Device], problems: list[str]) -> None:
+    def show(terminal: Terminal, devices: list[Device], declared: tuple[DeviceGroup, ...], problems: list[str]) -> None:
         """Prints a group of every platform with its devices, then what kept a backend from listing its devices."""
         if not devices:
             terminal.info("No backend found a device, simulator or emulator on this machine.")
-        groups = [(title, [DevicesCommand.row(device) for device in DevicesCommand.ordered(members)]) for title, members in DevicesCommand.groups(devices)]
+        groups = [(title, [DevicesCommand.row(device) for device in DevicesCommand.ordered(members)]) for title, members in DevicesCommand.groups(devices, declared)]
         terminal.grouped_table(DevicesCommand.COLUMNS, groups)
         if problems:
             terminal.group("Problems", len(problems))
@@ -69,10 +63,10 @@ class DevicesCommand(Command):
                 terminal.item(Terminal.Sign.FAILED, problem)
 
     @staticmethod
-    def groups(devices: list[Device]) -> list[tuple[str, list[Device]]]:
-        """The groups that hold devices, in the order of `GROUPS` and then by the systems that no group names, in the order that the backends listed them."""
-        titles = {system: title for title, systems in DevicesCommand.GROUPS for system in systems}
-        order = [title for title, _ in DevicesCommand.GROUPS]
+    def groups(devices: list[Device], declared: tuple[DeviceGroup, ...]) -> list[tuple[str, list[Device]]]:
+        """The groups that hold devices, in the order that the backends declare them, where groups of one title join, and then by the systems that no group names, in the order that the backends listed them."""
+        titles = {system: group.title for group in declared for system in group.systems}
+        order = list(dict.fromkeys(group.title for group in declared))
         order += list(dict.fromkeys(device.system for device in devices if device.system not in titles))
         members = {title: [device for device in devices if titles.get(device.system, device.system) == title] for title in order}
         return [(title, members[title]) for title in order if members[title]]

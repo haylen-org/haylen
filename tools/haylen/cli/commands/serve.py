@@ -5,9 +5,9 @@ from pathlib import Path
 
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
+from haylen.cli.server_arguments import ServerArguments
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
-from haylen.development.server_options import ServerOptions
 from haylen.development.site_server import SiteServer
 
 
@@ -17,12 +17,12 @@ class ServeCommand(Command):
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("folder", nargs="?", default=".", help="The folder of the web page, the current folder by default.")
-        ServerOptions.add_address(
+        ServerArguments.add_address(
             parser,
             'Address that the web server listens on. The address of this machine on the local network lets phones and other computers open the page, which then runs without sound, because browsers offer "AudioWorklet" only to pages served over https or from "localhost".',
             "Port of the web server,",
         )
-        ServerOptions.add_page(parser)
+        ServerArguments.add_page(parser)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Path(arguments.folder).expanduser().resolve()
