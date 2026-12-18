@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "enums": [
     {
       "name": "AnswerState",
@@ -1569,6 +1569,159 @@
           "errors": ["failed"],
           "parameters": [],
           "returns": {"type": "rect", "documentation": "The frame of the window."}
+        }
+      ]
+    },
+    {
+      "name": "DeviceScreen",
+      "kind": "singleton",
+      "documentation": "What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them.",
+      "absent": "The screen of this platform is a landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.",
+      "enums": [
+        {
+          "name": "Orientation",
+          "documentation": "The shape of the screen as the person holds the device.",
+          "values": [
+            {"name": "landscape", "documentation": "The screen is wider than it is tall."},
+            {"name": "portrait", "documentation": "The screen is taller than it is wide."},
+            {"name": "any", "documentation": "Either shape, which only a lock asks for."}
+          ]
+        },
+        {
+          "name": "StatusBar",
+          "documentation": "How the status bar shows over the app.",
+          "values": [
+            {"name": "hidden", "documentation": "No status bar shows."},
+            {"name": "auto", "documentation": "The status bar shows with the content color of the theme of the system."},
+            {"name": "light", "documentation": "The status bar shows light content for a dark app."},
+            {"name": "dark", "documentation": "The status bar shows dark content for a light app."}
+          ]
+        },
+        {
+          "name": "SystemGestures",
+          "documentation": "How the gestures of the system at the edges of the screen answer a swipe.",
+          "values": [
+            {"name": "system", "documentation": "At once, with the home indicator showing."},
+            {"name": "deferred", "documentation": "Only on a second swipe, so the app keeps the first one."},
+            {"name": "autoHideIndicator", "documentation": "At once, with a home indicator that hides until the person touches the screen."}
+          ]
+        },
+        {
+          "name": "FoldAxis",
+          "documentation": "The direction that a fold runs across the window.",
+          "values": [
+            {"name": "vertical", "documentation": "From the top to the bottom of the window."},
+            {"name": "horizontal", "documentation": "From one side of the window to the other."}
+          ]
+        },
+        {
+          "name": "FoldState",
+          "documentation": "How far a fold is opened.",
+          "values": [
+            {"name": "flat", "documentation": "The fold is opened flat."},
+            {"name": "halfOpened", "documentation": "The fold is half opened, as a book or a laptop."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Insets",
+          "documentation": "The insets of the screen area that the interface of the app must avoid, in framebuffer pixels.",
+          "fields": [
+            {"name": "left", "type": "f32", "documentation": "The inset from the left edge."},
+            {"name": "top", "type": "f32", "documentation": "The inset from the top edge."},
+            {"name": "right", "type": "f32", "documentation": "The inset from the right edge."},
+            {"name": "bottom", "type": "f32", "documentation": "The inset from the bottom edge."}
+          ]
+        },
+        {
+          "name": "Fold",
+          "documentation": "The fold of a foldable device, or the hinge between the two screens of a dual-screen device, across the window.",
+          "fields": [
+            {"name": "present", "type": "bool", "documentation": "Whether the window has a fold, which none of the other fields describe without one."},
+            {"name": "bounds", "type": "rect", "documentation": "The area of the fold in framebuffer pixels, empty in width or height for a seamless fold."},
+            {"name": "axis", "type": "enum<FoldAxis>", "documentation": "The direction that the fold runs."},
+            {"name": "state", "type": "enum<FoldState>", "documentation": "How far the fold is opened."},
+            {"name": "separating", "type": "bool", "documentation": "Whether the fold separates the window into two segments that content should not cross."},
+            {"name": "occluding", "type": "bool", "documentation": "Whether a hinge hides the content under its bounds."}
+          ]
+        },
+        {
+          "name": "Cutouts",
+          "documentation": "The parts of the screen over the window that show no content, such as a notch or the hole of a camera.",
+          "fields": [
+            {"name": "areas", "type": "list<rect>", "documentation": "Each cutout in framebuffer pixels."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getSafeAreaInsets",
+          "documentation": "Returns the insets of the screen area that the interface of the app must avoid.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Insets>", "documentation": "The insets in framebuffer pixels."}
+        },
+        {
+          "name": "getOrientation",
+          "documentation": "Returns the shape of the screen now, `landscape` or `portrait`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<Orientation>", "documentation": "The orientation of the screen."}
+        },
+        {
+          "name": "lockOrientation",
+          "documentation": "Keeps the screen in the orientations of the lock, or frees it for `any`, and answers once on the frame thread with `granted` once the screen keeps them, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "orientation", "type": "enum<Orientation>", "documentation": "The orientations that the screen keeps."},
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "setStatusBar",
+          "documentation": "Shows or hides the status bar with its content color.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "enum<StatusBar>", "documentation": "How the status bar shows."}
+          ]
+        },
+        {
+          "name": "getStatusBarHeight",
+          "documentation": "Returns the height of the status bar, or 0 while none shows.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f32", "documentation": "The height in framebuffer pixels."}
+        },
+        {
+          "name": "setSystemGestures",
+          "documentation": "Applies how the gestures of the system at the edges of the screen answer a swipe.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "enum<SystemGestures>", "documentation": "How the gestures answer."}
+          ]
+        },
+        {
+          "name": "getFold",
+          "documentation": "Returns the fold across the window, or a fold that is not present.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Fold>", "documentation": "The fold of the window."}
+        },
+        {
+          "name": "getCutouts",
+          "documentation": "Returns the cutouts of the screen over the window, which stay valid until the next call.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Cutouts>", "documentation": "The cutouts."}
         }
       ]
     }

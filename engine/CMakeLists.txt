@@ -731,6 +731,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/ContractAnswers.cpp
   src/platform/ContractBuffers.cpp
   src/platform/ContractDisplays.cpp
+  src/platform/ContractScreen.cpp
+  src/platform/DeviceScreenService.cpp
   src/platform/ConsoleRelay.cpp
   src/platform/DevelopmentConnection.cpp
   src/platform/DevelopmentSession.cpp
