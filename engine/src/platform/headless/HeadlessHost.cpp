@@ -12,7 +12,7 @@ HeadlessHost::HeadlessHost(std::filesystem::path directory, math::Vec2 size) : u
 
 // The window moves to the display it covers, as a desktop window does.
 void HeadlessHost::applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {
-    const FullscreenTarget target = FullscreenTarget::resolve(displays, getDisplayId(), value);
+    const FullscreenTarget target = FullscreenTarget::resolve(displays, Display::findHolding(displays, frame).id, value);
     if (windowAnswer.state == SystemAnswer::State::Granted) {
         frame = target.display.bounds;
         fullscreen = true;

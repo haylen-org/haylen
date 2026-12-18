@@ -47,8 +47,6 @@ class Host final : public platform::NativeHost {
     void developmentEnabled(DevelopmentSession& session) override;
     [[nodiscard]] bool keepsWindowAfterFailure() const noexcept override;
     [[nodiscard]] bool overlaysEveryPackage() const noexcept override;
-    [[nodiscard]] std::vector<Display> getDisplays() const override;
-    [[nodiscard]] std::string getDisplayId() const override;
     void endSplashScreen(float fadeOutSeconds) override;
     [[nodiscard]] bool canHaltFrames() const noexcept override;
     [[nodiscard]] bool pumpHaltedEvents() override;

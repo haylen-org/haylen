@@ -728,7 +728,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/Bridge.cpp
   src/platform/BoundaryGuard.cpp
   src/platform/BridgeRelay.cpp
+  src/platform/ContractAnswers.cpp
   src/platform/ContractBuffers.cpp
+  src/platform/ContractDisplays.cpp
   src/platform/ConsoleRelay.cpp
   src/platform/DevelopmentConnection.cpp
   src/platform/DevelopmentSession.cpp
@@ -756,6 +758,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/SystemInfo.cpp
   src/platform/SystemAnswer.cpp
   src/platform/SystemColors.cpp
+  src/platform/SystemDisplaysService.cpp
   src/platform/SystemStateService.cpp
   src/platform/TextCurve.cpp
   src/platform/VideoDecoderService.cpp
@@ -1364,7 +1367,7 @@ elseif(EMSCRIPTEN)
   # The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::WebMain` picks as the page asks.
   list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/web/WebDisplays.cpp src/platform/web/WebGlContextLoss.cpp src/platform/web/WebMain.cpp src/platform/web/WebOutputs.cpp src/platform/web/WebPage.cpp src/platform/web/WebServices.cpp src/platform/web/WebStoreFiles.cpp src/platform/web/WebTextInput.cpp src/platform/web/WebVideoDecoder.cpp src/platform/worker/GlContext.cpp src/platform/worker/Host.cpp src/platform/worker/Runtime.cpp src/platform/worker/Window.cpp)
 else()
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/linux/LinuxAccessibility.cpp src/platform/linux/LinuxDesktop.cpp src/platform/linux/LinuxFonts.cpp src/platform/linux/LinuxGlib.cpp src/platform/linux/LinuxLinks.cpp src/platform/linux/LinuxMain.cpp src/platform/linux/LinuxMonitors.cpp src/platform/linux/LinuxServices.cpp src/platform/linux/LinuxSystem.cpp src/platform/linux/LinuxSettings.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/linux/LinuxAccessibility.cpp src/platform/linux/LinuxDesktop.cpp src/platform/linux/LinuxFonts.cpp src/platform/linux/LinuxGlib.cpp src/platform/linux/LinuxLinks.cpp src/platform/linux/LinuxMain.cpp src/platform/linux/LinuxMonitors.cpp src/platform/linux/LinuxServices.cpp src/platform/linux/LinuxSystem.cpp src/platform/linux/LinuxSettings.cpp src/platform/sdl/LinuxDisplays.cpp)
 endif()
 
 # Every platform but Android runs apps through the platform layer of SDL, which the web replaces with the worker layer in a dedicated worker. The application delegate of macOS is the runtime's own, so SDL leaves the menus, the quit requests and the events of plugins to it, the scene delegate of UIKit derives from the one of SDL, which runs the app in its scene, and the view controller of the window answers UIKit with the status bar of the app.

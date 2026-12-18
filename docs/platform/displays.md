@@ -246,7 +246,7 @@ end})
 
 ## C++
 
-C++ code reads the displays through `platform::Displays`, which `core::Engine::getDisplays()` returns, and each display is a `platform::Display`. The platform reports them through `platform::Window::getDisplays()` and `getDisplayId()`, and `platform::Displays::requestEveryScreen` asks a browser for every screen.
+C++ code reads the displays through `platform::Displays`, which `core::Engine::getDisplays()` returns, and each display is a `platform::Display`. The platform reports them through the service `haylen.platform.SystemDisplays` of the [plugin contract](../reference/contract.md), and `platform::Displays::requestEveryScreen` asks a browser for every screen.
 
 ```cpp
 #include "haylen/core/Application.hpp"

@@ -7,6 +7,7 @@
 
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/SystemClient.hpp"
+#include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
 
 namespace haylen::platform {
@@ -14,12 +15,12 @@ namespace haylen::platform {
 port::Services& Services::installed = *new port::Services();
 
 void Services::install(port::Services value) {
-    if (value.platform == nullptr || value.displays == nullptr) {
-        throw std::invalid_argument("The services of a platform need its platform and its displays. Register both in \"port::Services\".");
+    if (value.platform == nullptr) {
+        throw std::invalid_argument("The services of a platform need its platform. Register it in \"port::Services\".");
     }
 
-    if (!provides(value, SystemClient::kName) || !provides(value, UserDataClient::kName)) {
-        throw std::invalid_argument("The services of a platform need its system and the folders of its user data. Provide \"haylen.platform.System\" and \"haylen.platform.UserData\" among the provisions of \"port::Services\".");
+    if (!provides(value, SystemClient::kName) || !provides(value, UserDataClient::kName) || !provides(value, SystemDisplaysClient::kName)) {
+        throw std::invalid_argument("The services of a platform need its system, the folders of its user data and its displays. Provide \"haylen.platform.System\", \"haylen.platform.UserData\" and \"haylen.platform.SystemDisplays\" among the provisions of \"port::Services\".");
     }
 
     if (installed.platform != nullptr) {
@@ -55,26 +56,6 @@ void Services::shutdown() noexcept {
 
 std::shared_ptr<io::Package> Services::openBundledPackage() {
     return getInstalled().platform->openBundledPackage();
-}
-
-std::vector<Display> Services::getDisplays() {
-    return getInstalled().displays->getDisplays();
-}
-
-std::string Services::getWindowDisplayId() {
-    return getInstalled().displays->getWindowDisplayId();
-}
-
-bool Services::hasUnlistedDisplays() {
-    return getInstalled().displays->hasUnlistedDisplays();
-}
-
-void Services::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {
-    getInstalled().displays->requestEveryScreen(std::move(callback));
-}
-
-math::Rect Services::getWindowFrame() {
-    return getInstalled().displays->getWindowFrame();
 }
 
 bool Services::hasDesktop() noexcept {

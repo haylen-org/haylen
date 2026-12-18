@@ -44,7 +44,7 @@ bool Host::isFullscreen() const noexcept {
 
 // The page puts the element that holds the canvas and its overlay in fullscreen, as it does for the runtime on the page.
 void Host::applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) {
-    WebPage::setFullscreen(value, getDisplayId(), std::move(callback));
+    WebPage::setFullscreen(value, getSystemDisplays().getWindowDisplayId(), std::move(callback));
 }
 
 void Host::applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {

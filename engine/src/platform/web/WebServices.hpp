@@ -22,18 +22,12 @@
 namespace haylen::platform {
 
 // The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the web parts of plugins, the mirror of the UI for screen readers and the video decoder of the browser. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
-class WebServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService {
+class WebServices final : public port::PlatformService, public port::ScreenService {
   public:
     [[nodiscard]] static port::Services create();
     void initialize() override;
     void shutdown() noexcept override;
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
-
-    [[nodiscard]] std::vector<Display> getDisplays() override;
-    [[nodiscard]] std::string getWindowDisplayId() override;
-    [[nodiscard]] bool hasUnlistedDisplays() override;
-    void requestEveryScreen(std::function<void(SystemAnswer answer)> callback) override;
-    [[nodiscard]] math::Rect getWindowFrame() override;
 
     [[nodiscard]] math::Insets getSafeAreaInsets() override;
     [[nodiscard]] Orientation getOrientation() override;
@@ -47,6 +41,7 @@ class WebServices final : public port::PlatformService, public port::DisplayServ
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
+    [[nodiscard]] static math::Rect getWindowFrame();
     [[nodiscard]] static std::vector<std::string> getNativePlugins();
     static void dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     static void cancel(std::uint64_t id);

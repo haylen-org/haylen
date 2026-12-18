@@ -20,18 +20,12 @@
 namespace haylen::platform {
 
 // The services of Android, which reach the activity through JNI: the platform, its displays, the screen of the activity with its insets, orientation, bars, gestures, fold and cutouts, the Android parts of plugins, why it blocked a connection, the accessibility tree, the video decoder of the media codecs and the fonts of the font matcher. The activity fills its display and hands the links that open the app to the activity that runs.
-class AndroidServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService {
+class AndroidServices final : public port::PlatformService, public port::ScreenService {
   public:
     [[nodiscard]] static port::Services create();
     void initialize() override;
     void shutdown() noexcept override;
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
-
-    [[nodiscard]] std::vector<Display> getDisplays() override;
-    [[nodiscard]] std::string getWindowDisplayId() override;
-    [[nodiscard]] bool hasUnlistedDisplays() override;
-    void requestEveryScreen(std::function<void(SystemAnswer answer)> callback) override;
-    [[nodiscard]] math::Rect getWindowFrame() override;
 
     [[nodiscard]] math::Insets getSafeAreaInsets() override;
     [[nodiscard]] Orientation getOrientation() override;
@@ -47,6 +41,7 @@ class AndroidServices final : public port::PlatformService, public port::Display
   private:
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
     [[nodiscard]] static SystemInfo getSystemInfo();
+    [[nodiscard]] static math::Rect getWindowFrame();
     [[nodiscard]] static bool isTreeWanted() noexcept;
     static void showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
     static void announce(std::string_view text, bool interrupt);
