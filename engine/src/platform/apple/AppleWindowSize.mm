@@ -10,7 +10,7 @@
 namespace haylen::platform {
 
 // The system keeps the window within the sizes it allows, and a size that it refuses leaves the window as it was, which the log tells.
-void AppleWindowSize::requestSize(math::Vec2 points) {
+void AppleWindowSize::requestSize(math::Vec2 points) noexcept {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     UIWindowScene* scene = window.windowScene;
     if (scene == nil) {

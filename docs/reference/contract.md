@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 17 of the contract.
+The engine follows version 18 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the reports of native crashes and the displays that plugins show the app on.
 
 ### `haylen.platform.BackgroundAudio`
 
@@ -551,6 +551,16 @@ What the screen shows.
 | `orientation` | `enum<Orientation>` | The orientation of the app, which the person turns the device to. |
 | `background` | `color` | The background of the splash of the app. |
 | `darkBackground` | `color` | The background while the system uses dark colors, which is the background for an app without one of its own. |
+
+### `haylen.platform.WindowSize`
+
+A singleton service. The size of a window that the app may ask for on a platform without a desktop to place it on, such as a window of visionOS in the space around the person. The C++ layer calls it through `platform::WindowSizeClient` and implements it through `platform::WindowSizeProvider`.
+
+Without a provider: The window of this platform fills its screen and keeps its size, or a desktop places it, so the app asks for no size of its own.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `requestSize(points: vec2)` | Nothing | `frame` | None | Asks the system for the size of the window, which the system may change within its own limits. The window reports the size it took as it resizes. |
 
 ### `haylen.platform.CrashReports`
 
