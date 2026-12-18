@@ -99,6 +99,7 @@ The folder `engine/src/platform/` holds the boundary with the operating system. 
 | `Services` | The services of the platform as the player reaches them. Every platform runtime installs the services of its platform by capability once, as a `port::Services` of the [public API of ports](../platform/ports.md#the-public-api-of-ports), and each capability that a platform does not register is answered here, in one place. |
 | `BridgeRelay` | Carries the answers of the bridge. |
 | `SystemStateService` | Provides `haylen.platform.SystemState`, the theme, the battery, the power saving mode, the thermal state, the time zone, the languages and the accessibility settings that the platform reports, and hands the memory warnings, the links and the actions of screen readers to the engine. |
+| `EventQueueService` | Provides `haylen.platform.EventQueue`, which turns the events that a runtime of a port posts through the contract into the events of the player. |
 | `AccessibilityRelay` | Carries the actions of screen readers, which the system state service hands it. |
 | `ScreenRelay` | Keeps the screen of a plugin that shows and carries the ends of screens. |
 | `ConsoleRelay` | Carries the lines of the developer console that come from the development server or the web page, and the requests of the terminal for its commands. |
@@ -320,7 +321,7 @@ The target `haylen-runtime` implements the host with `platform::NativeHost` (`en
 Some state belongs to the process and outlives the apps that restart under it. The platform services update it from any thread.
 
 - The reservations and covers of the native host live in a `NativeViews`.
-- What the system reported, such as the theme and the battery, lives in the `SystemStateService` of `Process::getSystemState`, which the plugin of the runtime provides as `haylen.platform.SystemState` and the engine reads once per frame, through its revision.
+- What the system reported, such as the theme and the battery, lives in the `SystemStateService` of `Process::getSystemState`, which the plugin of the runtime provides as `haylen.platform.SystemState` and the engine reads once per frame, through its revision. The events that a runtime of a port posts through the contract reach the player through the `EventQueueService` of `Process::getEventQueue`, which the plugin of the runtime provides as `haylen.platform.EventQueue`.
 - The screen of a plugin that shows lives in the `ScreenRelay`, and the covers of native libraries live in `NativeApi`.
 - The host reads the `SystemInfo` of the platform services once per process.
 

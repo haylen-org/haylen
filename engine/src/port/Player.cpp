@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "core/kernel/ServiceRegistry.hpp"
 #include "platform/CrashReportsService.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
@@ -49,12 +50,8 @@ void Player::cleanup() {
     platform::Player::cleanup();
 }
 
-void Player::handleEvent(const platform::Event& event) {
-    platform::Player::handleEvent(event);
-}
-
-void Player::postEvent(platform::Event event) {
-    platform::Player::postEvent(std::move(event));
+HaylenObject Player::findService(std::string_view name) {
+    return platform::Player::getKernel().getServices().find(name).value_or(HaylenObject{});
 }
 
 gpu::Device* Player::getGpuDevice() noexcept {
