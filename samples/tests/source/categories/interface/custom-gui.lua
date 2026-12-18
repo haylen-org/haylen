@@ -31,6 +31,7 @@ end
 
 function CustomGui:enter()
     self.controls = Immediate(function(x, y) return self:toStage(x, y) end, function(x, y) return self.camera:worldToScreen(x, y) end)
+    self.controls:listen(self)
     self:frame{
         hint = 'Every control on the stage is drawn by Lua each frame. Click or tap them, drag the slider and the list, type a name with the keyboard or an input method, and walk the focus with Tab, the arrows, the gamepad or the remote, pressing with Enter or the south button.',
         code = CustomGui.code,
@@ -42,10 +43,6 @@ function CustomGui:exit()
     window.setCursor('default')
     input.finishText()
     CustomGui.super.exit(self)
-end
-
-function CustomGui:event(event)
-    self.controls:event(event)
 end
 
 function CustomGui:draw(area)

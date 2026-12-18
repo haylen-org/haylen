@@ -37,6 +37,10 @@ void Input::dispatch(const platform::Event& event) {
     listeners.emitToAll(event);
 }
 
+void Input::removeListeners() noexcept {
+    listeners.clear();
+}
+
 void Input::handleEvent(const platform::Event& event, const graphics::Viewport& viewport) {
     // The pointer of a display that a plugin provides keeps the points of that display, so only its scroll adds up, apart from the pointer of the window.
     if (event.isPointerOfProvidedDisplay()) {

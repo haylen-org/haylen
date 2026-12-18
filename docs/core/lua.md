@@ -170,7 +170,7 @@ A scene is any Lua table with optional hooks: functions that the engine calls at
 - `transparent = true` keeps the scenes below drawing, for an overlay such as a pause menu.
 - `processMode` decides whether the scene runs while the game is paused, as the [lifecycle guide](lifecycle.md#pause-and-process-modes) explains.
 
-Only the top scene updates and receives input. The engine looks each hook up by name on every call and passes the table as `self`, so methods that a table inherits through a metatable or a [class](#classes) work too. A scene usually lives in a module of its own.
+Only the top scene updates, and only its input listeners hear input. The engine looks each hook up by name on every call and passes the table as `self`, so methods that a table inherits through a metatable or a [class](#classes) work too. A scene usually lives in a module of its own.
 
 ```lua
 -- The file `source/scenes/title.lua`.

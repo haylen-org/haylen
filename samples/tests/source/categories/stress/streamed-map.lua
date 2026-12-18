@@ -39,6 +39,7 @@ StreamedMap.actions = {actions = {
 }}
 
 function StreamedMap:enter()
+    self:hearInput({'mouseScroll'}, StreamedMap.zoomWithWheel)
     self.atlas = assets.texture('stress/terrain/terrain.png', {filter = 'linear'})
     self.startedBudget = jobs.budget()
     jobs.setBudget(StreamedMap.startBudget)
@@ -202,8 +203,8 @@ function StreamedMap:steer(stage, dt)
     camera:clampToLimits()
 end
 
-function StreamedMap:event(event)
-    if event.type == 'mouseScroll' and self.stage and not ui.usingPointer() then
+function StreamedMap:zoomWithWheel(event)
+    if self.stage and not ui.usingPointer() then
         local x, y = input.mousePosition()
         if self.stage:contains({x, y}) then
             self.camera:zoomAt(event.scrollY > 0 and 1.2 or 1 / 1.2, x, y)
