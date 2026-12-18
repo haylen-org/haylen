@@ -805,7 +805,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The CarPlay UI tests of Haylen Music and Haylen Rides on an iPhone simulator of the Mac of the project that the repository variable HAYLEN_MAC_RUNNER names, and on no other machine: only the menus of the Simulator app attach the CarPlay display of a simulator, which the run chooses through System Events, and the images of GitHub grant no process the Automation of System Events. So the job runs only while the variable names a runner, whose runners run in the session of the desktop of that Mac.
+  # The CarPlay UI tests of Haylen Music and Haylen Rides on an iPhone simulator of the Mac of the project that the repository variable HAYLEN_MAC_RUNNER names, and on no other machine: only the menus of the Simulator app attach the CarPlay display of a simulator, which the run chooses through System Events, and the images of GitHub grant no process the Automation of System Events. So the job runs only while the variable names a runner, whose runners run in the session of the desktop of that Mac with the permissions that `docs/tools/testing.md` lists for the process of each runner.
   carplay-ui:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full' && vars.HAYLEN_MAC_RUNNER != ''
     name: CarPlay UI tests
