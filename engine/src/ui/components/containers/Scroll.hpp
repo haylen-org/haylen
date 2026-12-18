@@ -81,8 +81,6 @@ class Scroll final : public Component {
     [[nodiscard]] core::Json writeAxis(std::string_view name) const;
     [[nodiscard]] math::Rect place(Context& context, Component& child, math::Vec2 size, const math::Rect& view) const;
 
-    // The scroll of the ImGui window follows the offset, and the offset follows a scroll that something else gave the window, such as the focus bringing a control into view, at once, so the next move of the focus starts from the control in view.
-    void followWindow();
     void followReveal(const Context& context);
     void settle();
 
@@ -102,7 +100,6 @@ class Scroll final : public Component {
     bool snap = false;
     bool fill = false;
     float idle = 0.0F;
-    std::optional<float> written;
     Scroller scroller;
 
     // The place of the scroll of the node that this one replaced, which it scrolls to once it knows how far it scrolls.

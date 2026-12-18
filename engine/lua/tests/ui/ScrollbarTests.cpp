@@ -15,6 +15,7 @@
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Rect.hpp"
@@ -125,6 +126,20 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
         }
 
         return found ? std::optional(haylen::math::Rect::fromMinMax(low, high)) : std::nullopt;
+    }
+
+    // The top of the first shape the UI drew in a color in the last frame, wherever its area clipped it, such as a row that a popup scrolled out of sight.
+    [[nodiscard]] std::optional<float> findDrawnTop(std::uint32_t color) {
+        std::optional<float> top;
+        const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+        for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
+            const std::uint32_t packed = shape.color.toRgba8();
+            if ((packed & 0x00FFFFFFU) == color && (packed >> 24U) != 0) {
+                top = std::min(top.value_or(shape.bounds.y), shape.bounds.y);
+            }
+        }
+
+        return top;
     }
 
     // Returns a height in UI units on the pixels of the screen: a fixed height rounds to the nearest pixel, as the layout rounds the edges of every node, and the height that content measures rounds up.
@@ -528,26 +543,30 @@ TEST_F(ScrollbarTest, ScrollsTheRowsOfALongComboWithoutABar) {
     EXPECT_EQ(getUi().getBackend().getFades().front().edges.top, 0.0F);
     EXPECT_EQ(getUi().getBackend().getFades().front().edges.bottom, 1.0F);
 
+    // The selected first row moves up by the offset of the rows.
+    const std::optional<float> start = findDrawnTop(kRowColor);
+    ASSERT_TRUE(start.has_value());
+    const auto scrolled = [&] { return *start - findDrawnTop(kRowColor).value_or(*start); };
     wheel(popup.getCenter(), -1.0F);
     frames(30);
-    const float wheeled = window.Scroll.y;
+    const float wheeled = scrolled();
     EXPECT_NEAR(wheeled, getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ScrollLine), 1.0F);
 
     // A finger that drags the rows scrolls them and picks none of them.
     clearEvents();
     swipe(popup.getCenter(), popup.getCenter() - haylen::math::Vec2{0.0F, 200.0F});
     ASSERT_EQ(GImGui->OpenPopupStack.Size, 1);
-    EXPECT_GT(window.Scroll.y, wheeled + 150.0F);
+    EXPECT_GT(scrolled(), wheeled + 150.0F);
     EXPECT_TRUE(getEventNames().empty());
 
     // The focus brings the row it moves to into view, and the scroll keeps it there.
-    const float swiped = window.Scroll.y;
+    const float swiped = scrolled();
     for (int step = 0; step < 60; ++step) {
         key(haylen::input::Key::Down);
     }
 
     frames(30);
-    EXPECT_GT(window.Scroll.y, swiped + 200.0F);
+    EXPECT_GT(scrolled(), swiped + 200.0F);
 }
 
 // A long list hangs below a combo at the top of the display and above one at the bottom, and both stay inside the display, where their rows scroll.
@@ -590,6 +609,25 @@ TEST_F(ScrollbarTest, ScrollsTheBodyOfATallDialogWithoutABar) {
 
     swipe(frame.getCenter(), frame.getCenter() - haylen::math::Vec2{0.0F, 200.0F});
     EXPECT_LT(getBounds(*gui, "content").y, wheeled - 150.0F);
+}
+
+// The focus brings a control at the end of a tall dialog body into view, and a press where the control shows presses it.
+TEST_F(ScrollbarTest, BringsTheFocusIntoViewInTheBodyOfATallDialog) {
+    const std::string children = labels(60) + R"(, {"kind": "button", "id": "agree", "text": "Agree"})";
+    auto gui = mount(marked(R"({"kind": "dialog", "id": "terms", "title": "Terms", "buttons": [{"id": "close", "text": "Close"}], "children": [{"kind": "column", "id": "content", "children": [)" + children + "]}]}"));
+    frames(12);
+    const haylen::math::Rect frame = getBounds(*gui, "terms");
+    EXPECT_GT(getBounds(*gui, "agree").y, frame.getBottom());
+
+    gui->command(getUi().getContext(), "agree", "focus", haylen::core::Json::object());
+    frames(30);
+    const haylen::math::Rect agree = getBounds(*gui, "agree");
+    EXPECT_GE(agree.y, frame.y);
+    EXPECT_LE(agree.getBottom(), frame.getBottom());
+
+    clearEvents();
+    click(agree.getCenter());
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"agree:click"}));
 }
 
 // A dialog whose content fits the screen fades none of it at any spacing of its theme, whose fractions its sizes add up and subtract in different orders.

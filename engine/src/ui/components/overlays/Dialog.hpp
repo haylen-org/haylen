@@ -41,6 +41,12 @@ class Dialog final : public Component {
         return kUnlimitedChildren;
     }
 
+    // The card keeps the pointer from what lies under it, and a finger drags its body while the content is taller than the card.
+    [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {
+        return PointerCoverage::Block;
+    }
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+
   protected:
     [[nodiscard]] Alignment getDefaultAlignment() const noexcept override {
         return Alignment::Center;
@@ -81,6 +87,9 @@ class Dialog final : public Component {
 
     // Whether the content was taller than the card when it was last arranged, so the body scrolls and fades along its edges.
     bool overflowing = false;
+
+    // Where the body that scrolls lay when the card last drew.
+    math::Rect bodyArea{};
     TextValue title;
     TextValue message;
     std::vector<Answer> buttons;
