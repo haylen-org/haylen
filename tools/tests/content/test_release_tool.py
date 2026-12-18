@@ -3,14 +3,14 @@ from pathlib import Path
 import pytest
 
 from haylen.content.content_profile import ContentProfile
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.missing_release_error import MissingReleaseError
 from haylen.model.product_folders import ProductFolders
 from tests.content.content_fixture import ContentFixture
 from tests.content.recording_content_tool import RecordingContentTool
 
 
-class ProtectedReleasesTest:
+class ReleaseToolTest:
     def test_a_release_follows_the_release_that_shipped_before_the_one_of_the_build_folder(self, tmp_path, monkeypatch):
         fixture = ContentFixture(tmp_path, monkeypatch)
         source = fixture.source()
@@ -110,8 +110,8 @@ class ProtectedReleasesTest:
         source = fixture.source()
 
         with pytest.raises(MissingReleaseError, match='Build one with "haylen content build"'):
-            ProtectedReleases.last(source.app, "fake")
+            ReleaseTool.last(source.app, "fake")
         built = fixture.releases.build(source, "fake")
 
-        assert ProtectedReleases.last(source.app, "fake") == built
-        assert ProtectedReleases.last(source.app, "fake", built.folder).folder == built.folder
+        assert ReleaseTool.last(source.app, "fake") == built
+        assert ReleaseTool.last(source.app, "fake", built.folder).folder == built.folder

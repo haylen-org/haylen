@@ -17,8 +17,8 @@ from haylen.model.resolved_product import ResolvedProduct
 from haylen.shaders.app_shaders import AppShaders
 
 
-class ProtectedReleases:
-    """Builds and examines the protected releases of apps with the content tool and the keys of each app. A release lives in `build/apps/<app>-<hash>/release/<profile>/`, which the targets of one content profile share, next to the build cache of the content, and every build follows the release before it, so the chunks that did not change keep their shards. Backends build the release of a resolved product, compile in the bootstrap and inspect the built product, and the content commands verify, inspect, compare and publish it."""
+class ReleaseTool:
+    """The content tool at work on the protected releases of apps, with the keys of each app: it builds and examines them. A release lives in `build/apps/<app>-<hash>/release/<profile>/`, which the targets of one content profile share, next to the build cache of the content, and every build follows the release before it, so the chunks that did not change keep their shards. Backends build the release of a resolved product, compile in the bootstrap and inspect the built product, and the content commands verify, inspect, compare and publish it."""
 
     BOOTSTRAP_FILE = "HaylenBootstrap.cpp"
     # The bootstrap holds the sealed keys of the app, so only its owner reads it.
@@ -31,9 +31,9 @@ class ProtectedReleases:
         self.tool = tool
 
     @staticmethod
-    def of(context: ToolingContext, product: ResolvedProduct) -> ProtectedReleases:
+    def of(context: ToolingContext, product: ResolvedProduct) -> ReleaseTool:
         """The protected releases of a product with the content tool that the pipeline located for it."""
-        return ProtectedReleases(context, ContentTool(context, product.content_tool))
+        return ReleaseTool(context, ContentTool(context, product.content_tool))
 
     @staticmethod
     def root(app: AppManifest) -> Path:
@@ -42,19 +42,19 @@ class ProtectedReleases:
     @staticmethod
     def folder(app: AppManifest, profile: str) -> Path:
         """The folder of the last protected release of an app for a content profile."""
-        return ProtectedReleases.root(app) / profile
+        return ReleaseTool.root(app) / profile
 
     def keys(self, app: AppManifest) -> Path:
         """Returns the key folder of an app, creating its keys on the machine of the developer the first time."""
-        return KeyFolder.of(app.require_identifier(ProtectedReleases.KEYS_IDENTIFIER), self.context.environment).ensure(self.tool)
+        return KeyFolder.of(app.require_identifier(ReleaseTool.KEYS_IDENTIFIER), self.context.environment).ensure(self.tool)
 
     def build(self, source: ReleasePackage, profile: str, previous: Path | None = None) -> ProtectedRelease:
         """Builds the protected release of a package for a content profile and warns when it is larger than the store of the profile accepts. The release follows the one that `previous` names, such as the release that shipped last, which continuous integration keeps, or else the last release of the build folder."""
         app = source.app
         AppShaders(self.context).update(app.folder)
         keys = self.keys(app)
-        root = ProtectedReleases.root(app)
-        folder = ProtectedReleases.folder(app, profile)
+        root = ReleaseTool.root(app)
+        folder = ReleaseTool.folder(app, profile)
         staging = root / f"{profile}.new"
         Folders.remove(staging)
         package = source.package.stage(root / f"{profile}.package")
@@ -86,7 +86,7 @@ class ProtectedReleases:
             stage.append("--ship-deferred")
         self.tool.run(stage)
         self.warn_store_size(shipped, content)
-        return ProtectedRelease(profile, folder, shipped, ProtectedReleases.pack_folders(packs))
+        return ProtectedRelease(profile, folder, shipped, ReleaseTool.pack_folders(packs))
 
     @staticmethod
     def pack_folders(packs: Path) -> MappingProxyType[str, Path]:
@@ -106,19 +106,19 @@ class ProtectedReleases:
     @staticmethod
     def last(app: AppManifest, profile: str, folder: Path | None = None) -> ProtectedRelease:
         """Returns the release in `folder`, or else the last release of the app for a profile, which the content commands examine without building again."""
-        release = folder.resolve() if folder is not None else ProtectedReleases.folder(app, profile)
+        release = folder.resolve() if folder is not None else ReleaseTool.folder(app, profile)
         if not (release / ProtectedRelease.MANIFESTS[0]).is_file():
             raise MissingReleaseError(f'The folder `{Repository.shown(release)}` holds no protected release. Build one with "haylen content build" and the target of the profile "{profile}".')
-        root = ProtectedReleases.root(app)
+        root = ReleaseTool.root(app)
         shipped = root / f"{profile}.shipped"
         # A release that a command names by its folder is examined alone, without the part of it that shipped.
         if folder is not None or not shipped.is_dir():
             return ProtectedRelease(profile, release, release, MappingProxyType({}))
-        return ProtectedRelease(profile, release, shipped, ProtectedReleases.pack_folders(root / f"{profile}.packs"))
+        return ProtectedRelease(profile, release, shipped, ReleaseTool.pack_folders(root / f"{profile}.packs"))
 
     def app_files(self, source: ReleasePackage, release: ProtectedRelease) -> tuple[str, ...]:
         """The names of the files of a release that its app domain needs to start, the manifests and the shards of the code of the app, which the content tool finds in the manifests."""
-        boot = ProtectedReleases.root(source.app) / "app-files"
+        boot = ReleaseTool.root(source.app) / "app-files"
         Folders.remove(boot)
         self.tool.run(["stage", release.folder, "--keys", self.keys(source.app), "--output", boot, "--app-only"])
         names = tuple(sorted(path.name for path in boot.iterdir()))
@@ -127,13 +127,13 @@ class ProtectedReleases:
 
     def bootstrap_source(self, app: AppManifest, profile: str) -> bytes:
         """Returns the source of the bootstrap that the release build of an app compiles in, with its identity, its build, its public signing key and its content keys sealed. It is the same for the same keys, so a generated tree writes it only when the keys change, with `BOOTSTRAP_MODE`."""
-        file = ProtectedReleases.root(app) / f"{profile}.bootstrap" / ProtectedReleases.BOOTSTRAP_FILE
+        file = ReleaseTool.root(app) / f"{profile}.bootstrap" / ReleaseTool.BOOTSTRAP_FILE
         self.tool.run(["bootstrap", "--keys", self.keys(app), "--profile", profile, "--build", app.build, "--output", file])
         return file.read_bytes()
 
     def inspection(self, source: ReleasePackage) -> ReleaseInspection:
         """Returns the inspection of the built products of a package, which knows the keys of the app."""
-        return ReleaseInspection(source, KeyFolder.of(source.app.require_identifier(ProtectedReleases.KEYS_IDENTIFIER), self.context.environment).secrets())
+        return ReleaseInspection(source, KeyFolder.of(source.app.require_identifier(ReleaseTool.KEYS_IDENTIFIER), self.context.environment).secrets())
 
     def verify(self, app: AppManifest, release: Path) -> str:
         """Authenticates every chunk of a release and returns the report of the tool."""
@@ -151,9 +151,9 @@ class ProtectedReleases:
         """Publishes the content of a package as the next generation of a channel of a publication tree. The first generation of a channel keeps the shards of the last release that ships with the app, so installed apps download only what changed."""
         app = source.app
         AppShaders(self.context).update(app.folder)
-        root = ProtectedReleases.root(app)
+        root = ReleaseTool.root(app)
         package = source.package.stage(root / f"{profile}.package")
-        release = ProtectedReleases.folder(app, profile)
+        release = ReleaseTool.folder(app, profile)
         shipped = ["--release", release] if (release / ProtectedRelease.MANIFESTS[1]).is_file() else []
         command: list[object] = ["publish", package, "--keys", self.keys(app), "--profile", profile, "--build", app.build, "--channel", channel, "--output", tree.resolve()]
         self.context.terminal.step(f'Publishing the content of `{Repository.shown(app.folder)}` to the channel "{channel}" of `{Repository.shown(tree)}`')

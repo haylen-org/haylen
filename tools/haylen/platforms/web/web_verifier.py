@@ -1,9 +1,9 @@
 import json
 from collections.abc import Mapping
 
-from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.build_product import BuildProduct
@@ -46,7 +46,7 @@ class WebVerifier:
         if not checks:
             checks.append(VerificationCheck.passed("site", f"The site `{Repository.shown(site)}` holds the page, its runtime and the web modules of the plugins.", WebVerifier.SOURCE))
         if resolved.configuration is Configuration.RELEASE:
-            checks += ProtectedReleases.of(self.context, resolved).inspection(ReleasePackage.of(resolved)).checks(ReleaseEntry.of_folder(site), WebSite.RELEASE)
+            checks += ReleaseTool.of(self.context, resolved).inspection(ReleasePackage.of(resolved)).checks(ReleaseEntry.of_folder(site), WebSite.RELEASE)
             checks += [
                 VerificationCheck.failed("release", f'The site holds the zipped package "{path.relative_to(site).as_posix()}", while a release ships only its protected release.', WebVerifier.SOURCE)
                 for path in sorted(site.rglob("*.zip"))

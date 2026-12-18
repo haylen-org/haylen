@@ -77,7 +77,7 @@ class PlayerBackendTest:
         assert failures[0].outcome is VerificationCheck.Outcome.FAILED
 
     def test_the_run_starts_the_player_of_the_sdk_in_development(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setattr(player_backend, "AppRun", PlayerBackendTest.RecordedRun)
+        monkeypatch.setattr(player_backend, "RunningApp", PlayerBackendTest.RecordedRun)
         PlayerBackendTest.RecordedRun.commands = []
         backend = PlayerBackend(fixture.context)
         product = fixture.resolve(self.app(fixture), "player")

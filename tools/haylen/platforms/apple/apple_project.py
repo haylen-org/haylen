@@ -3,8 +3,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_package import ReleasePackage
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
@@ -41,7 +41,7 @@ class AppleProject:
     INFO_PLIST = "Info.plist"
     ENTITLEMENTS = "App.entitlements"
     PRIVACY = "PrivacyInfo.xcprivacy"
-    BOOTSTRAP = ProtectedReleases.BOOTSTRAP_FILE
+    BOOTSTRAP = ReleaseTool.BOOTSTRAP_FILE
     PACKAGE = "app"
     TARGET = "App"
     MODULE = "HaylenApp"
@@ -154,11 +154,11 @@ class AppleProject:
             self.tree.write_bytes(AppleProject.BOOTSTRAP, AppleProject.DEVELOPMENT_BOOTSTRAP.encode("utf-8"))
             return
 
-        releases = ProtectedReleases.of(self.context, self.product)
+        releases = ReleaseTool.of(self.context, self.product)
         source = ReleasePackage.of(self.product)
         release = releases.build(source, XcodeTarget.RELEASE_PROFILE, self.product.request.previous_release)
         self.tree.copy_folder(AppleProject.PACKAGE, release.shipped)
-        self.tree.write_bytes(AppleProject.BOOTSTRAP, releases.bootstrap_source(source.app, XcodeTarget.RELEASE_PROFILE), ProtectedReleases.BOOTSTRAP_MODE)
+        self.tree.write_bytes(AppleProject.BOOTSTRAP, releases.bootstrap_source(source.app, XcodeTarget.RELEASE_PROFILE), ReleaseTool.BOOTSTRAP_MODE)
 
     @staticmethod
     def origin(contribution: MergedContribution) -> str:

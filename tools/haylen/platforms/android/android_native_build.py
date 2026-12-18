@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.cmake.cmake_app import CMakeApp
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from haylen.model.app_kind import AppKind
@@ -22,7 +22,7 @@ class AndroidNativeBuild:
     PLAYER_LIBRARY = "haylen"
     FOLDER = "native"
     CMAKE_LISTS = f"{FOLDER}/CMakeLists.txt"
-    BOOTSTRAP = f"{FOLDER}/{ProtectedReleases.BOOTSTRAP_FILE}"
+    BOOTSTRAP = f"{FOLDER}/{ReleaseTool.BOOTSTRAP_FILE}"
     PACKAGE = "app/src/main/assets/app"
 
     product: ResolvedProduct
@@ -64,7 +64,7 @@ class AndroidNativeBuild:
             return ""
         # The package of the generated project is what the app ships, which Gradle takes into the assets itself.
         content = f'"${{CMAKE_CURRENT_LIST_DIR}}/../{AndroidNativeBuild.PACKAGE}"'
-        bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ProtectedReleases.BOOTSTRAP_FILE}"' if release else None
+        bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if release else None
         lines = CMakeApp.lines(self.product.app, AndroidNativeBuild.APP_LIBRARY, content, bootstrap)
         return "\n".join(["", *lines]) + "\n"
 
