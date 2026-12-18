@@ -146,11 +146,7 @@ class NativeHost : public Host {
         return keyboard.translate(event);
     }
 
-    // What the platform layer does as the player starts and stops its apps, where its platform needs it, and nothing elsewhere: when an app started or could not start, after an app stopped, after each frame that it keeps running and when development starts.
-    virtual void appStarted(core::Engine&, bool) {}
-    virtual void appStartFailed(const core::Json&) {}
-    virtual void appStopped(bool) {}
-    virtual void frameFinished(core::Engine&) {}
+    // What the platform layer does when development starts, where its platform needs it, and nothing elsewhere. The platform layer hears the apps start and stop through the reports of `haylen.core.Embedding`.
     virtual void developmentEnabled(DevelopmentSession&) {}
 
     // Closes the window at once, without asking the app, which ends the process of desktop apps.

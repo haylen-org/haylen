@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
@@ -64,14 +65,8 @@ class WebPage final {
     // The text of the last paste into the page or the last text it wrote, which a paste of the person into a field of the UI reads.
     [[nodiscard]] static std::string getClipboard();
 
-    // Tells the page when an app starts, with the error that stopped its start, or failed to start, and when it stops, and passes it frame statistics about once per second. A start answers the request of the editor that ran the app.
-    static void reportStarted(core::Engine& engine);
-    static void reportStartFailed(const core::Json& error);
-    static void reportStopped() noexcept;
-    static void reportFrame(core::Engine& engine);
-
-    // Answers the requests of the editor to apply changes once a frame applied them, with what hot reload did in that frame. A frame that runs while changes still wait answers nothing.
-    static void finishFrame();
+    // Hears the reports of the player, which tell the page when an app starts, with the error that stopped its start, or failed to start, and when it stops, pass it frame statistics about once per second and answer the requests of the editor to apply changes once a frame applied them. A start answers the request of the editor that ran the app.
+    static void hear(const core::EmbeddingClient::Report& report);
 
     // Tells the page to fade its splash out over the seconds, once the app drew its first complete frame.
     static void endSplashScreen(float fadeOutSeconds);
@@ -125,6 +120,14 @@ class WebPage final {
     [[nodiscard]] static int getAudioStreamRoom(void* stream) noexcept;
 
   private:
+    static void reportStarted(core::Engine& engine);
+    static void reportStartFailed(const core::Json& error);
+    static void reportStopped() noexcept;
+    static void reportFrame(core::Engine& engine);
+
+    // Answers the requests of the editor to apply changes once a frame applied them, with what hot reload did in that frame. A frame that runs while changes still wait answers nothing.
+    static void finishFrame();
+
     static constexpr double kStatsInterval = 1000.0;
 
     // A request of the editor that failed, with the stable code of the contract, such as `invalidPath`, and the sentence for the person.
