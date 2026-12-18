@@ -19,7 +19,10 @@
 #include "gpu/Devices.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Application.hpp"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -94,6 +97,7 @@ class PlayerTest : public ::testing::Test {
         EventsLost = 10,
         BackLeftStartingApp = 11,
         EdgesMisplaced = 12,
+        ReportsMissed = 13,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -452,6 +456,43 @@ class PlayerTest : public ::testing::Test {
         return doubled && tripled ? Outcome::Clean : Outcome::EdgesMisplaced;
     }
 
+    // Drives the player through `haylen.core.Embedding` as the runtime of a port does, and tells whether the embedder heard the app start, finish its frame and stop, and paused and resumed it.
+    [[nodiscard]] static Outcome driveThroughTheContract(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!start(platform, false)) {
+            return Outcome::TestFailed;
+        }
+
+        const core::EmbeddingClient embedding = RuntimeServices::require<core::EmbeddingClient>(Player::getKernel());
+        if (!embedding.launch(core::EmbeddingClient::Phase::Early)) {
+            return Outcome::TestFailed;
+        }
+
+        std::vector<core::EmbeddingClient::ReportKind> heard;
+        // clang-format off
+        embedding.listen(core::ContractCallback::make<core::EmbeddingClient::Report>([&heard](const core::EmbeddingClient::Report& report) {
+            heard.push_back(report.kind);
+        }), {});
+        // clang-format on
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"name": "Embedded"})");
+        gpu::Devices::add(gpu::Device::Api::Port, std::make_unique<PortDevices>([] { return std::make_unique<gpu::NullDevice>(); }), devices.getLifetime());
+        const std::string package = folder.getPath().string();
+        const std::array<HaylenString, 2> arguments{core::ContractValues::toC("haylen"), core::ContractValues::toC(package)};
+        embedding.create({.arguments = arguments});
+        embedding.start();
+        embedding.frame(1.0 / 60.0);
+        embedding.suspend();
+        const bool paused = Player::isPaused();
+        embedding.resume();
+        const bool resumed = !Player::isPaused();
+        embedding.destroy();
+
+        const std::vector<core::EmbeddingClient::ReportKind> expected{core::EmbeddingClient::ReportKind::Started, core::EmbeddingClient::ReportKind::FrameFinished, core::EmbeddingClient::ReportKind::Stopped};
+        return heard == expected && paused && resumed ? Outcome::Clean : Outcome::ReportsMissed;
+    }
+
     // Plays an app that launches another, and tells whether back stayed with the first app until it played its first frame, went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
@@ -527,6 +568,12 @@ TEST_F(PlayerTest, ReadsTheEdgesThatNativeViewsReserveAtTheScaleOfTheWindow) {
 TEST_F(PlayerTest, KeepsALaunchedAppThroughEveryPressOfBack) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(routeBacks))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// An embedder that drives the player through the contract, as the runtime of a port does, hears every app start, finish its frames and stop, and pauses and resumes it.
+TEST_F(PlayerTest, PlaysAnAppThatTheEmbedderDrivesThroughTheContract) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(driveThroughTheContract))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
 // Every platform reads the events of a frame after the frame before it returned, so each frame that presented ends with a wait for the display, and input reaches the screen as soon as the display allows.

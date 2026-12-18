@@ -1282,6 +1282,7 @@ haylen_enable_coverage(haylen-platform)
 
 # The runtime turns the engine into an app: the player, the native host, the services of the platform and the platform layer that opens the window, runs the frames, reads the input and holds the entry point, while the GPU devices of `haylen-gpu` draw the frames. It is an object library so entry points always reach the final binary.
 set(HAYLEN_RUNTIME_SOURCES
+  src/platform/EmbeddingService.cpp
   src/platform/EventQueueService.cpp
   src/platform/NativeHost.cpp
   src/platform/Player.cpp
