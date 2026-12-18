@@ -54,7 +54,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # The whole history reaches the check of the commit messages, which reads the commits that a push or a pull request brings.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
@@ -65,6 +68,18 @@ jobs:
         run: uv run --locked haylen --verbose engine contract --check
       - name: Test the tooling
         run: uv run --locked pytest
+      # A push checks the commits after the head that the branch had, and a pull request the commits after its base. A push that starts a branch, or whose earlier head left the branch, checks the commits that the branch adds to the default branch.
+      - name: Check the commit messages
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          AFTER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if ! git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+            BEFORE=$(git merge-base "origin/$DEFAULT_BRANCH" "$AFTER")
+          fi
+          uv run --locked haylen --verbose engine commits "$BEFORE..$AFTER"
 
   # The desktop SDK of each system, with the player and the content tool, builds once per run, and the jobs that build apps take it from here, so no job waits for the SDK of another system.
   linux-sdk:
