@@ -14,6 +14,7 @@
 #include "platform/Process.hpp"
 #include "platform/apple/AppleServices.hpp"
 #include "platform/sdl/Runtime.hpp"
+#include "platform/sdl/apple/AppleApplication.hpp"
 
 namespace haylen::platform {
 
@@ -25,7 +26,7 @@ int AppleMain::run(int argc, char* argv[]) {
 #if TARGET_OS_IPHONE && !TARGET_OS_MACCATALYST
     Player::getKernel().refuseExit("An app of iOS, iPadOS, tvOS or visionOS ends only when the person or the system ends it.");
 #endif
-    return sdl::Runtime::run(argc, argv);
+    return sdl::Runtime::run(argc, argv, sdl::AppleApplication::getRuntimeParts());
 }
 
 } // namespace haylen::platform

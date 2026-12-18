@@ -11,6 +11,8 @@
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/sdl/Runtime.hpp"
+#include "platform/web/PageModifiers.hpp"
+#include "platform/web/WebPage.hpp"
 #include "platform/web/WebServices.hpp"
 #include "platform/worker/Runtime.hpp"
 
@@ -34,11 +36,25 @@ int WebMain::run(int argc, char* argv[]) {
         return worker::Runtime::run(argc, argv);
     }
 
-    return sdl::Runtime::run(argc, argv);
+    return sdl::Runtime::run(argc, argv, getPageParts());
+}
+
+// A page plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and its one thread delivers every message only once the frame returns, so the debugger never halts inside a frame there. It hears what the player does with its apps and what every batch of a development server did, reads the scrolls over the canvas on its own and keeps the animation frames of the browser.
+sdl::Runtime::Parts WebMain::getPageParts() {
+    return {.player = {.keepsWindowAfterFailure = true, .overlaysEveryPackage = true}, .playsOnAfterReturn = true, .hearPlayer = &WebPage::hear, .reportReloaded = &WebPage::reportReloaded, .readsWheel = false, .followsAnimationFrames = true};
+}
+
+void WebMain::scroll(math::Vec2 value, bool precise, int modifiers) {
+    sdl::Runtime::scroll(value, precise, PageModifiers::read(modifiers));
 }
 
 } // namespace haylen::platform
 
 int main(int argc, char* argv[]) {
     return haylen::platform::BoundaryGuard::run(__func__, EXIT_FAILURE, [&] { return haylen::platform::WebMain::run(argc, argv); });
+}
+
+// The page reads the scrolls of the wheels and trackpads over the canvas with their units, which SDL leaves out. The modifiers are the bits of shift, control, alt and the super key, from the lowest.
+extern "C" EMSCRIPTEN_KEEPALIVE void haylen_web_scroll(float x, float y, int precise, int modifiers) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebMain::scroll({x, y}, precise != 0, modifiers); });
 }
