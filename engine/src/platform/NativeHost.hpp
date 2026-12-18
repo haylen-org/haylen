@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/math/Insets.hpp"
+#include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/Event.hpp"
@@ -18,6 +19,7 @@
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/WindowStyle.hpp"
+#include "platform/ContractDesktop.hpp"
 #include "platform/Host.hpp"
 #include "platform/KeyboardTranslator.hpp"
 #include "platform/NativeViews.hpp"
@@ -197,6 +199,10 @@ class NativeHost : public Host {
         return systemDisplays;
     }
 
+    [[nodiscard]] const DesktopClient& getDesktop() const noexcept {
+        return desktop;
+    }
+
     // Ends the output with `Output::Ending::Unsupported` and the reason, which the frame thread reads after the announcement.
     void refuseOutput(std::uint32_t number, std::string reason);
 
@@ -221,6 +227,8 @@ class NativeHost : public Host {
     SystemClient system;
     SystemDisplaysClient systemDisplays;
     DeviceScreenClient deviceScreen;
+    DesktopClient desktop;
+    ContractDesktop::Regions passthroughRegions;
     SharedTextInput textInput;
     KeyboardTranslator keyboard;
     std::unordered_map<std::uint32_t, OutputReport> refusedOutputs;

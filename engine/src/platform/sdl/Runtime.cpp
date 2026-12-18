@@ -23,9 +23,10 @@
 #include "gpu/DeviceFactory.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/DesktopClient.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
-#include "platform/Services.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "platform/sdl/Hints.hpp"
 #include "platform/sdl/Host.hpp"
 #include "platform/sdl/WaylandDisplays.hpp"
@@ -300,7 +301,7 @@ void Runtime::showWhenComplete() {
 
 // A desktop window, which no launch screen covers, stays hidden until the app drew its first complete frame, so it never shows empty. The windows of phones, televisions and pages show at once under the splash screen of their platform. A Wayland window shows at once too, since Wayland takes the frames of a window only once it shows and maps it with the first frame it takes, so it shows nothing before.
 bool Runtime::isHiddenUntilComplete() noexcept {
-    return Services::hasDesktop() && !WaylandDisplays::isSession();
+    return RuntimeServices::find<DesktopClient>(Player::getKernel()).isPresent() && !WaylandDisplays::isSession();
 }
 
 // The graphics startup opens the window and starts the device of the first graphics API of the app that starts. The services of the platform place the window where `haylen.json` puts it on the desktop, since they know the desktop points of each monitor. A window without area, such as a canvas that its page hides, holds the start until it has one, so no device starts on a drawable without pixels.
@@ -329,7 +330,7 @@ gpu::Device::Api Runtime::StartupWindow::getApi() const noexcept {
 void Runtime::StartupWindow::open(gpu::Device::Api api) {
     window.open(Player::getOpeningConfig().window, api);
     if (const std::optional<math::Rect> frame = Player::getOpeningFrame()) {
-        Services::setWindowFrame(*frame);
+        RuntimeServices::find<DesktopClient>(Player::getKernel()).setWindowFrame(*frame);
     }
 }
 

@@ -66,16 +66,7 @@ TEST(ServicesTest, RefusesAPlatformWithoutItsSystemTheFoldersOfItsUserDataOrItsD
 TEST(ServicesTest, InstallsTheServicesOfAProcessOnce) {
     MinimalServices::installOnce();
 
-    EXPECT_EQ(Services::getNativeWindow().handle, nullptr);
     EXPECT_THROW(Services::install(MinimalServices::create()), std::invalid_argument);
-}
-
-// Each capability that the platform did not register answers the way its service describes, never as an empty implementation that seems to have worked.
-TEST(ServicesTest, AnswersForEveryCapabilityThePlatformLacks) {
-    MinimalServices::installOnce();
-
-    EXPECT_FALSE(Services::hasDesktop());
-    EXPECT_EQ(Services::getNativeWindow().handle, nullptr);
 }
 
 } // namespace haylen::platform

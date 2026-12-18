@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 29 of the contract.
+The engine follows version 30 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 #### The enum `AnswerState` of platform
 
@@ -1548,6 +1548,62 @@ The parts of the screen over the window that show no content, such as a notch or
 | Field | Type | Description |
 | --- | --- | --- |
 | `areas` | `list<rect>` | Each cutout in framebuffer pixels. |
+
+### `haylen.platform.Desktop`
+
+A singleton service. The desktop of a platform where the app runs in a window that moves among other windows, as on Windows, macOS and Linux. The runtime of a platform provides it only where the platform has such a desktop. The C++ layer calls it through `platform::DesktopClient` and implements it through `platform::DesktopProvider`.
+
+Without a provider: This platform has no desktop, so the window of the app fills its screen or the place that the system gives it, takes no style, background, place, passthrough or drag of its own, and gives native libraries no window.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setWindowStyle(style: struct<Style>)` | Nothing | `frame` | `unsupported` | Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. |
+| `setWindowBackground(color: color)` | Nothing | `frame` | None | Gives the window the color it shows where the app has not drawn yet, on a system that paints a window itself as it shows it. |
+| `setWindowFrame(frame: rect)` | Nothing | `frame` | None | Moves and sizes the content area of the window in the points of the desktop. |
+| `setMousePassthrough(mode: enum<Passthrough>, regions: list<struct<Region>>)` | Nothing | `frame` | None | Lets clicks through the window as the mode says. |
+| `startWindowDrag()` | Nothing | `frame` | None | Moves the window with the mouse while the button that went down last stays down. |
+| `watchWindow()` | Nothing | `frame` | None | Starts following the window once it opened, so its moves and the changes of the displays reach the app. |
+| `updateWindow()` | Nothing | `frame` | None | Reads what happened to the window since the last frame, before every frame of the app. |
+| `getNativeWindow()` | `struct<NativeWindow>` | `frame` | None | Returns the window of the app for native libraries. |
+
+#### The enum `Desktop.Passthrough` of platform
+
+Where clicks pass through the window to what lies under it.
+
+| Value | Description |
+| --- | --- |
+| `off` | Nowhere, so the window takes every click. |
+| `whole` | Everywhere in the window. |
+| `regions` | Everywhere outside the regions where the app keeps the mouse. |
+
+#### The struct `Desktop.Style` of platform
+
+The options of the window that the platform turns into its decorations, window levels and hints at once, because they depend on each other there.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `transparent` | `bool` | Whether the desktop shows through where the app draws nothing. |
+| `resizable` | `bool` | Whether the person can resize the window. |
+| `decorated` | `bool` | Whether the window has the title bar and borders of the system. |
+| `alwaysOnTop` | `bool` | Whether the window stays above the other windows. |
+| `shownInTaskbar` | `bool` | Whether the taskbar or the Dock lists the window. |
+
+#### The struct `Desktop.Region` of platform
+
+A polygon of the window where the app keeps the mouse.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `points` | `list<vec2>` | The outline of the polygon in framebuffer pixels. |
+
+#### The struct `Desktop.NativeWindow` of platform
+
+The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `handle` | `u64` | The address or the id of the window of the system, or 0 before the window opens. |
+| `display` | `u64` | The address of the connection to the window system that the window belongs to, or 0 where the platform has none. |
 
 ## The context scenes
 

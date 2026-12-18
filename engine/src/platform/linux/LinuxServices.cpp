@@ -11,6 +11,7 @@
 #include "haylen/io/Package.hpp"
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/DesktopService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontReader.hpp"
@@ -36,7 +37,8 @@ port::Services LinuxServices::create() {
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&LinuxServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&sdl::LinuxDisplays::read, &sdl::LinuxDisplays::getWindowDisplayId, &LinuxDesktop::getFrame);
-    return {.platform = services, .desktop = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
+    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &LinuxDesktop::setStyle, .background = &LinuxDesktop::setBackground, .frame = &LinuxDesktop::setFrame, .passthrough = &LinuxDesktop::setPassthrough, .drag = &LinuxDesktop::startDrag, .watch = &LinuxDesktop::watch, .update = &LinuxServices::updateWindow, .nativeWindow = &LinuxServices::getNativeWindow});
+    return {.platform = services, .provisions = {port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
 }
 
 void LinuxServices::initialize() {
@@ -94,30 +96,6 @@ std::filesystem::path LinuxServices::getContentStoreDirectory(std::string_view i
     }
 
     return std::filesystem::path(home) / ".cache" / std::string(identifier) / "content";
-}
-
-void LinuxServices::setWindowStyle(const WindowStyle& value) {
-    LinuxDesktop::setStyle(value);
-}
-
-void LinuxServices::setWindowBackground(const math::Color& value) {
-    LinuxDesktop::setBackground(value);
-}
-
-void LinuxServices::setWindowFrame(const math::Rect& value) {
-    LinuxDesktop::setFrame(value);
-}
-
-void LinuxServices::setMousePassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) {
-    LinuxDesktop::setPassthrough(mode, regions);
-}
-
-void LinuxServices::startWindowDrag() {
-    LinuxDesktop::startDrag();
-}
-
-void LinuxServices::watchWindow() {
-    LinuxDesktop::watch();
 }
 
 void LinuxServices::updateWindow() {
