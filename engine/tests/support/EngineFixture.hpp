@@ -35,6 +35,9 @@ class EngineFixture {
         platform::AudioOutputClient audioOutput{};
         std::function<std::unique_ptr<gpu::Device>()> gpuDevice{};
 
+        // Plays the apps on a platform without native parts of plugins.
+        bool nativeParts = true;
+
         // Wraps the package that the engine plays, such as in a package that records where the engine reads its files.
         std::function<std::shared_ptr<io::Package>(std::shared_ptr<io::Package>)> wrapPackage{};
 

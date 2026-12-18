@@ -74,7 +74,7 @@ What the host records and changes:
 
 - User data goes to a folder that the test chooses, and `getPersistCount()` counts the requests to make it durable.
 - The method `createRuntimePlugin()` makes the plugin of the headless runtime, `haylen.platform.headless`, which the engine fixture and the headless player add to the plugins of the process first. It provides `haylen.platform.CrashReports`, whose report file and context `getCrashReports()` returns, since the headless host installs no handlers of native crashes.
-- Bridge calls go to `getPlatformCalls()` with their JSON parameters and byte buffers, instead of reaching native code. The calls that the bridge gave up through a timeout or a cancel go to `getCancelledCalls()`.
+- Bridge calls go to `getPlatformCalls()` with their JSON parameters, byte buffers and data views, through the `haylen.platform.NativeCalls` of the headless runtime, instead of reaching native code. The calls that the bridge gave up through a timeout or a cancel go to `getCancelledCalls()`. The method `removeNativeParts()` plays the process without `haylen.platform.NativeCalls` and `haylen.platform.Screens`, so calls and screens fail with the code `noHandler`, as on a platform without native parts of plugins.
 - The methods `resize(size)`, `setSafeAreaInsets(insets)`, `setFold(fold)` and `setGamepad(index, state)` change what the engine sees. The methods `getTitle()`, `getCursor()`, `getMouseMode()`, `isKeyboardVisible()` and `isQuitRequested()` report what the engine asked for.
 - The method `getNativeViews()` returns the `platform::NativeViews` of the headless screen. A test calls its `reserveInsets(key, insets)`, `releaseInsets(key)`, `coverApp()` and `uncoverApp()` from any thread, the way the native views of plugins do. The engine takes them at the start of the next frame, and they outlive the engines that a test restarts on the host.
 - The method `setNativePlugins(ids)` sets the plugins whose native part the headless platform reports. The method `getErrorReports()` returns the JSON report of every error that stopped an app, in order.
@@ -99,12 +99,15 @@ EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Ap
 
 The argument `files` maps package paths to their contents. Unless the map has it, the fixture adds a `haylen.json` with the name `Test App` and the identifier `com.haylen.app.tests`. It reads the configuration, creates the engine with the given application, or with a `test::TestApplication` that runs no code, so the tests of the core drive the engine from C++, and starts it. User data goes to a temporary folder, which the fixture removes afterwards.
 
-The struct `EngineFixture::Options` has four options:
+The struct `EngineFixture::Options` has these options:
 
 - `development` turns on development on the host before the engine starts, as the player does with `--dev`. A test changes paths with `fixture.package().setFile`, queues them with `fixture.host().getDevelopmentSession()->addChanges(paths)`, and the next frame applies them.
 - `developmentServer` names the WebSocket address of a development server that the session connects to. The package then plays under an `io::OverlayPackage` that takes the files the server sends, as the runtime of the web plays it.
 - `audioOutput` gives the mixer a device that opens through the `platform::AudioOutputClient` of an output of the test.
 - `gpuDevice` makes the GPU device that draws the engine instead of the null device, which [the GPU tests](#the-gpu-tests) use for the reference scenes.
+- `nativeParts` set to `false` plays the apps without native parts of plugins, through `removeNativeParts()` of the host.
+- `wrapPackage` wraps the package that the engine plays, such as in a package that records where the engine reads its files.
+- `processPlugins` adds the plugins of the process of the host, which start with every launch phase before the first engine.
 
 | Member | Purpose |
 | --- | --- |

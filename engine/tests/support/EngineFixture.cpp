@@ -30,6 +30,10 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
     }
 
     headlessHost.setAudioOutput(options.audioOutput);
+    if (!options.nativeParts) {
+        headlessHost.removeNativeParts();
+    }
+
     if (options.gpuDevice) {
         headlessHost.setGpuDeviceMaker(std::move(options.gpuDevice));
     }

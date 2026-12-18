@@ -169,7 +169,6 @@ A port reaches the engine through the headers of `engine/include/haylen/port/`, 
 | `Player.hpp` | `port::Player`, which installs the services and plays apps for the runtime of the port: `installServices`, `launchProcess`, `shutdownProcess`, `create`, `getGraphicsApis`, `initialize`, `frame`, `cleanup`, `getGpuDevice`, `getExitStatus` and `findService`, which finds the services of the contract that the runtime reaches, such as `haylen.platform.EventQueue`. |
 | `Services.hpp` and the services | `port::Services`, the services of the platform by capability, which [the services of a port](#the-services-of-a-port) lists. |
 | `Provision.hpp` | `port::Provision`, a service of the plugin contract that the port provides for a capability it has, with its provider. |
-| `BridgeReplies.hpp` | `port::BridgeReplies`, the answers, events and screen endings of the native parts of plugins, from any thread. |
 | `GpuDevices.hpp` | `port::GpuDevices`, which makes the device of a graphics API of the build, names an API and makes the checking device of `createChecking`, which draws nothing and checks every call against the contract of `gpu::Device`. |
 | `PortDevice.hpp` | `port::PortDevice`, the device of the API `port` that a port with a graphics API of its own defines. |
 
@@ -197,7 +196,6 @@ Every platform, of the engine or of a port, registers the services of the capabi
 | `DisplayService` | The displays of the device, the display of the window, the displays that a browser hides until the person lets the page see every screen, the request for them and the frame of the window. | Required. |
 | `DesktopService` | A desktop of windows: the style, background, frame, passthrough and drag of the window, following it and its native handles for native libraries. | A window that fills its screen, with null native handles. |
 | `ScreenService` | The safe area, the orientation and its lock with the answer of the system, the status bar, the gestures of the system, a fold and cutouts. | A landscape screen, safe everywhere, whose window does not turn, so a lock answers `Unsupported`, without a status bar, gestures, fold or cutouts. |
-| `BridgeService` | The native parts of plugins in the language of the platform, their calls, their screens and the failures that stopped the app. | Calls and screens that fail with the code `noHandler`. |
 
 The platforms of the engine register their services the same way, so the table is also the map of what each platform offers.
 
@@ -209,6 +207,9 @@ The capabilities that the [plugin contract](../reference/contract.md) describes 
 | `haylen.platform.Accessibility` | The screen reader, which takes the tree of accessible elements of the interface of the app as updates of the elements that changed, and its announcements, through a `platform::AccessibilityProvider`. The screen readers of the engine take the roles, states and actions of the interface of the engine, and fail with `unsupported` on menus, scroll areas, links, modal elements, live regions and text that a reader moves through by character. | A tree that nobody wants, and announcements that nobody hears. |
 | `haylen.platform.BackgroundAudio` | Whether the app declared to the system that it plays audio in the background, and running its frames there while it plays, through a `platform::BackgroundAudioProvider`. | Every app plays in the background, with frames that keep running there. |
 | `haylen.platform.Links` | The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance that runs, through a `platform::LinksProvider`. | No process forwards a link, since the platform hands the links to the app that runs. |
+| `haylen.platform.NativeCalls` | The native parts of plugins in the language of the platform, which take the calls of apps with their byte buffers and data views, are told when the app gives a call up and hear the failures that stopped the app, through a `platform::NativeCallsProvider`. The native parts answer through `haylen.platform.NativeReplies`. | Calls that fail with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn. |
+| `haylen.platform.NativeReplies` | What the native parts of plugins answer from any thread: the results of calls, the events of plugins and the ends of screens, through the `platform::NativeRepliesClient` that `port::Player::findService` finds. An event without a name fails with `invalid`. | Provided by the engine. |
+| `haylen.platform.Screens` | The screens of plugins in the language of the platform, such as a paywall or a sign-in flow, which show over the app until they end with one result through `haylen.platform.NativeReplies`, through a `platform::ScreensProvider`. | Screens that fail with the code `noHandler`. |
 | `haylen.platform.Network` | Why the platform blocked a connection and what the project lacks for network access, through a `platform::NetworkProvider`, which the sockets of the engine tell the person when they fail. | Nothing to explain. |
 | `haylen.platform.System` | The name of the platform, what the device and its operating system are, read once in the process, and whether the device has a pointer and a keyboard that repeats held keys, through a `platform::SystemProvider`. The engine adds the architecture and the width of pointers of its build and the GPU of its graphics device. | Required. |
 | `haylen.platform.SystemFonts` | The fonts of the system, which draw the characters that no font of the app holds, through a `platform::SystemFontsProvider`. | No font of the system. |
@@ -218,7 +219,6 @@ The capabilities that the [plugin contract](../reference/contract.md) describes 
 | `haylen.platform.UserData` | The folder of the user data of each app, committing it where the platform saves only on request, such as the database of a browser, and the sentence that keeps the apps from it while something else holds it, through a `platform::UserDataProvider`. | Required. |
 | `haylen.platform.TurnScreen` | A platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS and the large screens of Android do: whether the system leaves the shape of the window free now, whether the window fills its screen, and the screen that asks the person to turn the device, which the engine shows while such a window fills its screen in the shape of the other orientation than the one of the app, through a `platform::TurnScreenProvider`. | Windows that take the orientations of the app, as the windows of phones do. |
 | `haylen.platform.WindowSize` | The size that the app asks for a window without a desktop to place it on, such as a window of visionOS in the space around the person, through a `platform::WindowSizeProvider`. | A window that fills its screen and keeps its size, unless a `DesktopService` places it. |
-
 
 ### The audio output of a port
 
@@ -408,7 +408,7 @@ Every port, whatever the platform, implements the same parts of the engine:
 | Lifecycle | The app states `active`, `inactive` and `background`, suspend and resume, and low memory, handed to the player as events. |
 | Audio | The `haylen.platform.AudioOutput` of the services, which plays the mix of each app on the audio system of the console. |
 | Graphics | A device of the engine named in `GRAPHICS_APIS`, or `port::PortDevice` with the shader command. |
-| Optional services | The services of [the services of a port](#the-services-of-a-port) that the platform has, such as video, the media session and the bridge of native plugins, while the engine answers for each one it lacks. |
+| Optional services | The services of [the services of a port](#the-services-of-a-port) that the platform has, such as video, the media session and the native parts of plugins, while the engine answers for each one it lacks. |
 | Tooling | The engine port that builds the SDK and the backend that generates, builds, verifies, runs and packages apps. |
 
 ## Limits

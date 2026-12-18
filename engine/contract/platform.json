@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "interfaces": [
     {
       "name": "VideoDecoder",
@@ -1271,6 +1271,190 @@
             {"name": "mix", "type": "object<AudioMix>", "documentation": "The mix that the playback reads."}
           ],
           "returns": {"type": "object<AudioPlayback>", "documentation": "The playback, which the mixer releases."}
+        }
+      ]
+    },
+    {
+      "name": "NativeCalls",
+      "kind": "singleton",
+      "documentation": "The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn.",
+      "absent": "This platform runs no native parts of plugins in its own language.",
+      "structs": [
+        {
+          "name": "Plugins",
+          "documentation": "The plugins whose native part the platform loaded.",
+          "fields": [
+            {"name": "ids", "type": "list<string>", "documentation": "The ids of the plugins."}
+          ]
+        },
+        {
+          "name": "Call",
+          "documentation": "A call of an app to the native part of a plugin.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The id of the call, which its answer names."},
+            {"name": "method", "type": "string", "documentation": "The method, such as `camera.scan`."},
+            {"name": "params", "type": "string", "documentation": "The parameters as JSON text."},
+            {"name": "buffers", "type": "list<bytes>", "documentation": "The byte buffers that the parameters refer to, which stay valid until the call returns."},
+            {"name": "views", "type": "list<view>", "documentation": "The data views that the parameters refer to, which stay valid until the call returns, so a part that keeps one takes its own reference."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getPlugins",
+          "documentation": "Returns the plugins whose native part the platform loaded, which stay valid until the next call.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [],
+          "returns": {"type": "struct<Plugins>", "documentation": "The plugins."}
+        },
+        {
+          "name": "dispatch",
+          "documentation": "Hands a call to the handlers of the platform, which answer it exactly once through `haylen.platform.NativeReplies`. A method without a handler answers with the code `noHandler`.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "call", "type": "struct<Call>", "documentation": "The call."}
+          ]
+        },
+        {
+          "name": "cancel",
+          "documentation": "Tells the handler of a call that the app gave it up.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "id", "type": "u64", "documentation": "The id of the call."}
+          ]
+        },
+        {
+          "name": "reportError",
+          "documentation": "Tells the native parts of plugins about a failure that stopped the app.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "report", "type": "string", "documentation": "The report of the failure as JSON text, with its message, its file, its line and its stack."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Screens",
+      "kind": "singleton",
+      "documentation": "The screens of plugins in the language of the platform, such as a paywall, a sign-in flow or a payment page, which show over the app until they end with one result through `haylen.platform.NativeReplies`. A runtime provides it where its platform shows such screens, and the engine ends every screen of a platform without it with the code `noHandler`.",
+      "absent": "This platform shows no screens of plugins.",
+      "structs": [
+        {
+          "name": "Request",
+          "documentation": "The screen of a plugin that the app asks the platform to open. The platform keeps the id, the plugin, the screen and the state where they survive the end of the process, so a result that arrives after the app started again still reaches it with the state.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The id of the screen, which its end names."},
+            {"name": "plugin", "type": "string", "documentation": "The id of the plugin."},
+            {"name": "screen", "type": "string", "documentation": "The name of the screen in the plugin."},
+            {"name": "params", "type": "string", "documentation": "The parameters as JSON text."},
+            {"name": "buffers", "type": "list<bytes>", "documentation": "The byte buffers that the parameters refer to, which stay valid until the call returns."},
+            {"name": "views", "type": "list<view>", "documentation": "The data views that the parameters refer to, which stay valid until the call returns."},
+            {"name": "state", "type": "string", "documentation": "The state that the app keeps with the screen as JSON text."},
+            {"name": "opaque", "type": "bool", "documentation": "Whether the screen hides the app completely."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens the screen over the app, which the engine covered already, and ends it exactly once with the same id, with its result or a failure, such as `cancelled` when the person closed it, `notActive` when the platform cannot present it now or `unsupported`.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<Request>", "documentation": "The screen to open."}
+          ]
+        },
+        {
+          "name": "cancel",
+          "documentation": "Dismisses a screen that the app gave up, where the platform can, which still ends it once it is gone.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "id", "type": "u64", "documentation": "The id of the screen."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NativeReplies",
+      "kind": "singleton",
+      "documentation": "What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.",
+      "structs": [
+        {
+          "name": "Reply",
+          "documentation": "The answer to a call or the end of a screen.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The id of the call or the screen."},
+            {"name": "ok", "type": "bool", "documentation": "Whether the call or the screen succeeded."},
+            {"name": "value", "type": "string", "documentation": "The result, or the failure with its message, its code and its data, as JSON text."},
+            {"name": "buffers", "type": "list<bytes>", "documentation": "The byte buffers that the JSON refers to."}
+          ]
+        },
+        {
+          "name": "Event",
+          "documentation": "An event of a plugin for the app.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the event, such as `camera.frame`."},
+            {"name": "payload", "type": "string", "documentation": "The payload as JSON text."},
+            {"name": "buffers", "type": "list<bytes>", "documentation": "The byte buffers that the JSON refers to."},
+            {"name": "retain", "type": "bool", "documentation": "Whether the event waits for the first listener of its name."},
+            {"name": "batched", "type": "bool", "documentation": "Whether the event reaches the listeners in the list of its frame."},
+            {"name": "keep", "type": "bool", "documentation": "Whether the event waits for the next app while no app runs, as the events of native libraries that the app launches or restarts do."}
+          ]
+        },
+        {
+          "name": "Restored",
+          "documentation": "The end of a screen that the platform kept across the end of the process.",
+          "fields": [
+            {"name": "plugin", "type": "string", "documentation": "The id of the plugin."},
+            {"name": "screen", "type": "string", "documentation": "The name of the screen."},
+            {"name": "state", "type": "string", "documentation": "The state that the app kept with the screen as JSON text."},
+            {"name": "ok", "type": "bool", "documentation": "Whether the screen succeeded."},
+            {"name": "value", "type": "string", "documentation": "The result or the failure as JSON text."},
+            {"name": "buffers", "type": "list<bytes>", "documentation": "The byte buffers that the JSON refers to."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "resolve",
+          "documentation": "Answers a call of `haylen.platform.NativeCalls`.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "reply", "type": "struct<Reply>", "documentation": "The answer."}
+          ]
+        },
+        {
+          "name": "emit",
+          "documentation": "Sends an event of a plugin to the app. Fails with `invalid` for an event without a name.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "event", "type": "struct<Event>", "documentation": "The event."}
+          ]
+        },
+        {
+          "name": "finishScreen",
+          "documentation": "Ends a screen of `haylen.platform.Screens`.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "reply", "type": "struct<Reply>", "documentation": "The end of the screen."}
+          ]
+        },
+        {
+          "name": "restoreScreen",
+          "documentation": "Ends a screen that the platform kept across the end of the process, which the next app hears with the state it kept.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "restored", "type": "struct<Restored>", "documentation": "The end of the screen."}
+          ]
         }
       ]
     }

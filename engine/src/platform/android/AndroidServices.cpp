@@ -8,10 +8,11 @@
 #include "content/FolderStoreFiles.hpp"
 #include "content/ReleasePackage.hpp"
 #include "haylen/content/Bootstrap.hpp"
-#include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/ScreensService.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
@@ -41,7 +42,9 @@ port::Services AndroidServices::create() {
     const auto system = std::make_shared<SystemService>("android", &AndroidServices::getSystemInfo, [] { return !AndroidActivity::isTelevision(); }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&AndroidServices::getUserDataDirectory, nullptr, nullptr);
-    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    const auto nativeCalls = std::make_shared<NativeCallsService>(&JavaBridge::getPlugins, &JavaBridge::dispatch, &JavaBridge::cancel, &JavaBridge::reportError);
+    const auto screens = std::make_shared<ScreensService>(&JavaBridge::openScreen, &JavaBridge::cancelScreen);
+    port::Services registered{.platform = services, .displays = services, .screen = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 
     // Android 8.1 lacks the media data source that the decoder reads the package through, so it decodes no video.
     if (AndroidVideoDecoder::isAvailable()) {
@@ -66,15 +69,6 @@ void AndroidServices::initialize() {
 }
 
 void AndroidServices::shutdown() noexcept {}
-
-// Script errors may quote bytes that are not UTF-8, which reach the plugins replaced instead of failing the report.
-void AndroidServices::reportError(const core::Json& report) {
-    JavaBridge::reportError(report.dump(-1, ' ', false, core::Json::error_handler_t::replace));
-}
-
-std::vector<std::string> AndroidServices::getNativePlugins() {
-    return JavaBridge::getPlugins();
-}
 
 // A protected release is a flat folder of manifests and shards, while a development build ships the package with its index.
 std::shared_ptr<io::Package> AndroidServices::openBundledPackage() {
@@ -171,14 +165,6 @@ void AndroidServices::getCutouts(std::vector<math::Rect>& cutouts) {
     }
 }
 
-void AndroidServices::dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
-    JavaBridge::dispatch(id, method, paramsJson, buffers, views);
-}
-
-void AndroidServices::cancel(std::uint64_t id) {
-    JavaBridge::cancel(id);
-}
-
 SystemInfo AndroidServices::getSystemInfo() {
     return AndroidDeviceInfo::toSystemInfo(JavaBridge::getSystemInfo());
 }
@@ -197,14 +183,6 @@ void AndroidServices::announce(std::string_view text, bool interrupt) {
 
 std::unique_ptr<NativeVideoDecoder> AndroidServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return std::make_unique<AndroidVideoDecoder>(std::move(file), path);
-}
-
-void AndroidServices::openScreen(const ScreenRequest& request) {
-    JavaBridge::openScreen(request);
-}
-
-void AndroidServices::cancelScreen(std::uint64_t id) {
-    JavaBridge::cancelScreen(id);
 }
 
 } // namespace haylen::platform

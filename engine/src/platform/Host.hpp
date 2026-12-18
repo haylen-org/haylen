@@ -81,30 +81,14 @@ class Host : public Window {
     // Reads the text on the clipboard for the app, which iOS, macOS and browsers may let the app read only once the person allows it in a prompt that the read shows. The callback runs exactly once, on any thread and possibly after the engine that asked is gone, with `Granted` and the text, or `Denied` or `Unsupported` with the sentence that says why.
     virtual void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) = 0;
 
-    // Hands a platform call to the handlers of the platform, with the byte buffers that its parameters refer to, which stay valid until it returns.
-    virtual void dispatchPlatformCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) = 0;
-    virtual void cancelPlatformCall(std::uint64_t id) = 0;
-
     // The screen edges that native views of plugins reserve, the largest reservation on each edge in framebuffer pixels, which the engine adds to the safe area.
     [[nodiscard]] virtual math::Insets getReservedInsets() const = 0;
 
     // Whether native UI of plugins covers the app, such as a full screen ad or a sign-in form.
     [[nodiscard]] virtual bool isAppCovered() const = 0;
 
-    // The ids of the plugins whose native part the platform loaded.
-    [[nodiscard]] virtual std::vector<std::string> getNativePlugins() const = 0;
-
-    // Hands the error that stopped the app to native code as the JSON report of `core::AppError::toJson`, with its `message`, `file`, `line`, `traceback` and `frames`.
-    virtual void reportError(const core::Json& report) = 0;
-
     // Runs the low and the high frequency motors of a gamepad, each from 0 to 1, for the seconds, where the gamepad and the platform rumble, and does nothing elsewhere. Zero intensities stop the gamepad.
     virtual void rumbleGamepad(std::size_t index, float low, float high, float seconds) = 0;
-
-    // Opens the screen of a plugin over the app, which the engine covered already. The platform keeps the id, the plugin, the screen and the state where it keeps them across the end of the process, and ends the screen exactly once through `ScreenRelay::finish` with the same id, from any thread, with its result or a failure, such as `cancelled` when the user closed it, `notActive` when the platform cannot present it now or `unsupported`. A screen that ended after the process did reaches the next app through `ScreenRelay::restore` with the kept state.
-    virtual void openScreen(const ScreenRequest& request) = 0;
-
-    // Dismisses a screen that the app gave up, where the platform can, which still ends it through `ScreenRelay::finish` once it is gone.
-    virtual void cancelScreen(std::uint64_t id) = 0;
 
     // The development session of a process that plays an app while it is being made, or null for every app that ships. It outlives the apps that restart on the host.
     [[nodiscard]] virtual DevelopmentSession* getDevelopmentSession() const noexcept = 0;

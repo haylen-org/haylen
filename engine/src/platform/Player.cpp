@@ -25,9 +25,11 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/LinksClient.hpp"
+#include "haylen/platform/NativeCallsClient.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "io/OverlayPackage.hpp"
+#include "platform/EnginePlatform.hpp"
 #include "platform/GraphicsApiOrder.hpp"
 #include "platform/LaunchOptions.hpp"
 #include "platform/MemoryWarning.hpp"
@@ -197,11 +199,15 @@ void Player::end() {
     getCurrent().host->closeWindow();
 }
 
+void Player::reportFailure(const core::Json& report) {
+    EnginePlatform::reportToNativeParts(RuntimeServices::find<NativeCallsClient>(getKernel()), report);
+}
+
 void Player::fail(std::string_view reason) {
     Player& runtime = getCurrent();
     runtime.close();
     core::Log::error("{}", reason);
-    Services::reportError(core::AppError(std::string(reason)).toJson());
+    reportFailure(core::AppError(std::string(reason)).toJson());
     if (runtime.host->keepsWindowAfterFailure()) {
         return;
     }
@@ -311,7 +317,7 @@ bool Player::launchProcess(core::Kernel::Phase phase) {
     } catch (const std::exception& error) {
         const std::string reason = std::format("The plugins of the process could not start. {}", error.what());
         core::Log::error("{}", reason);
-        Services::reportError(core::AppError(reason).toJson());
+        reportFailure(core::AppError(reason).toJson());
         process.exitStatus = 1;
         process.processEnded = true;
         return false;
@@ -595,7 +601,7 @@ void Player::launch() {
         core::Log::error("The engine could not start: {}", error.what());
         core::Json report = core::AppError(error.what()).toJson();
         report["phase"] = "startup";
-        Services::reportError(report);
+        reportFailure(report);
         host->appStartFailed(report);
     }
 
