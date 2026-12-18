@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `de837b320d5284b0ecb41af272ecc8777a0a2156579a3c520d4739e5ff654fd7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2e7d7c345ea3aac2b2dfd957ba15ca598dfd8f47df8a813727ef8b0ab2c50df4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -752,6 +752,26 @@ typedef struct HaylenPlatformOutputsReport {
 // The id of the type of `HaylenPlatformOutputsReport`, the hash of `haylen.platform.Outputs.Report`.
 static const uint64_t HAYLEN_PLATFORM_OUTPUTS_REPORT_TYPE = 0x4ECFC81F0441130FULL;
 
+// The cursor of the system that the pointer shows over the window.
+enum HaylenPlatformWindowCursor { HAYLEN_PLATFORM_WINDOW_CURSOR_DEFAULT = 0, HAYLEN_PLATFORM_WINDOW_CURSOR_ARROW = 1, HAYLEN_PLATFORM_WINDOW_CURSOR_I_BEAM = 2, HAYLEN_PLATFORM_WINDOW_CURSOR_CROSSHAIR = 3, HAYLEN_PLATFORM_WINDOW_CURSOR_POINTING_HAND = 4, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_HORIZONTAL = 5, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_VERTICAL = 6, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_DIAGONAL_DOWN = 7, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_DIAGONAL_UP = 8, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_ALL = 9, HAYLEN_PLATFORM_WINDOW_CURSOR_NOT_ALLOWED = 10 };
+
+// How the mouse behaves over the window.
+enum HaylenPlatformWindowMouseMode { HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_NORMAL = 0, HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_HIDDEN = 1, HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_LOCKED = 2, HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_CONFINED = 3, HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_CONFINED_HIDDEN = 4 };
+
+// The display that a fullscreen covers and the exact mode that it runs it in, which the engine found among the displays of `haylen.platform.SystemDisplays`.
+typedef struct HaylenPlatformWindowFullscreenTarget {
+    HaylenStruct header;
+    HaylenString display;
+    bool exclusive;
+    int32_t width;
+    int32_t height;
+    float refreshRate;
+    float scale;
+} HaylenPlatformWindowFullscreenTarget;
+
+// The id of the type of `HaylenPlatformWindowFullscreenTarget`, the hash of `haylen.platform.Window.FullscreenTarget`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE = 0x3793C76D56B39B7DULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -1091,7 +1111,7 @@ static const char HAYLEN_PLATFORM_DESKTOP_SERVICE[] = "haylen.platform.Desktop";
 
 // The desktop of a platform where the app runs in a window that moves among other windows, as on Windows, macOS and Linux. The runtime of a platform provides it only where the platform has such a desktop.
 typedef struct HaylenPlatformDesktopTable {
-    // Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it.
+    // Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.
     HaylenResult (*setWindowStyle)(void* self, const HaylenPlatformDesktopStyle* style, HaylenError* error);
     // Gives the window the color it shows where the app has not drawn yet, on a system that paints a window itself as it shows it.
     void (*setWindowBackground)(void* self, HaylenColor color);
@@ -1177,6 +1197,53 @@ typedef struct HaylenPlatformOutputsTable {
     // Lets the platform connect the external displays of the device to the app, as `window.externalDisplays` of `haylen.json` asks, where the platform connects them only for an app that declares it, such as an iPhone or an iPad of iOS 27 and later, which mirrors the app on them otherwise.
     void (*setExternalDisplays)(void* self, bool value);
 } HaylenPlatformOutputsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWindowTable`.
+static const char HAYLEN_PLATFORM_WINDOW_SERVICE[] = "haylen.platform.Window";
+
+// The window that the app draws into, as the platform shows it: the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.
+typedef struct HaylenPlatformWindowTable {
+    // Returns the size of the framebuffer of the window in pixels.
+    HaylenVec2 (*getFramebufferSize)(void* self);
+    // Returns the framebuffer pixels in each point of the window.
+    float (*getDpiScale)(void* self);
+    // Returns whether the window fills its screen.
+    bool (*isFullscreen)(void* self);
+    // Fills the display of the target with the window, and answers once with `granted` once the window fills it, or with the state and the sentence that say why it cannot, such as a platform whose window stays on the display that shows it, in the mode that the system picks. The platform may answer during the call or later.
+    HaylenResult (*enterFullscreen)(void* self, const HaylenPlatformWindowFullscreenTarget* target, HaylenCallback answer, HaylenError* error);
+    // Brings the window back from fullscreen, and answers once as `enterFullscreen` does.
+    void (*leaveFullscreen)(void* self, HaylenCallback answer);
+    // Sets the title of the window.
+    void (*setTitle)(void* self, HaylenString value);
+    // Shows the cursor over the window.
+    void (*setCursor)(void* self, uint32_t value);
+    // Puts the mouse in the mode, and answers once with `granted` or with the state and the sentence that say why the platform cannot keep it, which then keeps the mode before it. Every platform grants `normal`.
+    void (*setMouseMode)(void* self, uint32_t mode, HaylenCallback answer);
+    // Returns whether the window opened able to compose its alpha with what lies below it.
+    bool (*canBeTransparent)(void* self);
+    // Returns whether the window system takes a new frame of the window now. A Wayland compositor that still holds the frame callback of the last frame, or that suspends the window, takes none, and a frame then draws nothing while the app runs on.
+    bool (*isTakingFrames)(void* self);
+    // Asks the window to close as its close button does, which the app hears before it closes.
+    void (*requestClose)(void* self);
+    // Closes the window at once, without asking the app, which ends the process of desktop apps.
+    void (*close)(void* self);
+    // Returns whether an app may end itself on the platform, which the apps of phones, TVs and web pages may not.
+    bool (*canQuit)(void* self);
+    // Takes the splash screen of the platform away over the seconds, once the app drew its first complete frame, and shows a window that opened hidden until then.
+    void (*endSplashScreen)(void* self, float fadeOutSeconds);
+    // Keeps the platform responsive while the Lua debugger halts the frame thread: it processes the pending events of the window and the system, which reach the app only once it goes on, and returns whether the platform asks the frame to finish, such as a quit or a window that goes away.
+    bool (*pumpHaltedEvents)(void* self);
+    // Lets the window take the focus of the keyboard, or keeps it from taking it.
+    void (*setFocusable)(void* self, bool value);
+    // Keeps the screen on and the screen saver away while the app runs, and answers once with `granted` or with the state and the sentence that say why the platform cannot.
+    void (*suspendScreenSaver)(void* self, HaylenCallback answer);
+    // Lets the screen turn off and the screen saver start again, and answers once as `suspendScreenSaver` does.
+    void (*resumeScreenSaver)(void* self, HaylenCallback answer);
+    // Paces the frames at the frames per second, or at every refresh of the display for 0.
+    void (*setFrameRate)(void* self, int32_t framesPerSecond);
+    // Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, and the GPU device after it, as `platform::PixelDensityCap` computes it.
+    void (*setMaxPixelDensity)(void* self, float cap);
+} HaylenPlatformWindowTable;
 
 #ifdef __cplusplus
 }

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 35 of the contract.
+The engine follows version 36 of the contract.
 
 ## The context core
 
@@ -1592,7 +1592,7 @@ Without a provider: This platform has no desktop, so the window of the app fills
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `setWindowStyle(style: struct<Style>)` | Nothing | `frame` | `unsupported` | Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. |
+| `setWindowStyle(style: struct<Style>)` | Nothing | `frame` | `unsupported` | Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. |
 | `setWindowBackground(color: color)` | Nothing | `frame` | None | Gives the window the color it shows where the app has not drawn yet, on a system that paints a window itself as it shows it. |
 | `setWindowFrame(frame: rect)` | Nothing | `frame` | None | Moves and sizes the content area of the window in the points of the desktop. |
 | `setMousePassthrough(mode: enum<Passthrough>, regions: list<struct<Region>>)` | Nothing | `frame` | None | Lets clicks through the window as the mode says. |
@@ -1862,6 +1862,78 @@ What the platform reports of an output, which stays valid until the next call.
 | `surface` | `struct<GpuSurface>` | The surface of an output that shows. |
 | `scale` | `f32` | The pixels in a point of the display of the output. |
 | `placed` | `bool` | Whether the window of the output reached its place on its display. A window that has not yet still takes frames, since a window system such as Wayland places a window only once it showed one. |
+
+### `haylen.platform.Window`
+
+A singleton service. The window that the app draws into, as the platform shows it: the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it. The C++ layer calls it through `platform::WindowClient` and implements it through `platform::WindowProvider`.
+
+Without a provider: This platform shows no window.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getFramebufferSize()` | `vec2` | `frame` | None | Returns the size of the framebuffer of the window in pixels. |
+| `getDpiScale()` | `f32` | `frame` | None | Returns the framebuffer pixels in each point of the window. |
+| `isFullscreen()` | `bool` | `frame` | None | Returns whether the window fills its screen. |
+| `enterFullscreen(target: struct<FullscreenTarget>, answer: callback<Answer>)` | Nothing | `frame` | `unsupported` | Fills the display of the target with the window, and answers once with `granted` once the window fills it, or with the state and the sentence that say why it cannot, such as a platform whose window stays on the display that shows it, in the mode that the system picks. The platform may answer during the call or later. |
+| `leaveFullscreen(answer: callback<Answer>)` | Nothing | `frame` | None | Brings the window back from fullscreen, and answers once as `enterFullscreen` does. |
+| `setTitle(value: string)` | Nothing | `frame` | None | Sets the title of the window. |
+| `setCursor(value: enum<Cursor>)` | Nothing | `frame` | None | Shows the cursor over the window. |
+| `setMouseMode(mode: enum<MouseMode>, answer: callback<Answer>)` | Nothing | `frame` | None | Puts the mouse in the mode, and answers once with `granted` or with the state and the sentence that say why the platform cannot keep it, which then keeps the mode before it. Every platform grants `normal`. |
+| `canBeTransparent()` | `bool` | `frame` | None | Returns whether the window opened able to compose its alpha with what lies below it. |
+| `isTakingFrames()` | `bool` | `frame` | None | Returns whether the window system takes a new frame of the window now. A Wayland compositor that still holds the frame callback of the last frame, or that suspends the window, takes none, and a frame then draws nothing while the app runs on. |
+| `requestClose()` | Nothing | `frame` | None | Asks the window to close as its close button does, which the app hears before it closes. |
+| `close()` | Nothing | `frame` | None | Closes the window at once, without asking the app, which ends the process of desktop apps. |
+| `canQuit()` | `bool` | `frame` | None | Returns whether an app may end itself on the platform, which the apps of phones, TVs and web pages may not. |
+| `endSplashScreen(fadeOutSeconds: f32)` | Nothing | `frame` | None | Takes the splash screen of the platform away over the seconds, once the app drew its first complete frame, and shows a window that opened hidden until then. |
+| `pumpHaltedEvents()` | `bool` | `frame` | None | Keeps the platform responsive while the Lua debugger halts the frame thread: it processes the pending events of the window and the system, which reach the app only once it goes on, and returns whether the platform asks the frame to finish, such as a quit or a window that goes away. |
+| `setFocusable(value: bool)` | Nothing | `frame` | None | Lets the window take the focus of the keyboard, or keeps it from taking it. |
+| `suspendScreenSaver(answer: callback<Answer>)` | Nothing | `frame` | None | Keeps the screen on and the screen saver away while the app runs, and answers once with `granted` or with the state and the sentence that say why the platform cannot. |
+| `resumeScreenSaver(answer: callback<Answer>)` | Nothing | `frame` | None | Lets the screen turn off and the screen saver start again, and answers once as `suspendScreenSaver` does. |
+| `setFrameRate(framesPerSecond: i32)` | Nothing | `frame` | None | Paces the frames at the frames per second, or at every refresh of the display for 0. |
+| `setMaxPixelDensity(cap: f32)` | Nothing | `frame` | None | Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, and the GPU device after it, as `platform::PixelDensityCap` computes it. |
+
+#### The enum `Window.Cursor` of platform
+
+The cursor of the system that the pointer shows over the window.
+
+| Value | Description |
+| --- | --- |
+| `default` | The cursor that the system shows by default. |
+| `arrow` | An arrow. |
+| `iBeam` | The bar of text. |
+| `crosshair` | A crosshair. |
+| `pointingHand` | A hand that points, over a link. |
+| `resizeHorizontal` | Arrows to the left and the right. |
+| `resizeVertical` | Arrows up and down. |
+| `resizeDiagonalDown` | Arrows from the top left to the bottom right. |
+| `resizeDiagonalUp` | Arrows from the bottom left to the top right. |
+| `resizeAll` | Arrows in every direction. |
+| `notAllowed` | A sign that the action is not allowed. |
+
+#### The enum `Window.MouseMode` of platform
+
+How the mouse behaves over the window.
+
+| Value | Description |
+| --- | --- |
+| `normal` | A visible pointer that moves freely. |
+| `hidden` | A hidden pointer that moves freely. |
+| `locked` | A hidden pointer that stays in place and reports only its movement. |
+| `confined` | A visible pointer that stays inside the window. |
+| `confinedHidden` | A hidden pointer that stays inside the window. |
+
+#### The struct `Window.FullscreenTarget` of platform
+
+The display that a fullscreen covers and the exact mode that it runs it in, which the engine found among the displays of `haylen.platform.SystemDisplays`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `display` | `string` | The id of the display. |
+| `exclusive` | `bool` | Whether the fullscreen runs the display in the mode of the other fields, or in the mode that the system picks. |
+| `width` | `i32` | The width of the mode in pixels. |
+| `height` | `i32` | The height of the mode in pixels. |
+| `refreshRate` | `f32` | The refresh rate of the mode in hertz. |
+| `scale` | `f32` | The pixels in a point of the mode. |
 
 ## The context scenes
 

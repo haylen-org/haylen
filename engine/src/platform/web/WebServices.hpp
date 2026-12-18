@@ -33,7 +33,9 @@ namespace haylen::platform {
 // The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the web parts of plugins, the mirror of the UI for screen readers, the controllers of the Gamepad API, the windows of the browser that show the outputs of the app on other screens and the video decoder of the browser. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
 class WebServices final : public port::PlatformService {
   public:
-    [[nodiscard]] static port::Services create();
+    // The services of the runtime on the page, whose window SDL opens, and of the Worker mode, whose window the `OffscreenCanvas` of the worker is.
+    [[nodiscard]] static port::Services createOnPage();
+    [[nodiscard]] static port::Services createInWorker();
     void initialize() override;
     void shutdown() noexcept override;
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
@@ -41,6 +43,7 @@ class WebServices final : public port::PlatformService {
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
+    [[nodiscard]] static port::Services create(port::Provision window);
     [[nodiscard]] static math::Insets getSafeAreaInsets();
     [[nodiscard]] static Orientation getOrientation();
     static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
