@@ -18015,7 +18015,7 @@ No carro do dono, com o iPhone 13, o Music Streaming mostra "Loading your music"
 - **Type:** refactor
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** Ramo app-identifiers (62d7fc8c4 e 57417db4a, que entram juntos num só commit no trem): todos os apps se chamam "Haylen <Produto>" com o identificador com.haylen.app.<palavra>, o pacote Kotlin dos testes de interface é com.haylen.app.uitests, e o novo AppIdentifiersTest recusa outro identificador ou nome. O pytest (810), o formato e os testes do engine na round7 (4565) passam. O ramo entra no trem 3. O Haylen Rides assinado espera o iPhone para ser instalado.
+- **Progress:** Ramo app-identifiers (62d7fc8c4 e 57417db4a, que entram juntos num só commit no trem): todos os apps se chamam "Haylen <Produto>" com o identificador com.haylen.app.<palavra>, o pacote Kotlin dos testes de interface é com.haylen.app.uitests, e o novo AppIdentifiersTest recusa outro identificador ou nome. O pytest (810), o formato e os testes do engine na round7 (4565) passam. O ramo entra no trem 3. O Haylen Rides assinado espera o iPhone para ser instalado. A run de push 50173137623 do 57417db4a passou nos três jobs, e o compilador de shaders não caiu de novo no macOS.
 
 #### Description
 
