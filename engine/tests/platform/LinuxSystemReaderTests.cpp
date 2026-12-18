@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,43 +28,24 @@ TEST(LinuxSystemReaderTest, ReadsTheModelOfTheFirstProcessor) {
     EXPECT_EQ(LinuxSystemReader::readCpuName("processor\t: 0\nBogoMIPS\t: 108.00\nCPU implementer\t: 0x41\n"), "");
 }
 
-TEST(LinuxSystemReaderTest, ReadsTheFirstBatteryOfTheSystem) {
-    test::TemporaryDirectory supplies;
-    EXPECT_EQ(LinuxSystemReader::readBattery(supplies.getPath() / "missing"), Battery{.state = Battery::State::None});
-    supplies.write("AC/type", "Mains\n");
-    supplies.write("AC/online", "1\n");
-    supplies.write("hidpp_battery_0/type", "Battery\n");
-    supplies.write("hidpp_battery_0/scope", "Device\n");
-    supplies.write("hidpp_battery_0/capacity", "10\n");
-    EXPECT_EQ(LinuxSystemReader::readBattery(supplies.getPath()), Battery{.state = Battery::State::None});
+TEST(LinuxSystemReaderTest, ReadsTheBatteryOfTheDisplayDeviceOfUPower) {
+    EXPECT_EQ(LinuxSystemReader::readBattery({}), Battery{.state = Battery::State::None});
+    EXPECT_EQ(LinuxSystemReader::readBattery({.present = false, .type = 2, .state = 2, .percentage = 76.0}), Battery{.state = Battery::State::None});
 
-    // A computer with two bays reports the battery of the first one, and a bay without a battery is skipped.
-    supplies.write("BAT0/type", "Battery\n");
-    supplies.write("BAT0/present", "0\n");
-    supplies.write("BAT1/type", "Battery\n");
-    supplies.write("BAT1/capacity", "76\n");
-    supplies.write("BAT1/status", "Discharging\n");
-    supplies.write("BAT2/type", "Battery\n");
-    supplies.write("BAT2/status", "Charging\n");
-    EXPECT_EQ(LinuxSystemReader::readBattery(supplies.getPath()), (Battery{.level = 0.76F, .state = Battery::State::Discharging}));
+    // A display device that sums up a mouse or a power supply is no battery of the computer.
+    EXPECT_EQ(LinuxSystemReader::readBattery({.present = true, .type = 1, .state = 0, .percentage = 0.0}), Battery{.state = Battery::State::None});
 
-    const std::vector<std::pair<std::string, Battery>> statuses{
-        {"Charging", {.level = 0.76F, .charging = true, .state = Battery::State::Charging}},
-        {"Full", {.level = 0.76F, .state = Battery::State::Full}},
-        {"Not charging", {.level = 0.76F, .state = Battery::State::Full}},
-        {"Unknown", {.level = 0.76F, .state = Battery::State::Unknown}},
+    const std::vector<std::pair<std::uint32_t, Battery>> states{
+        {0, {.level = 0.76F, .state = Battery::State::Unknown}}, {1, {.level = 0.76F, .charging = true, .state = Battery::State::Charging}}, {2, {.level = 0.76F, .state = Battery::State::Discharging}}, {3, {.level = 0.76F, .state = Battery::State::Discharging}}, {4, {.level = 0.76F, .state = Battery::State::Full}}, {5, {.level = 0.76F, .state = Battery::State::Full}}, {6, {.level = 0.76F, .state = Battery::State::Discharging}},
     };
 
-    for (const auto& [status, battery] : statuses) {
-        supplies.write("BAT1/status", status + "\n");
-        EXPECT_EQ(LinuxSystemReader::readBattery(supplies.getPath()), battery) << status;
+    for (const auto& [state, battery] : states) {
+        EXPECT_EQ(LinuxSystemReader::readBattery({.present = true, .type = 2, .state = state, .percentage = 76.0}), battery) << state;
     }
 
-    // A capacity that is not a percentage leaves the level unknown.
-    supplies.write("BAT1/capacity", "unknown\n");
-    EXPECT_FALSE(LinuxSystemReader::readBattery(supplies.getPath()).level);
-    supplies.write("BAT1/capacity", "140\n");
-    EXPECT_FALSE(LinuxSystemReader::readBattery(supplies.getPath()).level);
+    // A percentage outside the range leaves the level unknown.
+    EXPECT_FALSE(LinuxSystemReader::readBattery({.present = true, .type = 2, .state = 2, .percentage = 140.0}).level);
+    EXPECT_FALSE(LinuxSystemReader::readBattery({.present = true, .type = 2, .state = 2, .percentage = -1.0}).level);
 }
 
 TEST(LinuxSystemReaderTest, TurnsLocalesIntoLanguageTags) {
