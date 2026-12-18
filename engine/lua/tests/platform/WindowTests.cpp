@@ -42,7 +42,7 @@ class WindowEngineTest : public ::testing::Test {
 
 TEST_F(WindowEngineTest, AppliesTheWindowOptionsOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"decorated": false, "alwaysOnTop": true, "showInTaskbar": false, "focusable": false, "mousePassthrough": true, "resizable": false}})"}});
-    const haylen::platform::HeadlessDevice& host = fixture.device();
+    const haylen::test::TestDevice& host = fixture.device();
     EXPECT_FALSE(host.isDecorated());
     EXPECT_TRUE(host.isAlwaysOnTop());
     EXPECT_FALSE(host.isShownInTaskbar());
@@ -54,7 +54,7 @@ TEST_F(WindowEngineTest, AppliesTheWindowOptionsOfHaylenJson) {
 
 TEST_F(WindowEngineTest, TakesCallsWhoseAnswerNobodyWants) {
     test::LuaFixture fixture;
-    haylen::platform::HeadlessDevice& host = fixture.device();
+    haylen::test::TestDevice& host = fixture.device();
     haylen::platform::Window& window = fixture.engine().getWindow();
     window.setMouseMode(haylen::platform::Window::MouseMode::Locked, {});
     window.setKeepScreenOn(true, {});
@@ -69,7 +69,7 @@ TEST_F(WindowEngineTest, TakesCallsWhoseAnswerNobodyWants) {
 
 TEST_F(WindowEngineTest, OpensAnOrdinaryWindowByDefault) {
     test::LuaFixture fixture;
-    const haylen::platform::HeadlessDevice& host = fixture.device();
+    const haylen::test::TestDevice& host = fixture.device();
     EXPECT_TRUE(host.isDecorated());
     EXPECT_FALSE(host.isAlwaysOnTop());
     EXPECT_TRUE(host.isShownInTaskbar());
@@ -80,7 +80,7 @@ TEST_F(WindowEngineTest, OpensAnOrdinaryWindowByDefault) {
 // The engine paints the color behind the status bar on a canvas of its own, only while the status bar shows over the visible area.
 TEST_F(WindowEngineTest, ShowsTheStatusBarAndPaintsItsColor) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"statusBar": "light", "statusBarColor": "#102030"}})"}});
-    haylen::platform::HeadlessDevice& host = fixture.device();
+    haylen::test::TestDevice& host = fixture.device();
     EXPECT_EQ(host.getStatusBar(), haylen::platform::Window::StatusBar::Light);
     EXPECT_EQ(fixture.engine().getStatusBarColor(), haylen::math::Color::fromHex(0x102030FFU));
     fixture.frames(1);

@@ -360,7 +360,7 @@ TEST(InputLuaAppTest, TakesThePointerDevicesFromTheAppSettings) {
 
 TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     fixture.device().resize({960.0F, 540.0F});
-    fixture.device().getPlatformTextInput().setNative(true);
+    fixture.device().setNativeTextInput(true);
     lua("events = {} input.on('textEdited', function(e) events[#events + 1] = e end)");
     fixture.frames(1);
 

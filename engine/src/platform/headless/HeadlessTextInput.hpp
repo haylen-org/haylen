@@ -7,9 +7,11 @@
 
 namespace haylen::platform {
 
-// Text input of the headless platform. It records what the UI publishes, so tests answer with edits and actions as a native field would.
+// Text input of the headless platform, which edits in a native field where its owner says so. It records what the UI publishes, so tests answer with edits and actions as a native field would.
 class HeadlessTextInput final : public TextInput {
   public:
+    explicit HeadlessTextInput(const bool& value) noexcept : native(value) {}
+
     [[nodiscard]] bool isNative() const noexcept override {
         return native;
     }
@@ -25,9 +27,6 @@ class HeadlessTextInput final : public TextInput {
         tapSlop = value;
     }
 
-    void setNative(bool value) noexcept {
-        native = value;
-    }
     [[nodiscard]] bool isEditing() const noexcept {
         return editing;
     }
@@ -45,7 +44,7 @@ class HeadlessTextInput final : public TextInput {
     std::vector<Field> published;
     std::vector<Field> visibleFields;
     float tapSlop = 0.0F;
-    bool native = false;
+    const bool& native;
     bool editing = false;
 };
 

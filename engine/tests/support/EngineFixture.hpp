@@ -18,8 +18,8 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
 #include "platform/Process.hpp"
-#include "platform/headless/HeadlessDevice.hpp"
 #include "support/TemporaryDirectory.hpp"
+#include "support/TestDevice.hpp"
 
 namespace haylen::test {
 
@@ -64,7 +64,7 @@ class EngineFixture {
 
     // The engine of the app that plays now, which the player replaces when the app restarts or launches another app.
     [[nodiscard]] core::Engine& engine();
-    [[nodiscard]] platform::HeadlessDevice& device() noexcept {
+    [[nodiscard]] TestDevice& device() noexcept {
         return headlessDevice;
     }
     [[nodiscard]] io::MemoryPackage& package() noexcept {
@@ -110,7 +110,7 @@ class EngineFixture {
     void waitUntilTheGpuTakesAFrame();
 
     TemporaryDirectory directory;
-    platform::HeadlessDevice headlessDevice;
+    TestDevice headlessDevice;
     std::shared_ptr<io::MemoryPackage> memoryPackage;
     std::unique_ptr<core::Application> firstApplication;
     ApplicationMaker makeApplication;
