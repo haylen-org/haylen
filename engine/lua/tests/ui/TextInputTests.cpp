@@ -195,7 +195,7 @@ TEST_F(TextInputTest, OpensTheNativeFieldOnceThePressOfAcceptEnds) {
 
 TEST_F(TextInputTest, TakesTheKeyboardFromTheFieldOfTheAppAndGivesItBack) {
     auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Ana"})");
-    haylen::input::AppTextField& appField = getEngine().getAppTextField();
+    haylen::input::AppTextField& appField = getEngine().getService<haylen::input::AppTextField>();
     appField.edit({.text = "abc", .selectionStart = 3, .selectionEnd = 3, .bounds = {10.0F, 10.0F, 200.0F, 40.0F}});
     EXPECT_EQ(getPublished().id, haylen::input::AppTextField::kField);
 
@@ -249,7 +249,7 @@ TEST_F(TextInputTest, StopsEditingWhenTheAppRestarts) {
     fixture.restart();
     EXPECT_FALSE(getInput().isEditing());
 
-    getEngine().getAppTextField().edit({.text = "abc"});
+    getEngine().getService<haylen::input::AppTextField>().edit({.text = "abc"});
     ASSERT_TRUE(getInput().isEditing());
     fixture.restart();
     EXPECT_FALSE(getInput().isEditing());

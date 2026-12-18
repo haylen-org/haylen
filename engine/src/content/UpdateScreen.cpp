@@ -207,7 +207,7 @@ void UpdateScreen::handleEvent(const platform::Event& event) {
 }
 
 void UpdateScreen::update() {
-    const input::Input& input = engine.getInput();
+    const input::Input& input = engine.getService<input::Input>();
     for (std::size_t index = 0; index < input::Input::kMaxGamepads; ++index) {
         if (input.isGamepadPressed(index, input::GamepadButton::DpadLeft) || input.isGamepadPressed(index, input::GamepadButton::DpadRight)) {
             moveFocus();

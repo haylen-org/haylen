@@ -8,6 +8,7 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -23,7 +24,7 @@ class PlayAreaTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
     PlayAreaTest() {
         // clang-format off
-        getEngine().getActions().load(haylen::core::Json::parse(R"({"actions": [
+        getEngine().getService<haylen::input::ActionMaps>().getDefault()->load(haylen::core::Json::parse(R"({"actions": [
             {"name": "move", "type": "vector", "left": ["key:left", "key:a", "button:dpadLeft"], "right": ["key:right", "key:d", "button:dpadRight"], "up": ["key:up", "key:w", "button:dpadUp"], "down": ["key:down", "key:s", "button:dpadDown"], "bindings": ["stick:left"]},
             {"name": "jump", "type": "button", "bindings": ["key:space", "button:south"]},
             {"name": "shoot", "type": "button", "bindings": ["mouse:left"]},
@@ -60,10 +61,10 @@ class PlayAreaTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     [[nodiscard]] float getMove() {
-        return getEngine().getActions().getVector("move").x;
+        return getEngine().getService<haylen::input::ActionMaps>().getDefault()->getVector("move").x;
     }
     [[nodiscard]] bool isDown(const char* action) {
-        return getEngine().getActions().isDown(action);
+        return getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown(action);
     }
     [[nodiscard]] haylen::ui::FocusNavigator::Owner getOwner() {
         return getUi().getFocus().getOwner();
@@ -105,7 +106,7 @@ TEST_F(PlayAreaTest, GivesTheKeyboardToTheControlThatHasTheFocus) {
     // The first direction only shows the ring, and the next ones move the focus while the game reads nothing.
     key(haylen::input::Key::Down);
     hold(haylen::input::Key::Down);
-    EXPECT_FLOAT_EQ(getEngine().getActions().getVector("move").y, 0.0F);
+    EXPECT_FLOAT_EQ(getEngine().getService<haylen::input::ActionMaps>().getDefault()->getVector("move").y, 0.0F);
     release(haylen::input::Key::Down);
     EXPECT_TRUE(isFocused(*gui, "second"));
 
@@ -132,7 +133,7 @@ TEST_F(PlayAreaTest, MovesTheFocusWithTabAndTheFocusAction) {
     // An app remaps it like any navigation action, such as to the pause key that the Play/Pause button of a TV remote sends.
     const std::optional<haylen::input::ActionMap::Binding> pause = haylen::input::ActionMap::Binding::parse("key:pause");
     ASSERT_TRUE(pause.has_value());
-    getEngine().getActions().define({.name = "uiFocus", .bindings = {*pause}});
+    getEngine().getService<haylen::input::ActionMaps>().getDefault()->define({.name = "uiFocus", .bindings = {*pause}});
     key(haylen::input::Key::Pause);
     EXPECT_TRUE(isFocused(*gui, "stage"));
     button(haylen::input::GamepadButton::Back);
@@ -150,10 +151,10 @@ TEST_F(PlayAreaTest, GivesTheGamepadToTheGameOrToTheControls) {
     // A control with the focus takes the stick, the d-pad and the face buttons from the game.
     focus("first");
     stick({0.0F, 1.0F});
-    EXPECT_FLOAT_EQ(getEngine().getActions().getVector("move").y, 0.0F);
-    EXPECT_TRUE(getEngine().getActions().isGamepadAxisCaptured(0, haylen::input::GamepadAxis::LeftY));
+    EXPECT_FLOAT_EQ(getEngine().getService<haylen::input::ActionMaps>().getDefault()->getVector("move").y, 0.0F);
+    EXPECT_TRUE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isGamepadAxisCaptured(0, haylen::input::GamepadAxis::LeftY));
     stick({});
-    EXPECT_FALSE(getEngine().getActions().isGamepadAxisCaptured(0, haylen::input::GamepadAxis::LeftY));
+    EXPECT_FALSE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isGamepadAxisCaptured(0, haylen::input::GamepadAxis::LeftY));
     stick({0.0F, 1.0F});
     stick({});
     EXPECT_TRUE(isFocused(*gui, "second"));
@@ -173,15 +174,15 @@ TEST_F(PlayAreaTest, GivesTheGamepadToTheGameOrToTheControls) {
 TEST_F(PlayAreaTest, TakesBothAxesOfAStickThatADirectionIsBoundTo) {
     const std::optional<haylen::input::ActionMap::Binding> rightStick = haylen::input::ActionMap::Binding::parse("stick:right");
     ASSERT_TRUE(rightStick.has_value());
-    getEngine().getActions().define({.name = "uiDown", .bindings = {*rightStick}});
+    getEngine().getService<haylen::input::ActionMaps>().getDefault()->define({.name = "uiDown", .bindings = {*rightStick}});
     focus("first");
     haylen::input::GamepadState pushed{.connected = true};
     pushed.axes[static_cast<std::size_t>(haylen::input::GamepadAxis::RightX)] = 1.0F;
     pushed.axes[static_cast<std::size_t>(haylen::input::GamepadAxis::RightY)] = 1.0F;
     getFixture().host().setGamepad(0, pushed);
     frames(2);
-    EXPECT_TRUE(getEngine().getActions().isGamepadAxisCaptured(0, haylen::input::GamepadAxis::RightX));
-    EXPECT_TRUE(getEngine().getActions().isGamepadAxisCaptured(0, haylen::input::GamepadAxis::RightY));
+    EXPECT_TRUE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isGamepadAxisCaptured(0, haylen::input::GamepadAxis::RightX));
+    EXPECT_TRUE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isGamepadAxisCaptured(0, haylen::input::GamepadAxis::RightY));
 }
 
 TEST_F(PlayAreaTest, TakesTheFocusFromAClickOrATouchThatTheGameAlsoReads) {
@@ -225,7 +226,7 @@ TEST_F(PlayAreaTest, KeepsAPressWithTheSideThatTookItUntilItIsReleased) {
     hold(haylen::input::Key::Down);
     button(haylen::input::GamepadButton::Back);
     ASSERT_TRUE(isFocused(*gui, "stage"));
-    EXPECT_FLOAT_EQ(getEngine().getActions().getVector("move").y, 0.0F);
+    EXPECT_FLOAT_EQ(getEngine().getService<haylen::input::ActionMaps>().getDefault()->getVector("move").y, 0.0F);
     release(haylen::input::Key::Down);
 }
 

@@ -329,7 +329,7 @@ TEST_F(ScrollArbiterTest, ScrollsAPageWhenAFingerSwipesOverADraggableRow) {
 
 // The mouse that a finger drives for the app never takes the drag from the UI, so the finger still scrolls the page.
 TEST_F(ScrollArbiterTest, AFingerScrollsWhileItAlsoDrivesTheMouse) {
-    getEngine().getPointerEmulation().setTouchAsMouse(true);
+    getEngine().getService<input::PointerEmulation>().setTouchAsMouse(true);
     auto gui = mountLongPage();
     const math::Vec2 inside = getBounds(*gui, "page").getCenter();
     const float top = getBounds(*gui, "content").y;

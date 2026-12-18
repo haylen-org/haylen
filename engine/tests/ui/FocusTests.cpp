@@ -150,10 +150,10 @@ TEST_F(FocusTest, FollowsTheGamepadThatTheDefaultMapReads) {
         {"kind": "button", "id": "a", "text": "A", "autofocus": true}, {"kind": "button", "id": "b", "text": "B"}, {"kind": "button", "id": "c", "text": "C"}
     ]})");
     // clang-format on
-    getEngine().getActions().define({.name = "jump", .type = input::ActionMap::Action::Type::Button, .bindings = {input::ActionMap::Binding{.source = input::ActionMap::Binding::Source::GamepadButton, .gamepadButton = input::GamepadButton::South}}});
-    getEngine().getActions().setDevices({.gamepads = input::ActionMap::Devices::Gamepads::One, .gamepad = 2});
-    const std::shared_ptr<input::ActionMap> first = getEngine().getActionMaps().create({.gamepads = input::ActionMap::Devices::Gamepads::One, .gamepad = 0});
-    first->define(*getEngine().getActions().findAction("jump"));
+    getEngine().getService<input::ActionMaps>().getDefault()->define({.name = "jump", .type = input::ActionMap::Action::Type::Button, .bindings = {input::ActionMap::Binding{.source = input::ActionMap::Binding::Source::GamepadButton, .gamepadButton = input::GamepadButton::South}}});
+    getEngine().getService<input::ActionMaps>().getDefault()->setDevices({.gamepads = input::ActionMap::Devices::Gamepads::One, .gamepad = 2});
+    const std::shared_ptr<input::ActionMap> first = getEngine().getService<input::ActionMaps>().create({.gamepads = input::ActionMap::Devices::Gamepads::One, .gamepad = 0});
+    first->define(*getEngine().getService<input::ActionMaps>().getDefault()->findAction("jump"));
     // clang-format off
     const auto press = [&](std::size_t index, input::GamepadButton pressed) {
         input::GamepadState state{.connected = true};
@@ -186,12 +186,12 @@ TEST_F(FocusTest, FollowsTheGamepadThatTheDefaultMapReads) {
     // The south button of the first player reaches the map of that player while a control has the focus, since the UI does not hear that gamepad.
     press(0, input::GamepadButton::South);
     EXPECT_TRUE(first->isDown("jump"));
-    EXPECT_FALSE(getEngine().getActionMaps().getDefault()->isDown("jump"));
+    EXPECT_FALSE(getEngine().getService<input::ActionMaps>().getDefault()->isDown("jump"));
     EXPECT_TRUE(isFocused(*gui, "b"));
     release(0);
 
     press(2, input::GamepadButton::South);
-    EXPECT_FALSE(getEngine().getActions().isDown("jump"));
+    EXPECT_FALSE(getEngine().getService<input::ActionMaps>().getDefault()->isDown("jump"));
     release(2);
 }
 
@@ -212,7 +212,7 @@ TEST_F(FocusTest, StopsNavigatingWithAKeyHeldWhenTheWindowLostTheFocus) {
     ASSERT_TRUE(isFocused(*gui, "b"));
     getEngine().handleEvent({.type = platform::Event::Type::FocusLost});
     frames(120);
-    EXPECT_FALSE(getEngine().getInput().isKeyDown(input::Key::Down));
+    EXPECT_FALSE(getEngine().getService<input::Input>().isKeyDown(input::Key::Down));
     EXPECT_TRUE(isFocused(*gui, "b"));
 }
 
@@ -497,7 +497,7 @@ TEST_F(FocusTest, TabsFromFieldToFieldWhileTyping) {
 }
 
 TEST_F(FocusTest, TakesAcceptFromTheActionMapWhenTheAppRemapsIt) {
-    getEngine().getActions().load(core::Json::parse(R"({"actions": [{"name": "uiAccept", "type": "button", "bindings": ["key:x"]}]})"));
+    getEngine().getService<input::ActionMaps>().getDefault()->load(core::Json::parse(R"({"actions": [{"name": "uiAccept", "type": "button", "bindings": ["key:x"]}]})"));
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play", "autofocus": true}]})");
     key(input::Key::Enter);
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"play:focus"}));

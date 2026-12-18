@@ -49,7 +49,7 @@ TEST_F(GamepadMotionTest, RunWhatEveryRequestWantsAndStopWithTheLast) {
     fixture.frames(1);
     EXPECT_TRUE(fixture.host().getGamepadMotion().none());
 
-    haylen::input::GamepadMotion& motion = fixture.engine().getGamepadMotion();
+    haylen::input::GamepadMotion& motion = fixture.engine().getService<haylen::input::GamepadMotion>();
     const std::uint64_t tilt = motion.start(makeSensors({haylen::input::MotionSensor::Accelerometer}));
     const std::uint64_t aim = motion.start(makeSensors({haylen::input::MotionSensor::Gyroscope}));
     EXPECT_TRUE(motion.isRunning(tilt));
@@ -69,7 +69,7 @@ TEST_F(GamepadMotionTest, RunWhatEveryRequestWantsAndStopWithTheLast) {
 
 TEST_F(GamepadMotionTest, StopInTheBackgroundAndRunAgainInFront) {
     test::LuaFixture fixture;
-    fixture.engine().getGamepadMotion().start(makeSensors({haylen::input::MotionSensor::Accelerometer}));
+    fixture.engine().getService<haylen::input::GamepadMotion>().start(makeSensors({haylen::input::MotionSensor::Accelerometer}));
     fixture.frames(1);
     EXPECT_EQ(fixture.host().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer}));
 
@@ -84,7 +84,7 @@ TEST_F(GamepadMotionTest, StopInTheBackgroundAndRunAgainInFront) {
 
 TEST_F(GamepadMotionTest, StopWhatRunsWhenTheAppEnds) {
     test::LuaFixture fixture;
-    fixture.engine().getGamepadMotion().start(makeSensors({haylen::input::MotionSensor::Gyroscope}));
+    fixture.engine().getService<haylen::input::GamepadMotion>().start(makeSensors({haylen::input::MotionSensor::Gyroscope}));
     fixture.frames(1);
     EXPECT_TRUE(fixture.host().getGamepadMotion().any());
 

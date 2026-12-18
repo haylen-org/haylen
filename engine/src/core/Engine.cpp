@@ -796,10 +796,6 @@ JobSystem& Engine::getJobs() noexcept {
     return *state->jobs;
 }
 
-input::GestureRecognizer& Engine::getGestures() noexcept {
-    return getService<input::GestureRecognizer>();
-}
-
 debug::Profiler& Engine::getProfiler() noexcept {
     return state->profiler;
 }
@@ -844,30 +840,6 @@ graphics::Viewport& Engine::getViewport() noexcept {
     return getService<graphics::Viewport>();
 }
 
-input::Input& Engine::getInput() noexcept {
-    return getService<input::Input>();
-}
-
-input::ActionMap& Engine::getActions() noexcept {
-    return *getService<input::ActionMaps>().getDefault();
-}
-
-input::ActionMaps& Engine::getActionMaps() noexcept {
-    return getService<input::ActionMaps>();
-}
-
-input::VirtualInput& Engine::getVirtualInput() noexcept {
-    return getService<input::VirtualInput>();
-}
-
-input::PointerEmulation& Engine::getPointerEmulation() noexcept {
-    return getService<input::PointerEmulation>();
-}
-
-input::AppTextField& Engine::getAppTextField() noexcept {
-    return getService<input::AppTextField>();
-}
-
 content::ContentManager& Engine::getContent() noexcept {
     return *state->content;
 }
@@ -878,10 +850,6 @@ assets::Manager& Engine::getAssets() noexcept {
 
 platform::Bridge& Engine::getPlatform() noexcept {
     return state->platform->getBridge();
-}
-
-input::GamepadMotion& Engine::getGamepadMotion() noexcept {
-    return getService<input::GamepadMotion>();
 }
 
 platform::System& Engine::getSystem() noexcept {
