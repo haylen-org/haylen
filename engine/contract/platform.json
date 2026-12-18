@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.",
   "services": [
     {
       "name": "Accessibility",
@@ -450,6 +450,273 @@
           "errors": ["failed"],
           "parameters": [],
           "returns": {"type": "string", "documentation": "The sentence, which stays valid until the next call, or an empty text while the apps can use their user data."}
+        }
+      ]
+    },
+    {
+      "name": "SystemState",
+      "kind": "singleton",
+      "documentation": "What the system tells the engine whenever it changes, which the runtime of every platform reports from any thread and the engine reads on the frame thread: the theme, the battery, the power saving mode, the thermal state, the time zone, the languages of the person and the accessibility settings, which belong to the process so every app that starts reads the last report, and the memory warnings, the links that open the app and the actions of the screen reader. The plugin of the runtime provides it.",
+      "enums": [
+        {
+          "name": "Theme",
+          "documentation": "Whether the system shows light or dark colors.",
+          "values": [
+            {"name": "light", "documentation": "Light colors."},
+            {"name": "dark", "documentation": "Dark colors."}
+          ]
+        },
+        {
+          "name": "BatteryState",
+          "documentation": "What the battery does.",
+          "values": [
+            {"name": "unknown", "documentation": "The platform does not tell it."},
+            {"name": "charging", "documentation": "The battery charges."},
+            {"name": "discharging", "documentation": "The device runs on the battery."},
+            {"name": "full", "documentation": "The battery is full while the device is plugged in."},
+            {"name": "none", "documentation": "The device has no battery."}
+          ]
+        },
+        {
+          "name": "PowerSaving",
+          "documentation": "Whether the person turned the power saving mode of the system on.",
+          "values": [
+            {"name": "unknown", "documentation": "The platform does not tell it."},
+            {"name": "off", "documentation": "The mode is off."},
+            {"name": "on", "documentation": "The mode is on, so the app does less to save the battery."}
+          ]
+        },
+        {
+          "name": "ThermalState",
+          "documentation": "How hot the device runs as the system judges it, where the system slows the device down to cool it.",
+          "values": [
+            {"name": "unknown", "documentation": "The platform does not tell it."},
+            {"name": "nominal", "documentation": "The device runs cool."},
+            {"name": "fair", "documentation": "The device runs warm."},
+            {"name": "serious", "documentation": "The system slows the device down."},
+            {"name": "critical", "documentation": "The system slows the device down hard and may close the app."}
+          ]
+        },
+        {
+          "name": "MemoryLevel",
+          "documentation": "How short of memory the device runs.",
+          "values": [
+            {"name": "warning", "documentation": "The app should free what it can build again."},
+            {"name": "critical", "documentation": "The system may end the app unless it frees memory now."}
+          ]
+        },
+        {
+          "name": "ColorRole",
+          "documentation": "A color that forced colors set, the order of the colors of `AccessibilitySettings.colors`.",
+          "values": [
+            {"name": "canvas", "documentation": "The background of the app."},
+            {"name": "canvasText", "documentation": "The text on the background."},
+            {"name": "linkText", "documentation": "The text of links."},
+            {"name": "grayText", "documentation": "The text of what is disabled."},
+            {"name": "highlight", "documentation": "The background of what is selected."},
+            {"name": "highlightText", "documentation": "The text of what is selected."},
+            {"name": "buttonFace", "documentation": "The background of buttons."},
+            {"name": "buttonText", "documentation": "The text of buttons."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Battery",
+          "documentation": "The battery of the device.",
+          "fields": [
+            {"name": "state", "type": "enum<BatteryState>", "documentation": "What the battery does."},
+            {"name": "charging", "type": "bool", "documentation": "Whether the battery charges."},
+            {"name": "hasLevel", "type": "bool", "documentation": "Whether the platform tells the charge."},
+            {"name": "level", "type": "f32", "documentation": "The charge from 0 to 1, while `hasLevel` is set."}
+          ]
+        },
+        {
+          "name": "Languages",
+          "documentation": "The languages the person prefers.",
+          "fields": [
+            {"name": "tags", "type": "list<string>", "documentation": "The tags of BCP 47 of the languages, most preferred first, in any case and with either separator."}
+          ]
+        },
+        {
+          "name": "AccessibilitySettings",
+          "documentation": "The accessibility settings of the system, where a platform that has no such setting reports its default.",
+          "fields": [
+            {"name": "textScale", "type": "f32", "documentation": "How much larger the system draws body text than its normal size, where 1 is the normal size."},
+            {"name": "textSizes", "type": "list<f32>", "documentation": "How large the system draws text of each family, as the sizes in points that text of the sample sizes of the engine takes, one row of the 12 samples for each of the 6 families display, headline, title, body, label and caption, or no size where the system grows text of every size by the text scale alike."},
+            {"name": "reducedMotion", "type": "bool", "documentation": "Whether the person asked for less motion."},
+            {"name": "highContrast", "type": "bool", "documentation": "Whether the person asked for higher contrast."},
+            {"name": "reducedTransparency", "type": "bool", "documentation": "Whether the person asked for less transparency."},
+            {"name": "screenReader", "type": "bool", "documentation": "Whether a screen reader runs."},
+            {"name": "colors", "type": "list<color>", "documentation": "The colors that the system forces on every app while forced colors are on, one for each value of `ColorRole` in its order, or no color while they are off."}
+          ]
+        },
+        {
+          "name": "AccessibilityAction",
+          "documentation": "An action of the screen reader on an element of the tree that the service `Accessibility` took.",
+          "fields": [
+            {"name": "element", "type": "u64", "documentation": "The id of the element."},
+            {"name": "action", "type": "enum<Accessibility.Action>", "documentation": "The action."},
+            {"name": "selectionStart", "type": "u32", "documentation": "The first grapheme of the selection that the action `setSelection` makes."},
+            {"name": "selectionEnd", "type": "u32", "documentation": "The grapheme after the selection that the action `setSelection` makes."},
+            {"name": "text", "type": "string", "documentation": "The text that the action `replaceText` puts in the field."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setTheme",
+          "documentation": "Reports the theme.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "theme", "type": "enum<Theme>", "documentation": "The theme."}
+          ]
+        },
+        {
+          "name": "setBattery",
+          "documentation": "Reports the battery.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "battery", "type": "struct<Battery>", "documentation": "The battery."}
+          ]
+        },
+        {
+          "name": "setPowerSaving",
+          "documentation": "Reports the power saving mode.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "mode", "type": "enum<PowerSaving>", "documentation": "The mode."}
+          ]
+        },
+        {
+          "name": "setThermalState",
+          "documentation": "Reports the thermal state.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "state", "type": "enum<ThermalState>", "documentation": "The state."}
+          ]
+        },
+        {
+          "name": "setTimeZone",
+          "documentation": "Reports the time zone.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "zone", "type": "string", "documentation": "The IANA name of the time zone, such as `America/Sao_Paulo`."}
+          ]
+        },
+        {
+          "name": "setLanguages",
+          "documentation": "Reports the languages the person prefers. A text that is no language tag is left out with a warning, and the canonical form of each tag stays once.",
+          "thread": "any",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "languages", "type": "struct<Languages>", "documentation": "The languages."}
+          ]
+        },
+        {
+          "name": "setAccessibilitySettings",
+          "documentation": "Reports the accessibility settings.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "settings", "type": "struct<AccessibilitySettings>", "documentation": "The settings, whose lists hold all their values or none."}
+          ]
+        },
+        {
+          "name": "raiseMemoryWarning",
+          "documentation": "Tells that the device runs short of memory, which the app hears at its next frame.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "level", "type": "enum<MemoryLevel>", "documentation": "How short of memory the device runs."}
+          ]
+        },
+        {
+          "name": "receiveLink",
+          "documentation": "Hands over a link that opened the app or reached it while it runs, which the app hears as `linkOpened`.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "url", "type": "string", "documentation": "The link."}
+          ]
+        },
+        {
+          "name": "performAccessibility",
+          "documentation": "Hands over an action of the screen reader, which the interface of the app takes at its next frame.",
+          "thread": "any",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "action", "type": "struct<AccessibilityAction>", "documentation": "The action."}
+          ]
+        },
+        {
+          "name": "getRevision",
+          "documentation": "Answers a number that grows with every report that changes the theme, the battery, the power saving mode, the thermal state, the time zone, the languages or the accessibility settings, so the engine reads them again only when it grew.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The revision."}
+        },
+        {
+          "name": "getTheme",
+          "documentation": "Answers the theme as the platform last reported it, light before any report.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<Theme>", "documentation": "The theme."}
+        },
+        {
+          "name": "getBattery",
+          "documentation": "Answers the battery as the platform last reported it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Battery>", "documentation": "The battery."}
+        },
+        {
+          "name": "getPowerSaving",
+          "documentation": "Answers the power saving mode as the platform last reported it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<PowerSaving>", "documentation": "The mode."}
+        },
+        {
+          "name": "getThermalState",
+          "documentation": "Answers the thermal state as the platform last reported it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<ThermalState>", "documentation": "The state."}
+        },
+        {
+          "name": "getTimeZone",
+          "documentation": "Answers the time zone as the platform last reported it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The IANA name of the time zone, which stays valid until the next call, or an empty text before any report."}
+        },
+        {
+          "name": "getLanguages",
+          "documentation": "Answers the languages the person prefers as the platform last reported them.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<Languages>", "documentation": "The canonical tags, which stay valid until the next call."}
+        },
+        {
+          "name": "getAccessibilitySettings",
+          "documentation": "Answers the accessibility settings as the platform last reported them.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<AccessibilitySettings>", "documentation": "The settings, whose lists stay valid until the next call."}
         }
       ]
     },

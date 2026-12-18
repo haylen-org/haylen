@@ -3,8 +3,7 @@
 #import <Foundation/Foundation.h>
 
 #include "platform/BoundaryGuard.hpp"
-#include "platform/NativeHost.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 
 namespace haylen::platform {
 
@@ -16,7 +15,7 @@ void AppleTimeZone::observe() {
 // Foundation keeps the time zone it read first until it is reset.
 void AppleTimeZone::report() {
     [NSTimeZone resetSystemTimeZone];
-    NativeHost::getSystemState().setTimeZone(NSTimeZone.systemTimeZone.name.UTF8String);
+    Process::getSystemState().reportTimeZone(NSTimeZone.systemTimeZone.name.UTF8String);
 }
 
 } // namespace haylen::platform

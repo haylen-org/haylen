@@ -2,7 +2,7 @@
 
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/MemoryWarning.hpp"
+#include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
 
@@ -24,7 +24,7 @@ void WindowsMemory::observe() {
 void CALLBACK WindowsMemory::lowReached(void*, BOOLEAN) {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
-        MemoryWarning::raise(Event::MemoryLevel::Warning);
+        SystemStateService::reportMemoryWarning(Event::MemoryLevel::Warning);
         waitFor(high, &recovered);
     });
     // clang-format on

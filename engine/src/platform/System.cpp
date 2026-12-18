@@ -9,20 +9,22 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "localization/LocalTime.hpp"
 #include "platform/Host.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemService.hpp"
+#include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
 
 const std::array<std::pair<std::string_view, Theme>, 2> System::kThemeNames{{{"light", Theme::Light}, {"dark", Theme::Dark}}};
 const std::array<std::pair<std::string_view, ThermalState>, 5> System::kThermalStateNames{{{"unknown", ThermalState::Unknown}, {"nominal", ThermalState::Nominal}, {"fair", ThermalState::Fair}, {"serious", ThermalState::Serious}, {"critical", ThermalState::Critical}}};
 
-System::System(Host& owner, core::EventBus& bus, std::string gpuName) : host(owner), events(bus), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(owner.getKernel()).getInfo())), theme(owner.getTheme()), battery(owner.getBattery()), powerSaving(owner.getPowerSaving()), thermalState(owner.getThermalState()), timeZone(owner.getTimeZone()), languagesRevision(owner.getLanguagesRevision()) {
-    languages = owner.getLanguages();
+// The app starts with what the platform reported last, so only what changes while it runs reaches it as an event.
+System::System(Host& owner, core::EventBus& bus, std::string gpuName) : host(owner), events(bus), reports(RuntimeServices::require<SystemStateClient>(owner.getKernel())), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(owner.getKernel()).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
     info.gpuName = std::move(gpuName);
 }
 
@@ -138,53 +140,53 @@ bool System::pump() {
     return publishChanges() || !replies.empty();
 }
 
+// The revision tells of a report without reading every value, and a value that changed back between two frames publishes nothing.
 bool System::publishChanges() {
+    const std::uint64_t reported = reports.getRevision();
+    if (reported == revision) {
+        return false;
+    }
+
+    revision = reported;
     bool published = false;
-    const Theme reportedTheme = host.getTheme();
+    const Theme reportedTheme = SystemStateService::fromContract(reports.getTheme());
     if (reportedTheme != theme) {
         published = true;
         theme = reportedTheme;
         events.emit(SystemThemeChanged{.theme = theme});
     }
 
-    const Battery reportedBattery = host.getBattery();
+    const Battery reportedBattery = SystemStateService::fromContract(reports.getBattery());
     if (reportedBattery != battery) {
         published = true;
         battery = reportedBattery;
         events.emit(BatteryChanged{.battery = battery});
     }
 
-    const std::optional<bool> reportedPowerSaving = host.getPowerSaving();
+    const std::optional<bool> reportedPowerSaving = SystemStateService::fromContract(reports.getPowerSaving());
     if (reportedPowerSaving != powerSaving) {
         published = true;
         powerSaving = reportedPowerSaving;
         events.emit(PowerSavingChanged{.enabled = powerSaving});
     }
 
-    const ThermalState reportedThermalState = host.getThermalState();
+    const ThermalState reportedThermalState = SystemStateService::fromContract(reports.getThermalState());
     if (reportedThermalState != thermalState) {
         published = true;
         thermalState = reportedThermalState;
         events.emit(ThermalStateChanged{.state = thermalState});
     }
 
-    std::string reportedTimeZone = host.getTimeZone();
+    const std::string_view reportedTimeZone = reports.getTimeZone();
     if (reportedTimeZone != timeZone) {
         published = true;
         // The C library keeps the zone it read first, so the local times of the app follow a new one only once it reads the zone again.
-        timeZone = std::move(reportedTimeZone);
+        timeZone = reportedTimeZone;
         localization::LocalTime::reloadZone();
         events.emit(TimeZoneChanged{.timeZone = timeZone});
     }
 
-    // The revision tells of a change without a copy of the list, and a list that changed back between two frames publishes nothing.
-    const std::uint64_t reportedRevision = host.getLanguagesRevision();
-    if (reportedRevision == languagesRevision) {
-        return published;
-    }
-
-    languagesRevision = reportedRevision;
-    std::vector<std::string> reportedLanguages = host.getLanguages();
+    std::vector<std::string> reportedLanguages = readLanguages(reports);
     if (reportedLanguages != languages) {
         languages = std::move(reportedLanguages);
         events.emit(SystemLanguagesChanged{.languages = languages});
@@ -192,6 +194,17 @@ bool System::publishChanges() {
     }
 
     return published;
+}
+
+std::vector<std::string> System::readLanguages(const SystemStateClient& reports) {
+    const SystemStateClient::Languages reported = reports.getLanguages();
+    std::vector<std::string> tags;
+    tags.reserve(reported.tags.size());
+    for (const HaylenString tag : reported.tags) {
+        tags.emplace_back(core::ContractValues::fromC(tag));
+    }
+
+    return tags;
 }
 
 std::string_view System::themeName(Theme value) noexcept {

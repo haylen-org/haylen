@@ -2,14 +2,15 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/core/EventBus.hpp"
 #include "platform/AccessibilityMirror.hpp"
-#include "platform/Host.hpp"
+#include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
 
-Accessibility::Accessibility(Host& owner, core::EventBus& bus, AccessibilityClient reader) : host(owner), events(bus), screenReader(reader), settings(owner.getAccessibilitySettings()), treeWanted(reader.isWanted()) {}
+Accessibility::Accessibility(core::EventBus& bus, AccessibilityClient reader, SystemStateClient state) : events(bus), screenReader(reader), reports(state), revision(state.getRevision()), settings(SystemStateService::fromContract(state.getAccessibilitySettings())), treeWanted(reader.isWanted()) {}
 
 void Accessibility::publish(std::span<const AccessibilityElement> tree, std::uint64_t focusedElement) {
     if (focusedElement == focused && std::ranges::equal(tree, elements)) {
@@ -43,11 +44,16 @@ void Accessibility::takeRequests(std::vector<Request>& taken) {
 }
 
 bool Accessibility::pump() {
-    const AccessibilitySettings reported = host.getAccessibilitySettings();
-    const bool changed = reported != settings;
-    if (changed) {
-        settings = reported;
-        events.emit(AccessibilitySettingsChanged{.settings = settings});
+    bool changed = false;
+    const std::uint64_t reported = reports.getRevision();
+    if (reported != revision) {
+        revision = reported;
+        AccessibilitySettings latest = SystemStateService::fromContract(reports.getAccessibilitySettings());
+        changed = latest != settings;
+        if (changed) {
+            settings = std::move(latest);
+            events.emit(AccessibilitySettingsChanged{.settings = settings});
+        }
     }
 
     const bool wanted = screenReader.isWanted();

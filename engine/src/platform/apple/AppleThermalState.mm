@@ -4,8 +4,7 @@
 
 #include "haylen/platform/ThermalState.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/NativeHost.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 
 namespace haylen::platform {
 
@@ -31,7 +30,7 @@ void AppleThermalState::report() {
         break;
     }
 
-    NativeHost::getSystemState().setThermalState(state);
+    Process::getSystemState().reportThermalState(state);
 }
 
 } // namespace haylen::platform

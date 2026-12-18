@@ -13,14 +13,13 @@
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
+#include "haylen/platform/SystemStateClient.hpp"
 
 namespace haylen::core {
 class EventBus;
 }
 
 namespace haylen::platform {
-
-class Host;
 
 // The accessibility of the running app: the settings of the system, which the engine publishes as `accessibilitySettingsChanged` once per change, the tree of elements that screen readers read, which the UI builds while the platform or the app wants it, the announcements of the app and the actions that screen readers ask for. Every method but `perform` runs on the frame thread.
 class Accessibility final {
@@ -49,8 +48,8 @@ class Accessibility final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    // Reads the tree and the announcements through the screen reader of the platform, which an absent client answers for a platform without one.
-    Accessibility(Host& host, core::EventBus& events, AccessibilityClient reader);
+    // Reads the tree and the announcements through the screen reader of the platform, which an absent client answers for a platform without one, and the settings through what the system reported.
+    Accessibility(core::EventBus& events, AccessibilityClient reader, SystemStateClient reports);
 
     Accessibility(const Accessibility&) = delete;
     Accessibility& operator=(const Accessibility&) = delete;
@@ -94,9 +93,10 @@ class Accessibility final {
   private:
     void send();
 
-    Host& host;
     core::EventBus& events;
     AccessibilityClient screenReader;
+    SystemStateClient reports;
+    std::uint64_t revision = 0;
     AccessibilitySettings settings;
     std::vector<AccessibilityElement> elements;
     std::uint64_t focused = 0;
