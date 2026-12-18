@@ -1,4 +1,4 @@
--- A stage of 3D that compares one world through two cameras with a line that the person drags across the view: the camera `before` draws the part on the left of the line over what the camera of the pane drew, so a setting of the camera, such as an effect of the screen or a curve of tone mapping, shows on one side and not on the other, or two settings show side by side. The mouse and a finger drag the line, and the slider `Split` moves it from the keyboard, a gamepad or a remote. A plate on each side of the line names what that side shows.
+-- A stage of 3D that compares one world through two cameras with a line that the person drags across the view: the camera `before` draws the part on the left of the line, backdrop included, over what the camera of the pane drew, so a setting of the camera, such as an effect of the screen or a curve of tone mapping, shows on one side and not on the other, or two settings show side by side. The mouse and a finger drag the line, and the slider `Split` moves it from the keyboard, a gamepad or a remote. A plate on each side of the line names what that side shows.
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -21,7 +21,7 @@ WipeStage.plateColor = '#C0101420'
 
 function WipeStage:init(entry)
     WipeStage.super.init(self, entry)
-    self.before = graphics3d.newCamera({clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, post = {toneMapping = OrbitView.toneMapping}})
+    self.before = OrbitView.newEye({effects = {}})
     self.split = 0.5
     self.labels = {'Without', 'With'}
     self.splitting = false
@@ -67,7 +67,7 @@ function WipeStage:press(ray, pane, phase, x, y)
     return true
 end
 
--- Draws the world through the camera of the pane, then the part on the left of the line again through the camera `before`, which follows the camera of the pane and clears only the depth, and the line with its plates over both.
+-- Draws the world through the camera of the pane, then the part on the left of the line again through the camera `before`, which follows the camera of the pane and clears to the backdrop of the stage, so no effect of the pane, such as one of the display or the output, shows on the left, and the line with its plates over both.
 function WipeStage:render()
     WipeStage.super.render(self)
     local pane = self.orbit.panes[1]
