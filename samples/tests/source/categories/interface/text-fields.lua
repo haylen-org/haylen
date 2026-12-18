@@ -28,6 +28,7 @@ TextFields.fields = {
 TextFields.diary = 'Dear diary,\nthe raft is ready, the water barrels are full and the wind turns west at dawn, so we sail for the far island before the storm.'
 
 function TextFields:enter()
+    self:hearInput({'textEdited'}, TextFields.showComposition)
     self:frame{
         hint = 'Phones, tablets, TVs and mobile browsers open the keyboard each field asks for, with the return key it names. Tab, or a return key labelled "next", moves to the next field, and Escape brings back the text a field had when it took the focus.',
         code = TextFields.code,
@@ -37,11 +38,7 @@ function TextFields:enter()
 end
 
 -- An input method, such as the Japanese one that turns Latin letters into kana, composes its text in the field before it commits it, and the line under the fields shows that text while it composes.
-function TextFields:event(event)
-    if event.type ~= 'textEdited' then
-        return
-    end
-
+function TextFields:showComposition(event)
     local text = 'No input method composes text.'
     if event.compositionStart then
         local first = utf8.offset(event.text, event.compositionStart + 1)

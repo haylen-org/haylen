@@ -33,6 +33,7 @@ local kFlash = 0.35
 local kModifiers = {'shift', 'control', 'alt', 'super'}
 
 function Keyboard:enter()
+    self:hearInput({'keyDown', 'keyUp', 'character'}, Keyboard.logKey)
     self.keys = {}
     for row, keys in ipairs(kRows) do
         local offset = 0
@@ -72,8 +73,8 @@ function Keyboard:resize(area)
     self.unit = math.min((area.width * 0.7 - 48) / kUnits, (area.height * 0.62) / 5, 64)
 end
 
--- Key events arrive here as soon as the platform sends them, with the repeats of a held key.
-function Keyboard:event(event)
+-- Key events arrive here at the start of the frame after the platform sent them, with the repeats of a held key.
+function Keyboard:logKey(event)
     if event.type == 'keyDown' or event.type == 'keyUp' then
         local repeated = event['repeat'] and ' (repeat)' or ''
         self.journal:add('Event "' .. event.type .. '" of "' .. event.key .. '"' .. repeated, event.type == 'keyDown' and Test.warm or Test.red)

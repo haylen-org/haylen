@@ -32,11 +32,12 @@ function game:enter()
         quit = function() haylen.quit() end,
     })
     self.quest = quest.new(self, images, self.effects, self.hud, self.stage.lane)
+    input.on('mouseDown', function(event) self:grabStrip(event) end, {owner = self})
 end
 
 -- A press on the ground or the grip drags the window of a desktop, which has to start while the button is still down.
-function game:event(event)
-    if not self.desktop.canStrip or event.type ~= 'mouseDown' or event.button ~= 'left' or ui.usingPointer() then
+function game:grabStrip(event)
+    if not self.desktop.canStrip or event.button ~= 'left' or ui.usingPointer() then
         return
     end
     if self.quest:targetAt(event.x, event.y) == nil and self.stage:grabs(event.x, event.y) then

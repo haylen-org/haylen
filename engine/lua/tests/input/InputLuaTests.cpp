@@ -179,10 +179,10 @@ TEST(InputLuaAssetsTest, LoadsActionsFromAssets) {
     EXPECT_EQ(fixture.lua("local input = require('haylen.input') input.loadActions('input.json') return input.actionNames()[1]"), "fire");
 }
 
-TEST_F(InputLuaTest, DeliversEventsToScenesInDesignCoordinates) {
+TEST_F(InputLuaTest, DeliversInputToListenersInDesignCoordinates) {
     fixture.host().resize({960.0F, 540.0F});
     fixture.frames(1);
-    lua("events = {} require('haylen.scene').push({event = function(self, e) events[#events + 1] = e end})");
+    lua("events = {} for _, kind in ipairs({'keyDown', 'character', 'mouseDown', 'mouseScroll', 'touchBegan', 'mouseLeave', 'mouseMove'}) do input.on(kind, function(e) events[#events + 1] = e end) end");
     fixture.frames(1);
 
     haylen::core::Engine& engine = fixture.engine();
@@ -202,8 +202,65 @@ TEST_F(InputLuaTest, DeliversEventsToScenesInDesignCoordinates) {
     EXPECT_EQ(lua("return events[3].type .. ' ' .. events[3].button .. ' ' .. events[3].x .. ',' .. events[3].y"), "mouseDown left 20.0,40.0");
     EXPECT_EQ(lua("return events[4].scrollX .. ' ' .. tostring(events[4].precise)"), "1.0 false");
     EXPECT_EQ(lua("local t = events[5].touches[1] return t.id .. ' ' .. t.x .. ' ' .. tostring(t.changed)"), "7 10.0 true");
-    EXPECT_EQ(lua("return events[6].type .. ' ' .. tostring(events[6].modifiers)"), "mouseLeave nil") << "A change of the focus reaches the bus, not the event hook of a scene.";
+    EXPECT_EQ(lua("return events[6].type .. ' ' .. tostring(events[6].modifiers)"), "mouseLeave nil") << "A change of the focus reaches the bus, not the listeners of the input.";
     EXPECT_EQ(lua("local e = events[7] return e.x .. ',' .. e.y .. ' ' .. e.dx .. ',' .. e.dy .. ' ' .. tostring(e.button) .. ' ' .. tostring(e.modifiers.control and e.modifiers.alt)"), "60.0,80.0 6.0,-8.0 nil true");
+}
+
+// A scene hears the input it listens to only while it takes input, so the scene under another scene hears nothing until that one leaves, and what the leaving scene listened to ends with it.
+TEST_F(InputLuaTest, ScenesHearInputOnlyWhileTheyAreOnTop) {
+    // clang-format off
+    lua(R"(
+        heard = {}
+        local function listening(name)
+            return {enter = function(self) input.on('keyDown', function(event) heard[#heard + 1] = name .. ' ' .. event.key end, {owner = self}) end}
+        end
+        scenes = require('haylen.scene')
+        game, menu = listening('game'), listening('menu')
+        scenes.push(game)
+    )");
+    // clang-format on
+    fixture.frames(1);
+
+    haylen::core::Engine& engine = fixture.engine();
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::A));
+    fixture.frames(1);
+    lua("scenes.push(menu)");
+    fixture.frames(1);
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::B));
+    fixture.frames(1);
+    lua("scenes.pop()");
+    fixture.frames(1);
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::C));
+    fixture.frames(1);
+    EXPECT_EQ(lua("return table.concat(heard, ', ')"), "game a, menu b, game c");
+}
+
+// A listener without an owner hears input while the game runs, an owner hears it in the pause states of its process mode, and a listener stops once its connection is removed.
+TEST_F(InputLuaTest, FollowsTheProcessModeOfTheOwnerAndItsConnection) {
+    // clang-format off
+    lua(R"(
+        heard = {}
+        loose = input.on('keyDown', function(event) heard[#heard + 1] = 'loose ' .. event.key end)
+        menu = {processMode = 'whenPaused'}
+        input.on('keyDown', function(event) heard[#heard + 1] = 'menu ' .. event.key end, {owner = menu})
+    )");
+    // clang-format on
+    haylen::core::Engine& engine = fixture.engine();
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::A));
+    fixture.frames(1);
+    engine.setPaused(true);
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::B));
+    fixture.frames(1);
+    engine.setPaused(false);
+    lua("loose:disconnect()");
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::C));
+    fixture.frames(1);
+    EXPECT_EQ(lua("return table.concat(heard, ', ')"), "loose a, menu b");
+}
+
+TEST_F(InputLuaTest, RefusesAKindThatIsNoInput) {
+    const std::string message = lua("input.on('resized', function() end)");
+    EXPECT_NE(message.find("The input \"resized\" is unknown. Listen to one of \"keyDown\""), std::string::npos) << message;
 }
 
 TEST_F(InputLuaTest, ReadsSingleTouchesAndDeviceSettings) {
@@ -304,7 +361,7 @@ TEST(InputLuaAppTest, TakesThePointerDevicesFromTheAppSettings) {
 TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     fixture.host().resize({960.0F, 540.0F});
     fixture.host().getPlatformTextInput().setNative(true);
-    lua("events = {} require('haylen.scene').push({event = function(self, e) if e.type == 'textEdited' then events[#events + 1] = e end end})");
+    lua("events = {} input.on('textEdited', function(e) events[#events + 1] = e end)");
     fixture.frames(1);
 
     lua("input.editText({text = 'Ana', x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done'})");

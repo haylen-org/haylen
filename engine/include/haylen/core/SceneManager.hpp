@@ -259,6 +259,9 @@ class SceneManager final {
     [[nodiscard]] bool isInputBlocked() const noexcept {
         return pending && pending->options.transition.blockInput;
     }
+
+    // Whether the scene hears the input of the player now: it is the top scene, it is not covered, its process mode runs in the current pause state, no change holds the input back and no error stopped the app.
+    [[nodiscard]] bool isTakingInput(const Scene& scene) const;
     [[nodiscard]] bool isLoadingViewShown() const noexcept {
         return pending && pending->viewShown;
     }
@@ -283,7 +286,6 @@ class SceneManager final {
         return views;
     }
 
-    void event(const platform::Event& event);
     void fixedUpdate(const FrameClock& clock);
     void update(const FrameClock& clock);
     void lateUpdate(const FrameClock& clock);

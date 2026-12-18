@@ -37,7 +37,6 @@ class ScriptedScene final : public haylen::core::Scene {
     void resume(haylen::core::Engine& engine) override;
     void paused(haylen::core::Engine& engine) override;
     void unpaused(haylen::core::Engine& engine) override;
-    void event(haylen::core::Engine& engine, const haylen::platform::Event& event) override;
     void fixedUpdate(haylen::core::Engine& engine, float stepSeconds) override;
     void update(haylen::core::Engine& engine, float deltaSeconds) override;
     void lateUpdate(haylen::core::Engine& engine, float deltaSeconds) override;
@@ -53,6 +52,9 @@ class ScriptedScene final : public haylen::core::Scene {
 
     // Returns a function that resolves the mode of the owner at index once per frame, so a timer or tween follows its owner when the mode changes. It returns `Inherit` once the owner is gone, and it must be destroyed while the Lua state is open.
     [[nodiscard]] static std::function<haylen::core::ProcessMode()> followOwnerMode(lua_State* L, int owner);
+
+    // Whether what the owner at index holds hears the input of the player now. The owner is a scene table, whose scene hears it while it takes input, any other value, which hears it while the mode it gives runs in the current pause state, or none at an index of 0, which hears it while the game is not paused. Nothing of the app hears input while an error stopped it.
+    [[nodiscard]] static bool isHearingInput(lua_State* L, int owner);
 
     // Reads a `processMode` field of the table at index, or `Inherit` when it has none.
     [[nodiscard]] static haylen::core::ProcessMode readProcessMode(lua_State* L, int index);

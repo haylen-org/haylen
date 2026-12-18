@@ -39,8 +39,6 @@ void Scene::paused(Engine&) {}
 
 void Scene::unpaused(Engine&) {}
 
-void Scene::event(Engine&, const platform::Event&) {}
-
 void Scene::fixedUpdate(Engine&, float) {}
 
 void Scene::update(Engine&, float) {}

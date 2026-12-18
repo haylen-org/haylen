@@ -436,11 +436,13 @@ TEST(AutoloadTest, LoadsModulesBeforeMainAndRunsTheirCallbacks) {
         {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lua": {"autoloads": ["state.player-data"]}})"},
         {"source/state/player-data.lua", R"(
             local data = {coins = 0, log = {}}
-            function data:start() self.log[#self.log + 1] = 'start' end
+            function data:start()
+                self.log[#self.log + 1] = 'start'
+                require('haylen.input').on('keyDown', function(event) self.log[#self.log + 1] = event.type end, {owner = self})
+            end
             function data:update(dt) self.coins = self.coins + 1 end
             function data:lateUpdate(dt) self.lateUpdates = (self.lateUpdates or 0) + 1 end
             function data:ui() self.uis = (self.uis or 0) + 1 end
-            function data:event(event) self.log[#self.log + 1] = event.type end
             function data:stop() self.log[#self.log + 1] = 'stop' end
             return data
         )"},
@@ -471,11 +473,11 @@ TEST(AutoloadTest, LoadsModulesBeforeMainAndRunsTheirCallbacks) {
     EXPECT_EQ(fixture.lua("return stopLog[#stopLog]"), "stop");
 }
 
-// The error screen stops the app, so its autoloads hear no more events, like its scenes.
-TEST(AutoloadTest, HearsNoEventsWhileTheErrorScreenShows) {
+// The error screen stops the app, so its autoloads hear no more input, like its scenes.
+TEST(AutoloadTest, HearsNoInputWhileTheErrorScreenShows) {
     test::LuaFixture fixture({
         {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lua": {"autoloads": ["listener"]}})"},
-        {"source/listener.lua", "heard = {} return {event = function(self, event) heard[#heard + 1] = event.type end}"},
+        {"source/listener.lua", "heard = {} return {start = function(self) require('haylen.input').on('keyDown', function(event) heard[#heard + 1] = event.type end, {owner = self}) end}"},
     });
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A});
     fixture.frames(1);
