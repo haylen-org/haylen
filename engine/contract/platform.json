@@ -1,7 +1,147 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.",
   "services": [
+    {
+      "name": "Accessibility",
+      "kind": "singleton",
+      "documentation": "The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine.",
+      "absent": "This platform has no screen reader that apps reach, so the engine builds no tree of accessible elements.",
+      "enums": [
+        {
+          "name": "Role",
+          "documentation": "What an element is to a screen reader.",
+          "values": [
+            {"name": "group", "documentation": "A group of elements, which a reader may skip or enter."},
+            {"name": "text", "documentation": "A text that the person reads."},
+            {"name": "heading", "documentation": "The heading of a part of the interface."},
+            {"name": "image", "documentation": "A picture with a label that describes it."},
+            {"name": "button", "documentation": "A button that the person presses."},
+            {"name": "checkBox", "documentation": "A box that the person checks and clears."},
+            {"name": "switch", "documentation": "A switch that the person turns on and off."},
+            {"name": "radioGroup", "documentation": "A group of radio buttons, of which one is checked."},
+            {"name": "radioButton", "documentation": "A radio button of a group."},
+            {"name": "tabList", "documentation": "The list of the tabs of a view."},
+            {"name": "tab", "documentation": "A tab of a tab list."},
+            {"name": "slider", "documentation": "A slider, which the person moves by steps."},
+            {"name": "textField", "documentation": "A field that the person types text into."},
+            {"name": "comboBox", "documentation": "A field that opens a list of choices."},
+            {"name": "progressBar", "documentation": "A bar that shows how far some work is."},
+            {"name": "list", "documentation": "A list of items."},
+            {"name": "menu", "documentation": "A list of choices that opens over the interface, such as a context menu or the list of a combo box."},
+            {"name": "menuItem", "documentation": "A choice of a menu."},
+            {"name": "scrollArea", "documentation": "An area whose content scrolls."},
+            {"name": "link", "documentation": "A link in a text, which opens what it names."},
+            {"name": "dialog", "documentation": "A dialog over the rest of the interface."},
+            {"name": "alert", "documentation": "A message that the reader tells the person at once."},
+            {"name": "playArea", "documentation": "The area where the app takes its own input, such as the play area of a game."}
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "A state of an element, which is the bit `1 << value` of the field `states` of the element.",
+          "values": [
+            {"name": "disabled", "documentation": "The element takes no action now."},
+            {"name": "checked", "documentation": "The box, the switch or the radio button is on."},
+            {"name": "selected", "documentation": "The item or the tab is selected."},
+            {"name": "focused", "documentation": "The element holds the focus of the interface."},
+            {"name": "expanded", "documentation": "The element shows what it holds, such as an open combo box."},
+            {"name": "busy", "documentation": "The element is still changing, so the reader waits before it reads it."},
+            {"name": "modal", "documentation": "The element is a presentation that hides what lies under it from the reader, such as a dialog or a sheet."},
+            {"name": "clipsChildren", "documentation": "The element shows only the part of each element under it that lies inside its bounds, such as a scroll area, the body of a dialog or a popup."}
+          ]
+        },
+        {
+          "name": "Action",
+          "documentation": "An action that a screen reader can take on an element, which is the bit `1 << value` of the field `actions` of the element.",
+          "values": [
+            {"name": "focus", "documentation": "Moves the focus of the interface to the element."},
+            {"name": "activate", "documentation": "Presses the element, as a tap or the accept of a keyboard does."},
+            {"name": "increment", "documentation": "Moves a slider one step up."},
+            {"name": "decrement", "documentation": "Moves a slider one step down."},
+            {"name": "setSelection", "documentation": "Selects a part of the text of a field, or moves its caret."},
+            {"name": "replaceText", "documentation": "Replaces the text of a field."},
+            {"name": "scrollIntoView", "documentation": "Scrolls the areas around the element until it shows."},
+            {"name": "scrollForward", "documentation": "Scrolls the content of an area one page forward."},
+            {"name": "scrollBackward", "documentation": "Scrolls the content of an area one page back."},
+            {"name": "dismiss", "documentation": "Closes the element the way the back of the system does, such as a dialog, a sheet or a message."}
+          ]
+        },
+        {
+          "name": "Live",
+          "documentation": "How a screen reader tells the person a change of an element or an announcement, as the live regions of the platforms do.",
+          "values": [
+            {"name": "off", "documentation": "The reader tells nothing until the person reaches the element."},
+            {"name": "polite", "documentation": "The reader tells it after what it says now."},
+            {"name": "assertive", "documentation": "The reader tells it at once, interrupting what it says now."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Element",
+          "documentation": "An element of the interface as a screen reader sees it, which an update hands over whole.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The id of the element, which no other element of the tree shares, stays the same while the element lives and is never 0."},
+            {"name": "parent", "type": "u64", "documentation": "The id of the parent of the element, or 0 for an element at the root."},
+            {"name": "order", "type": "u32", "documentation": "The place of the element among the children of its parent, in the order that a reader moves through them."},
+            {"name": "bounds", "type": "rect", "documentation": "The whole box of the element, in framebuffer pixels from the top left corner of the content of its parent, or of the window for an element at the root, so the platform places it on the screen by the offsets of its ancestors and cuts it to the part that its ancestors that clip their children show, where an element out of sight keeps a line without area on the edge of the clip."},
+            {"name": "offset", "type": "vec2", "documentation": "How far the content of the element scrolled, in framebuffer pixels that may hold fractions, which moves every element under it on the screen without an update of those elements."},
+            {"name": "role", "type": "enum<Role>", "documentation": "What the element is."},
+            {"name": "label", "type": "string", "documentation": "What the reader says for the element."},
+            {"name": "value", "type": "string", "documentation": "The value of the element, such as the text of a field or the position of a slider, or an empty text."},
+            {"name": "hint", "type": "string", "documentation": "What the element does, which the reader says after a pause, or an empty text."},
+            {"name": "states", "type": "u32", "documentation": "The states of the element, as the bits of `State`."},
+            {"name": "actions", "type": "u32", "documentation": "The actions that the reader can take on the element, as the bits of `Action`."},
+            {"name": "live", "type": "enum<Live>", "documentation": "How the reader tells the person a change of the label or the value of the element."},
+            {"name": "graphemes", "type": "list<u32>", "documentation": "The length in bytes of each character of the value, where a character is a letter with its marks, so a reader moves through the text by character, or an empty list for an element without text to move through."},
+            {"name": "wordStarts", "type": "list<u32>", "documentation": "The characters of the value where words start, by their place in `graphemes`."},
+            {"name": "lineStarts", "type": "list<u32>", "documentation": "The characters of the value where lines start as they show, by their place in `graphemes`."},
+            {"name": "selectionStart", "type": "u32", "documentation": "The first character of the selection of a field, or the place of its caret, by its place in `graphemes`."},
+            {"name": "selectionEnd", "type": "u32", "documentation": "The character after the selection of a field, which equals `selectionStart` for a caret."}
+          ]
+        },
+        {
+          "name": "Update",
+          "documentation": "The elements that changed since the last update.",
+          "fields": [
+            {"name": "elements", "type": "list<struct<Element>>", "documentation": "The elements that are new or changed, each one whole."},
+            {"name": "removed", "type": "list<u64>", "documentation": "The ids of the elements that went away, with every element under them."},
+            {"name": "replaces", "type": "bool", "documentation": "Whether the update holds every element of the tree, so the platform drops each element that it does not name."},
+            {"name": "focused", "type": "u64", "documentation": "The id of the element that holds the focus, or 0."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "isWanted",
+          "documentation": "Answers whether the platform wants the tree now, such as while a screen reader runs, which the engine reads once per frame.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the engine builds the tree and hands over its changes."}
+        },
+        {
+          "name": "update",
+          "documentation": "Hands the platform the elements that changed since the last update, which the engine sends only while the platform wants the tree and only when something changed. It fails with `invalid` for an element without an id or under an element that the tree lacks, and with `unsupported` for what the screen reader of the platform does not take.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "update", "type": "struct<Update>", "documentation": "The changes of the tree."}
+          ]
+        },
+        {
+          "name": "announce",
+          "documentation": "Asks the screen reader to say a text that no element holds, such as a message of the app.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "text", "type": "string", "documentation": "The text to say."},
+            {"name": "live", "type": "enum<Live>", "documentation": "Whether the reader says it after what it says now or at once, where `off` says nothing."}
+          ]
+        }
+      ]
+    },
     {
       "name": "BackgroundAudio",
       "kind": "singleton",
@@ -14,10 +154,7 @@
           "thread": "frame",
           "errors": [],
           "parameters": [],
-          "returns": {
-            "type": "bool",
-            "documentation": "Whether the app declared that it plays audio in the background."
-          }
+          "returns": {"type": "bool", "documentation": "Whether the app declared that it plays audio in the background."}
         },
         {
           "name": "setEnabled",
@@ -44,10 +181,7 @@
           "parameters": [
             {"name": "socket", "type": "i64", "documentation": "The descriptor of the socket of the system."}
           ],
-          "returns": {
-            "type": "string",
-            "documentation": "The sentence that explains the block, which stays valid while the process lives, or an empty text."
-          }
+          "returns": {"type": "string", "documentation": "The sentence that explains the block, which stays valid while the process lives, or an empty text."}
         },
         {
           "name": "getRequirement",
@@ -55,10 +189,7 @@
           "thread": "frame",
           "errors": [],
           "parameters": [],
-          "returns": {
-            "type": "string",
-            "documentation": "The sentence, which stays valid until the next call, or an empty text."
-          }
+          "returns": {"type": "string", "documentation": "The sentence, which stays valid until the next call, or an empty text."}
         }
       ]
     },
@@ -228,10 +359,7 @@
           "thread": "frame",
           "errors": [],
           "parameters": [],
-          "returns": {
-            "type": "u64",
-            "documentation": "The size in bytes of the text of the largest context."
-          }
+          "returns": {"type": "u64", "documentation": "The size in bytes of the text of the largest context."}
         },
         {
           "name": "setContext",

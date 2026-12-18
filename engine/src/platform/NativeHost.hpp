@@ -119,9 +119,6 @@ class NativeHost : public Host {
     [[nodiscard]] std::vector<std::string> getLanguages() const override;
     [[nodiscard]] std::uint64_t getLanguagesRevision() const override;
     [[nodiscard]] AccessibilitySettings getAccessibilitySettings() const override;
-    [[nodiscard]] bool isAccessibilityTreeWanted() const override;
-    void updateAccessibility(std::span<const AccessibilityElement> elements, std::uint64_t focused) override;
-    void announce(std::string_view text, bool interrupt) override;
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
     void openScreen(const ScreenRequest& request) override;
     void cancelScreen(std::uint64_t id) override;

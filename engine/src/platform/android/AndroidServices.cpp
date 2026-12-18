@@ -10,6 +10,7 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
+#include "platform/AccessibilityService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
@@ -33,7 +34,7 @@ namespace haylen::platform {
 
 port::Services AndroidServices::create() {
     const auto services = std::make_shared<AndroidServices>();
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .accessibility = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 }
 
 std::string_view AndroidServices::getName() const noexcept {
@@ -187,11 +188,11 @@ SystemInfo AndroidServices::getSystemInfo() {
     return AndroidDeviceInfo::toSystemInfo(JavaBridge::getSystemInfo());
 }
 
-bool AndroidServices::isTreeWanted() {
+bool AndroidServices::isTreeWanted() noexcept {
     return JavaBridge::isAccessibilityWanted();
 }
 
-void AndroidServices::update(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
+void AndroidServices::showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
     JavaBridge::updateAccessibility(AccessibilityElement::writeTree(elements, focused));
 }
 

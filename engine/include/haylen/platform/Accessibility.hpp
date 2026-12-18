@@ -4,11 +4,13 @@
 #include <mutex>
 #include <span>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
 
@@ -47,7 +49,8 @@ class Accessibility final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    Accessibility(Host& host, core::EventBus& events);
+    // Reads the tree and the announcements through the screen reader of the platform, which an absent client answers for a platform without one.
+    Accessibility(Host& host, core::EventBus& events, AccessibilityClient reader);
 
     Accessibility(const Accessibility&) = delete;
     Accessibility& operator=(const Accessibility&) = delete;
@@ -67,7 +70,7 @@ class Accessibility final {
         return treeEnabled;
     }
 
-    // Takes the tree the UI built this frame, with the id of the element that holds the focus or 0, and hands it to the platform when it changed since the last one it received.
+    // Takes the tree the UI built this frame, with the id of the element that holds the focus or 0, and hands it whole to the screen reader of the platform when it changed since the last one it received.
     void publish(std::span<const AccessibilityElement> tree, std::uint64_t focused);
     [[nodiscard]] std::span<const AccessibilityElement> getElements() const noexcept {
         return elements;
@@ -89,11 +92,17 @@ class Accessibility final {
     bool pump();
 
   private:
+    void send();
+
     Host& host;
     core::EventBus& events;
+    AccessibilityClient screenReader;
     AccessibilitySettings settings;
     std::vector<AccessibilityElement> elements;
     std::uint64_t focused = 0;
+    std::vector<HaylenPlatformAccessibilityElement> sent;
+    std::unordered_map<std::uint64_t, std::size_t> indices;
+    std::unordered_map<std::uint64_t, std::uint32_t> orders;
     bool treeWanted = false;
     bool treeEnabled = false;
     std::mutex mutex;

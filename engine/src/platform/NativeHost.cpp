@@ -334,18 +334,6 @@ AccessibilitySettings NativeHost::getAccessibilitySettings() const {
     return getSystemState().getAccessibility();
 }
 
-bool NativeHost::isAccessibilityTreeWanted() const {
-    return Services::isAccessibilityTreeWanted();
-}
-
-void NativeHost::updateAccessibility(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
-    Services::updateAccessibility(elements, focused);
-}
-
-void NativeHost::announce(std::string_view text, bool interrupt) {
-    Services::announce(text, interrupt);
-}
-
 std::unique_ptr<VideoDecoder> NativeHost::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return Services::openVideo(std::move(file), path);
 }
