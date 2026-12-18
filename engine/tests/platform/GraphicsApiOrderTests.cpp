@@ -17,8 +17,7 @@ TEST(GraphicsApiOrderTest, PutsTheCommandLineBeforeTheAppAndThePlatform) {
     EXPECT_EQ(GraphicsApiOrder::resolve("", configured), gpu::Devices::order(configured));
     const std::array<gpu::Device::Api, 1> metal{gpu::Device::Api::Metal};
     EXPECT_EQ(GraphicsApiOrder::resolve("metal", configured), gpu::Devices::order(metal));
-    const std::span<const gpu::Device::Api> compiled = gpu::Devices::getApis();
-    EXPECT_EQ(GraphicsApiOrder::resolve("", {}), std::vector<gpu::Device::Api>(compiled.begin(), compiled.end()));
+    EXPECT_EQ(GraphicsApiOrder::resolve("", {}), gpu::Devices::getApis());
 }
 
 TEST(GraphicsApiOrderTest, RefusesANameThatIsNotAGraphicsApi) {
