@@ -2,12 +2,12 @@
 
 #include "haylen/math/Insets.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/NativeHost.hpp"
+#include "platform/Process.hpp"
 #import "platform/apple/HaylenOverlayItem+Runtime.h"
 
 using haylen::math::Insets;
 using haylen::platform::BoundaryGuard;
-using haylen::platform::NativeHost;
+using haylen::platform::Process;
 
 @implementation HaylenOverlayLayer {
     NSMutableArray<HaylenOverlayItem*>* items;
@@ -63,7 +63,7 @@ using haylen::platform::NativeHost;
         [self removeFromSuperview];
 
         for (HaylenOverlayItem* item in items) {
-            NativeHost::getNativeViews().releaseInsets(item.key.UTF8String);
+            Process::getCurrent().getNativeViews().releaseInsets(item.key.UTF8String);
         }
     });
     // clang-format on
@@ -102,7 +102,7 @@ using haylen::platform::NativeHost;
 
         [items removeObject:item];
         [item.view removeFromSuperview];
-        NativeHost::getNativeViews().releaseInsets(item.key.UTF8String);
+        Process::getCurrent().getNativeViews().releaseInsets(item.key.UTF8String);
     });
     // clang-format on
 }
@@ -189,7 +189,7 @@ using haylen::platform::NativeHost;
         for (HaylenOverlayItem* item in items) {
             HaylenPlacement* placement = item.placement;
             if (!item.visible || !placement.reserve || placement.anchor == HaylenPlacementAnchorCenter) {
-                NativeHost::getNativeViews().releaseInsets(item.key.UTF8String);
+                Process::getCurrent().getNativeViews().releaseInsets(item.key.UTF8String);
                 continue;
             }
 
@@ -206,7 +206,7 @@ using haylen::platform::NativeHost;
                 insets.right = static_cast<float>(size.width - CGRectGetMinX(frame));
             }
 
-            NativeHost::getNativeViews().reserveInsets(item.key.UTF8String, insets);
+            Process::getCurrent().getNativeViews().reserveInsets(item.key.UTF8String, insets);
         }
     });
     // clang-format on

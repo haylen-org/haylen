@@ -85,7 +85,7 @@ void LinuxMonitors::memoryWarned(void*, std::uint32_t level, void*) {
 }
 
 void LinuxMonitors::powerSaverChanged(void* monitor, void*, void*) {
-    BoundaryGuard::run(__func__, [&] { Process::getSystemState().reportPowerSaving(isPowerSaverEnabled(monitor) != 0); });
+    BoundaryGuard::run(__func__, [&] { Process::getCurrent().getSystemState().reportPowerSaving(isPowerSaverEnabled(monitor) != 0); });
 }
 
 void LinuxMonitors::localTimeChanged(void*, void*, void*, int, void*) {
