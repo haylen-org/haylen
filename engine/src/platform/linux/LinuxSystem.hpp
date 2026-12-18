@@ -1,22 +1,18 @@
 #pragma once
 
-#include <chrono>
 #include <string>
 
 #include "haylen/platform/SystemInfo.hpp"
 
 namespace haylen::platform {
 
-// The system of Linux as the engine sees it: what the device is, the languages, the battery and the time zone.
+// The system of Linux as the engine sees it: what the device is, the languages and the time zone.
 class LinuxSystem final {
   public:
     [[nodiscard]] static SystemInfo getInfo();
 
     // Reports the languages of the environment of the process, which Linux sets when the session starts and never changes while the app runs.
     static void reportLanguages();
-
-    // Reports the battery now and then every 30 seconds from a thread of its own, since Linux announces no change and some batteries take a while to read.
-    static void watchBattery();
 
     // Reports the time zone of `TZ`, or else the one that `/etc/localtime` links to. A zone that `TZ` names stays for the process.
     static void reportTimeZone();
@@ -25,9 +21,6 @@ class LinuxSystem final {
     static constexpr const char* kLocalTime = "/etc/localtime";
 
   private:
-    static constexpr std::chrono::seconds kBatteryInterval{30};
-    static constexpr const char* kPowerSupplies = "/sys/class/power_supply";
-
     [[nodiscard]] static std::string getSystemVersion();
     [[nodiscard]] static std::string getVariable(const char* name);
 };
