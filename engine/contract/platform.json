@@ -13,6 +13,22 @@
       ]
     },
     {
+      "name": "GpuApi",
+      "documentation": "A graphics API that a GPU device draws through, with the names of `gpu::Device::kApiNames`.",
+      "values": [
+        {"name": "none", "documentation": "No graphics API, such as a window that is not open for one."},
+        {"name": "metal", "documentation": "Metal."},
+        {"name": "direct3D11", "documentation": "Direct3D 11."},
+        {"name": "direct3D12", "documentation": "Direct3D 12."},
+        {"name": "vulkan", "documentation": "Vulkan."},
+        {"name": "openGl", "documentation": "OpenGL."},
+        {"name": "openGlEs", "documentation": "OpenGL ES."},
+        {"name": "webGl2", "documentation": "WebGL2."},
+        {"name": "webGpu", "documentation": "WebGPU."},
+        {"name": "port", "documentation": "The graphics API of the device of a port."}
+      ]
+    },
+    {
       "name": "GpuSurfaceKind",
       "documentation": "What the handles of a surface that the GPU device draws into are.",
       "values": [
@@ -73,7 +89,8 @@
         {"name": "windowHeight", "type": "i32", "documentation": "The height of the window."},
         {"name": "sampleCount", "type": "i32", "documentation": "The samples of each pixel."},
         {"name": "vsync", "type": "bool", "documentation": "Whether the surface presents at the refresh of its display."},
-        {"name": "transparent", "type": "bool", "documentation": "Whether the window shows what lies behind it through the alpha of its pixels."}
+        {"name": "transparent", "type": "bool", "documentation": "Whether the window shows what lies behind it through the alpha of its pixels."},
+        {"name": "detached", "type": "bool", "documentation": "Whether the window of the surface is gone for now, such as the window of an Android activity in the background. A device that draws through the context of the window starts on it without a drawable, any other device starts without a surface, and the runtime hands the device the window once it comes back."}
       ]
     }
   ],
@@ -2237,7 +2254,7 @@
     {
       "name": "Window",
       "kind": "singleton",
-      "documentation": "The window that the app draws into, as the platform shows it: the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.",
+      "documentation": "The window that the app draws into, as the platform shows it: the surface that the GPU device of each graphics API draws into, the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.",
       "absent": "This platform shows no window.",
       "enums": [
         {
@@ -2284,6 +2301,61 @@
         }
       ],
       "functions": [
+        {
+          "name": "openFor",
+          "documentation": "Opens the window for a graphics API, or opens it again with what that API draws through, such as a context of OpenGL with its pixel format, a Metal layer, a canvas or the window of an Android activity. Fails with `failed` and a sentence when the system cannot make such a window, so the engine tries the next API.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "api", "type": "enum<GpuApi>", "documentation": "The graphics API."}
+          ]
+        },
+        {
+          "name": "getApi",
+          "documentation": "Returns the graphics API that the window is open for, or `none` while it is closed for every API.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<GpuApi>", "documentation": "The graphics API."}
+        },
+        {
+          "name": "hasArea",
+          "documentation": "Reads the size of the window again and returns whether its drawable has pixels to draw into, which a window that its system hides or minimizes may lack. The engine starts no device until it has.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it has an area."}
+        },
+        {
+          "name": "getSurface",
+          "documentation": "Returns the surface that the device of the graphics API of the window draws into. Fails with `failed` and a sentence when the window system hands over no surface that the API draws into.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [],
+          "returns": {"type": "struct<GpuSurface>", "documentation": "The surface."}
+        },
+        {
+          "name": "isContextLost",
+          "documentation": "Returns whether the window waits for its context to come back before a device can replace a lost one, which only a page does while the browser holds the WebGL2 context of its canvas lost.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it waits."}
+        },
+        {
+          "name": "renewContext",
+          "documentation": "Readies a new context of OpenGL, OpenGL ES or WebGL2 for the device that replaces a lost one, since a lost context takes no more commands: a new context on a desktop and on Android, and on a page the one context of the canvas, which the browser restored. A window of another graphics API keeps what it has. Fails with `failed` and a sentence when the system cannot make the context.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": []
+        },
+        {
+          "name": "closeSurface",
+          "documentation": "Closes what the window opened for its graphics API, after a device of that API failed to start, so the engine opens it for the next API.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
         {
           "name": "getFramebufferSize",
           "documentation": "Returns the size of the framebuffer of the window in pixels.",

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `35ae01a4cf92795452a43dccf60a3fe1d417ddaef60f070f6e5eee7360bae80a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e1445bcd6f6ddd8650c8d502eb521e5a32db6098a5adc39e15372d6f391ebe43`.
 #pragma once
 
 #include <cstdint>
@@ -26,6 +26,7 @@ struct GpuSurface {
     std::int32_t sampleCount{};
     bool vsync{};
     bool transparent{};
+    bool detached{};
     const HaylenStruct* next = nullptr;
 
     [[nodiscard]] static HaylenPlatformGpuSurface toC(const GpuSurface& value) noexcept {
@@ -45,6 +46,7 @@ struct GpuSurface {
         result.sampleCount = value.sampleCount;
         result.vsync = value.vsync;
         result.transparent = value.transparent;
+        result.detached = value.detached;
         return result;
     }
     [[nodiscard]] static GpuSurface fromC(const HaylenPlatformGpuSurface& value) noexcept {
@@ -62,6 +64,7 @@ struct GpuSurface {
         result.sampleCount = value.sampleCount;
         result.vsync = value.vsync;
         result.transparent = value.transparent;
+        result.detached = value.detached;
         result.next = value.header.next;
         return result;
     }

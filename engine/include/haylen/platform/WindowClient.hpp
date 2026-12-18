@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f2d3cfff03b0568edce33834a165bd50f58d91865f7f3bf07f15c5e7209bbfd2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7d7ad553d8f5e1f051796109bd82fd8465679d91600e14ca8ee835d6617eacd8`.
 #pragma once
 
 #include <algorithm>
@@ -16,10 +16,12 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/GpuApi.hpp"
+#include "haylen/platform/GpuSurface.hpp"
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.Window`, which calls the table of its provider. The window that the app draws into, as the platform shows it: the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.
+// The client of the service `haylen.platform.Window`, which calls the table of its provider. The window that the app draws into, as the platform shows it: the surface that the GPU device of each graphics API draws into, the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.
 class WindowClient final {
   public:
     // The cursor of the system that the pointer shows over the window.
@@ -92,6 +94,63 @@ class WindowClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    void openFor(GpuApi api) const {
+        if (table == nullptr) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->openFor(self, static_cast<std::uint32_t>(api), failure.getError());
+        failure.check(code, kName, "openFor");
+    }
+
+    [[nodiscard]] GpuApi getApi() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return static_cast<GpuApi>(table->getApi(self));
+    }
+
+    [[nodiscard]] bool hasArea() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->hasArea(self);
+    }
+
+    [[nodiscard]] GpuSurface getSurface() const {
+        if (table == nullptr) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        HaylenPlatformGpuSurface result{};
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getSurface(self, &result, failure.getError());
+        failure.check(code, kName, "getSurface");
+        return GpuSurface::fromC(result);
+    }
+
+    [[nodiscard]] bool isContextLost() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->isContextLost(self);
+    }
+
+    void renewContext() const {
+        if (table == nullptr) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->renewContext(self, failure.getError());
+        failure.check(code, kName, "renewContext");
+    }
+
+    void closeSurface() const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->closeSurface(self);
     }
 
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept {
