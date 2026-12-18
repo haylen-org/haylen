@@ -198,7 +198,6 @@ Every platform, of the engine or of a port, registers the services of the capabi
 | `DisplayService` | The displays of the device, the display of the window, the displays that a browser hides until the person lets the page see every screen, the request for them and the frame of the window. | Required. |
 | `DesktopService` | A desktop of windows: the style, background, frame, passthrough and drag of the window, following it and its native handles for native libraries. | A window that fills its screen, with null native handles. |
 | `ScreenService` | The safe area, the orientation and its lock with the answer of the system, the status bar, the gestures of the system, a fold and cutouts. | A landscape screen, safe everywhere, whose window does not turn, so a lock answers `Unsupported`, without a status bar, gestures, fold or cutouts. |
-| `WindowSizeService` | The size that the app asks for a window without a desktop to place it on, such as a window of visionOS in the space around the person. | A window that fills its screen and keeps its size, unless a `DesktopService` places it. |
 | `BridgeService` | The native parts of plugins in the language of the platform, their calls, their screens and the failures that stopped the app. | Calls and screens that fail with the code `noHandler`. |
 | `LinkService` | The links of a platform that starts a new process of the app for every link. | No process forwards a link. |
 | `AccessibilityService` | The screen reader. | A tree that nobody wants. |
@@ -215,6 +214,7 @@ The capabilities that the [plugin contract](../reference/contract.md) describes 
 | `haylen.platform.BackgroundAudio` | Whether the app declared to the system that it plays audio in the background, and running its frames there while it plays, through a `platform::BackgroundAudioProvider`. | Every app plays in the background, with frames that keep running there. |
 | `haylen.platform.Network` | Why the platform blocked a connection and what the project lacks for network access, through a `platform::NetworkProvider`, which the sockets of the engine tell the person when they fail. | Nothing to explain. |
 | `haylen.platform.TurnScreen` | A platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS and the large screens of Android do: whether the system leaves the shape of the window free now, whether the window fills its screen, and the screen that asks the person to turn the device, which the engine shows while such a window fills its screen in the shape of the other orientation than the one of the app, through a `platform::TurnScreenProvider`. | Windows that take the orientations of the app, as the windows of phones do. |
+| `haylen.platform.WindowSize` | The size that the app asks for a window without a desktop to place it on, such as a window of visionOS in the space around the person, through a `platform::WindowSizeProvider`. | A window that fills its screen and keeps its size, unless a `DesktopService` places it. |
 
 
 ### The audio output of a port
