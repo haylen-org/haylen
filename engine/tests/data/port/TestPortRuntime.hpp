@@ -6,10 +6,11 @@
 
 #include "TestPortAudioOutput.hpp"
 #include "TestPortWindow.hpp"
+#include "haylen/core/EmbeddingClient.hpp"
 
 namespace haylen::platform {
 
-// The runtime of the test port, which holds the entry point, installs the services of the port with its audio output, plays the app that the command line names, or the one that `haylen_add_app` built for the port, on the device of the first graphics API that starts, reads a period of its sound after each frame, and ends with the status the app quit with, or fails when the app played no sound through the output of the port.
+// The runtime of the test port, which holds the entry point, starts the process with the services of the port and its audio output, drives the player through `haylen.core.Embedding` alone, plays the app that the command line names, or the one that `haylen_add_app` built for the port, on the device of the first graphics API that starts, reads a period of its sound after each frame, and ends with the status the app quit with, or fails when the app played no sound through the output of the port.
 class TestPortRuntime final {
   public:
     // The frames an app has to quit within, after which the run fails.
@@ -34,7 +35,7 @@ class TestPortRuntime final {
   private:
     explicit TestPortRuntime(std::shared_ptr<TestPortAudioOutput> output) noexcept : audio(std::move(output)) {}
 
-    [[nodiscard]] int play();
+    [[nodiscard]] int play(const core::EmbeddingClient& embedding);
 
     std::shared_ptr<TestPortAudioOutput> audio;
     TestPortWindow window;
