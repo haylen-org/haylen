@@ -29,6 +29,7 @@
 #include "platform/VideoDecodersService.hpp"
 #include "platform/sdl/Clipboard.hpp"
 #include "platform/sdl/Runtime.hpp"
+#include "platform/sdl/WindowService.hpp"
 #include "platform/windows/WindowsAccessibility.hpp"
 #include "platform/windows/WindowsDesktop.hpp"
 #include "platform/windows/WindowsFonts.hpp"
@@ -47,12 +48,13 @@ port::Services WindowsServices::create() {
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&WindowsServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&WindowsDesktop::getDisplays, &WindowsDesktop::getWindowDisplayId, &WindowsDesktop::getFrame);
-    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &WindowsDesktop::setStyle, .background = &WindowsServices::setWindowBackground, .frame = &WindowsDesktop::setFrame, .passthrough = &WindowsDesktop::setPassthrough, .drag = &WindowsDesktop::startDrag, .watch = &WindowsServices::watchWindow, .update = &WindowsDesktop::update, .nativeWindow = &WindowsServices::getNativeWindow});
+    const auto window = std::make_shared<sdl::WindowService>(&WindowsDesktop::setStyle);
+    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = [window](const WindowStyle& value) { window->setStyle(value); }, .background = &WindowsServices::setWindowBackground, .frame = &WindowsDesktop::setFrame, .passthrough = &WindowsDesktop::setPassthrough, .drag = &WindowsDesktop::startDrag, .watch = &WindowsServices::watchWindow, .update = &WindowsDesktop::update, .nativeWindow = &WindowsServices::getNativeWindow});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
     const auto textInput = std::make_shared<TextInputService>(&sdl::Runtime::getPlayingTextInput);
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport});
-    return {.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
+    return {.platform = services, .provisions = {port::Provision::of(window), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
 }
 
 void WindowsServices::initialize() {

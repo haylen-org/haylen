@@ -31,6 +31,7 @@
 #include "platform/UserDataService.hpp"
 #include "platform/VideoDecodersService.hpp"
 #include "platform/sdl/Runtime.hpp"
+#include "platform/sdl/WindowService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
 #include "platform/web/WebDisplays.hpp"
 #include "platform/web/WebOutputs.hpp"
@@ -39,6 +40,7 @@
 #include "platform/web/WebTextInput.hpp"
 #include "platform/web/WebVideoDecoder.hpp"
 #include "platform/worker/Runtime.hpp"
+#include "platform/worker/WindowService.hpp"
 
 // The engine side of `platform/web/haylen-runtime.js` lives in `Module.haylenRuntime`, whose `page` is the page side of `platform/web/haylen-page.js` on the page or the link that posts to it in the Worker mode.
 
@@ -138,7 +140,15 @@ EM_JS(char*, haylen_js_release_address, (), {
 
 namespace haylen::platform {
 
-port::Services WebServices::create() {
+port::Services WebServices::createOnPage() {
+    return create(port::Provision::of(std::make_shared<sdl::WindowService>()));
+}
+
+port::Services WebServices::createInWorker() {
+    return create(port::Provision::of(std::make_shared<worker::WindowService>()));
+}
+
+port::Services WebServices::create(port::Provision window) {
     const auto services = std::make_shared<WebServices>();
     // clang-format off
     const auto system = std::make_shared<SystemService>("web", &WebServices::getSystemInfo, [] { return true; }, [] { return true; });
@@ -152,7 +162,7 @@ port::Services WebServices::create() {
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &WebServices::pollGamepads, .motion = &WebServices::setGamepadMotion, .rumble = &WebServices::rumbleGamepad});
     const auto textInput = std::make_shared<TextInputService>(&WebTextInput::getShared);
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &WebServices::openOutput, .close = &WebOutputs::close, .report = &WebOutputs::getReport});
-    return {.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
+    return {.platform = services, .provisions = {std::move(window), port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
 }
 
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.
