@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/input/GamepadMotion.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
@@ -25,7 +26,7 @@
 
 namespace haylen::platform {
 
-// The services of Android, which reach the activity through JNI: the platform, its displays, the screen of the activity with its insets, orientation, bars, gestures, fold and cutouts, the Android parts of plugins, why it blocked a connection, the accessibility tree, the video decoder of the media codecs and the fonts of the font matcher. The activity fills its display and hands the links that open the app to the activity that runs.
+// The services of Android, which reach the activity through JNI: the platform, its displays, the screen of the activity with its insets, orientation, bars, gestures, fold and cutouts, the Android parts of plugins, why it blocked a connection, the accessibility tree, the controllers, the video decoder of the media codecs and the fonts of the font matcher. The activity fills its display and hands the links that open the app to the activity that runs.
 class AndroidServices final : public port::PlatformService {
   public:
     [[nodiscard]] static port::Services create();
@@ -53,6 +54,7 @@ class AndroidServices final : public port::PlatformService {
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
     static void writeClipboard(std::string_view text, const std::function<void(SystemAnswer answer)>& callback);
     static void readClipboard(const std::function<void(SystemAnswer answer, std::string text)>& callback);
+    static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
 };
 
 } // namespace haylen::platform

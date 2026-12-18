@@ -733,10 +733,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/ContractClipboard.cpp
   src/platform/ContractDesktop.cpp
   src/platform/ContractDisplays.cpp
+  src/platform/ContractGamepads.cpp
   src/platform/ContractScreen.cpp
   src/platform/ClipboardService.cpp
   src/platform/DesktopService.cpp
   src/platform/DeviceScreenService.cpp
+  src/platform/GamepadsService.cpp
   src/platform/ConsoleRelay.cpp
   src/platform/DevelopmentConnection.cpp
   src/platform/DevelopmentSession.cpp
@@ -1384,7 +1386,7 @@ if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
   if(HAYLEN_PLATFORM STREQUAL "linux")
     list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/WaylandFramePacer.cpp)
   endif()
-  # The host of Apple platforms reaches the native text field of `platform::AppleTextInput` and, in UIKit apps, the controllers of `platform::AppleGamepads`, whose headers speak Objective-C. UIKit apps read their controllers through those, and the other platforms through the gamepads of SDL.
+  # The host of Apple platforms reaches the native text field of `platform::AppleTextInput`, whose header speaks Objective-C. UIKit apps read their controllers through `platform::AppleGamepads`, and the other platforms through the gamepads of SDL.
   if(APPLE)
     set_source_files_properties(src/platform/sdl/Host.cpp PROPERTIES LANGUAGE OBJCXX COMPILE_OPTIONS "-fobjc-arc")
   endif()

@@ -7,7 +7,6 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -179,12 +178,6 @@ class PlayerTest : public ::testing::Test {
         [[nodiscard]] bool pumpHaltedEvents() override {
             return false;
         }
-
-        void pollGamepads(std::span<input::GamepadState>) override {}
-
-        void rumbleGamepad(std::size_t, float, float, float) override {}
-
-        void setGamepadMotion(input::GamepadMotion::Sensors) override {}
 
         void setFocusable(bool) override {}
 

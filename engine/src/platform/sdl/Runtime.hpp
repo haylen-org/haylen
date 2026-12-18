@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -70,6 +71,11 @@ class Runtime final {
     [[nodiscard]] Gamepads& getGamepads() noexcept {
         return gamepads;
     }
+
+    // Read, rumble and run the motion of the controllers of the runtime that plays, for `haylen.platform.Gamepads`. A process reads controllers only while its runtime plays, which runs every frame of the engine.
+    static void pollGamepads(std::span<input::GamepadState> states);
+    static void rumbleGamepad(std::size_t slot, float low, float high, float seconds);
+    static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
 #endif
 
 #if defined(_WIN32) || defined(__linux__)

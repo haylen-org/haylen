@@ -10,6 +10,7 @@
 #include "graphics/ViewportMapping.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/ProfileScope.hpp"
+#include "haylen/input/GamepadMotion.hpp"
 #include "platform/EnginePlatform.hpp"
 
 namespace haylen::core {
@@ -69,7 +70,7 @@ void FrameRunner::runInputStage(float delta, bool halted, bool hidden) {
 
     try {
         state.platform->getGamepadMotion().update(!hidden);
-        state.host.pollGamepads(gamepads);
+        state.platform->pollGamepads(gamepads);
         state.input.updateGamepads(gamepads);
         if (!std::exchange(gamepadsPolled, true)) {
             state.input.hideHeldButtons();

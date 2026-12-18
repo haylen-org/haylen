@@ -7,7 +7,6 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/android/AndroidActivity.hpp"
-#include "platform/android/AndroidGamepads.hpp"
 #include "platform/android/AndroidOutputs.hpp"
 #include "platform/android/AndroidRuntime.hpp"
 #include "platform/android/AndroidTextInput.hpp"
@@ -104,17 +103,6 @@ math::Insets AndroidHost::getReservedInsets() const {
 bool AndroidHost::pumpHaltedEvents() {
     return runtime.isEnding();
 }
-
-void AndroidHost::pollGamepads(std::span<input::GamepadState> gamepads) {
-    AndroidGamepads::poll(gamepads);
-}
-
-void AndroidHost::rumbleGamepad(std::size_t index, float low, float high, float seconds) {
-    AndroidGamepads::rumble(index, low, high, seconds);
-}
-
-// The engine reads the sticks and buttons of controllers on Android from their input events, which carry none of their motion sensors.
-void AndroidHost::setGamepadMotion(input::GamepadMotion::Sensors) {}
 
 void AndroidHost::requestWindowClose() {
     runtime.requestQuit();

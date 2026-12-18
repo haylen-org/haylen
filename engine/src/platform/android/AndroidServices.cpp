@@ -12,6 +12,7 @@
 #include "platform/AccessibilityService.hpp"
 #include "platform/ClipboardService.hpp"
 #include "platform/DeviceScreenService.hpp"
+#include "platform/GamepadsService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/ScreensService.hpp"
@@ -50,7 +51,8 @@ port::Services AndroidServices::create() {
     const auto displays = std::make_shared<SystemDisplaysService>(&AndroidDisplays::getDisplays, &AndroidDisplays::getWindowDisplayId, &AndroidServices::getWindowFrame);
     const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &AndroidServices::getSafeAreaInsets, .orientation = &AndroidServices::getOrientation, .lockOrientation = &AndroidServices::lockOrientation, .statusBar = &AndroidServices::setStatusBar, .statusBarHeight = &AndroidServices::getStatusBarHeight, .systemGestures = &AndroidServices::setSystemGestures, .fold = &AndroidServices::getFold, .cutouts = &AndroidServices::getCutouts});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &AndroidServices::writeClipboard, .text = &JavaBridge::getClipboard, .read = &AndroidServices::readClipboard});
-    port::Services registered{.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AndroidGamepads::poll, .motion = &AndroidServices::setGamepadMotion, .rumble = &AndroidGamepads::rumble});
+    port::Services registered{.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 
     // Android 8.1 lacks the media data source that the decoder reads the package through, so it decodes no video.
     if (AndroidVideoDecoder::isAvailable()) {
@@ -182,5 +184,8 @@ void AndroidServices::writeClipboard(std::string_view text, const std::function<
 void AndroidServices::readClipboard(const std::function<void(SystemAnswer answer, std::string text)>& callback) {
     callback({.state = SystemAnswer::State::Granted}, JavaBridge::getClipboard());
 }
+
+// The engine reads the sticks and buttons of controllers on Android from their input events, which carry none of their motion sensors.
+void AndroidServices::setGamepadMotion(input::GamepadMotion::Sensors) {}
 
 } // namespace haylen::platform

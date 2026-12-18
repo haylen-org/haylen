@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
-#include <span>
 #include <string>
 #include <string_view>
 
@@ -29,9 +28,6 @@ class PortHost final : public platform::NativeHost {
     void closeWindow() override;
     void endSplashScreen(float fadeOutSeconds) override;
     [[nodiscard]] bool pumpHaltedEvents() override;
-    void pollGamepads(std::span<input::GamepadState> gamepads) override;
-    void rumbleGamepad(std::size_t index, float low, float high, float seconds) override;
-    void setGamepadMotion(input::GamepadMotion::Sensors sensors) override;
 
   protected:
     void applyFullscreen(bool value, std::function<void(platform::SystemAnswer answer)> callback) override;
