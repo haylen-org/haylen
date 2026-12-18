@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "platform/GraphicsApiOrder.hpp"
 
 namespace haylen::platform {
@@ -14,10 +14,10 @@ namespace haylen::platform {
 // The command line overrides the APIs of `haylen.json`, and both only move the APIs of the build to the front of the order of the platform.
 TEST(GraphicsApiOrderTest, PutsTheCommandLineBeforeTheAppAndThePlatform) {
     const std::array<gpu::Device::Api, 2> configured{gpu::Device::Api::OpenGl, gpu::Device::Api::Vulkan};
-    EXPECT_EQ(GraphicsApiOrder::resolve("", configured), gpu::DeviceFactory::order(configured));
+    EXPECT_EQ(GraphicsApiOrder::resolve("", configured), gpu::Devices::order(configured));
     const std::array<gpu::Device::Api, 1> metal{gpu::Device::Api::Metal};
-    EXPECT_EQ(GraphicsApiOrder::resolve("metal", configured), gpu::DeviceFactory::order(metal));
-    const std::span<const gpu::Device::Api> compiled = gpu::DeviceFactory::getCompiledApis();
+    EXPECT_EQ(GraphicsApiOrder::resolve("metal", configured), gpu::Devices::order(metal));
+    const std::span<const gpu::Device::Api> compiled = gpu::Devices::getApis();
     EXPECT_EQ(GraphicsApiOrder::resolve("", {}), std::vector<gpu::Device::Api>(compiled.begin(), compiled.end()));
 }
 

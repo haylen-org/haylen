@@ -14,7 +14,7 @@ Builds for Windows, Linux and Android compile the Vulkan device. Linux and Andro
 }
 ```
 
-The device sorts the GPUs of the machine and takes the first one that runs Vulkan 1.1, has a queue that draws and presents to the window. Discrete GPUs come first, then integrated, virtual and software ones. The option `lowPower` of `gpu::DeviceFactory::Options` puts integrated GPUs first, and the option `software` puts the rasterizers that run on the CPU first, such as Mesa lavapipe.
+The device sorts the GPUs of the machine and takes the first one that runs Vulkan 1.1, has a queue that draws and presents to the window. Discrete GPUs come first, then integrated, virtual and software ones. The option `lowPower` of `gpu::DeviceOptions` puts integrated GPUs first, and the option `software` puts the rasterizers that run on the CPU first, such as Mesa lavapipe.
 
 ## What the machine needs
 

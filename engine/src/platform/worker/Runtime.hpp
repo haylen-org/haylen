@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "platform/FrameRateGate.hpp"

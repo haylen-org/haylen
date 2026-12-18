@@ -1,10 +1,11 @@
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 
 #include <algorithm>
 #include <format>
 #include <stdexcept>
 
 #include "gpu/GpuPreference.hpp"
+#include "gpu/NullDevice.hpp"
 
 #if defined(HAYLEN_GPU_PORT)
 #include "haylen/port/PortDevice.hpp"
@@ -30,9 +31,9 @@
 
 namespace haylen::gpu {
 
-const std::vector<Device::Api> DeviceFactory::kCompiledApis = listCompiledApis();
+const std::vector<Device::Api> Devices::kCompiledApis = listCompiledApis();
 
-std::vector<Device::Api> DeviceFactory::listCompiledApis() {
+std::vector<Device::Api> Devices::listCompiledApis() {
     std::vector<Device::Api> apis;
 #if defined(HAYLEN_GPU_PORT)
     apis.push_back(Device::Api::Port);
@@ -64,11 +65,11 @@ std::vector<Device::Api> DeviceFactory::listCompiledApis() {
     return apis;
 }
 
-std::span<const Device::Api> DeviceFactory::getCompiledApis() noexcept {
+std::span<const Device::Api> Devices::getApis() noexcept {
     return kCompiledApis;
 }
 
-std::vector<Device::Api> DeviceFactory::order(std::span<const Device::Api> preferred) {
+std::vector<Device::Api> Devices::order(std::span<const Device::Api> preferred) {
     std::vector<Device::Api> ordered;
     ordered.reserve(kCompiledApis.size());
     // clang-format off
@@ -83,16 +84,16 @@ std::vector<Device::Api> DeviceFactory::order(std::span<const Device::Api> prefe
     return ordered;
 }
 
-bool DeviceFactory::usesGlContext(Device::Api api) noexcept {
+bool Devices::usesGlContext(Device::Api api) noexcept {
     return api == Device::Api::OpenGl || api == Device::Api::OpenGlEs || api == Device::Api::WebGl2;
 }
 
-std::string_view DeviceFactory::getApiName(Device::Api api) noexcept {
+std::string_view Devices::getApiName(Device::Api api) noexcept {
     const auto found = std::ranges::find(Device::kApiNames, api, &std::pair<std::string_view, Device::Api>::second);
     return found == Device::kApiNames.end() ? Device::kApiNames.front().first : found->first;
 }
 
-std::optional<Device::Api> DeviceFactory::findApi(std::string_view name) noexcept {
+std::optional<Device::Api> Devices::findApi(std::string_view name) noexcept {
     const auto found = std::ranges::find(Device::kApiNames, name, &std::pair<std::string_view, Device::Api>::first);
     if (found == Device::kApiNames.end() || found->second == Device::Api::None) {
         return std::nullopt;
@@ -101,7 +102,7 @@ std::optional<Device::Api> DeviceFactory::findApi(std::string_view name) noexcep
     return found->second;
 }
 
-bool DeviceFactory::prepare([[maybe_unused]] Device::Api api, const DeviceOptions& options) {
+bool Devices::prepare([[maybe_unused]] Device::Api api, const DeviceOptions& options) {
     GpuPreference::request(options.lowPower);
 #if defined(HAYLEN_GPU_WEBGPU)
     if (api == Device::Api::WebGpu) {
@@ -112,7 +113,7 @@ bool DeviceFactory::prepare([[maybe_unused]] Device::Api api, const DeviceOption
 }
 
 // The surface and the options reach only the devices that the build compiled.
-std::unique_ptr<Device> DeviceFactory::create(Device::Api api, [[maybe_unused]] const std::optional<Surface>& surface, [[maybe_unused]] const DeviceOptions& options) {
+std::unique_ptr<Device> Devices::create(Device::Api api, [[maybe_unused]] const std::optional<Surface>& surface, [[maybe_unused]] const DeviceOptions& options) {
     switch (api) {
 #if defined(HAYLEN_GPU_PORT)
     case Device::Api::Port:
@@ -155,6 +156,10 @@ std::unique_ptr<Device> DeviceFactory::create(Device::Api api, [[maybe_unused]] 
     }
 
     throw std::runtime_error(std::format("This build has no device of the graphics API \"{}\". Add it to \"HAYLEN_GRAPHICS_APIS\" when the engine is built.", getApiName(api)));
+}
+
+std::unique_ptr<Device> Devices::createChecking(Device::Api api, Device::Language language) {
+    return std::make_unique<NullDevice>(language, NullDevice::getDefaultCapabilities(), api);
 }
 
 } // namespace haylen::gpu
