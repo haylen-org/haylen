@@ -6,7 +6,7 @@
 #include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_video.h>
 
-#include "platform/sdl/WaylandDisplays.hpp"
+#include "platform/sdl/linux/WaylandDisplays.hpp"
 
 namespace haylen::platform::sdl {
 

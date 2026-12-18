@@ -56,12 +56,14 @@ class BoundaryEntriesTest:
                 static void stop(void* source);
                 static bool isLater(int first, int second);
                 static int seek(void* source, int frame);
+                static SDL_DisplayID findDisplay(const Display& display);
             };
         """
         source = """
             void Sound::start() {
                 configure(&Sound::read, &Sound::stop, &seek);
                 std::sort(values.begin(), values.end(), &isLater);
+                follow(&findDisplay);
                 query(world, [](int shape, void* context) { return true; });
             }
 
@@ -80,6 +82,10 @@ class BoundaryEntriesTest:
 
             bool Sound::isLater(int first, int second) {
                 return first > second;
+            }
+
+            SDL_DisplayID Sound::findDisplay(const Display& display) {
+                return locate(display);
             }
         """
         entries = CallbackEntries({"engine/src/audio/Sound.hpp": header, "engine/src/audio/Sound.cpp": source})
