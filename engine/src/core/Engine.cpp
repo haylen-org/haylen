@@ -209,6 +209,7 @@ Engine::~Engine() {
     EngineState& current = *state;
     current.frameQueue.clear();
     current.events.clear();
+    current.input.removeListeners();
     current.assets->cancelAll();
     current.content.reset();
     current.platform->shutdown();
@@ -434,7 +435,7 @@ void Engine::dispatchEvent(const platform::Event& event) {
 
     runReporting([&current, &event] { current.platform->receive(event); });
 
-    // The listeners of the input and the top scene hear the input of the player in the input stage of the next frame, and every other fact reaches them as an event of the bus.
+    // The listeners of the input hear the input of the player in the input stage of the next frame, and every other fact reaches them as an event of the bus.
     if (event.isInput()) {
         current.frameRunner->queueInput(event);
     }

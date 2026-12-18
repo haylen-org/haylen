@@ -50,17 +50,13 @@ void FrameRunner::runPlatformStage(float delta) {
     state.plugins->runStage(PluginScope::Stage::Platform, makeStageContext(delta, 0.0F, nullptr));
 }
 
-// The input of the player reaches the listeners of the input and then the top scene in the order it arrived, and every input reaches them also when a listener of an earlier one failed. The gamepads, the action map and the gestures update after it, and the gamepads that connected or disconnected are announced, the ones of the start in the first frame.
+// The input of the player reaches the listeners of the input in the order it arrived, and every input reaches them also when a listener of an earlier one failed. The gamepads, the action map and the gestures update after it, and the gamepads that connected or disconnected are announced, the ones of the start in the first frame.
 void FrameRunner::runInputStage(float delta, bool halted, bool hidden) {
     const debug::ProfileScope scope(state.profiler, "input");
     std::swap(queuedInput, deliveredInput);
     for (const platform::Event& event : deliveredInput) {
         try {
             state.input.dispatch(event);
-            SceneManager* scenes = engine.findService<SceneManager>();
-            if (!state.errorScreen && scenes != nullptr) {
-                scenes->event(event);
-            }
         } catch (const std::exception& exception) {
             engine.reportError(exception);
         }
