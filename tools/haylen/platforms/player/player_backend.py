@@ -1,4 +1,3 @@
-from pathlib import Path
 from types import MappingProxyType
 from typing import ClassVar
 
@@ -70,22 +69,18 @@ class PlayerBackend(PlatformBackend):
             return EnvironmentReport((), ())
         return EnvironmentReport((), (f'The player runs on macOS, Windows and Linux, and this machine runs "{Host.system()}".',))
 
-    @staticmethod
-    def native_folder(folders: ProductFolders) -> Path:
-        return folders.build / "native"
-
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         if product.configuration is Configuration.RELEASE:
             raise UnsupportedTargetError(
                 f'The player runs apps in development alone, so it has no "Release" configuration. Build the release of `{Repository.shown(product.app.folder)}` for the target of a platform, such as "windows" or "ios".'
             )
         preparation = Preparation(self.context, product, folders, PlayerBackend.NAME, PlayerBackend.VERSION, None)
-        if preparation.is_current() and folders.package.is_dir() and PlayerBackend.native_folder(folders).is_dir():
+        if preparation.is_current() and folders.package.is_dir() and HostNativeLibraries.folder(folders).is_dir():
             return preparation.unchanged(folders.project)
 
         product.package.stage(folders.package)
         project = product.primary
-        HostNativeLibraries(self.context).place(project, project.sdk.file("cmake"), folders.build / "libraries", PlayerBackend.native_folder(folders), PrefixMaps.of(product, folders))
+        HostNativeLibraries(self.context).place(project, project.sdk.file("cmake"), folders.build / "libraries", HostNativeLibraries.folder(folders), PrefixMaps.of(product, folders))
         return preparation.finish(GeneratedTree(folders.project), folders.project)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
@@ -98,7 +93,7 @@ class PlayerBackend(PlatformBackend):
             )
         package = prepared.folders.package
         components = tuple(ProductComponent(entry.target, package, "package") for entry in prepared.product.projects)
-        return BuildProduct(prepared, package, "package", components, (player, PlayerBackend.native_folder(prepared.folders)))
+        return BuildProduct(prepared, package, "package", components, (player, HostNativeLibraries.folder(prepared.folders)))
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         """Checks the staged package: its manifest, its entry point and every plugin at `plugins/<id>/` with its manifest and Lua modules."""
@@ -119,7 +114,7 @@ class PlayerBackend(PlatformBackend):
         """Runs the staged package in the player in development, which connects to the development server of the run through the loopback address of this machine."""
         player = product.prepared.product.primary.sdk.file("player")
         package = product.prepared.folders.package
-        native = PlayerBackend.native_folder(product.prepared.folders)
+        native = HostNativeLibraries.folder(product.prepared.folders)
         options = ["--native", native] if any(native.iterdir()) else []
         with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
             environment = PlayerBackend.METAL_CAPTURE if run.developing and Host.system() == "macos" else None

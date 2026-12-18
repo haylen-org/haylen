@@ -9,7 +9,7 @@ from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.apple.ios_devices import IosDevices
-from haylen.toolchains.simulator_diagnostics import SimulatorDiagnostics
+from haylen.platforms.apple.simulator_diagnostics import SimulatorDiagnostics
 
 
 class AppleSimulators:

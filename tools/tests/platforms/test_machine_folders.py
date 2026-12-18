@@ -11,7 +11,7 @@ from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_verifier import AndroidVerifier
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_verifier import AppleVerifier
-from haylen.platforms.web.web_backend import WebBackend
+from haylen.platforms.web.web_verifier import WebVerifier
 
 
 class MachineFoldersTest:
@@ -127,9 +127,9 @@ class MachineFoldersTest:
         product = self.product(tmp_path, site)
         (product.prepared.folders.symbols / "haylen.wasm.map").write_text('{"sources": ["engine/src/core/Engine.cpp"]}', encoding="utf-8")
 
-        assert WebBackend.machine_folders(product, {}).outcome is VerificationCheck.Outcome.PASSED
+        assert WebVerifier.machine_folders(product, {}).outcome is VerificationCheck.Outcome.PASSED
         (site / "haylen.js").write_text(f"var scriptDirectory = '{tmp_path / 'app'}';\n", encoding="utf-8")
-        check = WebBackend.machine_folders(product, {})
+        check = WebVerifier.machine_folders(product, {})
         assert check.outcome is VerificationCheck.Outcome.FAILED
         assert check.detail.startswith(f"The file `{Repository.shown(site / 'haylen.js')}` names the folder `{(tmp_path / 'app').as_posix()}`")
 

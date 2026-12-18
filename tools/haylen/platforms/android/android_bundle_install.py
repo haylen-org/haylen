@@ -4,8 +4,8 @@ from pathlib import Path
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
+from haylen.platforms.android.bundletool import Bundletool
 from haylen.toolchains.android_sdk import AndroidSdk
-from haylen.toolchains.bundletool import Bundletool
 from haylen.toolchains.java import Java
 
 

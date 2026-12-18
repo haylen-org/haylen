@@ -11,9 +11,9 @@ from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_devices import AppleDevices
 from haylen.platforms.apple.apple_simulators import AppleSimulators
-from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.unified_log import UnifiedLog
+from haylen.platforms.apple.xcode_target import XcodeTarget
 
 
 class AppleLauncher:
@@ -30,7 +30,7 @@ class AppleLauncher:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, product: BuildProduct, launch: LaunchRequest, target: AppleTarget) -> None:
+    def run(self, product: BuildProduct, launch: LaunchRequest, target: XcodeTarget) -> None:
         bundle = AppBundle(self.context, product.path, target.runs_on_mac)
         if target.runs_on_mac:
             self.run_on_mac(product, launch, target, bundle)
@@ -39,7 +39,7 @@ class AppleLauncher:
         else:
             self.run_on_device(product, launch, target, bundle)
 
-    def run_on_mac(self, product: BuildProduct, launch: LaunchRequest, target: AppleTarget, bundle: AppBundle) -> None:
+    def run_on_mac(self, product: BuildProduct, launch: LaunchRequest, target: XcodeTarget, bundle: AppBundle) -> None:
         with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run:
             environment = AppleLauncher.CAPTURE if run.developing else None
             command = [bundle.executable, *run.arguments]
@@ -51,7 +51,7 @@ class AppleLauncher:
                 run.show("This Mac, with Mac Catalyst")
                 run.follow(command, environment=environment)
 
-    def run_on_simulator(self, product: BuildProduct, launch: LaunchRequest, target: AppleTarget, bundle: AppBundle) -> None:
+    def run_on_simulator(self, product: BuildProduct, launch: LaunchRequest, target: XcodeTarget, bundle: AppBundle) -> None:
         simulators = AppleSimulators(self.context)
         with simulators.booted(str(target.family), launch.device, IosDevices.of(product.prepared.product.app)) as simulator:
             udid = simulator["udid"]
@@ -64,7 +64,7 @@ class AppleLauncher:
                 command = ["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", udid, identifier, *run.arguments]
                 run.follow(command, line=lambda line: AppleLauncher.simulator_line(identifier, line), environment=environment)
 
-    def run_on_device(self, product: BuildProduct, launch: LaunchRequest, target: AppleTarget, bundle: AppBundle) -> None:
+    def run_on_device(self, product: BuildProduct, launch: LaunchRequest, target: XcodeTarget, bundle: AppBundle) -> None:
         device = AppleDevices(self.context).device(launch.device, target.name)
         app = product.prepared.product.app
         if target.folder == "ios" and device.system != AppleDevices.IPAD and IosDevices.of(app) == (IosDevices.IPAD,):

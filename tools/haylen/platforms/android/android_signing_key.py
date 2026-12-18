@@ -8,7 +8,7 @@ from haylen.core.errors.missing_keys_error import MissingKeysError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.android.java_properties import JavaProperties
-from haylen.toolchains.keytool import Keytool
+from haylen.platforms.android.keytool import Keytool
 
 
 @dataclass(frozen=True)

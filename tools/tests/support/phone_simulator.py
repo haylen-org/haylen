@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from haylen.core.errors.build_error import BuildError
-from haylen.toolchains.simulator_diagnostics import SimulatorDiagnostics
+from haylen.platforms.apple.simulator_diagnostics import SimulatorDiagnostics
 from tests.support.recorded_commands import RecordedCommands
 
 

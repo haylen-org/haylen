@@ -13,7 +13,7 @@ from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.xc_framework import XcFramework
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
-from haylen.platforms.apple.apple_target import AppleTarget
+from haylen.platforms.apple.xcode_target import XcodeTarget
 from haylen.resolution.static_linking import StaticLinking
 from haylen.toolchains.apple_sdk import AppleSdk
 
@@ -40,7 +40,7 @@ class AppleNativeLibraries:
         linked: tuple[Path, ...]
         registry: str | None
 
-    def __init__(self, context: ToolingContext, product: ResolvedProduct, target: AppleTarget, build: Path, maps: PrefixMaps) -> None:
+    def __init__(self, context: ToolingContext, product: ResolvedProduct, target: XcodeTarget, build: Path, maps: PrefixMaps) -> None:
         self.context = context
         self.product = product
         self.target = target

@@ -21,6 +21,7 @@ from haylen.model.verification_check import VerificationCheck
 from haylen.pipeline.generic_verifier import GenericVerifier
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
+from haylen.platforms.desktop.desktop_installer import DesktopInstaller
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.desktop_verifier import DesktopVerifier
 from haylen.platforms.desktop.linux_categories import LinuxCategories
@@ -146,7 +147,7 @@ class DesktopProjectTest:
         (folders.project / LinuxEntries.ENTRY).write_text("[Desktop Entry]\nType=Application\nName=Notes\n", encoding="utf-8")
         state = PreparationState("", DesktopBackend.NAME, "", "", "", "", "", MappingProxyType({}))
         built = BuildProduct(PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), folders.products, "app", (), ())
-        request = PackageRequest(DesktopBackend.INSTALLER, fixture.folder / "packages", {})
+        request = PackageRequest(DesktopInstaller.FORMAT, fixture.folder / "packages", {})
 
         with pytest.raises(InvalidManifestError) as raised:
             DesktopBackend(fixture.context).package(built, request)
@@ -154,7 +155,7 @@ class DesktopProjectTest:
         assert raised.value.message == f'The Linux installer holds an AppImage, which needs the category of the app, and `{product.app.origin}` names none. Add "category" to it with one of {values}.'
 
         (folders.project / LinuxEntries.ENTRY).write_text("[Desktop Entry]\nType=Application\nCategories=Office;\n", encoding="utf-8")
-        DesktopBackend.require_categories(built)
+        DesktopInstaller.require_categories(built)
 
     def test_the_verification_asks_for_the_shaders_of_3d_unless_the_app_leaves_3d_out(self, fixture: DesktopFixture):
         state = PreparationState("", DesktopBackend.NAME, "", "", "", "", "", MappingProxyType({}))
@@ -178,14 +179,14 @@ class DesktopProjectTest:
     # CMake 3.28, the oldest that the engine builds with, has no AppImage generator, and its CPack would fail after the .deb with a sentence that names no fix.
     def test_the_linux_installer_stops_a_cpack_older_than_the_appimage_generator(self):
         with pytest.raises(MissingToolchainError) as raised:
-            DesktopBackend.require_appimage_generator("cpack version 3.28.3\n")
+            DesktopInstaller.require_appimage_generator("cpack version 3.28.3\n")
         assert (
             raised.value.message
             == 'The Linux installer holds an AppImage, which the AppImage generator of CPack makes from CMake 4.2 on, and the "cpack" of this machine is 3.28. Install a newer CMake, such as with "pip install cmake", and package the app again.'
         )
 
-        DesktopBackend.require_appimage_generator("cpack version 4.2.0\n")
-        DesktopBackend.require_appimage_generator("cpack version 4.5.1\n")
+        DesktopInstaller.require_appimage_generator("cpack version 4.2.0\n")
+        DesktopInstaller.require_appimage_generator("cpack version 4.5.1\n")
 
     def test_the_files_of_the_section_replace_the_files_of_the_template(self, fixture: DesktopFixture):
         app = fixture.app({"platforms": {"linux": {"files": {"resources/app.desktop": "desktop/garden.desktop", "resources/icons": "desktop/icons"}}}}, "garden")
