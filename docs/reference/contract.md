@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 10 of the contract.
+The engine follows version 11 of the contract.
 
 ## The context core
 
@@ -25,6 +25,18 @@ The Lua modules that bind the context through its clients, whose names follow th
 | `haylen.stage.ui` | Yes | Runs once for each view of the frame after the interface of its scenes, with the view. |
 | `haylen.stage.overlay` | No | Runs once in each frame that draws, above every view, the error screen and the status bar. |
 | `haylen.stage.endFrame` | No | Runs once in each frame that draws, after the frame was submitted to the GPU. |
+
+#### The enum `ProcessMode` of core
+
+How something behaves while the engine is paused. Scenes, autoloads, timers, tweens and sounds each have one. The mode `inherit` takes the mode of the parent, such as the scene below on the stack or the scene that owns a tween, and resolves to `pausable` at the root.
+
+| Value | Description |
+| --- | --- |
+| `inherit` | Takes the mode of the parent. |
+| `pausable` | Runs while the game runs and stops while it is paused. |
+| `whenPaused` | Runs only while the game is paused, such as a pause menu. |
+| `always` | Runs whether the game is paused or not. |
+| `disabled` | Never runs. |
 
 ### `haylen.core.TypeAccessors`
 
@@ -577,3 +589,39 @@ An input that a display received, which reaches the input of the engine with the
 | `precise` | `bool` | Whether the scroll is in points, as a pan of a finger or of a knob is. |
 | `phase` | `enum<ScrollPhase>` | The phase of the gesture of a precise scroll. |
 | `key` | `string` | The name of a key, such as `up`, `left` or `enter`, as the scripts name keys. |
+
+## The context timers
+
+The timers of the engine, which the built-in plugin `haylen.timers` provides: callbacks that run on the frame thread once a delay passed or at every interval, on scaled or real time, by the process mode that decides how each one behaves while the game is paused.
+
+### `haylen.timers.Timers`
+
+A singleton service. The timers of one engine, which fire in the stage `haylen.stage.update` before the plugins and the scenes update. The C++ layer calls it through `timers::TimersClient` and implements it through `timers::TimersProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `after(seconds: f32, fired: callback<Fired>, options: struct<Options>)` | `handle<Timer>` | `frame` | `invalid`, `stale`, `unsupported` | Starts a timer that fires once after the seconds, or in the next update for seconds of 0 or less. The callback is released on the frame thread once the timer ended. |
+| `every(seconds: f32, fired: callback<Fired>, options: struct<Options>)` | `handle<Timer>` | `frame` | `invalid`, `stale`, `unsupported` | Starts a timer that fires at every interval, as many times as the count of its options says. A timer fires at most a bounded number of times in one update and drops the intervals it still owes after that. |
+| `cancel(timer: handle<Timer>)` | Nothing | `frame` | `stale` | Cancels a timer, which then never fires again. |
+| `pause(timer: handle<Timer>)` | Nothing | `frame` | `stale` | Pauses a timer where it is. |
+| `resume(timer: handle<Timer>)` | Nothing | `frame` | `stale` | Lets a paused timer run again from where it stood. |
+| `getCount()` | `u32` | `frame` | None | Counts the timers that have not ended, which the statistics of the engine show. |
+
+#### The struct `Timers.Fired` of timers
+
+What the callback of a timer receives each time it fires.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `timer` | `handle<Timer>` | The handle of the timer. |
+
+#### The struct `Timers.Options` of timers
+
+How a timer runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `processMode` | `enum<core.ProcessMode>` | How the timer behaves while the game is paused, where `inherit` counts as `pausable`. |
+| `unscaled` | `bool` | Whether the timer counts real time, ignoring the time scale. |
+| `count` | `i32` | How many times a repeating timer fires, or -1 to fire until it is cancelled. A timer that fires once ignores it. |
+| `owner` | `owner` | The owner whose end cancels the timer before it would fire again, or 0. |
