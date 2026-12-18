@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import time
 from pathlib import Path
@@ -20,6 +21,14 @@ class SimulatorDiagnostics:
     LOG_SECONDS = 300
     SERVICE_FILE = "core-simulator.log"
     CRASH_FOLDER = "crash-reports"
+    # The lines of each log that the output of a run that saw its simulator stop shows, since the folder of a run of continuous integration lasts only days while the log of its job stays.
+    STOP_LINES = 40
+    # The end of a log that the lines come from, since the unified log of a long run holds hundreds of megabytes.
+    STOP_BYTES = 4 * 1024 * 1024
+    # The time and the host in front of a line of the unified log or of the log of the service, which lines that say the same thing again differ in.
+    LINE_PREFIX = re.compile(r"^(?:\d{4}-\d{2}-\d{2} [\d:.]+|[A-Z][a-z]{2} +\d+ [\d:]+ \S+) ")
+    # The lines that the clients of the service write, such as the commands of the run itself, which tell nothing about why the simulator stopped.
+    CLIENT_LINE = "com.apple.CoreSimulator.simctl["
 
     def __init__(self, context: ToolingContext, simulator: dict) -> None:
         self.context = context
@@ -68,10 +77,14 @@ class SimulatorDiagnostics:
         if log.code != 0:
             self.context.terminal.warning(f'The unified log of the simulator "{self.simulator["name"]}" could not be read, since "log" failed with exit code {log.code}.')
 
+        service = b""
         service_log = SimulatorDiagnostics.service_log_file()
         if service_log.exists():
             service = SimulatorDiagnostics.service_log(service_log.read_bytes(), self.service_offset)
             (folder / SimulatorDiagnostics.SERVICE_FILE).write_bytes(service)
+
+        if state != "Booted":
+            self.show_stop(log.output, service)
 
         reports = SimulatorDiagnostics.crash_reports(SimulatorDiagnostics.crash_reports_folder(), udid, self.started)
         if reports:
@@ -80,3 +93,35 @@ class SimulatorDiagnostics:
                 shutil.copy2(report, folder / SimulatorDiagnostics.CRASH_FOLDER / report.name)
         self.context.terminal.info(f'The logs of the simulator "{self.simulator["name"]}" are in `{Repository.shown(folder)}`.')
         return folder
+
+    def show_stop(self, log: bytes, service: bytes) -> None:
+        """Prints the last lines of the unified log of a simulator that stopped, which end where it stopped, and the last lines that the service of the simulators wrote, which tell who stopped it, so the output of the run keeps why it stopped."""
+        name = self.simulator["name"]
+        unified = SimulatorDiagnostics.stop_lines(log)
+        if unified:
+            self.context.terminal.info(f'The last lines of the unified log of the simulator "{name}", which end where it stopped:')
+            self.context.terminal.verbatim("\n".join(unified))
+        lines = SimulatorDiagnostics.stop_lines(service, SimulatorDiagnostics.CLIENT_LINE)
+        if lines:
+            self.context.terminal.info(f'The last lines of the service of the simulators while "{name}" ran:')
+            self.context.terminal.verbatim("\n".join(lines))
+
+    @staticmethod
+    def stop_lines(text: bytes, client: str | None = None) -> list[str]:
+        """The last `STOP_LINES` lines of the end of a log, without the lines of the clients that hold the text of `client`, where a line that says what the line before it said, apart from its time, folds into it with the count of its repeats."""
+        end = text[-SimulatorDiagnostics.STOP_BYTES :]
+        lines = end.decode("utf-8", errors="replace").splitlines()
+        # A cut end starts inside a line, which goes.
+        if len(end) < len(text):
+            lines = lines[1:]
+        folded: list[tuple[str, str, int]] = []
+        for line in lines:
+            if not line.strip() or (client is not None and client in line):
+                continue
+            said = SimulatorDiagnostics.LINE_PREFIX.sub("", line)
+            if folded and folded[-1][1] == said:
+                folded[-1] = (line, said, folded[-1][2] + 1)
+                continue
+            folded.append((line, said, 1))
+        shown = folded[-SimulatorDiagnostics.STOP_LINES :]
+        return [line if count == 1 else f"{line} (and {count - 1} lines more like it)" for line, _, count in shown]
