@@ -6,12 +6,15 @@
 #include <string>
 
 #include <imgui.h>
-#include <imgui_internal.h>
 
+#include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/graphics/Gradient.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/input/PointerState.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
@@ -48,26 +51,164 @@ void ColorField::render(Context& context, const math::Rect&) {
         return;
     }
 
-    if (const std::optional<math::Rect> box = popup.begin(context, "##picker", ImGuiWindowFlags_None, context.getMetric(Theme::Metric::PanelPadding), {kPickerWidth, pickerHeight}, field, kPickerWidth)) {
-        std::array<float, 4> channels{value.r, value.g, value.b, value.a};
-        const ImGuiColorEditFlags flags = ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoSmallPreview | (alpha ? ImGuiColorEditFlags_AlphaBar : ImGuiColorEditFlags_NoAlpha);
-        ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(box->getMin()));
-        ImGui::SetNextItemWidth(kPickerWidth);
-
-        if (ImGui::ColorPicker4("##pick", channels.data(), flags)) {
-            value = {channels[0], channels[1], channels[2], alpha ? channels[3] : 1.0F};
-            invalidatePaint();
-            context.emit(*this, Changed{.value = value.toHex()});
-        }
-
-        pickerHeight = ImGui::GetItemRectSize().y;
-
-        if (GImGui->ActiveId != 0 && GImGui->ActiveIdWindow == ImGui::GetCurrentWindow()) {
-            context.keepDrag(GImGui->ActiveId);
-        }
-
-        popup.end(context);
+    followValue();
+    const float padding = context.getMetric(Theme::Metric::PanelPadding);
+    const std::optional<math::Rect> box = popup.begin(context, "##picker", ImGuiWindowFlags_None, padding, {kPickerWidth, measurePicker(context)}, field, kPickerWidth);
+    if (!box) {
+        return;
     }
+
+    const Parts parts = place(context, *box);
+    context.addPointerPart(parts.square, kSquarePart, true);
+    context.addPointerPart(parts.hue, kHuePart, true);
+    if (parts.opacity) {
+        context.addPointerPart(*parts.opacity, kOpacityPart, true);
+    }
+
+    if (pick(parts)) {
+        invalidatePaint();
+        context.emit(*this, Changed{.value = value.toHex()});
+    }
+
+    paintPicker(context, parts);
+    popup.end(context);
+}
+
+// The square is as tall as it is wide, beside the bars, which are as wide as the knob of a slider, in the order of reading.
+ColorField::Parts ColorField::place(Context& context, const math::Rect& box) const {
+    const float bar = context.getMetric(Theme::Metric::SliderKnobSize);
+    const float gap = context.getMetric(Theme::Metric::ItemSpacing);
+    const float side = measurePicker(context);
+    const math::Rect square{box.x, box.y, side, side};
+    const math::Rect hue{square.getRight() + gap, box.y, bar, side};
+    Parts parts{.square = context.mirror(square, box), .hue = context.mirror(hue, box)};
+    if (alpha) {
+        parts.opacity = context.mirror({hue.getRight() + gap, box.y, bar, side}, box);
+    }
+
+    return parts;
+}
+
+float ColorField::measurePicker(Context& context) const {
+    const float bars = alpha ? 2.0F : 1.0F;
+    const float bar = context.getMetric(Theme::Metric::SliderKnobSize) + context.getMetric(Theme::Metric::ItemSpacing);
+    return std::max(bar, kPickerWidth - bars * bar);
+}
+
+void ColorField::followValue() {
+    if (value == pickedColor) {
+        return;
+    }
+
+    const math::Color::Hsv read = value.toHsv();
+    picked.alpha = read.alpha;
+    picked.value = read.value;
+    // A gray has no hue and black no saturation, which the picker keeps from before.
+    if (read.value > 0.0F) {
+        picked.saturation = read.saturation;
+        if (read.saturation > 0.0F) {
+            picked.hue = read.hue;
+        }
+    }
+
+    pickedColor = value;
+}
+
+// Each part follows the pointer that pressed it wherever the pointer goes, clamped to the part: the square sets the saturation along its width and the value up its height, the bar of hue the hue down its height and the bar of opacity the opacity up its height.
+bool ColorField::pick(const Parts& parts) {
+    const std::optional<PointerState::Press>& press = getPointerState().getPress();
+    if (!press || !press->isHeld()) {
+        return false;
+    }
+
+    const math::Vec2 at = press->position;
+    const auto share = [](float from, float length, float position) { return std::clamp((position - from) / std::max(1.0F, length), 0.0F, 1.0F); };
+    if (press->part == kSquarePart) {
+        picked.saturation = share(parts.square.x, parts.square.width, at.x);
+        picked.value = 1.0F - share(parts.square.y, parts.square.height, at.y);
+    } else if (press->part == kHuePart) {
+        picked.hue = share(parts.hue.y, parts.hue.height, at.y);
+    } else if (press->part == kOpacityPart && parts.opacity) {
+        picked.alpha = 1.0F - share(parts.opacity->y, parts.opacity->height, at.y);
+    } else {
+        return false;
+    }
+
+    const math::Color next = math::Color::fromHsv(picked.hue, picked.saturation, picked.value, alpha ? picked.alpha : 1.0F);
+    pickedColor = next;
+    if (next == value) {
+        return false;
+    }
+
+    value = next;
+    return true;
+}
+
+// The square blends from white to the hue across and darkens to black down, the bar of hue runs through every hue down, and the bar of opacity fades the color out up over a checkerboard. A ring marks the color on the square and a line its place on each bar.
+void ColorField::paintPicker(Context& context, const Parts& parts) const {
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    const math::Color hue = math::Color::fromHsv(picked.hue, 1.0F, 1.0F);
+    const math::Color opaque = math::Color::fromHsv(picked.hue, picked.saturation, picked.value);
+    const math::Color border = context.getColor(Theme::Color::BorderStrong);
+
+    graphics2d::Box2D across;
+    across.background.gradient = graphics::Gradient({{.offset = 0.0F, .color = math::Color::white()}, {.offset = 1.0F, .color = hue}});
+    painter.drawBox(parts.square, across);
+    graphics2d::Box2D down;
+    graphics::Gradient darkening({{.offset = 0.0F, .color = math::Color::transparent()}, {.offset = 1.0F, .color = math::Color::black()}});
+    darkening.setAngle(math::Math::kPi * 0.5F);
+    down.background.gradient = darkening;
+    down.border.sides.fill({.width = 1.0F, .color = border});
+    painter.drawBox(parts.square, down);
+
+    graphics2d::Box2D hues;
+    std::array<math::Color, 7> stops{};
+    for (std::size_t index = 0; index < stops.size(); ++index) {
+        stops[index] = math::Color::fromHsv(static_cast<float>(index) / static_cast<float>(stops.size() - 1), 1.0F, 1.0F);
+    }
+
+    graphics::Gradient spectrum = graphics::Gradient::fromColors(stops);
+    spectrum.setAngle(math::Math::kPi * 0.5F);
+    hues.background.gradient = spectrum;
+    hues.border.sides.fill({.width = 1.0F, .color = border});
+    painter.drawBox(parts.hue, hues);
+
+    if (parts.opacity) {
+        const math::Rect& bar = *parts.opacity;
+        const float cell = bar.width * kCheckerShare;
+        painter.pushClip(bar);
+        painter.drawShape({.bounds = bar, .color = math::Color::white()});
+        for (float y = bar.y; y < bar.getBottom(); y += cell) {
+            const bool shifted = static_cast<int>((y - bar.y) / cell) % 2 == 1;
+            painter.drawShape({.bounds = {shifted ? bar.x + cell : bar.x, y, cell, cell}, .color = math::Color::fromHex(0xCCCCCCFFU)});
+        }
+
+        painter.popClip();
+        graphics2d::Box2D fading;
+        graphics::Gradient fade({{.offset = 0.0F, .color = opaque}, {.offset = 1.0F, .color = opaque.withAlpha(0.0F)}});
+        fade.setAngle(math::Math::kPi * 0.5F);
+        fading.background.gradient = fade;
+        fading.border.sides.fill({.width = 1.0F, .color = border});
+        painter.drawBox(bar, fading);
+    }
+
+    const float ring = context.getMetric(Theme::Metric::SliderKnobSize) * 0.5F;
+    const math::Vec2 spot{parts.square.x + picked.saturation * parts.square.width, parts.square.y + (1.0F - picked.value) * parts.square.height};
+    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(spot, {ring * 2.0F, ring * 2.0F}), .color = opaque, .borderWidth = 2.0F, .borderColor = math::Color::white()});
+    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(spot, {ring * 2.0F + 2.0F, ring * 2.0F + 2.0F}), .color = math::Color::transparent(), .borderWidth = 1.0F, .borderColor = math::Color::black().withAlpha(0.5F)});
+    paintMarker(painter, parts.hue, picked.hue);
+    if (parts.opacity) {
+        paintMarker(painter, *parts.opacity, 1.0F - picked.alpha);
+    }
+
+    context.play(list);
+}
+
+// A marker is a white line across the bar at a share of its height, edged in dark so it shows on every color.
+void ColorField::paintMarker(Painter& painter, const math::Rect& bar, float share) {
+    const float y = bar.y + share * bar.height;
+    painter.drawShape({.bounds = {bar.x - 2.0F, y - 2.0F, bar.width + 4.0F, 4.0F}, .radii = {2.0F, 2.0F, 2.0F, 2.0F}, .color = math::Color::white(), .borderWidth = 1.0F, .borderColor = math::Color::black().withAlpha(0.5F)});
 }
 
 // The swatch and the color in text paint over the field, whose fill follows the pointer and paints as the highlight.
