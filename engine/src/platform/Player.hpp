@@ -165,6 +165,9 @@ class Player final {
     // Whether the next press of the back button of the platform goes to the system, which leaves the app. It goes there only from an app that nothing launched, that played its first frame and that does not take back, as the engine decides from its app and its open popups, so no single press ever ends a launched app or an app that still starts. It runs on the frame thread.
     [[nodiscard]] static bool isBackToSystem();
 
+    // The engine of the running app, which the listeners of the reports of the player read, or null while no app runs. It runs on the frame thread.
+    [[nodiscard]] static core::Engine* getEngine() noexcept;
+
     // The GPU device of the running app, which the platform layer tells when the surface of its window changes, or null while no app runs. It runs on the frame thread.
     [[nodiscard]] static gpu::Device* getGpuDevice() noexcept;
 
