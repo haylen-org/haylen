@@ -4,6 +4,7 @@
 #include <format>
 #include <optional>
 #include <stdexcept>
+#include <vector>
 
 #include "gpu/Devices.hpp"
 #include "haylen/core/Log.hpp"
@@ -21,7 +22,7 @@ std::vector<gpu::Device::Api> GraphicsApiOrder::resolve(std::string_view request
         throw std::invalid_argument(std::format("The graphics API \"{}\" of \"--graphics-api\" is unknown. It is \"metal\", \"direct3D12\", \"direct3D11\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGpu\", \"webGl2\" or \"port\".", requested));
     }
 
-    const std::span<const gpu::Device::Api> compiled = gpu::Devices::getApis();
+    const std::vector<gpu::Device::Api> compiled = gpu::Devices::getApis();
     if (std::ranges::find(compiled, *api) == compiled.end()) {
         core::Log::warning("This build has no device of the graphics API \"{}\" that \"--graphics-api\" asks for, so the app draws through another one.", requested);
     }
