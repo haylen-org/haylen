@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "enums": [
     {
       "name": "AnswerState",
@@ -1835,6 +1835,51 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "struct<NativeWindow>", "documentation": "The window of the system."}
+        }
+      ]
+    },
+    {
+      "name": "Clipboard",
+      "kind": "singleton",
+      "documentation": "The clipboard of the system, which the app writes text to and reads text from. The runtime of a platform provides it where the platform has a clipboard that apps reach.",
+      "absent": "This platform has no clipboard that apps reach, so the app can neither copy nor paste, and its clipboard reads as empty.",
+      "structs": [
+        {
+          "name": "Contents",
+          "documentation": "What a read of the clipboard found.",
+          "fields": [
+            {"name": "answer", "type": "struct<Answer>", "documentation": "Whether the system let the app read the clipboard."},
+            {"name": "text", "type": "string", "documentation": "The text of the clipboard, empty unless the answer is `granted`."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setText",
+          "documentation": "Puts the text on the clipboard, and answers once with `granted` once the system took it, or with the state and the sentence of its refusal. The platform may answer during the call or later, from any thread.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "text", "type": "string", "documentation": "The text in UTF-8."},
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "getText",
+          "documentation": "Returns the text of the clipboard that the app may read at once without asking the person, or an empty text, which stays valid until the next call.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The text in UTF-8."}
+        },
+        {
+          "name": "readText",
+          "documentation": "Reads the text of the clipboard, asking the person first where the system does, and answers once with what it found. The platform may answer during the call or later, from any thread.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "contents", "type": "callback<Contents>", "documentation": "The callback that receives what the clipboard holds."}
+          ]
         }
       ]
     }

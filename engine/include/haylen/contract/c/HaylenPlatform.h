@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d43c70bdb78fd7be6545e43b26f5033a3344f0786ed823fafacd9c1de0802172`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `245792c8b49b795e32db264996ef302fcb6e56284744c4ac28fbb00690b13e02`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
@@ -595,6 +595,16 @@ typedef struct HaylenPlatformDesktopNativeWindow {
 // The id of the type of `HaylenPlatformDesktopNativeWindow`, the hash of `haylen.platform.Desktop.NativeWindow`.
 static const uint64_t HAYLEN_PLATFORM_DESKTOP_NATIVE_WINDOW_TYPE = 0x10DD05BF2504FAA8ULL;
 
+// What a read of the clipboard found.
+typedef struct HaylenPlatformClipboardContents {
+    HaylenStruct header;
+    HaylenPlatformAnswer answer;
+    HaylenString text;
+} HaylenPlatformClipboardContents;
+
+// The id of the type of `HaylenPlatformClipboardContents`, the hash of `haylen.platform.Clipboard.Contents`.
+static const uint64_t HAYLEN_PLATFORM_CLIPBOARD_CONTENTS_TYPE = 0xF402889B7119FCFBULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -951,6 +961,19 @@ typedef struct HaylenPlatformDesktopTable {
     // Returns the window of the app for native libraries.
     void (*getNativeWindow)(void* self, HaylenPlatformDesktopNativeWindow* result);
 } HaylenPlatformDesktopTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformClipboardTable`.
+static const char HAYLEN_PLATFORM_CLIPBOARD_SERVICE[] = "haylen.platform.Clipboard";
+
+// The clipboard of the system, which the app writes text to and reads text from. The runtime of a platform provides it where the platform has a clipboard that apps reach.
+typedef struct HaylenPlatformClipboardTable {
+    // Puts the text on the clipboard, and answers once with `granted` once the system took it, or with the state and the sentence of its refusal. The platform may answer during the call or later, from any thread.
+    HaylenResult (*setText)(void* self, HaylenString text, HaylenCallback answer, HaylenError* error);
+    // Returns the text of the clipboard that the app may read at once without asking the person, or an empty text, which stays valid until the next call.
+    HaylenString (*getText)(void* self);
+    // Reads the text of the clipboard, asking the person first where the system does, and answers once with what it found. The platform may answer during the call or later, from any thread.
+    HaylenResult (*readText)(void* self, HaylenCallback contents, HaylenError* error);
+} HaylenPlatformClipboardTable;
 
 #ifdef __cplusplus
 }

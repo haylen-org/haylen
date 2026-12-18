@@ -11,6 +11,7 @@
 #include "haylen/io/Package.hpp"
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/ClipboardService.hpp"
 #include "platform/DesktopService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemDisplaysService.hpp"
@@ -26,6 +27,7 @@
 #include "platform/linux/LinuxMonitors.hpp"
 #include "platform/linux/LinuxSettings.hpp"
 #include "platform/linux/LinuxSystem.hpp"
+#include "platform/sdl/Clipboard.hpp"
 #include "platform/sdl/LinuxDisplays.hpp"
 
 namespace haylen::platform {
@@ -38,7 +40,8 @@ port::Services LinuxServices::create() {
     const auto userData = std::make_shared<UserDataService>(&LinuxServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&sdl::LinuxDisplays::read, &sdl::LinuxDisplays::getWindowDisplayId, &LinuxDesktop::getFrame);
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &LinuxDesktop::setStyle, .background = &LinuxDesktop::setBackground, .frame = &LinuxDesktop::setFrame, .passthrough = &LinuxDesktop::setPassthrough, .drag = &LinuxDesktop::startDrag, .watch = &LinuxDesktop::watch, .update = &LinuxServices::updateWindow, .nativeWindow = &LinuxServices::getNativeWindow});
-    return {.platform = services, .provisions = {port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
+    const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
+    return {.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
 }
 
 void LinuxServices::initialize() {

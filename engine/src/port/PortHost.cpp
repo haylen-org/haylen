@@ -36,18 +36,6 @@ void PortHost::applyMouseMode(MouseMode value, std::function<void(platform::Syst
     host->setMouseMode(value, std::move(callback));
 }
 
-void PortHost::setClipboard(std::string_view value, std::function<void(platform::SystemAnswer answer)> callback) {
-    host->setClipboard(value, std::move(callback));
-}
-
-std::string PortHost::getClipboard() const {
-    return host->getClipboard();
-}
-
-void PortHost::readClipboard(std::function<void(platform::SystemAnswer answer, std::string text)> callback) {
-    host->readClipboard(std::move(callback));
-}
-
 bool PortHost::canBeTransparent() const noexcept {
     return host->canBeTransparent();
 }

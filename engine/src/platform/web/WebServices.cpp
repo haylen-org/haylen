@@ -18,6 +18,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Package.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/ClipboardService.hpp"
 #include "platform/DeviceScreenService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
@@ -136,7 +137,8 @@ port::Services WebServices::create() {
     const auto screens = std::make_shared<ScreensService>(&WebServices::openScreen, &WebServices::cancelScreen);
     const auto displays = std::make_shared<SystemDisplaysService>(&WebDisplays::getDisplays, &WebDisplays::getWindowDisplayId, &WebDisplays::hasUnlistedDisplays, &WebPage::requestEveryScreen, &WebServices::getWindowFrame);
     const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &WebServices::getSafeAreaInsets, .orientation = &WebServices::getOrientation, .lockOrientation = &WebServices::lockOrientation, .statusBar = &WebServices::setStatusBar, .statusBarHeight = &WebServices::getStatusBarHeight, .systemGestures = &WebServices::setSystemGestures, .fold = &WebServices::getFold, .cutouts = &WebServices::getCutouts});
-    return {.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
+    const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &WebPage::setClipboard, .text = &WebPage::getClipboard, .read = &WebPage::readClipboard});
+    return {.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
 }
 
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.

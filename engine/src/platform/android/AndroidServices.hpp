@@ -51,6 +51,8 @@ class AndroidServices final : public port::PlatformService {
     static void showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
     static void announce(std::string_view text, bool interrupt);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
+    static void writeClipboard(std::string_view text, const std::function<void(SystemAnswer answer)>& callback);
+    static void readClipboard(const std::function<void(SystemAnswer answer, std::string text)>& callback);
 };
 
 } // namespace haylen::platform

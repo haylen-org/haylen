@@ -43,20 +43,6 @@ void TestPortHost::setMouseMode(Window::MouseMode value, std::function<void(Syst
     callback({.state = SystemAnswer::State::Granted});
 }
 
-// The test port has no clipboard of a system, so the window keeps its own.
-void TestPortHost::setClipboard(std::string_view value, std::function<void(SystemAnswer answer)> callback) {
-    clipboard = value;
-    callback({.state = SystemAnswer::State::Granted});
-}
-
-std::string TestPortHost::getClipboard() const {
-    return clipboard;
-}
-
-void TestPortHost::readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) {
-    callback({.state = SystemAnswer::State::Granted}, clipboard);
-}
-
 bool TestPortHost::canBeTransparent() const noexcept {
     return false;
 }
