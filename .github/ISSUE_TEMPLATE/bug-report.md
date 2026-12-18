@@ -15,7 +15,7 @@ Describe the problem in a few short sentences.
 
 List the steps that show the problem, such as:
 
-1. Create an app with `haylen new my-app`.
+1. Create an app with `haylen app new my-app`.
 2. Run it with `haylen app run my-app --target android`.
 3. See the error.
 

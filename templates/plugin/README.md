@@ -7,19 +7,19 @@ A Haylen plugin that echoes messages through the native code of every platform. 
 The command `plugin add` copies the plugin into `plugins/{{ID}}/` of the app:
 
 ```sh
-haylen plugin add path/to/{{ID}} --app my-app
+haylen plugin add path/to/{{ID}} my-app
 ```
 
 With `--reference`, the app keeps the plugin where it is, so apps that share the plugin follow its folder:
 
 ```sh
-haylen plugin add path/to/{{ID}} --reference --app my-app
+haylen plugin add path/to/{{ID}} --reference my-app
 ```
 
 A plugin in a git repository is added from its address at a branch, tag or commit. With `--reference`, the tooling pins the commit in `haylen.lock` of the app, which a Release build needs, and `haylen plugin update {{ID}}` pins the commit that the ref names later:
 
 ```sh
-haylen plugin add https://example.com/{{ID}}.git --ref 1.0.0 --reference --app my-app
+haylen plugin add https://example.com/{{ID}}.git --ref 1.0.0 --reference my-app
 ```
 
 Each of them lists the plugin in the `plugins` section of `haylen.json`. The values of its [parameters](#parameters) go under `parameters`, and a reference also names the folder of the plugin in `path`, relative to the app:

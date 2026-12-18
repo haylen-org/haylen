@@ -6,7 +6,6 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.run_session import RunSession
-from haylen.development.server_options import ServerOptions
 from haylen.development.site_server import SiteServer
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
@@ -35,8 +34,8 @@ class SiteRun:
 
     def __enter__(self) -> SiteRun:
         options = self.launch.options
-        coep = str(options.get(ServerOptions.COEP, ServerOptions.OFF))
-        coop = str(options.get(ServerOptions.COOP, ServerOptions.OFF))
+        coep = str(options.get(LaunchRequest.COEP, LaunchRequest.NO_POLICY))
+        coop = str(options.get(LaunchRequest.COOP, LaunchRequest.NO_POLICY))
         if not self.launch.development:
             self.server = SiteServer(self.site, self.launch.host, self.launch.port, coep, coop)
             return self
@@ -75,6 +74,6 @@ class SiteRun:
     def serve(self) -> None:
         """Prints the summary of the site and the keys, opens the page when the launch asks for it, and serves until the key "q" or Ctrl+C stops the server."""
         self.session.show(self.rows(), self.server.shutdown)
-        if self.launch.options.get(ServerOptions.OPEN):
+        if self.launch.options.get(LaunchRequest.OPEN):
             webbrowser.open(self.server.url)
         self.server.serve()
