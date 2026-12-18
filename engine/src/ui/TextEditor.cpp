@@ -13,6 +13,7 @@
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
@@ -155,6 +156,19 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
     select(io.KeyShift ? editing.anchor : caret, caret);
 }
 
+std::optional<math::Vec2> TextEditor::findEditingPress(const Context& context, ImGuiID id) {
+    const Component* node = context.getDrawingNode();
+    const std::optional<PointerState::Press>* press = node != nullptr ? &node->getPointerState().getPress() : nullptr;
+    if (press == nullptr || !*press || (*press)->part != id || (*press)->button != input::MouseButton::Left) {
+        return std::nullopt;
+    }
+
+    const PointerState::Press& found = **press;
+    const bool touch = found.device == PointerEvent::Device::Touch;
+    const bool starts = touch ? found.tapped && found.over == id : found.began;
+    return starts ? std::optional(found.position) : std::nullopt;
+}
+
 // The bar keeps inside the frame of the field, and the text and the ImGui field leave its lane.
 TextEditor::Geometry TextEditor::place(Context& context, const math::Rect& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown) {
     Geometry geometry;
@@ -184,7 +198,7 @@ text::Style TextEditor::getTextStyle(Context& context, const Geometry& geometry,
     return style;
 }
 
-// ImGui edits the text while the field draws it, so everything ImGui would draw of it is transparent. A finger edits a field only once it taps it, as on a phone, so while a finger presses a field that is not editing the field waits as a plain button, which a drag lets go of for the area that scrolls, and a tap starts the editing in the next frame with the caret where the finger lifted.
+// ImGui edits the text while the field draws it, so everything ImGui would draw of it is transparent. The field presses through its node: a mouse starts the editing where it went down, and a finger only once it taps the field, as on a phone, so a drag that starts on the field scrolls the area around it, while a press anywhere else ends the editing.
 TextEditor::Input TextEditor::edit(Context& context, std::string& value, const Options& options, const Geometry& geometry, Editing& editing, ImGuiID id, bool focused) {
     const ImVec4 hidden(0.0F, 0.0F, 0.0F, 0.0F);
     ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(geometry.inner.getMin()));
@@ -199,12 +213,25 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
     ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 0.0F);
 
     ImGuiStorage& storage = *ImGui::GetStateStorage();
-    const PointerFrame& pointer = context.getBackend().getPointer();
-    const PointerFrame::Button& left = pointer.getButton();
     const ImGuiID tapped = ImGui::GetID("##tapped");
     const ImGuiID tapX = ImGui::GetID("##tapX");
     const ImGuiID tapY = ImGui::GetID("##tapY");
-    const bool fingerPress = !focused && pointer.isTouch() && (left.down || left.lifted) && editing.bounds.contains(left.start);
+    if (const std::optional<math::Vec2> place = focused ? std::nullopt : findEditingPress(context, id)) {
+        storage.SetBool(tapped, true);
+        storage.SetFloat(tapX, place->x);
+        storage.SetFloat(tapY, place->y);
+    }
+
+    const Component* node = context.getDrawingNode();
+    if (node != nullptr && node->getPointerState().getHoveredPart() == id) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_TextInput);
+    }
+
+    const PointerFrame& pointer = context.getBackend().getPointer();
+    const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? pointer.getPosition() : std::nullopt;
+    if (focused && began && !editing.bounds.contains(*began)) {
+        ImGui::ClearActiveID();
+    }
 
     // The focus reaches the field a frame or two after it is asked for, so the tap waits until the field edits and places the caret in the frame the editing starts.
     if (storage.GetBool(tapped) && focused) {
@@ -223,30 +250,14 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
     }
 
     Input input;
-    if (fingerPress) {
-        if (ImGui::InvisibleButton("##press", ImGuiConverter::toImVec2(geometry.inner.getSize()))) {
-            const math::Vec2 place = pointer.getLastPosition();
-            storage.SetBool(tapped, true);
-            storage.SetFloat(tapX, place.x);
-            storage.SetFloat(tapY, place.y);
-        }
-
-        // While another field edits, a finger reaches ImGui only as a tap, so its press and its tap keep the native input of that field until this one takes the focus.
-        if (storage.GetBool(tapped) || ImGui::IsItemActive()) {
-            editing.session->noteFocusRequest();
-        }
-    } else if (editing.multiline) {
+    if (editing.multiline) {
         static_cast<void>(ImGui::InputTextMultiline("##field", &value, ImGuiConverter::toImVec2(geometry.inner.getSize()), flags, &callback, &editing));
     } else {
         ImGui::SetNextItemWidth(geometry.inner.width);
         input.submitted = ImGui::InputText("##field", &value, flags | ImGuiInputTextFlags_EnterReturnsTrue, &callback, &editing);
     }
 
-    // The selection that a press drags keeps its finger, while the press of a field that waits for a tap goes once the finger travels.
     input.edited = ImGui::IsItemEdited();
-    if (!fingerPress && ImGui::IsItemActive()) {
-        context.keepDrag(ImGui::GetItemID());
-    }
 
     // A submit, cancel or dismiss of the platform ends the editing of the field, and only a submit reports the text. The native field reports it after the person may have pressed another item already, such as the dismiss that a tap on the next field makes, so the action ends the editing only while the field still edits and never takes the press of that item.
     if (const std::optional<platform::TextInput::Action> action = editing.session->takeAction(id)) {
@@ -404,6 +415,7 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
     const ImGuiID overflowed = ImGui::GetID("##overflowed");
     const bool barShown = multiline && options.scrolling->barWanted && storage.GetBool(overflowed);
     const Geometry geometry = place(context, bounds, surface, options, multiline, barShown);
+    context.addPointerPart(bounds, id, false);
 
     const text::Style style = getTextStyle(context, geometry, multiline);
 
@@ -473,7 +485,6 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
     result.selectionChanged = keepSelection(context, value, state, laidField, origin - offset, look);
     result.caretChanged = keepCaret(editing, state, laidField, caret, placed, offset, look);
 
-    context.takePointer(bounds);
     context.getFocus().addTarget(id, bounds);
     Widgets::showFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));
     return result;

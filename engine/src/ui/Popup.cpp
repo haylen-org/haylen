@@ -51,7 +51,7 @@ std::optional<math::Rect> Popup::begin(Context& context, const char* name, ImGui
     context.pushPlainReshape();
 
     const ImGuiWindow& window = *ImGui::GetCurrentWindow();
-    const math::Rect frame{window.Pos.x, window.Pos.y, window.Size.x, window.Size.y};
+    frame = {window.Pos.x, window.Pos.y, window.Size.x, window.Size.y};
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);

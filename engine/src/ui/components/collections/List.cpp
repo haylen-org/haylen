@@ -63,7 +63,7 @@ GestureInterest List::getGestureInterest(const PointerEvent&) const {
 }
 
 void List::render(Context& context, const math::Rect& bounds) {
-    if (ImGui::GetDragDropPayload() == nullptr) {
+    if (context.getPointerDrag() == nullptr) {
         dragging.clear();
     }
 

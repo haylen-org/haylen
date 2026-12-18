@@ -119,7 +119,7 @@ GestureInterest SlotGrid::getGestureInterest(const PointerEvent&) const {
 }
 
 void SlotGrid::render(Context& context, const math::Rect& bounds) {
-    if (ImGui::GetDragDropPayload() == nullptr) {
+    if (context.getPointerDrag() == nullptr) {
         dragging.clear();
     }
 

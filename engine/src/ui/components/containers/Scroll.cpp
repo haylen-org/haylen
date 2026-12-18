@@ -186,7 +186,7 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
         followReveal(context);
 
         // The wheel, the finger and an item dragged near an end move the content along the axis, and the bar takes the pointer in its lane before the content does.
-        const bool underPointer = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+        const bool underPointer = getPointerState().isOver();
         const Context::WheelScroll wheel = context.takeWheel(ImGui::GetCurrentWindow()->ID, bounds, horizontal, scroller.getOffset(), scroller.getMaximum(), underPointer);
         const bool wheeled = wheel.motion != Context::WheelScroll::Motion::None;
         scroller.follow(wheel, -1.0, context.getDeltaSeconds());
