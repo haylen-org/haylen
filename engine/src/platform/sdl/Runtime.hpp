@@ -74,6 +74,8 @@ class Runtime final {
         bool readsText = true;
         // Whether the frames of a window that shows follow the animation frames of a browser.
         bool followsAnimationFrames = false;
+        // Whether the gamepads label their face buttons by the vendor of each controller, as the page does in both of its modes.
+        bool labelsGamepadsByVendor = false;
     };
 
     // Plays the command line with the parts of the platform until the window closes, once the entry of the platform started the process, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.
@@ -217,7 +219,7 @@ class Runtime final {
     OutputWindows outputs;
     Events events;
 #if !defined(__APPLE__) || TARGET_OS_OSX
-    Gamepads gamepads;
+    Gamepads gamepads{parts->labelsGamepadsByVendor};
 #endif
 #if defined(_WIN32) || defined(__linux__)
     TextInput textInput{window};

@@ -18,7 +18,8 @@ namespace haylen::platform::sdl {
 // The controllers that the gamepad API of SDL reads, each one in the slot it took when it connected. SDL lays every controller it knows out as a gamepad with its face buttons by their place, from XInput, Windows.Gaming.Input, HID and raw input on Windows, from evdev and HID on Linux, from GameController and HID on macOS and from the Gamepad API of the browser on the web.
 class Gamepads final {
   public:
-    Gamepads() = default;
+    // The gamepads label their face buttons by the controller database of SDL, or by the vendor of each controller through `GamepadVendors`, as the runtime of the page does, where the browser names no layout of the face buttons.
+    explicit Gamepads(bool labelsByVendor = false) noexcept : byVendor(labelsByVendor) {}
     Gamepads(const Gamepads&) = delete;
     Gamepads& operator=(const Gamepads&) = delete;
     ~Gamepads();
@@ -67,7 +68,7 @@ class Gamepads final {
 
     [[nodiscard]] SDL_Gamepad* find(const void* identity) const noexcept;
     void applyMotion(SDL_Gamepad* pad) const;
-    static void read(SDL_Gamepad* pad, input::GamepadState& state);
+    void read(SDL_Gamepad* pad, input::GamepadState& state) const;
     static void readMotion(SDL_Gamepad* pad, input::GamepadState& state);
 
     // Reads a vector of SDL, whose sensors point y out of the face of a controller and z toward the person, into the axes of a gamepad lying flat.
@@ -80,6 +81,7 @@ class Gamepads final {
     std::vector<const void*> connected;
     GamepadSlots slots;
     input::GamepadMotion::Sensors motion;
+    bool byVendor = false;
 };
 
 } // namespace haylen::platform::sdl

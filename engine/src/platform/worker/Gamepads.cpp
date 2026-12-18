@@ -1,7 +1,6 @@
 #include "platform/worker/Gamepads.hpp"
 
 #include <algorithm>
-#include <charconv>
 
 #include "haylen/input/GamepadAxis.hpp"
 #include "platform/GamepadVendors.hpp"
@@ -46,35 +45,8 @@ std::optional<std::size_t> Gamepads::getIndex(std::size_t slot) const noexcept {
     return static_cast<std::size_t>(static_cast<const std::uint8_t*>(controller) - identities.data());
 }
 
-std::optional<std::uint16_t> Gamepads::findVendor(std::string_view id) noexcept {
-    constexpr std::string_view kVendor = "Vendor: ";
-    if (const std::size_t at = id.find(kVendor); at != std::string_view::npos) {
-        return readHex(id.substr(at + kVendor.size(), 4));
-    }
-
-    if (id.size() > 4 && id[4] == '-') {
-        return readHex(id.substr(0, 4));
-    }
-
-    if (id.find("XInput") != std::string_view::npos) {
-        return kXInputVendor;
-    }
-
-    return std::nullopt;
-}
-
-std::optional<std::uint16_t> Gamepads::readHex(std::string_view text) noexcept {
-    std::uint16_t value = 0;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value, 16);
-    if (error != std::errc{} || end != text.data() + text.size() || text.size() != 4) {
-        return std::nullopt;
-    }
-
-    return value;
-}
-
 void Gamepads::read(const Record& record, input::GamepadState& state) {
-    const std::optional<std::uint16_t> vendor = findVendor(record.id);
+    const std::optional<std::uint16_t> vendor = GamepadVendors::findInBrowserId(record.id);
     state.connected = true;
     state.name.assign(record.id);
     state.labels = vendor ? GamepadVendors::getLabels(*vendor) : input::GamepadLabels::Unknown;
