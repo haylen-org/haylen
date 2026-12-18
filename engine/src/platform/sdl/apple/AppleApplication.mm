@@ -1,7 +1,10 @@
 #import "platform/sdl/apple/AppleApplication.hpp"
 
+#include <memory>
+
 #include "platform/NativeWindow.hpp"
 #include "platform/sdl/Runtime.hpp"
+#include "platform/sdl/apple/AppleFramePacer.hpp"
 
 #if TARGET_OS_OSX
 #import <AppKit/AppKit.h>
@@ -16,6 +19,8 @@
 #include <utility>
 
 #include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_main.h>
+#include <SDL3/SDL_system.h>
 
 #include "haylen/core/EngineHolds.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -31,8 +36,25 @@
 #import "platform/sdl/apple/HaylenRootViewController.h"
 #import "platform/sdl/apple/HaylenSceneDelegate.h"
 #endif
+#if TARGET_OS_TV
+#import "platform/sdl/apple/AppleControllerInput.hpp"
+#endif
 
 namespace haylen::platform::sdl {
+
+// The application of macOS reads the scrolls of trackpads with their phases on its own. UIKit apps take their typed text from the native field alone, and the runtime reads the scrolls of a pointer that the scene does not lock from UIKit, so the wheel of SDL reports only the scrolls of a locked pointer and of the mice of tvOS there.
+Runtime::Parts AppleApplication::getRuntimeParts() {
+#if TARGET_OS_OSX
+    return {.prepare = &AppleApplication::prepare, .hearPlayer = &AppleFramePacer::hear, .initialize = &AppleApplication::startPacing, .prepareWindow = &AppleApplication::prepareWindow, .start = &AppleApplication::finishLaunching, .isTextFieldFocused = &AppleApplication::isTextFieldFocused, .readsWheel = false};
+#else
+    return {.prepare = &AppleApplication::prepare, .hearPlayer = &AppleFramePacer::hear, .initialize = &AppleApplication::startPacing, .prepareWindow = &AppleApplication::prepareWindow, .start = &AppleApplication::finishLaunching, .followFrame = &AppleApplication::followFrame, .readsText = false};
+#endif
+}
+
+// The frames come from a display link as events, so the main thread waits between the frames in the run loop of AppKit or UIKit.
+void AppleApplication::startPacing(Runtime& runtime) {
+    runtime.setPacer(std::make_unique<AppleFramePacer>());
+}
 
 #if TARGET_OS_OSX
 // The application keeps its delegate for the whole process, since AppKit holds it only weakly.
@@ -43,10 +65,12 @@ void AppleApplication::prepare() {
     NSApp.delegate = delegate;
 }
 
-// The scrolls of the window reach the app in the order of the events that SDL reads, with the phases of the trackpad that SDL leaves out.
+// The scrolls of the window reach the app in the order of the events that SDL reads, with the phases of the trackpad that SDL leaves out. A window that stays hidden until its first complete frame shows nothing yet, so its first frames come from the timer of the pacer, as the frames of every window that shows nothing do.
 void AppleApplication::finishLaunching(Runtime& runtime) {
     [NSApp finishLaunching];
     AppleScroll::watch([&runtime](const Event& event) { runtime.post(event); });
+    runtime.followVisibility();
+    runtime.followScreen();
 }
 
 void AppleApplication::prepareWindow(const core::AppConfig&) {}
@@ -83,14 +107,17 @@ void AppleApplication::wake() {
     // clang-format on
 }
 
-// SDL runs the app from the resources of the bundle, as it does when the scene of the window connects.
+// SDL runs the app from the resources of the bundle, as it does when the scene of the window connects: it marks the main function ready and pumps the events of UIKit while the app initializes. The main callbacks then run from the run loop of UIKit.
 void AppleApplication::startForHold() {
     if (!takeStart()) {
         return;
     }
 
     [NSFileManager.defaultManager changeCurrentDirectoryPath:NSBundle.mainBundle.resourcePath];
-    Runtime::enterForHold();
+    SDL_SetMainReady();
+    SDL_SetiOSEventPump(true);
+    static_cast<void>(Runtime::enterMainCallbacks());
+    SDL_SetiOSEventPump(false);
 }
 
 void AppleApplication::prepareWindow([[maybe_unused]] const core::AppConfig& config) {
@@ -100,7 +127,7 @@ void AppleApplication::prepareWindow([[maybe_unused]] const core::AppConfig& con
 }
 
 // The view of the app holds the overlay of the plugins and the elements of screen readers, and above them the launch screen until the splash ends, reads the scrolls of a pointer and, outside tvOS, hands the buttons of controllers to GameController alone. The view controller of SDL answers UIKit with the status bar and the orientations of the app, and the plugins hear the scene connect once the window of the app is in it.
-void AppleApplication::finishLaunching([[maybe_unused]] Runtime& runtime) {
+void AppleApplication::finishLaunching(Runtime& runtime) {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     // A window that SDL opened for a hold of the engine lies in no scene, or in a scene that SDL found and that does not hold the window of the app, such as one of an external display, which it leaves.
     if (![window.windowScene.delegate isKindOfClass:HaylenSceneDelegate.class]) {
@@ -121,9 +148,22 @@ void AppleApplication::finishLaunching([[maybe_unused]] Runtime& runtime) {
     AppleGamepads::claim(content);
 #endif
     [HaylenSceneDelegate placeWindow:window];
+#if TARGET_OS_TV
+    runtime.filterBack();
+    AppleControllerInput::watch(runtime);
+#endif
 }
 
-void AppleApplication::checkSurface(SurfaceCheck& check) {
+void AppleApplication::followFrame() {
+#if TARGET_OS_TV
+    AppleControllerInput::follow();
+#endif
+#if !defined(NDEBUG)
+    checkSurface();
+#endif
+}
+
+void AppleApplication::checkSurface() {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     UIView* view = window.rootViewController.view;
     CALayer* layer = view.layer;
@@ -135,7 +175,7 @@ void AppleApplication::checkSurface(SurfaceCheck& check) {
     const CGSize windowSize = window.bounds.size;
     const CGSize viewSize = view.bounds.size;
     const CGSize drawable = [[layer valueForKey:@"drawableSize"] CGSizeValue];
-    check.check({
+    surfaceCheck.check({
         .window = {static_cast<float>(windowSize.width), static_cast<float>(windowSize.height)},
         .view = {static_cast<float>(viewSize.width), static_cast<float>(viewSize.height)},
         .scale = static_cast<float>(layer.contentsScale),
