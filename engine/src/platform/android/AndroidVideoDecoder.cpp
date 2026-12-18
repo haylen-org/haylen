@@ -219,7 +219,7 @@ void AndroidVideoDecoder::fail(std::string_view what) const {
 }
 
 // Pictures before the time of a seek decode on the way from the key frame before it and never show.
-VideoDecoder::Read AndroidVideoDecoder::readFrame(Frame& frame) {
+NativeVideoDecoder::Read AndroidVideoDecoder::readFrame(Frame& frame) {
     for (int waits = 0; waits < kPatience;) {
         feed(picture);
         AMediaCodecBufferInfo buffer{};

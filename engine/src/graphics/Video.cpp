@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <exception>
 #include <mutex>
 #include <optional>
@@ -10,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -17,14 +20,31 @@
 
 namespace haylen::graphics {
 
-using Frame = platform::VideoDecoder::Frame;
-using Read = platform::VideoDecoder::Read;
+using Read = platform::VideoDecoderClient::Read;
 
-// What the frame thread and the workers share. The decoder belongs to one worker at a time, which `busy` marks, and to the frame thread alone for a decoder with a clock of its own. A seek starts a new generation, and the work of an older generation goes away unused.
+// A picture as RGBA8 rows without padding, with its time from the start of the video in seconds.
+struct Video::Frame {
+    std::vector<std::uint8_t> pixels;
+    int width = 0;
+    int height = 0;
+    double time = 0.0;
+};
+
+// What the frame thread and the workers share. The decoder belongs to one worker at a time, which `busy` marks, and to the frame thread alone for a decoder with a clock of its own. A seek starts a new generation, and the work of an older generation goes away unused. The last owner of the state, the video or a worker, releases the decoder.
 struct Video::Shared {
+    Shared() = default;
+    Shared(const Shared&) = delete;
+    Shared& operator=(const Shared&) = delete;
+
+    ~Shared() {
+        if (decoder.isPresent()) {
+            decoder.release();
+        }
+    }
+
     std::mutex mutex;
-    std::unique_ptr<platform::VideoDecoder> decoder;
-    platform::VideoDecoder::Info info;
+    platform::VideoDecoderClient decoder;
+    platform::VideoDecoderClient::Info info;
     bool opened = false;
     bool unsupported = false;
     std::string failure;
@@ -77,30 +97,33 @@ void Video::close() {
 void Video::load(Opener opener) {
     // clang-format off
     jobs.schedule([target = std::weak_ptr<Shared>(shared), opener = std::move(opener)] {
-        std::unique_ptr<platform::VideoDecoder> decoder;
+        platform::VideoDecoderClient decoder;
         std::string failure;
         bool noDecoder = false;
         try {
             decoder = opener();
-            noDecoder = decoder == nullptr;
-            if (noDecoder) {
-                failure = "This platform has no decoder of video files.";
-            }
+        } catch (const core::ContractError& exception) {
+            failure = exception.what();
+            noDecoder = exception.getResult() == HAYLEN_RESULT_UNSUPPORTED;
         } catch (const std::exception& exception) {
             failure = exception.what();
         }
 
         const std::shared_ptr<Shared> alive = target.lock();
         if (!alive) {
+            if (decoder.isPresent()) {
+                decoder.release();
+            }
+
             return;
         }
 
         const std::scoped_lock lock(alive->mutex);
-        if (decoder) {
-            alive->info = decoder->getInfo();
+        if (decoder.isPresent()) {
+            alive->info = decoder.getInfo();
         }
 
-        alive->decoder = std::move(decoder);
+        alive->decoder = decoder;
         alive->failure = std::move(failure);
         alive->unsupported = noDecoder;
         alive->opened = true;
@@ -157,7 +180,7 @@ void Video::seek(double seconds) {
     atEnd = false;
 
     if (state == State::Ready && shared->info.clocked) {
-        shared->decoder->seek(time);
+        shared->decoder.seek(time);
         controlledRate = 0.0F;
         return;
     }
@@ -237,15 +260,15 @@ void Video::update(double seconds, bool running) {
         lock.unlock();
 
         // A decoder with a clock of its own learns its size after it opens, and a read of a frame meanwhile reports its error.
-        if (failure.empty() && shared->decoder->getInfo().clocked) {
+        if (failure.empty() && shared->decoder.getInfo().clocked) {
             try {
-                if (shared->decoder->getInfo().width == 0) {
+                if (shared->decoder.getInfo().width == 0) {
                     Frame& probe = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
-                    (void)shared->decoder->readFrame(probe);
+                    (void)readFrame(shared->decoder, probe);
                     return;
                 }
 
-                shared->info = shared->decoder->getInfo();
+                shared->info = shared->decoder.getInfo();
             } catch (const std::exception& exception) {
                 failure = exception.what();
             }
@@ -343,7 +366,7 @@ void Video::finishOpening(std::string failure) {
     }
 
     // A size that the device cannot hold fails the video like a file that its decoder refuses.
-    const platform::VideoDecoder::Info& info = shared->info;
+    const platform::VideoDecoderClient::Info& info = shared->info;
     try {
         device.replaceTexture(texture, Image(std::max(info.width, 1), std::max(info.height, 1), std::vector<std::uint8_t>(static_cast<std::size_t>(std::max(info.width, 1)) * static_cast<std::size_t>(std::max(info.height, 1)) * 4U, 0)));
     } catch (const std::exception& exception) {
@@ -388,22 +411,26 @@ void Video::present(Frame& frame) {
 
 // A decoder with a clock of its own plays by itself, so the video hands it what changed and follows its time, its newest frame and its sound.
 void Video::updateClocked() {
-    platform::VideoDecoder& decoder = *shared->decoder;
-    if (playing != controlledPlaying || rate != controlledRate) {
+    const platform::VideoDecoderClient& decoder = shared->decoder;
+    if (playing != controlledPlaying || (playing && rate != controlledRate)) {
         controlledPlaying = playing;
         controlledRate = rate;
-        decoder.control(playing, rate);
+        if (playing) {
+            decoder.play(rate);
+        } else {
+            decoder.pause();
+        }
     }
 
     time = decoder.getTime();
     Frame& frame = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
-    const Read read = decoder.readFrame(frame);
+    const Read read = readFrame(decoder, frame);
     if (read == Read::Frame) {
         present(frame);
     }
 
     if (shared->info.channels > 0 && shared->sound) {
-        (void)decoder.readAudio(shared->samples, time);
+        (void)readAudio(decoder, shared->samples, time);
         pushSound(*shared);
     }
 
@@ -431,7 +458,7 @@ void Video::reachEnd() {
 // Every seek plays the sound of the new time from a new ring and a new voice, which never hears the samples of the old time.
 void Video::restartSound() {
     stopSound();
-    const platform::VideoDecoder::Info& info = shared->info;
+    const platform::VideoDecoderClient::Info& info = shared->info;
     if (info.channels == 0 || info.sampleRate == 0) {
         return;
     }
@@ -485,7 +512,7 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
     const bool sounded = state.info.channels > 0;
     try {
         if (target) {
-            state.decoder->seek(*target);
+            state.decoder.seek(*target);
             state.samples.clear();
         }
 
@@ -502,10 +529,10 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
                     state.spare.pop_back();
                 }
             }
-            const Read read = state.decoder->readFrame(frame);
+            const Read read = readFrame(state.decoder, frame);
             const bool last = read != Read::Frame;
             if (sounded && !soundEnded) {
-                soundEnded = !state.decoder->readAudio(state.samples, last ? state.info.duration : frame.time + kSoundAhead);
+                soundEnded = !readAudio(state.decoder, state.samples, last ? state.info.duration : frame.time + kSoundAhead);
             }
 
             const std::scoped_lock lock(state.mutex);
@@ -532,6 +559,26 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
 
     const std::scoped_lock lock(state.mutex);
     state.busy = false;
+}
+
+Read Video::readFrame(const platform::VideoDecoderClient& decoder, Frame& frame) {
+    const platform::VideoDecoderClient::Frame read = decoder.readFrame();
+    if (read.read != Read::Frame) {
+        return read.read;
+    }
+
+    frame.pixels.resize(read.pixels.size());
+    std::memcpy(frame.pixels.data(), read.pixels.data(), read.pixels.size());
+    frame.width = read.width;
+    frame.height = read.height;
+    frame.time = read.time;
+    return read.read;
+}
+
+bool Video::readAudio(const platform::VideoDecoderClient& decoder, std::vector<float>& samples, double until) {
+    const platform::VideoDecoderClient::Audio audio = decoder.readAudio(until);
+    samples.insert(samples.end(), audio.samples.begin(), audio.samples.end());
+    return !audio.ended;
 }
 
 // Pushes as much of the decoded sound as the ring takes, in whole frames, and keeps the rest for later.

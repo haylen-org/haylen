@@ -1,14 +1,56 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dea0550c27ddac93ab0bfb31c000d5e92c326899ad5472efa6c09ccb3629691e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6e8ad0725e3decd6e9efff9d18d3d249180473eeed0408a4fb089972cf9aaa0e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenIo.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+
+// What a read of a frame found.
+enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
+
+// What the decoder knows of its video.
+typedef struct HaylenPlatformVideoDecoderInfo {
+    HaylenStruct header;
+    double duration;
+    int32_t width;
+    int32_t height;
+    uint32_t sampleRate;
+    uint32_t channels;
+    bool clocked;
+} HaylenPlatformVideoDecoderInfo;
+
+// The id of the type of `HaylenPlatformVideoDecoderInfo`, the hash of `haylen.platform.VideoDecoder.Info`.
+static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_INFO_TYPE = 0x3050F77F4E417966ULL;
+
+// What a read of a frame found.
+typedef struct HaylenPlatformVideoDecoderFrame {
+    HaylenStruct header;
+    uint32_t read;
+    HaylenBytes pixels;
+    int32_t width;
+    int32_t height;
+    double time;
+} HaylenPlatformVideoDecoderFrame;
+
+// The id of the type of `HaylenPlatformVideoDecoderFrame`, the hash of `haylen.platform.VideoDecoder.Frame`.
+static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_FRAME_TYPE = 0x1EAF85B46C8DD587ULL;
+
+// The audio that a read of audio decoded.
+typedef struct HaylenPlatformVideoDecoderAudio {
+    HaylenStruct header;
+    const float* samples;
+    size_t samplesCount;
+    bool ended;
+} HaylenPlatformVideoDecoderAudio;
+
+// The id of the type of `HaylenPlatformVideoDecoderAudio`, the hash of `haylen.platform.VideoDecoder.Audio`.
+static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_AUDIO_TYPE = 0x32E96262E263EBB0ULL;
 
 // What an element is to a screen reader.
 enum HaylenPlatformAccessibilityRole { HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_GROUP = 0, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT = 1, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_HEADING = 2, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_IMAGE = 3, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_BUTTON = 4, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_CHECK_BOX = 5, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SWITCH = 6, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_GROUP = 7, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_BUTTON = 8, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB_LIST = 9, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB = 10, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SLIDER = 11, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT_FIELD = 12, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_COMBO_BOX = 13, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PROGRESS_BAR = 14, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LIST = 15, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU = 16, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU_ITEM = 17, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SCROLL_AREA = 18, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LINK = 19, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_DIALOG = 20, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_ALERT = 21, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PLAY_AREA = 22 };
@@ -288,6 +330,26 @@ typedef struct HaylenPlatformEventQueueEvent {
 // The id of the type of `HaylenPlatformEventQueueEvent`, the hash of `haylen.platform.EventQueue.Event`.
 static const uint64_t HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE = 0x3D495386AF6F8050ULL;
 
+// A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
+typedef struct HaylenPlatformVideoDecoderTable {
+    // Answers what the decoder knows of its video.
+    void (*getInfo)(void* self, HaylenPlatformVideoDecoderInfo* result);
+    // Decodes the next frame. A decoder with a clock of its own hands its newest frame once, and `waiting` until it shows another one.
+    HaylenResult (*readFrame)(void* self, HaylenPlatformVideoDecoderFrame* result, HaylenError* error);
+    // Decodes the audio up to a time. A decoder with a clock of its own hands what played since the last call.
+    HaylenResult (*readAudio)(void* self, double until, HaylenPlatformVideoDecoderAudio* result, HaylenError* error);
+    // Moves the decoding to a time, from where the next frame and the next samples come.
+    HaylenResult (*seek)(void* self, double seconds, HaylenError* error);
+    // Plays a decoder with a clock of its own at a rate, while other decoders ignore it.
+    void (*play)(void* self, double rate);
+    // Pauses a decoder with a clock of its own, while other decoders ignore it.
+    void (*pause)(void* self);
+    // Answers the time that a decoder with a clock of its own shows, or 0 for other decoders.
+    double (*getTime)(void* self);
+    // Lets the decoder go, with the reader of its file.
+    void (*release)(void* self);
+} HaylenPlatformVideoDecoderTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAccessibilityTable`.
 static const char HAYLEN_PLATFORM_ACCESSIBILITY_SERVICE[] = "haylen.platform.Accessibility";
 
@@ -480,6 +542,15 @@ typedef struct HaylenPlatformEventQueueTable {
     // Hands an event to the player at once, or at its next frame while the debugger halts the app.
     HaylenResult (*handle)(void* self, const HaylenPlatformEventQueueEvent* event, HaylenError* error);
 } HaylenPlatformEventQueueTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformVideoDecodersTable`.
+static const char HAYLEN_PLATFORM_VIDEO_DECODERS_SERVICE[] = "haylen.platform.VideoDecoders";
+
+// The decoder of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which the video of the engine opens the files of the package with.
+typedef struct HaylenPlatformVideoDecodersTable {
+    // Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once.
+    HaylenResult (*open)(void* self, HaylenObject file, HaylenString path, HaylenObject* result, HaylenError* error);
+} HaylenPlatformVideoDecodersTable;
 
 #ifdef __cplusplus
 }

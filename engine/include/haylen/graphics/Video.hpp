@@ -4,12 +4,13 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/platform/VideoDecoder.hpp"
+#include "haylen/platform/VideoDecoderClient.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -42,8 +43,8 @@ class Video final {
         core::ProcessMode processMode = core::ProcessMode::Inherit;
     };
 
-    // Opens the decoder on a worker of the I/O pool. It returns null where the platform has no decoder and throws for a file it cannot decode.
-    using Opener = std::function<std::unique_ptr<platform::VideoDecoder>()>;
+    // Opens the decoder on a worker of the I/O pool, which the video releases. It throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` where the platform has no decoder, and throws for a file it cannot decode.
+    using Opener = std::function<platform::VideoDecoderClient()>;
 
     static constexpr float kMinimumRate = 0.25F;
     static constexpr float kMaximumRate = 4.0F;
@@ -146,18 +147,25 @@ class Video final {
 
   private:
     struct Shared;
+    struct Frame;
 
     // How far ahead of the next frame the sound is decoded.
     static constexpr double kSoundAhead = 0.3;
 
     // Decodes on a worker of the task pool until enough frames wait or the video ends.
     static void decode(const std::shared_ptr<Shared>& shared);
+
+    // Reads the next frame of the decoder into the frame, reusing its storage.
+    static platform::VideoDecoderClient::Read readFrame(const platform::VideoDecoderClient& decoder, Frame& frame);
+
+    // Appends the samples of the audio up to the time, and returns `false` once the audio ended.
+    static bool readAudio(const platform::VideoDecoderClient& decoder, std::vector<float>& samples, double until);
     static void pushSound(Shared& shared);
 
     void checkOpen() const;
     void finishOpening(std::string failure);
     void fail();
-    void present(platform::VideoDecoder::Frame& frame);
+    void present(Frame& frame);
     void updateClocked();
     void restartSound();
     void stopSound();

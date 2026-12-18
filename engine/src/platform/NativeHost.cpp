@@ -283,10 +283,6 @@ void NativeHost::reportError(const core::Json& report) {
     Services::reportError(report);
 }
 
-std::unique_ptr<VideoDecoder> NativeHost::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
-    return Services::openVideo(std::move(file), path);
-}
-
 void NativeHost::openScreen(const ScreenRequest& request) {
     Services::openScreen(request);
 }

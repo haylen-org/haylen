@@ -11,14 +11,16 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/port/Services.hpp"
+#include "platform/NativeVideoDecoder.hpp"
 
 namespace haylen::platform {
 
 // The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the web parts of plugins, the mirror of the UI for screen readers and the video decoder of the browser. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
-class WebServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::VideoService {
+class WebServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService {
   public:
     [[nodiscard]] static port::Services create();
     void initialize() override;
@@ -47,7 +49,7 @@ class WebServices final : public port::PlatformService, public port::DisplayServ
     void cancelScreen(std::uint64_t id) override;
     void reportError(const core::Json& report) override;
 
-    [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
+    [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);

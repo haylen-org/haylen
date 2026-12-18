@@ -1,0 +1,23 @@
+#include "io/ContractPackageReader.hpp"
+
+#include "varn/dataview/DataView.h"
+
+namespace haylen::io {
+
+ContractPackageReader::ContractPackageReader(PackageReaderClient file) noexcept : client(file) {}
+
+ContractPackageReader::~ContractPackageReader() {
+    client.release();
+}
+
+std::uint64_t ContractPackageReader::getSize() const noexcept {
+    return client.getSize();
+}
+
+// The view lends the memory of the target for the one call, so the reader writes straight into it.
+std::size_t ContractPackageReader::read(std::uint64_t offset, std::span<std::uint8_t> target) {
+    const varn::dataview::DataView view = varn::dataview::DataView::wrap(target.data(), target.size(), {});
+    return static_cast<std::size_t>(client.read(offset, view.handle()));
+}
+
+} // namespace haylen::io

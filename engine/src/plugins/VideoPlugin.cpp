@@ -11,7 +11,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/Package.hpp"
-#include "platform/Host.hpp"
+#include "io/LentPackageReader.hpp"
 
 namespace haylen::plugins {
 
@@ -19,8 +19,13 @@ void VideoPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.video");
     definition.setName("Video");
     definition.provide(*this);
+    definition.require(platform::VideoDecodersClient::kName, decodersObject, core::PluginDefinition::Need::Optional);
     definition.hook<&VideoPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&VideoPlugin::beginFrame>(core::Stages::kPreUpdate);
+}
+
+void VideoPlugin::start(core::Engine&) {
+    decoders = platform::VideoDecodersClient(decodersObject);
 }
 
 void VideoPlugin::stop(core::Engine&) {
@@ -66,8 +71,13 @@ std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, const
     videos.push_back(video);
 
     // clang-format off
-    graphics::Video::Opener opener = [&target = host, &package = engine.getPackage(), path] {
-        return target.openVideo(std::shared_ptr<io::PackageReader>(package.openAssetReader(path)), path);
+    graphics::Video::Opener opener = [target = decoders, &package = engine.getPackage(), path] {
+        // A platform without decoders answers before the file opens, so no lent reader waits for a release.
+        if (!target.isPresent()) {
+            return target.open({}, path);
+        }
+
+        return target.open(io::LentPackageReader::lend(package.openAssetReader(path)), path);
     };
     // clang-format on
     content::ContentManager& content = engine.getContent();
@@ -84,7 +94,7 @@ std::shared_ptr<graphics::Video> VideoPlugin::create(core::Engine& engine, const
         }
 
         if (error) {
-            alive->load([message = std::string(error->what())]() -> std::unique_ptr<platform::VideoDecoder> { throw std::runtime_error(message); });
+            alive->load([message = std::string(error->what())]() -> platform::VideoDecoderClient { throw std::runtime_error(message); });
             return;
         }
 

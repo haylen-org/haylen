@@ -20,6 +20,7 @@
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
+#include "platform/VideoDecodersService.hpp"
 #include "platform/windows/WindowsAccessibility.hpp"
 #include "platform/windows/WindowsDesktop.hpp"
 #include "platform/windows/WindowsFonts.hpp"
@@ -37,7 +38,7 @@ port::Services WindowsServices::create() {
     const auto system = std::make_shared<SystemService>("windows", &WindowsSystem::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&WindowsServices::getUserDataDirectory, nullptr, nullptr);
-    return {.platform = services, .displays = services, .desktop = services, .video = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
+    return {.platform = services, .displays = services, .desktop = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
 }
 
 void WindowsServices::initialize() {
@@ -155,7 +156,7 @@ void WindowsServices::updateWindow() {
     WindowsDesktop::update();
 }
 
-std::unique_ptr<VideoDecoder> WindowsServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
+std::unique_ptr<NativeVideoDecoder> WindowsServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return std::make_unique<WindowsVideoDecoder>(std::move(file), path);
 }
 

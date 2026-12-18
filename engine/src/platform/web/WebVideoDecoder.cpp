@@ -27,8 +27,12 @@ EM_JS(char*, haylen_js_video_info, (int id), {
     return stringToNewUTF8(Module.haylenRuntime.videoDecoder.info(id));
 });
 
-EM_JS(void, haylen_js_video_control, (int id, int playing, double rate), {
-    Module.haylenRuntime.videoDecoder.control(id, playing !== 0, rate);
+EM_JS(void, haylen_js_video_play, (int id, double rate), {
+    Module.haylenRuntime.videoDecoder.play(id, rate);
+});
+
+EM_JS(void, haylen_js_video_pause, (int id), {
+    Module.haylenRuntime.videoDecoder.pause(id);
 });
 
 EM_JS(int, haylen_js_video_frame, (int id, void* pixels, int width, int height), {
@@ -72,7 +76,7 @@ WebVideoDecoder::~WebVideoDecoder() {
     haylen_js_video_close(id);
 }
 
-const VideoDecoder::Info& WebVideoDecoder::getInfo() const noexcept {
+const NativeVideoDecoder::Info& WebVideoDecoder::getInfo() const noexcept {
     if (info.width == 0 && error.empty()) {
         refresh();
     }
@@ -92,7 +96,7 @@ void WebVideoDecoder::refresh() const {
     error = state.at("error").get<std::string>();
 }
 
-VideoDecoder::Read WebVideoDecoder::readFrame(Frame& frame) {
+NativeVideoDecoder::Read WebVideoDecoder::readFrame(Frame& frame) {
     frame.pixels.resize(static_cast<std::size_t>(info.width) * static_cast<std::size_t>(info.height) * 4U);
     const int read = haylen_js_video_frame(id, frame.pixels.data(), info.width, info.height);
     if (read == 3) {
@@ -126,11 +130,15 @@ void WebVideoDecoder::seek(double seconds) {
     haylen_js_video_seek(id, seconds);
 }
 
-void WebVideoDecoder::control(bool playing, double rate) {
-    haylen_js_video_control(id, playing ? 1 : 0, rate);
+void WebVideoDecoder::play(double rate) noexcept {
+    haylen_js_video_play(id, rate);
 }
 
-double WebVideoDecoder::getTime() const {
+void WebVideoDecoder::pause() noexcept {
+    haylen_js_video_pause(id);
+}
+
+double WebVideoDecoder::getTime() const noexcept {
     return haylen_js_video_time(id);
 }
 

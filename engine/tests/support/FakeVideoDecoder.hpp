@@ -11,12 +11,12 @@
 #include <thread>
 #include <vector>
 
-#include "haylen/platform/VideoDecoder.hpp"
+#include "platform/NativeVideoDecoder.hpp"
 
 namespace haylen::test {
 
 // A decoder that makes a video of solid frames, whose red channel counts the frames from 0, and of a constant sound, the way the decoder of a platform decodes a file. A test reads what the video asked of it from its log, which the workers write.
-class FakeVideoDecoder final : public platform::VideoDecoder {
+class FakeVideoDecoder final : public platform::NativeVideoDecoder {
   public:
     struct Log {
         std::mutex mutex;
@@ -57,8 +57,9 @@ class FakeVideoDecoder final : public platform::VideoDecoder {
     Read readFrame(Frame& frame) override;
     bool readAudio(std::vector<float>& samples, double until) override;
     void seek(double seconds) override;
-    void control(bool playing, double rate) override;
-    [[nodiscard]] double getTime() const override;
+    void play(double rate) noexcept override;
+    void pause() noexcept override;
+    [[nodiscard]] double getTime() const noexcept override;
 
   private:
     static constexpr std::chrono::seconds kHoldLimit{30};

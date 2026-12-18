@@ -9,7 +9,7 @@ namespace haylen::test {
 
 FakeVideoDecoder::FakeVideoDecoder(Settings value, std::shared_ptr<Log> target) : settings(std::move(value)), log(std::move(target)) {}
 
-const platform::VideoDecoder::Info& FakeVideoDecoder::getInfo() const noexcept {
+const platform::NativeVideoDecoder::Info& FakeVideoDecoder::getInfo() const noexcept {
     const std::scoped_lock lock(log->mutex);
     shown = settings.info;
     if (!log->sized) {
@@ -20,7 +20,7 @@ const platform::VideoDecoder::Info& FakeVideoDecoder::getInfo() const noexcept {
     return shown;
 }
 
-platform::VideoDecoder::Read FakeVideoDecoder::readFrame(Frame& frame) {
+platform::NativeVideoDecoder::Read FakeVideoDecoder::readFrame(Frame& frame) {
     {
         std::unique_lock lock(log->mutex);
         log->readingThreads.insert(std::this_thread::get_id());
@@ -85,12 +85,17 @@ void FakeVideoDecoder::seek(double seconds) {
     log->clock = seconds;
 }
 
-void FakeVideoDecoder::control(bool playing, double rate) {
+void FakeVideoDecoder::play(double rate) noexcept {
     const std::scoped_lock lock(log->mutex);
-    log->controls.push_back(std::format("{} {}", playing ? "play" : "pause", rate));
+    log->controls.push_back(std::format("play {}", rate));
 }
 
-double FakeVideoDecoder::getTime() const {
+void FakeVideoDecoder::pause() noexcept {
+    const std::scoped_lock lock(log->mutex);
+    log->controls.push_back("pause");
+}
+
+double FakeVideoDecoder::getTime() const noexcept {
     const std::scoped_lock lock(log->mutex);
     return log->clock;
 }
