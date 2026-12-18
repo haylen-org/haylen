@@ -137,10 +137,8 @@ class AndroidTestDevice:
             self.device_output.close()
             self.device_output = None
         # The emulator ends on its own once the console asks it to, and is killed when it does not.
-        try:
-            self.context.process.attempt([self.sdk.adb, "-s", self.serial, "emu", "kill"], seconds=AndroidTestDevice.EXIT_SECONDS)
-        except HaylenError as error:
-            self.context.terminal.warning(error.message)
+        left = f'The run kills the emulator of "{self.name}" instead.'
+        self.context.process.settle([self.sdk.adb, "-s", self.serial, "emu", "kill"], seconds=AndroidTestDevice.EXIT_SECONDS, left=left)
         if self.emulator.wait(AndroidTestDevice.EXIT_SECONDS) is None:
             self.emulator.kill()
             self.emulator.wait(AndroidTestDevice.EXIT_SECONDS)

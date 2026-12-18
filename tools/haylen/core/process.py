@@ -152,12 +152,18 @@ class Process:
             raise BuildError(f'The command "{name}" does not start, and the system says "{error.strerror or error}".') from error
         return Process.Answer(completed.returncode, completed.stdout, completed.stderr)
 
-    def settle(self, command: Sequence[object], *, seconds: float, cwd: Path = Repository.ROOT) -> None:
-        """Runs a command that cleans up after a run, such as the uninstall of an app that may be gone already, whose failure changes nothing, and warns with the reason when the tool is missing, does not start or does not end within the bound."""
+    def settle(self, command: Sequence[object], *, seconds: float, left: str, cwd: Path = Repository.ROOT) -> None:
+        """Runs a command that cleans up as a run ends, such as the uninstall of the app that the run installed, which never raises, so it never hides how the run ended. A command that fails, is missing, does not start or does not end within the bound prints a warning with the reason and `left`, the sentence that names what the run left behind and how to remove it."""
         try:
-            self.attempt(command, cwd=cwd, seconds=seconds)
+            answer = self.attempt(command, cwd=cwd, seconds=seconds)
         except HaylenError as error:
-            self.terminal.warning(error.message)
+            self.terminal.warning(error.message, left)
+            return
+        if answer.code == 0:
+            return
+        said = (answer.error_text or answer.text).strip().splitlines()
+        reason = [f'It says "{said[-1].strip()}".'] if said else []
+        self.terminal.warning(f'The command "{Path(str(command[0])).name}" failed with exit code {answer.code}.', *reason, left)
 
     def spawn(
         self,

@@ -4,7 +4,9 @@ import tempfile
 from pathlib import Path
 from typing import ClassVar
 
+from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.device import Device
 from haylen.platforms.apple.apple_simulators import AppleSimulators
@@ -20,6 +22,9 @@ class AppleDevices:
     # The system that people know each family of simulator runtimes by, and the one of an iPad, which runs iPadOS from the iOS runtime and the iOS platform.
     SYSTEMS: ClassVar[dict[str, str]] = {"iOS": "iOS", "tvOS": "tvOS", "xrOS": "visionOS", "visionOS": "visionOS"}
     IPAD = "iPadOS"
+    # The bound of the uninstall of an app and of the copy of a folder of an app from a device.
+    UNINSTALL_SECONDS = 120
+    COPY_SECONDS = 300
     # A runtime of simulators names its family and version, such as "iOS-27-2", and a runtime of one device type adds the type after them.
     RUNTIME = re.compile(r"SimRuntime\.([A-Za-z]+)-(\d+(?:-\d+)*)")
 
@@ -77,6 +82,20 @@ class AppleDevices:
                 f'The device "{device.name}" has no tunnel to this Mac, through which the development server reaches the app. Unlock the device and connect it by cable or on the same network, so devicectl reaches it, and run the app again.'
             )
         return str(address)
+
+    def copy_from_app(self, device: str, identifier: str, source: str, destination: Path) -> None:
+        """Copies a folder of the container of an app on a device into a folder of this machine as a run ends. A folder that the app has not written, such as that of an app that crashed first, leaves nothing to copy, which devicectl answers with a failure. The copy never raises, so it never hides how the run ended, and it warns when devicectl does not answer."""
+        command = ["xcrun", "devicectl", "device", "copy", "from", "--device", device, "--domain-type", "appDataContainer", "--domain-identifier", identifier]
+        try:
+            self.context.process.attempt([*command, "--source", source, "--destination", destination], seconds=AppleDevices.COPY_SECONDS)
+        except HaylenError as error:
+            self.context.terminal.warning(error.message, f'The files of "{source}" of the app "{identifier}" on the device were not copied into `{Repository.shown(destination)}`.')
+
+    def uninstall(self, device: str, identifier: str) -> None:
+        """Uninstalls an app that a run installed on a device as the run ends, and warns with what to do when the app stays."""
+        command = ["xcrun", "devicectl", "device", "uninstall", "app", "--device", device, identifier]
+        left = f'The app "{identifier}" stays installed on the device "{device}". Uninstall it with "{" ".join(command)}".'
+        self.context.process.settle(command, seconds=AppleDevices.UNINSTALL_SECONDS, left=left)
 
     def device(self, requested: str | None, target: str) -> Device:
         """The paired device of a target that `--device` names by its identifier or its name."""

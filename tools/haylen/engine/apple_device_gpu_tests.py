@@ -10,6 +10,7 @@ from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.gpu_test_results import GpuTestResults
+from haylen.platforms.apple.apple_devices import AppleDevices
 from haylen.toolchains.apple_sdk import AppleSdk
 
 
@@ -19,8 +20,6 @@ class AppleDeviceGpuTests:
     SLICES: ClassVar[dict[str, str]] = {"ios": "ios", "tvos": "tvos", "visionos": "xros"}
     APP = "com.haylen.app.gputests"
     DEVICE_OUTPUT = "Library/Caches/gpu-test-output"
-    # The bound of the copy of the results from the device.
-    COPY_SECONDS = 300
     TEAM_VARIABLE = "HAYLEN_APPLE_TEAM"
 
     def __init__(self, context: ToolingContext) -> None:
@@ -68,9 +67,9 @@ class AppleDeviceGpuTests:
             failure = error
         finally:
             # The folder exists only once the tests wrote into it, so an app that crashed before has nothing to copy back.
-            copy = [*devicectl, "copy", "from", "--device", device, "--domain-type", "appDataContainer", "--domain-identifier", AppleDeviceGpuTests.APP]
-            self.context.process.settle([*copy, "--source", AppleDeviceGpuTests.DEVICE_OUTPUT, "--destination", output], seconds=AppleDeviceGpuTests.COPY_SECONDS)
-            self.context.process.run([*devicectl, "uninstall", "app", "--device", device, AppleDeviceGpuTests.APP])
+            devices = AppleDevices(self.context)
+            devices.copy_from_app(device, AppleDeviceGpuTests.APP, AppleDeviceGpuTests.DEVICE_OUTPUT, output)
+            devices.uninstall(device, AppleDeviceGpuTests.APP)
 
         # The command of devicectl exits with the status of the app, so the results say which tests failed, and only a launch that left no results stops with its own error.
         results = output / "results.xml"
