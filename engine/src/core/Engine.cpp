@@ -33,6 +33,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/ProfilerClient.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TweenManager.hpp"
@@ -145,8 +146,6 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     });
     // clang-format on
 
-    current.scenes = std::make_unique<SceneManager>(*this);
-
     const std::span<const std::uint8_t> font = EmbeddedFiles::getDefaultFont();
     current.defaultFont = std::make_shared<text::TrueTypeFont>(*current.graphics, std::vector<std::uint8_t>(font.begin(), font.end()));
 
@@ -200,13 +199,12 @@ Engine::~Engine() {
     const EntryScope entry(*this, "stop");
     stop();
 
-    // Everything that holds values of the scripts of the app lets go before the plugin that runs them closes their runtime, including scenes that stop hooks requested and work still queued on the pools, and the worker pools stop before the plugins, assets and GPU resources that their work still references. The job system drops what is posted from then on, so what the closing runtime and the services after it post is dropped at once, and it outlives every service that holds it.
+    // Everything that holds values of the scripts of the app lets go before the plugin that runs them closes their runtime, including work still queued on the pools, and the worker pools stop before the plugins, assets and GPU resources that their work still references. The job system drops what is posted from then on, so what the closing runtime and the services after it post is dropped at once, and it outlives every service that holds it.
     EngineState& current = *state;
     current.frameQueue.clear();
     current.events.clear();
     current.assets->cancelAll();
     current.content.reset();
-    current.scenes.reset();
     current.platform->shutdown();
     current.jobs->stop();
 
@@ -291,7 +289,6 @@ void Engine::stop() {
     // clang-format on
 
     attempt([&current] { current.events.emit(AppStopping{}); });
-    attempt([&current] { current.scenes->clear(); });
     attempt([this, &current] { current.application->stop(*this); });
 
     current.composer->cancelScreenReads();
@@ -360,7 +357,6 @@ void Engine::setPaused(bool value) {
     }
 
     current.clock.setPaused(value);
-    current.scenes->notifyPauseChange(value);
     if (value) {
         current.events.emit(Paused{});
         return;
@@ -787,7 +783,7 @@ input::AppTextField& Engine::getAppTextField() noexcept {
 }
 
 SceneManager& Engine::getScenes() noexcept {
-    return *state->scenes;
+    return getService<SceneManager>();
 }
 
 content::ContentManager& Engine::getContent() noexcept {
@@ -884,7 +880,6 @@ void Engine::registerEvents(TypeRegistry& types) {
     types.add<AudioServicesReset>();
     types.add<BackRequested>();
     types.add<PackageChanged>();
-    SceneManager::registerEvents(types);
     platform::Displays::registerEvents(types);
     platform::Outputs::registerEvents(types);
     platform::System::registerEvents(types);

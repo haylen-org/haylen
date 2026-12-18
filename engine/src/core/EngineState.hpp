@@ -33,7 +33,6 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
-#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/StartHolds.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
@@ -94,7 +93,6 @@ struct EngineState {
     std::unique_ptr<graphics::FrameComposer> composer;
 
     std::unique_ptr<assets::Manager> assets;
-    std::unique_ptr<SceneManager> scenes;
     std::unique_ptr<PluginScope> plugins;
 
     std::shared_ptr<text::Font> defaultFont;

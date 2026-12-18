@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
+#include <span>
 #include <utility>
 
 #include "core/EngineState.hpp"
 #include "graphics/ViewportMapping.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/EnginePlatform.hpp"
@@ -147,8 +149,9 @@ void FrameRunner::runInputStage(float delta, bool halted, bool hidden) {
     for (const platform::Event& event : deliveredInput) {
         try {
             state.input.dispatch(event);
-            if (!state.errorScreen) {
-                state.scenes->event(event);
+            SceneManager* scenes = engine.findService<SceneManager>();
+            if (!state.errorScreen && scenes != nullptr) {
+                scenes->event(event);
             }
         } catch (const std::exception& exception) {
             engine.reportError(exception);
@@ -165,7 +168,9 @@ void FrameRunner::runInputStage(float delta, bool halted, bool hidden) {
             state.input.hideHeldButtons();
         }
 
-        state.actions.update(state.input, state.virtualInput, halted || state.scenes->isInputBlocked());
+        const SceneManager* scenes = engine.findService<SceneManager>();
+        const bool inputBlocked = scenes != nullptr && scenes->isInputBlocked();
+        state.actions.update(state.input, state.virtualInput, halted || inputBlocked);
         state.input.updateTouchDurations(static_cast<float>(state.clock.getUnscaledDelta()));
         state.gestures.update(state.input, static_cast<float>(state.clock.getUnscaledDelta()));
         publishGamepadChanges();
@@ -211,30 +216,26 @@ bool FrameRunner::isRedrawNeeded() const {
         return true;
     }
 
-    if (!frameComplete || state.errorScreen || state.applicationPending || state.input.isActive() || state.scenes->isTransitioning()) {
+    if (!frameComplete || state.errorScreen || state.applicationPending || state.input.isActive()) {
         return true;
     }
 
     return state.composer->isReadingScreen() || state.graphics->isCapturing() || state.graphics->getPendingReadCount() > 0;
 }
 
-// The fixed steps the clock owes run first, then the frame update of the plugins, where the timers fire and the tweens advance first, and of the scenes, and last the late update of the scenes and then of the plugins.
+// The fixed steps the clock owes run first, then the frame update of the plugins, where the timers fire and the tweens advance first and the scenes last, and then their late update.
 void FrameRunner::updateApp(float delta) {
     debug::Profiler& profiler = state.profiler;
     const auto step = static_cast<float>(state.clock.getFixedStep());
     while (state.clock.consumeFixedStep()) {
         const debug::ProfileScope scope(profiler, "fixedUpdate");
         state.actions.beginStep(step);
-        state.scenes->fixedUpdate(state.clock);
-
         state.plugins->runStage(PluginScope::Stage::FixedUpdate, makeStageContext(delta, step, nullptr));
     }
 
     const debug::ProfileScope scope(profiler, "update");
 
     state.plugins->runStage(PluginScope::Stage::Update, makeStageContext(delta, 0.0F, nullptr));
-    state.scenes->update(state.clock);
-    state.scenes->lateUpdate(state.clock);
     state.plugins->runStage(PluginScope::Stage::LateUpdate, makeStageContext(delta, 0.0F, nullptr));
 }
 
@@ -277,7 +278,7 @@ void FrameRunner::render() {
         const debug::ProfileScope scope(profiler, "render");
 
         if (!state.errorScreen) {
-            renderScenes();
+            renderViews();
         }
     } catch (const std::exception& exception) {
         engine.reportError(exception);
@@ -324,29 +325,19 @@ void FrameRunner::render() {
     }
 }
 
-// Each view renders its scenes, with the drawing of the plugins in the current view and the interface of the plugins in every view. During a transition the views before the last one go into their own images, and the last one draws the effect on the screen before its own scenes.
-void FrameRunner::renderScenes() {
+// Each view of the scenes plugin runs the drawing and then the interface of the plugins, the views before the last one of a transition into their own images. Without the scenes plugin the frame has one view, the current one.
+void FrameRunner::renderViews() {
     graphics::FrameComposer& composer = *state.composer;
-    SceneManager& scenes = *state.scenes;
-    scenes.prepareViews();
     state.plugins->runStage(PluginScope::Stage::PrepareRender, makeStageContext(0.0F, 0.0F, nullptr));
 
-    for (const SceneView& view : scenes.getViews()) {
+    const SceneManager* scenes = engine.findService<SceneManager>();
+    const std::span<const SceneView> views = scenes != nullptr ? std::span<const SceneView>(scenes->getViews()) : std::span<const SceneView>(&singleView, 1);
+    for (const SceneView& view : views) {
         if (view.target.isValid()) {
             composer.beginCapture(view.target, state.config.clearColor);
         }
 
-        if (view.effect) {
-            scenes.renderTransition(view);
-        }
-
-        scenes.render(view);
-
-        if (view.current) {
-            state.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0F, 0.0F, &view));
-        }
-
-        scenes.ui(view);
+        state.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0F, 0.0F, &view));
         state.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0F, 0.0F, &view));
 
         if (view.target.isValid()) {
@@ -355,15 +346,9 @@ void FrameRunner::renderScenes() {
     }
 }
 
-// The first scene that loads without a loading view leaves the screen to the clear color until it enters.
 bool FrameRunner::checkFrameComplete() const {
     if (state.errorScreen || state.applicationPending) {
         return true;
-    }
-
-    const SceneManager& scenes = *state.scenes;
-    if (scenes.empty() && scenes.isTransitioning() && !scenes.isLoadingViewShown()) {
-        return false;
     }
 
     return !state.frames.isIncomplete();

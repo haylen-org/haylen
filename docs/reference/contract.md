@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 12 of the contract.
+The engine follows version 13 of the contract.
 
 ## The context core
 
@@ -589,6 +589,82 @@ An input that a display received, which reaches the input of the engine with the
 | `precise` | `bool` | Whether the scroll is in points, as a pan of a finger or of a knob is. |
 | `phase` | `enum<ScrollPhase>` | The phase of the gesture of a precise scroll. |
 | `key` | `string` | The name of a key, such as `up`, `left` or `enter`, as the scripts name keys. |
+
+## The context scenes
+
+The scenes of the engine, which the built-in plugin `haylen.scenes` provides: the stack of the screens of the app, such as a menu or a level, which changes through one pipeline that loads the next scene, plays the transition and enters it, and the types of scenes that plugins add by name. The scenes on top hear the stages of the frame with the hooks named after them.
+
+#### The enum `Outcome` of scenes
+
+How a change of the stack ended.
+
+| Value | Description |
+| --- | --- |
+| `completed` | The change happened. |
+| `dropped` | A clear of the stack, or the stop of the app, dropped the change before it happened. |
+| `failed` | The next scene could not load. |
+
+### `haylen.scenes.SceneType`
+
+An interface. A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads. The C++ layer calls it through `scenes::SceneTypeClient` and implements it through `scenes::SceneTypeProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `load(scene: handle<Scene>, parameters: variant)` | Nothing | `frame` | `failed` | Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. A failure fails the load, which the change reports. |
+| `enter(scene: handle<Scene>, parameters: variant)` | Nothing | `frame` | `failed` | The scene enters the stack with the parameters of the change. |
+| `exit(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scene leaves the stack. |
+| `unload(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Releases what the scene loaded. Every scene that started loading unloads once, also after a failed load, so it releases a partial load too. |
+| `pause(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Another scene covers the scene. |
+| `resume(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scenes that covered the scene left. |
+| `fixedUpdate(scene: handle<Scene>, step: f32)` | Nothing | `frame` | `failed` | Takes one fixed step while the scene runs on top. |
+| `update(scene: handle<Scene>, delta: f32)` | Nothing | `frame` | `failed` | Updates the scene once in each frame that updates the app while it runs on top. |
+| `lateUpdate(scene: handle<Scene>, delta: f32)` | Nothing | `frame` | `failed` | Updates the scene once more after the plugins updated in the stage `haylen.stage.lateUpdate`. |
+| `render(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the world of the scene in each view of the frame that shows it. |
+| `ui(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Draws the interface of the scene in each view of the frame that shows it, after the world. |
+
+### `haylen.scenes.Scenes`
+
+A singleton service. The stack of scenes of one engine. A change starts at the next update and plays its transition on real time, so it runs while the game is paused, and changes that the app asks for during a change wait for it in order. The C++ layer calls it through `scenes::ScenesClient` and implements it through `scenes::ScenesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `push(type: string, options: struct<Change>)` | `handle<Scene>` | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Loads a scene of a type and puts it on top of the stack, which covers the scene below. |
+| `replace(type: string, options: struct<Change>)` | `handle<Scene>` | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Loads a scene of a type and puts it in place of the scene on top of the stack. |
+| `pop(options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Takes the scene on top off the stack, which uncovers the scene below. |
+| `getOwner(scene: handle<Scene>)` | `owner` | `frame` | `stale` | Returns the owner that ends when the scene unloads, which owns the listeners, timers, tweens and jobs that the scene registers. |
+| `getDepth()` | `u32` | `frame` | None | Counts the scenes of the stack. |
+| `isTransitioning()` | `bool` | `frame` | None | Tells whether a change of the stack plays. |
+
+#### The struct `Scenes.Ended` of scenes
+
+How a change of the stack ended.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How it ended. |
+| `message` | `string` | The sentence of the error of a failed load, or an empty text. |
+
+#### The struct `Scenes.Change` of scenes
+
+How a change of the stack plays.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `parameters` | `variant` | The value that the load and enter hooks of the next scene receive. |
+| `transition` | `string` | The name of the effect of the transition, or an empty text for a change without one. |
+| `seconds` | `f32` | How long the transition plays, on real time. |
+| `easing` | `string` | The name of the easing curve of the transition, or an empty text for a straight line. |
+| `owner` | `owner` | The owner whose end drops the callback of the change, or 0. |
+| `ended` | `callback<Ended>` | The callback that hears how the change ended, or an empty callback. |
+
+### `haylen.scenes.SceneTypes`
+
+A registry service. The types of scenes that plugins add by name, which `Scenes.push` and `Scenes.replace` make scenes of. The C++ layer calls it through `scenes::SceneTypesClient` and implements it through `scenes::SceneTypesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, type: object<SceneType>, owner: owner)` | `handle<SceneType>` | `frame` | `invalid`, `stale` | Adds a type of scene under an owner, whose end removes it. The name starts with the id of the plugin and a dot, such as `maps.Overview`. |
+| `remove(type: handle<SceneType>)` | Nothing | `frame` | `stale` | Removes a type of scene. The scenes of the type that the stack holds keep their hooks until they unload. |
 
 ## The context timers
 

@@ -1,0 +1,252 @@
+#include <gtest/gtest.h>
+
+#include <format>
+#include <functional>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/scenes/Outcome.hpp"
+#include "haylen/scenes/SceneTypeProvider.hpp"
+#include "haylen/scenes/SceneTypesClient.hpp"
+#include "haylen/scenes/ScenesClient.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::scenes {
+
+// The scenes that plugins of every language put on the stack through `haylen.scenes.Scenes`, of the types they add through `haylen.scenes.SceneTypes`: a scene hears every hook of its life with its handle, owns what its owner holds until it unloads, and a change reports how it ended once and refuses what it cannot play.
+class ScenesTest : public ::testing::Test {
+  protected:
+    // A type of scene that writes the hooks of its scenes in the journal, by the order of the handles, and fails the loads that `failing` asks for.
+    class Journal final : public SceneTypeProvider {
+      public:
+        void load(HaylenHandle scene, const core::Variant& parameters) override {
+            entries.push_back(std::format("{} load {}", scene, parameters.isNil() ? 0.0 : parameters.getNumber()));
+            if (failing) {
+                throw std::runtime_error("The journal of the test has no page to load.");
+            }
+        }
+        void enter(HaylenHandle scene, const core::Variant& parameters) override {
+            entries.push_back(std::format("{} enter {}", scene, parameters.isNil() ? 0.0 : parameters.getNumber()));
+        }
+        void exit(HaylenHandle scene) override {
+            entries.push_back(std::format("{} exit", scene));
+        }
+        void unload(HaylenHandle scene) override {
+            entries.push_back(std::format("{} unload", scene));
+        }
+        void pause(HaylenHandle scene) override {
+            entries.push_back(std::format("{} pause", scene));
+        }
+        void resume(HaylenHandle scene) override {
+            entries.push_back(std::format("{} resume", scene));
+        }
+        void fixedUpdate(HaylenHandle, float) override {
+            ++steps;
+        }
+        void update(HaylenHandle, float) override {
+            ++updates;
+        }
+        void lateUpdate(HaylenHandle, float) override {
+            ++lateUpdates;
+        }
+        void render(HaylenHandle) override {
+            ++renders;
+        }
+        void ui(HaylenHandle) override {
+            ++interfaces;
+        }
+
+        std::vector<std::string> entries;
+        bool failing = false;
+        int steps = 0;
+        int updates = 0;
+        int lateUpdates = 0;
+        int renders = 0;
+        int interfaces = 0;
+    };
+
+    // Counts the releases of the callbacks that hold it.
+    class Witness final {
+      public:
+        explicit Witness(int& counter) noexcept : releases(counter) {}
+        Witness(const Witness&) = delete;
+        Witness& operator=(const Witness&) = delete;
+        ~Witness() {
+            ++releases;
+        }
+
+      private:
+        int& releases;
+    };
+
+    void SetUp() override {
+        engine = &fixture.engine();
+        scenes = ScenesClient(engine->findObject(core::Names::intern(ScenesClient::kName)));
+        types = SceneTypesClient(engine->findObject(core::Names::intern(SceneTypesClient::kName)));
+        lifetimes = core::LifetimesClient(engine->findObject(core::Names::intern(core::LifetimesClient::kName)));
+        owner = lifetimes.create({.parent = 0, .next = nullptr});
+        type = types.add("test.Journal", journal.getClient(), owner);
+    }
+
+    void TearDown() override {
+        lifetimes.end(owner);
+    }
+
+    [[nodiscard]] static ScenesClient::Change change() {
+        return {.parameters = core::Variant(), .transition = "", .seconds = 0.0F, .easing = "", .owner = 0, .ended = {}, .next = nullptr};
+    }
+
+    [[nodiscard]] ScenesClient::Change recorded() {
+        ScenesClient::Change options = change();
+        options.ended = record();
+        return options;
+    }
+
+    [[nodiscard]] HaylenCallback record() {
+        auto witness = std::make_shared<Witness>(releases);
+        return core::ContractCallback::make<ScenesClient::Ended>([this, witness](const ScenesClient::Ended& ended) { endings.push_back(std::format("{} {}", core::EnumNames<Outcome>::name(ended.outcome), ended.message)); });
+    }
+
+    [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const core::ContractError& error) {
+            return error.getResult();
+        }
+
+        return HAYLEN_RESULT_OK;
+    }
+
+    // The journal and the records outlive the engine, whose stop still calls the scenes that the stack holds.
+    Journal journal;
+    std::vector<std::string> endings;
+    int releases = 0;
+
+    // The app redraws on change, so a change that plays asks for its frames, and a change that did not would not end.
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Scenes", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})"}}};
+    core::Engine* engine = nullptr;
+    ScenesClient scenes;
+    SceneTypesClient types;
+    core::LifetimesClient lifetimes;
+    HaylenOwner owner = 0;
+    HaylenHandle type = 0;
+};
+
+TEST_F(ScenesTest, RunsTheHooksOfASceneThroughItsLife) {
+    ASSERT_TRUE(scenes.isPresent());
+    ScenesClient::Change options = recorded();
+    options.parameters = core::Variant::fromNumber(7.0);
+    const HaylenHandle first = scenes.push("test.Journal", options);
+    fixture.frames(2);
+    EXPECT_EQ(scenes.getDepth(), 1U);
+    EXPECT_EQ(journal.entries, (std::vector<std::string>{std::format("{} load 7", first), std::format("{} enter 7", first)}));
+    EXPECT_GT(journal.updates, 0);
+    EXPECT_GT(journal.lateUpdates, 0);
+    EXPECT_GT(journal.renders, 0);
+    EXPECT_GT(journal.interfaces, 0);
+
+    const HaylenOwner firstOwner = scenes.getOwner(first);
+    EXPECT_FALSE(lifetimes.isEnded(firstOwner));
+    const HaylenHandle second = scenes.push("test.Journal", recorded());
+    fixture.frames(1);
+    const HaylenOwner secondOwner = scenes.getOwner(second);
+    scenes.pop(recorded());
+    fixture.frames(2);
+
+    const std::vector<std::string> expected{std::format("{} load 7", first), std::format("{} enter 7", first), std::format("{} load 0", second), std::format("{} pause", first), std::format("{} enter 0", second), std::format("{} exit", second), std::format("{} unload", second), std::format("{} resume", first)};
+    EXPECT_EQ(journal.entries, expected);
+    EXPECT_EQ(endings, (std::vector<std::string>{"completed ", "completed ", "completed "}));
+    EXPECT_EQ(releases, 3);
+    EXPECT_TRUE(lifetimes.isEnded(secondOwner));
+    EXPECT_FALSE(lifetimes.isEnded(firstOwner));
+    EXPECT_EQ(resultOf([&] { (void)scenes.getOwner(second); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(scenes.getDepth(), 1U);
+}
+
+// A load that fails ends its change with the sentence of its error, which also reaches the error screen, and the scene still unloads.
+TEST_F(ScenesTest, ReportsALoadThatFails) {
+    journal.failing = true;
+    const HaylenHandle scene = scenes.push("test.Journal", recorded());
+    fixture.frames(2);
+    EXPECT_EQ(journal.entries, (std::vector<std::string>{std::format("{} load 0", scene), std::format("{} unload", scene)}));
+    ASSERT_EQ(endings.size(), 1U);
+    EXPECT_NE(endings.front().find("failed "), std::string::npos);
+    EXPECT_NE(endings.front().find("The journal of the test has no page to load."), std::string::npos);
+    EXPECT_NE(engine->getError(), nullptr);
+    EXPECT_EQ(scenes.getDepth(), 0U);
+}
+
+// A transition plays on real time with the effect and the curve of its name, and asks for the frames of an app that redraws on change until it ends.
+TEST_F(ScenesTest, PlaysATransitionByTheNameOfItsEffect) {
+    (void)scenes.push("test.Journal", change());
+    fixture.frames(1);
+
+    ScenesClient::Change options = recorded();
+    options.transition = "fade";
+    options.seconds = 0.5F;
+    options.easing = "quadOut";
+    (void)scenes.replace("test.Journal", options);
+    fixture.frames(1, 0.1);
+    EXPECT_TRUE(scenes.isTransitioning());
+    fixture.frames(6, 0.1);
+    EXPECT_FALSE(scenes.isTransitioning());
+    EXPECT_EQ(endings, std::vector<std::string>{"completed "});
+    EXPECT_EQ(scenes.getDepth(), 1U);
+}
+
+TEST_F(ScenesTest, RefusesWhatItCannotPlay) {
+    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Missing", recorded()); }), HAYLEN_RESULT_NOT_FOUND);
+
+    ScenesClient::Change options = recorded();
+    options.seconds = -1.0F;
+    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", options); }), HAYLEN_RESULT_INVALID);
+
+    options = recorded();
+    options.seconds = 0.5F;
+    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", options); }), HAYLEN_RESULT_INVALID);
+
+    options = recorded();
+    options.transition = "wobble";
+    options.seconds = 0.5F;
+    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", options); }), HAYLEN_RESULT_NOT_FOUND);
+
+    options = recorded();
+    options.transition = "fade";
+    options.seconds = 0.5F;
+    options.easing = "wobble";
+    EXPECT_EQ(resultOf([&] { (void)scenes.replace("test.Journal", options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(releases, 5);
+    EXPECT_TRUE(endings.empty());
+    EXPECT_EQ(scenes.getDepth(), 0U);
+}
+
+// A type needs a name of its plugin that no other type holds, and goes with its owner or its removal, while the scenes of the type keep their hooks.
+TEST_F(ScenesTest, AddsAndRemovesTypesOfScenes) {
+    EXPECT_EQ(resultOf([&] { (void)types.add("Journal", journal.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)types.add("test.Journal", journal.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+
+    (void)scenes.push("test.Journal", change());
+    fixture.frames(1);
+    types.remove(type);
+    EXPECT_EQ(resultOf([&] { types.remove(type); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", change()); }), HAYLEN_RESULT_NOT_FOUND);
+    const int updates = journal.updates;
+    fixture.frames(1);
+    EXPECT_GT(journal.updates, updates);
+
+    const HaylenOwner typeOwner = lifetimes.create({.parent = 0, .next = nullptr});
+    (void)types.add("test.Journal", journal.getClient(), typeOwner);
+    lifetimes.end(typeOwner);
+    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", change()); }), HAYLEN_RESULT_NOT_FOUND);
+}
+
+} // namespace haylen::scenes
