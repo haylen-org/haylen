@@ -334,6 +334,7 @@ set(HAYLEN_TEST_SOURCES
   text/SelectionTests.cpp
   text/ShapingTests.cpp
   text/TextPluginTests.cpp
+  timers/TimersTests.cpp
   ui/AnchoredLayoutTests.cpp
   ui/BackendTests.cpp
   ui/CollectionDiffTests.cpp

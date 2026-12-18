@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -14,9 +15,11 @@
 
 namespace haylen::core {
 
-// Frame-driven timers. Callbacks run inside `update()` on the frame thread. Each timer runs on scaled or unscaled time and has a process mode, so a timer of a pause menu keeps running while the game is paused. Starting a timer returns a connection that cancels it, and blocking the connection pauses the timer.
+// Frame-driven timers, which the built-in plugin `haylen.timers` owns. The time of every frame counts in `count`, also in a frame that an app that redraws on change skips, and the callbacks run inside `fire` on the frame thread. Each timer runs on scaled or unscaled time and has a process mode, so a timer of a pause menu keeps running while the game is paused. Starting a timer returns a connection that cancels it, and blocking the connection pauses the timer.
 class TimerScheduler final {
   public:
+    static constexpr std::string_view kService = "haylen.core.TimerScheduler";
+
     // A repeating timer runs at most this many times in one update and drops the intervals it still owes after that.
     static constexpr std::uint32_t kMaxCallsPerUpdate = 256;
 
@@ -41,13 +44,15 @@ class TimerScheduler final {
     Connection every(float intervalSeconds, std::function<void()> callback, int count, Options options);
 
     void clear() noexcept;
-    void update(const FrameClock& clock);
 
-    // Whether an update with the clock fires a timer, which the engine asks before each frame of an app that redraws on change.
-    [[nodiscard]] bool isDue(const FrameClock& clock) const;
+    // Ends every timer and refuses new ones, as the app stops, so no timer outlives the code whose callbacks it holds.
+    void close() noexcept;
 
-    // Counts the time of a frame that updates nothing, such as a frame that an app that redraws on change skips, without firing any timer, so a timer that the time made due fires in the next update.
-    void advance(const FrameClock& clock);
+    // Counts the time of the frame of the clock for every timer that its process mode lets run, and returns whether a timer is due, so an app that redraws on change updates the frame that fires it.
+    bool count(const FrameClock& clock);
+
+    // Fires the timers that are due, in the order they expired.
+    void fire(const FrameClock& clock);
 
     [[nodiscard]] std::size_t size() const noexcept {
         return timers.size() + pending.size();
@@ -97,6 +102,7 @@ class TimerScheduler final {
     // The due timers of the running update, as a heap of their remaining time and their place in the list, which every update reuses.
     std::vector<std::pair<float, std::size_t>> due;
     bool updating = false;
+    bool closed = false;
 };
 
 } // namespace haylen::core
