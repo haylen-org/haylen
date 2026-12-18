@@ -39,6 +39,7 @@
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
+#include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
 #include "port/PortHost.hpp"
@@ -233,7 +234,7 @@ class PlayerTest : public ::testing::Test {
     };
 
     // A platform with one screen and the user data of its apps in a folder of the test, which counts how often the player starts and ends it.
-    class Platform final : public port::PlatformService, public port::DisplayService {
+    class Platform final : public port::PlatformService {
       public:
         explicit Platform(std::filesystem::path data) noexcept : userData(std::move(data)) {}
 
@@ -249,38 +250,21 @@ class PlayerTest : public ::testing::Test {
             throw std::runtime_error("The platform of the player tests ships no package.");
         }
 
-        [[nodiscard]] std::vector<Display> getDisplays() override {
-            return {Display{.id = "screen", .bounds = getWindowFrame(), .workArea = getWindowFrame(), .scale = 1.0F, .primary = true}};
-        }
-
-        [[nodiscard]] std::string getWindowDisplayId() override {
-            return "screen";
-        }
-
-        [[nodiscard]] bool hasUnlistedDisplays() override {
-            return false;
-        }
-
-        void requestEveryScreen(std::function<void(SystemAnswer answer)> callback) override {
-            callback({.state = SystemAnswer::State::Granted});
-        }
-
-        [[nodiscard]] math::Rect getWindowFrame() override {
-            return {0.0F, 0.0F, 64.0F, 64.0F};
-        }
-
-        // The system and the user data of the platform, which keeps the files of each app in a folder of its own under the folder of the test.
+        // The system, the user data and the one screen of the platform, which keeps the files of each app in a folder of its own under the folder of the test.
         [[nodiscard]] std::vector<port::Provision> createProvisions() const {
             const std::filesystem::path folder = userData;
             const auto system = std::make_shared<SystemService>("player-test", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
             const auto data = std::make_shared<UserDataService>([folder](std::string_view identifier) { return folder / std::string(identifier); }, nullptr, nullptr);
-            return {port::Provision::of(system), port::Provision::of(data)};
+            const auto displays = std::make_shared<SystemDisplaysService>([] { return std::vector<Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
+            return {port::Provision::of(system), port::Provision::of(data), port::Provision::of(displays)};
         }
 
         int initialized = 0;
         int shutDown = 0;
 
       private:
+        static constexpr math::Rect kScreen{0.0F, 0.0F, 64.0F, 64.0F};
+
         std::filesystem::path userData;
     };
 
@@ -290,7 +274,7 @@ class PlayerTest : public ::testing::Test {
         const Process::Runtime runtime{.name = "tests", .capabilities = {}, .createServices = [&platform, refusingLinks] {
             std::vector<port::Provision> provisions = platform->createProvisions();
             provisions.push_back(port::Provision::of(std::make_shared<Links>(refusingLinks)));
-            return port::Services{.platform = platform, .displays = platform, .provisions = std::move(provisions)};
+            return port::Services{.platform = platform, .provisions = std::move(provisions)};
         }};
         // clang-format on
         return !Process::start(runtime).has_value();

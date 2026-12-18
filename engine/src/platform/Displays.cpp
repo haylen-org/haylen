@@ -5,6 +5,8 @@
 #include <utility>
 
 #include "haylen/core/EventBus.hpp"
+#include "platform/ContractAnswers.hpp"
+#include "platform/ContractDisplays.hpp"
 
 namespace haylen::platform {
 
@@ -13,7 +15,7 @@ std::vector<Event>& Displays::news = *new std::vector<Event>();
 Displays* Displays::running = nullptr;
 
 // The news that came while no engine ran are old, since a new engine reads every display as it starts.
-Displays::Displays(Window& source, core::EventBus& bus) : window(source), events(bus), displays(read()), windowDisplay(source.getDisplayId()), unlisted(source.hasUnlistedDisplays()) {
+Displays::Displays(SystemDisplaysClient source, core::EventBus& bus) : system(source), events(bus), displays(read()), windowDisplay(source.getWindowDisplayId()), unlisted(source.hasUnlistedDisplays()) {
     news.clear();
     running = this;
 }
@@ -25,7 +27,7 @@ Displays::~Displays() {
 }
 
 std::vector<Display> Displays::read() const {
-    std::vector<Display> all = window.getDisplays();
+    std::vector<Display> all = ContractDisplays::read(system);
     for (const Provided& entry : provided) {
         all.push_back(entry.display);
     }
@@ -139,12 +141,12 @@ const Display& Displays::getWindowDisplay() const noexcept {
 }
 
 void Displays::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {
-    window.requestEveryScreen(std::move(callback));
+    system.requestEveryScreen(ContractAnswers::make(std::move(callback)));
 }
 
 void Displays::refresh() {
     const std::vector<Display> previous = std::exchange(displays, read());
-    unlisted = window.hasUnlistedDisplays();
+    unlisted = system.hasUnlistedDisplays();
     for (const Display& display : previous) {
         if (find(display.id) == nullptr) {
             events.emit(DisplayDisconnected{.display = display.id, .name = display.name});
@@ -164,7 +166,7 @@ void Displays::refresh() {
 }
 
 void Displays::refreshWindowDisplay() {
-    std::string display = window.getDisplayId();
+    std::string display(system.getWindowDisplayId());
     if (display != windowDisplay) {
         windowDisplay = std::move(display);
         events.emit(WindowDisplayChanged{.display = windowDisplay});

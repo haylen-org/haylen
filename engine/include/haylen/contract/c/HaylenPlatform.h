@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `656de2a820017f76d2214ace6558ccb590bb5a618417be87e3c563db4058e678`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a7f74774315c655e50dab9a742b98e306b18e67983204a211fa21bbb6200a0c8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,34 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+
+// How the system answered a call that it may refuse.
+enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
+
+// What the app lacks for a call, such as a feature of the permissions policy of a page.
+typedef struct HaylenPlatformAnswerRequirement {
+    HaylenStruct header;
+    HaylenString kind;
+    HaylenString name;
+    HaylenString file;
+    HaylenString snippet;
+} HaylenPlatformAnswerRequirement;
+
+// The id of the type of `HaylenPlatformAnswerRequirement`, the hash of `haylen.platform.AnswerRequirement`.
+static const uint64_t HAYLEN_PLATFORM_ANSWER_REQUIREMENT_TYPE = 0x9E01FC56AADAF47AULL;
+
+// The answer of a call that the system may refuse, which the engine hands the app as a state of one vocabulary on every platform.
+typedef struct HaylenPlatformAnswer {
+    HaylenStruct header;
+    uint32_t state;
+    const HaylenPlatformAnswerRequirement* missing;
+    size_t missingCount;
+    HaylenString message;
+} HaylenPlatformAnswer;
+
+// The id of the type of `HaylenPlatformAnswer`, the hash of `haylen.platform.Answer`.
+static const uint64_t HAYLEN_PLATFORM_ANSWER_TYPE = 0x4FEA33044EA7A09FULL;
 
 // What a read of a frame found.
 enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
@@ -442,6 +469,45 @@ typedef struct HaylenPlatformNativeRepliesRestored {
 // The id of the type of `HaylenPlatformNativeRepliesRestored`, the hash of `haylen.platform.NativeReplies.Restored`.
 static const uint64_t HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE = 0x5CEA6ACE6605C0E2ULL;
 
+// A mode that a display can run in for exclusive fullscreen, in pixels.
+typedef struct HaylenPlatformSystemDisplaysMode {
+    HaylenStruct header;
+    uint32_t width;
+    uint32_t height;
+    float refreshRate;
+    float scale;
+} HaylenPlatformSystemDisplaysMode;
+
+// The id of the type of `HaylenPlatformSystemDisplaysMode`, the hash of `haylen.platform.SystemDisplays.Mode`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_DISPLAYS_MODE_TYPE = 0x0ECF73A051D42E50ULL;
+
+// A display of the device.
+typedef struct HaylenPlatformSystemDisplaysDisplay {
+    HaylenStruct header;
+    HaylenString id;
+    HaylenString name;
+    HaylenRect bounds;
+    HaylenRect workArea;
+    float scale;
+    float refreshRate;
+    bool primary;
+    const HaylenPlatformSystemDisplaysMode* modes;
+    size_t modesCount;
+} HaylenPlatformSystemDisplaysDisplay;
+
+// The id of the type of `HaylenPlatformSystemDisplaysDisplay`, the hash of `haylen.platform.SystemDisplays.Display`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_DISPLAYS_DISPLAY_TYPE = 0x242606BED4E1D47FULL;
+
+// The displays of the device.
+typedef struct HaylenPlatformSystemDisplaysList {
+    HaylenStruct header;
+    const HaylenPlatformSystemDisplaysDisplay* displays;
+    size_t displaysCount;
+} HaylenPlatformSystemDisplaysList;
+
+// The id of the type of `HaylenPlatformSystemDisplaysList`, the hash of `haylen.platform.SystemDisplays.List`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_DISPLAYS_LIST_TYPE = 0x099C6EA69822DE5FULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -735,6 +801,23 @@ typedef struct HaylenPlatformNativeRepliesTable {
     // Ends a screen that the platform kept across the end of the process, which the next app hears with the state it kept.
     HaylenResult (*restoreScreen)(void* self, const HaylenPlatformNativeRepliesRestored* restored, HaylenError* error);
 } HaylenPlatformNativeRepliesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformSystemDisplaysTable`.
+static const char HAYLEN_PLATFORM_SYSTEM_DISPLAYS_SERVICE[] = "haylen.platform.SystemDisplays";
+
+// The displays of the device and where the window of the app shows among them, which the runtime of every platform provides, since every platform has at least the display that shows the app. The engine lists them with the displays that plugins add through `haylen.platform.Displays`.
+typedef struct HaylenPlatformSystemDisplaysTable {
+    // Returns every display of the device, at least one, which stay valid until the next call. A device whose system hides some displays until the person lets the app see every screen, as a browser does, lists only the ones it shows.
+    HaylenResult (*getDisplays)(void* self, HaylenPlatformSystemDisplaysList* result, HaylenError* error);
+    // Returns the id of the display that shows the window of the app.
+    HaylenResult (*getWindowDisplayId)(void* self, HaylenString* result, HaylenError* error);
+    // Returns whether the device has displays that `getDisplays` leaves out until the person lets the app see every screen.
+    bool (*hasUnlistedDisplays)(void* self);
+    // Asks the system to list every display of the device, and answers once on the frame thread with `granted` once `getDisplays` holds them, or with `denied` or `unsupported` and the sentence that says why. A platform that lists every display already answers `granted` at once.
+    HaylenResult (*requestEveryScreen)(void* self, HaylenCallback answer, HaylenError* error);
+    // Returns the content area of the window in points, with y down from the top left corner of the primary display, which is the whole display where the window fills it.
+    HaylenResult (*getWindowFrame)(void* self, HaylenRect* result, HaylenError* error);
+} HaylenPlatformSystemDisplaysTable;
 
 #ifdef __cplusplus
 }

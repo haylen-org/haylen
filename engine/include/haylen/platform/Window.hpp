@@ -225,18 +225,6 @@ class Window {
     // Moves the window with the mouse for as long as the button that just went down stays down, so the player drags the app by its content.
     virtual void startDrag() = 0;
 
-    // Returns every display of the device, at least one, in the order of the platform, as `Display` describes. A browser lists only the screen of the page until the person lets the page see the others.
-    [[nodiscard]] virtual std::vector<Display> getDisplays() const = 0;
-
-    // Returns the id of the display that shows the window, the one that holds most of it on desktops.
-    [[nodiscard]] virtual std::string getDisplayId() const = 0;
-
-    // Whether the device has displays that `getDisplays` leaves out until the person lets the app see every screen, such as the other screens of a browser, which tells that the screen of the page is not the only one before the person lets the page see them.
-    [[nodiscard]] virtual bool hasUnlistedDisplays() const = 0;
-
-    // Asks to list every display of the device, which a browser does once the person lets the page see every screen through the Window Management API, and calls back with `Granted` once `getDisplays` holds them, or with `Denied` or `Unsupported` and the sentence that says why. Every other platform lists every display already and answers `Granted`.
-    virtual void requestEveryScreen(std::function<void(SystemAnswer answer)> callback) = 0;
-
   protected:
     // What `setFullscreen`, `enterFullscreen`, `setMouseMode`, `setKeepScreenOn` and `lockOrientation` do on the platform, which always receive a callback.
     virtual void applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
