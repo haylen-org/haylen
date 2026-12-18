@@ -1,6 +1,7 @@
 import argparse
 from collections.abc import Mapping
 
+from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cmake.engine_tree import EngineTree
@@ -16,6 +17,7 @@ from haylen.engine.port_test import PortTest
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_checks import WebChecks
 from haylen.engine.web_gpu_tests import WebGpuTests
+from haylen.model.configuration import Configuration
 from haylen.model.graphics_api import GraphicsApi
 
 
@@ -34,7 +36,7 @@ class EngineTestCommand(Command):
             choices=EngineTestCommand.TARGETS,
             help="The target that the tests build for and run on, this machine by default. The web, Android, the Apple simulators, Mac Catalyst and Apple devices run the GPU tests, and the web also its checks.",
         )
-        parser.add_argument("--config", default="Debug", choices=EngineTree.CONFIGURATIONS, help='The configuration of the build tree, "Debug" by default.')
+        Arguments.add_config(parser, "the build tree", Configuration.DEBUG.value, EngineTree.CONFIGURATIONS)
         parser.add_argument("--sanitizer", choices=EngineTree.SANITIZERS, help="Build in a tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer.")
         parser.add_argument(
             "--cmake-target",

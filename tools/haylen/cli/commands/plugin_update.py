@@ -13,7 +13,7 @@ class PluginUpdateCommand(Command):
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("id", help="The id of the plugin.")
-        parser.add_argument("--app", default=".", help="The app folder, the current folder by default.")
+        Arguments.add_app(parser)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)

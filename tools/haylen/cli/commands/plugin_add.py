@@ -17,7 +17,7 @@ class PluginAddCommand(Command):
         parser.add_argument("--ref", help="The branch, tag or commit of the repository, its default branch otherwise.")
         parser.add_argument("--path", help="The plugin folder inside the repository, relative to its root, such as camera.")
         parser.add_argument("--reference", action="store_true", help='List the folder or the repository in "haylen.json" as where the plugin comes from, instead of copying it into the app.')
-        parser.add_argument("--app", default=".", help="The app folder, the current folder by default.")
+        Arguments.add_app(parser)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)

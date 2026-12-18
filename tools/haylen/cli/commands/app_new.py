@@ -10,8 +10,8 @@ from haylen.model.app_kind import AppKind
 from haylen.scaffold.app_scaffold import AppScaffold
 
 
-class NewCommand(Command):
-    PATH = ("new",)
+class AppNewCommand(Command):
+    PATH = ("app", "new")
     HELP = 'Create an app with its "haylen.json", its starter code and the bridge handlers of every platform. The app holds no platform project: every build generates it.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:

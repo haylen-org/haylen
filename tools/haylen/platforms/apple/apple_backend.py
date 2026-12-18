@@ -63,6 +63,7 @@ class AppleBackend(PlatformBackend):
             AppleBackend.TOOLS,
             AppleContributions.types(),
             AppleContributions.sections(),
+            AppleDevices.GROUPS,
         )
 
     def check_environment(self, target: Target) -> EnvironmentReport:
