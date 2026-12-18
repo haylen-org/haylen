@@ -2,13 +2,13 @@
 
 #include <algorithm>
 #include <exception>
-#include <utility>
+#include <string_view>
 
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 
-HostedOutput::HostedOutput(std::shared_ptr<port::AudioOutput> value, OutputSettings::Latency outputLatency) noexcept : output(std::move(value)), latency(outputLatency) {}
+HostedOutput::HostedOutput(platform::AudioOutputClient value, OutputSettings::Latency outputLatency) noexcept : output(value), latency(outputLatency) {}
 
 void HostedOutput::configure(ma_context_config& config) noexcept {
     config.custom.onContextInit = &HostedOutput::initContext;
@@ -16,18 +16,37 @@ void HostedOutput::configure(ma_context_config& config) noexcept {
 }
 
 bool HostedOutput::isLocked() const noexcept {
-    return playback != nullptr && playback->isLocked();
+    return playback.isPresent() && playback.isLocked();
 }
 
 std::optional<std::string> HostedOutput::getFailure() const {
-    return playback != nullptr ? playback->getFailure() : std::nullopt;
+    if (!playback.isPresent()) {
+        return std::nullopt;
+    }
+
+    const std::string_view failure = playback.getFailure();
+    return failure.empty() ? std::nullopt : std::optional<std::string>(failure);
 }
 
-// The device leaves the samples as they were while it stops, so they start as silence and the output never plays the period before again.
-void HostedOutput::DeviceStream::render(std::span<float> samples) noexcept {
-    std::ranges::fill(samples, 0.0F);
-    const ma_uint32 frames = static_cast<ma_uint32>(samples.size() / device->playback.internalChannels);
-    ma_device_handle_backend_data_callback(device, samples.data(), nullptr, frames);
+void HostedOutput::DeviceMix::prepare(const platform::AudioPlaybackClient::Format& format) {
+    channels = format.channels;
+    samples.assign(static_cast<std::size_t>(format.periodFrames) * format.channels, 0.0F);
+}
+
+// The device leaves the samples as they were while it stops, so they start as silence and the output never plays the period before again. A playback asks for one period at most, which the samples hold.
+std::span<const std::byte> HostedOutput::DeviceMix::render(std::uint32_t frames) noexcept {
+    const std::uint32_t period = channels == 0 ? 0 : static_cast<std::uint32_t>(samples.size() / channels);
+    const std::uint32_t rendered = std::min(frames, period);
+    const std::span<float> target(samples.data(), static_cast<std::size_t>(rendered) * channels);
+    std::ranges::fill(target, 0.0F);
+    ma_device_handle_backend_data_callback(device, target.data(), nullptr, rendered);
+    return std::as_bytes(target);
+}
+
+platform::AudioOutputClient::Latency HostedOutput::toContract(OutputSettings::Latency value) noexcept {
+    // The latencies of the contract list their values in the order of the latencies of the engine.
+    static_assert(static_cast<int>(platform::AudioOutputClient::Latency::Low) == static_cast<int>(OutputSettings::Latency::Low) && static_cast<int>(platform::AudioOutputClient::Latency::Balanced) == static_cast<int>(OutputSettings::Latency::Balanced) && static_cast<int>(platform::AudioOutputClient::Latency::PowerSaving) == static_cast<int>(OutputSettings::Latency::PowerSaving));
+    return static_cast<platform::AudioOutputClient::Latency>(value);
 }
 
 ma_result HostedOutput::initContext(ma_context*, const ma_context_config*, ma_backend_callbacks* callbacks) {
@@ -51,15 +70,16 @@ ma_result HostedOutput::initDevice(ma_device* device, const ma_device_config* co
         }
 
         HostedOutput& self = from(device);
-        self.stream.device = device;
+        self.mix.device = device;
         try {
-            self.playback = self.output->open({.sampleRate = descriptor->sampleRate, .channels = descriptor->channels, .latency = self.latency}, self.stream);
+            self.playback = self.output.open({.sampleRate = descriptor->sampleRate, .channels = descriptor->channels, .latency = toContract(self.latency)}, self.mix.getClient());
         } catch (const std::exception& error) {
             self.refusal = error.what();
             return MA_ERROR;
         }
 
-        const port::AudioOutput::Format format = self.playback->getFormat();
+        const platform::AudioPlaybackClient::Format format = self.playback.getFormat();
+        self.mix.prepare(format);
         descriptor->format = ma_format_f32;
         descriptor->sampleRate = format.sampleRate;
         descriptor->channels = format.channels;
@@ -74,7 +94,9 @@ ma_result HostedOutput::initDevice(ma_device* device, const ma_device_config* co
 ma_result HostedOutput::uninitDevice(ma_device* device) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, MA_ERROR, [&]() -> ma_result {
-        from(device).playback.reset();
+        HostedOutput& self = from(device);
+        self.playback.release();
+        self.playback = {};
         return MA_SUCCESS;
     });
     // clang-format on
@@ -83,7 +105,7 @@ ma_result HostedOutput::uninitDevice(ma_device* device) {
 ma_result HostedOutput::startDevice(ma_device* device) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, MA_ERROR, [&]() -> ma_result {
-        from(device).playback->start();
+        from(device).playback.start();
         return MA_SUCCESS;
     });
     // clang-format on
@@ -92,7 +114,7 @@ ma_result HostedOutput::startDevice(ma_device* device) {
 ma_result HostedOutput::stopDevice(ma_device* device) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, MA_ERROR, [&]() -> ma_result {
-        from(device).playback->stop();
+        from(device).playback.stop();
         return MA_SUCCESS;
     });
     // clang-format on
