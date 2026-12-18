@@ -19,6 +19,7 @@
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
+#include "platform/TextInputService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/linux/LinuxAccessibility.hpp"
 #include "platform/linux/LinuxDesktop.hpp"
@@ -44,7 +45,8 @@ port::Services LinuxServices::create() {
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &LinuxDesktop::setStyle, .background = &LinuxDesktop::setBackground, .frame = &LinuxDesktop::setFrame, .passthrough = &LinuxDesktop::setPassthrough, .drag = &LinuxDesktop::startDrag, .watch = &LinuxDesktop::watch, .update = &LinuxServices::updateWindow, .nativeWindow = &LinuxServices::getNativeWindow});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
-    return {.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
+    const auto textInput = std::make_shared<TextInputService>(&sdl::Runtime::getPlayingTextInput);
+    return {.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
 }
 
 void LinuxServices::initialize() {

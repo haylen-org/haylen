@@ -5,7 +5,6 @@
 #include <memory>
 #include <string_view>
 
-#include "haylen/platform/TextInput.hpp"
 #include "haylen/port/Host.hpp"
 
 namespace haylen::platform {
@@ -25,7 +24,6 @@ class TestPortHost final : public port::Host {
     void setCursor(Window::Cursor value) override;
     void setMouseMode(Window::MouseMode value, std::function<void(SystemAnswer answer)> callback) override;
     [[nodiscard]] bool canBeTransparent() const noexcept override;
-    [[nodiscard]] TextInput& getTextInput() noexcept override;
     [[nodiscard]] bool prepareGpuDevice() override;
     [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice() override;
     void requestClose() override;
@@ -40,7 +38,6 @@ class TestPortHost final : public port::Host {
 
   private:
     TestPortRuntime& runtime;
-    TextInput textInput;
 };
 
 } // namespace haylen::platform

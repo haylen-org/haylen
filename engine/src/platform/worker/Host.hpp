@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "platform/NativeHost.hpp"
-#include "platform/web/WebTextInput.hpp"
 
 namespace haylen::platform::worker {
 
@@ -18,7 +17,7 @@ class Runtime;
 // The host of the Worker mode of the web, whose window is the `OffscreenCanvas` of the worker and whose page owns everything of the document: the cursor, the title, fullscreen, the pointer lock, the wake lock, the clipboard and the controllers, which the host asks for through the page side of the runtime.
 class Host final : public platform::NativeHost {
   public:
-    explicit Host(Runtime& owner) noexcept : NativeHost(WebTextInput::getShared()), runtime(owner) {}
+    explicit Host(Runtime& owner) noexcept : runtime(owner) {}
 
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override;
     [[nodiscard]] float getDpiScale() const noexcept override;
