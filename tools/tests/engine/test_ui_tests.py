@@ -4,6 +4,7 @@ import io
 import json
 import plistlib
 import re
+import sys
 import tarfile
 import types
 from pathlib import Path
@@ -16,6 +17,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.process import Process
 from haylen.core.terminal import Terminal
+from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_ui_tests import AndroidUiTests
 from haylen.engine.mac_keyboard import MacKeyboard
 from haylen.engine.ui_test_results import UiTestResults
@@ -258,6 +260,8 @@ class UiTestsTest:
         assert 'android:value="${haylenUiApp}"' in manifest
 
     PICTURE = b"The bytes of a screenshot."
+    # What the console of the Android emulator answers to "adb emu sensor get acceleration", whose lines end with a carriage return and a line feed.
+    CONSOLE_ACCELERATION = 'import sys; sys.stdout.buffer.write(b"acceleration = 0:9.77631:0.812349\\r\\nOK\\r\\n")'
 
     @staticmethod
     def runner_files(ran: list[list[str]], command: list, **_: object) -> Process.Answer:
@@ -316,6 +320,17 @@ class UiTestsTest:
         ]
         assert AndroidUiTests.is_emulator("emulator-5554")
         assert not AndroidUiTests.is_emulator("0061296928")
+
+    def test_the_android_run_reads_the_accelerometer_from_the_lines_of_the_emulator_console(self, tmp_path):
+        tools = tmp_path / "sdk" / "platform-tools"
+        tools.mkdir(parents=True)
+        adb = tools / "adb"
+        adb.write_text(f"#!{sys.executable}\n{UiTestsTest.CONSOLE_ACCELERATION}\n", encoding="utf-8")
+        adb.chmod(0o755)
+        output = io.StringIO()
+        terminal = Terminal(output, output, {}, tmp_path / "logs" / "test.log")
+        context = ToolingContext(terminal, Process(terminal), Clock(), 1, {"ANDROID_HOME": str(tmp_path / "sdk")})
+        assert AndroidUiTests(context, None).acceleration("emulator-5554") == "0:9.77631:0.812349"
 
     def test_the_android_run_leaves_the_accelerometer_alone_while_no_test_turns_the_emulator(self, tmp_path):
         (tmp_path / "sdk" / "platform-tools").mkdir(parents=True)

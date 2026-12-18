@@ -19,7 +19,7 @@ class Process:
 
     @dataclass(frozen=True)
     class Answer:
-        """The exit status of a command and what it wrote, as bytes, which `text` and `error_text` read as text."""
+        """The exit status of a command and what it wrote, as bytes, which `text` and `error_text` read as text whose lines end with a line feed, whatever ends the lines of the tool, as the console of the Android emulator ends them with a carriage return and a line feed."""
 
         code: int
         output: bytes
@@ -27,11 +27,16 @@ class Process:
 
         @property
         def text(self) -> str:
-            return self.output.decode("utf-8", errors="replace")
+            return Process.Answer.read(self.output)
 
         @property
         def error_text(self) -> str:
-            return self.errors.decode("utf-8", errors="replace")
+            return Process.Answer.read(self.errors)
+
+        @staticmethod
+        def read(written: bytes) -> str:
+            decoded = written.decode("utf-8", errors="replace")
+            return decoded.replace("\r\n", "\n").replace("\r", "\n")
 
     FAILURE_LINES = 60
 
