@@ -12903,7 +12903,7 @@ Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloc
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** No ramo gui-blocks (11d4e5287) com o pacote fixo, GUI-001 a GUI-038, SPR-001 a SPR-024 e EFX-001 a EFX-010 batem com o main pixel a pixel em WebGPU e WebGL2, fora das partes animadas conferidas lado a lado; os testes do motor, os dois sanitizadores, as GPUs e o projeto de testes passam, e a bateria completa de CI roda agora.
+- **Progress:** No ramo gui-blocks (11d4e5287) com o pacote fixo, GUI-001 a GUI-038, SPR-001 a SPR-024 e EFX-001 a EFX-010 batem com o main pixel a pixel em WebGPU e WebGL2, fora das partes animadas conferidas lado a lado; os testes do motor, os dois sanitizadores, as GPUs e o projeto de testes passam, e a bateria completa de CI roda agora. O bloco 7 está no gui-blocks-train (49e76848f), com os testes (4575), o GCC, o projeto sem janela, as checagens web e os testes de GPU de WebGPU e WebGL2 passando. Pronto para o trem.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-479](#kb-479), [KB-481](#kb-481), [KB-482](#kb-482)
 
@@ -12947,7 +12947,7 @@ Portões: os de todo bloco do plano, com as capturas de `interface` iguais antes
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** As capturas da web dos 58 testes da seção de interface, em WebGPU e WebGL2, comparadas entre `gui-blocks` e `gui-text-ios`: no tamanho padrão tudo fica igual, fora o ruído das animações que duas capturas da base também mostram. Com o texto grande, as diferenças são as desejadas: a moldura para em 1,5, o GUI-040 e o GUI-001 deixam de partir palavras e o GUI-044 quebra o texto em vez de cortar. Os cortes que já existiam na base com texto grande foram para o KB-659. Falta pousar com `gui-blocks` depois da matriz completa.
+- **Progress:** As capturas da web dos 58 testes da seção de interface, em WebGPU e WebGL2, comparadas entre `gui-blocks` e `gui-text-ios`: no tamanho padrão tudo fica igual, fora o ruído das animações que duas capturas da base também mostram. Com o texto grande, as diferenças são as desejadas: a moldura para em 1,5, o GUI-040 e o GUI-001 deixam de partir palavras e o GUI-044 quebra o texto em vez de cortar. Os cortes que já existiam na base com texto grande foram para o KB-659. Falta pousar com `gui-blocks` depois da matriz completa. O bloco 8 está no gui-blocks-train (49e76848f), com todos os testes verdes. Pronto para o trem.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-483](#kb-483)
 
@@ -12991,7 +12991,7 @@ Portões: os de todo bloco do plano.
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** No ramo `gui-blocks` (`246b6c2a7`) o elemento compartilhado de uma troca da pilha voa em linha reta de onde o seu par desenhou até onde repousa, numa janela de overlay acima das duas telas cortada à área da pilha, com o teste `MotionTest.FliesASharedElementInAnOverlayAboveBothScreens` que falha no código antigo e as capturas do GUI-042 antes e depois no WebGPU e no WebGL2. Os gates passaram no round6 (4511 testes, sanitizadores, GPU, web e projeto de testes), e a matriz completa `49701305395` roda no head `6558938a8`.
+- **Progress:** No ramo `gui-blocks` (`246b6c2a7`) o elemento compartilhado de uma troca da pilha voa em linha reta de onde o seu par desenhou até onde repousa, numa janela de overlay acima das duas telas cortada à área da pilha, com o teste `MotionTest.FliesASharedElementInAnOverlayAboveBothScreens` que falha no código antigo e as capturas do GUI-042 antes e depois no WebGPU e no WebGL2. Os gates passaram no round6 (4511 testes, sanitizadores, GPU, web e projeto de testes), e a matriz completa `49701305395` roda no head `6558938a8`. O bloco 9 está no gui-blocks-train (49e76848f), com todos os testes verdes. Pronto para o trem.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-482](#kb-482), [KB-483](#kb-483)
 
@@ -13035,7 +13035,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** O teste novo de imagem de grupos do ramo `gui-blocks` falhou só no Direct3D 12 do Windows (`group-blur`, 10376 pixels): o desfoque de um grupo abria as imagens da cadeia sem definir o que fica fora da região desfocada, e a composição do grupo lê a imagem inteira, então só funcionava onde a memória vinha zerada. A correção está no ramo `gui-blocks-d3d12` (0f52bea36): as duas cadeias do grupo são limpas em volta da região, e o desenho continua custando só a região. O teste novo `GroupTest.ClearsTheImagesOfItsBlursAroundWhatTheyBlur` falha sem a correção e passa com ela, e `haylen test` passou no Linux (4512). Falta a matriz completa provar o Direct3D 12 no Windows (execução 49731365891).
+- **Progress:** O teste novo de imagem de grupos do ramo `gui-blocks` falhou só no Direct3D 12 do Windows (`group-blur`, 10376 pixels): o desfoque de um grupo abria as imagens da cadeia sem definir o que fica fora da região desfocada, e a composição do grupo lê a imagem inteira, então só funcionava onde a memória vinha zerada. A correção está no ramo `gui-blocks-d3d12` (0f52bea36): as duas cadeias do grupo são limpas em volta da região, e o desenho continua custando só a região. O teste novo `GroupTest.ClearsTheImagesOfItsBlursAroundWhatTheyBlur` falha sem a correção e passa com ela, e `haylen test` passou no Linux (4512). Falta a matriz completa provar o Direct3D 12 no Windows (execução 49731365891). O bloco 10 está no gui-blocks-train (49e76848f), junto com a correção 0f52bea36, que limpa as imagens dos desfoques de grupo no Direct3D 12. A prova no Direct3D 12 fica para a matriz do trem.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-481](#kb-481), [KB-483](#kb-483)
 
