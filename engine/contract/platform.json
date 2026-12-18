@@ -1805,7 +1805,7 @@
       "functions": [
         {
           "name": "setWindowStyle",
-          "documentation": "Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it.",
+          "documentation": "Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.",
           "thread": "frame",
           "errors": ["unsupported"],
           "parameters": [
@@ -2230,6 +2230,229 @@
           "errors": [],
           "parameters": [
             {"name": "value", "type": "bool", "documentation": "Whether the app takes the external displays."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Window",
+      "kind": "singleton",
+      "documentation": "The window that the app draws into, as the platform shows it: the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.",
+      "absent": "This platform shows no window.",
+      "enums": [
+        {
+          "name": "Cursor",
+          "documentation": "The cursor of the system that the pointer shows over the window.",
+          "values": [
+            {"name": "default", "documentation": "The cursor that the system shows by default."},
+            {"name": "arrow", "documentation": "An arrow."},
+            {"name": "iBeam", "documentation": "The bar of text."},
+            {"name": "crosshair", "documentation": "A crosshair."},
+            {"name": "pointingHand", "documentation": "A hand that points, over a link."},
+            {"name": "resizeHorizontal", "documentation": "Arrows to the left and the right."},
+            {"name": "resizeVertical", "documentation": "Arrows up and down."},
+            {"name": "resizeDiagonalDown", "documentation": "Arrows from the top left to the bottom right."},
+            {"name": "resizeDiagonalUp", "documentation": "Arrows from the bottom left to the top right."},
+            {"name": "resizeAll", "documentation": "Arrows in every direction."},
+            {"name": "notAllowed", "documentation": "A sign that the action is not allowed."}
+          ]
+        },
+        {
+          "name": "MouseMode",
+          "documentation": "How the mouse behaves over the window.",
+          "values": [
+            {"name": "normal", "documentation": "A visible pointer that moves freely."},
+            {"name": "hidden", "documentation": "A hidden pointer that moves freely."},
+            {"name": "locked", "documentation": "A hidden pointer that stays in place and reports only its movement."},
+            {"name": "confined", "documentation": "A visible pointer that stays inside the window."},
+            {"name": "confinedHidden", "documentation": "A hidden pointer that stays inside the window."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "FullscreenTarget",
+          "documentation": "The display that a fullscreen covers and the exact mode that it runs it in, which the engine found among the displays of `haylen.platform.SystemDisplays`.",
+          "fields": [
+            {"name": "display", "type": "string", "documentation": "The id of the display."},
+            {"name": "exclusive", "type": "bool", "documentation": "Whether the fullscreen runs the display in the mode of the other fields, or in the mode that the system picks."},
+            {"name": "width", "type": "i32", "documentation": "The width of the mode in pixels."},
+            {"name": "height", "type": "i32", "documentation": "The height of the mode in pixels."},
+            {"name": "refreshRate", "type": "f32", "documentation": "The refresh rate of the mode in hertz."},
+            {"name": "scale", "type": "f32", "documentation": "The pixels in a point of the mode."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getFramebufferSize",
+          "documentation": "Returns the size of the framebuffer of the window in pixels.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "vec2", "documentation": "The size."}
+        },
+        {
+          "name": "getDpiScale",
+          "documentation": "Returns the framebuffer pixels in each point of the window.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f32", "documentation": "The scale."}
+        },
+        {
+          "name": "isFullscreen",
+          "documentation": "Returns whether the window fills its screen.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it fills it."}
+        },
+        {
+          "name": "enterFullscreen",
+          "documentation": "Fills the display of the target with the window, and answers once with `granted` once the window fills it, or with the state and the sentence that say why it cannot, such as a platform whose window stays on the display that shows it, in the mode that the system picks. The platform may answer during the call or later.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "target", "type": "struct<FullscreenTarget>", "documentation": "The display and the mode."},
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "leaveFullscreen",
+          "documentation": "Brings the window back from fullscreen, and answers once as `enterFullscreen` does.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "setTitle",
+          "documentation": "Sets the title of the window.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "string", "documentation": "The title in UTF-8."}
+          ]
+        },
+        {
+          "name": "setCursor",
+          "documentation": "Shows the cursor over the window.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "enum<Cursor>", "documentation": "The cursor."}
+          ]
+        },
+        {
+          "name": "setMouseMode",
+          "documentation": "Puts the mouse in the mode, and answers once with `granted` or with the state and the sentence that say why the platform cannot keep it, which then keeps the mode before it. Every platform grants `normal`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "mode", "type": "enum<MouseMode>", "documentation": "The mode."},
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "canBeTransparent",
+          "documentation": "Returns whether the window opened able to compose its alpha with what lies below it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it can."}
+        },
+        {
+          "name": "isTakingFrames",
+          "documentation": "Returns whether the window system takes a new frame of the window now. A Wayland compositor that still holds the frame callback of the last frame, or that suspends the window, takes none, and a frame then draws nothing while the app runs on.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it takes one."}
+        },
+        {
+          "name": "requestClose",
+          "documentation": "Asks the window to close as its close button does, which the app hears before it closes.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "close",
+          "documentation": "Closes the window at once, without asking the app, which ends the process of desktop apps.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "canQuit",
+          "documentation": "Returns whether an app may end itself on the platform, which the apps of phones, TVs and web pages may not.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it may."}
+        },
+        {
+          "name": "endSplashScreen",
+          "documentation": "Takes the splash screen of the platform away over the seconds, once the app drew its first complete frame, and shows a window that opened hidden until then.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "fadeOutSeconds", "type": "f32", "documentation": "The seconds of the fade."}
+          ]
+        },
+        {
+          "name": "pumpHaltedEvents",
+          "documentation": "Keeps the platform responsive while the Lua debugger halts the frame thread: it processes the pending events of the window and the system, which reach the app only once it goes on, and returns whether the platform asks the frame to finish, such as a quit or a window that goes away.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the frame finishes."}
+        },
+        {
+          "name": "setFocusable",
+          "documentation": "Lets the window take the focus of the keyboard, or keeps it from taking it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "bool", "documentation": "Whether it takes it."}
+          ]
+        },
+        {
+          "name": "suspendScreenSaver",
+          "documentation": "Keeps the screen on and the screen saver away while the app runs, and answers once with `granted` or with the state and the sentence that say why the platform cannot.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "resumeScreenSaver",
+          "documentation": "Lets the screen turn off and the screen saver start again, and answers once as `suspendScreenSaver` does.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "setFrameRate",
+          "documentation": "Paces the frames at the frames per second, or at every refresh of the display for 0.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "framesPerSecond", "type": "i32", "documentation": "The frames per second."}
+          ]
+        },
+        {
+          "name": "setMaxPixelDensity",
+          "documentation": "Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, and the GPU device after it, as `platform::PixelDensityCap` computes it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "cap", "type": "f32", "documentation": "The cap."}
           ]
         }
       ]

@@ -1,5 +1,6 @@
 #include "platform/ContractAnswers.hpp"
 
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,6 +18,11 @@ void ContractAnswers::send(const core::ContractCallback& callback, const SystemA
     std::vector<HaylenPlatformAnswerRequirement> missing;
     const HaylenPlatformAnswer answer = Answer::toC(write(value, missing));
     callback.invoke(answer.header);
+}
+
+std::function<void(SystemAnswer answer)> ContractAnswers::hold(HaylenCallback callback) {
+    const auto held = std::make_shared<core::ContractCallback>(callback);
+    return [held](SystemAnswer answer) { send(*held, answer); };
 }
 
 // The states of both forms share their order, so each one converts to the other as it is.
