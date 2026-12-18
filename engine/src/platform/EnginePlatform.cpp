@@ -10,7 +10,9 @@
 #include <utility>
 
 #include "core/EngineState.hpp"
+#include "core/kernel/ServiceRegistry.hpp"
 #include "graphics/ViewportMapping.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
@@ -29,9 +31,9 @@
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), options(engineState.config.lifecycle), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioDeclared(engineState.host.isBackgroundAudioDeclared()), backgroundAudio(backgroundAudioDeclared) {
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), options(engineState.config.lifecycle), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(findBackgroundAudio(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
     Host& host = state.host;
-    host.setBackgroundAudio(backgroundAudio);
+    backgroundAudioService.setEnabled(backgroundAudio);
 
     // Handlers that native libraries register through the C interface answer before the handlers of the platform.
     // clang-format off
@@ -588,7 +590,7 @@ void EnginePlatform::setBackgroundAudio(bool value) {
     }
 
     backgroundAudio = value;
-    state.host.setBackgroundAudio(value);
+    backgroundAudioService.setEnabled(value);
 
     if (appState != core::Engine::AppState::Background) {
         return;
@@ -602,6 +604,11 @@ void EnginePlatform::setBackgroundAudio(bool value) {
 
 bool EnginePlatform::isBackgroundAudio() const noexcept {
     return backgroundAudio;
+}
+
+// A platform without the service keeps every app running in the background, as its description says, so every app may play there.
+BackgroundAudioClient EnginePlatform::findBackgroundAudio(core::Kernel& kernel) {
+    return BackgroundAudioClient(kernel.getServices().find(BackgroundAudioClient::kName).value_or(HaylenObject{}));
 }
 
 void EnginePlatform::setSafeAreaSimulation(std::optional<SafeAreaSimulation> value) {

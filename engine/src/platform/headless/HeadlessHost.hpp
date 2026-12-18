@@ -30,6 +30,7 @@
 #include "platform/SharedTextInput.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemState.hpp"
+#include "platform/headless/HeadlessBackgroundAudio.hpp"
 #include "platform/headless/HeadlessCrashReports.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
 
@@ -399,12 +400,6 @@ class HeadlessHost final : public Host {
     void updateAccessibility(std::span<const AccessibilityElement> elements, std::uint64_t focused) override {
         accessibilityTrees.push_back({.elements = {elements.begin(), elements.end()}, .focused = focused});
     }
-    [[nodiscard]] bool isBackgroundAudioDeclared() const override {
-        return backgroundAudioDeclared;
-    }
-    void setBackgroundAudio(bool value) override {
-        backgroundAudio = value;
-    }
 
     void announce(std::string_view text, bool interrupt) override {
         announcements.push_back({.text = std::string(text), .interrupt = interrupt});
@@ -652,12 +647,12 @@ class HeadlessHost final : public Host {
 
     // Whether the app that starts next declared to the system that it plays audio in the background. The headless platform keeps every app running in the background, as a desktop does, until a test says otherwise.
     void setBackgroundAudioDeclared(bool value) noexcept {
-        backgroundAudioDeclared = value;
+        backgroundAudio.setDeclared(value);
     }
 
     // Whether the app that started last plays audio in the background, as it told the platform.
     [[nodiscard]] bool isBackgroundAudio() const noexcept {
-        return backgroundAudio;
+        return backgroundAudio.isEnabled();
     }
 
     // The trees of accessible elements and the announcements the engine handed the headless platform, in order.
@@ -758,9 +753,10 @@ class HeadlessHost final : public Host {
         return cancelledScreens;
     }
 
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the reports of native crashes. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background and the reports of native crashes. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
+        plugin->provide(backgroundAudio);
         plugin->provide(crashReports);
         return plugin;
     }
@@ -811,6 +807,7 @@ class HeadlessHost final : public Host {
   private:
     void followDrawable();
 
+    HeadlessBackgroundAudio backgroundAudio;
     HeadlessCrashReports crashReports;
     core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;
@@ -838,8 +835,6 @@ class HeadlessHost final : public Host {
     std::string blockedReason;
     std::vector<AccessibilityTree> accessibilityTrees;
     std::vector<Announcement> announcements;
-    bool backgroundAudioDeclared = true;
-    bool backgroundAudio = false;
     bool accessibilityWanted = false;
     VideoOpener videoOpener;
 
