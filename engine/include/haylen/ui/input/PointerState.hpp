@@ -48,6 +48,14 @@ class PointerState final {
         return hoverCount > 0;
     }
 
+    // Whether the pointer of the frame, the mouse, a pen or the first finger down, lies over the owner where the person saw it, which the GUI layer finds at the start of each frame.
+    [[nodiscard]] bool isOver() const noexcept {
+        return over;
+    }
+    void setOver(bool value) noexcept {
+        over = value;
+    }
+
     // The part that the mouse or a pen hovers, or 0, which the GUI layer sets for the innermost node it hovers.
     [[nodiscard]] std::uint32_t getHoveredPart() const noexcept {
         return hoveredPart;
@@ -75,6 +83,7 @@ class PointerState final {
     std::optional<Press> press;
     int hoverCount = 0;
     std::uint32_t hoveredPart = 0;
+    bool over = false;
 };
 
 } // namespace haylen::ui

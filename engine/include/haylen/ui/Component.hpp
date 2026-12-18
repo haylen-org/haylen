@@ -344,9 +344,10 @@ class Component {
         return common;
     }
 
-    // How the node takes a pointer that lands on it, which the hit tests of its GUI read: a control takes it by default and every other node lets it through.
+    // How the node takes a pointer that lands on it, which the hit tests of its GUI read: a control takes it by default, and so does a node that answers a pointer over it with a tooltip, a cursor or a handler of pointer events, while every other node lets it through.
     [[nodiscard]] virtual PointerCoverage getPointerCoverage() const noexcept {
-        return isFocusable() ? PointerCoverage::Take : PointerCoverage::Pass;
+        const bool answers = !common.tooltip.isEmpty() || common.cursor.has_value() || isListeningToPointer();
+        return isFocusable() || answers ? PointerCoverage::Take : PointerCoverage::Pass;
     }
 
     // What the node wants from a pointer that goes down on it or on a node inside it, which the gesture arena of the pointer weighs against the nodes around it. A control wants its tap by default.
@@ -687,10 +688,6 @@ class Component {
     void markLayout(bool fromParent);
     void forgetInnerLayouts();
 
-    // A node over its siblings, by its z-index or by an absolute position, takes the pointer over the nodes it covers.
-    [[nodiscard]] bool isRaised() const noexcept {
-        return common.zIndex != 0 || common.position == Position::Absolute;
-    }
     void drawInOrder(Context& context, bool detached);
     void readInset(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeInset(std::string_view name) const;
@@ -740,18 +737,20 @@ class Component {
     static void popStyles(Context& context, int count);
     [[nodiscard]] int pushText(Context& context, bool drawing);
     [[nodiscard]] int popText(Context& context);
-    [[nodiscard]] static bool isPointerOver(const Context& context, const math::Rect& bounds);
+    [[nodiscard]] bool isPointerOver() const noexcept {
+        return pointerState.isOver();
+    }
     [[nodiscard]] static constexpr std::uint16_t toBit(Notice notice) noexcept {
         return static_cast<std::uint16_t>(1U << static_cast<unsigned>(notice));
     }
     [[nodiscard]] bool isListeningToPointer() const noexcept {
         return (listening & (toBit(Notice::Hover) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
     }
-    void reportPointer(Context& context, const math::Rect& bounds);
+    void reportPointer(Context& context);
     void reportPress(Context& context, bool over);
     [[nodiscard]] static std::string_view getButtonName(int button);
     void reportFocus(Context& context, FocusNavigator::Notice notice);
-    void drawTooltip(Context& context, const math::Rect& bounds);
+    void drawTooltip(Context& context);
 
     void renderPainted(Context& context, const math::Rect& bounds);
 

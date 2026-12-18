@@ -102,7 +102,7 @@ class ScrollArbiter final {
         return gesture && !phased && !fingers;
     }
 
-    // Holds an item that the pointer drags outside drag and drop, such as the lifted item of a collection, for the next frame, so it scrolls the areas it nears as a dragged item does.
+    // Holds an item that the pointer drags, such as the lifted item of a collection or the entry of drag and drop, for the next frame, so it scrolls the areas it nears as a dragged item does.
     void carryItem() noexcept {
         carrying = true;
     }

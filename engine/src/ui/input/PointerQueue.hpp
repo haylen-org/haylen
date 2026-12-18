@@ -18,10 +18,11 @@ namespace haylen::ui {
 // The inputs of the pointer that the UI backend received and that no frame read yet, in the order they came. Each frame takes from the front the inputs that Dear ImGui reads in one frame by its rule, so the pointer frame of the UI and the items of ImGui read the same press, drag and release.
 class PointerQueue final {
   public:
-    // An input with what the backend keeps of it until a frame takes it: whether the release of a finger taps, which a finger that travelled past the slop or shared the screen never does.
+    // An input with what the backend keeps of it until a frame takes it: whether the release of a finger taps, which a finger that travelled past the slop or shared the screen never does, and whether ImGui hears it, which it does not for a pointer that a GUI took.
     struct Entry {
         PointerFrame::Input input;
         bool tap = false;
+        bool imgui = true;
     };
 
     // What the inputs that ImGui reads before the queue in the frame changed, which holds back the inputs of the queue by the same rule, and whether ImGui reads a left press as a right press while Super is held, as it does on macOS.

@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <imgui.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -274,6 +275,67 @@ TEST_F(GuiLayerTest, ASecondFingerCancelsThePressOfAButton) {
     touch(platform::Event::Type::TouchEnded, 2, load);
     frames(3);
     EXPECT_FALSE(hasEvent("save:click"));
+}
+
+// Dear ImGui hears nothing of a pointer over a GUI, whose nodes hear it through the layer and whose areas read it from the pointer of the UI.
+TEST_F(GuiLayerTest, DearImGuiHearsNothingOfAPointerOverAGui) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "save", "text": "Save", "width": 200, "height": 80}]})");
+    frames(2);
+    const math::Vec2 save = getBounds(*gui, "save").getCenter();
+    pointer(platform::Event::Type::MouseMove, save);
+    pointer(platform::Event::Type::MouseDown, save);
+    frames(2);
+    EXPECT_TRUE(getComponent(*gui, "save").getPointerState().isPressed());
+    EXPECT_TRUE(getUi().getBackend().getPointer().isDown());
+    EXPECT_FALSE(ImGui::IsMousePosValid());
+    EXPECT_FALSE(ImGui::IsMouseDown(ImGuiMouseButton_Left));
+    EXPECT_TRUE(getUi().isUsingPointer());
+
+    pointer(platform::Event::Type::MouseUp, save);
+    frames(3);
+    EXPECT_TRUE(hasEvent("save:click"));
+}
+
+// A press on a window of the UI brings it to the front, so the next press where it overlaps another window reaches the window that came to the front.
+TEST_F(GuiLayerTest, AWindowComesToTheFrontWhenPressed) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "stack", "children": [
+        {"kind": "window", "id": "back", "title": "Back", "x": 100, "y": 100, "width": 500, "height": 400, "children": [{"kind": "button", "id": "first", "text": "First", "width": 480, "height": 300}]},
+        {"kind": "window", "id": "front", "title": "Front", "x": 300, "y": 250, "width": 500, "height": 400, "children": [{"kind": "button", "id": "second", "text": "Second", "width": 480, "height": 300}]}
+    ]})");
+    // clang-format on
+    frames(2);
+    const math::Rect first = getBounds(*gui, "first");
+    const math::Rect second = getBounds(*gui, "second");
+    const math::Rect overlap = math::Rect::fromMinMax(math::Vec2::max(first.getMin(), second.getMin()), math::Vec2::min(first.getMax(), second.getMax()));
+    ASSERT_FALSE(overlap.isEmpty());
+    click(overlap.getCenter());
+    EXPECT_TRUE(hasEvent("second:click"));
+    EXPECT_FALSE(hasEvent("first:click"));
+
+    clearEvents();
+    click({first.x + 20.0F, first.y + 20.0F});
+    click(overlap.getCenter());
+    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("first:click")), 2);
+    EXPECT_FALSE(hasEvent("second:click"));
+}
+
+// A menu takes the pointer between its rows too, so a press there never reaches the game or what lies under the menu.
+TEST_F(GuiLayerTest, AMenuTakesThePointerBetweenItsRows) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "combo", "id": "mode", "width": 300, "items": [{"id": "easy", "text": "Easy"}, {"id": "hard", "text": "Hard"}], "selected": "easy"}]})");
+    frames(2);
+    const math::Rect mode = getBounds(*gui, "mode");
+    click(mode.getCenter());
+    frames(2);
+
+    // The padding of the menu lies between its top edge, a gap under the combo box, and its first row.
+    const math::Vec2 padding{mode.getCenter().x, mode.getBottom() + getMetric(Theme::Metric::MenuPadding) * 0.5F + 4.0F};
+    pointer(platform::Event::Type::MouseMove, padding);
+    frames(2);
+    EXPECT_TRUE(getUi().isUsingPointer());
+    click(padding);
+    frames(2);
+    EXPECT_FALSE(hasEvent("mode:change"));
 }
 
 // A slider claims the finger that lands on it, so a drag along a slider inside a scroll area moves the slider and never the area.
