@@ -50,6 +50,14 @@ double Scroller::getOverscroll() const noexcept {
     return offset - clamp(offset);
 }
 
+double Scroller::getNearestShift(double position, double length, double view) noexcept {
+    if (position < 0.0 || length > view) {
+        return position;
+    }
+
+    return position + length > view ? position + length - view : 0.0;
+}
+
 void Scroller::jumpTo(double value) noexcept {
     offset = clamp(value);
     target = offset;

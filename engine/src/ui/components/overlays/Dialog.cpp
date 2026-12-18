@@ -8,7 +8,6 @@
 #include <vector>
 
 #include <imgui.h>
-#include <imgui_internal.h>
 
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/math/Insets.hpp"
@@ -16,7 +15,6 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -266,13 +264,7 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
     const math::Insets edge = Surfaces::getFrame(context, Theme::Surface::Dialog);
     const math::Rect body = math::Rect::fromMinMax({frame.x + edge.left, inner.y}, {frame.getRight() - edge.right, std::max(inner.y, inner.getBottom() - (buttons.empty() ? 0.0F : buttonsHeight + spacing))});
     if (!body.isEmpty()) {
-        ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(body.getMin()));
-
-        if (context.getBackend().beginChild("##body", body.getSize(), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-            drawBody(context, body, inner);
-        }
-
-        ImGui::EndChild();
+        drawBody(context, body, inner);
     }
 
     // Buttons line up at the bottom end, the right or the left of a right-to-left UI, or stack across the width when they do not fit in one row, with the last one, usually the main answer, at the end of the row or on top of the stack. The last answer that destroys nothing starts with the navigation focus. They draw in the order people read them, from the start of the row or the top of the stack, so the focus and screen readers move through them in that order.
@@ -319,19 +311,26 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
     }
 }
 
-// The content keeps the padding of the dialog and fades out along the edges of the body where it continues.
+// The content keeps the padding of the dialog, scrolls as an area of the display list, moved by the offset of the body, and fades out along the edges of the body where it continues.
+GestureInterest Dialog::getGestureInterest(const PointerEvent& down) const {
+    const bool scrolls = overflowing && bodyArea.contains(down.position);
+    return {.scrollsVertically = scrolls, .gliding = scrolls && scroll.isGliding()};
+}
+
 void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect& inner) {
+    bodyArea = body;
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const math::Rect column{inner.x, body.y, inner.width, body.height};
-    ImGui::PushClipRect(ImGuiConverter::toImVec2(body.getMin()), ImGuiConverter::toImVec2(body.getMax()), true);
+    context.pushClip(body);
 
     // The part of a body that scrolls that the on-screen keyboard covers joins the end of the content, so what lies under the keyboard scrolls above it, and no fade shows along that empty room.
     const float cover = overflowing ? context.getBackend().getKeyboardCover(body) : 0.0F;
-    const double shown = ImGui::GetScrollY();
-    const double rest = std::max(0.0, ImGui::GetScrollMaxY() - static_cast<double>(cover) - shown);
+    const double shown = overflowing ? std::clamp(scroll.getOffset(), 0.0, scroll.getMaximum()) : 0.0;
+    const double rest = std::max(0.0, scroll.getMaximum() - static_cast<double>(cover) - shown);
     const bool faded = overflowing && ScrollFade::begin(context, body, false, shown, rest);
-    const ImVec2 start = ImGui::GetCursorScreenPos();
-    float y = start.y;
+    const LayoutContext layout(context);
+    const float start = body.y - layout.roundY(static_cast<float>(shown));
+    float y = start;
 
     // The title and the message move with the scroll of the body, so they record into a list of the frame that plays inside it.
     DrawList& texts = context.getFrameDrawList();
@@ -356,8 +355,10 @@ void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect
 
     context.play(texts);
 
-    // The children were arranged from the top of the body in the layout, and the cursor of the body lies where its scroll moved that top to.
-    context.pushTranslation({0.0F, start.y - body.y});
+    // The children were arranged from the top of the body in the layout, and its scroll moves that top.
+    FocusNavigator& focus = context.getFocus();
+    const std::size_t firstTarget = focus.getTargetCount();
+    context.pushTranslation({0.0F, start - body.y});
     for (Component* child : getLayoutChildren()) {
         child->draw(context);
         y += child->getArrangedRect().height + spacing;
@@ -369,12 +370,18 @@ void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect
         ScrollFade::end(context);
     }
 
-    ImGui::PopClipRect();
-    ImGui::SetCursorScreenPos(start);
-    ImGui::Dummy({body.width, std::max(0.0F, y - spacing - start.y) + cover});
+    context.popClip();
+    if (!overflowing) {
+        return;
+    }
 
-    if (overflowing) {
-        scroll.updateWindow(context);
+    // The body takes the wheel and the finger while the pointer lies over it, and the focus that lands on a control in it brings the control into view.
+    const double reach = std::max(0.0F, y - spacing - start + cover - body.height);
+    const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
+    const bool overBody = getPointerState().isOver() && pointer && body.contains(*pointer);
+    const double offset = scroll.update(context, ImGui::GetID("##body"), body, reach, body.height, overBody);
+    if (const std::optional<double> revealed = focus.revealIn(firstTarget, body, false, offset, reach)) {
+        scroll.jumpTo(*revealed);
     }
 }
 
