@@ -1017,7 +1017,7 @@ ui.mount(ui.column{
 
 ### ui.colorField(properties)
 
-A color field shows a swatch and the color written as text, and opens a color picker. The text is `#AARRGGBB` while the player can change the opacity, and `#RRGGBB` without it. A change reports `change`, with the color as a `'#AARRGGBB'` string in `value`.
+A color field shows a swatch and the color written as text, and opens a color picker. The picker holds a square of saturation and value, a bar of hue and, while the player can change the opacity, a bar of opacity. Each of them follows the pointer that presses it until the pointer lifts, wherever it moves. The text is `#AARRGGBB` while the player can change the opacity, and `#RRGGBB` without it. A change reports `change`, with the color as a `'#AARRGGBB'` string in `value`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
