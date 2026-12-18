@@ -17,10 +17,10 @@ Then every frame runs the same stages. The [architecture guide](architecture.md#
 2. In `input`, the input of the player that arrived since the last frame, such as keys and touches, reaches the autoloads first and then the top scene, in the order it arrived, as the [scene reference](../lua-api/scene.md#events) describes. The gamepads, the action map and the gestures update, and the engine publishes the gamepads that connected or disconnected.
 3. In `preUpdate`, assets that finished decoding in the background create their GPU resources, within the upload budget of the frame. Varn's event loop runs, so promises settle and the tasks of `async` and of scenes resume.
 4. In `fixedUpdate`, fixed steps run for the time that passed. For each step, the top scene gets `fixedUpdate`, fixed-step tweens advance, and the autoloads get `fixedUpdate`.
-5. In `update` and `lateUpdate`, the frame updates. Timers and tweens advance, and the autoloads get `update`. Then scene loads that finished or failed settle, the pending scene change moves through its phases, the loading view gets `update`, and the top scene gets `update`.
+5. In `update` and `lateUpdate`, the frame updates. Timers and tweens advance, and the autoloads get `update`. Then scene loads that finished or failed settle, the pending scene change moves through its phases, the loading view gets `update`, and the top scene gets `update`. Once everything updated, the top scene gets `lateUpdate` and then the autoloads get `lateUpdate`, so a camera follows what moved before anything draws.
 6. In `render` and `ui`, the frame draws:
     - The visible scenes get `render`, and then the loading view and the autoloads get `render`.
-    - The visible scenes get `renderUi`, and then the loading view, the autoloads and the GUIs get `renderUi`. A GUI that a scene owns draws only while its scene shows.
+    - The visible scenes get `ui`, and then the loading view, the autoloads and the GUIs get `ui`. A GUI that a scene owns draws only while its scene shows.
     - During a scene transition, the scenes before and after the change each draw into an image of their own, with the GUIs they own. The loading view and the autoloads draw with the current scenes, and the transition effect draws the two images on the screen. The GUIs of no scene draw with the current scenes too, except during an effect that shows both scenes, such as a slide, where they draw on the screen above the effect, so a HUD of an autoload stays in place while the scenes move. The screens of an app move inside a scene, through the [navigation](../ui/navigation.md), and not through scene changes.
 7. Events queued with `events.post` and deferred signal listeners run.
 
@@ -666,12 +666,12 @@ The scenes that leave the stack exit at the exit point of the effect, in the upd
 The `load` hook runs as a task that the scene owns. So it can wait on promises with `:await()`, and it can also return a promise. Its load context, a [`SceneLoad`](../lua-api/scene.md#sceneload), does three things:
 
 - `context:progress(value, message)` reports progress.
-- `context.params` holds the `params` of the change.
+- `context.parameters` holds the `parameters` of the change, data that a scene of C++ reads as a `core::Variant`, as the [scene reference](../lua-api/scene.md#parameters) describes.
 - `context:preload(groups)` preloads asset groups, and their progress folds into the progress of the load.
 
 The asset manager decodes on the worker pools and creates GPU resources within the upload budget of each frame. So the frame never stalls, and the in phase stays smooth right after the load.
 
-The function `scene.preload(scene, params)` starts a load in the background without changing the stack. A later change that takes the scene is then instant, or waits only for the rest of its load. Preloaded groups whose assets download later bring them first, as the [loading guide](../content/loading.md#scenes) describes.
+The function `scene.preload(scene, parameters)` starts a load in the background without changing the stack. A later change that takes the scene is then instant, or waits only for the rest of its load. Preloaded groups whose assets download later bring them first, as the [loading guide](../content/loading.md#scenes) describes.
 
 A load fails when `load` raises, when the promise it returned rejects, or when an asset of a group it preloads fails. A failed load unloads the scene, publishes `sceneLoadFailed`, and ends the change without the scene: its promise rejects and `onComplete` receives `false`. Then:
 
@@ -798,7 +798,8 @@ Autoloads are Lua modules that load before the first scene and live for the whol
 | `event` | For every input event of the player, before the top scene, only when its process mode runs. |
 | `fixedUpdate` | For every fixed step, after the top scene, when its process mode runs. |
 | `update` | Once per frame, before the scenes update, when its process mode runs. |
-| `render`, `renderUi` | Every frame, after the scenes of the same pass. |
+| `lateUpdate` | Once per frame, after the top scene got `lateUpdate`, when its process mode runs. |
+| `render`, `ui` | Every frame, after the scenes of the same pass. |
 | `stop` | When the app stops, after the scenes left, from the last autoload to the first. Every autoload stops even when an earlier one fails, and the first failure shows afterwards. |
 
 How autoloads are added and named:
@@ -965,10 +966,10 @@ Its `load(engine, context)` receives a `core::SceneLoad`:
 - A deferral destroyed before it completed fails the load with `The scene load was dropped before it finished.`. So a load never waits for work that was dropped. A hook that throws while it holds a deferral fails the load with its own error instead.
 - `context.preload(group)` holds the load until an asset group loaded.
 
-`SceneManager::push` and `replace` take `SceneManager::Options` with the transition, the params as a `std::any`, a `core::LoadingView`, the loading delay, minimum time and fade-out, `unloadBeforeLoad`, the completion, which receives a `Result` with the outcome and the error, and `onError`. `SceneManager::preload` and `cancelPreload` preload scenes, and the events of the transition phases carry a `SceneManager::Transfer`.
+`SceneManager::push` and `replace` take `SceneManager::Options` with the transition, the `parameters` as a `core::Variant`, a `core::LoadingView`, the loading delay, minimum time and fade-out, `unloadBeforeLoad`, the completion, which receives a `Result` with the outcome and the error, and `onError`. `SceneManager::preload` and `cancelPreload` preload scenes, and the events of the transition phases carry a `SceneManager::Transfer`.
 
 ```cpp
-#include <any>
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -978,6 +979,7 @@ Its `load(engine, context)` receives a `core::SceneLoad`:
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneLoad.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Variant.hpp"
 
 // A level that builds its navigation data on a worker while the transition holds the covered screen. The worker writes into shared data, so a level that unloads before the job returns is never touched, and its deferral then changes nothing.
 class Level final : public haylen::core::Scene {
@@ -991,16 +993,16 @@ class Level final : public haylen::core::Scene {
         });
     }
 
-    void enter(haylen::core::Engine&, const std::any& params) override {
-        difficulty = std::any_cast<int>(params);
+    void enter(haylen::core::Engine&, const haylen::core::Variant& parameters) override {
+        difficulty = parameters.getInteger();
     }
 
   private:
     std::shared_ptr<std::optional<int>> cells = std::make_shared<std::optional<int>>();
-    int difficulty = 0;
+    std::int64_t difficulty = 0;
 };
 
 void openLevel(haylen::core::Engine& engine) {
-    engine.getScenes().replace(std::make_shared<Level>(), {.transition = haylen::graphics2d::SceneTransition::fade(0.8F), .params = 2});
+    engine.getScenes().replace(std::make_shared<Level>(), {.transition = haylen::graphics2d::SceneTransition::fade(0.8F), .parameters = haylen::core::Variant::fromInteger(2)});
 }
 ```

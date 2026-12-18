@@ -165,7 +165,7 @@ Paths use `/` as the separator, and `.` segments are ignored. An absolute path r
 
 An app shows one screen at a time, such as a title screen, a level or a pause menu. Each screen is a scene, and the scenes form a stack. The scene on top runs, and pushing a scene on top of another, such as a pause menu over a level, keeps the one below alive.
 
-A scene is any Lua table with optional hooks: functions that the engine calls at the right moment, such as `enter`, `exit`, `update`, `render` and `renderUi`. Two fields change how a scene behaves:
+A scene is any Lua table with optional hooks: functions that the engine calls at the right moment, such as `enter`, `exit`, `update`, `render` and `ui`. Two fields change how a scene behaves:
 
 - `transparent = true` keeps the scenes below drawing, for an overlay such as a pause menu.
 - `processMode` decides whether the scene runs while the game is paused, as the [lifecycle guide](lifecycle.md#pause-and-process-modes) explains.
@@ -192,7 +192,7 @@ function title:update(dt)
     end
 end
 
-function title:renderUi()
+function title:ui()
     graphics2d.beginScreen()
     graphics2d.drawText(nil, 'Press start', 960, 540, {size = 72, color = '#FFFFFFFF', anchor = {0.5, 0.5}})
 end

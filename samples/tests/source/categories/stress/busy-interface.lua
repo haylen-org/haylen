@@ -411,7 +411,7 @@ function BusyInterface:update(dt)
 end
 
 -- The logo and the charts draw over the screen in the spaces the dashboard leaves open for them, with the linear filter of painted art.
-function BusyInterface:renderUi()
+function BusyInterface:ui()
     graphics2d.beginScreen()
     local logo = self.gui:bounds('logo')
     if logo then

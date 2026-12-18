@@ -59,11 +59,11 @@ function BlendModes:draw(area)
     graphics2d.drawLight(self.held)
 end
 
-function BlendModes:renderUi()
+function BlendModes:ui()
     if not self.stage then
         return
     end
-    BlendModes.super.renderUi(self)
+    BlendModes.super.ui(self)
     for _, entry in ipairs(self.fixed) do
         local x, y = self.camera:worldToScreen(entry.light.x, entry.light.y + 60)
         LightingTest.tag(entry.label, entry.story, x, y)

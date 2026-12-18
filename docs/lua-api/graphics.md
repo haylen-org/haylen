@@ -1219,7 +1219,7 @@ local font = graphics2d.defaultFont()
 local layout = font:layout('Press start', {size = 48, anchor = {0.5, 0.5}})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(font, 'Press start', 960, 540, {size = 48, anchor = {0.5, 0.5}})
         for _, quad in ipairs(layout.quads) do
@@ -1361,7 +1361,7 @@ local scene = require('haylen.scene')
 local font = graphics2d.defaultFont()
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(font, 'Baseline', 100, 100, {size = 40})
         graphics2d.drawLine(100, 100 + font:ascent(40), 400, 100 + font:ascent(40), 1, '#FFFF4040')
@@ -1380,7 +1380,7 @@ local scene = require('haylen.scene')
 local font = graphics2d.defaultFont()
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawRect({100, 100, 300, 80}, '#FF2C3147')
         local baseline = 140 + font:capHeight(48) / 2
@@ -1559,7 +1559,7 @@ local scene = require('haylen.scene')
 local badge = graphics.newVectorImage([[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg>]])
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawVector(badge, 100, 100, {width = 48, height = 48, color = '#FF40C060'})
     end,

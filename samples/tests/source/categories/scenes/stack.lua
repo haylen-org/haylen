@@ -13,7 +13,7 @@ local Test = require('harness.test')
 local Stack = haylen.class('Stack', SceneTest)
 
 Stack.code = [[
-scene.push(card, {effect = 'slideIn', direction = 'left', duration = 0.45, params = 'from depth 2'})
+scene.push(card, {effect = 'slideIn', direction = 'left', duration = 0.45, parameters = 'from depth 2'})
 scene.replace(card, {effect = 'fade', duration = 0.5})
 scene.pop({effect = 'slideIn', direction = 'right', duration = 0.45})
 scene.popTo(2)  -- Or scene.popToRoot().
@@ -50,7 +50,7 @@ function Stack:operation(id, text, action)
     end}
 end
 
-function Stack:enter(params)
+function Stack:enter()
     self.depth = scene.size()
     self:frame{
         hint = 'The test opens with two cards on its stack. Change the stack with the buttons. Escape or the B button pops the top card, and Back returns to the list once this test is on top again.',
@@ -99,16 +99,16 @@ function Stack:card()
     end})
 end
 
--- The options of a change that brings a card: the chosen transition and `params` that reach its `load` and `enter` hooks.
+-- The options of a change that brings a card: the chosen transition and `parameters` that reach its `load` and `enter` hooks.
 function Stack:arrival()
-    local options = {params = 'from depth ' .. (scene.size() - self.depth + 1)}
+    local options = {parameters = 'from depth ' .. (scene.size() - self.depth + 1)}
     for key, value in pairs(self.transition.arrive or {}) do
         options[key] = value
     end
     return options
 end
 
--- Adds a hook to the timeline, newest first, with the time since the test opened and the `params` the hook received, and shows the stack in the status line, since the test does not update while cards cover it.
+-- Adds a hook to the timeline, newest first, with the time since the test opened and the `parameters` the hook received, and shows the stack in the status line, since the test does not update while cards cover it.
 function Stack:record(name, hook, detail)
     table.insert(self.history, 1, {time = haylen.elapsed() - self.started, name = name, hook = hook, detail = detail})
     self.history[Stack.lines + 1] = nil

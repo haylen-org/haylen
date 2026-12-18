@@ -28,7 +28,7 @@ function playerData:spend(price)
 end
 
 -- Draws the coin and the count on a dark pill whose top-right corner sits 20 units inside the corner of the play area.
-function playerData:renderUi()
+function playerData:ui()
     local corner = self.counterCorner
     if not self.counterShown or not corner then
         return

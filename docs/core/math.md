@@ -112,7 +112,7 @@ scene.push({
         self.health = self.health or 100
         self.shown = health:update(self.health, dt)
     end,
-    renderUi = function(self)
+    ui = function(self)
         self.glow = m.ease('quadOut', self.shown / 100)
     end,
 })

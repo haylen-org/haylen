@@ -191,7 +191,7 @@ function ShaderTest:pressed()
     return self.pointer.pressed or input.pressed('flash')
 end
 
-function ShaderTest:renderUi()
+function ShaderTest:ui()
     if self.presses then
         self.pointer:draw()
     end
