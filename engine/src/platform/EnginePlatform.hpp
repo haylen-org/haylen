@@ -22,7 +22,6 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/FoldSimulation.hpp"
-#include "haylen/platform/GamepadsClient.hpp"
 #include "haylen/platform/NativeCallsClient.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/OutputsClient.hpp"
@@ -33,11 +32,6 @@
 namespace haylen::graphics {
 class FrameComposer;
 }
-
-namespace haylen::input {
-class GamepadMotion;
-struct GamepadState;
-} // namespace haylen::input
 
 namespace haylen::core {
 struct EngineState;
@@ -86,9 +80,6 @@ class EnginePlatform final {
     void paintStatusBar();
     void presentOutputs(graphics::FrameComposer& composer);
     void markFrameDrawn() noexcept;
-
-    // Releases what the player holds, so nothing stays pressed once the app loses the focus or leaves the foreground.
-    void releaseHeldInput();
 
     // Frees the mouse for the buttons of the error screen and reports the error to the platform and to native libraries.
     void reportError(const core::Json& record);
@@ -149,10 +140,6 @@ class EnginePlatform final {
     [[nodiscard]] Outputs& getOutputs() noexcept;
     [[nodiscard]] Accessibility& getAccessibility() noexcept;
     [[nodiscard]] Screens& getScreens() noexcept;
-    [[nodiscard]] input::GamepadMotion& getGamepadMotion() noexcept;
-
-    // Reads the gamepads of the platform once for the frame, and reads none where the platform has no gamepads.
-    void pollGamepads(std::span<input::GamepadState> states);
 
   private:
     void applyCover();
@@ -174,11 +161,9 @@ class EnginePlatform final {
     core::EngineState& state;
 
     NativeCallsClient nativeCalls;
-    GamepadsClient gamepads;
     OutputsClient platformOutputs;
     std::unique_ptr<Bridge> bridge;
     std::unique_ptr<System> system;
-    std::unique_ptr<input::GamepadMotion> gamepadMotion;
     std::unique_ptr<Displays> displays;
     std::unique_ptr<Outputs> outputs;
     std::unique_ptr<Accessibility> accessibility;

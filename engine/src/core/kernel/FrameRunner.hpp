@@ -1,18 +1,11 @@
 #pragma once
 
-#include <array>
 #include <chrono>
 #include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneView.hpp"
-#include "haylen/input/GamepadState.hpp"
-#include "haylen/input/Input.hpp"
-#include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 
 namespace haylen::core {
@@ -27,7 +20,7 @@ class FrameRunner final {
     // Starts a frame, which draws when the platform can draw it, unless an app that redraws on change skips it.
     void beginFrame(bool canDraw) noexcept;
     void runPlatformStage(float delta);
-    void runInputStage(float delta, bool halted, bool hidden);
+    void runInputStage(float delta);
     void runEventLoop(double frameSeconds);
 
     // Decides whether the frame updates, and draws only then, and returns whether it updates.
@@ -37,9 +30,6 @@ class FrameRunner final {
 
     // Renders the frame, which the platform then shows, and records whether it drew the app complete.
     void drawFrame();
-
-    // Keeps the input of the player for the input stage of the next frame.
-    void queueInput(const platform::Event& event);
 
     void requestRedraw() noexcept;
     void setRedraw(platform::Window::Redraw value) noexcept;
@@ -58,7 +48,6 @@ class FrameRunner final {
     [[nodiscard]] HaylenStageContext makeStageContext(float delta, float step, const SceneView* view) const noexcept;
     [[nodiscard]] bool takeRedraw();
     [[nodiscard]] bool isRedrawNeeded() const;
-    void publishGamepadChanges();
     void render();
     void renderViews();
     [[nodiscard]] bool checkFrameComplete() const;
@@ -67,16 +56,6 @@ class FrameRunner final {
     EngineState& state;
 
     Engine::EventLoopPoll loopPoll;
-    std::array<input::GamepadState, input::Input::kMaxGamepads> gamepads{};
-    bool gamepadsPolled = false;
-
-    // The gamepads as the app last heard of them, so every change is published once. A connected gamepad keeps its name here so its disconnection can report it.
-    std::array<std::optional<std::string>, input::Input::kMaxGamepads> gamepadNames;
-
-    // The input of the player that arrived since the stage `haylen.stage.input` of the last frame, in its order, and the storage that the stage hands to the listeners, which the next frame reuses.
-    std::vector<platform::Event> queuedInput;
-    std::vector<platform::Event> deliveredInput;
-
     // Whether the current frame draws the app, which it decides before the plugins begin it, and whether a frame updated while the window system took no frame, which the first frame that it takes again draws.
     bool drawing = false;
     bool drawMissed = false;
