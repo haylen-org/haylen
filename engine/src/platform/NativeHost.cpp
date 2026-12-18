@@ -366,14 +366,6 @@ std::vector<std::uint8_t> NativeHost::readSystemFont(const SystemFont& font) {
     return Services::readSystemFont(font);
 }
 
-Host::BlockedReason NativeHost::getBlockedReason() const {
-    return &Services::explainBlockedSocket;
-}
-
-std::string NativeHost::getNetworkRequirement() const {
-    return Services::getNetworkRequirement();
-}
-
 void NativeHost::openScreen(const ScreenRequest& request) {
     Services::openScreen(request);
 }
