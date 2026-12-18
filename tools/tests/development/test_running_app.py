@@ -12,16 +12,16 @@ import pytest
 
 from haylen.cli.terminated import Terminated
 from haylen.core.errors.development_error import DevelopmentError
-from haylen.development.app_run import AppRun
 from haylen.development.development_address import DevelopmentAddress
 from haylen.development.development_reach import DevelopmentReach
 from haylen.development.development_record import DevelopmentRecord
 from haylen.development.development_server import DevelopmentServer
+from haylen.development.running_app import RunningApp
 from haylen.development.websocket import WebSocket
 from tests.development.development_fixture import DevelopmentFixture
 
 
-class AppRunTest:
+class RunningAppTest:
     @staticmethod
     def signalled_line(text: str) -> str:
         """Passes a line of the app on after it sends the signal to this process, the way a bound on the time of the run sends it."""
@@ -70,13 +70,13 @@ class AppRunTest:
         fixture.write("source/level.lua", "return {edited = true}")
         product = fixture.product()
 
-        with AppRun(fixture.context, product, DevelopmentFixture.launch(development=False), DevelopmentReach.LOOPBACK, shipped) as run:
+        with RunningApp(fixture.context, product, DevelopmentFixture.launch(development=False), DevelopmentReach.LOOPBACK, shipped) as run:
             assert (run.developing, run.arguments, run.address, run.port) == (False, [], None, None)
             assert [name for name, _ in run.rows("This Mac")] == ["App", "Device", "Configuration"]
         assert DevelopmentRecord.read(fixture.folder) is None
 
         port = DevelopmentFixture.free_port()
-        with AppRun(fixture.context, product, DevelopmentFixture.launch(development=True, port=port), DevelopmentReach.LOOPBACK, shipped) as run:
+        with RunningApp(fixture.context, product, DevelopmentFixture.launch(development=True, port=port), DevelopmentReach.LOOPBACK, shipped) as run:
             assert run.developing
             assert run.port == port
             assert run.arguments == ["--dev-server", run.address]
@@ -104,7 +104,7 @@ class AppRunTest:
             launch = DevelopmentFixture.launch(development=True, port=taken.getsockname()[1])
             with (
                 pytest.raises(DevelopmentError, match=r'The development server cannot listen on port .* pick another one with "--port"\.'),
-                AppRun(fixture.context, product, launch, DevelopmentReach.LOOPBACK, fixture.folder),
+                RunningApp(fixture.context, product, launch, DevelopmentReach.LOOPBACK, fixture.folder),
             ):
                 pass
 
@@ -118,10 +118,10 @@ class AppRunTest:
         # The app prints a line and runs on, and the run receives the signal as it follows that line.
         stop = mock.Mock()
         try:
-            with pytest.raises(Terminated) as ended, AppRun(fixture.context, product, DevelopmentFixture.launch(development=False), DevelopmentReach.LOOPBACK, fixture.folder) as run:
+            with pytest.raises(Terminated) as ended, RunningApp(fixture.context, product, DevelopmentFixture.launch(development=False), DevelopmentReach.LOOPBACK, fixture.folder) as run:
                 run.show("This Mac", stop)
                 stop.side_effect = lambda: run.process.terminate()
-                run.follow([sys.executable, "-c", "import time; print('Ready.', flush=True); time.sleep(30)"], line=AppRunTest.signalled_line)
+                run.follow([sys.executable, "-c", "import time; print('Ready.', flush=True); time.sleep(30)"], line=RunningAppTest.signalled_line)
         finally:
             for name, handler in previous.items():
                 signal.signal(getattr(signal, name), handler)

@@ -1,4 +1,4 @@
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -120,7 +120,7 @@ class AppleBackend(PlatformBackend):
             app_dsym = products / f"{path.name}.dSYM"
             dsyms = {found.name: found for found in sorted(products.glob("*.dSYM"))} | {app_dsym.name: app_dsym}
             auxiliary.append(SymbolFiles.place(prepared.folders.symbols, dsyms))
-            release = ProtectedReleases.last(product.app, XcodeTarget.RELEASE_PROFILE)
+            release = ReleaseTool.last(product.app, XcodeTarget.RELEASE_PROFILE)
             auxiliary += BackgroundAssetPacks(self.context).package(product.primary, target, release, prepared.folders.products / "asset-packs")
         return BuildProduct(prepared, path, "app", components, tuple(auxiliary))
 

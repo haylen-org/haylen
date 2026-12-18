@@ -4,8 +4,8 @@ import threading
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
-from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
+from haylen.development.running_app import RunningApp
 from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.device import Device
@@ -80,7 +80,7 @@ class AndroidLauncher:
         package = resolved.app.identifier
         shipped = product.prepared.project / AndroidNativeBuild.PACKAGE
 
-        with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, shipped) as run:
+        with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, shipped) as run:
             self.install(product, serial, name)
             forward = f"tcp:{run.port}" if run.port is not None else None
             if forward is not None:
@@ -114,14 +114,14 @@ class AndroidLauncher:
         intent = ["-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", f"{package}/{AndroidLauncher.ACTIVITY}"]
         self.context.process.run(self.bridge.command(serial, "shell", "am", "start", "-W", *intent, *extras))
 
-    def stop(self, run: AppRun, serial: str, package: str) -> None:
+    def stop(self, run: RunningApp, serial: str, package: str) -> None:
         """Ends the app, which may have ended already, and the log that follows it."""
         left = f'The app "{package}" may still run on "{serial}". Stop it with "adb -s {serial} shell am force-stop {package}".'
         self.context.process.settle(self.bridge.command(serial, "shell", "am", "force-stop", package), seconds=AndroidLauncher.ANSWER_SECONDS, left=left)
         if run.process is not None:
             run.process.terminate()
 
-    def watch(self, run: AppRun, serial: str, package: str, pid: str) -> None:
+    def watch(self, run: RunningApp, serial: str, package: str, pid: str) -> None:
         """Ends the run once the process of the app is gone, such as when the app quits or crashes, since its log never ends on its own."""
         while not run.quitting.wait(AndroidLauncher.POLL_SECONDS):
             if self.pid(serial, package) != pid:

@@ -1,9 +1,9 @@
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.build_product import BuildProduct
@@ -43,7 +43,7 @@ class DesktopVerifier:
         checks = DesktopVerifier.checks(resolved.platform, app, layout, resolved.configuration, HostNativeLibraries.folder(product.prepared.folders))
         if resolved.configuration is Configuration.RELEASE:
             source = ReleasePackage.of(resolved)
-            checks += ProtectedReleases.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(product.path), layout.package)
+            checks += ReleaseTool.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(product.path), layout.package)
             checks += self.symbols(product, layout)
         return VerificationReport(tuple(checks))
 

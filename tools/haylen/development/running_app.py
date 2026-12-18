@@ -16,13 +16,13 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
 
 
-class AppRun:
-    """The run of a built app that a backend launches from `PlatformBackend.run` on this machine, a simulator, an emulator or a device, outside a browser. The backend installs and starts the app and follows its log through the run, and the run brings what every target shares: the summary and the keys of the terminal and, in development, the development server that the app connects to with hot reload of the app and its plugins, the developer console, GPU captures and the debugger of an editor. The backend tells how its app reaches this machine, since only it knows, and the run never names a platform.
+class RunningApp:
+    """A built app that a backend runs from `PlatformBackend.run` on this machine, a simulator, an emulator or a device, outside a browser. The backend installs and starts the app and follows its log while it runs, and this class brings what every target shares: the summary and the keys of the terminal and, in development, the development server that the app connects to with hot reload of the app and its plugins, the developer console, GPU captures and the debugger of an editor. The backend tells how its app reaches this machine, since only it knows, and this class never names a platform.
 
     Use it as a context manager. In development, entering it starts the server on the port of the launch, the debugger relay on the debugger port and the record that `haylen app capture` reads, and leaving it stops all of them. A failure or a signal inside the block also stops the process that the run follows. Without development, such as for a release, it starts nothing and offers only the keys that need no server.
 
     ```python
-    with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
+    with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
         run.show("This Mac, in the player")
         run.follow([player, *run.arguments, package])
     ```
@@ -40,7 +40,7 @@ class AppRun:
         self.listener: LocalServer | None = None
         self.session = RunSession(context)
 
-    def __enter__(self) -> AppRun:
+    def __enter__(self) -> RunningApp:
         if not self.launch.development:
             return self
 

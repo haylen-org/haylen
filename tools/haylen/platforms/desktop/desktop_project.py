@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.cmake.cmake_app import CMakeApp
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
@@ -66,7 +66,7 @@ class DesktopProject:
 
         files[DesktopProject.VALUES] = (self.values(app, platform, platform == "windows" and bool(schemes)).encode(), None)
         if self.bootstrap is not None:
-            files[ProtectedReleases.BOOTSTRAP_FILE] = (self.bootstrap, ProtectedReleases.BOOTSTRAP_MODE)
+            files[ReleaseTool.BOOTSTRAP_FILE] = (self.bootstrap, ReleaseTool.BOOTSTRAP_MODE)
         for relative, (content, mode) in sorted(files.items()):
             tree.write_bytes(relative, content, mode)
         return warnings
@@ -141,6 +141,6 @@ class DesktopProject:
         ]
         if installer_links:
             lines.append(f'set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${{CMAKE_CURRENT_LIST_DIR}}/{DesktopLinks.SCRIPT}")')
-        bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ProtectedReleases.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
+        bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
         lines += CMakeApp.lines(product.app, "main", '"${HAYLEN_APP_CONTENT}"', bootstrap, console=app.console)
         return "\n".join([*lines, ""])

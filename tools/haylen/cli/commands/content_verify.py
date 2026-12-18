@@ -6,7 +6,7 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.content_arguments import ContentArguments
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.model.app_manifest import AppManifest
 
 
@@ -22,6 +22,6 @@ class ContentVerifyCommand(Command):
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         _, profile = ContentArguments.profile(arguments, session)
         app = AppManifest.load(Arguments.app_folder(arguments))
-        release = ProtectedReleases.last(app, profile, Path(arguments.release).expanduser() if arguments.release else None)
+        release = ReleaseTool.last(app, profile, Path(arguments.release).expanduser() if arguments.release else None)
         report = ContentArguments.releases(session).verify(app, release.folder)
         return {"release": str(release.folder), "report": ContentArguments.report(session, report)}

@@ -5,7 +5,7 @@ import pytest
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.process import Process
-from haylen.development.app_run import AppRun
+from haylen.development.running_app import RunningApp
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.android.android_launcher import AndroidLauncher
@@ -72,8 +72,8 @@ class AndroidLauncherTest:
         monkeypatch.setattr(fixture.context.process, "run", lambda command, **options: ran.append([str(part) for part in command[1:]]))
         monkeypatch.setattr(AndroidLauncher, "pid", lambda self, serial, package: "4242")
         monkeypatch.setattr(AndroidLauncher, "watch", lambda self, run, serial, package, pid: None)
-        monkeypatch.setattr(AppRun, "show", lambda self, device, stop=None: stops.append(stop))
-        monkeypatch.setattr(AppRun, "follow", lambda self, command, **options: followed.append([str(part) for part in command[1:]]))
+        monkeypatch.setattr(RunningApp, "show", lambda self, device, stop=None: stops.append(stop))
+        monkeypatch.setattr(RunningApp, "follow", lambda self, command, **options: followed.append([str(part) for part in command[1:]]))
 
         AndroidLauncher(fixture.context).run(product, launch)
 
