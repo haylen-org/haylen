@@ -14,7 +14,7 @@ haylen app new|prepare|build|verify|run|test|check|package|sign|zip|shaders|serv
 haylen app bake collision|fracture
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
-haylen engine configure|build|test|bench|fuzz|coverage|format|contract|clean|tools|consumers
+haylen engine configure|build|test|bench|fuzz|coverage|format|contract|commits|clean|tools|consumers
 ```
 
 Every command also takes `--verbose`, `--json` and `--jobs`, and `haylen` alone takes `--version`. With `--json`, a command prints `{"ok": true, "result": {...}}` when it succeeds and `{"ok": false, "error": {...}}` when it fails, as [options of every command](../tools/build.md#options-of-every-command) describes. The sections below list the `result` of each command.
@@ -571,9 +571,9 @@ Result: `folder`, the key folder, and `report`.
 haylen engine configure [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--xcode]
 ```
 
-Configures the build tree of the engine of this machine under `build/engine/`, with its tests, benchmarks, tools and player, for developing the engine. With `--xcode` the tree uses the Xcode generator of macOS.
+Configures the build tree of the engine of this machine under `build/engine/`, with its tests, benchmarks, tools and player, for developing the engine. With `--xcode` the tree uses the Xcode generator of macOS. It also installs the hook `commit-msg` of the checkout, which runs [engine commits](#engine-commits) on the message of every new commit, unless the checkout already has a hook of that name, which it keeps with a warning.
 
-Result: `tree`.
+Result: `tree` and `hook`, the path of the hook, or `null` when the checkout keeps a hook of its own.
 
 ### engine build
 
@@ -674,6 +674,17 @@ haylen engine contract [--check]
 Generates the C headers and the C++ layer of the plugin contract and its reference page from the description in `engine/contract/`, formatted with `clang-format`, grows the version of the contract when the description changed and removes the generated files that no entry names. With `--check` it changes nothing and fails on a rule of the description that an entry breaks, on a description that changed without a new version and on a generated file that differs from what the description generates, is missing or comes from no entry. The [guide of the contract](../tools/contract.md) explains the description and its rules.
 
 Result: `version`, the version of the contract, with `written` and `removed`, the files that changed, or with `--check` `files`, the number of generated files.
+
+### engine commits
+
+```sh
+haylen engine commits <range>
+haylen engine commits --message <file>
+```
+
+Checks that commit messages follow the rule of the repository: one short lowercase sentence after a type prefix, `feature`, `fix`, `refactor`, `perf`, `test`, `docs`, `build` or `chore`, such as `feature: add scene loading lifecycle`, with no body and no trailer. It checks the commits of a range of git, such as `origin/main..HEAD`, or with `--message` the message file that git hands the hook `commit-msg`, without the comments and the diff of a verbose commit. It fails with a sentence for each message that breaks the rule.
+
+Result: `range` and `commits`, the number of commits it checked, or with `--message` `message`.
 
 ### engine clean
 
