@@ -38,6 +38,7 @@ import dev.haylen.HaylenVideoStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 import org.json.JSONObject
 
@@ -271,16 +272,20 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
         }
     }
 
-    // The camera through Camera2, whose YUV frames of 640 by 480 pixels arrive on a thread of their own, which turns them into RGBA pixels, pushes them into the stream and keeps the newest one for a photo. It calls `started` once, with nothing once the capture runs or with the reason it does not.
+    // The camera through Camera2, whose YUV frames of 640 by 480 pixels arrive on a thread of their own and turn into RGBA pixels on another, which pushes them into the stream and keeps the newest one for a photo. It calls `started` once, with nothing once the capture runs or with the reason it does not.
     @SuppressLint("MissingPermission")
     private class Camera(context: Context, id: String, private val stream: HaylenVideoStream, private val started: (String?) -> Unit) {
         private val thread = HandlerThread("native-demo-camera").apply { start() }
         private val handler = Handler(thread.looper)
+        // The frames convert on a thread of their own, so the thread of the camera hands every buffer back at once even while a frame converts.
+        private val conversion = HandlerThread("native-demo-camera-frames").apply { start() }
+        private val conversionHandler = Handler(conversion.looper)
+        private val converting = AtomicBoolean(false)
         private val reader = ImageReader.newInstance(WIDTH, HEIGHT, ImageFormat.YUV_420_888, 2)
         private val pixels = ByteBuffer.allocateDirect(WIDTH * HEIGHT * 4).order(ByteOrder.nativeOrder())
         private val newest = ByteArray(WIDTH * HEIGHT * 4)
         private var hasFrame = false
-        // The planes of a frame and its pixels, which the thread of the camera fills again for every frame.
+        // The planes of the frame that converts and its pixels. The thread of the camera fills the planes while no frame converts, and the thread of the conversion reads them and fills the pixels.
         private val luma = Plane()
         private val blue = Plane()
         private val red = Plane()
@@ -356,11 +361,11 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             }
         }
 
-        // Takes the newest frame while the camera runs, copies its planes and hands its buffer back to the reader at once, so the camera never waits for a buffer while the frame converts.
+        // Takes the newest frame while the camera runs and hands its buffer back to the reader at once. Its planes go to the thread of the conversion when no frame converts, and otherwise the frame drops, so the camera never waits for a buffer.
         private fun receive(source: ImageReader) {
             val image = source.acquireLatestImage() ?: return
             image.use {
-                if (closed != null) {
+                if (closed != null || converting.get()) {
                     return
                 }
 
@@ -370,7 +375,8 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
                 red.take(redPlane)
             }
 
-            convert()
+            converting.set(true)
+            conversionHandler.post { convert() }
         }
 
         private fun answer(failure: String?) {
@@ -382,10 +388,16 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             started(failure)
         }
 
+        // The frame that converts finishes before `then`, so nothing reaches the stream once the system released the camera.
         private fun release(then: () -> Unit) {
             reader.close()
-            thread.quitSafely()
-            then()
+            conversionHandler.post {
+                conversion.quit()
+                handler.post {
+                    thread.quitSafely()
+                    then()
+                }
+            }
         }
 
         // Encodes the newest frame as a JPEG file.
@@ -427,6 +439,7 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             pixels.put(converted)
             pixels.flip()
             stream.push(pixels, WIDTH, HEIGHT, WIDTH * 4, (System.nanoTime() - opened) / 1e9)
+            converting.set(false)
         }
 
         private fun clamp(value: Float): Byte = value.toInt().coerceIn(0, 255).toByte()
