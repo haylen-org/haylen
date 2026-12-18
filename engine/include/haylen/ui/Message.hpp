@@ -9,6 +9,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/ui/input/PointerRegion.hpp"
 
 namespace haylen::ui {
 
@@ -150,6 +151,11 @@ class Message final : public std::enable_shared_from_this<Message> {
     float depth = 0.0F;
     float swipe = 0.0F;
     bool swiping = false;
+
+    // The areas of the message that hear the pointer: the body that a tap or a swipe takes, and the action and the close button over it.
+    std::shared_ptr<PointerRegion> bodyRegion = std::make_shared<PointerRegion>();
+    std::shared_ptr<PointerRegion> actionRegion = std::make_shared<PointerRegion>();
+    std::shared_ptr<PointerRegion> closeRegion = std::make_shared<PointerRegion>();
 };
 
 } // namespace haylen::ui

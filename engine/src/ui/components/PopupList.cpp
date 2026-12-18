@@ -44,7 +44,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
         const Widgets::Interaction state = ListRow::interact(context, row, rowRadius);
 
         if (item.id == current && ImGui::IsWindowAppearing()) {
-            Widgets::focusItem(context);
+            Widgets::focusItem(context, state.id, state.bounds);
         }
 
         if (!item.enabled) {

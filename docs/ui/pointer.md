@@ -42,11 +42,12 @@ The GUIs of the app lie in the order they draw. The layer of the GUIs hit tests 
 
 ## The gesture arena
 
-A pointer that goes down on a GUI opens a gesture arena. Its members are the gestures that the nodes under the pointer want, from the innermost node out: the tap of a control, a long press, a source of drag and drop, a control that claims the pointer, and the scroll of an area along each axis it can scroll. One member wins, and the arena records why. The rules follow the touch screens of the platforms:
+A pointer that goes down on a GUI opens a gesture arena. Its members are the gestures that the nodes under the pointer want, from the innermost node out: the tap of a control, a long press, a source of drag and drop, a control that claims the pointer, the scroll of an area along each axis it can scroll, and the pan of a surface that moves along an axis, such as a sheet or a message. One member wins, and the arena records why. The rules follow the touch screens of the platforms:
 
 - A control that claims the pointer wins at once, such as a touch stick or a touch button. The pointer stays with it until it lifts, wherever it moves.
 - A finger that lands on content that glides catches it. The area wins at once, the content stops, and nothing is pressed.
 - A finger that travels past the slop along an axis goes to the innermost area that can scroll along that axis. So a drag that starts on a button scrolls the list, and a vertical drag over a horizontal strip scrolls the page around it.
+- Any pointer, the mouse included, that travels past the slop along an axis goes to the innermost surface that pans along that axis. So a drag moves a sheet between its detents and a swipe sends a message away with the mouse too, while the mouse never scrolls the content of an area.
 - A finger that travels past the slop in any direction presses nothing. The mouse keeps its press, so a release back over the control still taps it.
 - The mouse and a pen drag a source of drag and drop once they travel past the slop. A finger drags it after a long press.
 - A pointer held still for the long press duration of the theme, the metric `longPressDuration`, goes to the long press.
@@ -75,11 +76,64 @@ showDecisions()
 
 ## Who hears the pointer
 
-The layer of the GUIs lies over the layer of Dear ImGui in the [layer stack](ui.md#layers-and-the-input-router). A node that wins its arena at once, such as a touch control that claims a finger, hears every later event of that pointer and nothing else does: not Dear ImGui, not the other nodes and not the game. Every other press over what the GUIs drew goes on to the controls, which press, drag and scroll as the arena follows the same pointer. A press on empty space goes to the game.
+The layer of the GUIs lies over the layer of Dear ImGui in the [layer stack](ui.md#layers-and-the-input-router). A node that wins its arena at once, such as a touch control that claims a finger, hears every later event of that pointer and nothing else does: not Dear ImGui, not the other nodes and not the game. Every other press over what the GUIs drew goes to the innermost node under it that taps, long presses or drags, which holds the press while the arena follows the same pointer. When another member wins, such as the scroll of the list around a button, the press passes to the winner and the node hears that its press was cancelled, so it never clicks. A press that ends before anyone won is a tap of the node that holds it. A press on empty space goes to the game, and a play area keeps its press for the game while it takes the focus.
 
-The controls and the kinds read the pointer of each frame from one `ui::PointerFrame` of `haylen/ui/input/PointerFrame.hpp`, which `context.getBackend().getPointer()` returns: where the pointer stands, how far it moved, whether it is a finger, and for each button whether it is down, went down or let go in the frame, where it went down, how long it has been held, how far it travelled and how many quick presses its press ends. The UI backend keeps the pointer events of the platform in a queue and takes the events of each frame from it by the rule of Dear ImGui, which spreads the inputs that came between two frames over the frames that follow. So a press and a release that come between two frames press in one frame and let go in the next, a press where the pointer only arrives lands in the frame after the pointer arrived there, and the frame and the items of Dear ImGui always read the same press, drag and release.
+The controls and the kinds read the pointer of each frame from one `ui::PointerFrame` of `haylen/ui/input/PointerFrame.hpp`, which `context.getBackend().getPointer()` returns: where the pointer stands, how far it moved, whether it is a finger, and for each button whether it is down, went down or let go in the frame, where it went down, how long it has been held, how far it travelled, how many quick presses its press ends in the frame it goes down and how many the last press ended while it is held, so a drag that selects text knows a single press from a double one. The UI backend keeps the pointer events of the platform in a queue and takes the events of each frame from it by the rule of Dear ImGui, which spreads the inputs that came between two frames over the frames that follow. So a press and a release that come between two frames press in one frame and let go in the next, a press where the pointer only arrives lands in the frame after the pointer arrived there, and the frame and the items of Dear ImGui always read the same press, drag and release.
 
 A touch button with `slideIn = true` also takes a pressed pointer that slides onto it from anywhere, unless a control claimed that pointer, and lets it go when it slides off. A node that stops drawing while it holds a pointer, because it or its GUI hides, hears that its pointer was cancelled and never hears that pointer again.
+
+## The press of a node
+
+Every node keeps a `ui::PointerState` of `haylen/ui/input/PointerState.hpp`, which `Component::getPointerState()` returns. The GUI layer writes into it every event it hands the node, and the kind reads it while it draws: whether the mouse or a pen hovers the node, and the press that went down on it, with where it went down, where it is, whether it went down since the node last drew, whether it is still down, whether it ended as a tap, whether it was cancelled and the gesture the node won with it. The node settles the state once it drew, so a press that went down and ended between two frames still shows its tap once.
+
+A node may have parts that press on their own, such as the arrows of a stepper, the thumbs of a range slider or the title bar of a window. A kind names each part with an id and enters its box into the display list while it draws, and the hit test finds the part under the pointer the same way it finds the node. A part that claims the pointer, such as the track of a slider, wins its arena at once, so a drag along it moves the slider instead of scrolling the area around it. The press records the part it went down on and the part under the pointer now, so a button clicks only when the press ends over the part it began on.
+
+```cpp
+#include <optional>
+
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/input/PointerState.hpp"
+
+namespace maps {
+
+class Marker final : public haylen::ui::Component {
+  public:
+    static void describe(haylen::ui::KindBuilder<Marker>& builder) {
+        builder.name("maps.Marker");
+    }
+
+    [[nodiscard]] haylen::ui::PointerCoverage getPointerCoverage() const noexcept override {
+        return haylen::ui::PointerCoverage::Take;
+    }
+
+    [[nodiscard]] haylen::ui::GestureInterest getGestureInterest(const haylen::ui::PointerEvent&) const override {
+        return {.tap = true};
+    }
+
+  protected:
+    [[nodiscard]] haylen::math::Vec2 measureContent(haylen::ui::LayoutContext&, const haylen::ui::Constraints&) override {
+        return {48.0F, 48.0F};
+    }
+
+    void render(haylen::ui::Context&, const haylen::math::Rect&) override {
+        const haylen::ui::PointerState& pointer = getPointerState();
+        const std::optional<haylen::ui::PointerState::Press>& press = pointer.getPress();
+        highlighted = pointer.isHovered() || pointer.isPressed();
+        if (press && press->tapped) {
+            ++taps;
+        }
+    }
+
+  private:
+    bool highlighted = false;
+    int taps = 0;
+};
+
+} // namespace maps
+```
+
+The keyboard, gamepads and TV remotes press the control that has the focus through the focus navigator, so a control clicks the same way whatever device pressed it.
 
 ## Hovering pointers
 

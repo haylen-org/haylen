@@ -42,16 +42,18 @@ class Gui::EventScope final {
     Context& context;
 };
 
-// Records the nodes of the GUI into its display list while it lives, and gives the context back the list it recorded into before.
+// Records the nodes of the GUI into its display list and hands out its handles while it lives, and gives the context back the list and the table of the GUI it drew before.
 class Gui::RecordingScope final {
   public:
-    RecordingScope(Context& drawing, DisplayList& list) : context(drawing), outer(drawing.getDisplayList()) {
+    RecordingScope(Context& drawing, DisplayList& list, NodeTable& table) : context(drawing), outerList(drawing.getDisplayList()), outerTable(drawing.getNodeTable()) {
         list.begin();
         context.setDisplayList(&list);
+        context.setNodeTable(&table);
     }
 
     ~RecordingScope() {
-        context.setDisplayList(outer);
+        context.setDisplayList(outerList);
+        context.setNodeTable(outerTable);
     }
 
     RecordingScope(const RecordingScope&) = delete;
@@ -59,7 +61,8 @@ class Gui::RecordingScope final {
 
   private:
     Context& context;
-    DisplayList* outer;
+    DisplayList* outerList;
+    NodeTable* outerTable;
 };
 
 // Marks the GUI as preparing while it lives, also when a binder fails.
@@ -95,6 +98,7 @@ Gui::~Gui() = default;
 // A node joins the table of the GUI and takes over the state that a node of its key left.
 void Gui::adopt(Component& component) {
     component.handle = nodes.add(component);
+    component.nodeTable = &nodes;
     component.motions = motions.get();
     component.changedNodes = &changedNodes;
     component.relayoutRoots = &relayoutRoots;
@@ -120,6 +124,7 @@ void Gui::release(Component& component) {
 
     nodes.remove(component.handle);
     component.handle = {};
+    component.nodeTable = nullptr;
     component.changedNodes = nullptr;
     component.relayoutRoots = nullptr;
     for (const auto& child : component.getChildren()) {
@@ -491,7 +496,7 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
 
     clearChanges();
     const EventScope scope(context, events);
-    const RecordingScope recording(context, displayList);
+    const RecordingScope recording(context, displayList, nodes);
     context.getFocus().beginGui(*this);
     motions->advance(context);
     motions->setDrawnArea(area);

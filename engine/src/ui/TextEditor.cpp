@@ -106,7 +106,7 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
     const std::optional<math::Vec2> pointer = frame.getPosition();
     const math::Vec2 point = editing.tap.value_or(frame.getLastPosition());
     const bool pressed = editing.tap.has_value() || (press.began && pointer && editing.bounds.contains(*pointer));
-    const bool dragged = !frame.isTouch() && frame.isDragging(input::MouseButton::Left, io.MouseDragThreshold) && editing.bounds.contains(press.start) && press.clicks == 1;
+    const bool dragged = !frame.isTouch() && frame.isDragging(input::MouseButton::Left, io.MouseDragThreshold) && editing.bounds.contains(press.start) && press.series == 1;
     const bool arrows = editing.cursor >= 0 && !io.KeyCtrl && !io.KeyAlt && !io.KeySuper;
     const bool left = arrows && ImGui::IsKeyPressed(ImGuiKey_LeftArrow);
     const bool right = arrows && ImGui::IsKeyPressed(ImGuiKey_RightArrow);

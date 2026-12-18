@@ -17,6 +17,7 @@ class PlayArea final : public Component {
     static void describe(KindBuilder<PlayArea>& builder);
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {

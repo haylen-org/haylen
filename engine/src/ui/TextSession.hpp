@@ -41,8 +41,8 @@ class TextSession final {
         return keyboard;
     }
 
-    // Starts a frame over the visible area, whose origin is the origin of UI coordinates, at the design units one UI unit spans, and moves the UI toward the offset that keeps the focused field above the keyboard. The UI holds its place while `pressed`, so a press that ends the editing, such as a tap on a send button next to the field, releases over the control it pressed.
-    void beginFrame(const graphics::Viewport& frameViewport, float uiScale, float deltaSeconds, bool pointerDown);
+    // Starts a frame over the visible area, whose origin is the origin of UI coordinates, at the design units one UI unit spans, with the slop that a press travels before it scrolls instead of tapping, in UI units, and moves the UI toward the offset that keeps the focused field above the keyboard. The UI holds its place while `pressed`, so a press that ends the editing, such as a tap on a send button next to the field, releases over the control it pressed.
+    void beginFrame(const graphics::Viewport& frameViewport, float uiScale, float dragSlop, float deltaSeconds, bool pointerDown);
 
     // Whether the UI still glides toward the offset that keeps the focused field above the keyboard.
     [[nodiscard]] bool isLifting() const noexcept {
@@ -135,6 +135,7 @@ class TextSession final {
     graphics::Viewport viewport;
     math::Vec2 origin;
     float scale = 1.0F;
+    float slop = 0.0F;
     std::vector<Entry> fields;
     std::vector<platform::TextInput::Field> visibleFields;
     std::vector<platform::TextInput::Field> sentFields;

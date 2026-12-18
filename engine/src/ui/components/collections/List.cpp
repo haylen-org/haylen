@@ -58,6 +58,10 @@ math::Vec2 List::measureContent(LayoutContext& layout, const Constraints& constr
 }
 
 // Only the rows in view, one row on each side of them and the focused row draw and register, so a long list costs what its view shows.
+GestureInterest List::getGestureInterest(const PointerEvent&) const {
+    return {.tap = true, .dragSource = draggable};
+}
+
 void List::render(Context& context, const math::Rect& bounds) {
     if (ImGui::GetDragDropPayload() == nullptr) {
         dragging.clear();
@@ -141,20 +145,20 @@ void List::drawRow(Context& context, const math::Rect& bounds, float height, std
     ImGui::BeginDisabled(!item.enabled);
     const Widgets::Interaction state = ListRow::interact(context, area);
     shown.show(index, state);
-    const ImGuiID row = ImGui::GetItemID();
+    const ImGuiID row = state.id;
     context.getAccessibility().addPart(context, row, area, platform::AccessibilityElement::Role::Button, context.getText(item.text), (item.id == selected ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
     const bool activated = GImGui->NavActivatePressedId == row;
     const bool choosing = draggable && activated && item.id != selected && !context.getFocus().getCarried();
 
     if (item.id == focused) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 
     if (GImGui->NavId == row) {
         remembered = index;
     }
 
-    const DragAndDrop::Result moved = draggable ? DragAndDrop::handle(context, *this, item.id, item.image, area, !choosing) : DragAndDrop::Result{};
+    const DragAndDrop::Result moved = draggable ? DragAndDrop::handle(context, *this, item.id, item.image, state.id, area, !choosing) : DragAndDrop::Result{};
     if (moved.hovering) {
         DrawList& list = context.getFrameDrawList();
         Painter painter(list);

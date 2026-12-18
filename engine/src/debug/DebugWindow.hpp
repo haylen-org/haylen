@@ -33,7 +33,7 @@ class DebugWindow final {
 
     // Begins a window that first shows over `initial`, an area of UI coordinates, and returns whether its content shows. Every call ends with `end`, whatever it returned.
     static bool begin(const char* title, bool* open, ui::Backend& backend, ui::Context& context, const math::Rect& initial);
-    static void end();
+    static void end(const ui::Backend& backend);
 
     // Adds the last item that the window drew to the tree of the UI as text that reads `label`, while screen readers or the app want the tree.
     static void describeItem(ui::Context& context, ImGuiID id, std::string_view label);
@@ -75,7 +75,7 @@ class DebugWindow final {
     static void popStyle();
     static void keepInside(ImGuiWindow& window, const math::Rect& safe);
     static void holdFinger(ImGuiWindow& window, ui::Backend& backend);
-    static void followFinger(ImGuiWindow& window);
+    static void followFinger(ImGuiWindow& window, float slop);
 };
 
 } // namespace haylen::debug

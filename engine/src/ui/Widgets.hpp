@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -25,6 +26,8 @@
 namespace haylen::ui {
 
 class Context;
+class GuiLayer;
+class PointerRegion;
 
 class Painter;
 
@@ -54,10 +57,12 @@ class Widgets final {
         Information,
     };
 
-    // What the person does to a part of a node this frame: the pointer over it and a press that holds it, and whether the press clicked it.
+    // What the person does to a part of a node this frame: the pointer over it and a press that holds it, and whether the press clicked it, with the id and the bounds of the part.
     struct Interaction {
-        InteractionState state;
+        InteractionState state{};
         bool clicked = false;
+        ImGuiID id = 0;
+        math::Rect bounds{};
 
         [[nodiscard]] bool isHovered() const noexcept {
             return state.has(InteractionState::State::Hovered);
@@ -108,8 +113,14 @@ class Widgets final {
 
     [[nodiscard]] static ToneColors getToneColors(Tone tone) noexcept;
 
-    // Registers an interactive item for mouse and touch and as a focus target, folds its state into the highlight of the node being drawn and hands that node the focus ring around it while it has the visible focus. The radius is the corner radius of the control. Items outside the visible clip report nothing.
+    // Adds a part of the node being drawn that the pointer presses, and registers it as a focus target unless the flags keep it out of navigation. The part reads the pointer from the state of its node, where the GUI layer hands the node the pointer that hovers it and the press that goes down on it: the pointer hovers the part while it lies over it, a press holds it while it is down, and a press that ends over the part as a tap clicks it, while accept presses and holds it through the focus. A press gives the part the focus when it takes the focus. Its state folds into the highlight of the node, which gets the focus ring around the part while it has the visible focus. The radius is the corner radius of the control. Parts outside the visible clip report nothing.
     [[nodiscard]] static Interaction interact(Context& context, const math::Rect& bounds, float radius, std::string_view label = "##item", ImGuiButtonFlags flags = ImGuiButtonFlags_None);
+
+    // Shows a region that is no node to the GUI layer for the frame, in the window being drawn, such as a button of a message, and reads what the pointer did to it the way `interact` reads a part, which settles the state of the region for the next frame. The region keeps the gestures its owner gave it.
+    [[nodiscard]] static Interaction interactRegion(Context& context, GuiLayer& layer, const std::shared_ptr<PointerRegion>& region, const math::Rect& area, ImGuiID id);
+
+    // Adds a part that the pointer drags, such as the handle of a splitter or the title bar of a window, which claims the pointer of a press at once, so the press holds it wherever the pointer moves and nothing around it scrolls, and otherwise works as `interact`.
+    [[nodiscard]] static Interaction drag(Context& context, const math::Rect& bounds, float radius, std::string_view label, ImGuiButtonFlags flags = ImGuiButtonFlags_None);
 
     // Whether any part of the bounds shows inside the clip of the window being drawn, where the transforms of the nodes around them move and scale them, so long collections skip drawing what is scrolled out of view.
     [[nodiscard]] static bool isVisible(const Context& context, const math::Rect& bounds);
@@ -120,8 +131,8 @@ class Widgets final {
     // Paints a focus ring of the outline of the `focusRing` part of the node around the ring rectangle, with corners that round by the radius of its control, the offset and the width of the outline, and a ring that the clip of its window cuts in the clip of its own, so an item at the edge of a scrolled area still shows it whole.
     static void paintFocusRing(Painter& painter, Context& context, const math::Rect& ring, float radius, bool clipped, const graphics2d::Box2D::Outline& outline);
 
-    // Gives the focus to the last item, which lets a menu start with its first button selected. The ring keeps its visibility, and shows at once when the player last used a gamepad or has no pointer device.
-    static void focusItem(Context& context);
+    // Gives the focus to a part, which lets a menu start with its first button selected. The ring keeps its visibility, and shows at once when the player last used a gamepad or has no pointer device.
+    static void focusItem(Context& context, ImGuiID part, const math::Rect& bounds);
 
     // A label wider than the room the width leaves wraps onto more lines, and the button grows taller to hold them.
     [[nodiscard]] static math::Vec2 measureButton(Context& context, std::string_view label, bool hasIcon, ButtonVariant variant, const ButtonContent& content, float availableWidth = Constraints::kUnbounded);
@@ -158,13 +169,15 @@ class Widgets final {
     // Moves the knob of a toggle toward the side of its value over the transition duration of the theme, kept in the ImGui storage of the item, and returns where it stands eased from 0 off to 1 on, asking for frames while it moves.
     [[nodiscard]] static float slideToggle(Context& context, ImGuiID item, bool value);
 
-    // What a slider did in a frame: whether the value changed, and the state of its knob, which the pointer is over or drags.
+    // What a slider did in a frame: whether the value changed, and the state of its knob, which the pointer is over or drags, with the id and the bounds of its part.
     struct SliderInteraction {
         bool changed = false;
         InteractionState state{};
+        ImGuiID id = 0;
+        math::Rect bounds;
     };
 
-    // Runs the item of a slider, which the pointer drags and the focus moves, and folds the state of its knob into the highlight of the node being drawn.
+    // Runs the part of a slider, which a press drags from where it goes down, keeping the knob under the pointer when the press goes down on it, and which the focus moves through the component, and folds the state of its knob into the highlight of the node being drawn. The node claims the pointer of the press, so the slider follows it wherever it moves.
     static SliderInteraction slider(Context& context, const math::Rect& bounds, double& value, double minimum, double maximum, double step);
 
     // Paints the track, the fill and the knob of a slider at the value, with the knob in the state of the pointer, which a slider paints in its highlight.
@@ -225,6 +238,8 @@ class Widgets final {
     [[nodiscard]] static SurfaceSet getSurfaces(ButtonVariant variant) noexcept;
 
   private:
+    [[nodiscard]] static Interaction interactPart(Context& context, const math::Rect& bounds, float radius, std::string_view label, ImGuiButtonFlags flags, bool claims);
+
     // Where the icon and the label of a button lie before the direction of the UI mirrors them, whether the label wraps and whether it shows.
     struct ButtonParts {
         math::Rect icon;

@@ -1,16 +1,18 @@
 #include "haylen/ui/Scrollbar.hpp"
 
 #include <algorithm>
+#include <optional>
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -78,19 +80,29 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect& ar
     thumb = horizontal ? math::Rect{track.x + start, track.y, length, size} : math::Rect{track.x, track.y + start, size, length};
 
     const ImGuiID id = ImGui::GetID("##scrollbar");
-    const ImRect box = ImGuiConverter::toImRect(hit);
     context.takePointer(hit);
-    if (!ImGui::ItemAdd(box, id)) {
+    Component* node = context.getDrawingNode();
+    if (!Widgets::isVisible(context, hit) || node == nullptr) {
         hovered = held = grabbing = false;
         return std::nullopt;
     }
 
-    const bool pressed = ImGui::ButtonBehavior(box, id, &hovered, &held, ImGuiButtonFlags_NoNavFocus | ImGuiButtonFlags_PressedOnClick);
-    const math::Vec2 mouse = context.getBackend().getPointer().getLastPosition();
-    const float along = horizontal ? mouse.x - track.x : mouse.y - track.y;
+    // The lane claims the pointer of a press, so its thumb follows the pointer wherever it moves.
+    context.addPointerPart(hit, id, true);
+    const PointerState& pointer = node->getPointerState();
+    const std::optional<PointerState::Press>& press = pointer.getPress();
+    const bool enabled = (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0;
+    held = enabled && press && press->part == id && press->isHeld();
+    hovered = enabled && (pointer.getHoveredPart() == id || (held && press->over == id));
+    if (!held) {
+        grabbing = false;
+        return std::nullopt;
+    }
+
+    const float along = horizontal ? press->position.x - track.x : press->position.y - track.y;
 
     // A press on the thumb grabs it where it was pressed, and a press elsewhere in the lane moves by one view toward the press.
-    if (pressed) {
+    if (press->began) {
         grabbing = along >= start && along <= start + length;
         grab = along - start;
 
@@ -98,12 +110,6 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect& ar
             const bool backward = (along < start) != reversed;
             return std::clamp(offset + (backward ? -viewLength : viewLength), 0.0, maximum);
         }
-    }
-
-    if (held) {
-        context.keepDrag(id);
-    } else {
-        grabbing = false;
     }
 
     if (!grabbing || travel <= 0.0F) {
