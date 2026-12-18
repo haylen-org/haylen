@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
@@ -20,6 +21,8 @@ class Input;
 // Makes the mouse act as a finger and a finger act as the mouse when the app asks for it, so an app made for touch screens runs with a mouse and one that reads the mouse runs on a touch screen.
 class PointerEmulation final {
   public:
+    static constexpr std::string_view kService = "haylen.input.PointerEmulation";
+
     // The touch id of the finger the left mouse button becomes, which no platform gives a real finger and Lua holds exactly.
     static constexpr std::uint64_t kMouseTouchId = (1ULL << 53U) - 1U;
 

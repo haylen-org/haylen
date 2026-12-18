@@ -37,12 +37,6 @@
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
-#include "haylen/input/ActionMaps.hpp"
-#include "haylen/input/AppTextField.hpp"
-#include "haylen/input/GestureRecognizer.hpp"
-#include "haylen/input/Input.hpp"
-#include "haylen/input/PointerEmulation.hpp"
-#include "haylen/input/VirtualInput.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/DisplaysService.hpp"
@@ -53,7 +47,7 @@ namespace haylen::core {
 
 // Everything one engine owns, kept out of the public header so apps do not compile every subsystem.
 struct EngineState {
-    EngineState(platform::Host& owner, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : host(owner), kernel(owner.getKernel()), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), appTextField(owner.getTextInput()), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
+    EngineState(platform::Host& owner, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : host(owner), kernel(owner.getKernel()), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
 
     platform::Host& host;
     Kernel& kernel;
@@ -72,16 +66,10 @@ struct EngineState {
     std::shared_ptr<io::Package> package;
     AppConfig config;
     std::unique_ptr<Application> application;
-    input::AppTextField appTextField;
     std::unique_ptr<graphics::Device> graphics;
     std::unique_ptr<content::ContentManager> content;
     std::unique_ptr<audio::Mixer> audio;
     std::unique_ptr<storage::UserStorage> storage;
-    input::Input input;
-    input::GestureRecognizer gestures;
-    input::ActionMaps actions;
-    input::VirtualInput virtualInput;
-    input::PointerEmulation pointerEmulation;
     FrameClock clock;
     TypeRegistry types;
     FrameQueue frameQueue;

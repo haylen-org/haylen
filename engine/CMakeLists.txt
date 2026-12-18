@@ -802,6 +802,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp
   src/plugins/HotReloadPlugin.cpp
+  src/plugins/InputPlugin.cpp
   src/plugins/LocalizationPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp
   src/plugins/NetPlugin.cpp
