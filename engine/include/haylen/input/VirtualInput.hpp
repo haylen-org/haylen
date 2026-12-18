@@ -13,6 +13,8 @@ namespace haylen::input {
 // Named buttons and sticks written by on-screen controls and read by the action map.
 class VirtualInput final {
   public:
+    static constexpr std::string_view kService = "haylen.input.VirtualInput";
+
     void setButton(std::string_view name, bool down);
     void setStick(std::string_view name, math::Vec2 value);
     void clear() noexcept;
