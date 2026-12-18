@@ -6525,6 +6525,7 @@ const Renderer3D::Stats& Renderer3D::getStats() const noexcept {
 void Renderer3D::reportStats(debug::Counters& counters) const {
     const Stats& stats = state->stats;
     counters.add("views3D", "3D views", stats.views);
+    counters.add("stillViews3D", "3D views held still", stats.stillViews);
     counters.add("settledViews3D", "3D views settled", stats.settledViews);
     counters.add("passes", "Passes", stats.passes);
     counters.add("drawCalls", "Draw calls", stats.drawCalls);
@@ -6861,6 +6862,10 @@ void Renderer3D::endFrame() noexcept {
         }
 
         current.settling = current.settling || view.adapts || view.settling;
+        if (view.stillFrames > 0) {
+            ++current.stats.stillViews;
+        }
+
         // A view settled once it draws, without jitter, the image that its effects and antialiasing keep, which the frames after it draw again while nothing changes. The exposure that its camera adapts moves on the GPU, which the frame never waits for, so it plays no part.
         if (view.stillFrames > 0 && !view.jittered && !view.settling) {
             ++current.stats.settledViews;
