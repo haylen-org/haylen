@@ -12,7 +12,7 @@ class CiNamesTest:
     JOB = re.compile(r"^  (?P<job>[a-z0-9-]+):$")
     JOB_NAME = re.compile(r"^    name: (?P<name>.+)$")
     STEPS = re.compile(r"^(?P<indent> *)steps:$")
-    PLATFORM_JOB = re.compile(r"^(linux|windows|macos|web|android|apple|apple-simulator)-(sdk|apps|gpu|ui)$")
+    PLATFORM_JOB = re.compile(r"^(linux|windows|macos|web|android|apple|apple-simulator|carplay)-(sdk|apps|gpu|ui)$")
     ENGINE_JOBS = ("format", "tests", "sanitizers", "gcc", "test-project", "fuzz", "port")
     EXPRESSION = "${{"
 

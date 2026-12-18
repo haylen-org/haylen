@@ -793,6 +793,46 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
+  # The CarPlay UI tests of Haylen Music and Haylen Rides on an iPhone simulator of the Mac of the project that the repository variable HAYLEN_MAC_RUNNER names, and on no other machine: only the menus of the Simulator app attach the CarPlay display of a simulator, which the run chooses through System Events, and the images of GitHub grant no process the Automation of System Events. So the job runs only while the variable names a runner, whose runners run in the session of the desktop of that Mac.
+  carplay-ui:
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full' && vars.HAYLEN_MAC_RUNNER != ''
+    name: CarPlay UI tests
+    needs: apple-simulator-sdk
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER }}
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          xcodegen: "true"
+      - name: Take the iOS simulator slice
+        uses: ./.github/actions/sdk
+        with:
+          name: apple-slice-ios-simulator
+      - name: Join the slice of the simulator
+        run: uv run --locked haylen --verbose sdk join build/slices/ios-simulator
+      - name: UI tests of CarPlay
+        uses: ./.github/actions/carplay
+        with:
+          device: iPhone 16 Pro
+          jobs: ${{ env.JOBS }}
+          lock-seconds: "2700"
+      - name: Keep the results of the UI tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: carplay-ui-results
+          path: build/engine/*-simulator-ui-tests/results
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
   # The UI tests of the Mac on the runner of the job, which nobody else uses, so their clicks and keys reach only the apps they test: the text input of the test project and the start of Haylen Island as a macOS and as a Mac Catalyst app, and the quit of Haylen Island on macOS.
   macos-ui:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
