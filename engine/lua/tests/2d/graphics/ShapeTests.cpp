@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -40,7 +41,7 @@ TEST(PolygonDrawTest, DrawsShapesWithHolesFromLuaWithoutAllocating) {
     const std::vector<haylen::math::Vec2> points{{0.0F, 0.0F}, {50.0F, 0.0F}, {50.0F, 50.0F}, {0.0F, 50.0F}, {10.0F, 10.0F}, {10.0F, 40.0F}, {40.0F, 40.0F}, {40.0F, 10.0F}};
     const std::array<std::uint32_t, 2> counts{4, 4};
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&shape, &points, &counts](haylen::core::Engine& engine) {
+    fixture.engine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&shape, &points, &counts](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawPolygon(shape, haylen::math::Color::white());
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawPolygon(points, counts, haylen::math::Color::white());

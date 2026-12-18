@@ -159,7 +159,7 @@ TEST_F(GlassTest, RejectsWhatAGlassCannotDraw) {
 TEST_F(GlassTest, DrawsTheSameGlassEveryFrameWithoutAllocating) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginTarget(target, topLeft(), {.clear = math::Color::black()});
         renderer.drawRect({0.0F, 0.0F, 128.0F, 256.0F}, math::Color::white());

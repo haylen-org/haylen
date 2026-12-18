@@ -279,7 +279,7 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
     // Draws the world through the camera into the target in the frames of the count and in none after them, so the frames that wait for a read add no work to the GPU, and runs the frames before the last, which the next read copies.
     void drawFrames(int frames) {
         // clang-format off
-        fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(target);
             engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
             engine.getFrameComposer().endCapture();

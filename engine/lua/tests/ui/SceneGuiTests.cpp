@@ -21,7 +21,7 @@ class SceneGuiTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
     SceneGuiTest() {
         menu = std::make_shared<test::DrawingScene>([](haylen::core::Engine&) {});
-        getEngine().getScenes().push(menu);
+        getEngine().getService<haylen::core::SceneManager>().push(menu);
         frames();
         gui = getUi().createGui(haylen::core::Json::parse(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "play", "text": "Play"}]})"), haylen::ui::Placement::Screen);
         getUi().mount(gui, 0, menu);
@@ -41,7 +41,7 @@ class SceneGuiTest : public ::testing::Test, public test::LuaUiFixture {
 
     void push(float switchProgress, float exitProgress) {
         effect = std::make_shared<test::RecordingEffect>(switchProgress, exitProgress);
-        getEngine().getScenes().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine&) {}), {.transition = {.duration = 1.0F, .effect = effect}});
+        getEngine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine&) {}), {.transition = {.duration = 1.0F, .effect = effect}});
     }
 
     std::shared_ptr<test::DrawingScene> menu;
@@ -55,7 +55,7 @@ TEST_F(SceneGuiTest, LeavesWithItsSceneThroughAnEffectThatShowsBothScenes) {
     // The menu leaves into the outgoing image with its GUI, and the image of the scene that arrives never shows the GUI of the menu.
     push(0.0F, 1.0F);
     frames(10);
-    ASSERT_TRUE(getEngine().getScenes().isTransitioning());
+    ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
     EXPECT_TRUE(hasDrawn("##haylen-leaving"));
     EXPECT_FALSE(hasDrawn("##haylen-guis"));
 
@@ -65,7 +65,7 @@ TEST_F(SceneGuiTest, LeavesWithItsSceneThroughAnEffectThatShowsBothScenes) {
     EXPECT_TRUE(getEventNames().empty());
 
     frames(60);
-    ASSERT_FALSE(getEngine().getScenes().isTransitioning());
+    ASSERT_FALSE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
     EXPECT_FALSE(hasDrawn("##haylen-leaving"));
     EXPECT_FALSE(hasDrawn("##haylen-guis"));
     EXPECT_TRUE(getUi().isMounted(*gui));
@@ -78,7 +78,7 @@ TEST_F(SceneGuiTest, KeepsEveryControlOfALeavingGuiOutOfNavigation) {
     frames(2);
     push(0.0F, 1.0F);
     frames(10);
-    ASSERT_TRUE(getEngine().getScenes().isTransitioning());
+    ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
     EXPECT_TRUE(hasDrawn("##haylen-leaving"));
     EXPECT_EQ(getUi().getFocus().getTargetCount(), 0U);
 }
@@ -86,16 +86,16 @@ TEST_F(SceneGuiTest, KeepsEveryControlOfALeavingGuiOutOfNavigation) {
 TEST_F(SceneGuiTest, HidesTheGuiOfACoveredSceneUntilItShowsAgain) {
     push(0.5F, 0.5F);
     frames(70);
-    ASSERT_FALSE(getEngine().getScenes().isTransitioning());
+    ASSERT_FALSE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
     EXPECT_FALSE(hasDrawn("##haylen-guis"));
     clearEvents();
     click(*gui, "play");
     EXPECT_TRUE(getEventNames().empty());
 
     // Popped through an effect that covers the screen, the menu shows its GUI in the image the effect reveals.
-    getEngine().getScenes().pop({.duration = 1.0F, .effect = effect});
+    getEngine().getService<haylen::core::SceneManager>().pop({.duration = 1.0F, .effect = effect});
     frames(40);
-    ASSERT_TRUE(getEngine().getScenes().isTransitioning());
+    ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
     EXPECT_TRUE(hasDrawn("##haylen-guis"));
     frames(30);
     click(*gui, "play");
@@ -110,7 +110,7 @@ TEST_F(SceneGuiTest, KeepsTheGuiOfASceneUnderATransparentSceneClickable) {
             return true;
         }
     };
-    getEngine().getScenes().push(std::make_shared<Panel>());
+    getEngine().getService<haylen::core::SceneManager>().push(std::make_shared<Panel>());
     frames(3);
     EXPECT_TRUE(hasDrawn("##haylen-guis"));
     clearEvents();
@@ -122,28 +122,28 @@ TEST_F(SceneGuiTest, GivesTheFocusBackOnceItsSceneShowsAgain) {
     gui->command(getUi().getContext(), "play", "focus", haylen::core::Json::object());
     frames(2);
     ASSERT_TRUE(isFocused(*gui, "play"));
-    getEngine().getScenes().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine&) {}));
+    getEngine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine&) {}));
     frames(3);
     EXPECT_EQ(getUi().getFocus().getOwner(), haylen::ui::FocusNavigator::Owner::None);
-    getEngine().getScenes().pop();
+    getEngine().getService<haylen::core::SceneManager>().pop();
     frames(3);
     EXPECT_TRUE(isFocused(*gui, "play"));
 
     // A GUI that leaves through an effect that shows both scenes comes back the same way.
     push(0.0F, 1.0F);
     frames(70);
-    getEngine().getScenes().pop({.duration = 1.0F, .effect = effect});
+    getEngine().getService<haylen::core::SceneManager>().pop({.duration = 1.0F, .effect = effect});
     frames(70);
     EXPECT_TRUE(isFocused(*gui, "play"));
 
     // A focus that moved elsewhere while the GUI was away stays there.
     auto other = getUi().createGui(haylen::core::Json::parse(R"({"kind": "button", "id": "other", "text": "Other"})"), haylen::ui::Placement::Screen);
     getUi().mount(other);
-    getEngine().getScenes().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine&) {}));
+    getEngine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine&) {}));
     frames(3);
     other->command(getUi().getContext(), "other", "focus", haylen::core::Json::object());
     frames(2);
-    getEngine().getScenes().pop();
+    getEngine().getService<haylen::core::SceneManager>().pop();
     frames(3);
     EXPECT_TRUE(isFocused(*other, "other"));
 }
@@ -154,7 +154,7 @@ TEST_F(SceneGuiTest, DrawsAGuiWithoutASceneOnTheScreenAboveATransition) {
     getUi().mount(hud);
     push(0.0F, 1.0F);
     frames(10);
-    ASSERT_TRUE(getEngine().getScenes().isTransitioning());
+    ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
     EXPECT_TRUE(hasDrawn("##haylen-above"));
     EXPECT_TRUE(hasDrawn("##haylen-leaving"));
 
@@ -172,7 +172,7 @@ TEST_F(SceneGuiTest, DrawsAGuiWithoutASceneOnTheScreenAboveATransition) {
     EXPECT_TRUE(getEventNames().empty());
 
     frames(60);
-    ASSERT_FALSE(getEngine().getScenes().isTransitioning());
+    ASSERT_FALSE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
     EXPECT_FALSE(hasDrawn("##haylen-above"));
     click(*hud, "coins");
     EXPECT_EQ(findLastEvent("click").id, "coins");

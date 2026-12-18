@@ -24,7 +24,7 @@ class ConsumerApp final : public haylen::core::Application {
     void start(haylen::core::Engine& engine) override {
         const std::span<const std::string> arguments = engine.getLaunchArguments();
         const bool quits = std::ranges::find(arguments, kQuitArgument) != arguments.end();
-        engine.getScenes().push(std::make_shared<GreetingScene>(quits));
+        engine.getService<haylen::core::SceneManager>().push(std::make_shared<GreetingScene>(quits));
     }
 
   private:

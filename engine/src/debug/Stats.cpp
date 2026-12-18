@@ -79,9 +79,9 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     memory.sounds = bytesOf("Sound");
     memory.gpuSpare = engine.getGraphics().getSpareBytes();
 
-    counts.scenes = engine.getScenes().size();
-    counts.tweens = engine.getTweens().size();
-    counts.timers = engine.getTimers().size();
+    counts.scenes = engine.getService<core::SceneManager>().size();
+    counts.tweens = engine.getService<core::TweenManager>().size();
+    counts.timers = engine.getService<core::TimerScheduler>().size();
     counts.voices = engine.getAudio().getVoiceCount();
     counts.assetsCached = engine.getAssets().getCachedCount();
     counts.assetsPending = engine.getAssets().getPendingCount();

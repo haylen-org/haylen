@@ -136,7 +136,7 @@ TEST_F(AnchorTest, LaysOutTheSafeAreaThatTheFrameChangedBeforeItsGuisDrew) {
     ASSERT_EQ(getBounds(*gui, "pause").getMin(), haylen::math::Vec2(100.0F, 50.0F));
 
     // clang-format off
-    getEngine().getScenes().replace(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) {
+    getEngine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) {
         engine.setSafeAreaSimulation(haylen::platform::SafeAreaSimulation::fromJson("television"));
     }));
     // clang-format on
