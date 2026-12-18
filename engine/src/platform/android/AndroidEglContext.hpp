@@ -37,6 +37,11 @@ class AndroidEglContext final : public gpu::GlContext {
         return lost;
     }
 
+    // Counts the one loss of the context, which never comes back, so the device that draws through it reports itself lost.
+    [[nodiscard]] int getLossCount() const noexcept override {
+        return lost ? 1 : 0;
+    }
+
   private:
     class Drawable;
 

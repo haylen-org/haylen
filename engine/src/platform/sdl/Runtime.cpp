@@ -26,7 +26,6 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/gpu/Device.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -381,12 +380,8 @@ SDL_AppResult Runtime::iterate() {
         return start();
     }
 
-    // A lost device gives way at every refresh, before the device answers whether it takes a frame, since the frames in flight on a context that the browser lost and restored never end.
-    recover();
-
     const std::uint64_t now = SDL_GetTicksNS();
-    // A refresh plays no frame while the GPU still runs as many frames as the device keeps in flight, which only a device whose thread may never wait for them, such as WebGPU, reports.
-    if (!Player::canTakeFrame() || !frameRate.takeFrame(static_cast<double>(now) / 1.0e9)) {
+    if (!frameRate.takeFrame(static_cast<double>(now) / 1.0e9)) {
 #if defined(__linux__)
         if (waylandPacer != nullptr) {
             waylandPacer->skipFrame();
@@ -425,18 +420,6 @@ void Runtime::playBackgroundFrame() {
     Player::frame(timer.next(SDL_GetTicksNS()));
 }
 #endif
-
-// A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, which the app starts again on once the graphics API prepared it.
-void Runtime::recover() {
-    const gpu::Device* device = Player::getGpuDevice();
-    if (device == nullptr || !device->isLost()) {
-        return;
-    }
-
-    if (Player::recoverLostDevice() && window.isGlContextLost()) {
-        core::Log::info("The browser lost the WebGL2 context of the canvas, so the app starts again once the browser restores it.");
-    }
-}
 
 // Controllers open as SDL connects them, also the ones connected before the app started, while the other events before the app started find no app to hear them.
 SDL_AppResult Runtime::handle(const SDL_Event& event) {
@@ -573,13 +556,13 @@ Events::Context Runtime::getContext() const noexcept {
     return {.density = window.getPixelDensity(), .framebuffer = window.getPixelSize(), .modifiers = SDL_GetModState(), .appHoldsKeyboard = appHoldsKeyboard};
 }
 
-// The swapchain follows the drawable as its size or scale changes, the frames slow down while the window shows nothing, since no display paces them then, and the host follows the window into fullscreen and out of it. The Metal view of UIKit reports the size of its drawable on its own, such as when the scene turns to the orientation of the app after the window opened, before SDL reports the window resized.
+// The window reads its size and scale again as they change, before the player resizes the swapchain to its drawable and the app hears it, the frames slow down while the window shows nothing, since no display paces them then, and the host follows the window into fullscreen and out of it. The Metal view of UIKit reports the size of its drawable on its own, such as when the scene turns to the orientation of the app after the window opened, before SDL reports the window resized.
 void Runtime::followWindow(const SDL_Event& event) {
     switch (event.type) {
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
     case SDL_EVENT_WINDOW_METAL_VIEW_RESIZED: {
-        followDrawable();
+        window.refresh();
         return;
     }
     case SDL_EVENT_WINDOW_MINIMIZED:
@@ -629,21 +612,6 @@ void Runtime::followVisibility() {
         waylandPacer->setSuspended(nowHidden);
     }
 #endif
-}
-
-void Runtime::setMaxPixelDensity(float cap) {
-    window.setMaxPixelDensity(cap);
-    followDrawable();
-}
-
-// A window without area, such as a canvas that its page hides, leaves the device with the last surface that had one, since the engine draws nothing until the window has an area again.
-void Runtime::followDrawable() {
-    window.refresh();
-    const gpu::Surface::Size size = window.getSurfaceSize();
-    gpu::Device* device = Player::getGpuDevice();
-    if (device != nullptr && size.hasArea()) {
-        device->resizeSurface(size);
-    }
 }
 
 void Runtime::showCursor(platform::Window::Cursor value) {
