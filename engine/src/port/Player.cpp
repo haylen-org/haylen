@@ -31,7 +31,8 @@ void Player::shutdownProcess() noexcept {
 }
 
 void Player::create(int argc, char* argv[], std::unique_ptr<Host> host) {
-    platform::Player::create(argc, argv, std::make_unique<PortHost>(std::move(host)));
+    // A port plays sound only through the audio output it provides, and the debugger may halt the frames of the port.
+    platform::Player::create(argc, argv, std::make_unique<PortHost>(std::move(host)), {.audioDevice = false, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true});
 }
 
 const std::vector<gpu::Device::Api>& Player::getGraphicsApis() noexcept {

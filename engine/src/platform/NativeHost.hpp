@@ -31,7 +31,7 @@ class Engine;
 
 namespace haylen::platform {
 
-// The host of every platform layer on a real device, which reaches the system and the window through the services of the platform that the runtime provides. A platform layer derives its host from it and adds its GPU device, its audio and what it does as the player starts, plays and stops its apps.
+// The host of every platform layer on a real device, which reaches the system and the window through the services of the platform that the runtime provides. A platform layer derives its host from it and adds its GPU device and what it does as the player starts, plays and stops its apps.
 class NativeHost : public Host {
   public:
     NativeHost();
@@ -88,14 +88,13 @@ class NativeHost : public Host {
     [[nodiscard]] math::Insets getSafeAreaInsets() const override;
     [[nodiscard]] float getStatusBarHeight() const override;
     [[nodiscard]] math::Insets getReservedInsets() const override;
+    [[nodiscard]] audio::Mixer::Setup getAudioSetup() const override;
     [[nodiscard]] bool isAppCovered() const override;
     [[nodiscard]] core::Kernel& getKernel() noexcept override;
     [[nodiscard]] DevelopmentSession* getDevelopmentSession() const noexcept override {
         return developmentSession.get();
     }
-    [[nodiscard]] bool canHaltFrames() const noexcept override {
-        return true;
-    }
+    [[nodiscard]] bool canHaltFrames() const noexcept override;
     [[nodiscard]] bool isLaunched() const noexcept override {
         return launched;
     }
@@ -145,25 +144,12 @@ class NativeHost : public Host {
         return keyboard.translate(event);
     }
 
-    // What the platform layer does as the player starts, plays and stops its apps, where its platform needs it, and nothing elsewhere: when an app started or could not start, before and after an app stops, after each frame that an app played and after each frame that it keeps running, when development starts, and with an event that other threads posted before the app hears it.
+    // What the platform layer does as the player starts and stops its apps, where its platform needs it, and nothing elsewhere: when an app started or could not start, after an app stopped, after each frame that it keeps running and when development starts.
     virtual void appStarted(core::Engine&, bool) {}
     virtual void appStartFailed(const core::Json&) {}
-    virtual void appStopping() {}
     virtual void appStopped(bool) {}
-    virtual void framePlayed(core::Engine&) {}
     virtual void frameFinished(core::Engine&) {}
     virtual void developmentEnabled(DevelopmentSession&) {}
-    virtual void preparePostedEvent(Event&) const {}
-
-    // Whether the window stays after an app that cannot go on, so its host shows the failure, as a page does, instead of closing with the status 1.
-    [[nodiscard]] virtual bool keepsWindowAfterFailure() const noexcept {
-        return false;
-    }
-
-    // Whether every package plays under an overlay that the platform edits file by file, as a page does, and not only one that a development server sends files to.
-    [[nodiscard]] virtual bool overlaysEveryPackage() const noexcept {
-        return false;
-    }
 
     // Closes the window at once, without asking the app, which ends the process of desktop apps.
     void closeWindow();

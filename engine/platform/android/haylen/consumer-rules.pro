@@ -3,7 +3,7 @@
 -keep class dev.haylen.HaylenBridge {
     static void dispatch(long, byte[], byte[], byte[][], long[]);
     static void cancel(long);
-    static void setAppRunning(boolean);
+    static void attachNative();
 }
 
 -keep class dev.haylen.HaylenPlugins {
