@@ -22,6 +22,7 @@
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
 #include "platform/GraphicsStartup.hpp"
+#include "platform/Player.hpp"
 #include "platform/sdl/Events.hpp"
 #include "platform/sdl/OutputWindows.hpp"
 #include "platform/sdl/PostedEvents.hpp"
@@ -179,6 +180,7 @@ class Runtime final {
     static SDL_AppResult onEvent(void* state, SDL_Event* event);
     static void onQuit(void* state, SDL_AppResult result);
     [[nodiscard]] static gpu::DeviceOptions getDeviceOptions() noexcept;
+    [[nodiscard]] static Player::Options getPlayerOptions() noexcept;
     [[nodiscard]] static bool isHiddenUntilComplete() noexcept;
     [[nodiscard]] static SDL_AppResult failStart(const std::string& reason);
 
