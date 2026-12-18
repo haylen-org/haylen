@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.model.configuration import Configuration
 from haylen.model.product_folders import ProductFolders
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
@@ -58,7 +58,7 @@ class ConfigurationDeclarationsTest:
     def test_apple_projects_declare_the_same_in_both_configurations(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = AppleFixture(tmp_path / "apple", monkeypatch)
         content = ContentFixture(tmp_path / "content", monkeypatch)
-        monkeypatch.setattr(ProtectedReleases, "of", staticmethod(lambda context, product: content.releases))
+        monkeypatch.setattr(ReleaseTool, "of", staticmethod(lambda context, product: content.releases))
         app = fixture.app({"plugins": {"scanner": {}}, "platforms": {"apple": {"team": "ABCDE12345"}}})
         contributions = [
             {"type": "infoPlist", "platforms": ["ios"], "values": {"NSCameraUsageDescription": "The app scans codes."}},
@@ -74,7 +74,7 @@ class ConfigurationDeclarationsTest:
     def test_android_projects_declare_the_same_in_both_configurations(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = AndroidFixture(tmp_path / "android")
         content = ContentFixture(tmp_path / "content", monkeypatch)
-        monkeypatch.setattr(ProtectedReleases, "of", staticmethod(lambda context, product: content.releases))
+        monkeypatch.setattr(ReleaseTool, "of", staticmethod(lambda context, product: content.releases))
         app = fixture.app({"plugins": {"scanner": {}}, "platforms": {"android": {"manifest": {"permissions": ["android.permission.CAMERA"]}}}})
         fixture.plugin(app, "scanner", {})
         prepare = functools.partial(ConfigurationDeclarationsTest.prepare_android, fixture, app)
@@ -94,7 +94,7 @@ class ConfigurationDeclarationsTest:
         fixture = DesktopFixture(tmp_path / "desktop", monkeypatch)
         content = ContentFixture(tmp_path / "content", monkeypatch)
         backend_type = WebBackend if target == "web" else DesktopBackend
-        monkeypatch.setattr(ProtectedReleases, "of", staticmethod(lambda context, product: content.releases))
+        monkeypatch.setattr(ReleaseTool, "of", staticmethod(lambda context, product: content.releases))
         app = fixture.app({"plugins": {"garden": {}}}, "garden")
         contributions = [{"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "garden"}, {"type": "webModule", "platforms": ["web"], "path": "web/garden.js"}]
         fixture.plugin(app, "garden", {"windows": "native", "linux": "native", "web": "native"}, contributions, {"web/garden.js": "export default function load(context) {}\n"})

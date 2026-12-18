@@ -1,5 +1,5 @@
-from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_package import ReleasePackage
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.repository import Repository
 from haylen.extensions.contract import Contract
 from haylen.extensions.platform_backend import PlatformBackend
@@ -75,7 +75,7 @@ class WebBackend(PlatformBackend):
         content = None
         bootstrap = None
         if release:
-            releases = ProtectedReleases.of(self.context, product)
+            releases = ReleaseTool.of(self.context, product)
             content = releases.build(ReleasePackage.of(product), WebPlatform.RELEASE_PROFILE, product.request.previous_release).shipped
             bootstrap = releases.bootstrap_source(product.app, WebPlatform.RELEASE_PROFILE)
         elif preparation.is_current() and (product.app.kind is AppKind.LUA or folders.package.is_dir()):
@@ -96,9 +96,9 @@ class WebBackend(PlatformBackend):
         release_files: tuple[str, ...] = ()
         page_runtime = runtime.link(prepared) if WebProject.links_runtime(resolved) else resolved.primary.sdk.file("player")
         if resolved.configuration is Configuration.RELEASE:
-            releases = ProtectedReleases.of(self.context, resolved)
+            releases = ReleaseTool.of(self.context, resolved)
             source = ReleasePackage.of(resolved)
-            release = ProtectedReleases.last(resolved.app, WebPlatform.RELEASE_PROFILE)
+            release = ReleaseTool.last(resolved.app, WebPlatform.RELEASE_PROFILE)
             release_files = releases.app_files(source, release)
 
         site = WebSite(self.context, prepared.project, folders.products)

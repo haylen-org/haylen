@@ -4,8 +4,8 @@ from typing import ClassVar
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
-from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
+from haylen.development.running_app import RunningApp
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.apple.app_bundle import AppBundle
@@ -40,7 +40,7 @@ class AppleLauncher:
             self.run_on_device(product, launch, target, bundle)
 
     def run_on_mac(self, product: BuildProduct, launch: LaunchRequest, target: XcodeTarget, bundle: AppBundle) -> None:
-        with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run:
+        with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run:
             environment = AppleLauncher.CAPTURE if run.developing else None
             command = [bundle.executable, *run.arguments]
             if target.name == "macos":
@@ -57,7 +57,7 @@ class AppleLauncher:
             udid = simulator["udid"]
             self.context.terminal.step(f'Installing the app on the simulator "{simulator["name"]}"')
             simulators.install(simulator, product.path)
-            with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run, UnifiedLog(self.context, bundle.executable.name, ["xcrun", "simctl", "spawn", udid]):
+            with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run, UnifiedLog(self.context, bundle.executable.name, ["xcrun", "simctl", "spawn", udid]):
                 environment = {f"SIMCTL_CHILD_{name}": value for name, value in AppleLauncher.CAPTURE.items()} if run.developing else None
                 identifier = bundle.identifier
                 run.show(f"{simulator['name']}, simulator", lambda: self.terminate(udid, identifier))
@@ -75,7 +75,7 @@ class AppleLauncher:
         self.context.terminal.step(f'Installing the app on "{device.name}"')
         self.context.process.run(["xcrun", "devicectl", "device", "install", "app", "--device", device.identifier, product.path])
         tunnel = AppleDevices(self.context).tunnel_address(device) if launch.development else None
-        with AppRun(self.context, product, launch, DevelopmentReach.TUNNEL, bundle.package, tunnel) as run:
+        with RunningApp(self.context, product, launch, DevelopmentReach.TUNNEL, bundle.package, tunnel) as run:
             environment = {**AppleLauncher.DEVICE_LOG, **AppleLauncher.CAPTURE} if run.developing else AppleLauncher.DEVICE_LOG
             variables = ["--environment-variables", json.dumps(environment)]
             # The launch ends the app when it stops, as Ctrl+C does.

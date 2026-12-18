@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.model.configuration import Configuration
@@ -103,7 +103,7 @@ class WebBackendTest:
     def test_a_release_follows_the_release_that_the_request_names(self, fixture: DesktopFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         content = ContentFixture(tmp_path / "content", monkeypatch)
         monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
-        monkeypatch.setattr(ProtectedReleases, "of", staticmethod(lambda context, product: content.releases))
+        monkeypatch.setattr(ReleaseTool, "of", staticmethod(lambda context, product: content.releases))
         product = fixture.resolve(self.app(fixture), "web", Configuration.RELEASE)
         shipped = tmp_path / "shipped"
         followed = dataclasses.replace(product, request=dataclasses.replace(product.request, previous_release=shipped))

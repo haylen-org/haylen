@@ -5,8 +5,8 @@ from pathlib import Path
 
 from haylen.cmake.cmake_tree import CMakeTree
 from haylen.content.protected_release import ProtectedRelease
-from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_package import ReleasePackage
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
@@ -59,7 +59,7 @@ class AndroidProject:
     @staticmethod
     def release(context: ToolingContext, product: ResolvedProduct) -> AndroidProject.Release:
         """Builds the protected release of a release build with the bootstrap that its library compiles in. A release too large for the base module of Google Play keeps the files of its app domain there."""
-        releases = ProtectedReleases.of(context, product)
+        releases = ReleaseTool.of(context, product)
         source = ReleasePackage.of(product)
         release = releases.build(source, AndroidPlatform.RELEASE_PROFILE, product.request.previous_release)
         bootstrap = releases.bootstrap_source(product.app, AndroidPlatform.RELEASE_PROFILE)
@@ -100,7 +100,7 @@ class AndroidProject:
 
         for relative, content in sorted(files.items()):
             if relative == AndroidNativeBuild.BOOTSTRAP:
-                tree.write_bytes(relative, bytes(content), ProtectedReleases.BOOTSTRAP_MODE)
+                tree.write_bytes(relative, bytes(content), ReleaseTool.BOOTSTRAP_MODE)
             elif isinstance(content, Path):
                 tree.copy(relative, content)
             else:

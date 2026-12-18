@@ -5,8 +5,8 @@ from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
+from haylen.development.running_app import RunningApp
 from haylen.extensions.contract import Contract
 from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_kind import AppKind
@@ -116,7 +116,7 @@ class PlayerBackend(PlatformBackend):
         package = product.prepared.folders.package
         native = HostNativeLibraries.folder(product.prepared.folders)
         options = ["--native", native] if any(native.iterdir()) else []
-        with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
+        with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
             environment = PlayerBackend.METAL_CAPTURE if run.developing and Host.system() == "macos" else None
             run.show(f"{PlayerBackend.DEVICES[Host.system()]}, in the player")
             run.follow([player, *run.arguments, *options, package], environment=environment)

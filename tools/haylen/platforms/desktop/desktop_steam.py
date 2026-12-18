@@ -1,5 +1,5 @@
-from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_package import ReleasePackage
+from haylen.content.release_tool import ReleaseTool
 from haylen.content.steam_depots import SteamDepots
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.build_product import BuildProduct
@@ -20,7 +20,7 @@ class DesktopSteam:
         options = SteamDepots.Options.parse(request.options)
         resolved = product.prepared.product
         source = ReleasePackage.of(resolved)
-        release = ProtectedReleases.last(resolved.app, resolved.platform)
+        release = ReleaseTool.last(resolved.app, resolved.platform)
         layout = DesktopLayout.of(resolved.platform, DesktopApp.of_product(resolved), product.path)
         script = SteamDepots(self.context).stage(source, release, depot=resolved.platform, product=product.path, bundle=False, packs_place=layout.home, options=options, output=request.output)
         return (str(script),)

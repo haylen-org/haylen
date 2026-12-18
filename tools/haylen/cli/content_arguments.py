@@ -1,7 +1,7 @@
 import argparse
 
 from haylen.cli.command_session import CommandSession
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.model.app_target import AppTarget
 
@@ -27,8 +27,8 @@ class ContentArguments:
         return target, profile
 
     @staticmethod
-    def releases(session: CommandSession) -> ProtectedReleases:
-        return ProtectedReleases(session.context, session.pipeline.content_tool())
+    def releases(session: CommandSession) -> ReleaseTool:
+        return ReleaseTool(session.context, session.pipeline.content_tool())
 
     @staticmethod
     def report(session: CommandSession, text: str) -> list[str]:
