@@ -14,13 +14,13 @@ class EngineConfigureCommand(Command):
     @staticmethod
     def add_tree(parser: argparse.ArgumentParser) -> None:
         parser.add_argument("--config", default="Debug", choices=EngineTree.CONFIGURATIONS, help='The configuration of the tree, "Debug" by default.')
-        parser.add_argument("--sanitizers", choices=EngineTree.SANITIZERS, help="A tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer.")
+        parser.add_argument("--sanitizer", choices=EngineTree.SANITIZERS, help="A tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer.")
         parser.add_argument("--xcode", action="store_true", help="A tree of its own with the Xcode generator on macOS, for debugging the engine in Xcode.")
 
     @staticmethod
     def tree(arguments: argparse.Namespace, session: CommandSession) -> tuple[EngineTree, list[object]]:
-        tree = EngineTree(session.context, EngineTree.host_name(arguments.config, arguments.sanitizers, "xcode" if arguments.xcode else ""))
-        return tree, tree.command(arguments.config, *EngineTree.host_options(arguments.sanitizers, arguments.xcode))
+        tree = EngineTree(session.context, EngineTree.host_name(arguments.config, arguments.sanitizer, "xcode" if arguments.xcode else ""))
+        return tree, tree.command(arguments.config, *EngineTree.host_options(arguments.sanitizer, arguments.xcode))
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         EngineConfigureCommand.add_tree(parser)

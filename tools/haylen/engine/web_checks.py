@@ -16,6 +16,7 @@ from haylen.engine.served_site import ServedSite
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_start_report import WebStartReport
 from haylen.model.configuration import Configuration
+from haylen.model.graphics_api import GraphicsApi
 from haylen.model.package_layout import PackageLayout
 from haylen.model.product_request import ProductRequest
 from haylen.model.web_site_files import WebSiteFiles
@@ -35,7 +36,6 @@ class WebChecks:
     SHOWN_LOG_LINES = 20
     DATA = Repository.ENGINE / "tests" / "data"
     DRIVERS = Repository.ENGINE / "tests" / "web"
-    GRAPHICS_APIS = ("webGpu", "webGl2")
     # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it, one without its API, one that treats the page as no secure context and one that wants a fresh input of the person, on each graphics API, since a restart makes a new GPU device.
     ERROR_SCREEN_STEPS: ClassVar[dict[str, list[str]]] = {
         "granted": ["ready", "drew on after a canvas of the page", "stopped", "copied", "restarted by the key", "stopped again", "restarted by a click"],
@@ -228,8 +228,8 @@ class WebChecks:
 
     def run(self, api: str | None, shard: SuiteShard | None) -> dict[str, object]:
         """Runs every check, or the checks of a shard, which take their places in the order of the checks."""
-        if api is not None and api not in WebChecks.GRAPHICS_APIS:
-            raise UnsupportedTargetError(f'The checks of the web draw through "{WebChecks.GRAPHICS_APIS[0]}" or "{WebChecks.GRAPHICS_APIS[1]}", not "{api}".')
+        if api is not None and api not in GraphicsApi.WEB:
+            raise UnsupportedTargetError(f'The checks of the web draw through "{GraphicsApi.WEB[0]}" or "{GraphicsApi.WEB[1]}", not "{api}".')
         checks = {
             "errorScreen": self.error_screen,
             "wakeLock": self.wake_lock,
@@ -311,7 +311,7 @@ class WebChecks:
         site = self.site(WebChecks.DATA / "web-error-screen")
         purpose = "the error screen check of the web"
         with ServedSite(site) as served:
-            for each in [api] if api else WebChecks.GRAPHICS_APIS:
+            for each in [api] if api else GraphicsApi.WEB:
                 for mode, steps in WebChecks.ERROR_SCREEN_STEPS.items():
                     browser = WebChecks.ERROR_SCREEN_BROWSERS[mode]
                     for hosting in WebChecks.ERROR_SCREEN_HOSTINGS[mode]:
@@ -321,11 +321,11 @@ class WebChecks:
                         report = self.drive("error-screen-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(query), mode)
                         WebChecks.check_steps(report, steps, f'The page of the error screen check on "{each}"{place} in a browser that {browser}')
             # A page that names an unknown graphics API draws its error screen through the first API that starts, so it opens with the checks of that API.
-            if api in (None, WebChecks.GRAPHICS_APIS[0]):
+            if api in (None, GraphicsApi.WEB[0]):
                 self.context.terminal.step('Running the error screen check of the web with the unknown graphics API "bogus" in a headless browser')
                 report = self.drive("error-screen-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query("bogus")), "unknownApi")
                 WebChecks.check_steps(report, WebChecks.UNKNOWN_API_STEPS, 'The page of the error screen check with the unknown graphics API "bogus"')
-        unknown = "" if api == WebChecks.GRAPHICS_APIS[1] else " A page that named an unknown graphics API showed the reason."
+        unknown = "" if api == GraphicsApi.WEB[1] else " A page that named an unknown graphics API showed the reason."
         self.context.terminal.success(
             f"The error screen put its report on the clipboard where the browser allowed it and once a finger lifted from its button, warned where the browser refused it or lacked it, and restarted the app from the key R and from its button, which drew again.{unknown}"
         )
@@ -344,7 +344,7 @@ class WebChecks:
 
     def loading(self, api: str | None) -> None:
         """Opens the page of the template, a page without a logo and the default shell of the web player in browsers that draw through SwiftShader, as the start check of an app does, on the API that `api` names or on WebGPU. Every page shows the splash of the engine with its variables, and the console of the page of the template names each step of its start."""
-        each = api or WebChecks.GRAPHICS_APIS[0]
+        each = api or GraphicsApi.WEB[0]
         for app, splash in WebChecks.LOADING_APPS.items():
             site = self.site(WebChecks.DATA / app)
             config = json.loads((site / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))
@@ -396,7 +396,7 @@ class WebChecks:
 
     def context_loss(self, api: str | None) -> None:
         """Only a WebGL2 context is lost and restored by the browser, while a lost WebGPU device gives way to a new device of its adapter, so the pages draw through WebGL2 and a run on WebGPU alone leaves the check to the runs of WebGL2. The browsers draw through SwiftShader like the GPU tests of the web."""
-        each = WebChecks.GRAPHICS_APIS[1]
+        each = GraphicsApi.WEB[1]
         if api not in (None, each):
             self.context.terminal.step(f'Leaving the context loss check of the web to the runs on "{each}", since it loses and restores a WebGL2 context')
             return
