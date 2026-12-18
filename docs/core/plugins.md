@@ -111,10 +111,10 @@ Each frame runs its stages in this order, and every hook of a stage runs once pe
 | `haylen.stage.input` | In every frame, after the input of the player reached the listeners of the input and the top scene, and the gamepads, the action map and the gestures updated. |
 | `haylen.stage.preUpdate` | In every frame that is not in the background, after the event loop ran and before any update. |
 | `haylen.stage.fixedUpdate` | Zero or more times per frame, once per fixed step, with the step in `StageContext::step`. |
-| `haylen.stage.update` | Once per frame, with the scaled frame time in `StageContext::delta`, before the scenes update. |
-| `haylen.stage.lateUpdate` | Once per frame after the scenes updated, so a plugin works on what the app changed before anything draws. |
-| `haylen.stage.prepareRender` | Once per frame that draws, after the views of the frame are known and before any of them draws. |
-| `haylen.stage.render` | After the scenes of the current view draw the world, with the view in `StageContext::view`. |
+| `haylen.stage.update` | Once per frame, with the scaled frame time in `StageContext::delta`. The scenes plugin updates the scenes after the hooks of the other plugins. |
+| `haylen.stage.lateUpdate` | Once per frame after every update, so a plugin works on what the app changed before anything draws. |
+| `haylen.stage.prepareRender` | Once per frame that draws, before any view draws. The scenes plugin works out the views of the frame here. |
+| `haylen.stage.render` | Once per view of the frame, with the view in `StageContext::view`, after the scenes of the view drew their world. A hook whose drawing belongs to the current scenes draws only in the view whose `current` is true. |
 | `haylen.stage.ui` | After the scenes of each view of the frame draw their UI, once per view, with the view in `StageContext::view`. |
 | `haylen.stage.overlay` | Once per frame that draws, above everything else, scene transitions and the error screen included. |
 | `haylen.stage.endFrame` | Once per frame that draws, after the frame is submitted, even while the error screen shows. |
@@ -287,6 +287,8 @@ The built-in plugins provide these services to the plugins of the engine:
 
 | Service | Plugin | What it offers |
 | --- | --- | --- |
+| `haylen.scenes.SceneTypes` | `haylen.scenes` | Adds types of scenes by name under an owner, whose objects hear every hook of the scenes of the type with the handle of the scene, and removes them by their handles. |
+| `haylen.scenes.Scenes` | `haylen.scenes` | Pushes, replaces and pops scenes of the added types with their parameters, a transition effect by name with its seconds and easing curve, and a callback that hears how the change ended, and gives the owner of each scene, which ends when it unloads. |
 | `haylen.timers.Timers` | `haylen.timers` | Starts timers that fire once after a delay or at every interval on the frame thread, on scaled or real time and by a process mode, with an owner whose end cancels them, and pauses, resumes and cancels them by their handles. |
 | `haylen.tweens.Easings` | `haylen.tweens` | Adds easing curves by name under an owner, which tweens and the transitions of scenes take next to the standard curves, and removes them by their handles. |
 | `haylen.tweens.Tweens` | `haylen.tweens` | Plays tweens of the properties that registered types mark with `animate`, with a callback that hears how each one ends, and kills, completes, pauses and resumes them by their handles or by their tags. |
