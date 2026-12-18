@@ -328,14 +328,13 @@ TEST(WindowLuaTest, StartsDragsAndHearsTheDesktop) {
     fixture.runLua("window = require('haylen.window') window.startDrag() window.startDrag()");
     EXPECT_EQ(fixture.host().getDragCount(), 2);
 
-    // Scripts hear each new position of the window and each display that connects on the event bus, while the hooks of scenes hear only input.
+    // Scripts hear each new position of the window and each display that connects on the event bus.
     // clang-format off
     fixture.runLua(R"(
         heard = {}
         local events = require('haylen.events')
         events.on('windowMoved', function(moved) heard[#heard + 1] = 'windowMoved ' .. moved.x .. ' ' .. moved.y end)
         events.on('displayConnected', function(added) heard[#heard + 1] = 'displayConnected ' .. added.display end)
-        require('haylen.scene').push({event = function(self, event) heard[#heard + 1] = 'scene ' .. event.type end})
     )");
     // clang-format on
     fixture.frames(1);

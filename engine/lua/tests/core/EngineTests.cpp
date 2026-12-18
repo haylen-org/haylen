@@ -515,7 +515,6 @@ TEST_F(EngineTest, ReportsLowMemoryToTheApp) {
     // clang-format off
     fixture.runLua(R"(
         levels = {}
-        require('haylen.scene').push({event = function(_, event) levels[#levels + 1] = 'scene ' .. event.type end})
         require('haylen.events').on('appLowMemory', function(data) levels[#levels + 1] = 'app ' .. data.level end)
     )");
     // clang-format on
@@ -524,7 +523,7 @@ TEST_F(EngineTest, ReportsLowMemoryToTheApp) {
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::LowMemory, .memoryLevel = haylen::platform::Event::MemoryLevel::Warning});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::LowMemory, .memoryLevel = haylen::platform::Event::MemoryLevel::Critical});
     EXPECT_EQ(warnings, (std::vector<haylen::platform::Event::MemoryLevel>{haylen::platform::Event::MemoryLevel::Warning, haylen::platform::Event::MemoryLevel::Critical}));
-    EXPECT_EQ(fixture.lua("return table.concat(levels, ', ')"), "app warning, app critical") << "A fact of the system reaches the scenes on the bus, and their event hook hears only input.";
+    EXPECT_EQ(fixture.lua("return table.concat(levels, ', ')"), "app warning, app critical");
     EXPECT_EQ(assets.releaseUnused(), 0U) << "The warning already pruned the entries of released assets.";
 }
 

@@ -20,6 +20,7 @@ local kColors = {'#FF8FB0FF', '#FFF2B23A', '#FF6FDCA0', '#FFFF8A84', '#FFC9A0FF'
 local kFade = 0.8
 
 function Touch:enter()
+    self:hearInput({'touchBegan', 'touchMoved', 'touchEnded', 'touchCancelled'}, Touch.countTouch)
     -- Trails are kept by finger id, so a finger that lifted keeps fading while new fingers land.
     self.trails = {}
     self.events = 0
@@ -40,7 +41,7 @@ function Touch:exit()
     input.setMouseAsTouch(false)
 end
 
-function Touch:event(event)
+function Touch:countTouch(event)
     if event.type:sub(1, 5) == 'touch' then
         self.events = self.events + 1
     end

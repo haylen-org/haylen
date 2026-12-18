@@ -14,7 +14,7 @@ The engine starts an app in a fixed order.
 Then every frame runs the same stages. The [architecture guide](architecture.md#the-frame) lists them in full detail, and the [plugins guide](plugins.md#stages-of-the-frame) says how plugins hook them.
 
 1. In `platform`, the engine gathers what happened since the last frame. It publishes the changes of the window and the events of the plugins of the process, and native replies of the platform bridge, the answers of the system and the links arrive.
-2. In `input`, the input of the player that arrived since the last frame, such as keys and touches, reaches the autoloads first and then the top scene, in the order it arrived, as the [scene reference](../lua-api/scene.md#events) describes. The gamepads, the action map and the gestures update, and the engine publishes the gamepads that connected or disconnected.
+2. In `input`, the input of the player that arrived since the last frame, such as keys and touches, reaches the listeners of [`input.on`](../lua-api/input.md#inputontype-fn-options) in the order it arrived, and a scene hears only what arrives while it takes input, as the [scene reference](../lua-api/scene.md#input) describes. The gamepads, the action map and the gestures update, and the engine publishes the gamepads that connected or disconnected.
 3. In `preUpdate`, assets that finished decoding in the background create their GPU resources, within the upload budget of the frame. Varn's event loop runs, so promises settle and the tasks of `async` and of scenes resume.
 4. In `fixedUpdate`, fixed steps run for the time that passed, at most `maxFixedSteps` of them, as [fixed steps](#fixed-steps) explains. For each step, the top scene gets `fixedUpdate`, fixed-step tweens advance, and the autoloads get `fixedUpdate`.
 5. In `update` and `lateUpdate`, the frame updates. Timers and tweens advance, and the autoloads get `update`. Then scene loads that finished or failed settle, the pending scene change moves through its phases, the loading view gets `update`, and the top scene gets `update`. Once everything updated, the top scene gets `lateUpdate` and then the autoloads get `lateUpdate`, so a camera follows what moved before anything draws.
@@ -755,7 +755,7 @@ The mode `'inherit'` is the default, and what "the parent" is depends on the thi
 - A timer or a tween with an owner inherits the mode of its owner: the resolved mode of a scene, or the `processMode` field of any other table, such as an autoload. It reads that mode again every frame. So changing the `processMode` of the owner, or of a scene below it, changes what its timers and tweens do at once.
 - A timer or a tween without an owner counts as `'pausable'`.
 
-The mode decides whether the top scene and each autoload get `update`, `fixedUpdate` and input events. Scenes and autoloads keep drawing in every mode, so a paused level stays on the screen under its menu. Other events, such as focus changes, reach them in every mode.
+The mode decides whether the top scene and each autoload get `update` and `fixedUpdate` and whether the input listeners they own hear input. Scenes and autoloads keep drawing in every mode, so a paused level stays on the screen under its menu. Other events, such as focus changes, reach them in every mode.
 
 When the pause changes, every scene on the stack whose mode stops or starts it hears about it, from the bottom of the stack up. A scene gets `paused` when the change stops it, and `unpaused` when the change lets it run again. So a scene in `'whenPaused'` gets `unpaused` when the game pauses, and scenes in `'always'` or `'disabled'` hear nothing.
 
@@ -801,12 +801,11 @@ timer.after(2.6, function() print('Enemies after the pause: ' .. level.enemies .
 
 ## Autoloads
 
-Autoloads are Lua modules that load before the first scene and live for the whole app. They hold what every scene shares, such as the profile of the player, the music or the connection to a server. An autoload is the table that its module returns. It receives these hooks when it defines them, with the table as `self`.
+Autoloads are Lua modules that load before the first scene and live for the whole app. They hold what every scene shares, such as the profile of the player, the music or the connection to a server. An autoload is the table that its module returns. It receives these hooks when it defines them, with the table as `self`, and hears the input of the player through [`input.on`](../lua-api/input.md#inputontype-fn-options) with itself as the owner, while its process mode runs.
 
 | Hook | When it runs |
 | --- | --- |
 | `start` | Once, right after the module loads. |
-| `event` | For every input event of the player, before the top scene, only when its process mode runs. |
 | `fixedUpdate` | For every fixed step, after the top scene, when its process mode runs. |
 | `update` | Once per frame, before the scenes update, when its process mode runs. |
 | `lateUpdate` | Once per frame, after the top scene got `lateUpdate`, when its process mode runs. |

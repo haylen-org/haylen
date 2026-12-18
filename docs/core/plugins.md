@@ -75,7 +75,7 @@ The face of C++ runs these on the frame thread besides its hooks:
 
 | A plugin that | Does this |
 | --- | --- |
-| Hears the input of the player, keys, text, the mouse and touches | Listens with `engine.getInput().listen(listener, getLifetime())` from its `start`. The listeners hear each input in the stage `haylen.stage.input` of the next frame, in the order it arrived, before the top scene. Every other fact of the platform reaches the plugin as an event of the bus. |
+| Hears the input of the player, keys, text, the mouse and touches | Listens with `engine.getInput().listen(listener, getLifetime())` from its `start`. The listeners hear each input in the stage `haylen.stage.input` of the next frame, in the order it arrived. Every other fact of the platform reaches the plugin as an event of the bus. |
 | Takes the back button of the platform, such as the UI while a popup is open | Listens to `core::Engine::BackRequested` at `EventBus::kBeforeApp` and consumes it, so the press never leaves the app and reaches it as input. The platform asks the question before each press, and a question never asks an app that redraws on change for a frame. |
 | Draws something that changes by itself, without input, such as the UI while a list glides | Asks for the next frame with `engine.getFrames().requestFrame(getLifetime())` in every frame while it moves, as [redraw on change](architecture.md#redraw-on-change) describes. |
 | Drew something that still loads, such as the UI while a picture has not arrived | Calls `engine.getFrames().markIncomplete()` from a stage that draws, so the splash screen stays over that frame and the next frame draws. |
@@ -108,7 +108,7 @@ Each frame runs its stages in this order, and every hook of a stage runs once pe
 | Stage | When its hooks run |
 | --- | --- |
 | `haylen.stage.platform` | At the start of every frame, after the news of the window, the events of the process and the replies of the platform arrived. A plugin asks for frames here, which count for this frame. |
-| `haylen.stage.input` | In every frame, after the input of the player reached the listeners of the input and the top scene, and the gamepads, the action map and the gestures updated. |
+| `haylen.stage.input` | In every frame, after the input of the player reached the listeners of the input, and the gamepads, the action map and the gestures updated. |
 | `haylen.stage.preUpdate` | In every frame that is not in the background, after the event loop ran and before any update. |
 | `haylen.stage.fixedUpdate` | Zero or more times per frame, once per fixed step, with the step in `StageContext::step`. |
 | `haylen.stage.update` | Once per frame, with the scaled frame time in `StageContext::delta`. The scenes plugin updates the scenes after the hooks of the other plugins. |
