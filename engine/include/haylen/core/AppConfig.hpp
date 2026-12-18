@@ -171,7 +171,7 @@ struct AppConfig {
     std::string website;
     Window window{};
     math::Vec2 designSize{1920.0F, 1080.0F};
-    graphics::Viewport::ScalingPolicy scaling = graphics::Viewport::ScalingPolicy::Expand;
+    viewport::ScalingPolicy scaling = viewport::ScalingPolicy::Expand;
     platform::Orientation orientation = platform::Orientation::Landscape;
     double fixedRate = 60.0;
     double maxFrameTime = 0.25;

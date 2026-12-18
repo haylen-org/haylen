@@ -1,0 +1,48 @@
+{
+  "context": "viewport",
+  "documentation": "The viewport of the engine, which the built-in plugin `haylen.viewport` provides: how the fixed design space of the app maps onto the framebuffer of its window, by the scaling policy and the design size of the app, the shape and orientation of the window and its safe area.",
+  "luaModules": ["haylen.viewport"],
+  "enums": [
+    {
+      "name": "ScalingPolicy",
+      "documentation": "How the design space maps onto the framebuffer.",
+      "values": [
+        {"name": "fit", "documentation": "Shows the whole design area with letterbox bars."},
+        {"name": "fill", "documentation": "Fills the screen and crops the design area."},
+        {"name": "stretch", "documentation": "Fills the screen with non-uniform scaling."},
+        {"name": "expand", "documentation": "Keeps the design area whole and centered, and extends the visible area to fill the screen."},
+        {"name": "pixelPerfect", "documentation": "Fits the design area with integer scale factors only, or integer divisors on framebuffers smaller than the design area."},
+        {"name": "fitWidth", "documentation": "Fits the design width to the screen, and extends or crops the visible area above and below the centered design area."},
+        {"name": "none", "documentation": "Scales nothing: a design unit is a point of the screen, and the visible area starts at the top left of the design area and grows with the window."}
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Viewport",
+      "kind": "singleton",
+      "documentation": "Maps the design space of the app onto the framebuffer of its window, again at the start of every frame and whenever the scaling, the design size or the safe area changes.",
+      "structs": [
+        {
+          "name": "Mapping",
+          "documentation": "How the design space maps onto the framebuffer now.",
+          "fields": [
+            {"name": "framebufferSize", "type": "vec2", "documentation": "The size of the framebuffer in pixels."},
+            {"name": "designSize", "type": "vec2", "documentation": "The size of the design area in design units, turned with the screen for an app that takes any orientation."},
+            {"name": "scaling", "type": "enum<ScalingPolicy>", "documentation": "The policy that maps the design area."},
+            {"name": "pixelRect", "type": "rect", "documentation": "The region of the framebuffer, in whole pixels, that receives the visible design rectangle."},
+            {"name": "visibleRect", "type": "rect", "documentation": "The region of the design space that the screen shows, which can exceed the design area."},
+            {"name": "safeRect", "type": "rect", "documentation": "The visible region of the design space that the safe area leaves free."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "getMapping", "documentation": "Returns how the design space maps onto the framebuffer.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Mapping>", "documentation": "The mapping."}},
+        {"name": "setScaling", "documentation": "Maps the design space with another scaling policy, at once.", "thread": "frame", "errors": [], "parameters": [{"name": "scaling", "type": "enum<ScalingPolicy>", "documentation": "The policy."}]},
+        {"name": "setDesignSize", "documentation": "Maps another design size, at once.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "size", "type": "vec2", "documentation": "The size of the design area in design units, with a positive width and height."}]},
+        {"name": "toDesign", "documentation": "Converts a point of the framebuffer into design space.", "thread": "frame", "errors": [], "parameters": [{"name": "point", "type": "vec2", "documentation": "The point in framebuffer pixels."}], "returns": {"type": "vec2", "documentation": "The point in design units."}},
+        {"name": "toFramebuffer", "documentation": "Converts a point of the design space into the framebuffer.", "thread": "frame", "errors": [], "parameters": [{"name": "point", "type": "vec2", "documentation": "The point in design units."}], "returns": {"type": "vec2", "documentation": "The point in framebuffer pixels."}}
+      ]
+    }
+  ]
+}

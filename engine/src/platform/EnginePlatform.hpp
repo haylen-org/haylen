@@ -27,7 +27,6 @@
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/OutputsClient.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
-#include "haylen/platform/TurnScreenClient.hpp"
 #include "platform/SafeAreaService.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -100,7 +99,10 @@ class EnginePlatform final {
     // Ends the services of the platform in the order that the engine ends, before the job system stops.
     void shutdown();
 
-    [[nodiscard]] bool canDraw(bool hasWindowArea) const noexcept;
+    [[nodiscard]] bool canDraw() const noexcept;
+
+    // Whether the window has pixels, which a canvas that its page hides lacks, while an app without a window lays out at the size of its design.
+    [[nodiscard]] bool hasWindowArea() const noexcept;
     [[nodiscard]] bool isTakingFrames() const noexcept;
     [[nodiscard]] bool isWindowShown() const noexcept;
     [[nodiscard]] bool isFrameTransparent() const noexcept;
@@ -136,11 +138,6 @@ class EnginePlatform final {
     // The service `haylen.platform.SafeArea` of the engine, which publishes every change of the safe area that a frame finds.
     [[nodiscard]] SafeAreaService& getSafeArea() noexcept;
 
-    void showTurnScreen(bool value);
-
-    // Whether the system leaves the shape of the window free now and whether the window fills its screen, which the windows of a platform without `haylen.platform.TurnScreen` never leave free and always fill.
-    [[nodiscard]] bool isWindowShapeFree() const noexcept;
-    [[nodiscard]] bool isWindowFillingScreen() const noexcept;
     void setStatusBarColor(std::optional<math::Color> value) noexcept;
     [[nodiscard]] std::optional<math::Color> getStatusBarColor() const noexcept;
     void setBackLeavesApp(bool value) noexcept;
@@ -198,9 +195,6 @@ class EnginePlatform final {
     bool fullscreen = false;
     math::Vec2 windowPosition;
     Orientation orientation = Orientation::Landscape;
-    TurnScreenClient turnScreen;
-    bool turnScreenShown = false;
-    math::Rect safeRect;
     math::Insets reservedInsets;
     std::optional<SafeAreaSimulation> safeAreaSimulation;
     SafeAreaService safeArea{[this] { return getSafeAreaInsets(); }};

@@ -16,7 +16,7 @@ class PointerEmulationTest : public ::testing::Test {
     using Type = platform::Event::Type;
 
     PointerEmulationTest() {
-        viewport.update(math::Vec2(1920.0F, 1080.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::Fit);
+        viewport.update(math::Vec2(1920.0F, 1080.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Fit);
     }
 
     [[nodiscard]] std::span<const platform::Event> convert(const platform::Event& event) {

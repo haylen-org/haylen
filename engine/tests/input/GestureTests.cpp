@@ -22,7 +22,7 @@ class GestureTest : public ::testing::Test {
     using Names = std::vector<std::string>;
 
     GestureTest() {
-        viewport.update({1920.0F, 1080.0F}, {1920.0F, 1080.0F}, haylen::graphics::Viewport::ScalingPolicy::Fit);
+        viewport.update({1920.0F, 1080.0F}, {1920.0F, 1080.0F}, haylen::viewport::ScalingPolicy::Fit);
     }
 
     void touch(haylen::platform::Event::Type type, std::initializer_list<std::pair<std::uint64_t, haylen::math::Vec2>> points) {
