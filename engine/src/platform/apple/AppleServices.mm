@@ -26,6 +26,7 @@
 #include "platform/SystemService.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/UserDataService.hpp"
+#include "platform/VideoDecodersService.hpp"
 #import "platform/apple/AppleAccessibility.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
 #import "platform/apple/AppleBattery.hpp"
@@ -64,7 +65,7 @@ port::Services AppleServices::create() {
     const auto system = std::make_shared<SystemService>(kName, &AppleSystem::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&AppleServices::getUserDataDirectory, nullptr, nullptr);
-    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
+    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
 #if TARGET_OS_OSX
     registered.desktop = std::make_shared<AppleDesktopService>();
 #else
@@ -324,7 +325,7 @@ void AppleServices::announce(std::string_view text, bool interrupt) {
     [HaylenAccessibilityView.shared announce:AppleStrings::toNSString(text) interrupt:interrupt];
 }
 
-std::unique_ptr<VideoDecoder> AppleServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
+std::unique_ptr<NativeVideoDecoder> AppleServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return std::make_unique<AppleVideoDecoder>(std::move(file), path);
 }
 

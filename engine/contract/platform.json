@@ -1,6 +1,124 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "interfaces": [
+    {
+      "name": "VideoDecoder",
+      "documentation": "A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.",
+      "enums": [
+        {
+          "name": "Read",
+          "documentation": "What a read of a frame found.",
+          "values": [
+            {"name": "frame", "documentation": "A frame, which the read hands over."},
+            {"name": "waiting", "documentation": "No frame yet, as a decoder with a clock of its own answers until it shows another frame."},
+            {"name": "end", "documentation": "The end of the video."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Info",
+          "documentation": "What the decoder knows of its video.",
+          "fields": [
+            {"name": "duration", "type": "f64", "documentation": "The length of the video in seconds."},
+            {"name": "width", "type": "i32", "documentation": "The width of the frames in pixels, or 0 while a decoder with a clock of its own does not know it yet."},
+            {"name": "height", "type": "i32", "documentation": "The height of the frames in pixels."},
+            {"name": "sampleRate", "type": "u32", "documentation": "The samples per second of the audio of the video."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of the audio, or 0 for a video without sound."},
+            {"name": "clocked", "type": "bool", "documentation": "Whether the decoder plays by itself on a clock of its own."}
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "What a read of a frame found.",
+          "fields": [
+            {"name": "read", "type": "enum<Read>", "documentation": "What the read found."},
+            {"name": "pixels", "type": "bytes", "documentation": "The picture of a frame as RGBA8 rows without padding, which stays valid until the next read of a frame."},
+            {"name": "width", "type": "i32", "documentation": "The width of the picture in pixels."},
+            {"name": "height", "type": "i32", "documentation": "The height of the picture in pixels."},
+            {"name": "time", "type": "f64", "documentation": "The time of the frame from the start of the video in seconds."}
+          ]
+        },
+        {
+          "name": "Audio",
+          "documentation": "The audio that a read of audio decoded.",
+          "fields": [
+            {"name": "samples", "type": "list<f32>", "documentation": "The interleaved samples, which stay valid until the next read of audio."},
+            {"name": "ended", "type": "bool", "documentation": "Whether the audio ended."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getInfo",
+          "documentation": "Answers what the decoder knows of its video.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Info>", "documentation": "What the decoder knows."}
+        },
+        {
+          "name": "readFrame",
+          "documentation": "Decodes the next frame. A decoder with a clock of its own hands its newest frame once, and `waiting` until it shows another one.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<Frame>", "documentation": "What the read found."}
+        },
+        {
+          "name": "readAudio",
+          "documentation": "Decodes the audio up to a time. A decoder with a clock of its own hands what played since the last call.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "until", "type": "f64", "documentation": "The time in seconds up to which the audio decodes."}
+          ],
+          "returns": {"type": "struct<Audio>", "documentation": "The samples it decoded."}
+        },
+        {
+          "name": "seek",
+          "documentation": "Moves the decoding to a time, from where the next frame and the next samples come.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "seconds", "type": "f64", "documentation": "The time from the start of the video."}
+          ]
+        },
+        {
+          "name": "play",
+          "documentation": "Plays a decoder with a clock of its own at a rate, while other decoders ignore it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "rate", "type": "f64", "documentation": "How fast the video plays, 1 for its own speed."}
+          ]
+        },
+        {
+          "name": "pause",
+          "documentation": "Pauses a decoder with a clock of its own, while other decoders ignore it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "getTime",
+          "documentation": "Answers the time that a decoder with a clock of its own shows, or 0 for other decoders.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f64", "documentation": "The time in seconds."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the decoder go, with the reader of its file.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    }
+  ],
   "services": [
     {
       "name": "Accessibility",
@@ -1014,6 +1132,25 @@
           "parameters": [
             {"name": "event", "type": "struct<Event>", "documentation": "The event."}
           ]
+        }
+      ]
+    },
+    {
+      "name": "VideoDecoders",
+      "kind": "singleton",
+      "absent": "This platform has no decoder of video files.",
+      "documentation": "The decoder of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which the video of the engine opens the files of the package with.",
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once.",
+          "thread": "any",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "file", "type": "object<io.PackageReader>", "documentation": "The reader of the file."},
+            {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoder."}
+          ],
+          "returns": {"type": "object<VideoDecoder>", "documentation": "The decoder, which the caller releases."}
         }
       ]
     }

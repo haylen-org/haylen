@@ -929,8 +929,12 @@ class HaylenVideoDecoder {
         return JSON.stringify(this.runtime.hostedInWorker ? this.posted.get(id).state : this.runtime.page.video.info(id));
     }
 
-    control(id, playing, rate) {
-        this.runtime.page.video.control(id, playing, rate);
+    play(id, rate) {
+        this.runtime.page.video.play(id, rate);
+    }
+
+    pause(id) {
+        this.runtime.page.video.pause(id);
     }
 
     frame(id, pointer, width, height) {
@@ -1403,8 +1407,12 @@ class HaylenPageVideoLink {
         this.link.callPage("video.open", [id, type, parts]);
     }
 
-    control(id, playing, rate) {
-        this.link.callPage("video.control", [id, playing, rate]);
+    play(id, rate) {
+        this.link.callPage("video.play", [id, rate]);
+    }
+
+    pause(id) {
+        this.link.callPage("video.pause", [id]);
     }
 
     seek(id, seconds) {

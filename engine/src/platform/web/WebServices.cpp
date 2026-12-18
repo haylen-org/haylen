@@ -21,6 +21,7 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
+#include "platform/VideoDecodersService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
 #include "platform/web/WebDisplays.hpp"
 #include "platform/web/WebPage.hpp"
@@ -127,7 +128,7 @@ port::Services WebServices::create() {
     const auto system = std::make_shared<SystemService>("web", &WebServices::getSystemInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&WebServices::getUserDataDirectory, &WebServices::persistUserData, &WebServices::getUserDataRefusal);
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .audio = std::make_shared<audio::BrowserAudioOutput>(), .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .audio = std::make_shared<audio::BrowserAudioOutput>(), .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
 }
 
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.
@@ -289,7 +290,7 @@ void WebServices::announce(std::string_view text, bool interrupt) {
     haylen_js_announce(std::string(text).c_str(), interrupt ? 1 : 0);
 }
 
-std::unique_ptr<VideoDecoder> WebServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
+std::unique_ptr<NativeVideoDecoder> WebServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return std::make_unique<WebVideoDecoder>(*file, path);
 }
 

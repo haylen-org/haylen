@@ -4,24 +4,21 @@
 #include <string>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/Video.hpp"
-
-namespace haylen::platform {
-class Host;
-}
+#include "haylen/platform/VideoDecodersClient.hpp"
 
 namespace haylen::plugins {
 
-// Plays the videos of the app with the decoder of the platform, keeping each one current at the start of every frame until it is released or the app stops.
+// Plays the videos of the app with the decoder of the platform that `haylen.platform.VideoDecoders` provides, keeping each one current at the start of every frame until it is released or the app stops.
 class VideoPlugin final : public core::Plugin {
   public:
-    explicit VideoPlugin(platform::Host& platformHost) : host(platformHost) {}
-
     static constexpr std::string_view kService = "haylen.video.Video";
 
     void define(core::PluginDefinition& definition) override;
+    void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
@@ -42,7 +39,9 @@ class VideoPlugin final : public core::Plugin {
     // Whether a video loads or plays in a frame that its process mode runs, so its picture changes.
     [[nodiscard]] bool isMoving() const;
 
-    platform::Host& host;
+    // The object of the decoders of the platform, which is empty on a platform without them.
+    HaylenObject decodersObject{};
+    platform::VideoDecodersClient decoders;
     std::vector<std::shared_ptr<graphics::Video>> videos;
 
     // The videos the frame updates, kept between frames so they allocate nothing, and whether one of them loaded or played in the last frame.

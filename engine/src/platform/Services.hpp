@@ -22,7 +22,6 @@
 #include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemFont.hpp"
-#include "haylen/platform/VideoDecoder.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "haylen/platform/native/HaylenNative.h"
@@ -31,7 +30,6 @@
 
 namespace haylen::io {
 class Package;
-class PackageReader;
 } // namespace haylen::io
 
 namespace haylen::platform {
@@ -82,8 +80,6 @@ class Services final {
     static void cancel(std::uint64_t id);
     static void openScreen(const ScreenRequest& request);
     static void cancelScreen(std::uint64_t id);
-
-    [[nodiscard]] static std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
     // The audio output that the platform registered, or null where it registered none.
     [[nodiscard]] static std::shared_ptr<port::AudioOutput> getAudioOutput();

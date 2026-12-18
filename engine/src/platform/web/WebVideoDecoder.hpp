@@ -6,12 +6,12 @@
 #include <vector>
 
 #include "haylen/io/PackageReader.hpp"
-#include "haylen/platform/VideoDecoder.hpp"
+#include "platform/NativeVideoDecoder.hpp"
 
 namespace haylen::platform {
 
 // Plays a video file of the package in a video element of the page, which the `HaylenPageVideos` of `haylen-page.js` make from the bytes of the file, through the `HaylenVideoDecoder` of `haylen-runtime.js`. The element keeps its own clock, so the decoder hands it play, pause, seek and rate, reports its time and its newest picture, and passes on the sound that the page took from the element. The element learns its size and its length after it opens, so the decoder reports them once the page knows them.
-class WebVideoDecoder final : public VideoDecoder {
+class WebVideoDecoder final : public NativeVideoDecoder {
   public:
     // Hands the bytes of the file to the page in pieces. Throws `std::runtime_error` for a file the package cannot read.
     WebVideoDecoder(io::PackageReader& file, std::string_view path);
@@ -24,8 +24,9 @@ class WebVideoDecoder final : public VideoDecoder {
     Read readFrame(Frame& frame) override;
     bool readAudio(std::vector<float>& samples, double until) override;
     void seek(double seconds) override;
-    void control(bool playing, double rate) override;
-    [[nodiscard]] double getTime() const override;
+    void play(double rate) noexcept override;
+    void pause() noexcept override;
+    [[nodiscard]] double getTime() const noexcept override;
 
   private:
     // The pieces of the file that reach the page, and the samples that a read of the sound takes at most at once.
