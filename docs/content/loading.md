@@ -448,7 +448,7 @@ haylen app run ~/apps/my-game --target android --config Release
 haylen app package ~/apps/my-game --target android --format bundle
 ```
 
-The command `app run` builds, verifies and installs the release APK, signed with the upload key that `app sign` created. The Android backend writes the release of the `android` profile into `app/src/main/assets/app/` of the Gradle project that it generates, and the external native build of Gradle compiles the library of the app with the bootstrap for every ABI. The command `app package` with the format `bundle` copies the App Bundle for Google Play into `dist/` of the app.
+The command `app run` builds, verifies and installs the release APK, signed with the upload key that `app sign` created. The Android backend writes the release of the `android` profile into `app/src/main/assets/app/` of the Gradle project that it generates, and the external native build of Gradle compiles the library of the app with the bootstrap for the ABI of the device that the run plays on, or for every ABI of the build of `app build` and `app package`. The command `app package` with the format `bundle` copies the App Bundle for Google Play into `dist/` of the app.
 
 ```text
 assets/app/app.hmanifest       The signed manifest of the app domain.
