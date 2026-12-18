@@ -87,6 +87,14 @@ class ShaderTest : public ::testing::Test {
         return {bytes.begin(), bytes.end()};
     }
 
+    [[nodiscard]] static test::EngineFixture::Options deviceOf(gpu::Device::Language language) {
+        // clang-format off
+        return {.gpuDevice = [language] {
+            return std::make_unique<gpu::NullDevice>(language);
+        }};
+        // clang-format on
+    }
+
     [[nodiscard]] static test::EngineFixture::Options portDevice() {
         // clang-format off
         return {.gpuDevice = [] {
@@ -259,7 +267,6 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
     EXPECT_FALSE(graphics::Shader::uniformTypeFromName("mat3").has_value());
 }
 
-// The reader refuses bytes that are no package of this version, and every count, offset and size that points past the bytes it holds, before it allocates for it.
 // A program shares the library of other shaders when one of them declares every binding of the library that it declares with the same name, slot, size and type, so a binding that another version of the library names or types otherwise tells them apart, while the bindings of the shader itself never count.
 TEST_F(ShaderTest, TellsAProgramCompiledWithAnotherVersionOfTheLibrary) {
     const std::array<graphics::Shader, 2> library{graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small())), withLibraryTexture("haylen_table", 0)};
@@ -267,14 +274,39 @@ TEST_F(ShaderTest, TellsAProgramCompiledWithAnotherVersionOfTheLibrary) {
     const graphics::Shader renamed = withLibraryTexture("haylen_old_table", 0);
     const graphics::Shader layered = withLibraryTexture("haylen_table", 1);
 
-    EXPECT_TRUE(library[1].sharesLibraryWith("sprite", library));
-    EXPECT_TRUE(own.sharesLibraryWith("sprite", std::span(library).first(1)));
-    EXPECT_FALSE(library[1].sharesLibraryWith("sprite", std::span(library).first(1)));
-    EXPECT_FALSE(renamed.sharesLibraryWith("sprite", library));
-    EXPECT_FALSE(layered.sharesLibraryWith("sprite", library));
-    EXPECT_THROW((void)own.sharesLibraryWith("missing", library), std::invalid_argument);
+    test::EngineFixture fixture({}, nullptr, deviceOf(gpu::Device::Language::MetalMacos));
+    graphics::Device& device = fixture.engine().getGraphics();
+
+    EXPECT_TRUE(library[1].sharesLibraryWith(device, "sprite", library));
+    EXPECT_TRUE(own.sharesLibraryWith(device, "sprite", std::span(library).first(1)));
+    EXPECT_FALSE(library[1].sharesLibraryWith(device, "sprite", std::span(library).first(1)));
+    EXPECT_FALSE(renamed.sharesLibraryWith(device, "sprite", library));
+    EXPECT_FALSE(layered.sharesLibraryWith(device, "sprite", library));
+    EXPECT_THROW((void)own.sharesLibraryWith(device, "missing", library), std::invalid_argument);
 }
 
+// Only the code that the device runs counts, so the code for a device without storage buffers, whose library binds a data image instead, shares the library of the shaders of a build that carry no such device, while that code alone is told apart on such a device.
+TEST_F(ShaderTest, ComparesTheLibraryOfTheCodeThatTheDeviceRuns) {
+    const std::array<graphics::Shader, 1> library{withLibraryTexture("haylen_table", 0)};
+    Contents contents = test::ShaderPackages::small();
+    layout(contents).textures[0].name = "haylen_table";
+    layout(contents).samplers[0].name = "haylen_table_sampler";
+    graphics::ShaderPackage::Layout imageLayout = layout(contents);
+    imageLayout.textures[0].name = "haylen_lights_image";
+    contents.layouts.push_back(std::move(imageLayout));
+    contents.targets[1] = test::ShaderPackages::kGlsl300es;
+    contents.sources[1].target = test::ShaderPackages::kGlsl300es;
+    sprite(contents).codes[1].target = test::ShaderPackages::kGlsl300es;
+    sprite(contents).codes[1].layout = 1;
+    const graphics::Shader tiers = graphics::Shader::parse(test::ShaderPackages::write(contents));
+
+    for (const auto [language, shares] : {std::pair{gpu::Device::Language::MetalMacos, true}, std::pair{gpu::Device::Language::Glsl300es, false}}) {
+        test::EngineFixture fixture({}, nullptr, deviceOf(language));
+        EXPECT_EQ(tiers.sharesLibraryWith(fixture.engine().getGraphics(), "sprite", library), shares) << static_cast<int>(language);
+    }
+}
+
+// The reader refuses bytes that are no package of this version, and every count, offset and size that points past the bytes it holds, before it allocates for it.
 TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
     const std::vector<std::uint8_t> valid = test::ShaderPackages::write(test::ShaderPackages::small());
     EXPECT_EQ(readError(valid), std::nullopt);

@@ -131,8 +131,8 @@ class Shader final {
     // The features of a program of the package, in the order the source declares them.
     [[nodiscard]] std::vector<std::string_view> getProgramFeatures(std::string_view program) const;
 
-    // Whether every binding of the shader library that the program declares, each uniform block, storage buffer, texture and sampler whose name the library owns, is one that a program of one of the other shaders declares with the same slot, size and type, so a renderer tells a program compiled with another version of the library from one compiled with the library of its own shaders. Throws `std::invalid_argument` when the shader has no such program.
-    [[nodiscard]] bool sharesLibraryWith(std::string_view program, std::span<const Shader> others) const;
+    // Whether every binding of the shader library that the code of the program for the device declares, each uniform block, storage buffer, texture and sampler whose name the library owns, is one that a program of one of the other shaders declares with the same slot, size and type, so a renderer tells a program compiled with another version of the library from one compiled with the library of its own shaders. Only the code that the device runs counts, since the library declares other bindings for a device without storage buffers, and the shaders of the engine carry only the languages of the devices of their build. Throws `std::invalid_argument` when the shader has no such program or no code of it for the device.
+    [[nodiscard]] bool sharesLibraryWith(Device& device, std::string_view program, std::span<const Shader> others) const;
 
     // Grows every time the shader takes new contents.
     [[nodiscard]] std::uint32_t getVersion() const;
