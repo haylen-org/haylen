@@ -15,6 +15,7 @@
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Rect.hpp"
@@ -30,6 +31,7 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "haylen/viewport/ViewportClient.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -42,7 +44,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
         const char* name = "";
         haylen::math::Vec2 framebuffer;
         float pixelsPerPoint = 1.0F;
-        haylen::graphics::Viewport::ScalingPolicy policy = haylen::graphics::Viewport::ScalingPolicy::Fit;
+        haylen::viewport::ScalingPolicy policy = haylen::viewport::ScalingPolicy::Fit;
         haylen::ui::Scaling scaling{};
     };
 
@@ -78,7 +80,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
     void use(const Display& screen) {
         getFixture().host().setDpiScale(screen.pixelsPerPoint);
         getFixture().host().resize(screen.framebuffer);
-        getEngine().setScaling(screen.policy);
+        haylen::viewport::ViewportClient(getEngine().findObject(haylen::core::Names::intern(haylen::viewport::ViewportClient::kName))).setScaling(screen.policy);
         getUi().setScaling(screen.scaling);
         frames(3);
     }
@@ -204,7 +206,7 @@ const std::array<ScrollbarTest::Display, 6> ScrollbarTest::kScreens{{
     {.name = "small window", .framebuffer = {640.0F, 360.0F}},
     {.name = "physical", .framebuffer = {3840.0F, 2160.0F}, .pixelsPerPoint = 2.0F, .scaling = {.mode = haylen::ui::Scaling::Mode::Physical, .factor = 1.0F}},
     {.name = "physical 0.5x", .framebuffer = {3840.0F, 2160.0F}, .pixelsPerPoint = 2.0F, .scaling = {.mode = haylen::ui::Scaling::Mode::Physical, .factor = 0.5F}},
-    {.name = "unscaled", .framebuffer = {2560.0F, 1440.0F}, .pixelsPerPoint = 2.0F, .policy = haylen::graphics::Viewport::ScalingPolicy::None},
+    {.name = "unscaled", .framebuffer = {2560.0F, 1440.0F}, .pixelsPerPoint = 2.0F, .policy = haylen::viewport::ScalingPolicy::None},
 }};
 
 TEST_F(ScrollbarTest, KeepsTheBarOfAScrollInALaneBesideItsContentAtEveryScale) {

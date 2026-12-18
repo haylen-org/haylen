@@ -751,19 +751,19 @@ TEST(DeviceTest, UpdatesDynamicTexturesEveryFrameWithoutAllocating) {
 
 TEST(ViewportTest, FitLetterboxesAndConvertsCoordinates) {
     graphics::Viewport viewport;
-    viewport.update(math::Vec2(1920.0F, 1200.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::Fit);
+    viewport.update(math::Vec2(1920.0F, 1200.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Fit);
     EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 60.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(viewport.toDesign(math::Vec2(960.0F, 600.0F)), math::Vec2(960.0F, 540.0F));
     EXPECT_EQ(viewport.toFramebuffer(math::Vec2(0.0F, 0.0F)), math::Vec2(0.0F, 60.0F));
-    EXPECT_EQ(viewport.getScaling(), graphics::Viewport::ScalingPolicy::Fit);
+    EXPECT_EQ(viewport.getScaling(), viewport::ScalingPolicy::Fit);
     EXPECT_EQ(viewport.getDesignSize(), math::Vec2(1920.0F, 1080.0F));
     EXPECT_EQ(viewport.getFramebufferSize(), math::Vec2(1920.0F, 1200.0F));
 }
 
 TEST(ViewportTest, ExpandFillsTheScreenAroundTheDesignArea) {
     graphics::Viewport viewport;
-    viewport.update(math::Vec2(2340.0F, 1080.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::Expand, math::Insets{90.0F, 0.0F, 90.0F, 40.0F});
+    viewport.update(math::Vec2(2340.0F, 1080.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Expand, math::Insets{90.0F, 0.0F, 90.0F, 40.0F});
     EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 0.0F, 2340.0F, 1080.0F}));
     EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{-210.0F, 0.0F, 2340.0F, 1080.0F}));
     EXPECT_EQ(viewport.getSafeRect(), (math::Rect{-120.0F, 0.0F, 2160.0F, 1040.0F}));
@@ -773,36 +773,36 @@ TEST(ViewportTest, ExpandFillsTheScreenAroundTheDesignArea) {
 // A screen of the shape of the design area shows exactly the design area, whatever rounding a scale such as 25 over 24 brings, so the visible and safe areas start at 0 and never at a tiny negative number that prints as -0.
 TEST(ViewportTest, ShowsExactlyTheDesignAreaOnAScreenOfItsShape) {
     graphics::Viewport viewport;
-    for (const graphics::Viewport::ScalingPolicy policy : {graphics::Viewport::ScalingPolicy::Expand, graphics::Viewport::ScalingPolicy::Fill, graphics::Viewport::ScalingPolicy::FitWidth}) {
+    for (const viewport::ScalingPolicy policy : {viewport::ScalingPolicy::Expand, viewport::ScalingPolicy::Fill, viewport::ScalingPolicy::FitWidth}) {
         viewport.update(math::Vec2(2000.0F, 1125.0F), math::Vec2(1920.0F, 1080.0F), policy);
-        EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F})) << graphics::Viewport::scalingPolicyName(policy);
-        EXPECT_FALSE(std::signbit(viewport.getVisibleRect().x)) << graphics::Viewport::scalingPolicyName(policy);
-        EXPECT_FALSE(std::signbit(viewport.getSafeRect().x)) << graphics::Viewport::scalingPolicyName(policy);
+        EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F})) << core::EnumNames<viewport::ScalingPolicy>::name(policy);
+        EXPECT_FALSE(std::signbit(viewport.getVisibleRect().x)) << core::EnumNames<viewport::ScalingPolicy>::name(policy);
+        EXPECT_FALSE(std::signbit(viewport.getSafeRect().x)) << core::EnumNames<viewport::ScalingPolicy>::name(policy);
     }
 }
 
 TEST(ViewportTest, FillStretchAndPixelPerfect) {
     graphics::Viewport viewport;
-    viewport.update(math::Vec2(1000.0F, 1000.0F), math::Vec2(2000.0F, 1000.0F), graphics::Viewport::ScalingPolicy::Fill);
+    viewport.update(math::Vec2(1000.0F, 1000.0F), math::Vec2(2000.0F, 1000.0F), viewport::ScalingPolicy::Fill);
     EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{500.0F, 0.0F, 1000.0F, 1000.0F}));
 
-    viewport.update(math::Vec2(1000.0F, 1000.0F), math::Vec2(2000.0F, 1000.0F), graphics::Viewport::ScalingPolicy::Stretch);
+    viewport.update(math::Vec2(1000.0F, 1000.0F), math::Vec2(2000.0F, 1000.0F), viewport::ScalingPolicy::Stretch);
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(0.5F, 1.0F));
 
-    viewport.update(math::Vec2(1000.0F, 700.0F), math::Vec2(320.0F, 180.0F), graphics::Viewport::ScalingPolicy::PixelPerfect);
+    viewport.update(math::Vec2(1000.0F, 700.0F), math::Vec2(320.0F, 180.0F), viewport::ScalingPolicy::PixelPerfect);
     EXPECT_EQ(viewport.getPixelRect(), (math::Rect{20.0F, 80.0F, 960.0F, 540.0F}));
 
-    viewport.update(math::Vec2(0.0F, 0.0F), math::Vec2(0.0F, 0.0F), graphics::Viewport::ScalingPolicy::Fit);
+    viewport.update(math::Vec2(0.0F, 0.0F), math::Vec2(0.0F, 0.0F), viewport::ScalingPolicy::Fit);
     EXPECT_EQ(viewport.getFramebufferSize(), math::Vec2(1.0F, 1.0F));
 
-    EXPECT_EQ(graphics::Viewport::scalingPolicyFromName("expand"), graphics::Viewport::ScalingPolicy::Expand);
-    EXPECT_FALSE(graphics::Viewport::scalingPolicyFromName("zoom").has_value());
+    EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::fromName("expand"), viewport::ScalingPolicy::Expand);
+    EXPECT_FALSE(core::EnumNames<viewport::ScalingPolicy>::fromName("zoom").has_value());
 }
 
 TEST(ViewportTest, FitsTheWidthOrScalesNothing) {
     // A tall screen shows the whole design width and more height above and below the design area.
     graphics::Viewport viewport;
-    viewport.update(math::Vec2(1080.0F, 2400.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::FitWidth);
+    viewport.update(math::Vec2(1080.0F, 2400.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::FitWidth);
     EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 0.0F, 1080.0F, 2400.0F}));
     const math::Rect visible = viewport.getVisibleRect();
     EXPECT_EQ(visible.x, 0.0F);
@@ -811,32 +811,32 @@ TEST(ViewportTest, FitsTheWidthOrScalesNothing) {
     EXPECT_NEAR(visible.getCenter().y, 540.0F, 0.01F);
 
     // Without scaling a design unit is a point, so the visible area follows the window from the top left.
-    viewport.update(math::Vec2(2560.0F, 1600.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::None, {}, 2.0F);
+    viewport.update(math::Vec2(2560.0F, 1600.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::None, {}, 2.0F);
     EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1280.0F, 800.0F}));
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(2.0F, 2.0F));
-    EXPECT_EQ(graphics::Viewport::scalingPolicyName(graphics::Viewport::ScalingPolicy::FitWidth), "fitWidth");
+    EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::name(viewport::ScalingPolicy::FitWidth), "fitWidth");
 }
 
 TEST(ViewportTest, PixelPerfectShrinksByWholeDivisorsOnSmallFramebuffers) {
     graphics::Viewport viewport;
-    viewport.update(math::Vec2(800.0F, 600.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::PixelPerfect);
+    viewport.update(math::Vec2(800.0F, 600.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::PixelPerfect);
     EXPECT_EQ(viewport.getPixelRect(), (math::Rect{80.0F, 120.0F, 640.0F, 360.0F}));
     EXPECT_EQ(viewport.getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(1.0F / 3.0F, 1.0F / 3.0F));
 
-    viewport.update(math::Vec2(960.0F, 540.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::PixelPerfect);
+    viewport.update(math::Vec2(960.0F, 540.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::PixelPerfect);
     EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 0.0F, 960.0F, 540.0F}));
 }
 
 // A centered viewport lands on whole pixels, where the GPU places it, so pixel art never starts half a pixel in and input maps to the pixels the screen shows.
 TEST(ViewportTest, LandsOnWholePixels) {
     graphics::Viewport viewport;
-    viewport.update(math::Vec2(1001.0F, 601.0F), math::Vec2(500.0F, 300.0F), graphics::Viewport::ScalingPolicy::PixelPerfect);
+    viewport.update(math::Vec2(1001.0F, 601.0F), math::Vec2(500.0F, 300.0F), viewport::ScalingPolicy::PixelPerfect);
     EXPECT_EQ(viewport.getPixelRect(), (math::Rect{1.0F, 1.0F, 1000.0F, 600.0F}));
     EXPECT_EQ(viewport.getPixelsPerUnit(), math::Vec2(2.0F, 2.0F));
     EXPECT_EQ(viewport.toFramebuffer(math::Vec2(10.0F, 20.0F)), math::Vec2(21.0F, 41.0F));
 
-    viewport.update(math::Vec2(1366.0F, 769.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::Fit);
+    viewport.update(math::Vec2(1366.0F, 769.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Fit);
     const math::Rect fitted = viewport.getPixelRect();
 
     for (const float edge : {fitted.x, fitted.y, fitted.getRight(), fitted.getBottom()}) {
@@ -846,7 +846,7 @@ TEST(ViewportTest, LandsOnWholePixels) {
     EXPECT_EQ(viewport.toDesign(fitted.getMin()), math::Vec2(0.0F, 0.0F));
 
     // A design that fits into less than a pixel still takes one, so every conversion stays finite.
-    viewport.update(math::Vec2(1.0F, 2.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::Fit);
+    viewport.update(math::Vec2(1.0F, 2.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Fit);
     EXPECT_EQ(viewport.getPixelRect(), (math::Rect{0.0F, 1.0F, 1.0F, 1.0F}));
     EXPECT_TRUE(std::isfinite(viewport.toDesign(math::Vec2(1.0F, 1.0F)).y));
     EXPECT_TRUE(std::isfinite(viewport.getSafeRect().height));
@@ -859,7 +859,7 @@ TEST(GraphicsNamesTest, ParsesAndNamesBlendFilterWrapAndScalingValues) {
     EXPECT_FALSE(graphics::BlendMode::parse("burn").has_value());
     EXPECT_FALSE(graphics::Texture::filterFromName("cubic").has_value());
     EXPECT_FALSE(graphics::Texture::wrapFromName("diagonal").has_value());
-    EXPECT_FALSE(graphics::Viewport::scalingPolicyFromName("zoom").has_value());
+    EXPECT_FALSE(core::EnumNames<viewport::ScalingPolicy>::fromName("zoom").has_value());
 
     for (const std::string_view name : {"nearest", "linear"}) {
         const std::optional<graphics::Texture::Filter> filter = graphics::Texture::filterFromName(name);
@@ -874,14 +874,14 @@ TEST(GraphicsNamesTest, ParsesAndNamesBlendFilterWrapAndScalingValues) {
     }
 
     for (const std::string_view name : {"fit", "fill", "stretch", "expand", "pixelPerfect"}) {
-        const std::optional<graphics::Viewport::ScalingPolicy> policy = graphics::Viewport::scalingPolicyFromName(name);
+        const std::optional<viewport::ScalingPolicy> policy = core::EnumNames<viewport::ScalingPolicy>::fromName(name);
         ASSERT_TRUE(policy.has_value()) << name;
-        EXPECT_EQ(graphics::Viewport::scalingPolicyName(*policy), name);
+        EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::name(*policy), name);
     }
 
     EXPECT_EQ(graphics::Texture::filterFromName("linear"), graphics::Texture::Filter::Linear);
     EXPECT_EQ(graphics::Texture::wrapFromName("mirror"), graphics::Texture::Wrap::Mirror);
-    EXPECT_EQ(graphics::Viewport::scalingPolicyFromName("pixelPerfect"), graphics::Viewport::ScalingPolicy::PixelPerfect);
+    EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::fromName("pixelPerfect"), viewport::ScalingPolicy::PixelPerfect);
 }
 
 } // namespace haylen::graphics

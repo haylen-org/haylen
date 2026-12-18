@@ -22,7 +22,6 @@
 #include "core/kernel/FrameRunner.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/PluginScope.hpp"
-#include "graphics/ViewportMapping.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/EventsClient.hpp"
@@ -39,6 +38,7 @@
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TypesClient.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Outputs.hpp"
@@ -51,6 +51,7 @@
 #include "platform/EnginePlatform.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "plugins/BuiltInPlugins.hpp"
+#include "plugins/ViewportPlugin.hpp"
 
 namespace haylen::core {
 
@@ -160,7 +161,6 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.pointerEmulation.setTouchAsMouse(current.config.input.touchAsMouse);
     current.input.setScrollSpeed(current.config.input.scrollSpeed);
 
-    current.viewportMapping = std::make_unique<graphics::ViewportMapping>(*this, current);
     current.platform->readWindow();
 
     // The engine, its plugin set and the services of the contract that belong to one engine are services of the engine, and the plugins of the process start their parts of the engine first.
@@ -313,8 +313,6 @@ void Engine::stop() {
         attempt([&current, member] { current.plugins->stop(*member); });
         attempt([&current, member] { current.events.emit(PluginStopped{.id = member->getId()}); });
     }
-
-    current.platform->showTurnScreen(false);
 }
 
 // The frame runs its stages in order, and the frame runner of the kernel holds the parts of each stage.
@@ -342,8 +340,7 @@ void Engine::frame(double frameSeconds) {
     const bool halted = platform.isHalted();
     const bool hidden = platform.isHidden();
     const bool taking = platform.isTakingFrames();
-    runner.beginFrame(platform.canDraw(current.viewportMapping->hasWindowArea()));
-    current.viewportMapping->remap();
+    runner.beginFrame(platform.canDraw());
     current.clock.advance(halted ? 0.0 : frameSeconds);
     const auto delta = static_cast<float>(current.clock.getDelta());
 
@@ -416,7 +413,7 @@ void Engine::handleEvent(const platform::Event& event) {
     const EntryScope entry(*this, "event");
     platform::Event scaled = event;
     scaled.scroll *= state->input.getScrollSpeed();
-    for (const platform::Event& converted : state->pointerEmulation.convert(scaled, state->input, state->viewport)) {
+    for (const platform::Event& converted : state->pointerEmulation.convert(scaled, state->input, getService<graphics::Viewport>())) {
         dispatchEvent(converted);
     }
 }
@@ -431,7 +428,7 @@ void Engine::dispatchEvent(const platform::Event& event) {
         return;
     }
 
-    current.input.handleEvent(event, current.viewport);
+    current.input.handleEvent(event, getService<graphics::Viewport>());
 
     // The error screen takes the input of the stopped app, so its actions work even when a plugin fails on the same event.
     if (current.errorScreen) {
@@ -497,14 +494,6 @@ bool Engine::isBackgroundAudio() const noexcept {
     return state->platform->isBackgroundAudio();
 }
 
-void Engine::setScaling(graphics::Viewport::ScalingPolicy value) {
-    state->viewportMapping->setScaling(value);
-}
-
-void Engine::setDesignSize(math::Vec2 value) {
-    state->viewportMapping->setDesignSize(value);
-}
-
 bool Engine::isWindowAttached() const noexcept {
     return state->platform->isWindowAttached();
 }
@@ -515,7 +504,9 @@ std::string_view Engine::getLaunchReason() const noexcept {
 
 void Engine::setSafeAreaSimulation(std::optional<platform::SafeAreaSimulation> value) {
     state->platform->setSafeAreaSimulation(std::move(value));
-    state->viewportMapping->remap();
+    if (plugins::ViewportPlugin* viewport = findService<plugins::ViewportPlugin>()) {
+        viewport->remap();
+    }
 }
 
 const std::optional<platform::SafeAreaSimulation>& Engine::getSafeAreaSimulation() const noexcept {
@@ -851,7 +842,7 @@ audio::Mixer& Engine::getAudio() noexcept {
 }
 
 graphics::Viewport& Engine::getViewport() noexcept {
-    return state->viewport;
+    return getService<graphics::Viewport>();
 }
 
 input::Input& Engine::getInput() noexcept {
