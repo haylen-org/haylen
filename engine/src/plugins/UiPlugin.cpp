@@ -153,7 +153,7 @@ void UiPlugin::start(core::Engine& engine) {
     // clang-format on
 
     // The UI hears the input of the player in the order of the plugins, before the scenes, and the router hands it to the layers in the stage of the input.
-    listeners.add(engine.getInput().listen([this](const platform::Event& input) { event(input); }, getLifetime()));
+    listeners.add(engine.getService<input::Input>().listen([this](const platform::Event& input) { event(input); }, getLifetime()));
 
     safeAreaVisible = engine.getConfig().debug.showSafeArea;
     scaling = engine.getConfig().uiScaling;
@@ -169,7 +169,7 @@ void UiPlugin::start(core::Engine& engine) {
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
     };
-    context = std::make_unique<ui::Context>(*backend, focus, engine.getService<LocalizationPlugin>().getCatalog(), engine.getInput(), std::move(sources), engine.getService<TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, engine.getService<LocalizationPlugin>().getCatalog(), engine.getService<input::Input>(), std::move(sources), engine.getService<TextPlugin>().getRegistry());
     // clang-format on
 
     for (const auto& [name, theme] : themes) {
@@ -195,12 +195,12 @@ void UiPlugin::start(core::Engine& engine) {
 void UiPlugin::stop(core::Engine& engine) {
     listeners.clear();
     if (context) {
-        context->releaseControls(engine.getVirtualInput());
+        context->releaseControls(engine.getService<input::VirtualInput>());
     }
 
-    engine.getInput().setPointerCaptured(false);
-    engine.getInput().setControlAreas({});
-    engine.getActionMaps().setCapture({});
+    engine.getService<input::Input>().setPointerCaptured(false);
+    engine.getService<input::Input>().setControlAreas({});
+    engine.getService<input::ActionMaps>().setCapture({});
 
     // Pending image and sound loads finish into libraries that no longer exist, so they drop their result.
     images.reset();
@@ -232,7 +232,7 @@ void UiPlugin::stop(core::Engine& engine) {
     guiLayer.reset();
     backend = nullptr;
     imguiLayer.reset();
-    engine.getAppTextField().setTakenOver(false);
+    engine.getService<input::AppTextField>().setTakenOver(false);
     owner = nullptr;
 }
 
@@ -331,7 +331,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     drawBegun = false;
     currentDrawn = false;
     guiAppeared = false;
-    navigationInput.update(engine.getActions(), engine.getInput(), engine.getVirtualInput(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
+    navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
     const graphics::Viewport& viewport = engine.getViewport();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
     backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getDpiScale(), viewport.getVisibleRect().getSize()));
@@ -349,7 +349,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     const ui::StyleKey forcing = shownForcedColors ? ui::StyleKey::of(ui::StyleKey::Condition::ForcedColors) : ui::StyleKey();
     context->setSystemConditions(getSystemConditions(engine) | forcing);
     router.handleActions(navigationInput);
-    imguiLayer->beginFrame(delta, viewport, engine.getInput(), navigationInput, router);
+    imguiLayer->beginFrame(delta, viewport, engine.getService<input::Input>(), navigationInput, router);
     guiLayer->trackPointer(backend->getPointer().getPosition(), backend->getPointer().isTouch());
     context->noticeScreen(backend->getDensity(), backend->getPointsPerUnit());
     router.setMapping(&viewport, backend->getOrigin(), backend->getScale());
@@ -370,7 +370,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     const bool known = !catalog.getLanguage().empty();
     const text::Direction resolved = direction == text::Direction::Auto ? (known ? catalog.getDirection(catalog.getLanguage()) : text::Direction::LeftToRight) : direction;
     context->setBaseWriting(resolved, catalog.getLanguage());
-    focus.update(navigationInput, engine.getInput().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
+    focus.update(navigationInput, engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
 
     // The actions of screen readers reach the elements of the last frame, which the tree forgets once it starts the elements of this one.
     platform::Accessibility& accessibility = engine.getAccessibility();
@@ -953,13 +953,13 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     camera.setZoom({drawing.getScale(), drawing.getScale()});
     layers.removeEnded();
     layers.draw({.renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), .camera = camera});
-    engine.getAppTextField().setTakenOver(drawing.getTextSession().isActive());
-    context->applyControls(engine.getVirtualInput());
+    engine.getService<input::AppTextField>().setTakenOver(drawing.getTextSession().isActive());
+    context->applyControls(engine.getService<input::VirtualInput>());
 
     // The action map of the next frame ignores mouse buttons while the interface owns the pointer, so a click on a button never reaches gameplay, and it leaves the presses the interface answers itself to the interface, such as the cancel that closes a popup. A finger that lands on a touch control from now on belongs to the touch controls.
-    engine.getInput().setPointerCaptured(isUsingPointer());
-    engine.getInput().setControlAreas(drawing.getTouchControls());
-    engine.getActionMaps().setCapture(getCapture());
+    engine.getService<input::Input>().setPointerCaptured(isUsingPointer());
+    engine.getService<input::Input>().setControlAreas(drawing.getTouchControls());
+    engine.getService<input::ActionMaps>().setCapture(getCapture());
 }
 
 // A text field that edits takes every key, and a control that listens for a binding takes every key and gamepad button. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself.
@@ -1645,7 +1645,7 @@ bool UiPlugin::isUsingPointer() const {
         return false;
     }
 
-    const std::optional<std::uint64_t> finger = owner->getPointerEmulation().getMouseFinger();
+    const std::optional<std::uint64_t> finger = owner->getService<input::PointerEmulation>().getMouseFinger();
     return finger ? router.isUsingPointer(*finger) : router.isUsingPointer();
 }
 

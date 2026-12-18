@@ -32,7 +32,7 @@ void ReturnHoldPlugin::start(core::Engine& engine) {
     listeners.add(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { hold.cancel(); }));
 
     // clang-format off
-    listeners.add(engine.getInput().listen([this, &engine](const platform::Event& event) {
+    listeners.add(engine.getService<input::Input>().listen([this, &engine](const platform::Event& event) {
         if (engine.isLaunched()) {
             hold.handleEvent(event, engine.getWindow().getDpiScale());
         }
@@ -45,7 +45,7 @@ void ReturnHoldPlugin::stop(core::Engine&) {
 }
 
 void ReturnHoldPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext& context) {
-    if (engine.isLaunched() && hold.update(context.delta, engine.getInput())) {
+    if (engine.isLaunched() && hold.update(context.delta, engine.getService<input::Input>())) {
         engine.quit();
     }
 }

@@ -207,7 +207,7 @@ The gizmo itself, `graphics::Gizmo`, knows no dimension and no renderer. It sees
 haylen::graphics3d::Gizmo3D gizmo(engine.getGraphics(), {.modes = {.scale = false}, .space = haylen::graphics::Gizmo::Space::Local});
 gizmo.setWorld(world);
 
-const auto input = haylen::graphics::Gizmo::readInput(engine.getInput(), {});
+const auto input = haylen::graphics::Gizmo::readInput(engine.getService<haylen::input::Input>(), {});
 if (gizmo.update(camera, engine.getViewport().getVisibleRect(), input, deltaTime)) {
     const haylen::math::Transform3D& transform = gizmo.getGizmo().getTransform();
     world->setTransform(crate, transform.toMatrix());

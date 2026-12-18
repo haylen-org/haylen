@@ -499,10 +499,10 @@ TEST_F(InputLuaTest, GivesEachPlayerAnActionMapWithItsOwnDevices) {
     EXPECT_EQ(lua("return input.gamepadConnected(8)"), "false");
 
     // A map that Lua lets go of leaves the engine at the next frame.
-    const std::size_t before = fixture.engine().getActionMaps().size();
+    const std::size_t before = fixture.engine().getService<haylen::input::ActionMaps>().size();
     lua("keyboard = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getActionMaps().size(), before - 1);
+    EXPECT_EQ(fixture.engine().getService<haylen::input::ActionMaps>().size(), before - 1);
 }
 
 TEST_F(InputLuaTest, RumblesGamepadsAndNamesTheirFaceButtons) {

@@ -67,17 +67,6 @@ namespace haylen::text {
 class Font;
 }
 
-namespace haylen::input {
-class ActionMap;
-class ActionMaps;
-class AppTextField;
-class GamepadMotion;
-class GestureRecognizer;
-class Input;
-class PointerEmulation;
-class VirtualInput;
-} // namespace haylen::input
-
 namespace haylen::io {
 class Package;
 }
@@ -464,14 +453,6 @@ class Engine final {
     [[nodiscard]] graphics::ScreenCanvas& getScreenCanvas();
     [[nodiscard]] audio::Mixer& getAudio() noexcept;
     [[nodiscard]] graphics::Viewport& getViewport() noexcept;
-    [[nodiscard]] input::Input& getInput() noexcept;
-    [[nodiscard]] input::GestureRecognizer& getGestures() noexcept;
-    [[nodiscard]] input::ActionMap& getActions() noexcept;
-    [[nodiscard]] input::ActionMaps& getActionMaps() noexcept;
-    [[nodiscard]] input::VirtualInput& getVirtualInput() noexcept;
-    [[nodiscard]] input::GamepadMotion& getGamepadMotion() noexcept;
-    [[nodiscard]] input::PointerEmulation& getPointerEmulation() noexcept;
-    [[nodiscard]] input::AppTextField& getAppTextField() noexcept;
     [[nodiscard]] assets::Manager& getAssets() noexcept;
     [[nodiscard]] content::ContentManager& getContent() noexcept;
     [[nodiscard]] platform::Bridge& getPlatform() noexcept;

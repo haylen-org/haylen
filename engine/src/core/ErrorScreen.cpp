@@ -135,12 +135,12 @@ std::string ErrorScreen::buildReport() const {
 
 bool ErrorScreen::isTouchDevice() const {
     const std::string_view platform = engine.getPlatformName();
-    return platform == "android" || platform == "ios" || engine.getInput().getLastDevice() == input::InputDevice::Touch;
+    return platform == "android" || platform == "ios" || engine.getService<input::Input>().getLastDevice() == input::InputDevice::Touch;
 }
 
 // A gamepad drives the screen once it was the last device, and on TVs, which have no pointer, from the start.
 bool ErrorScreen::isGamepadDriven() const {
-    return engine.getInput().getLastDevice() == input::InputDevice::Gamepad || !engine.getWindow().hasPointerDevice();
+    return engine.getService<input::Input>().getLastDevice() == input::InputDevice::Gamepad || !engine.getWindow().hasPointerDevice();
 }
 
 // The screen shows going back only in a recoverable app and closing only in an app that another app launched.
@@ -415,7 +415,7 @@ void ErrorScreen::performAccessibility() {
 void ErrorScreen::update() {
     performAccessibility();
 
-    const input::Input& input = engine.getInput();
+    const input::Input& input = engine.getService<input::Input>();
     const float line = kLineStep * getUnit();
     for (std::size_t index = 0; index < input::Input::kMaxGamepads; ++index) {
         if (input.isGamepadPressed(index, input::GamepadButton::DpadLeft)) {

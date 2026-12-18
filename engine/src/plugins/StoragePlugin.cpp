@@ -11,6 +11,7 @@
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/input/ActionMaps.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
@@ -193,7 +194,7 @@ void StoragePlugin::captureEnginePreferences(core::Engine& engine) {
     values.set("audio.volume", std::move(volumes));
     values.set("audio.muted", std::move(muted));
     values.set("window.fullscreen", engine.getWindow().isFullscreen());
-    values.set("input.actions", engine.getActions().save());
+    values.set("input.actions", engine.getService<input::ActionMaps>().getDefault()->save());
 }
 
 void StoragePlugin::applyEnginePreferences(core::Engine& engine) {
@@ -226,7 +227,7 @@ void StoragePlugin::applyEnginePreferences(core::Engine& engine) {
 
     const core::Json actions = getStoredPreference(values, "input.actions", core::Json::value_t::object);
     if (!actions.is_null()) {
-        engine.getActions().load(actions);
+        engine.getService<input::ActionMaps>().getDefault()->load(actions);
     }
 }
 
