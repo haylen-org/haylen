@@ -73,6 +73,7 @@ Audio:
 What the host records and changes:
 
 - User data goes to a folder that the test chooses, and `getPersistCount()` counts the requests to make it durable.
+- The method `createRuntimePlugin()` makes the plugin of the headless runtime, `haylen.platform.headless`, which the engine fixture and the headless player add to the plugins of the process first. It provides `haylen.platform.CrashReports`, whose report file and context `getCrashReports()` returns, since the headless host installs no handlers of native crashes.
 - Bridge calls go to `getPlatformCalls()` with their JSON parameters and byte buffers, instead of reaching native code. The calls that the bridge gave up through a timeout or a cancel go to `getCancelledCalls()`.
 - The methods `resize(size)`, `setSafeAreaInsets(insets)`, `setFold(fold)` and `setGamepad(index, state)` change what the engine sees. The methods `getTitle()`, `getCursor()`, `getMouseMode()`, `isKeyboardVisible()` and `isQuitRequested()` report what the engine asked for.
 - The method `getNativeViews()` returns the `platform::NativeViews` of the headless screen. A test calls its `reserveInsets(key, insets)`, `releaseInsets(key)`, `coverApp()` and `uncoverApp()` from any thread, the way the native views of plugins do. The engine takes them at the start of the next frame, and they outlive the engines that a test restarts on the host.

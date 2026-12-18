@@ -126,10 +126,6 @@ class System final {
     // Stops every gamepad that rumbles, which the engine does when the app loses the focus or stops.
     void stopRumbles();
 
-    // Captures the native crashes of the process into the report file, where the platform catches them, with the JSON object of the context that the frame thread publishes last.
-    void guardCrashes(const std::filesystem::path& report);
-    void setCrashContext(std::string_view json);
-
     // Keeps the callback of a call that a platform may gate until its answer, and returns what the platform calls with the answer from any thread, which reaches the callback at the next pump, such as the answers of the fullscreen of the window.
     [[nodiscard]] std::function<void(SystemAnswer)> awaitAnswer(std::function<void(SystemAnswer)> callback);
 

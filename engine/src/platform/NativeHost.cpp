@@ -4,7 +4,6 @@
 #include <string>
 #include <utility>
 
-#include "platform/CrashGuard.hpp"
 #include "platform/Player.hpp"
 #include "platform/Services.hpp"
 
@@ -373,14 +372,6 @@ std::optional<SystemFont> NativeHost::findSystemFont(char32_t codePoint) {
 
 std::vector<std::uint8_t> NativeHost::readSystemFont(const SystemFont& font) {
     return Services::readSystemFont(font);
-}
-
-void NativeHost::guardCrashes(const std::filesystem::path& report) {
-    CrashGuard::setReport(report);
-}
-
-void NativeHost::setCrashContext(std::string_view json) {
-    CrashGuard::setContext(json);
 }
 
 Host::BlockedReason NativeHost::getBlockedReason() const {

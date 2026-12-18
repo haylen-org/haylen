@@ -14,14 +14,14 @@ class CrashGuard final {
     static constexpr std::size_t kContextSize = 32768;
     static constexpr std::size_t kPathSize = 4096;
 
-    // Installs the handlers once per process. The start of the process, `Process::start`, calls it before the services of the platform and the native parts of plugins load, so a crash reporter that a plugin installs finds the guard and hands each crash on to it.
+    // Installs the handlers once per process, which `CrashReportsService::install` does as the process starts.
     static void install();
 
-    // Points the handlers at the report file of the app that plays, replacing the file of an earlier app of the process. A path longer than `kPathSize` turns the reports off.
+    // Points the handlers at the report file of the app that plays, replacing the file of an earlier app of the process, or turns the reports off for an empty path. Throws `std::invalid_argument` for a path of `kPathSize` characters or more.
     static void setReport(const std::filesystem::path& report);
 
     // Publishes the JSON object that a report carries as its context, or `{}` when it is larger than `kContextSize` bytes.
-    static void setContext(std::string_view json);
+    static void setContext(std::string_view json) noexcept;
 
     // Writes the report of a crash with the reason to the file of `setReport`, which is all the handler does before the crash goes on.
     static void writeReport(std::string_view reason) noexcept;
