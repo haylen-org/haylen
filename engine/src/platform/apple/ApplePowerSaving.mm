@@ -13,7 +13,7 @@ void ApplePowerSaving::observe() {
 }
 
 void ApplePowerSaving::report() {
-    Process::getSystemState().reportPowerSaving(NSProcessInfo.processInfo.lowPowerModeEnabled == YES);
+    Process::getCurrent().getSystemState().reportPowerSaving(NSProcessInfo.processInfo.lowPowerModeEnabled == YES);
 }
 
 } // namespace haylen::platform

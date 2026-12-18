@@ -43,7 +43,6 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ConsoleRelay.hpp"
-#include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -585,11 +584,11 @@ void WebPage::setOnline(bool online) {
 }
 
 void WebPage::setTheme(bool dark) {
-    Process::getSystemState().reportTheme(dark ? Theme::Dark : Theme::Light);
+    Process::getCurrent().getSystemState().reportTheme(dark ? Theme::Dark : Theme::Light);
 }
 
 void WebPage::setTimeZone(const char* zone) {
-    Process::getSystemState().reportTimeZone(zone);
+    Process::getCurrent().getSystemState().reportTimeZone(zone);
 }
 
 // The page reports the languages of the browser as a JSON list of language tags, and a list that the engine cannot read fails the call with a sentence that says why.
@@ -602,7 +601,7 @@ void WebPage::setLanguages(const char* json) {
         throw std::invalid_argument(core::JsonValidator::describe(failure, text, "The list of languages that the page reported"));
     }
 
-    Process::getSystemState().reportLanguages(languages);
+    Process::getCurrent().getSystemState().reportLanguages(languages);
 }
 
 // A full battery on mains power does not charge, as on the other platforms.
@@ -617,7 +616,7 @@ void WebPage::setBattery(double level, bool charging, bool full) {
         battery.state = Battery::State::Discharging;
     }
 
-    Process::getSystemState().reportBattery(battery);
+    Process::getCurrent().getSystemState().reportBattery(battery);
 }
 
 // The default font size of the browser grows text of every size alike, and the browser tells nothing about screen readers, so the page never reports one.
@@ -632,7 +631,7 @@ void WebPage::setAccessibility(double textScale, bool reducedMotion, bool highCo
         }
     }
 
-    Process::getSystemState().reportAccessibilitySettings({.textScale = textCurve.getFactor(), .textCurve = textCurve, .reducedMotion = reducedMotion, .highContrast = highContrast, .reducedTransparency = reducedTransparency, .screenReader = false, .forcedColors = colors});
+    Process::getCurrent().getSystemState().reportAccessibilitySettings({.textScale = textCurve.getFactor(), .textCurve = textCurve, .reducedMotion = reducedMotion, .highContrast = highContrast, .reducedTransparency = reducedTransparency, .screenReader = false, .forcedColors = colors});
 }
 
 std::vector<std::vector<std::byte>> WebPage::readBuffers(const std::uint32_t* table, int count) {
@@ -797,19 +796,19 @@ EMSCRIPTEN_KEEPALIVE int haylen_web_audio_stream_room(void* stream) {
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_reserve_insets(const char* key, float left, float top, float right, float bottom) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().reserveInsets(key, {.left = left, .top = top, .right = right, .bottom = bottom}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().reserveInsets(key, {.left = left, .top = top, .right = right, .bottom = bottom}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_release_insets(const char* key) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().releaseInsets(key); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().releaseInsets(key); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_cover_app() {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().coverApp(); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().coverApp(); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_uncover_app() {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().uncoverApp(); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().uncoverApp(); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_edit(const char* operations, const std::uint32_t* buffers, int count) {

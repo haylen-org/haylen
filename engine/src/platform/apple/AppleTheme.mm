@@ -12,11 +12,11 @@ namespace haylen::platform {
 #if TARGET_OS_OSX
 void AppleTheme::report(NSAppearance* appearance) {
     const bool dark = [[appearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]] isEqualToString:NSAppearanceNameDarkAqua];
-    Process::getSystemState().reportTheme(dark ? Theme::Dark : Theme::Light);
+    Process::getCurrent().getSystemState().reportTheme(dark ? Theme::Dark : Theme::Light);
 }
 #else
 void AppleTheme::report(UITraitCollection* traits) {
-    Process::getSystemState().reportTheme(traits.userInterfaceStyle == UIUserInterfaceStyleDark ? Theme::Dark : Theme::Light);
+    Process::getCurrent().getSystemState().reportTheme(traits.userInterfaceStyle == UIUserInterfaceStyleDark ? Theme::Dark : Theme::Light);
 }
 
 // The view is hidden and never takes a touch, so it only carries the traits of the window.

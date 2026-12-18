@@ -57,25 +57,26 @@ const Player::Options& Player::getOptions() noexcept {
 }
 
 int Player::getExitStatus() noexcept {
-    return getProcess().exitStatus;
+    return Process::getCurrent().getExitStatus();
 }
 
 // A player that fails to start leaves the services of the platform as it found them, so the process ends without a player to clean up.
 void Player::create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options) {
-    Services::initialize();
+    Process& process = Process::getCurrent();
+    process.getServices().initialize();
     try {
         prepare(argc, argv, std::move(nativeHost), options);
     } catch (...) {
-        getProcess().current.reset();
-        Services::shutdown();
+        process.setPlayer(nullptr);
+        process.getServices().shutdown();
         throw;
     }
 }
 
 void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options) {
-    Process& process = getProcess();
-    process.current = std::make_unique<Player>(std::move(nativeHost), options);
-    Player& runtime = *process.current;
+    Process& process = Process::getCurrent();
+    process.setPlayer(std::make_unique<Player>(std::move(nativeHost), options));
+    Player& runtime = getCurrent();
     LaunchOptions launchOptions = LaunchOptions::parse(argc, argv);
     // A release build carries the bootstrap of its app and plays its protected release, which never runs in development.
     if (launchOptions.development && content::Bootstrap::find() != nullptr) {
@@ -103,7 +104,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
 
     // clang-format off
     runtime.pending = runtime.load([&launchOptions] {
-        return launchOptions.package.empty() ? Services::openBundledPackage() : SdkShaders::mount(io::Package::open(launchOptions.package), SdkShaders::find());
+        return launchOptions.package.empty() ? Process::getCurrent().getServices().openBundledPackage() : SdkShaders::mount(io::Package::open(launchOptions.package), SdkShaders::find());
     });
     // clang-format on
     runtime.package = runtime.pending.package;
@@ -113,7 +114,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
     const auto links = RuntimeServices::find<LinksClient>(getKernel());
     if (!launchOptions.link.empty()) {
         if (links.forward(identifier, launchOptions.link)) {
-            process.launchForwarded = true;
+            process.setLaunchForwarded();
             return;
         }
 
@@ -132,7 +133,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
 }
 
 bool Player::isLaunchForwarded() noexcept {
-    return getProcess().launchForwarded;
+    return Process::getCurrent().isLaunchForwarded();
 }
 
 const core::AppConfig& Player::getOpeningConfig() noexcept {
@@ -262,7 +263,7 @@ void Player::fail(std::string_view reason) {
         return;
     }
 
-    getProcess().exitStatus = 1;
+    Process::getCurrent().setExitStatus(1);
     runtime.host->closeWindow();
 }
 
@@ -294,13 +295,13 @@ void Player::handleEvent(const Event& event) {
         return;
     }
 
-    if (const std::unique_ptr<Player>& current = getProcess().current) {
+    if (Player* current = Process::getCurrent().getPlayer()) {
         current->deliver(event);
     }
 }
 
 bool Player::isHalted() noexcept {
-    const std::unique_ptr<Player>& current = getProcess().current;
+    const Player* current = Process::getCurrent().getPlayer();
     if (current == nullptr) {
         return false;
     }
@@ -310,27 +311,11 @@ bool Player::isHalted() noexcept {
 }
 
 void Player::postEvent(Event event) {
-    Process& process = getProcess();
-    const std::scoped_lock lock(process.postedMutex);
-    process.posted.push_back(std::move(event));
-}
-
-std::vector<Event> Player::takePostedEvents() {
-    Process& process = getProcess();
-    const std::scoped_lock lock(process.postedMutex);
-    return std::exchange(process.posted, {});
+    Process::getCurrent().postEvent(std::move(event));
 }
 
 void Player::postBack() {
-    Process& process = getProcess();
-    const std::scoped_lock lock(process.postedMutex);
-    ++process.backPresses;
-}
-
-int Player::takeBackPresses() {
-    Process& process = getProcess();
-    const std::scoped_lock lock(process.postedMutex);
-    return std::exchange(process.backPresses, 0);
+    Process::getCurrent().postBack();
 }
 
 // Back reaches the app as escape, a launched app included, which leaves only through the hold of the player.
@@ -339,26 +324,22 @@ void Player::pressBack() {
     deliver({.type = Event::Type::KeyUp, .key = input::Key::Escape, .fromBackButton = true});
 }
 
-void Player::setRuntime(std::unique_ptr<core::Plugin> plugin) {
-    getProcess().runtime = std::move(plugin);
-}
-
 core::Kernel& Player::getKernel() noexcept {
-    return getProcess().kernel;
+    return Process::getCurrent().getKernel();
 }
 
 // The plugins of the process are those of the executable, which the first phase configures. A plugin that ends the process leaves its status for the exit of the process, and a plugin that cannot start ends it with the status 1, with its failure in the log and on the page, since no app runs without the plugins of its process.
 bool Player::launchProcess(core::Kernel::Phase phase) {
-    Process& process = getProcess();
-    if (process.processEnded) {
+    Process& process = Process::getCurrent();
+    if (process.isEnded()) {
         return false;
     }
 
-    core::Kernel& kernel = process.kernel;
+    core::Kernel& kernel = process.getKernel();
     try {
         if (kernel.getScope() == nullptr) {
             core::PluginSet set(kernel);
-            set.addBuiltIn(std::move(process.runtime));
+            set.addBuiltIn(process.takeRuntime());
             core::Application::configureProcess(set);
             kernel.configure(std::move(set));
         }
@@ -368,8 +349,7 @@ bool Player::launchProcess(core::Kernel::Phase phase) {
         const std::string reason = std::format("The plugins of the process could not start. {}", error.what());
         core::Log::error("{}", reason);
         reportFailure(core::AppError(reason).toJson());
-        process.exitStatus = 1;
-        process.processEnded = true;
+        process.end(1);
         return false;
     }
 
@@ -378,22 +358,16 @@ bool Player::launchProcess(core::Kernel::Phase phase) {
         return true;
     }
 
-    process.exitStatus = exit->status;
-    process.processEnded = true;
+    process.end(exit->status);
     return false;
 }
 
 void Player::shutdownProcess() noexcept {
-    getProcess().kernel.shutdown();
-}
-
-Player::Process& Player::getProcess() noexcept {
-    static Process& process = *new Process();
-    return process;
+    Process::getCurrent().getKernel().shutdown();
 }
 
 Player& Player::getCurrent() noexcept {
-    return *getProcess().current;
+    return *Process::getCurrent().getPlayer();
 }
 
 // Creates the application with the plugins of its engine and reads the package configuration with the sections that those plugins read, turning any failure into an app that shows the error. A package that opened stays with the failed app, so a restart tries it again, and an app in development restarts as soon as its files change.
@@ -496,7 +470,7 @@ void Player::frame(double seconds) {
         return;
     }
 
-    platform::Process::getEmbedding().report(core::EmbeddingClient::ReportKind::FrameFinished);
+    Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::FrameFinished);
 
     // Every platform reads the events of the next frame after this one returns, so the frame ends once the displays can take another frame, and that input reaches the screen as soon as they allow.
     runtime.engine->getGraphics().getGpu().waitForDisplay();
@@ -517,11 +491,12 @@ void Player::play(double seconds) {
         engine->handleEvent({.type = Event::Type::LowMemory, .memoryLevel = *level});
     }
 
-    for (const Event& event : takePostedEvents()) {
+    Process& process = Process::getCurrent();
+    for (const Event& event : process.takePostedEvents()) {
         deliver(event);
     }
 
-    for (int press = takeBackPresses(); press > 0 && engine->isRunning(); --press) {
+    for (int press = process.takeBackPresses(); press > 0 && engine->isRunning(); --press) {
         pressBack();
     }
 
@@ -581,7 +556,7 @@ void Player::endSplashScreenWhenDue() {
 }
 
 bool Player::isBackToSystem() {
-    const std::unique_ptr<Player>& current = getProcess().current;
+    const Player* current = Process::getCurrent().getPlayer();
     if (current == nullptr) {
         return true;
     }
@@ -598,12 +573,12 @@ bool Player::isBackToSystem() {
 }
 
 core::Engine* Player::getEngine() noexcept {
-    const std::unique_ptr<Player>& current = getProcess().current;
+    const Player* current = Process::getCurrent().getPlayer();
     return current != nullptr ? current->engine.get() : nullptr;
 }
 
 gpu::Device* Player::getGpuDevice() noexcept {
-    const std::unique_ptr<Player>& current = getProcess().current;
+    const Player* current = Process::getCurrent().getPlayer();
     if (current == nullptr || current->engine == nullptr) {
         return nullptr;
     }
@@ -612,12 +587,12 @@ gpu::Device* Player::getGpuDevice() noexcept {
 }
 
 bool Player::isDrawing() noexcept {
-    const std::unique_ptr<Player>& current = getProcess().current;
+    const Player* current = Process::getCurrent().getPlayer();
     return current != nullptr && current->engine != nullptr && !current->frameHeld && current->engine->isDrawing();
 }
 
 void Player::requestRedraw() noexcept {
-    const std::unique_ptr<Player>& current = getProcess().current;
+    const Player* current = Process::getCurrent().getPlayer();
     if (current != nullptr && current->engine != nullptr) {
         current->engine->requestRedraw();
     }
@@ -634,9 +609,10 @@ Player::Back Player::routeBack(bool pressed) {
 }
 
 void Player::cleanup() {
+    Process& process = Process::getCurrent();
     getCurrent().close();
-    getProcess().current.reset();
-    Services::shutdown();
+    process.setPlayer(nullptr);
+    process.getServices().shutdown();
 }
 
 void Player::launch() {
@@ -667,7 +643,7 @@ void Player::launch() {
         core::Json report = core::AppError(error.what()).toJson();
         report["phase"] = "startup";
         reportFailure(report);
-        platform::Process::getEmbedding().report(core::EmbeddingClient::ReportKind::StartFailed, report.dump());
+        Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::StartFailed, report.dump());
     }
 
     if (engine == nullptr) {
@@ -682,7 +658,7 @@ void Player::launch() {
     }
 
     if (playing) {
-        platform::Process::getEmbedding().report(core::EmbeddingClient::ReportKind::Started);
+        Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::Started);
     }
 }
 
@@ -697,7 +673,7 @@ void Player::leaveFailedStart() {
         return;
     }
 
-    getProcess().exitStatus = 1;
+    Process::getCurrent().setExitStatus(1);
     host->closeWindow();
 }
 
@@ -721,11 +697,11 @@ void Player::close() noexcept {
         return;
     }
 
-    getProcess().exitStatus = engine->getExitStatus();
+    Process::getCurrent().setExitStatus(engine->getExitStatus());
     engine.reset();
 
     if (playing) {
-        platform::Process::getEmbedding().report(core::EmbeddingClient::ReportKind::Stopped);
+        Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::Stopped);
     }
 }
 
