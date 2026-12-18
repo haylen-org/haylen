@@ -140,8 +140,14 @@ EM_JS(char*, haylen_js_release_address, (), {
 
 namespace haylen::platform {
 
+// The page puts the element that holds the canvas in fullscreen, locks the pointer during an input of the person, keeps the screen on through a wake lock and shows a splash of its own, and its app never ends itself.
 port::Services WebServices::createOnPage() {
-    return create(port::Provision::of(std::make_shared<sdl::WindowService>()));
+    sdl::WindowService::Parts parts{.isFullscreen = &WebPage::isFullscreen, .setFullscreen = &WebPage::setFullscreen, .refuseMouseMode = &WebPage::refuseMouseMode, .awaitMouseLock = &WebServices::awaitPointerLock, .endSplashScreen = &WebPage::endSplashScreen, .keepScreenOn = &WebPage::setScreenKeptOn, .canQuit = false};
+    return create(port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
+}
+
+void WebServices::awaitPointerLock(std::function<void(SystemAnswer answer)> answer) {
+    WebPage::awaitPointerLock(true, std::move(answer));
 }
 
 port::Services WebServices::createInWorker() {
