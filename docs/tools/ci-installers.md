@@ -133,7 +133,6 @@ jobs:
           ref: ${{ env.HAYLEN_REF }}
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
-      - run: brew install ninja
       - uses: actions/cache@v6
         id: engine
         with:
@@ -167,7 +166,6 @@ jobs:
           ref: ${{ env.HAYLEN_REF }}
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
-      - run: brew install ninja
       - uses: actions/cache@v6
         with:
           path: |
@@ -261,7 +259,6 @@ jobs:
           ref: ${{ env.HAYLEN_REF }}
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
-      - run: brew install ninja
       - uses: actions/cache@v6
         with:
           path: |
@@ -374,7 +371,6 @@ jobs:
           ref: ${{ env.HAYLEN_REF }}
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
-      - run: brew install ninja
       - uses: actions/cache@v6
         with:
           path: |
@@ -456,7 +452,7 @@ jobs:
       # The NDK and the platform that the build guide of the engine lists for Android.
       - run: sdkmanager "ndk;30.0.16248370" "platforms;android-37.2"
       # The desktop SDK of this system holds the content tool of the release.
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
       - uses: actions/cache@v6
         id: engine
         with:
@@ -509,7 +505,6 @@ jobs:
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
       - uses: ilammy/msvc-dev-cmd@v1.13.0
-      - run: pip install ninja
       - uses: actions/cache@v6
         id: engine
         with:
@@ -556,9 +551,7 @@ jobs:
           ref: ${{ env.HAYLEN_REF }}
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev dpkg-dev
-      # The AppImage generator of CPack needs a newer CMake than the one of the runner.
-      - run: pip install cmake
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev dpkg-dev
       - uses: actions/cache@v6
         id: engine
         with:
@@ -598,7 +591,7 @@ jobs:
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
       # The desktop SDK of this system holds the content tool of the release.
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
       - uses: actions/cache@v6
         id: engine
         with:
@@ -633,7 +626,7 @@ jobs:
 
 ## How the jobs work
 
-**The engine.** Each job checks out the app, and next to it, in `haylen/`, the engine at `HAYLEN_REF`. It runs the command `haylen` from there through uv, which `setup-uv` installs, so the build products land in `haylen/build/apps/<app>-<hash>/` and the engine SDKs in `haylen/build/sdk/`. The builds of apps never compile the engine itself, so each job first builds the SDKs it needs with `haylen sdk build`: the SDK of its target, and the desktop SDK of the runner, whose content tool builds the protected release. The command `sdk build` compiles the engine in a build tree under `haylen/build/engine`, which the caches do not keep, so the step runs only when the cache of the engine at `HAYLEN_REF` restored no SDKs. The caches keep the SDKs between runs of the same engine, with the sources of the dependencies and the tools that the command downloads or builds, such as the shader compiler. The job `engine-apple` builds the Apple SDK once for the three Apple jobs, and the desktop SDK that holds the content tool of this Mac, after it installs the Metal toolchain of Xcode, which the Apple builds of the engine need.
+**The engine.** Each job checks out the app, and next to it, in `haylen/`, the engine at `HAYLEN_REF`. It runs the command `haylen` from there through uv, which `setup-uv` installs and which brings the CMake, Ninja and clang-format of the lock of the engine, so the build products land in `haylen/build/apps/<app>-<hash>/` and the engine SDKs in `haylen/build/sdk/`. The builds of apps never compile the engine itself, so each job first builds the SDKs it needs with `haylen sdk build`: the SDK of its target, and the desktop SDK of the runner, whose content tool builds the protected release. The command `sdk build` compiles the engine in a build tree under `haylen/build/engine`, which the caches do not keep, so the step runs only when the cache of the engine at `HAYLEN_REF` restored no SDKs. The caches keep the SDKs between runs of the same engine, with the sources of the dependencies and the tools that the command downloads or builds, such as the shader compiler. The job `engine-apple` builds the Apple SDK once for the three Apple jobs, and the desktop SDK that holds the content tool of this Mac, after it installs the Metal toolchain of Xcode, which the Apple builds of the engine need.
 
 **Stable shards.** A runner starts without the release before it in its build folder. Stores compare files, so a job that keeps the shards of unchanged content byte for byte keeps the patches of stores small. Such a job first fetches the last build that shipped, such as the artifact of the last tagged run, the depots of the live Steam build or an unpacked APK of the store. Its build or its package then names that folder with `--previous-release`, such as `haylen app package <app> --target <target> --format steam --previous-release <folder>`, so the release of the build follows the release that shipped, as the [content guide](../content/content.md#building-content) describes. Without it a release still installs and updates, but the files that stores compare change more than the content did.
 
