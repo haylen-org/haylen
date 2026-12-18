@@ -1137,7 +1137,7 @@ void Collection::noteContentSize() {
 
 GestureInterest Collection::getGestureInterest(const PointerEvent&) const {
     const bool scrolls = scroller->getMaximum() > 0.0;
-    return {.scrollsHorizontally = !isVertical() && scrolls, .scrollsVertically = isVertical() && scrolls, .gliding = scroller->isGliding()};
+    return {.dragSource = reorderable, .scrollsHorizontally = !isVertical() && scrolls, .scrollsVertically = isVertical() && scrolls, .gliding = scroller->isGliding()};
 }
 
 void Collection::render(Context& context, const math::Rect& bounds) {
@@ -1377,31 +1377,18 @@ double Collection::toOffset(float fingerMotion) const noexcept {
     return mirrored ? static_cast<double>(fingerMotion) : -static_cast<double>(fingerMotion);
 }
 
-// The mouse lifts an item it drags past a small distance, and a finger lifts the item it holds still for a long press, since a finger that moves at once scrolls.
+// The gesture arena gives the press on an item of a reorderable collection to the lift once the mouse drags it past the slop or a finger holds it still for a long press, so the press never taps the item.
 bool Collection::takeLift(Context& context) {
-    const PointerFrame& pointer = context.getBackend().getPointer();
+    const std::optional<PointerState::Press>& press = getPointerState().getPress();
     const std::optional<std::size_t> index = pressCandidate.empty() ? std::nullopt : findCellIndex(pressCandidate);
-    if (!index) {
-        return false;
-    }
-
-    const float distance = pointer.getTravel().getLength();
-    const bool touch = pointer.isTouch();
-    const bool longPress = distance < ScrollArbiter::kDragSlop && pointer.getButton().heldSeconds >= context.getMetric(Theme::Metric::LongPressDuration);
-    const bool lifting = touch ? longPress : distance >= ScrollArbiter::kDragSlop;
-    if (!lifting) {
+    if (!index || !press || !press->isHeld() || press->won != GestureArena::Gesture::DragSource) {
         return false;
     }
 
     const CollectionCell& cell = *findCell(*index);
-    lift = Lift{.index = *index, .item = cell.item, .grab = pointer.getButton().start - cell.placed.getMin()};
+    lift = Lift{.index = *index, .item = cell.item, .grab = press->start - cell.placed.getMin()};
     pressCandidate.clear();
     pendingScroll.reset();
-
-    if (GImGui->ActiveId != 0) {
-        ImGui::ClearActiveID();
-    }
-
     context.emit(*this, DragStarted{.item = lift->item, .index = lift->index + 1});
     return true;
 }
@@ -1807,9 +1794,8 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
 // The cell paints the surface of its state behind its parts, and returns whether it was clicked, which a press that picks up or drops a carried item is not.
 bool Collection::drawInteractive(Context& context, CollectionCell& cell, const math::Rect& rect) {
     const float radius = context.getMetric(Theme::Metric::CellRadius);
-    ImGui::SetNextItemAllowOverlap();
     const Widgets::Interaction state = Widgets::interact(context, rect, radius, "##cell");
-    const ImGuiID item = ImGui::GetItemID();
+    const ImGuiID item = state.id;
     const bool chosen = selection != Selection::None && selected[cell.index] != 0;
 
     // The surface of the cell follows the pointer, the selection and the carried item every frame, while the cell paints its parts over it.

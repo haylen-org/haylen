@@ -100,13 +100,19 @@ void ScrollArbiter::holdFinger(math::Vec2 point) noexcept {
     held = HeldFinger{.start = point, .position = point, .previous = point};
 }
 
+void ScrollArbiter::setPointsPerUnit(float value) noexcept {
+    if (value > 0.0F) {
+        dragSlopUnits = GestureArena::kSlopPoints / value;
+    }
+}
+
 void ScrollArbiter::moveFinger(math::Vec2 point) noexcept {
     if (!held) {
         return;
     }
 
     held->position = point;
-    held->travelled = held->travelled || (point - held->start).getLengthSquared() >= kDragSlop * kDragSlop;
+    held->travelled = held->travelled || (point - held->start).getLengthSquared() >= dragSlopUnits * dragSlopUnits;
 }
 
 bool ScrollArbiter::releaseFinger() noexcept {
@@ -180,7 +186,7 @@ void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
     } else if (dragArea == 0 && !dragOffers.empty() && !itemDragged) {
         dragArea = choose(dragOffers);
         dragOrigin = press.start;
-        dragSlop = kDragSlop;
+        dragSlop = dragSlopUnits;
     }
 
     dragOffers.clear();
@@ -239,7 +245,7 @@ bool ScrollArbiter::takeDrag(ImGuiID area, const math::Rect& bounds, bool horizo
 
     const float along = std::fabs(horizontal ? press.travel.x : press.travel.y);
     const float across = std::fabs(horizontal ? press.travel.y : press.travel.x);
-    if (along >= kDragSlop && along > across) {
+    if (along >= dragSlopUnits && along > across) {
         dragOffers.push_back({.area = area, .size = bounds.width * bounds.height, .movable = true});
     }
 

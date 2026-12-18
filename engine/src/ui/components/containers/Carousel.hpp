@@ -37,6 +37,9 @@ class Carousel final : public Component {
         return direction == FocusDirection::Left || direction == FocusDirection::Right;
     }
 
+    // A finger that travels along the pages turns them, also from the content of a page, while a carousel of one page lets the finger go on to the areas around it.
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;

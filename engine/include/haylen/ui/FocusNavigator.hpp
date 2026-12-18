@@ -129,6 +129,9 @@ class FocusNavigator final {
 
     // Gives the focus to an item of the window being drawn, as a script or a component asks. The ring shows when the player already navigates, last used a gamepad or has no pointer device.
     void focus(ImGuiID item, const math::Rect& bounds);
+
+    // Gives the focus to an item of the window being drawn that a pointer pressed, the way a click focuses an item: its window comes to the front, nothing scrolls into view, and the ring stays hidden until the player navigates.
+    void focusPressed(ImGuiID item, const math::Rect& bounds);
     void clear();
 
     // Drops the control a GUI keeps for when it draws again, once the GUI is unmounted, and lets go of the GUI in the frames drawn so far, which may outlive it.
@@ -193,6 +196,16 @@ class FocusNavigator final {
 
     // Takes the direction the focused component uses itself this frame, such as left and right on a slider.
     [[nodiscard]] std::optional<FocusDirection> takeDirection(ImGuiID node);
+
+    // What the keyboard, a gamepad or a remote does to an item through the focus in a frame: whether accept pressed it, whether accept still holds it down and whether the visible focus lights it.
+    struct Activation {
+        bool pressed = false;
+        bool held = false;
+        bool lit = false;
+    };
+
+    // Takes the activation of an item of the window being drawn, which accept presses while the item has the focus and holds until accept goes up, and gives the item the focus when it takes it. A disabled item takes nothing.
+    [[nodiscard]] Activation takeActivation(ImGuiID item, bool takesFocus);
 
     // Takes whether the player moved the focus to a node with the keyboard, a gamepad or a remote in the last frame, which the node answers with the sound of the focus while it draws.
     [[nodiscard]] bool takeArrival(ImGuiID node) noexcept;

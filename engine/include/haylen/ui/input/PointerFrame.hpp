@@ -33,7 +33,7 @@ class PointerFrame final {
         bool down = false;
     };
 
-    // A button in the frame: whether it is down, went down or let go in this frame, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, and in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames.
+    // A button in the frame: whether it is down, went down or let go in this frame, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames, and how many quick presses the last press ended, which stays while it is down and after it lets go.
     struct Button {
         bool down = false;
         bool began = false;
@@ -42,6 +42,7 @@ class PointerFrame final {
         float heldSeconds = -1.0F;
         float travelSquared = 0.0F;
         int clicks = 0;
+        int series = 0;
     };
 
     // Two presses count as one series when the second comes within this time and distance of the first.

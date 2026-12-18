@@ -98,6 +98,7 @@ class BackendTest : public ::testing::Test {
             EXPECT_EQ(button.lifted, io.MouseReleased[index]) << index;
             EXPECT_FLOAT_EQ(button.heldSeconds, io.MouseDownDuration[index]) << index;
             EXPECT_EQ(button.clicks, io.MouseClickedCount[index]) << index;
+            EXPECT_EQ(button.series, io.MouseClickedLastCount[index]) << index;
             if (button.down || button.lifted) {
                 EXPECT_EQ(button.start, (math::Vec2{io.MouseClickedPos[index].x, io.MouseClickedPos[index].y})) << index;
             }

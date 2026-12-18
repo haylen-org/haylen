@@ -16,7 +16,7 @@
 
 namespace haylen::ui {
 
-// Decides what a pointer does once it goes down. Each pointer opens an arena whose members are the gestures that the nodes under it want, from the innermost node out, and one member wins. A member that claims the pointer at once wins, such as a touch stick. A finger that lands on content that glides catches it, so its area wins at once and nothing is pressed. A finger that travels past the slop along an axis goes to the innermost area that can scroll along that axis, so a drag that starts on a button scrolls the list, while the mouse and a pen drag a source of drag and drop past the slop. A second finger on the screen cancels the presses of every finger whose arena no member won yet, so a pinch or a swipe never taps, and a finger that a control claimed counts for nothing there. A pointer held still for the long press duration goes to a long press, or for a finger to a source of drag and drop. A release before any of these makes the press a tap, and a flick that lifts past the slop before its area took it still gives the area the finger. The slop is in points of the screen, so a finger travels the same distance on every display, and the arena keeps its pointers and their members in fixed storage, so it never allocates.
+// Decides what a pointer does once it goes down. Each pointer opens an arena whose members are the gestures that the nodes under it want, from the innermost node out, and one member wins. A member that claims the pointer at once wins, such as a touch stick. A finger that lands on content that glides catches it, so its area wins at once and nothing is pressed. A finger that travels past the slop along an axis goes to the innermost area that can scroll along that axis, so a drag that starts on a button scrolls the list, while the mouse and a pen drag a source of drag and drop past the slop. Any pointer that travels past the slop along an axis goes to the innermost surface that pans along that axis, such as a sheet or a message that a swipe sends away. A second finger on the screen cancels the presses of every finger whose arena no member won yet, so a pinch or a swipe never taps, and a finger that a control claimed counts for nothing there. A pointer held still for the long press duration goes to a long press, or for a finger to a source of drag and drop. A release before any of these makes the press a tap, and a flick that lifts past the slop before its area took it still gives the area the finger. The slop is in points of the screen, so a finger travels the same distance on every display, and the arena keeps its pointers and their members in fixed storage, so it never allocates.
 class GestureArena final {
   public:
     enum class Gesture : std::uint8_t {
@@ -26,9 +26,11 @@ class GestureArena final {
         Claim,
         ScrollHorizontal,
         ScrollVertical,
+        PanHorizontal,
+        PanVertical,
     };
 
-    static constexpr std::size_t kGestureCount = 6;
+    static constexpr std::size_t kGestureCount = 8;
 
     // Why an arena ended: a member claimed the pointer, a finger caught gliding content, the pointer travelled past the slop, it was held for a long press, it was released, the presses were cancelled or the pointer ended, or no member wanted the pointer.
     enum class Reason : std::uint8_t {
@@ -127,8 +129,9 @@ class GestureArena final {
     // Returns the first member still in the arena of one of the gestures, from the innermost node out.
     [[nodiscard]] static std::optional<std::size_t> findAlive(const Arena& arena, std::initializer_list<Gesture> gestures) noexcept;
 
-    // Returns the innermost area that the travel scrolls past the slop along its axis.
-    [[nodiscard]] std::optional<std::size_t> findScroll(const Arena& arena, math::Vec2 travel) const noexcept;
+    // Returns the innermost area or surface that the travel moves past the slop along its axis.
+    [[nodiscard]] std::optional<std::size_t> findAxis(const Arena& arena, math::Vec2 travel) const noexcept;
+    [[nodiscard]] static bool isAxis(Gesture gesture) noexcept;
     [[nodiscard]] static bool isPress(Gesture gesture) noexcept;
 
     // Cancels the presses of every finger whose arena no claim won, once a second finger shares the screen.
@@ -156,6 +159,8 @@ template <> struct EnumNames<haylen::ui::GestureArena::Gesture> {
         {"claim", Value::Claim},
         {"scrollHorizontal", Value::ScrollHorizontal},
         {"scrollVertical", Value::ScrollVertical},
+        {"panHorizontal", Value::PanHorizontal},
+        {"panVertical", Value::PanVertical},
     }};
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

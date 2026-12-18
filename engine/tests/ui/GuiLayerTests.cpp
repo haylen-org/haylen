@@ -20,6 +20,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/InputContext.hpp"
+#include "haylen/ui/input/PointerState.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -219,6 +220,82 @@ TEST_F(GuiLayerTest, AFingerThatLandsOnAFlingCatchesItAndPressesNothing) {
     for (const char* name : {"first:click", "second:click", "third:click", "fourth:click", "fifth:click"}) {
         EXPECT_FALSE(hasEvent(name)) << name;
     }
+}
+
+// A button holds the press of the mouse in its node while the mouse is down, and the mouse keeps the press wherever it goes, so a release back over the button clicks it and a release away from it clicks nothing.
+TEST_F(GuiLayerTest, AButtonHoldsThePressOfTheMouseInItsNode) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "save", "text": "Save", "width": 200, "height": 80}]})");
+    frames(2);
+    const math::Vec2 save = getBounds(*gui, "save").getCenter();
+    const math::Vec2 away = save + math::Vec2{400.0F, 300.0F};
+    const PointerState& state = getComponent(*gui, "save").getPointerState();
+
+    pointer(platform::Event::Type::MouseMove, save);
+    pointer(platform::Event::Type::MouseDown, save);
+    frames(2);
+    EXPECT_TRUE(state.isPressed());
+    pointer(platform::Event::Type::MouseMove, away);
+    frames();
+    EXPECT_TRUE(state.isPressed()) << "The mouse keeps its press past the slop.";
+    pointer(platform::Event::Type::MouseMove, save);
+    pointer(platform::Event::Type::MouseUp, save);
+    frames(3);
+    EXPECT_FALSE(state.isPressed());
+    EXPECT_TRUE(hasEvent("save:click"));
+
+    clearEvents();
+    pointer(platform::Event::Type::MouseDown, save);
+    frames();
+    pointer(platform::Event::Type::MouseMove, away);
+    pointer(platform::Event::Type::MouseUp, away);
+    frames(3);
+    EXPECT_FALSE(hasEvent("save:click"));
+}
+
+// A second finger on the screen cancels the press of a finger that nobody won yet, so a pinch that starts on a button never clicks it.
+TEST_F(GuiLayerTest, ASecondFingerCancelsThePressOfAButton) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "row", "padding": 40, "gap": 100, "children": [
+        {"kind": "button", "id": "save", "text": "Save", "width": 200, "height": 80},
+        {"kind": "button", "id": "load", "text": "Load", "width": 200, "height": 80}
+    ]})");
+    // clang-format on
+    frames(2);
+    const math::Vec2 save = getBounds(*gui, "save").getCenter();
+    const math::Vec2 load = getBounds(*gui, "load").getCenter();
+    touch(platform::Event::Type::TouchBegan, 1, save);
+    frames();
+    EXPECT_TRUE(getComponent(*gui, "save").getPointerState().isPressed());
+
+    touch(platform::Event::Type::TouchBegan, 2, load);
+    frames();
+    EXPECT_FALSE(getComponent(*gui, "save").getPointerState().isPressed());
+    touch(platform::Event::Type::TouchEnded, 1, save);
+    touch(platform::Event::Type::TouchEnded, 2, load);
+    frames(3);
+    EXPECT_FALSE(hasEvent("save:click"));
+}
+
+// A slider claims the finger that lands on it, so a drag along a slider inside a scroll area moves the slider and never the area.
+TEST_F(GuiLayerTest, ASliderClaimsItsFingerInsideAScrollArea) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "area", "width": 500, "height": 300, "children": [{"kind": "column", "gap": 0, "children": [
+        {"kind": "slider", "id": "volume", "width": 400, "min": 0, "max": 100, "value": 0},
+        {"kind": "button", "id": "first", "text": "First", "height": 400},
+        {"kind": "button", "id": "second", "text": "Second", "height": 400}
+    ]}]}]})");
+    // clang-format on
+    frames(2);
+    const math::Rect volume = getBounds(*gui, "volume");
+    const math::Rect first = getBounds(*gui, "first");
+    swipe({volume.x + 20.0F, volume.getCenter().y}, {volume.getRight() - 20.0F, volume.getCenter().y - 120.0F});
+    EXPECT_EQ(getBounds(*gui, "first").y, first.y) << "The area did not scroll.";
+    EXPECT_GT(findLastEvent("change").value.at("value").get<double>(), 80.0);
+
+    const std::optional<GuiLayer::Decision> decision = findDecision(1);
+    ASSERT_TRUE(decision.has_value());
+    EXPECT_EQ(decision->arena.gesture, GestureArena::Gesture::Claim);
+    EXPECT_EQ(getWinnerId(*decision), "volume");
 }
 
 // The mouse tells the nodes it reaches that it entered them and the nodes it left that it left, from the node that holds both, which hears nothing.

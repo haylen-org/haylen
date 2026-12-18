@@ -46,7 +46,7 @@ void Checkbox::render(Context& context, const math::Rect&) {
     }
 
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 }
 

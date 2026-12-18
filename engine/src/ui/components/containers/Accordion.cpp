@@ -115,10 +115,10 @@ void Accordion::render(Context& context, const math::Rect& bounds) {
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
         const Widgets::Interaction state = ListRow::interact(context, row);
-        context.getAccessibility().addPart(context, ImGui::GetItemID(), row, platform::AccessibilityElement::Role::Button, context.getText(item.text), (open ? platform::AccessibilityElement::Expanded : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
+        context.getAccessibility().addPart(context, state.id, row, platform::AccessibilityElement::Role::Button, context.getText(item.text), (open ? platform::AccessibilityElement::Expanded : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
 
         if (item.id == focused) {
-            Widgets::focusItem(context);
+            Widgets::focusItem(context, state.id, state.bounds);
         }
 
         ImGui::EndDisabled();

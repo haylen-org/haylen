@@ -57,6 +57,10 @@ void Carousel::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
     }
 }
 
+GestureInterest Carousel::getGestureInterest(const PointerEvent&) const {
+    return {.tap = true, .scrollsHorizontally = countPages() > 1};
+}
+
 void Carousel::render(Context& context, const math::Rect& bounds) {
     const std::size_t count = countPages();
     if (count == 0) {
@@ -70,10 +74,31 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
 
     const math::Rect area = getPageArea(context, bounds);
 
-    // The arrows come before the pages, so they win the pointer over the content under them, and they paint over the pages with the highlight.
+    // The swipe takes the area of the pages under their content, the arrows and the dots, which win the pointer over it. A drag over the pages follows the finger, also once the carousel takes a finger that went down on the content of a page and travelled along the pages, and a release past a fifth of the width turns the page.
+    ImGuiButtonFlags swiping = ImGuiButtonFlags_None;
+    if (indicators) {
+        swiping |= ImGuiButtonFlags_NoNavFocus;
+    }
+
+    const Widgets::Interaction swipe = Widgets::interact(context, area, 0.0F, "##swipe", swiping);
+
+    if (!indicators && takeFocusRequest()) {
+        Widgets::focusItem(context, swipe.id, swipe.bounds);
+    }
+
     int target = page;
-    if (arrows) {
-        target += interactArrows(context, area, count);
+    const std::optional<PointerState::Press>& press = getPointerState().getPress();
+    const bool sliding = press && press->isHeld() && (press->part == swipe.id || press->won == GestureArena::Gesture::ScrollHorizontal);
+    if (sliding) {
+        dragged = press->position.x - press->start.x;
+        waited = 0.0F;
+    } else if (dragged != 0.0F) {
+        if (std::fabs(dragged) > area.width * kSwipeShare) {
+            target = page + ((dragged < 0.0F) != context.isRightToLeft() ? 1 : -1);
+        }
+
+        shown -= (context.isRightToLeft() ? -dragged : dragged) / std::max(1.0F, area.width);
+        dragged = 0.0F;
     }
 
     const float goal = static_cast<float>(page - 1);
@@ -89,29 +114,9 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
 
     drawPages(context, area);
 
-    // A drag over the pages follows the finger, and a release past a fifth of the width turns the page.
-    ImGuiButtonFlags swiping = ImGuiButtonFlags_None;
-    if (indicators) {
-        swiping |= ImGuiButtonFlags_NoNavFocus;
-    }
-
-    const Widgets::Interaction swipe = Widgets::interact(context, area, 0.0F, "##swipe", swiping);
-
-    if (!indicators && takeFocusRequest()) {
-        Widgets::focusItem(context);
-    }
-
-    if (swipe.isPressed()) {
-        context.keepDrag(ImGui::GetItemID());
-        dragged += context.getBackend().getPointer().getMotion().x;
-        waited = 0.0F;
-    } else if (dragged != 0.0F) {
-        if (std::fabs(dragged) > area.width * kSwipeShare) {
-            target = page + ((dragged < 0.0F) != context.isRightToLeft() ? 1 : -1);
-        }
-
-        shown -= (context.isRightToLeft() ? -dragged : dragged) / std::max(1.0F, area.width);
-        dragged = 0.0F;
+    // The arrows come after the pages, so they win the pointer over the content under them.
+    if (arrows) {
+        target += interactArrows(context, area, count);
     }
 
     if (indicators) {
@@ -125,7 +130,7 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
     }
 
     // A carousel that turns by itself counts the time of the frames, which keep coming while it waits.
-    if (interval > 0.0F && !swipe.isPressed() && target == page) {
+    if (interval > 0.0F && !sliding && target == page) {
         context.requestFrame();
         waited += context.getDeltaSeconds();
         if (waited >= interval) {
@@ -225,6 +230,14 @@ int Carousel::interactIndicators(Context& context, const math::Rect& bounds, std
     const math::Rect dots = getDots(context, bounds, count);
     int picked = 0;
     hoveredDot = -1;
+
+    // The dots take the focus together, and left and right turn the pages from there. Each dot lies above them and takes its own press.
+    const Widgets::Interaction pages = Widgets::interact(context, dots.expanded(size), size, "##pages");
+
+    if (takeFocusRequest()) {
+        Widgets::focusItem(context, pages.id, pages.bounds);
+    }
+
     for (std::size_t index = 0; index < count; ++index) {
         ImGui::PushID(static_cast<int>(index));
         const Widgets::Interaction state = Widgets::interact(context, getDot(context, dots, index).expanded(size * 0.5F), size, "##dot", ImGuiButtonFlags_NoNavFocus);
@@ -237,13 +250,6 @@ int Carousel::interactIndicators(Context& context, const math::Rect& bounds, std
         if (state.clicked) {
             picked = static_cast<int>(index) + 1;
         }
-    }
-
-    // The dots take the focus together, and left and right turn the pages from there.
-    (void)Widgets::interact(context, dots.expanded(size), size, "##pages");
-
-    if (takeFocusRequest()) {
-        Widgets::focusItem(context);
     }
 
     return picked;

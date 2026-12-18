@@ -184,10 +184,10 @@ void KeyCapture::render(Context& context, const math::Rect&) {
     const bool wasCapturing = capturing;
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     const Widgets::Interaction state = Widgets::interact(context, getBounds(), radius, "##capture");
-    const ImGuiID itemId = ImGui::GetItemID();
+    const ImGuiID itemId = state.id;
 
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 
     if (state.clicked && !capturing) {

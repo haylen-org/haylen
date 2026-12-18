@@ -65,6 +65,7 @@ class Component;
 class ComponentRegistry;
 class DisplayList;
 class FocusNavigator;
+class NodeTable;
 
 // Everything a component reads while it measures and draws, so no component reaches a global or another component.
 class Context final {
@@ -459,6 +460,20 @@ class Context final {
         return displayList;
     }
 
+    // The node table of the GUI being drawn, which gives a handle to a node that its GUI never built, such as a node of a collection cell, or null outside the drawing of a GUI.
+    void setNodeTable(NodeTable* value) noexcept {
+        nodeTable = value;
+    }
+    [[nodiscard]] NodeTable* getNodeTable() const noexcept {
+        return nodeTable;
+    }
+
+    // The window that what draws now shows in, the window of the GUIs or a window of a node of its own, such as a popup, which the display list keeps with each node, so a press hits what the person saw on top.
+    [[nodiscard]] std::uint32_t getPointerWindow() const;
+
+    // Adds a part of the node being drawn that a press presses on its own, such as the arrow of a stepper or a row of a list, to the display list of its GUI, inside the node, with the id that names it in the pointer state of the node and whether a press on it claims the pointer at once, such as the knob of a slider that follows the pointer wherever it moves.
+    void addPointerPart(const math::Rect& area, std::uint32_t part, bool claims = false);
+
     // A node that lies over its siblings, such as one with a z-index or an absolute position, draws between these calls, so the areas it takes keep the pointer from the nodes under it, as the GUIs drawn over others do.
     void beginPointerLayer(const void* layer);
     void endPointerLayer();
@@ -629,6 +644,7 @@ class Context final {
     StyleKey areaConditions;
     EventQueue* events = nullptr;
     DisplayList* displayList = nullptr;
+    NodeTable* nodeTable = nullptr;
     int ignoringPointer = 0;
     Component* drawingNode = nullptr;
     Collection* redirectCollection = nullptr;

@@ -338,7 +338,7 @@ bool OverlayWindow::draw(core::Engine& engine, ui::Backend& backend, plugins::De
     const math::Rect initial{safe.x + DebugWindow::kMargin, safe.y + DebugWindow::kMargin, std::min(kWidth, safe.width - DebugWindow::kMargin * 2.0F), std::min(kHeight, safe.height - DebugWindow::kMargin * 2.0F)};
     bool open = true;
     if (!DebugWindow::begin("Statistics", &open, backend, engine.getService<plugins::UiPlugin>().getContext(), initial)) {
-        DebugWindow::end();
+        DebugWindow::end(backend);
         return open;
     }
 
@@ -406,7 +406,7 @@ bool OverlayWindow::draw(core::Engine& engine, ui::Backend& backend, plugins::De
 
     // The monitors hold the functions of the app that sample them, so the window lets go of them before the Lua state can close, while their vector keeps its storage.
     monitors.clear();
-    DebugWindow::end();
+    DebugWindow::end(backend);
     return open;
 }
 
