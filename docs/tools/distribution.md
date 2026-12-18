@@ -43,7 +43,7 @@ A target is a name that the commands take with `--target`. Each target belongs t
 
 Without `--target`, a command takes the default target of the kind of the app on this machine: `player` for a Lua app on every desktop, and for a C++ app `macos` on a Mac, `windows` on Windows and `linux` on Linux. The `player` target compiles nothing and has no Release configuration, since the release of an app is built for the target of each platform.
 
-Each target builds its default architectures, the one of this Mac for what runs on it or on its simulators, `arm64` for Apple devices, the one of this machine for Windows and Linux, `x86_64` or `arm64`, and `arm64-v8a`, `armeabi-v7a` and `x86_64` together for Android. The option `--architecture` names others, and it repeats. Every architecture of a request is resolved on its own, with its own SDK slice, and the backend joins them into one product, such as one APK with every ABI.
+Each target builds its default architectures, the one of this Mac for what runs on it or on its simulators, `arm64` for Apple devices, the one of this machine for Windows and Linux, `x86_64` or `arm64`, and `arm64-v8a`, `armeabi-v7a` and `x86_64` together for Android. The option `--architecture` names others, and it repeats. The commands `app run`, `app test` and `app check` build only for the device that the app plays on, such as the ABI of a connected Android device, as a debug build for one device does on Android, unless `--architecture` names the architectures, while `app build` and `app package` keep every architecture that the target ships. Every architecture of a request is resolved on its own, with its own SDK slice, and the backend joins them into one product, such as one APK with every ABI.
 
 A backend and an engine port are separate extensions of the tooling, which register through the entry point groups `haylen.backends` and `haylen.engine_ports`. The registry matches a target with the port that builds its engine by their system, environment, toolchain, binary interfaces and capabilities, never by their names, as the [build guide](build.md) explains. The core of the tooling names no platform, so a new platform is a backend and an engine port that someone installs, without a change to the commands.
 
@@ -408,7 +408,7 @@ The key `platforms.ios.devices` of `haylen.json` names the devices that the iOS 
 
 ## The Android project
 
-The Android backend serves the target `android`, which builds one APK for phones, tablets and Android TV with every ABI of the target, `arm64-v8a`, `armeabi-v7a` and `x86_64`, or with the ones that `--architecture` names. It resolves one project per ABI, each with the slice of its ABI in the Android SDK, and generates the whole Gradle project of the app into `build/apps/<app>-<hash>/android-<config>/project/`. The developer customizes it only through the section `platforms.android` of `haylen.json`:
+The Android backend serves the target `android`, which builds one APK for phones, tablets and Android TV with every ABI of the target, `arm64-v8a`, `armeabi-v7a` and `x86_64`, or with the ones that `--architecture` names, while `app run`, `app test` and `app check` build only the ABI of the device that the app plays on. It resolves one project per ABI, each with the slice of its ABI in the Android SDK, and generates the whole Gradle project of the app into `build/apps/<app>-<hash>/android-<config>/project/`. The developer customizes it only through the section `platforms.android` of `haylen.json`:
 
 | Key | Value |
 | --- | --- |

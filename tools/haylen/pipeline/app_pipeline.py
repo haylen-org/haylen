@@ -166,6 +166,13 @@ class AppPipeline:
             report = report.joined(backend.verify(product))
         return report
 
+    def run_request(self, request: ProductRequest, device: str | None) -> ProductRequest:
+        """The request of `app run`, which builds for the device that the app plays on unless the request names its architectures, through the backend of the target when it runs apps."""
+        if request.architectures is not None:
+            return request
+        architectures = self.target_backend(request.target, Operation.RUN).run_architectures(request.target, device)
+        return dataclasses.replace(request, architectures=architectures)
+
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         self.backend(product.prepared.product, Operation.RUN).run(product, launch)
 

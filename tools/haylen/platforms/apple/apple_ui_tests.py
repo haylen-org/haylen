@@ -150,8 +150,8 @@ class AppleUiTests:
             raise UnsupportedTargetError(f'The UI tests of "{platform}" run on this Mac, so they take no "--device".')
         tests = UiTestFolder.tests(folder, AppleUiTests.RUNNER, AppleUiTests.LANGUAGE, AppleUiTests.PATTERN)
 
-        # A Mac runs the app that the run built, so the app builds for the processor of this Mac alone.
-        product = build((Host.architecture(),) if platform in AppleUiTests.MACS else None)
+        # The default architectures of the Mac and of its simulators hold only the processor of this Mac.
+        product = build(None)
         output = UiTestFolder.output(folder, platform)
         runner = Repository.ENGINE_BUILDS / f"{platform}-ui-tests"
         runner.mkdir(parents=True, exist_ok=True)
