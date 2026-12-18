@@ -51,7 +51,7 @@ class BackendTest : public ::testing::Test {
 
     void frame(const std::function<void()>& build) {
         getEngine().getFrameComposer().beginFrame(getEngine().getViewport(), math::Color::black());
-        backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getInput(), navigation);
+        backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getService<input::Input>(), navigation);
         build();
         backend.render(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
         getEngine().getFrameComposer().endFrame(fixture.host().isFrameTransparent());
@@ -216,7 +216,7 @@ TEST_F(BackendTest, RecoversFromFramesLeftOpenAndReportsMisuse) {
     EXPECT_THROW(frame([] { ImGui::End(); }), std::logic_error);
 
     getEngine().getFrameComposer().beginFrame(getEngine().getViewport(), math::Color::black());
-    backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getInput(), navigation);
+    backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getService<input::Input>(), navigation);
     beginWindow("broken", {0.0F, 0.0F});
     EXPECT_TRUE(backend.isFrameActive());
     getEngine().getFrameComposer().endFrame(fixture.host().isFrameTransparent());
