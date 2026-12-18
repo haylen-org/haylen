@@ -29,7 +29,7 @@ LinuxLinks::VTable LinuxLinks::table{.methodCall = &LinuxLinks::methodCalled};
 void* LinuxLinks::bus = nullptr;
 
 // The call never starts the app through the bus, so it reaches only an instance that runs.
-bool LinuxLinks::forward(std::string_view identifier, std::string_view url) {
+bool LinuxLinks::forward(std::string_view identifier, std::string_view url) noexcept {
     void* connection = connect();
     if (connection == nullptr) {
         return false;

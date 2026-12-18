@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 18 of the contract.
+The engine follows version 19 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the reports of native crashes and the displays that plugins show the app on.
 
 ### `haylen.platform.BackgroundAudio`
 
@@ -561,6 +561,17 @@ Without a provider: The window of this platform fills its screen and keeps its s
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `requestSize(points: vec2)` | Nothing | `frame` | None | Asks the system for the size of the window, which the system may change within its own limits. The window reports the size it took as it resizes. |
+
+### `haylen.platform.Links`
+
+A singleton service. The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance of the app that runs. The C++ layer calls it through `platform::LinksClient` and implements it through `platform::LinksProvider`.
+
+Without a provider: This platform hands the links that open the app to the app that runs, so no process of the app forwards a link.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `forward(identifier: string, url: string)` | `bool` | `frame` | None | Hands a link to the instance of the app that runs already, so the new process ends once the instance took it. |
+| `listen(identifier: string)` | Nothing | `frame` | `failed`, `unsupported` | Takes the links that later processes of the app forward, for as long as the process runs, and hands each one to the app that runs. |
 
 ### `haylen.platform.CrashReports`
 
