@@ -6,7 +6,6 @@
 #include "haylen/port/DesktopService.hpp"
 #include "haylen/port/PlatformService.hpp"
 #include "haylen/port/Provision.hpp"
-#include "haylen/port/ScreenService.hpp"
 
 namespace haylen::port {
 
@@ -14,7 +13,6 @@ namespace haylen::port {
 struct Services {
     std::shared_ptr<PlatformService> platform;
     std::shared_ptr<DesktopService> desktop{};
-    std::shared_ptr<ScreenService> screen{};
 
     // The services of the plugin contract that the platform provides for the capabilities it has, such as `haylen.platform.BackgroundAudio`, which the plugin of its runtime provides to every plugin.
     std::vector<Provision> provisions{};

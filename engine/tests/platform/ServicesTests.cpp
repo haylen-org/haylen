@@ -76,13 +76,6 @@ TEST(ServicesTest, AnswersForEveryCapabilityThePlatformLacks) {
 
     EXPECT_FALSE(Services::hasDesktop());
     EXPECT_EQ(Services::getNativeWindow().handle, nullptr);
-    EXPECT_EQ(Services::getSafeAreaInsets().top, 0.0F);
-    EXPECT_EQ(Services::getOrientation(), Orientation::Landscape);
-    EXPECT_EQ(Services::getStatusBarHeight(), 0.0F);
-    EXPECT_FALSE(Services::getFold());
-    std::vector<math::Rect> cutouts{{1.0F, 1.0F, 1.0F, 1.0F}};
-    Services::getCutouts(cutouts);
-    EXPECT_TRUE(cutouts.empty());
 }
 
 } // namespace haylen::platform
