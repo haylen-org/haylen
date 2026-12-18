@@ -53,9 +53,10 @@ class Renderer3D final : public graphics::FrameSource {
         int order = 0;
     };
 
-    // What the last frame drew: its views, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past `kMaxViewLights`, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, and the bytes of the instances and of the lights sent to the GPU.
+    // What the last frame drew: its views and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past `kMaxViewLights`, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, and the bytes of the instances and of the lights sent to the GPU.
     struct Stats {
         std::size_t views = 0;
+        std::size_t settledViews = 0;
         std::size_t passes = 0;
         std::size_t drawCalls = 0;
         std::size_t effects = 0;
