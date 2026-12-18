@@ -55,15 +55,19 @@ function Immediate:begin()
     self.order = {}
 end
 
--- Hands the frame the text the player typed: native edits of the text field, or characters and Backspace where the platform types through keys.
-function Immediate:event(event)
-    if event.type == 'textEdited' and event.field == Immediate.field then
-        self.edits = event
-    elseif event.type == 'character' then
-        self.typed[#self.typed + 1] = event.character
-    elseif event.type == 'keyDown' and event.key == 'backspace' then
-        self.typed[#self.typed + 1] = false
-    end
+-- Hands the frame the text the player typed while the owner hears input: native edits of the text field, or characters and Backspace where the platform types through keys.
+function Immediate:listen(owner)
+    input.on('textEdited', function(event)
+        if event.field == Immediate.field then
+            self.edits = event
+        end
+    end, {owner = owner})
+    input.on('character', function(event) self.typed[#self.typed + 1] = event.character end, {owner = owner})
+    input.on('keyDown', function(event)
+        if event.key == 'backspace' then
+            self.typed[#self.typed + 1] = false
+        end
+    end, {owner = owner})
 end
 
 function Immediate:finish()

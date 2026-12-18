@@ -23,7 +23,6 @@ A scene is any Lua table. It may define hooks, which are functions that the engi
 | `paused` | When the game pause stops the scene, by its process mode. | `self` |
 | `unpaused` | When the game pause lets the scene run again, by its process mode. | `self` |
 | `reloaded` | In development, after a save reloaded Lua modules in place. Every scene of the stack hears it, from the bottom up, as [`haylen.hotReload`](hot-reload.md#the-reloaded-hook) describes. | `self` and a table with `modules` and `paths`, the names and the files of the reloaded modules. |
-| `event` | For every input event of the player, on the top scene only. Input events arrive only while its process mode runs and no change holds input back. No event arrives while the error screen shows. | `self` and the event table that [input events](#input-events) describes. |
 | `fixedUpdate` | On the top scene, once for each fixed step of the frame, which may be zero or several times. It runs only while its process mode runs and no scene covers it. | `self` and the length of a fixed step in seconds, which [`haylen.fixedStep()`](haylen.md#haylenfixedstep) returns. |
 | `update` | On the top scene, once per frame, while its process mode runs and no scene covers it. | `self` and the scaled time of the frame in seconds. |
 | `lateUpdate` | On the top scene, once per frame after every scene and plugin updated and before anything draws, such as for a camera that follows what moved. It runs when `update` runs. | `self` and the scaled time of the frame in seconds. |
@@ -92,7 +91,7 @@ Every change takes an optional table of options. The functions `pop`, `popTo` an
 | `direction` | string | `'left'` | Where the motion, wipe, wave or page turn of a built-in effect goes: `'left'`, `'right'`, `'up'`, `'down'`, `'upLeft'`, `'upRight'`, `'downLeft'` or `'downRight'`. |
 | `color` | Color | `'#FF000000'` | The color that fades and irises pass through. It also shows behind the effects that uncover the screen. It takes any of the [accepted forms](math.md#passing-values) of a color. |
 | `reducedMotion` | string | `'keep'` | What the transition does when it starts while the system asks for [reduced motion](accessibility.md). The value `'keep'` plays it as it is, `'shorten'` plays it in a quarter of its time, and `'skip'` switches at once without its effect. |
-| `blockInput` | boolean | `true` | Holds input back until the change ends, the load included. The `event` hook of the scenes, the action map and the focus navigation of the UI see no key, button or touch. An action whose bindings are still held when the change ends stays up until they are released. |
+| `blockInput` | boolean | `true` | Holds input back until the change ends, the load included. The input listeners of the scenes, the action map and the focus navigation of the UI see no key, button or touch. An action whose bindings are still held when the change ends stays up until they are released. |
 | `onComplete` | function | none | Called with `true` once the change ended, or with `false` when it was dropped or failed. |
 | `parameters` | value | none | A value that reaches the `load` and `enter` hooks of the next scene, as [parameters](#parameters) describes. A preloaded scene keeps the `parameters` of its preload. |
 | `loading` | table | none | A [loading view](#loading-views) to show while the next scene loads. |
@@ -842,45 +841,25 @@ timer.after(0.1, function() events.emit('checkpoint', 2) end)
 
 ## Events
 
-A scene hears two kinds of events: the input of the player, through its hook `event`, and the events of the event bus, such as the scene events and the changes of the window and the system.
+A scene hears two kinds of events: the input of the player, through the listeners of [`input.on`](input.md#inputontype-fn-options) with the scene as their `owner`, and the events of the event bus, such as the scene events and the changes of the window and the system.
 
-### Input events
+### Input
 
-The hook `event` of the top scene receives one table for every input event of the player, after the autoloads received it. Its field `type` names the event, and the other fields depend on the type. Positions and movements are in design units, the same space the app draws in. An event of a display that a plugin provides, such as a pan or a knob of the car display of CarPlay, carries the id of that display in `display`, and its positions are in the points of that display. The events of keys, characters, the mouse buttons, mouse moves, scrolls and touches also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held during the event.
-
-| `type` | Other fields and meaning |
-| --- | --- |
-| `'keyDown'`, `'keyUp'` | The field `key` is the name of the key, such as `'space'`, `'a'`, `'escape'` or `'left'`, or `'unknown'` for a key without a name. The field `repeat` is `true` for the key downs that holding a key repeats. |
-| `'character'` | The field `character` is the typed text as a UTF-8 string. |
-| `'mouseDown'`, `'mouseUp'` | The field `button` is `'left'`, `'right'` or `'middle'`, and `x` and `y` are the position of the mouse. |
-| `'mouseMove'` | The fields `x` and `y` are the position of the mouse, and `dx` and `dy` the movement of this event, which keeps coming while the mouse is locked. |
-| `'mouseScroll'` | The fields `scrollX` and `scrollY` are the scroll, with positive values for scrolling to the left and up. They are points of the screen when `precise` is `true`, as a trackpad reports them, and steps of a wheel otherwise. |
-| `'mouseEnter'`, `'mouseLeave'` | No other fields. |
-| `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger as a table with `id`, `x`, `y` and `changed`. The field `changed` is `true` for the fingers that caused the event. |
-| `'textEdited'` | The field `field` is the id of the text field, `text` what its native field holds now, and `selectionStart` and `selectionEnd` the selection. The fields `compositionStart` and `compositionEnd` exist only while an input method composes. The UI applies the edits of its own fields, and the app applies those of [`input.editText`](input.md#inputedittextoptions). |
-| `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'cancel'` or `'dismissed'`. The UI applies the actions of its own fields. |
-
-The name `repeat` is a keyword of Lua, so read it as `event['repeat']`. The [key names](input.md#key-names) of `haylen.input` list every value of `key`. Gameplay reads input through the action map of [`haylen.input`](input.md), and these events suit text entry and pointer tracking best. Changes of the app, the window and the system, such as going to the background, a new size of the window or a warning of low memory, reach the listeners of [`haylen.events`](events.md#engine-events).
+A listener that a scene owns hears the input of the player only while the scene takes input: the scene is on top, no scene covers it, its process mode runs in the current pause state, no change holds input back and no error stopped the app. A scene that listens in `enter` hears its input from then on, and its listeners end when it unloads. The [events](input.md#events) of `haylen.input` list every kind of input with its fields.
 
 ```lua
+local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local nameEntry = {text = ''}
 
-function nameEntry:event(event)
-    if event.type == 'character' then
-        self.text = self.text .. event.character
-    elseif event.type == 'keyDown' and event.key == 'backspace' and #self.text > 0 and not event['repeat'] then
-        self.text = self.text:sub(1, utf8.offset(self.text, -1) - 1)
-    elseif event.type == 'mouseDown' then
-        print('Clicked at ' .. event.x .. ', ' .. event.y .. ' with the ' .. event.button .. ' button.')
-    elseif event.type == 'touchBegan' then
-        for _, touch in ipairs(event.touches) do
-            if touch.changed then
-                print('Finger ' .. touch.id .. ' at ' .. touch.x .. ', ' .. touch.y .. '.')
-            end
+function nameEntry:enter()
+    input.on('character', function(event) self.text = self.text .. event.character end, {owner = self})
+    input.on('keyDown', function(event)
+        if event.key == 'backspace' and #self.text > 0 and not event['repeat'] then
+            self.text = self.text:sub(1, utf8.offset(self.text, -1) - 1)
         end
-    end
+    end, {owner = self})
 end
 
 scene.push(nameEntry)

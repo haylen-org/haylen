@@ -17,7 +17,6 @@
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Accessibility.hpp"
-#include "haylen/platform/Event.hpp"
 
 namespace haylen::core {
 
@@ -259,6 +258,10 @@ void SceneManager::notifyPauseChange(bool gamePaused) {
 }
 
 // A covered scene waits under the scenes on top of it, so only a top scene that is not covered runs.
+bool SceneManager::isTakingInput(const Scene& scene) const {
+    return getTop() == &scene && !isInputBlocked() && canProcessTop(engine->getClock()) && engine->getError() == nullptr;
+}
+
 bool SceneManager::canProcessTop(const FrameClock& clock) const {
     return !stack.empty() && stack.back()->state != Scene::State::Covered && clock.canProcess(getProcessMode(stack.size() - 1));
 }
@@ -1091,20 +1094,6 @@ float SceneManager::getProgress(const Change& change) const {
 
 bool SceneManager::isFinished(const Change& change) const {
     return change.options.transition.duration <= 0.0F || change.elapsed >= change.options.transition.duration;
-}
-
-void SceneManager::event(const platform::Event& event) {
-    const std::shared_ptr<Scene> scene = getTopShared();
-    if (!scene) {
-        return;
-    }
-
-    // Input reaches the top scene only while no change holds it and the scene runs, and every other event always does.
-    if (event.isInput() && (isInputBlocked() || !canProcessTop(engine->getClock()))) {
-        return;
-    }
-
-    scene->event(*engine, event);
 }
 
 void SceneManager::fixedUpdate(const FrameClock& clock) {

@@ -9,15 +9,17 @@
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/input/Touch.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
+#include "runtime/Owners.hpp"
 
 struct lua_State;
 
-namespace haylen::platform {
-struct Event;
-}
-
 namespace haylen::input {
 class Input;
+}
+
+namespace haylen::lua {
+class WeakReference;
 }
 
 namespace haylen::lua::input {
@@ -44,6 +46,8 @@ class InputBinding final {
     static void pushTouches(lua_State* L, std::span<const haylen::input::Touch> fingers);
     [[nodiscard]] static haylen::math::Vec2 toEventPoint(lua_State* L, const haylen::platform::Event& event, haylen::math::Vec2 position);
     [[nodiscard]] static haylen::math::Vec2 toEventDelta(lua_State* L, const haylen::platform::Event& event);
+    [[nodiscard]] static haylen::platform::Event::Type readInputType(lua_State* L, int index);
+    static void deliver(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, const haylen::platform::Event& event);
 
     static int keyDown(lua_State* L);
     static int keyPressed(lua_State* L);
@@ -95,6 +99,7 @@ class InputBinding final {
     static int setVirtualButton(lua_State* L);
     static int setVirtualStick(lua_State* L);
     static int clearVirtual(lua_State* L);
+    static int on(lua_State* L);
     static int open(lua_State* L);
 };
 

@@ -1,12 +1,14 @@
 -- The player data the events tests share: an autoload that `haylen.json` lists, so it loads before `main.lua`, lives as long as the app and gets the callbacks of the engine. It keeps the coins, the hats bought in the shop, the time played and the input events it saw, and draws a coin counter in the top-right corner of the play area of the test that asks for it.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
 
 local playerData = {coins = 30, hats = {}, playTime = 0, inputs = 0, counterShown = false, counterCorner = nil, processMode = 'always'}
 
-function playerData:event(event)
-    if event.type == 'keyDown' or event.type == 'mouseDown' or event.type == 'touchBegan' then
-        self.inputs = self.inputs + 1
+-- Counts the presses of keys, mouse buttons and fingers, in every pause state, since its process mode is `always`.
+function playerData:start()
+    for _, kind in ipairs({'keyDown', 'mouseDown', 'touchBegan'}) do
+        input.on(kind, function() self.inputs = self.inputs + 1 end, {owner = self})
     end
 end
 
