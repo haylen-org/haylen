@@ -977,6 +977,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/paint/DrawList.cpp
   src/ui/paint/DrawListPlayer.cpp
   src/ui/paint/Painter.cpp
+  src/ui/paint/WindowPaint.cpp
   src/ui/Message.cpp
   src/ui/MessageStack.cpp
   src/ui/MessageView.cpp
