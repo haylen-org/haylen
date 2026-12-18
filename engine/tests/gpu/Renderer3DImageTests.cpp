@@ -64,6 +64,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -4343,6 +4344,49 @@ TEST_P(GpuRenderer3DTest, DrawsTheSameImageOfAStillViewWhoseLightsTheAppSetsInEv
     const graphics::Image next = readTarget(target);
     ASSERT_EQ(kept.getPixels().size(), next.getPixels().size());
     EXPECT_EQ(countChangedPixels(kept, next), 0) << "The still view of lit spheres changed from one frame to the next.";
+}
+
+// A view that the renderer counts as settled draws the same image in the frames after it, so a tool that compares the frames of a still view waits for that count instead of a number of frames.
+TEST_P(GpuRenderer3DTest, DrawsTheSameImageOnceTheViewSettled) {
+    constexpr int kSide = 256;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const graphics3d::Material3D floor = graphics3d::Material3D::create({.baseColor = {0.8F, 0.8F, 0.78F, 1.0F}, .roughness = 0.8F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {floor}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {0.3F, 0.3F, 0.3F})}));
+    const graphics3d::Mesh3D sphere = makeSphere(0.3F);
+    const graphics3d::Material3D gold = graphics3d::Material3D::create({.baseColor = {1.0F, 0.77F, 0.34F, 1.0F}, .metallic = 1.0F, .roughness = 0.3F});
+    for (int column = 0; column < 3; ++column) {
+        const float x = -0.7F + 0.7F * static_cast<float>(column);
+        static_cast<void>(world->add({.mesh = sphere, .materials = {gold}, .transform = math::Mat4::compose({x, 0.3F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    static_cast<void>(world->addLight({.intensity = 3.0F, .direction = math::Vec3{0.5F, -0.8F, -0.4F}.getNormalized(), .castsShadows = true, .shadowCascades = 2, .shadowDistance = 30.0F}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 0.9F, 1.0F}, .groundColor = {0.3F, 0.25F, 0.2F, 1.0F}, .intensity = 0.8F}));
+    camera.position = {0.0F, 2.2F, 3.0F};
+    camera.lookAt({0.0F, 0.3F, 0.0F});
+    camera.effects = {"ambientOcclusion"};
+    camera.antialiasing = "temporal";
+    drawScene({}, std::nullopt);
+    // clang-format off
+    const auto settled = [this] {
+        debug::Counters counters;
+        fixture->engine().getFrameComposer().reportStats(counters);
+        return counters.get("settledViews3D");
+    };
+    // clang-format on
+    fixture->frames(1);
+    EXPECT_EQ(settled(), 0U) << "The first frame of a view counted as settled.";
+
+    int frames = 1;
+    while (settled() == 0 && frames < 4 * kKeepFrames) {
+        fixture->frames(1);
+        ++frames;
+    }
+
+    ASSERT_EQ(settled(), 1U) << "The still view did not settle within " << frames << " frames.";
+    const graphics::Image kept = readTarget(target);
+    const graphics::Image next = readTarget(target);
+    ASSERT_EQ(kept.getPixels().size(), next.getPixels().size());
+    EXPECT_EQ(countChangedPixels(kept, next), 0) << "The view changed after it settled.";
 }
 
 // A change of a material in a view that keeps its image shows at once, since the view no longer holds still and gathers its frames again.
