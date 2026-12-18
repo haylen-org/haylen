@@ -26,7 +26,6 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
-#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/InputDevice.hpp"
@@ -452,15 +451,6 @@ template <> struct EnumNames<haylen::graphics::Texture::Wrap> {
     }
     static std::string_view name(haylen::graphics::Texture::Wrap value) {
         return haylen::graphics::Texture::wrapName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics::Viewport::ScalingPolicy> {
-    static std::optional<haylen::graphics::Viewport::ScalingPolicy> fromName(std::string_view name) {
-        return haylen::graphics::Viewport::scalingPolicyFromName(name);
-    }
-    static std::string_view name(haylen::graphics::Viewport::ScalingPolicy value) {
-        return haylen::graphics::Viewport::scalingPolicyName(value);
     }
 };
 

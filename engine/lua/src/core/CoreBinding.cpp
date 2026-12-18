@@ -21,6 +21,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -459,18 +460,24 @@ int CoreBinding::viewportToFramebuffer(lua_State* L) {
     return 2;
 }
 
+// The scaling and the design size change through the service of the contract, which maps the viewport again at once.
+haylen::viewport::ViewportClient CoreBinding::getViewport(lua_State* L) {
+    static const HaylenName name = haylen::core::Names::intern(haylen::viewport::ViewportClient::kName);
+    return haylen::viewport::ViewportClient(lua::Runtime::getEngine(L).findObject(name));
+}
+
 int CoreBinding::viewportScaling(lua_State* L) {
     lua::Stack::push(L, lua::Runtime::getEngine(L).getViewport().getScaling());
     return 1;
 }
 
 int CoreBinding::viewportSetScaling(lua_State* L) {
-    lua::Runtime::getEngine(L).setScaling(lua::Stack::read<haylen::graphics::Viewport::ScalingPolicy>(L, 1));
+    getViewport(L).setScaling(lua::Stack::read<haylen::viewport::ScalingPolicy>(L, 1));
     return 0;
 }
 
 int CoreBinding::viewportSetDesignSize(lua_State* L) {
-    lua::Runtime::getEngine(L).setDesignSize({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
+    getViewport(L).setDesignSize({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
     return 0;
 }
 

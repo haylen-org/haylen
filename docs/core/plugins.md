@@ -293,6 +293,7 @@ The built-in plugins provide these services to the plugins of the engine:
 | `haylen.timers.Timers` | `haylen.timers` | Starts timers that fire once after a delay or at every interval on the frame thread, on scaled or real time and by a process mode, with an owner whose end cancels them, and pauses, resumes and cancels them by their handles. |
 | `haylen.tweens.Easings` | `haylen.tweens` | Adds easing curves by name under an owner, which tweens and the transitions of scenes take next to the standard curves, and removes them by their handles. |
 | `haylen.tweens.Tweens` | `haylen.tweens` | Plays tweens of the properties that registered types mark with `animate`, with a callback that hears how each one ends, and kills, completes, pauses and resumes them by their handles or by their tags. |
+| `haylen.viewport.Viewport` | `haylen.viewport` | Reads how the design space of the app maps onto the framebuffer, changes the scaling policy and the design size at once, and converts points between the framebuffer and the design space. |
 
 ## Owners, callbacks and jobs
 

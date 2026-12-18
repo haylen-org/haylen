@@ -627,7 +627,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Video.cpp
   src/graphics/TransformHandle.cpp
   src/graphics/Viewport.cpp
-  src/graphics/ViewportMapping.cpp
   src/input/ActionMap.cpp
   src/input/ActionMaps.cpp
   src/input/AppTextField.cpp
@@ -820,6 +819,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/TimersService.cpp
   src/plugins/TweensPlugin.cpp
   src/plugins/TweensService.cpp
+  src/plugins/ViewportPlugin.cpp
+  src/plugins/ViewportService.cpp
   src/plugins/UiPlugin.cpp
   src/plugins/VideoPlugin.cpp
   src/storage/Preferences.cpp

@@ -10,6 +10,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/viewport/ViewportClient.hpp"
 
 struct lua_State;
 
@@ -89,6 +90,7 @@ class CoreBinding final {
     static int viewportToDesign(lua_State* L);
     static int viewportToFramebuffer(lua_State* L);
     static int viewportScaling(lua_State* L);
+    [[nodiscard]] static haylen::viewport::ViewportClient getViewport(lua_State* L);
     static int viewportSetScaling(lua_State* L);
     static int viewportSetDesignSize(lua_State* L);
     static int viewportSafeAreaSimulation(lua_State* L);
