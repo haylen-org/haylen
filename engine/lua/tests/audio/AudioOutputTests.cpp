@@ -5,9 +5,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
-#include <memory>
 #include <mutex>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -18,8 +16,10 @@
 #include "audio/Device.hpp"
 #include "audio/MixerFixture.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/AudioMixClient.hpp"
+#include "haylen/platform/AudioOutputProvider.hpp"
+#include "haylen/platform/AudioPlaybackProvider.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/port/AudioOutput.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::audio {
@@ -30,39 +30,40 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
     static constexpr float kFrameSeconds = 1.0F / 60.0F;
     static constexpr std::chrono::seconds kAnswerTimeout{30};
 
-    class TestPlayback final : public haylen::port::AudioOutput::Playback {
+    class TestPlayback final : public haylen::platform::AudioPlaybackProvider {
       public:
-        explicit TestPlayback(const haylen::port::AudioOutput::Request& request) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = 256, .periods = 2} {}
-
-        ~TestPlayback() override {
-            ++closedDevices;
-        }
+        explicit TestPlayback(const haylen::platform::AudioOutputClient::Request& request) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = 256, .periods = 2} {}
 
         TestPlayback(const TestPlayback&) = delete;
         TestPlayback& operator=(const TestPlayback&) = delete;
 
-        [[nodiscard]] haylen::port::AudioOutput::Format getFormat() const noexcept override {
+        [[nodiscard]] haylen::platform::AudioPlaybackClient::Format getFormat() noexcept override {
             return format;
         }
 
         void start() noexcept override {}
         void stop() noexcept override {}
 
-        [[nodiscard]] bool isLocked() const noexcept override {
+        [[nodiscard]] bool isLocked() noexcept override {
             return locked;
         }
 
-        [[nodiscard]] std::optional<std::string> getFailure() const override {
-            return failing ? std::optional<std::string>("The test refused the context after the output opened.") : std::nullopt;
+        [[nodiscard]] std::string_view getFailure() noexcept override {
+            return failing ? "The test refused the context after the output opened." : std::string_view();
+        }
+
+        void release() noexcept override {
+            ++closedDevices;
+            delete this;
         }
 
       private:
-        haylen::port::AudioOutput::Format format;
+        haylen::platform::AudioPlaybackClient::Format format;
     };
 
-    class TestOutput final : public haylen::port::AudioOutput {
+    class TestOutput final : public haylen::platform::AudioOutputProvider {
       public:
-        [[nodiscard]] std::unique_ptr<Playback> open(const Request& request, Stream&) override {
+        [[nodiscard]] haylen::platform::AudioPlaybackClient open(const haylen::platform::AudioOutputClient::Request& request, haylen::platform::AudioMixClient) override {
             std::unique_lock lock(gateMutex);
             if (!gate.wait_for(lock, kAnswerTimeout, [] { return answering; })) {
                 ADD_FAILURE() << "The test kept the opening of the output waiting longer than it allows.";
@@ -74,9 +75,16 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
                 throw std::runtime_error("The test refuses the audio.");
             }
 
-            return std::make_unique<TestPlayback>(request);
+            auto* playback = new TestPlayback(request);
+            return playback->getClient();
         }
     };
+
+    // The output outlives every test, since an opening that a hang abandons ends on a worker of the job system after its mixer.
+    [[nodiscard]] static haylen::platform::AudioOutputClient getTestOutput() {
+        static auto* const output = new TestOutput();
+        return output->getClient();
+    }
 
     void SetUp() override {
         accepting = false;
@@ -165,7 +173,7 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
     static inline std::condition_variable gate;
     static inline std::atomic<int> closedDevices = 0;
 
-    std::shared_ptr<haylen::port::AudioOutput> testOutput = std::make_shared<TestOutput>();
+    haylen::platform::AudioOutputClient testOutput = getTestOutput();
 
     std::mutex linesMutex;
     std::vector<std::pair<haylen::core::Log::Level, std::string>> lines;

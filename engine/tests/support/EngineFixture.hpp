@@ -16,6 +16,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/platform/AudioOutputClient.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/TemporaryDirectory.hpp"
 
@@ -31,7 +32,7 @@ class EngineFixture {
     struct Options {
         bool development = false;
         std::string developmentServer{};
-        std::shared_ptr<port::AudioOutput> audioOutput{};
+        platform::AudioOutputClient audioOutput{};
         std::function<std::unique_ptr<gpu::Device>()> gpuDevice{};
 
         // Wraps the package that the engine plays, such as in a package that records where the engine reads its files.
