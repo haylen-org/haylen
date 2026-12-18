@@ -1404,10 +1404,7 @@ if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
   if(HAYLEN_PLATFORM STREQUAL "linux")
     list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/WaylandFramePacer.cpp)
   endif()
-  # The window service of UIKit apps reaches the pointer of `platform::ApplePointer` and the launch screen of `platform::AppleSplash`, whose headers speak Objective-C. UIKit apps read their controllers through `platform::AppleGamepads`, and the other platforms through the gamepads of SDL.
-  if(APPLE)
-    set_source_files_properties(src/platform/sdl/WindowService.cpp PROPERTIES LANGUAGE OBJCXX COMPILE_OPTIONS "-fobjc-arc")
-  endif()
+  # UIKit apps read their controllers through `platform::AppleGamepads`, and the other platforms through the gamepads of SDL.
   if(NOT HAYLEN_PLATFORM MATCHES "^(ios|tvos)$")
     list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Gamepads.cpp)
   endif()

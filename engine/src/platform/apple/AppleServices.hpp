@@ -48,6 +48,9 @@ class AppleServices final : public port::PlatformService {
     static void setSystemGestures(Window::SystemGestures value);
     [[nodiscard]] static std::optional<Fold> getFold();
     static void getCutouts(std::vector<math::Rect>& cutouts);
+#if !TARGET_OS_OSX
+    [[nodiscard]] static std::optional<std::string> refuseMouseMode(Window::MouseMode value);
+#endif
 #if TARGET_OS_OSX
     static constexpr std::string_view kName = "macos";
 #elif TARGET_OS_TV

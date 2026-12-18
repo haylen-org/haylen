@@ -20,8 +20,37 @@ namespace haylen::platform::sdl {
 // Provides `haylen.platform.Window` for the window that SDL opens, which the engine reaches only while the runtime of the process plays.
 class WindowService final : public WindowProvider {
   public:
-    // A window on a desktop takes its style through the function, which the service holds back while the window fills its screen, while a window without a desktop has none.
-    explicit WindowService(std::function<void(const WindowStyle& value)> applyStyle = {});
+    using Answer = std::function<void(SystemAnswer answer)>;
+
+    // What the platform does for the window where SDL does not, which the services of each platform hand the window service. A part that a platform leaves empty takes the behavior of SDL.
+    struct Parts {
+        // Applies the style of a window on a desktop, which the service holds back while the window fills its screen. A window without a desktop has none.
+        std::function<void(const WindowStyle& value)> applyStyle{};
+
+        // Reads and changes the fullscreen of a window that the platform puts on a screen itself, such as the element of a page that holds the canvas.
+        std::function<bool()> isFullscreen{};
+        std::function<void(bool value, std::string_view display, Answer answer)> setFullscreen{};
+
+        // Tells why the platform keeps the mouse out of a mode, or nothing when it takes it.
+        std::function<std::optional<std::string>(platform::Window::MouseMode value)> refuseMouseMode{};
+
+        // Answers once the platform settled a lock of the pointer that SDL asked for, where the platform settles it later, such as during an input of the person.
+        std::function<void(Answer answer)> awaitMouseLock{};
+
+        // Draws the pointer of the system the way the mouse mode leaves it, where the system draws it itself.
+        std::function<void()> refreshPointer{};
+
+        // Takes away the launch screen or the splash that the platform shows over the window.
+        std::function<void(float fadeOutSeconds)> endSplashScreen{};
+
+        // Keeps the screen on, or lets it sleep again, where SDL cannot, such as on a page.
+        std::function<void(bool value, Answer answer)> keepScreenOn{};
+
+        // Whether the app may end itself, which the apps of phones, tablets, TVs and pages never do.
+        bool canQuit = true;
+    };
+
+    explicit WindowService(Parts value);
     ~WindowService() override;
 
     WindowService(const WindowService&) = delete;
@@ -67,21 +96,19 @@ class WindowService final : public WindowProvider {
     void setMaxPixelDensity(float cap) noexcept override;
 
   private:
-    using Answer = std::function<void(SystemAnswer answer)>;
-
     void applyFullscreen(bool value, Answer answer);
     void enterDesktopFullscreen(std::string_view display, const std::optional<Display::Mode>& mode, Answer answer);
     void coverDisplay(const FullscreenRequest::Destination& destination);
     void applyMouseMode(platform::Window::MouseMode value, Answer answer);
     void applyScreenSaver(bool suspended, Answer answer);
     [[nodiscard]] static std::optional<SDL_DisplayMode> findMode(SDL_DisplayID display, const Display::Mode& mode);
-    [[nodiscard]] static std::optional<std::string> refuseMouseMode(platform::Window::MouseMode value);
+    [[nodiscard]] std::optional<std::string> refuseMouseMode(platform::Window::MouseMode value) const;
     [[nodiscard]] bool applySdlMouseMode(platform::Window::MouseMode value);
-    static void awaitMouseLock(Answer answer);
+    void awaitMouseLock(Answer answer) const;
 
     static WindowService* current;
 
-    std::function<void(const WindowStyle& value)> styler;
+    Parts parts;
     std::optional<WindowStyle> style;
     FullscreenRequest fullscreenRequest;
 

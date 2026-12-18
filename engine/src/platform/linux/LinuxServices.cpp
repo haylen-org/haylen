@@ -44,7 +44,7 @@ port::Services LinuxServices::create() {
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&LinuxServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&sdl::LinuxDisplays::read, &sdl::LinuxDisplays::getWindowDisplayId, &LinuxDesktop::getFrame);
-    const auto window = std::make_shared<sdl::WindowService>(&LinuxDesktop::setStyle);
+    const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &LinuxDesktop::setStyle});
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = [window](const WindowStyle& value) { window->setStyle(value); }, .background = &LinuxDesktop::setBackground, .frame = &LinuxDesktop::setFrame, .passthrough = &LinuxDesktop::setPassthrough, .drag = &LinuxDesktop::startDrag, .watch = &LinuxDesktop::watch, .update = &LinuxServices::updateWindow, .nativeWindow = &LinuxServices::getNativeWindow});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});

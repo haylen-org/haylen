@@ -10,6 +10,7 @@
 #endif
 
 #include <algorithm>
+#include <format>
 #include <string>
 #include <utility>
 
@@ -73,6 +74,15 @@
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 #import "platform/apple/AppleOutputs.hpp"
 #endif
+#if !TARGET_OS_TV
+#import "platform/apple/ApplePasteboard.hpp"
+#endif
+#if TARGET_OS_IOS
+#import "platform/apple/ApplePointer.hpp"
+#endif
+#if !TARGET_OS_OSX
+#import "platform/apple/AppleSplash.hpp"
+#endif
 
 namespace haylen::platform {
 
@@ -88,17 +98,28 @@ port::Services AppleServices::create() {
     // UIKit tells nothing of an external display whose scene it does not connect, so an iPhone or an iPad without `window.externalDisplays` of `haylen.json` cannot tell that one is there, and lists every display that it knows.
     const auto displays = std::make_shared<SystemDisplaysService>(&AppleServices::getDisplays, &AppleServices::getWindowDisplayId, &AppleServices::getWindowFrame);
     const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &AppleServices::getSafeAreaInsets, .orientation = &AppleServices::getOrientation, .lockOrientation = &AppleServices::lockOrientation, .statusBar = &AppleServices::setStatusBar, .statusBarHeight = &AppleServices::getStatusBarHeight, .systemGestures = &AppleServices::setSystemGestures, .fold = &AppleServices::getFold, .cutouts = &AppleServices::getCutouts});
+    // The pasteboards of Apple platforms may ask the person before the app reads them, while the clipboard that an Apple TV keeps inside the app answers during the call.
+#if TARGET_OS_TV
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
+#else
+    const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &ApplePasteboard::read});
+#endif
     port::Services registered{.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(std::make_shared<TextInputService>(&AppleTextInput::getShared)), port::Provision::of(deviceScreen), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
 #if TARGET_OS_OSX
     registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
-    const auto window = std::make_shared<sdl::WindowService>(&AppleDesktop::setStyle);
+    const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &AppleDesktop::setStyle});
     registered.provisions.push_back(port::Provision::of(window));
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = [window](const WindowStyle& value) { window->setStyle(value); }, .background = &AppleDesktop::setBackground, .frame = &AppleDesktop::setFrame, .passthrough = &AppleDesktop::setPassthrough, .drag = &AppleDesktop::startDrag, .watch = &AppleDesktop::watch, .update = &AppleDesktop::update, .nativeWindow = &AppleDesktop::getNativeWindow});
     registered.provisions.push_back(port::Provision::of(desktop));
     registered.provisions.push_back(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport})));
 #else
-    registered.provisions.push_back(port::Provision::of(std::make_shared<sdl::WindowService>()));
+    // UIKit keeps a launch screen over the window until the app drew, and its apps never end themselves. Only an iPad, and an iPad app on a Mac, has a pointer that the app may lock, which UIKit settles once the scene of the app may keep it.
+#if TARGET_OS_IOS
+    sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .awaitMouseLock = &ApplePointer::awaitLock, .refreshPointer = &ApplePointer::refreshStyle, .endSplashScreen = &AppleSplash::end, .canQuit = false};
+#else
+    sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .endSplashScreen = &AppleSplash::end, .canQuit = false};
+#endif
+    registered.provisions.push_back(port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
     registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AppleGamepads::poll, .motion = &AppleGamepads::setMotion, .rumble = &AppleGamepads::rumble})));
     registered.provisions.push_back(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
@@ -200,6 +221,29 @@ std::filesystem::path AppleServices::getContentStoreDirectory(std::string_view i
 }
 
 // Windows of iPhones, iPads and TVs fill their screen.
+#if !TARGET_OS_OSX
+// An iPhone has no pointer that the app controls, an iPad and a Mac keep none inside the window of an iPad app, and a TV and a headset show no pointer for the app.
+std::optional<std::string> AppleServices::refuseMouseMode(Window::MouseMode value) {
+#if TARGET_OS_IOS
+    if (value != Window::MouseMode::Normal && !ApplePointer::isControllable()) {
+        return std::format("An iPhone has no pointer that an app controls, so the mouse cannot take the mode \"{}\".", Window::mouseModeName(value));
+    }
+
+    if (value == Window::MouseMode::Confined || value == Window::MouseMode::ConfinedHidden) {
+        return std::format("An iPad or a Mac keeps no pointer inside the window of an iPad app, so the mouse cannot take the mode \"{}\".", Window::mouseModeName(value));
+    }
+
+    return std::nullopt;
+#else
+    if (value != Window::MouseMode::Normal) {
+        return std::format("An Apple TV and an Apple Vision Pro have no pointer that an app controls, so the mouse cannot take the mode \"{}\".", Window::mouseModeName(value));
+    }
+
+    return std::nullopt;
+#endif
+}
+#endif
+
 math::Rect AppleServices::getWindowFrame() {
 #if TARGET_OS_OSX
     return AppleDesktop::getFrame();

@@ -3,16 +3,7 @@
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_stdinc.h>
 
-#include <utility>
-
 #include "platform/TextHelper.hpp"
-
-#if defined(__APPLE__)
-#include <TargetConditionals.h>
-#endif
-#if defined(__APPLE__) && !TARGET_OS_TV
-#include "platform/apple/ApplePasteboard.hpp"
-#endif
 
 namespace haylen::platform::sdl {
 
@@ -32,13 +23,9 @@ std::string Clipboard::getText() {
     return result;
 }
 
-// The pasteboards of Apple platforms may ask the person before the app reads them, while Windows, Linux and the clipboard that an Apple TV keeps inside the app answer during the call.
-void Clipboard::read(std::function<void(SystemAnswer answer, std::string text)> callback) {
-#if defined(__APPLE__) && !TARGET_OS_TV
-    ApplePasteboard::read(std::move(callback));
-#else
+// The clipboards of Windows, Linux and the one that an Apple TV keeps inside the app answer during the call.
+void Clipboard::read(const std::function<void(SystemAnswer answer, std::string text)>& callback) {
     callback({.state = SystemAnswer::State::Granted}, getText());
-#endif
 }
 
 } // namespace haylen::platform::sdl

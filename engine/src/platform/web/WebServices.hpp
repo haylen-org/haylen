@@ -70,6 +70,7 @@ class WebServices final : public port::PlatformService {
     static void rumbleGamepad(std::size_t slot, float low, float high, float seconds);
     static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
     [[nodiscard]] static std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
+    static void awaitPointerLock(std::function<void(SystemAnswer answer)> answer);
 };
 
 } // namespace haylen::platform
