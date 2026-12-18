@@ -565,7 +565,7 @@ TEST(StatsTest, DrawsEverySectionOfTheOverlay) {
     std::vector<std::string> entries;
     test::LuaFixture fixture;
     haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
-    fixture.engine().getScenes().push(std::make_shared<test::RecordingScene>("first", entries));
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::RecordingScene>("first", entries));
     fixture.runLua("require('haylen.events').on('tick', function() end) require('haylen.signal').new('named')");
 
     for (const haylen::core::Log::Level level : {haylen::core::Log::Level::Debug, haylen::core::Log::Level::Info, haylen::core::Log::Level::Warning, haylen::core::Log::Level::Error}) {
@@ -608,7 +608,7 @@ TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
         return tracker.getTotal();
     };
     // clang-format on
-    fixture.engine().getScenes().push(std::make_shared<test::RecordingScene>("first", entries));
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::RecordingScene>("first", entries));
     fixture.runLua("require('haylen.events').on('tick', function() end) named = require('haylen.signal').new('a signal whose name is longer than a short string')");
     const haylen::core::Connection monitor = plugin.addMonitor("a monitor whose name is longer than a short string", [] { return std::optional(1.0); });
     const haylen::core::Connection drawer = plugin.addDrawer("a drawing whose name is longer than a short string", [](haylen::debug::DebugDraw&) {});

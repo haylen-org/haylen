@@ -47,7 +47,7 @@ class PostMasks3DTest : public ::testing::Test {
         display = getRenderer().addPostEffect("scanlines", std::make_shared<PostMaterial3D>(fixture.engine().getGraphics(), PostMaterial3D::Options{.shader = shader}));
         output = getRenderer().addPostEffect("palette", std::make_shared<PostMaterial3D>(fixture.engine().getGraphics(), PostMaterial3D::Options{.shader = shader, .stage = PostEffect3D::Stage::Output}));
         // clang-format off
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
             engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         }));
         // clang-format on
@@ -171,7 +171,7 @@ TEST(PostMasks3DDeviceTest, SkipsAMaskedEffectWhereTheDeviceSamplesNoDepth) {
     camera.position = {0.0F, 1.0F, 6.0F};
     camera.post.effects = {{.name = "scanlines", .mask = Camera3D::PostMask{}}};
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
         engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
     }));
     // clang-format on

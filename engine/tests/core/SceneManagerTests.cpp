@@ -161,7 +161,7 @@ class SceneManagerTest : public ::testing::Test {
 TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
     std::optional<SceneManager::Result> result;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     std::optional<SceneLoad::Deferral> first;
     std::optional<SceneLoad::Deferral> second;
     SceneLoad* context = nullptr;
@@ -259,7 +259,7 @@ TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
 TEST_F(SceneManagerTest, UsesTheDefaultHooksOfALoadingView) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto slow = std::make_shared<test::RecordingScene>("slow", log);
     slow->loading = test::RecordingScene::Load::Deferred;
     scenes.push(slow, {.transition = graphics2d::SceneTransition::fade(0.2F), .loading = std::make_shared<LoadingView>()});
@@ -273,7 +273,7 @@ TEST_F(SceneManagerTest, UsesTheDefaultHooksOfALoadingView) {
 TEST_F(SceneManagerTest, PushesReplacesAndPopsThroughTheLifecycle) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto first = std::make_shared<test::RecordingScene>("first", log);
     auto overlay = std::make_shared<test::RecordingScene>("overlay", log, true);
     auto second = std::make_shared<test::RecordingScene>("second", log);
@@ -334,7 +334,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     std::vector<std::string> log;
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     scenes.push(menu);
     fixture.frames(1);
@@ -391,7 +391,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
 TEST_F(SceneManagerTest, KeepsTheReplacedSceneUntilTheNextOneLoadedWhenAsked) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
 
@@ -423,7 +423,7 @@ TEST_F(SceneManagerTest, KeepsTheReplacedSceneUntilTheNextOneLoadedWhenAsked) {
 TEST_F(SceneManagerTest, LoadsFirstForEffectsThatShowBothScenes) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     scenes.push(menu);
     fixture.frames(1);
@@ -463,7 +463,7 @@ TEST_F(SceneManagerTest, LoadsFirstForEffectsThatShowBothScenes) {
 TEST_F(SceneManagerTest, ReportsBothHalvesOfAnEffectThatShowsBothScenes) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
     const EventRecorder events(fixture.engine(), log);
@@ -487,7 +487,7 @@ TEST_F(SceneManagerTest, ReportsBothHalvesOfAnEffectThatShowsBothScenes) {
 TEST_F(SceneManagerTest, LoadsBeforeSwitchingWithoutATransition) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     scenes.push(menu);
     fixture.frames(1);
@@ -510,7 +510,7 @@ TEST_F(SceneManagerTest, LoadsBeforeSwitchingWithoutATransition) {
 TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
 
@@ -591,7 +591,7 @@ TEST_F(SceneManagerTest, PreloadsAssetGroupsIntoTheProgressOfTheLoad) {
     assets.defineGroup("world", {{.path = "world/"}});
     assets.defineGroup("broken", {{.path = "world/missing.png", .type = "texture"}, {.path = "world/lost.png", .type = "texture"}});
     assets.setUploadBudget(0.0);
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
 
     // Each upload of the group moves the progress of the load, which ends once the group loaded.
     auto level = std::make_shared<test::RecordingScene>("level", log);
@@ -624,7 +624,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     std::vector<std::string> log;
     std::vector<SceneManager::Result> results;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     scenes.push(menu);
     fixture.frames(1);
@@ -666,7 +666,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
 TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto base = std::make_shared<test::RecordingScene>("base", log);
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     scenes.push(base);
@@ -706,7 +706,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
     {
         // Without a handler, a failure after the menu unloaded leaves nothing to show but the error screen.
         test::EngineFixture fixture;
-        SceneManager& scenes = fixture.engine().getScenes();
+        SceneManager& scenes = fixture.engine().getService<SceneManager>();
         scenes.push(std::make_shared<test::RecordingScene>("menu", log));
         fixture.frames(1);
         auto broken = std::make_shared<test::RecordingScene>("broken", log);
@@ -723,7 +723,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
         test::EngineFixture fixture;
         auto broken = std::make_shared<test::RecordingScene>("broken", log);
         broken->loading = test::RecordingScene::Load::Failing;
-        fixture.engine().getScenes().push(broken);
+        fixture.engine().getService<SceneManager>().push(broken);
         fixture.frames(1);
         ASSERT_NE(fixture.engine().getError(), nullptr);
         EXPECT_STREQ(fixture.engine().getError()->what(), "broken cannot load");
@@ -732,7 +732,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
     // An error handler takes the failure instead and routes the app to another scene, which comes after the reveal.
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
@@ -760,7 +760,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
 // A load whose failure the app handles is no failure of the app, so an error later in the frame resumes once a fix reloads, like any error of frame code.
 TEST_F(SceneManagerTest, LeavesLaterErrorsResumableWhenTheAppHandlesAFailedLoad) {
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     std::vector<std::string> errors;
     auto broken = std::make_shared<LoadScene>([](SceneLoad&) { throw core::AppError("no map"); });
     scenes.push(broken, {.onError = [&errors](const core::AppError& error) { errors.emplace_back(error.what()); }});
@@ -777,7 +777,7 @@ TEST_F(SceneManagerTest, LeavesLaterErrorsResumableWhenTheAppHandlesAFailedLoad)
 TEST_F(SceneManagerTest, LeavesTheFrameIncompleteWhileTheFirstSceneLoads) {
     std::optional<SceneLoad::Deferral> reading;
     auto first = std::make_shared<LoadScene>([&](SceneLoad& load) { reading.emplace(load.defer()); });
-    test::EngineFixture fixture({}, std::make_unique<test::TestApplication>([&](Engine& engine) { engine.getScenes().push(first); }));
+    test::EngineFixture fixture({}, std::make_unique<test::TestApplication>([&](Engine& engine) { engine.getService<SceneManager>().push(first); }));
     fixture.frames(2);
     EXPECT_EQ(first->getState(), Scene::State::Loading);
     EXPECT_FALSE(fixture.engine().isFrameComplete());
@@ -793,7 +793,7 @@ TEST_F(SceneManagerTest, QueuesChangesInRequestOrder) {
     std::vector<std::string> log;
     std::vector<std::string> order;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
 
@@ -820,7 +820,7 @@ TEST_F(SceneManagerTest, ChangesWhoseHookFailsEndWhereTheyFailed) {
     std::vector<std::string> log;
     std::optional<SceneManager::Result> popped;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     auto pause = std::make_shared<test::RecordingScene>("pause", log);
     // clang-format off
@@ -853,7 +853,7 @@ TEST_F(SceneManagerTest, ChangesThatCannotStartFailWithoutHoldingTheQueue) {
     std::vector<std::string> log;
     std::optional<SceneManager::Result> rejected;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     auto game = std::make_shared<test::RecordingScene>("game", log);
     scenes.push(menu);
@@ -880,7 +880,7 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     std::vector<scenes::Outcome> preloads;
     std::vector<scenes::Outcome> others;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     scenes.push(menu);
     fixture.frames(1);
@@ -948,7 +948,7 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
 TEST_F(SceneManagerTest, SettlesPreloadsWhoseSceneFailsToUnload) {
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     std::optional<SceneLoad::Deferral> deferral;
     auto broken = std::make_shared<LoadScene>([&](SceneLoad& context) { deferral.emplace(context.defer()); });
     broken->unloadFailure = "the unload broke";
@@ -971,7 +971,7 @@ TEST_F(SceneManagerTest, SettlesPreloadsWhoseSceneFailsToUnload) {
 TEST_F(SceneManagerTest, UnloadsAFailedPreloadOnceWhenAListenerCancelsIt) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
     broken->loading = test::RecordingScene::Load::Deferred;
     scenes.preload(broken);
@@ -988,7 +988,7 @@ TEST_F(SceneManagerTest, LoadsThroughThePauseAndHaltsWithTheApp) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
-    SceneManager& scenes = engine.getScenes();
+    SceneManager& scenes = engine.getService<SceneManager>();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
 
@@ -1024,7 +1024,7 @@ TEST_F(SceneManagerTest, FocusLossHaltsTheCoverAndTheLoadingDelay) {
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
     engine.setLifecycle({.pauseOnFocusLoss = true});
-    SceneManager& scenes = engine.getScenes();
+    SceneManager& scenes = engine.getService<SceneManager>();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
     fixture.frames(1);
 
@@ -1063,7 +1063,7 @@ TEST_F(SceneManagerTest, StoppingTheEngineDuringALoadUnloadsEveryScene) {
     spare->loading = test::RecordingScene::Load::Deferred;
     {
         test::EngineFixture fixture;
-        SceneManager& scenes = fixture.engine().getScenes();
+        SceneManager& scenes = fixture.engine().getService<SceneManager>();
         scenes.push(std::make_shared<test::RecordingScene>("menu", log));
         fixture.frames(1);
         scenes.replace(game, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = std::make_shared<RecordingView>(log)});
@@ -1085,7 +1085,7 @@ TEST_F(SceneManagerTest, ClearingDropsPendingChangesAndEndsConnections) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
-    SceneManager& scenes = engine.getScenes();
+    SceneManager& scenes = engine.getService<SceneManager>();
     auto scene = std::make_shared<test::RecordingScene>("scene", log);
     scenes.push(scene);
     fixture.frames(1);
@@ -1118,7 +1118,7 @@ TEST_F(SceneManagerTest, ProcessModesInheritDownTheStack) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
-    SceneManager& scenes = engine.getScenes();
+    SceneManager& scenes = engine.getService<SceneManager>();
     auto game = std::make_shared<test::RecordingScene>("game", log);
     auto menu = std::make_shared<test::RecordingScene>("menu", log, true, ProcessMode::WhenPaused);
     auto settings = std::make_shared<test::RecordingScene>("settings", log);
@@ -1157,11 +1157,11 @@ TEST_F(SceneManagerTest, ChangesHoldInputBack) {
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
     engine.getActions().load(Json::parse(R"({"actions": [{"name": "jump", "type": "button", "bindings": ["key:space"]}]})"));
-    engine.getScenes().push(std::make_shared<test::RecordingScene>("scene", log));
+    engine.getService<SceneManager>().push(std::make_shared<test::RecordingScene>("scene", log));
     fixture.frames(1);
 
     SceneManager::Transition transition = graphics2d::SceneTransition::fade(1.0F);
-    engine.getScenes().push(std::make_shared<test::RecordingScene>("next", log), {.transition = transition});
+    engine.getService<SceneManager>().push(std::make_shared<test::RecordingScene>("next", log), {.transition = transition});
     engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Space});
     fixture.frames(1);
     EXPECT_FALSE(engine.getActions().isDown("jump"));
@@ -1169,14 +1169,14 @@ TEST_F(SceneManagerTest, ChangesHoldInputBack) {
 
     // A key still held when the change ends counts as pressed only after it is released and pressed again.
     fixture.frames(60);
-    ASSERT_FALSE(engine.getScenes().isInputBlocked());
+    ASSERT_FALSE(engine.getService<SceneManager>().isInputBlocked());
     fixture.frames(1);
     EXPECT_FALSE(engine.getActions().isDown("jump"));
     engine.handleEvent({.type = platform::Event::Type::KeyUp, .key = input::Key::Space});
     fixture.frames(1);
 
     transition.blockInput = false;
-    engine.getScenes().pop(transition);
+    engine.getService<SceneManager>().pop(transition);
     engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Space});
     fixture.frames(1);
     EXPECT_TRUE(engine.getActions().isPressed("jump"));
@@ -1190,7 +1190,7 @@ TEST_F(SceneManagerTest, EasesTransitionsOnRealTime) {
     engine.setPaused(true);
     SceneManager::Transition transition = graphics2d::SceneTransition::fade(1.0F);
     transition.ease = math::EasingCurve(math::Easing::Type::QuadIn);
-    engine.getScenes().push(std::make_shared<test::RecordingScene>("menu", log), {.transition = transition});
+    engine.getService<SceneManager>().push(std::make_shared<test::RecordingScene>("menu", log), {.transition = transition});
 
     // With quad in, the eased progress reaches the halfway switch at about 0.71 of the time.
     fixture.frames(2, 0.25);
@@ -1199,7 +1199,7 @@ TEST_F(SceneManagerTest, EasesTransitionsOnRealTime) {
     fixture.frames(1, 0.05);
     EXPECT_EQ(log, (std::vector<std::string>{"menu:load", "menu:enter"}));
     fixture.frames(2, 0.25);
-    EXPECT_FALSE(engine.getScenes().isTransitioning());
+    EXPECT_FALSE(engine.getService<SceneManager>().isTransitioning());
 }
 
 TEST_F(SceneManagerTest, ShortensOrSkipsTransitionsUnderReducedMotion) {
@@ -1207,7 +1207,7 @@ TEST_F(SceneManagerTest, ShortensOrSkipsTransitionsUnderReducedMotion) {
     test::EngineFixture fixture;
     fixture.host().setAccessibilitySettings({.reducedMotion = true});
     fixture.frames(1);
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     SceneManager::Transition skipped = graphics2d::SceneTransition::fade(1.0F);
     skipped.motionReduction = MotionReduction::Skip;
     scenes.push(std::make_shared<test::RecordingScene>("menu", log), {.transition = skipped});
@@ -1237,7 +1237,7 @@ TEST_F(SceneManagerTest, CustomEffectsChooseWhereTheyCoverTheScreen) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
     auto effect = std::make_shared<test::RecordingEffect>(0.25F, 0.25F);
-    fixture.engine().getScenes().push(std::make_shared<test::RecordingScene>("level", log), {.transition = {.duration = 1.0F, .effect = effect}});
+    fixture.engine().getService<SceneManager>().push(std::make_shared<test::RecordingScene>("level", log), {.transition = {.duration = 1.0F, .effect = effect}});
 
     fixture.frames(1, 0.2);
     EXPECT_EQ(log, std::vector<std::string>{"level:load"});
@@ -1248,15 +1248,15 @@ TEST_F(SceneManagerTest, CustomEffectsChooseWhereTheyCoverTheScreen) {
     ASSERT_EQ(effect->progresses.size(), 4U);
     EXPECT_NEAR(effect->progresses.front(), 0.2F, 1e-5F);
     EXPECT_NEAR(effect->progresses.back(), 0.8F, 1e-5F);
-    EXPECT_THROW(fixture.engine().getScenes().push(std::make_shared<test::RecordingScene>("other", log), {.transition = {.duration = 1.0F}}), std::invalid_argument);
-    EXPECT_THROW(fixture.engine().getScenes().push(std::make_shared<test::RecordingScene>("other", log), {.loadingDelay = -1.0F}), std::invalid_argument);
+    EXPECT_THROW(fixture.engine().getService<SceneManager>().push(std::make_shared<test::RecordingScene>("other", log), {.transition = {.duration = 1.0F}}), std::invalid_argument);
+    EXPECT_THROW(fixture.engine().getService<SceneManager>().push(std::make_shared<test::RecordingScene>("other", log), {.loadingDelay = -1.0F}), std::invalid_argument);
 }
 
 TEST_F(SceneManagerTest, PopsToLevelsAndListsTheStack) {
     std::vector<std::string> log;
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto root = std::make_shared<test::RecordingScene>("root", log);
     scenes.push(root);
     scenes.push(std::make_shared<test::RecordingScene>("a", log));
@@ -1299,7 +1299,7 @@ TEST_F(SceneManagerTest, PopsToLevelsAndListsTheStack) {
 TEST_F(SceneManagerTest, PopsWithLeavingScenesAndClearsThem) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     auto base = std::make_shared<test::RecordingScene>("base", log);
     auto overlay = std::make_shared<test::RecordingScene>("overlay", log, true);
     scenes.push(base);
@@ -1356,7 +1356,7 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
         bool cleared = false;
         std::vector<scenes::Outcome> outcomes;
         test::EngineFixture fixture;
-        SceneManager& scenes = fixture.engine().getScenes();
+        SceneManager& scenes = fixture.engine().getService<SceneManager>();
         auto menu = std::make_shared<test::RecordingScene>("menu", log);
         auto game = std::make_shared<test::RecordingScene>("game", log);
         game->loading = test::RecordingScene::Load::Deferred;
@@ -1415,7 +1415,7 @@ TEST_F(SceneManagerTest, TellsThePauseOnlyToScenesStillOnTheStack) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
-    SceneManager& scenes = engine.getScenes();
+    SceneManager& scenes = engine.getService<SceneManager>();
     auto game = std::make_shared<test::RecordingScene>("game", log);
     auto hud = std::make_shared<test::RecordingScene>("hud", log, true);
     scenes.push(game);
@@ -1453,7 +1453,7 @@ TEST_F(SceneManagerTest, ScenesThatFailToLeaveStillUnloadAndRaiseTheFirstFailure
     for (const Case& entry : cases) {
         std::vector<std::string> log;
         test::EngineFixture fixture;
-        SceneManager& scenes = fixture.engine().getScenes();
+        SceneManager& scenes = fixture.engine().getService<SceneManager>();
         auto menu = std::make_shared<test::RecordingScene>("menu", log);
         scenes.push(menu);
         fixture.frames(1);
@@ -1481,12 +1481,12 @@ TEST_F(SceneManagerTest, ASceneThatClearsTheStackWhileItRendersEndsTheTransition
     std::vector<std::string> log;
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     bool clearing = false;
     // clang-format off
     scenes.push(std::make_shared<test::DrawingScene>([&clearing](Engine& engine) {
         if (clearing) {
-            engine.getScenes().clear();
+            engine.getService<SceneManager>().clear();
         }
     }));
     // clang-format on
@@ -1510,7 +1510,7 @@ TEST_F(SceneManagerTest, EndsTheConnectionsInTheScopeOfASceneWhenItUnloads) {
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
     auto scene = std::make_shared<LoadScene>([](SceneLoad&) {});
-    engine.getScenes().push(scene);
+    engine.getService<SceneManager>().push(scene);
     fixture.frames(1);
     Signal<> signal;
     int calls = 0;
@@ -1522,7 +1522,7 @@ TEST_F(SceneManagerTest, EndsTheConnectionsInTheScopeOfASceneWhenItUnloads) {
     signal.emit();
     EXPECT_EQ(calls, 1);
 
-    engine.getScenes().pop();
+    engine.getService<SceneManager>().pop();
     fixture.frames(1);
     signal.emit();
     EXPECT_EQ(calls, 1);
@@ -1532,7 +1532,7 @@ TEST_F(SceneManagerTest, EndsTheConnectionsInTheScopeOfASceneWhenItUnloads) {
 // A renderer names its effects, and the scene manager makes them by name until their connection or their owner ends, which frees the name for another effect.
 TEST_F(SceneManagerTest, MakesTheEffectsThatRenderersNameUntilTheirConnectionOrOwnerEnds) {
     test::EngineFixture fixture;
-    SceneManager& scenes = fixture.engine().getScenes();
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
     std::vector<TransitionEffect::Direction> directions;
     // clang-format off
     const SceneManager::EffectFactory factory = [&directions](const TransitionEffect::Options& options) {

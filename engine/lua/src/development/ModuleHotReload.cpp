@@ -221,7 +221,7 @@ std::optional<haylen::core::AppError> ModuleHotReload::callHooks(haylen::core::E
 
     lua_pop(L, 2);
 
-    const std::vector<std::shared_ptr<haylen::core::Scene>> scenes(engine.getScenes().begin(), engine.getScenes().end());
+    const std::vector<std::shared_ptr<haylen::core::Scene>> scenes(engine.getService<haylen::core::SceneManager>().begin(), engine.getService<haylen::core::SceneManager>().end());
     for (const std::shared_ptr<haylen::core::Scene>& scene : scenes) {
         if (const auto* scripted = dynamic_cast<const ScriptedScene*>(scene.get())) {
             scripted->pushTable(L);
