@@ -15,6 +15,8 @@ class CiJobsTest:
     MAC_SCOPE = FULL_SCOPE + " && vars.HAYLEN_MAC_RUNNER != ''"
     MAC_RUNNER = "${{ vars.HAYLEN_MAC_RUNNER }}"
     LINUX_RUNNER = "ubuntu-latest"
+    # The automatic run of the test project in the desktop player on Metal, which draws through a real GPU device where the headless player of the "test-project" jobs draws through the null one.
+    METAL_RUN = "--graphics-api metal -- --run-all"
 
     @staticmethod
     def read_jobs() -> dict[str, dict[str, str]]:
@@ -37,6 +39,26 @@ class CiJobsTest:
                 name = field.groupdict().get("field", "system")
                 jobs[job][name] = field["value"]
         return jobs
+
+    @staticmethod
+    def read_job_texts() -> dict[str, str]:
+        texts: dict[str, list[str]] = {}
+        inside_jobs = False
+        job = None
+        for line in CiJobsTest.WORKFLOW.read_text(encoding="utf-8").splitlines():
+            if line == "jobs:":
+                inside_jobs = True
+                continue
+            if not inside_jobs:
+                continue
+            started = CiJobsTest.JOB.match(line)
+            if started:
+                job = started["job"]
+                texts[job] = []
+                continue
+            if job:
+                texts[job].append(line)
+        return {job: "\n".join(lines) for job, lines in texts.items()}
 
     def test_every_job_ends_within_a_bound_below_the_limit_of_github(self):
         jobs = CiJobsTest.read_jobs()
@@ -72,3 +94,12 @@ class CiJobsTest:
         assert not unguarded, f"These jobs of CI run on the Mac of the project alone without the condition that the variable HAYLEN_MAC_RUNNER names a runner: {', '.join(unguarded)}."
         guarded = [job for job, fields in jobs.items() if fields.get("if") == CiJobsTest.MAC_SCOPE and fields["runs-on"] != CiJobsTest.MAC_RUNNER]
         assert not guarded, f"These jobs of CI wait for the Mac of the project but run elsewhere: {', '.join(guarded)}."
+
+    def test_the_full_matrix_plays_the_test_project_on_metal(self):
+        jobs = CiJobsTest.read_jobs()
+        texts = CiJobsTest.read_job_texts()
+
+        players = [job for job, text in texts.items() if CiJobsTest.METAL_RUN in text]
+        assert players, "No job of CI plays the test project on Metal, so a defect that only a real GPU device shows passes the full matrix."
+        unscoped = [job for job in players if jobs[job].get("if") != CiJobsTest.FULL_SCOPE]
+        assert not unscoped, f"These jobs of CI play the test project on Metal outside the full matrix: {', '.join(unscoped)}."
