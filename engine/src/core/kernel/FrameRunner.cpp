@@ -7,9 +7,9 @@
 #include <utility>
 
 #include "core/EngineState.hpp"
-#include "graphics/ViewportMapping.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/ProfileScope.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/GamepadMotion.hpp"
 #include "platform/EnginePlatform.hpp"
 
@@ -202,7 +202,7 @@ void FrameRunner::render() {
 
     // Rendering records the entries of every renderer and the composer submits the whole frame at the end. A frame the app asked to read back renders into an image of the pixel size of the viewport, which then covers the screen.
     state.frames.beginDrawing();
-    composer.beginFrame(state.viewport, state.config.clearColor);
+    composer.beginFrame(engine.getService<graphics::Viewport>(), state.config.clearColor);
 
     try {
         const debug::ProfileScope scope(profiler, "render");

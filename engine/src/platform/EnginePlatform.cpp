@@ -11,10 +11,10 @@
 #include <utility>
 
 #include "core/EngineState.hpp"
-#include "graphics/ViewportMapping.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/platform/Accessibility.hpp"
@@ -34,10 +34,11 @@
 #include "platform/LinkRelay.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
+#include "plugins/ViewportPlugin.hpp"
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), gamepads(RuntimeServices::find<GamepadsClient>(engineState.host.getKernel())), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), turnScreen(RuntimeServices::find<TurnScreenClient>(engineState.host.getKernel())), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), gamepads(RuntimeServices::find<GamepadsClient>(engineState.host.getKernel())), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
     Host& host = state.host;
     backgroundAudioService.setEnabled(backgroundAudio);
 
@@ -66,7 +67,6 @@ void EnginePlatform::readWindow() {
     fullscreen = host.isFullscreen();
     windowPosition = host.getFrame().getPosition();
     orientation = host.getOrientation();
-    safeRect = state.viewport.getSafeRect();
     fold = getFold();
 }
 
@@ -103,7 +103,9 @@ void EnginePlatform::applyWindowOptions() {
     host.setKeyboardVisible(false);
 }
 
+// The edges that native views reserved since the last frame join the safe area at the start of this one, before the viewport maps it.
 void EnginePlatform::beginFrame() {
+    refreshReservedInsets();
     applyCover();
     screens->present();
 }
@@ -124,11 +126,6 @@ void EnginePlatform::publishWindowChanges() {
     }
 
     safeArea.publish();
-    const math::Rect safe = state.viewport.getSafeRect();
-    if (safe != safeRect) {
-        safeRect = safe;
-        events.emit(core::Engine::WindowSafeAreaChanged{.x = safe.x, .y = safe.y, .width = safe.width, .height = safe.height});
-    }
 
     if (std::optional<Fold> current = getFold(); current != fold) {
         fold = current;
@@ -178,7 +175,7 @@ void EnginePlatform::receive(const Event& event) {
     case Event::Type::Resized: {
         // The frame on screen no longer fits the window, so a covered app draws it once more. A window without area keeps the size that the app knows, which hears the next size with an area.
         coveredFrameDrawn = false;
-        if (state.viewportMapping->hasWindowArea()) {
+        if (hasWindowArea()) {
             const math::Vec2 size = host.getFramebufferSize();
             events.emit(core::Engine::WindowResized{.width = size.x, .height = size.y});
         }
@@ -300,7 +297,8 @@ void EnginePlatform::publishKeyboard(const math::Rect& value) {
         return;
     }
 
-    const math::Rect area = math::Rect::fromMinMax(state.viewport.toDesign(frame.getMin()), state.viewport.toDesign(frame.getMax()));
+    const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
+    const math::Rect area = math::Rect::fromMinMax(viewport.toDesign(frame.getMin()), viewport.toDesign(frame.getMax()));
     state.events.emit(core::Engine::KeyboardShown{.x = area.x, .y = area.y, .width = area.width, .height = area.height});
 }
 
@@ -376,7 +374,9 @@ void EnginePlatform::refreshForegroundState() {
 void EnginePlatform::applyWindowAttachment(bool attached) {
     if (windowAttached != attached) {
         windowAttached = attached;
-        state.viewportMapping->remap();
+        if (plugins::ViewportPlugin* viewport = engine.findService<plugins::ViewportPlugin>()) {
+            viewport->remap();
+        }
         engine.requestRedraw();
         if (attached) {
             state.events.emit(core::Engine::WindowAttached{});
@@ -481,7 +481,7 @@ void EnginePlatform::paintStatusBar() {
         return;
     }
 
-    const graphics::Viewport& viewport = state.viewport;
+    const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const float coveredHeight = state.host.getStatusBarHeight() - viewport.getPixelRect().y;
     if (coveredHeight <= 0.0F) {
         return;
@@ -556,8 +556,13 @@ void EnginePlatform::shutdown() {
     displays.reset();
 }
 
-bool EnginePlatform::canDraw(bool hasWindowArea) const noexcept {
-    return appState != core::Engine::AppState::Background && isTakingFrames() && !hiddenByScreen && !(covered && coveredFrameDrawn) && hasWindowArea;
+bool EnginePlatform::canDraw() const noexcept {
+    return appState != core::Engine::AppState::Background && isTakingFrames() && !hiddenByScreen && !(covered && coveredFrameDrawn) && hasWindowArea();
+}
+
+bool EnginePlatform::hasWindowArea() const noexcept {
+    const math::Vec2 framebuffer = state.host.getFramebufferSize();
+    return !windowAttached || (framebuffer.x >= 1.0F && framebuffer.y >= 1.0F);
 }
 
 bool EnginePlatform::isTakingFrames() const noexcept {
@@ -691,31 +696,6 @@ math::Insets EnginePlatform::getSafeAreaInsets() const {
 
 SafeAreaService& EnginePlatform::getSafeArea() noexcept {
     return safeArea;
-}
-
-// The turn screen takes the background of the splash, as the launch screen and the turn screen of a web page do.
-void EnginePlatform::showTurnScreen(bool value) {
-    if (value == turnScreenShown) {
-        return;
-    }
-
-    turnScreenShown = value;
-    if (!value) {
-        turnScreen.hide();
-        return;
-    }
-
-    const core::AppConfig::Splash& splash = state.config.splash;
-    const TurnScreenClient::Orientation turned = state.config.orientation == Orientation::Portrait ? TurnScreenClient::Orientation::Portrait : TurnScreenClient::Orientation::Landscape;
-    turnScreen.show({.orientation = turned, .background = splash.background, .darkBackground = splash.darkBackground.value_or(splash.background)});
-}
-
-bool EnginePlatform::isWindowShapeFree() const noexcept {
-    return turnScreen.isWindowShapeFree();
-}
-
-bool EnginePlatform::isWindowFillingScreen() const noexcept {
-    return !turnScreen.isPresent() || turnScreen.isWindowFillingScreen();
 }
 
 std::vector<AppPlugin> EnginePlatform::getAppPlugins() const {
