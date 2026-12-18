@@ -261,7 +261,7 @@ bool Runtime::StartupWindow::prepare(gpu::Device::Api api, bool renewed) {
         return false;
     }
 
-    return gpu::DeviceFactory::prepare(api, getDeviceOptions());
+    return gpu::Devices::prepare(api, getDeviceOptions());
 }
 
 gpu::Device::Api Runtime::StartupWindow::getApi() const noexcept {
@@ -283,7 +283,7 @@ std::unique_ptr<gpu::Device> Runtime::StartupWindow::createDevice(gpu::Device::A
         window.renewGlContext();
     }
 
-    return gpu::DeviceFactory::create(api, window.getSurface(), getDeviceOptions());
+    return gpu::Devices::create(api, window.getSurface(), getDeviceOptions());
 }
 
 void Runtime::StartupWindow::close() noexcept {

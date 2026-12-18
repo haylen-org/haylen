@@ -20,7 +20,7 @@ OpenGL draws through a context, and the pixel format of a window is chosen befor
 
 ```cpp
 gpu::Surface surface{.kind = gpu::Surface::Kind::Gl, .gl = &context, .size = {.width = 1280, .height = 720, .windowWidth = 1280, .windowHeight = 720}, .vsync = true};
-std::unique_ptr<gpu::Device> device = gpu::DeviceFactory::create(gpu::Device::Api::OpenGl, surface, {.validation = true});
+std::unique_ptr<gpu::Device> device = gpu::Devices::create(gpu::Device::Api::OpenGl, surface, {.validation = true});
 ```
 
 The context stays current on the frame thread for the whole life of the device. The device needs a context, so it cannot start without a surface. The tests of the engine make one with `test::OffscreenGlContext`, which opens an OpenGL or OpenGL ES context on a hidden pixel buffer through EGL on Linux and Android, with Mesa in a container or on the Android emulator, through WGL on Windows, and on the canvas of the page on the web.
