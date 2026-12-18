@@ -11,6 +11,8 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/platform/SystemClient.hpp"
+#include "platform/SystemService.hpp"
 #include "platform/SystemState.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLog.hpp"
@@ -57,6 +59,31 @@ TEST_F(SystemTest, ReportsThePlatformWithTheGpuOfTheGraphicsDevice) {
     const SystemInfo& tablet = fixture.engine().getSystem().getInfo();
     EXPECT_EQ(tablet.deviceModel, "iPad14,1");
     EXPECT_EQ(tablet.gpuName, "");
+}
+
+// The platform tells the engine what the device is through the contract, which reads the device once and leaves the architecture and the width of pointers to the build and the GPU to the graphics device.
+TEST_F(SystemTest, CarriesWhatThePlatformReportsThroughTheContract) {
+    int reads = 0;
+    // clang-format off
+    SystemService service("tablet", [&reads] {
+        ++reads;
+        return makeTablet();
+    }, [] { return false; }, [] { return true; });
+    // clang-format on
+    const SystemClient system = service.getClient();
+    const SystemInfo first = SystemService::fromContract(system.getInfo());
+    const SystemInfo second = SystemService::fromContract(system.getInfo());
+
+    SystemInfo expected = makeTablet();
+    expected.architecture = SystemInfo::processArchitecture();
+    expected.bits = static_cast<int>(sizeof(void*) * 8);
+    expected.gpuName.clear();
+    EXPECT_EQ(first.toJson(), expected.toJson());
+    EXPECT_EQ(second.toJson(), expected.toJson());
+    EXPECT_EQ(reads, 1);
+    EXPECT_EQ(system.getName(), "tablet");
+    EXPECT_FALSE(system.hasPointerDevice());
+    EXPECT_TRUE(system.hasKeyRepeats());
 }
 
 TEST_F(SystemTest, WritesOnlyWhatThePlatformReportsAsJson) {

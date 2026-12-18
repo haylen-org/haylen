@@ -292,11 +292,9 @@ The portable engine reaches the platform only through `platform::Host`, declared
 
 | Method | Purpose |
 | --- | --- |
-| `getPlatformName()` | The name that the field `platform` of the root `haylen` Lua module reports, such as `macos` or `web`. |
 | `createGpuDevice()` | The `gpu::Device` that draws into the window of the host and which the `graphics::Device` of the engine owns. One exists while an app runs. |
 | `getAudioSetup()` | Whether the `audio::Mixer` opens a device, and the `port::AudioOutput` that the platform registered where the audio library of the engine knows no output of the system, such as the output of the page in browsers and the output of a port. |
 | `isFrameTransparent()` | Whether the window composes the alpha of every frame with the desktop. The renderer reads it when it submits a frame. |
-| `getUserDataDirectory(identifier)`, `persistUserData()`, `getUserDataRefusal()` | Where `storage::UserStorage` keeps the files of an app, how the platform makes them durable, and the sentence that tells why the app cannot use them now, such as on a web page whose user data another tab of the site holds, which makes the storage refuse every call. |
 | `getSafeAreaInsets()` | The area of the screen that UI must avoid, in framebuffer pixels. |
 | `getStatusBarHeight()` | The height in framebuffer pixels of the status bar that shows over the top of the app, or `0` while none shows. |
 | `setClipboard(text, callback)`, `getClipboard()`, `readClipboard(callback)` | Put text on the clipboard of the system, calling back once with a `SystemAnswer`, read the text on it for a paste of the person into a field of the UI, and read it for the app, calling back once with an answer and the text, since iOS, macOS and browsers may ask the person first. Browsers answer later and may refuse a page without a recent input of the person, while the other platforms answer during the call. `platform::System` hands the answers to the app at the next frame. |
@@ -307,7 +305,6 @@ The portable engine reaches the platform only through `platform::Host`, declared
 | `isAppCovered()` | Whether native UI of plugins covers the app, which makes it inactive, halted and muted. |
 | `getNativePlugins()` | The ids of the plugins whose native part the platform loaded. `platform.plugins()` reports them with the ones that native libraries declare. |
 | `reportError(report)` | Hands the JSON report of the error that stopped the app, `{message, file, line, traceback, frames}`, to native code. Native code passes it to the page on the web and to the native parts of plugins elsewhere. The engine hands the same report to the error handlers of native libraries itself. |
-| `getSystemInfo()` | What the device and its operating system are, as a `SystemInfo`. The engine reads it once per app and adds the name of the GPU of its graphics device. |
 | `openVideo(file, path)` | A `VideoDecoder` of a video file of the package for the decoder of the platform, opened on a worker of the I/O pool, or null where the platform decodes no video. |
 | `getTheme()`, `getBattery()`, `getPowerSaving()`, `getThermalState()`, `getTimeZone()`, `getAccessibilitySettings()` | The theme, the battery, the power saving mode, the thermal state, the time zone and the accessibility settings as the platform last reported them. The engine reads them once per frame to publish `systemThemeChanged`, `batteryChanged`, `powerSavingChanged`, `thermalStateChanged`, `timeZoneChanged` and `accessibilitySettingsChanged`. |
 | `rumbleGamepad(index, low, high, seconds)` | Rumble the motors of a gamepad, where the gamepad and the platform can. |

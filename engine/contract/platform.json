@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.",
   "services": [
     {
       "name": "Accessibility",
@@ -335,6 +335,121 @@
             {"name": "face", "type": "struct<Face>", "documentation": "The face."}
           ],
           "returns": {"type": "bytes", "documentation": "The bytes of the font file, which stay valid until the next call."}
+        }
+      ]
+    },
+    {
+      "name": "System",
+      "kind": "singleton",
+      "documentation": "What the platform is and what the device and its operating system are, which the runtime of every platform provides.",
+      "enums": [
+        {
+          "name": "Os",
+          "documentation": "The operating system, where `port` is the system of the platform of a port of the engine, which the name of the platform tells apart.",
+          "values": [
+            {"name": "macOs", "documentation": "The system of Macs."},
+            {"name": "windows", "documentation": "The system of Windows computers."},
+            {"name": "linux", "documentation": "A Linux system."},
+            {"name": "ios", "documentation": "The system of iPhones, which the apps of iPhones and iPads also report on Macs and on visionOS."},
+            {"name": "ipadOs", "documentation": "The system of iPads."},
+            {"name": "tvOs", "documentation": "The system of Apple TVs."},
+            {"name": "android", "documentation": "The system of Android devices."},
+            {"name": "web", "documentation": "A web browser."},
+            {"name": "port", "documentation": "The system of a port of the engine."}
+          ]
+        },
+        {
+          "name": "DeviceKind",
+          "documentation": "What kind of device runs the app.",
+          "values": [
+            {"name": "desktop", "documentation": "A desktop or a laptop computer."},
+            {"name": "phone", "documentation": "A phone."},
+            {"name": "tablet", "documentation": "A tablet."},
+            {"name": "tv", "documentation": "A TV or a console on a TV."},
+            {"name": "browser", "documentation": "A web browser, whose device the page does not know."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Info",
+          "documentation": "What the device and its operating system are. A text that the platform does not know stays empty and a number stays 0, so nothing is guessed.",
+          "fields": [
+            {"name": "os", "type": "enum<Os>", "documentation": "The operating system."},
+            {"name": "osVersion", "type": "string", "documentation": "The version of the operating system."},
+            {"name": "deviceModel", "type": "string", "documentation": "The model of the device."},
+            {"name": "manufacturer", "type": "string", "documentation": "The maker of the device."},
+            {"name": "deviceKind", "type": "enum<DeviceKind>", "documentation": "What kind of device it is."},
+            {"name": "cpuName", "type": "string", "documentation": "The name of the processor."},
+            {"name": "cpuCores", "type": "u32", "documentation": "The cores of the processor."},
+            {"name": "memoryBytes", "type": "u64", "documentation": "The total memory of the device."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getName",
+          "documentation": "Answers the name of the platform, which `haylen.platform` reports, such as `macos` or the platform of a port.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The name, which stays valid while the process lives."}
+        },
+        {
+          "name": "getInfo",
+          "documentation": "Answers what the device and its operating system are, which the platform reads once in the process. The engine adds the processor architecture of its build and the name of the GPU of its graphics device.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<Info>", "documentation": "The info, whose texts stay valid while the process lives."}
+        },
+        {
+          "name": "hasPointerDevice",
+          "documentation": "Answers whether the device has a mouse or a touch screen, which TVs and consoles lack.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether a pointer reaches the app."}
+        },
+        {
+          "name": "hasKeyRepeats",
+          "documentation": "Answers whether the keyboard of the platform repeats a held key as presses that are repeats, at the delay and the rate of the settings of the system.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether a held key repeats."}
+        }
+      ]
+    },
+    {
+      "name": "UserData",
+      "kind": "singleton",
+      "documentation": "The folders where the platform keeps the files of each app, which the runtime of every platform provides and the storage of the engine reads and writes.",
+      "functions": [
+        {
+          "name": "getDirectory",
+          "documentation": "Answers the folder of the user data of an app.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "identifier", "type": "string", "documentation": "The identifier of the app."}
+          ],
+          "returns": {"type": "string", "documentation": "The path of the folder in UTF-8, which stays valid until the next call."}
+        },
+        {
+          "name": "persist",
+          "documentation": "Commits the user data where the platform saves it only on request, such as the database of a browser, and does nothing where every write is saved.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "getRefusal",
+          "documentation": "Answers why the apps cannot use their user data now, such as a web page whose user data another tab of the site holds. The storage of an app that starts then refuses every call with it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The sentence, which stays valid until the next call, or an empty text while the apps can use their user data."}
         }
       ]
     },

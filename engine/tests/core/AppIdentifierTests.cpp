@@ -131,6 +131,7 @@ TEST_F(AppIdentifierTest, AScreenThatBelongsToNoAppKeepsNoFiles) {
     // clang-format on
     {
         platform::HeadlessHost host(directory.getPath() / "data");
+        host.launchProcess();
         auto application = std::make_unique<test::TestApplication>(nullptr);
         PluginSet plugins = Engine::createPlugins(host, *application);
         Engine engine(host, std::make_shared<io::MemoryPackage>("missing"), AppConfig{}, std::move(application), std::move(plugins));

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e42305e318dc95151f8d0d1e08c8cfddecb08248f6bd616dae9dcc78e03f7c80`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `29ef261aeeb5218d17fde758e254a6a4edd40fd81c005622350609459f90b869`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
 
 // What an element is to a screen reader.
 enum HaylenPlatformAccessibilityRole { HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_GROUP = 0, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT = 1, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_HEADING = 2, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_IMAGE = 3, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_BUTTON = 4, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_CHECK_BOX = 5, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SWITCH = 6, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_GROUP = 7, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_BUTTON = 8, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB_LIST = 9, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB = 10, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SLIDER = 11, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT_FIELD = 12, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_COMBO_BOX = 13, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PROGRESS_BAR = 14, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LIST = 15, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU = 16, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU_ITEM = 17, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SCROLL_AREA = 18, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LINK = 19, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_DIALOG = 20, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_ALERT = 21, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PLAY_AREA = 22 };
@@ -88,6 +88,28 @@ typedef struct HaylenPlatformSystemFontsFace {
 
 // The id of the type of `HaylenPlatformSystemFontsFace`, the hash of `haylen.platform.SystemFonts.Face`.
 static const uint64_t HAYLEN_PLATFORM_SYSTEM_FONTS_FACE_TYPE = 0xC5AFCC93430EFFE1ULL;
+
+// The operating system, where `port` is the system of the platform of a port of the engine, which the name of the platform tells apart.
+enum HaylenPlatformSystemOs { HAYLEN_PLATFORM_SYSTEM_OS_MAC_OS = 0, HAYLEN_PLATFORM_SYSTEM_OS_WINDOWS = 1, HAYLEN_PLATFORM_SYSTEM_OS_LINUX = 2, HAYLEN_PLATFORM_SYSTEM_OS_IOS = 3, HAYLEN_PLATFORM_SYSTEM_OS_IPAD_OS = 4, HAYLEN_PLATFORM_SYSTEM_OS_TV_OS = 5, HAYLEN_PLATFORM_SYSTEM_OS_ANDROID = 6, HAYLEN_PLATFORM_SYSTEM_OS_WEB = 7, HAYLEN_PLATFORM_SYSTEM_OS_PORT = 8 };
+
+// What kind of device runs the app.
+enum HaylenPlatformSystemDeviceKind { HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_DESKTOP = 0, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_PHONE = 1, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_TABLET = 2, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_TV = 3, HAYLEN_PLATFORM_SYSTEM_DEVICE_KIND_BROWSER = 4 };
+
+// What the device and its operating system are. A text that the platform does not know stays empty and a number stays 0, so nothing is guessed.
+typedef struct HaylenPlatformSystemInfo {
+    HaylenStruct header;
+    uint32_t os;
+    HaylenString osVersion;
+    HaylenString deviceModel;
+    HaylenString manufacturer;
+    uint32_t deviceKind;
+    HaylenString cpuName;
+    uint32_t cpuCores;
+    uint64_t memoryBytes;
+} HaylenPlatformSystemInfo;
+
+// The id of the type of `HaylenPlatformSystemInfo`, the hash of `haylen.platform.System.Info`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_INFO_TYPE = 0x26E21081AA1EDF46ULL;
 
 // Whether a display shows light or dark colors.
 enum HaylenPlatformDisplaysAppearance { HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_UNSPECIFIED = 0, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_LIGHT = 1, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_DARK = 2 };
@@ -216,6 +238,34 @@ typedef struct HaylenPlatformSystemFontsTable {
     // Reads the font file of a face that `find` found.
     HaylenResult (*read)(void* self, const HaylenPlatformSystemFontsFace* face, HaylenBytes* result, HaylenError* error);
 } HaylenPlatformSystemFontsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformSystemTable`.
+static const char HAYLEN_PLATFORM_SYSTEM_SERVICE[] = "haylen.platform.System";
+
+// What the platform is and what the device and its operating system are, which the runtime of every platform provides.
+typedef struct HaylenPlatformSystemTable {
+    // Answers the name of the platform, which `haylen.platform` reports, such as `macos` or the platform of a port.
+    HaylenString (*getName)(void* self);
+    // Answers what the device and its operating system are, which the platform reads once in the process. The engine adds the processor architecture of its build and the name of the GPU of its graphics device.
+    HaylenResult (*getInfo)(void* self, HaylenPlatformSystemInfo* result, HaylenError* error);
+    // Answers whether the device has a mouse or a touch screen, which TVs and consoles lack.
+    bool (*hasPointerDevice)(void* self);
+    // Answers whether the keyboard of the platform repeats a held key as presses that are repeats, at the delay and the rate of the settings of the system.
+    bool (*hasKeyRepeats)(void* self);
+} HaylenPlatformSystemTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformUserDataTable`.
+static const char HAYLEN_PLATFORM_USER_DATA_SERVICE[] = "haylen.platform.UserData";
+
+// The folders where the platform keeps the files of each app, which the runtime of every platform provides and the storage of the engine reads and writes.
+typedef struct HaylenPlatformUserDataTable {
+    // Answers the folder of the user data of an app.
+    HaylenResult (*getDirectory)(void* self, HaylenString identifier, HaylenString* result, HaylenError* error);
+    // Commits the user data where the platform saves it only on request, such as the database of a browser, and does nothing where every write is saved.
+    HaylenResult (*persist)(void* self, HaylenError* error);
+    // Answers why the apps cannot use their user data now, such as a web page whose user data another tab of the site holds. The storage of an app that starts then refuses every call with it.
+    HaylenResult (*getRefusal)(void* self, HaylenString* result, HaylenError* error);
+} HaylenPlatformUserDataTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformCrashReportsTable`.
 static const char HAYLEN_PLATFORM_CRASH_REPORTS_SERVICE[] = "haylen.platform.CrashReports";

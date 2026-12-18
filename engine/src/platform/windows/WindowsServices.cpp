@@ -18,6 +18,8 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
+#include "platform/SystemService.hpp"
+#include "platform/UserDataService.hpp"
 #include "platform/windows/WindowsAccessibility.hpp"
 #include "platform/windows/WindowsDesktop.hpp"
 #include "platform/windows/WindowsFonts.hpp"
@@ -31,11 +33,11 @@ namespace haylen::platform {
 
 port::Services WindowsServices::create() {
     const auto services = std::make_shared<WindowsServices>();
-    return {.platform = services, .displays = services, .desktop = services, .video = services, .provisions = {port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
-}
-
-std::string_view WindowsServices::getName() const noexcept {
-    return "windows";
+    // clang-format off
+    const auto system = std::make_shared<SystemService>("windows", &WindowsSystem::getInfo, [] { return true; }, [] { return true; });
+    // clang-format on
+    const auto userData = std::make_shared<UserDataService>(&WindowsServices::getUserDataDirectory, nullptr, nullptr);
+    return {.platform = services, .displays = services, .desktop = services, .video = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
 }
 
 void WindowsServices::initialize() {
@@ -104,13 +106,6 @@ std::filesystem::path WindowsServices::getContentStoreDirectory(std::string_view
     return path / std::string(identifier) / "Content";
 }
 
-void WindowsServices::persistUserData() {}
-
-// Nothing keeps the user data of the apps from them on this platform.
-std::string WindowsServices::getUserDataRefusal() {
-    return {};
-}
-
 void WindowsServices::setWindowStyle(const WindowStyle& value) {
     WindowsDesktop::setStyle(value);
 }
@@ -158,18 +153,6 @@ void WindowsServices::watchWindow() {
 
 void WindowsServices::updateWindow() {
     WindowsDesktop::update();
-}
-
-bool WindowsServices::hasPointerDevice() const noexcept {
-    return true;
-}
-
-bool WindowsServices::hasKeyRepeats() const noexcept {
-    return true;
-}
-
-SystemInfo WindowsServices::getSystemInfo() {
-    return WindowsSystem::getInfo();
 }
 
 std::unique_ptr<VideoDecoder> WindowsServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {

@@ -14,6 +14,7 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/FullscreenTarget.hpp"
+#include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "platform/Host.hpp"
 #include "platform/KeyboardTranslator.hpp"
@@ -30,7 +31,7 @@ namespace haylen::platform {
 // The host of every platform layer on a real device, which reaches the system through the services of the platform folder compiled into the runtime. A platform layer derives its host from it and adds what its window does: its size, scale, fullscreen, title, cursor, clipboard, closing, focus, transparency and GPU device.
 class NativeHost : public Host {
   public:
-    explicit NativeHost(TextInput& platformInput) noexcept : textInput(platformInput) {}
+    explicit NativeHost(TextInput& platformInput);
 
     [[nodiscard]] bool isResizable() const noexcept override;
     void setResizable(bool value) override;
@@ -88,7 +89,6 @@ class NativeHost : public Host {
     void setExternalDisplays(bool value) override;
     [[nodiscard]] std::string getDisplayId() const override;
 
-    [[nodiscard]] std::string_view getPlatformName() const noexcept override;
     [[nodiscard]] bool isFrameTransparent() const noexcept override;
 
     [[nodiscard]] bool isTakingFrames() const noexcept override {
@@ -99,9 +99,6 @@ class NativeHost : public Host {
     void setTakingFrames(bool value) noexcept {
         takingFrames = value;
     }
-    [[nodiscard]] std::filesystem::path getUserDataDirectory(std::string_view identifier) override;
-    void persistUserData() override;
-    [[nodiscard]] std::string getUserDataRefusal() override;
     [[nodiscard]] math::Insets getSafeAreaInsets() const override;
     [[nodiscard]] float getStatusBarHeight() const override;
     void dispatchPlatformCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) override;
@@ -110,7 +107,6 @@ class NativeHost : public Host {
     [[nodiscard]] bool isAppCovered() const override;
     [[nodiscard]] std::vector<std::string> getNativePlugins() const override;
     void reportError(const core::Json& report) override;
-    [[nodiscard]] SystemInfo getSystemInfo() const override;
     [[nodiscard]] Theme getTheme() const override;
     [[nodiscard]] Battery getBattery() const override;
     [[nodiscard]] std::optional<bool> getPowerSaving() const override;
@@ -239,6 +235,7 @@ class NativeHost : public Host {
     void applyStyle();
 
   private:
+    SystemClient system;
     SharedTextInput textInput;
     KeyboardTranslator keyboard;
     std::unordered_map<std::uint32_t, OutputReport> refusedOutputs;

@@ -18,16 +18,9 @@ class TestPortServices final : public port::PlatformService, public port::Displa
 
     [[nodiscard]] static port::Services create(std::filesystem::path executableFolder, std::shared_ptr<port::AudioOutput> audio);
 
-    [[nodiscard]] std::string_view getName() const noexcept override;
     void initialize() override;
     void shutdown() noexcept override;
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
-    [[nodiscard]] std::filesystem::path getUserDataDirectory(std::string_view identifier) override;
-    void persistUserData() override;
-    [[nodiscard]] std::string getUserDataRefusal() override;
-    [[nodiscard]] SystemInfo getSystemInfo() override;
-    [[nodiscard]] bool hasPointerDevice() const noexcept override;
-    [[nodiscard]] bool hasKeyRepeats() const noexcept override;
 
     [[nodiscard]] std::vector<Display> getDisplays() override;
     [[nodiscard]] std::string getWindowDisplayId() override;

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/platform/SystemInfo.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {
@@ -15,7 +16,7 @@ TEST(SystemLuaTest, ReportsTheInfoThemeAndBattery) {
     EXPECT_EQ(fixture.lua("return system.theme()"), "light");
     EXPECT_EQ(fixture.lua("local battery = system.battery() return tostring(battery.level) .. ' ' .. tostring(battery.charging) .. ' ' .. battery.state"), "nil false unknown");
 
-    fixture.host().setSystemInfo({.os = haylen::platform::SystemInfo::Os::Android, .osVersion = "16", .deviceModel = "Phone 9", .manufacturer = "Maker", .deviceKind = haylen::platform::SystemInfo::DeviceKind::Phone, .cpuName = "Chip G4", .cpuCores = 8, .architecture = haylen::platform::SystemInfo::Architecture::Arm64, .memoryBytes = 12884901888});
+    fixture.host().setSystemInfo({.os = haylen::platform::SystemInfo::Os::Android, .osVersion = "16", .deviceModel = "Phone 9", .manufacturer = "Maker", .deviceKind = haylen::platform::SystemInfo::DeviceKind::Phone, .cpuName = "Chip G4", .cpuCores = 8, .memoryBytes = 12884901888});
     fixture.restart();
     // clang-format off
     fixture.runLua(R"(
@@ -29,7 +30,10 @@ TEST(SystemLuaTest, ReportsTheInfoThemeAndBattery) {
         summary = table.concat({info.os, info.osVersion, info.deviceModel, info.manufacturer, info.deviceKind, info.cpuName, info.cpuCores, info.architecture, info.bits, info.memoryBytes}, '|')
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return summary"), "android|16|Phone 9|Maker|phone|Chip G4|8|arm64|64|12884901888");
+    // The architecture and the width of pointers are those of the build that runs, which no platform reports.
+    const std::string architecture(haylen::platform::SystemInfo::architectureName(haylen::platform::SystemInfo::processArchitecture()));
+    const std::string bits = std::to_string(sizeof(void*) * 8);
+    EXPECT_EQ(fixture.lua("return summary"), "android|16|Phone 9|Maker|phone|Chip G4|8|" + architecture + "|" + bits + "|12884901888");
 
     fixture.host().setTheme(haylen::platform::Theme::Dark);
     fixture.host().setBattery({.level = 0.5F, .charging = true, .state = haylen::platform::Battery::State::Charging});

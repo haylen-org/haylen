@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/platform/SystemInfo.hpp"
 #include "haylen/port/Services.hpp"
 
 namespace haylen::platform {
@@ -20,17 +21,9 @@ namespace haylen::platform {
 class WebServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::VideoService {
   public:
     [[nodiscard]] static port::Services create();
-
-    [[nodiscard]] std::string_view getName() const noexcept override;
     void initialize() override;
     void shutdown() noexcept override;
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
-    [[nodiscard]] std::filesystem::path getUserDataDirectory(std::string_view identifier) override;
-    void persistUserData() override;
-    [[nodiscard]] std::string getUserDataRefusal() override;
-    [[nodiscard]] SystemInfo getSystemInfo() override;
-    [[nodiscard]] bool hasPointerDevice() const noexcept override;
-    [[nodiscard]] bool hasKeyRepeats() const noexcept override;
 
     [[nodiscard]] std::vector<Display> getDisplays() override;
     [[nodiscard]] std::string getWindowDisplayId() override;
@@ -57,6 +50,10 @@ class WebServices final : public port::PlatformService, public port::DisplayServ
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
 
   private:
+    [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
+    static void persistUserData();
+    [[nodiscard]] static std::string getUserDataRefusal();
+    [[nodiscard]] static SystemInfo getSystemInfo();
     [[nodiscard]] static bool isTreeWanted() noexcept;
     static void showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
     static void announce(std::string_view text, bool interrupt);

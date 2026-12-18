@@ -27,6 +27,7 @@ class ReleaseLuaTest : public ::testing::Test {
   protected:
     // Builds the release of the files and starts it on the headless host the way a shipped app starts, then runs one frame.
     void start(const std::map<std::string, std::string>& files) {
+        host.launchProcess();
         release.build(files);
         package = release.open();
         auto application = std::make_unique<lua::Application>();

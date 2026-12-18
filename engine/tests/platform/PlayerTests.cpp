@@ -33,6 +33,8 @@
 #include "haylen/port/Services.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
+#include "platform/SystemService.hpp"
+#include "platform/UserDataService.hpp"
 #include "port/PortHost.hpp"
 #include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -228,10 +230,6 @@ class PlayerTest : public ::testing::Test {
       public:
         explicit Platform(std::filesystem::path data) noexcept : userData(std::move(data)) {}
 
-        [[nodiscard]] std::string_view getName() const noexcept override {
-            return "player-test";
-        }
-
         void initialize() override {
             ++initialized;
         }
@@ -242,28 +240,6 @@ class PlayerTest : public ::testing::Test {
 
         [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override {
             throw std::runtime_error("The platform of the player tests ships no package.");
-        }
-
-        [[nodiscard]] std::filesystem::path getUserDataDirectory(std::string_view identifier) override {
-            return userData / std::string(identifier);
-        }
-
-        void persistUserData() override {}
-
-        [[nodiscard]] std::string getUserDataRefusal() override {
-            return {};
-        }
-
-        [[nodiscard]] SystemInfo getSystemInfo() override {
-            return {.os = SystemInfo::Os::Port};
-        }
-
-        [[nodiscard]] bool hasPointerDevice() const noexcept override {
-            return false;
-        }
-
-        [[nodiscard]] bool hasKeyRepeats() const noexcept override {
-            return false;
         }
 
         [[nodiscard]] std::vector<Display> getDisplays() override {
@@ -286,6 +262,14 @@ class PlayerTest : public ::testing::Test {
             return {0.0F, 0.0F, 64.0F, 64.0F};
         }
 
+        // The system and the user data of the platform, which keeps the files of each app in a folder of its own under the folder of the test.
+        [[nodiscard]] std::vector<port::Provision> createProvisions() const {
+            const std::filesystem::path folder = userData;
+            const auto system = std::make_shared<SystemService>("player-test", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
+            const auto data = std::make_shared<UserDataService>([folder](std::string_view identifier) { return folder / std::string(identifier); }, nullptr, nullptr);
+            return {port::Provision::of(system), port::Provision::of(data)};
+        }
+
         int initialized = 0;
         int shutDown = 0;
 
@@ -297,7 +281,9 @@ class PlayerTest : public ::testing::Test {
     [[nodiscard]] static bool start(const std::shared_ptr<Platform>& platform, bool refusingLinks) {
         // clang-format off
         const Process::Runtime runtime{.name = "tests", .capabilities = {}, .createServices = [&platform, refusingLinks] {
-            return port::Services{.platform = platform, .displays = platform, .provisions = {port::Provision::of(std::make_shared<Links>(refusingLinks))}};
+            std::vector<port::Provision> provisions = platform->createProvisions();
+            provisions.push_back(port::Provision::of(std::make_shared<Links>(refusingLinks)));
+            return port::Services{.platform = platform, .displays = platform, .provisions = std::move(provisions)};
         }};
         // clang-format on
         return !Process::start(runtime).has_value();

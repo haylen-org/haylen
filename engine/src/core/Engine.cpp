@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <span>
@@ -42,8 +43,11 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Outputs.hpp"
 #include "haylen/platform/System.hpp"
+#include "haylen/platform/SystemClient.hpp"
+#include "haylen/platform/UserDataClient.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "platform/EnginePlatform.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "plugins/BuiltInPlugins.hpp"
 
 namespace haylen::core {
@@ -121,9 +125,10 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     if (current.config.identifier.empty()) {
         current.storage = std::make_unique<storage::UserStorage>(std::filesystem::path{}, std::function<void()>{}, std::string(kNoIdentityRefusal));
     } else {
-        // clang-format off
-        current.storage = std::make_unique<storage::UserStorage>(host.getUserDataDirectory(current.config.identifier), [&host] { host.persistUserData(); }, host.getUserDataRefusal());
-        // clang-format on
+        const platform::UserDataClient userData = platform::RuntimeServices::require<platform::UserDataClient>(host.getKernel());
+        const std::string_view directory = userData.getDirectory(current.config.identifier);
+        const std::filesystem::path folder(std::u8string(directory.begin(), directory.end()));
+        current.storage = std::make_unique<storage::UserStorage>(folder, [userData] { userData.persist(); }, std::string(userData.getRefusal()));
     }
 
     current.platform = std::make_unique<platform::EnginePlatform>(*this, current);
@@ -683,7 +688,7 @@ platform::Window& Engine::getWindow() noexcept {
 }
 
 std::string_view Engine::getPlatformName() const noexcept {
-    return state->host.getPlatformName();
+    return platform::RuntimeServices::find<platform::SystemClient>(state->host.getKernel()).getName();
 }
 
 io::Package& Engine::getPackage() noexcept {
