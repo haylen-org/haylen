@@ -79,6 +79,7 @@ int HeadlessPlayer::play(const Options& options) {
     // The plugins of the process start before the first engine, and one that ends the process ends the run with its status.
     core::Kernel& kernel = host.getKernel();
     core::PluginSet process(kernel);
+    process.addBuiltIn(host.createRuntimePlugin());
     core::Application::configureProcess(process);
     kernel.configure(std::move(process));
     kernel.launch(core::Kernel::Phase::Ready);
