@@ -169,7 +169,7 @@ haylen::core::SceneManager::Completion SceneBinding::pushCompletion(lua_State* L
     // The promise resolves with `true` once the change is done and with `false` once it was dropped, and a failed load rejects it with the error, which the scenes report themselves through the event of the failed load, the error handler of a change or the log.
     // clang-format off
     return [promise, callback](const haylen::core::SceneManager::Result& result) {
-        const bool completed = result.outcome == haylen::core::SceneManager::Outcome::Completed;
+        const bool completed = result.outcome == haylen::scenes::Outcome::Completed;
         if (result.error) {
             promise.rejectHandled(result.error->what());
         } else {

@@ -9,6 +9,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneView.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
@@ -17,7 +18,6 @@
 namespace haylen::core {
 
 struct EngineState;
-struct SceneView;
 
 // Holds the stages of the frames of one engine, which `Engine::frame` runs in order, decides which frames an app that redraws on change updates and draws, and draws the frames.
 class FrameRunner final {
@@ -60,7 +60,7 @@ class FrameRunner final {
     [[nodiscard]] bool isRedrawNeeded() const;
     void publishGamepadChanges();
     void render();
-    void renderScenes();
+    void renderViews();
     [[nodiscard]] bool checkFrameComplete() const;
 
     Engine& engine;
@@ -86,6 +86,9 @@ class FrameRunner final {
     bool redrawRequested = true;
     int settleFrames = 0;
     std::uint64_t heardEvents = 0;
+
+    // The one view of a frame without the scenes plugin.
+    SceneView singleView{.scenes = {}, .target = {}, .current = true, .effect = false};
 
     // Whether the frame that rendered last drew the app complete, which no frame did before the first one rendered.
     bool frameComplete = false;

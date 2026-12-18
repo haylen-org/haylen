@@ -20,8 +20,6 @@
 
 namespace haylen::core {
 
-SceneManager::SceneManager(Engine& owner) : engine(owner) {}
-
 SceneManager::~SceneManager() = default;
 
 void SceneManager::push(std::shared_ptr<Scene> scene) {
@@ -73,6 +71,10 @@ void SceneManager::popToRoot(Transition transition, Completion completion) {
 }
 
 void SceneManager::request(Change change) {
+    if (closed) {
+        throw std::logic_error("The app stopped, so it changes no more scenes.");
+    }
+
     const Options& options = change.options;
     if (options.transition.duration > 0.0F && !options.transition.effect) {
         throw std::invalid_argument("A scene transition with a duration needs an effect.");
@@ -100,6 +102,10 @@ void SceneManager::preload(std::shared_ptr<Scene> scene, Variant parameters, Com
         throw std::invalid_argument("The scene is already loaded or on the stack.");
     }
 
+    if (closed) {
+        throw std::logic_error("The app stopped, so it loads no more scenes.");
+    }
+
     preloaded.push_back(scene);
 
     if (completion) {
@@ -117,7 +123,14 @@ void SceneManager::cancelPreload(const Scene& scene) {
 
     const std::shared_ptr<Scene> cancelled = *found;
     preloaded.erase(found);
-    unloadNotifying(cancelled, {.outcome = Outcome::Dropped});
+    unloadNotifying(cancelled, {.outcome = scenes::Outcome::Dropped});
+}
+
+// The views of the last frame still hold their scenes, which must go while the plugins that made them still run.
+void SceneManager::close() {
+    closed = true;
+    clear();
+    views.clear();
 }
 
 void SceneManager::clear() {
@@ -170,12 +183,12 @@ void SceneManager::clear() {
     endTransition();
 
     for (const auto& [scene, completion] : std::exchange(watchers, {})) {
-        attempt([&completion] { completion({.outcome = Outcome::Dropped}); });
+        attempt([&completion] { completion({.outcome = scenes::Outcome::Dropped}); });
     }
 
     for (const std::shared_ptr<Change>& change : dropped) {
         if (change->options.completion) {
-            attempt([&change] { change->options.completion({.outcome = Outcome::Dropped}); });
+            attempt([&change] { change->options.completion({.outcome = scenes::Outcome::Dropped}); });
         }
     }
 
@@ -237,9 +250,9 @@ void SceneManager::notifyPauseChange(bool gamePaused) {
         }
 
         if (running) {
-            scene->unpaused(engine);
+            scene->unpaused(*engine);
         } else {
-            scene->paused(engine);
+            scene->paused(*engine);
         }
     }
 }
@@ -254,7 +267,7 @@ bool SceneManager::needsLoad(const Scene* scene) noexcept {
 }
 
 void SceneManager::startLoad(const std::shared_ptr<Scene>& scene, Variant parameters) {
-    auto load = std::make_shared<SceneLoad>(engine, std::move(parameters));
+    auto load = std::make_shared<SceneLoad>(*engine, std::move(parameters));
     scene->state = Scene::State::Loading;
     scene->loading = load;
     publish<SceneLoading>(*scene);
@@ -265,9 +278,9 @@ void SceneManager::startLoad(const std::shared_ptr<Scene>& scene, Variant parame
 
     // A hook that throws fails the load like a failed deferral, and the load settles at once when the hook finished it. The failure is caught inside the phase, so a load whose failure the app handles leaves no lifecycle failure behind.
     {
-        const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
+        const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
         try {
-            scene->load(engine, *load);
+            scene->load(*engine, *load);
         } catch (const core::AppError& error) {
             load->fail(error);
         } catch (const std::exception& exception) {
@@ -297,7 +310,7 @@ void SceneManager::settle(const std::shared_ptr<Scene>& scene) {
 
     // A listener may clear the stack or cancel the preload, which already unloaded the scene.
     const core::AppError error = *load->getError();
-    (void)engine.getEvents().emit(SceneLoadFailed{.scene = scene.get(), .error = &error});
+    (void)engine->getEvents().emit(SceneLoadFailed{.scene = scene.get(), .error = &error});
 
     if (scene->loading != load) {
         return;
@@ -309,7 +322,7 @@ void SceneManager::settle(const std::shared_ptr<Scene>& scene) {
         pending->failure = error;
     }
 
-    unloadNotifying(scene, {.outcome = Outcome::Failed, .error = error});
+    unloadNotifying(scene, {.outcome = scenes::Outcome::Failed, .error = error});
 }
 
 // The preloads that wait for the scene settle even when its unload hook fails, whose error is raised once they did.
@@ -358,11 +371,11 @@ void SceneManager::notifyWatchers(const Scene& scene, const Result& result) {
 }
 
 template <typename Published> void SceneManager::publish(const Scene& scene) {
-    (void)engine.getEvents().emit(Published{.scene = &scene});
+    (void)engine->getEvents().emit(Published{.scene = &scene});
 }
 
 template <typename Published> void SceneManager::publishPhase(const Change& change) {
-    (void)engine.getEvents().emit(Published{.from = change.from.get(), .to = findPhaseTarget(change)});
+    (void)engine->getEvents().emit(Published{.from = change.from.get(), .to = findPhaseTarget(change)});
 }
 
 // The events of the out phase carry the scene the change brings on top, and the events of the in phase the scene on top once the change applied or restored the stack.
@@ -417,17 +430,17 @@ void SceneManager::update(const FrameClock& clock) {
 
     if (isLoadingViewShown()) {
         const std::shared_ptr<Change> change = pending;
-        change->options.loading->update(engine, delta, getLoadingProgress(*change));
+        change->options.loading->update(*engine, delta, getLoadingProgress(*change));
     }
 
     if (canProcessTop(clock)) {
-        getTopShared()->update(engine, static_cast<float>(clock.getDelta()));
+        getTopShared()->update(*engine, static_cast<float>(clock.getDelta()));
     }
 }
 
 void SceneManager::lateUpdate(const FrameClock& clock) {
     if (canProcessTop(clock)) {
-        getTopShared()->lateUpdate(engine, static_cast<float>(clock.getDelta()));
+        getTopShared()->lateUpdate(*engine, static_cast<float>(clock.getDelta()));
     }
 }
 
@@ -446,7 +459,7 @@ void SceneManager::advance(float deltaSeconds) {
 
                 if (change->options.completion) {
                     const auto* error = dynamic_cast<const core::AppError*>(&exception);
-                    change->options.completion({.outcome = Outcome::Failed, .error = error != nullptr ? *error : core::AppError(exception.what())});
+                    change->options.completion({.outcome = scenes::Outcome::Failed, .error = error != nullptr ? *error : core::AppError(exception.what())});
                 }
             }
 
@@ -497,7 +510,7 @@ bool SceneManager::stepLoad(const std::shared_ptr<Change>& change, float& remain
     reportFailure(*change, change->from != nullptr);
 
     if (change->options.completion) {
-        change->options.completion({.outcome = Outcome::Failed, .error = change->failure});
+        change->options.completion({.outcome = scenes::Outcome::Failed, .error = change->failure});
     }
 
     return true;
@@ -561,7 +574,7 @@ bool SceneManager::stepIn(const std::shared_ptr<Change>& change, float& remainin
 
 // A transition that skips under reduced motion switches at once without its effect, and one that shortens plays in a quarter of its time.
 void SceneManager::reduceMotion(Transition& transition) const {
-    if (!engine.getAccessibility().getSettings().reducedMotion) {
+    if (!engine->getAccessibility().getSettings().reducedMotion) {
         return;
     }
 
@@ -621,7 +634,7 @@ void SceneManager::start(const std::shared_ptr<Change>& change) {
     }
 
     if (change->from) {
-        change->from->exitTransitionStarted(engine);
+        change->from->exitTransitionStarted(*engine);
 
         if (pending != change) {
             return;
@@ -686,15 +699,15 @@ bool SceneManager::waitForLoad(const std::shared_ptr<Change>& change, float delt
 void SceneManager::showLoadingView(const std::shared_ptr<Change>& change) {
     change->viewShown = true;
     change->shown = 0.0F;
-    const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
-    change->options.loading->enter(engine);
+    const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
+    change->options.loading->enter(*engine);
 }
 
 void SceneManager::hideLoadingView(Change& change) {
     change.viewShown = false;
     change.fading = false;
-    const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
-    change.options.loading->exit(engine);
+    const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
+    change.options.loading->exit(*engine);
 }
 
 float SceneManager::getLoadingViewOpacity() const noexcept {
@@ -829,7 +842,7 @@ void SceneManager::switchScenes(const std::shared_ptr<Change>& change) {
     }
 
     if (change->from) {
-        change->from->exitTransitionStarted(engine);
+        change->from->exitTransitionStarted(*engine);
 
         if (pending != change) {
             return;
@@ -915,12 +928,12 @@ void SceneManager::finish(const std::shared_ptr<Change>& change) {
 
     if (const std::shared_ptr<Scene> top = getTopShared(); top && top->state == Scene::State::Entering) {
         top->state = Scene::State::Active;
-        top->enterTransitionFinished(engine);
+        top->enterTransitionFinished(*engine);
         publish<SceneEnterTransitionFinished>(*top);
     }
 
     if (change->options.completion) {
-        change->options.completion(change->failure ? Result{.outcome = Outcome::Failed, .error = change->failure} : Result{});
+        change->options.completion(change->failure ? Result{.outcome = scenes::Outcome::Failed, .error = change->failure} : Result{});
     }
 }
 
@@ -947,8 +960,8 @@ void SceneManager::reportFailure(const Change& change, bool currentKept) {
         return;
     }
 
-    const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
-    engine.reportError(error);
+    const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
+    engine->reportError(error);
 }
 
 // A hook that clears the stack takes its scene away, so the event is published only for a scene that is still there.
@@ -956,8 +969,8 @@ void SceneManager::enterScene(const std::shared_ptr<Scene>& scene) {
     const std::shared_ptr<SceneLoad> load = std::exchange(scene->loading, {});
     stack.push_back(scene);
     scene->state = Scene::State::Entering;
-    const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
-    scene->enter(engine, load->getParameters());
+    const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
+    scene->enter(*engine, load->getParameters());
 
     if (scene->state == Scene::State::Entering) {
         publish<SceneEntered>(*scene);
@@ -966,8 +979,8 @@ void SceneManager::enterScene(const std::shared_ptr<Scene>& scene) {
 
 void SceneManager::exitScene(const std::shared_ptr<Scene>& scene) {
     scene->state = Scene::State::Exiting;
-    const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
-    scene->exit(engine);
+    const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
+    scene->exit(*engine);
     scene->state = Scene::State::Exited;
     publish<SceneExited>(*scene);
 }
@@ -980,8 +993,8 @@ void SceneManager::unloadScene(const std::shared_ptr<Scene>& scene) {
 
     std::exception_ptr failure;
     try {
-        const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
-        scene->unload(engine);
+        const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
+        scene->unload(*engine);
     } catch (...) {
         failure = std::current_exception();
     }
@@ -1021,8 +1034,8 @@ void SceneManager::retire(const std::shared_ptr<Scene>& scene) {
 
 void SceneManager::coverScene(const std::shared_ptr<Scene>& scene) {
     scene->state = Scene::State::Covered;
-    const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
-    scene->pause(engine);
+    const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
+    scene->pause(*engine);
 
     if (scene->state == Scene::State::Covered) {
         publish<ScenePaused>(*scene);
@@ -1031,8 +1044,8 @@ void SceneManager::coverScene(const std::shared_ptr<Scene>& scene) {
 
 void SceneManager::uncoverScene(const std::shared_ptr<Scene>& scene) {
     scene->state = Scene::State::Entering;
-    const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
-    scene->resume(engine);
+    const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
+    scene->resume(*engine);
 
     if (scene->state == Scene::State::Entering) {
         publish<SceneResumed>(*scene);
@@ -1086,16 +1099,16 @@ void SceneManager::event(const platform::Event& event) {
     }
 
     // Input reaches the top scene only while no change holds it and the scene runs, and every other event always does.
-    if (event.isInput() && (isInputBlocked() || !canProcessTop(engine.getClock()))) {
+    if (event.isInput() && (isInputBlocked() || !canProcessTop(engine->getClock()))) {
         return;
     }
 
-    scene->event(engine, event);
+    scene->event(*engine, event);
 }
 
 void SceneManager::fixedUpdate(const FrameClock& clock) {
     if (canProcessTop(clock)) {
-        getTopShared()->fixedUpdate(engine, static_cast<float>(clock.getFixedStep()));
+        getTopShared()->fixedUpdate(*engine, static_cast<float>(clock.getFixedStep()));
     }
 }
 
@@ -1128,7 +1141,7 @@ bool SceneManager::isShowingBothScenes() const noexcept {
 
 // Both images have the pixel size of the viewport, so a captured frame looks the same as the screen would.
 void SceneManager::prepareImages() {
-    const math::Rect& pixels = engine.getViewport().getPixelRect();
+    const math::Rect& pixels = engine->getViewport().getPixelRect();
     const int width = std::max(1, static_cast<int>(std::lround(pixels.width)));
     const int height = std::max(1, static_cast<int>(std::lround(pixels.height)));
     if (outgoingImage.isValid() && outgoingImage.getWidth() == width && outgoingImage.getHeight() == height) {
@@ -1136,8 +1149,8 @@ void SceneManager::prepareImages() {
     }
 
     const graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear};
-    outgoingImage = engine.getGraphics().createRenderTarget(width, height, options);
-    incomingImage = engine.getGraphics().createRenderTarget(width, height, options);
+    outgoingImage = engine->getGraphics().createRenderTarget(width, height, options);
+    incomingImage = engine->getGraphics().createRenderTarget(width, height, options);
 }
 
 // The image of a fading loading view has the size of the other images, which the views of the frame prepared.
@@ -1146,7 +1159,7 @@ void SceneManager::prepareLoadingImage() {
         return;
     }
 
-    loadingImage = engine.getGraphics().createRenderTarget(outgoingImage.getWidth(), outgoingImage.getHeight(), {.filter = graphics::Texture::Filter::Linear});
+    loadingImage = engine->getGraphics().createRenderTarget(outgoingImage.getWidth(), outgoingImage.getHeight(), {.filter = graphics::Texture::Filter::Linear});
 }
 
 void SceneManager::endTransition() noexcept {
@@ -1226,26 +1239,26 @@ void SceneManager::resetViews(std::size_t count) {
 void SceneManager::render(const SceneView& view) {
     for (const std::shared_ptr<Scene>& scene : view.scenes) {
         if (isAlive(*scene)) {
-            scene->render(engine);
+            scene->render(*engine);
         }
     }
 
     if (view.current && isLoadingViewShown()) {
         const std::shared_ptr<Change> change = pending;
-        change->options.loading->render(engine, getLoadingProgress(*change));
+        change->options.loading->render(*engine, getLoadingProgress(*change));
     }
 }
 
 void SceneManager::ui(const SceneView& view) {
     for (const std::shared_ptr<Scene>& scene : view.scenes) {
         if (isAlive(*scene)) {
-            scene->ui(engine);
+            scene->ui(*engine);
         }
     }
 
     if (view.current && isLoadingViewShown()) {
         const std::shared_ptr<Change> change = pending;
-        change->options.loading->ui(engine, getLoadingProgress(*change));
+        change->options.loading->ui(*engine, getLoadingProgress(*change));
     }
 }
 
@@ -1316,14 +1329,14 @@ void SceneManager::renderTransition(const SceneView& view) {
         progress = std::max(progress, effect->getSwitchProgress());
     }
 
-    effect->render(engine, {.outgoing = outgoingImage, .incoming = incomingImage}, progress);
+    effect->render(*engine, {.outgoing = outgoingImage, .incoming = incomingImage}, progress);
 
     if (pending != change || !change->fading || view.current) {
         return;
     }
 
     // The loading view that fades out rendered over the covered frame into its own image, which now blends over the covered frame of the screen.
-    graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
+    graphics::ScreenCanvas& canvas = engine->getScreenCanvas();
     canvas.begin({});
     canvas.drawImage(loadingImage.getTexture(), canvas.getBounds(), graphics::BlendMode::Type::Alpha, math::Color::white().withAlpha(getLoadingViewOpacity()));
 }
