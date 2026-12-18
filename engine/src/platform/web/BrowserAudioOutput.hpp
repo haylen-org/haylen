@@ -1,20 +1,21 @@
 #pragma once
 
 #include <cstdint>
-#include <memory>
-#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
-#include "haylen/port/AudioOutput.hpp"
+#include "haylen/platform/AudioMixClient.hpp"
+#include "haylen/platform/AudioOutputProvider.hpp"
+#include "haylen/platform/AudioPlaybackProvider.hpp"
 
 namespace haylen::audio {
 
-// The audio output of the browser, which the web platform registers as its audio service, since the audio library of the engine knows no output of the system there. The engine mixes on the thread of the module, the page or the worker of the Worker mode, whenever the mixer of `platform/web/haylen-runtime.js` asks for a block, and the mixer posts the blocks through a `MessageChannel` to the `AudioWorkletNode` that `platform/web/haylen-page.js` owns, whose processor in `platform/web/haylen-audio-worklet.js` plays them from a small ring buffer, so the output needs neither shared memory nor threads. The page keeps `kBufferedMilliseconds` of mixed audio ahead of the output, which a long frame of the app does not drain.
-class BrowserAudioOutput final : public port::AudioOutput {
+// The audio output of the browser, which the web platform provides as `haylen.platform.AudioOutput`, since the audio library of the engine knows no output of the system there. The engine mixes on the thread of the module, the page or the worker of the Worker mode, whenever the mixer of `platform/web/haylen-runtime.js` asks for a block, and the mixer posts the blocks through a `MessageChannel` to the `AudioWorkletNode` that `platform/web/haylen-page.js` owns, whose processor in `platform/web/haylen-audio-worklet.js` plays them from a small ring buffer, so the output needs neither shared memory nor threads. The page keeps `kBufferedMilliseconds` of mixed audio ahead of the output, which a long frame of the app does not drain.
+class BrowserAudioOutput final : public platform::AudioOutputProvider {
   public:
-    // Opens an output of the page at the sample rate of the mixer, which the browser converts to the rate of the hardware. Throws `std::runtime_error` when the browser offers no AudioWorklet, which it offers only to pages served over https or from localhost.
-    [[nodiscard]] std::unique_ptr<Playback> open(const Request& request, Stream& stream) override;
+    // Opens an output of the page at the sample rate of the mixer, which the browser converts to the rate of the hardware. Fails when the browser offers no AudioWorklet, which it offers only to pages served over https or from localhost.
+    [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient mix) override;
 
     // Mixes the next frames of a playback into interleaved samples, as the mixer of the page asks.
     static void render(void* playback, float* samples, std::uint32_t frames) noexcept;
@@ -26,24 +27,25 @@ class BrowserAudioOutput final : public port::AudioOutput {
     static constexpr std::uint32_t kBlockFrames = 256;
     static constexpr std::uint32_t kBufferedMilliseconds = 50;
 
-    // One output of the page, which the page knows by its address and keeps the buffered frames ahead of.
-    class PagePlayback final : public Playback {
+    // One output of the page, which the page knows by its address and keeps the buffered frames ahead of, and which ends once the mixer releases it.
+    class PagePlayback final : public platform::AudioPlaybackProvider {
       public:
-        PagePlayback(Stream& source, const Format& value, std::uint32_t bufferedFrames);
+        PagePlayback(platform::AudioMixClient source, const platform::AudioPlaybackClient::Format& value, std::uint32_t bufferedFrames);
         ~PagePlayback() override;
 
         PagePlayback(const PagePlayback&) = delete;
         PagePlayback& operator=(const PagePlayback&) = delete;
 
-        [[nodiscard]] Format getFormat() const noexcept override {
+        [[nodiscard]] platform::AudioPlaybackClient::Format getFormat() noexcept override {
             return format;
         }
         void start() noexcept override;
         void stop() noexcept override;
-        [[nodiscard]] bool isLocked() const noexcept override;
-        [[nodiscard]] std::optional<std::string> getFailure() const override {
+        [[nodiscard]] bool isLocked() noexcept override;
+        [[nodiscard]] std::string_view getFailure() noexcept override {
             return failure;
         }
+        void release() noexcept override;
 
         void render(float* samples, std::uint32_t frames) noexcept;
 
@@ -52,9 +54,9 @@ class BrowserAudioOutput final : public port::AudioOutput {
         }
 
       private:
-        Stream& stream;
-        Format format;
-        std::optional<std::string> failure;
+        platform::AudioMixClient mix;
+        platform::AudioPlaybackClient::Format format;
+        std::string failure;
     };
 };
 

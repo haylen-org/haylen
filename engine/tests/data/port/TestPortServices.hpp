@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "TestPortAudioOutput.hpp"
 #include "haylen/port/Services.hpp"
 
 namespace haylen::platform {
@@ -16,7 +17,7 @@ class TestPortServices final : public port::PlatformService, public port::Displa
   public:
     explicit TestPortServices(std::filesystem::path folder) noexcept : executableFolder(std::move(folder)) {}
 
-    [[nodiscard]] static port::Services create(std::filesystem::path executableFolder, std::shared_ptr<port::AudioOutput> audio);
+    [[nodiscard]] static port::Services create(std::filesystem::path executableFolder, std::shared_ptr<TestPortAudioOutput> audio);
 
     void initialize() override;
     void shutdown() noexcept override;
