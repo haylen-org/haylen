@@ -477,9 +477,9 @@ if(WIN32)
   target_sources(haylen-tests PRIVATE platform/WindowsAccessibilityTests.cpp platform/WindowsFontsTests.cpp platform/WindowsSettingsTests.cpp platform/WindowsVideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFonts.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFontText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsSettings.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsVideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsPackageStream.cpp")
   target_link_libraries(haylen-tests PRIVATE advapi32 dwrite ole32 oleaut32 mfplat mfreadwrite mfuuid uiautomationcore)
 endif()
-# On Linux the tests also find the fonts of the system through fontconfig, where the system has it.
+# On Linux the tests also find the fonts of the system through fontconfig, where the system has it, and drive the desktop of a Wayland session on the compositor that "HAYLEN_TEST_WAYLAND_DISPLAY" names.
 if(HAYLEN_PLATFORM STREQUAL "linux")
-  target_sources(haylen-tests PRIVATE platform/LinuxFontsTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/linux/LinuxFonts.cpp")
+  target_sources(haylen-tests PRIVATE platform/LinuxFontsTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/linux/LinuxFonts.cpp" platform/sdl/linux/WaylandDesktopTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/sdl/linux/WaylandDesktop.cpp")
   target_link_libraries(haylen-tests PRIVATE ${CMAKE_DL_LIBS})
 endif()
 # On Apple platforms the tests also find the fonts of the system through CoreText, turn the text of apps into strings of Foundation and push the frames of a plugin through its video stream.
