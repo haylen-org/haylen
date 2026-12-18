@@ -6,12 +6,16 @@ from pathlib import Path
 
 
 class NativeBinaries:
-    """Writes the smallest binaries that the verification of Android apps reads: a class file with native methods, an Android library that holds such classes, and an ELF shared library whose dynamic symbol table defines some symbols and needs others."""
+    """Writes the smallest binaries that the verification of Android apps reads: a class file with native methods, an Android library that holds such classes, and ELF files: any sections, or a shared library whose dynamic symbol table defines some symbols and needs others and whose dynamic section needs some libraries."""
 
     NATIVE = 0x0100
     PUBLIC = 0x0001
-    DYNAMIC_SYMBOLS = 11
+    # The types of the sections and the tag of a needed library that the files of the tests hold.
+    SYMBOLS = 2
     STRINGS = 3
+    DYNAMIC = 6
+    DYNAMIC_SYMBOLS = 11
+    NEEDED = 1
     # A constant of a long, which takes two entries of the constant pool, and an attribute, so the reader skips both.
     LONG = 5
 
@@ -59,33 +63,46 @@ class NativeBinaries:
         return path
 
     @staticmethod
-    def elf(defined: Sequence[str], needed: Sequence[str] = (), wide: bool = True) -> bytes:
-        """A shared library of 64-bit or 32-bit ELF in little endian, whose dynamic symbols define `defined` and leave `needed` undefined."""
+    def sections(sections: Sequence[tuple[str, int, bytes, int]], wide: bool = True) -> bytes:
+        """An ELF file of 64-bit or 32-bit in little endian with these sections, each a name, a type, its content and the index of the section it links, after the empty section and before the table of the names."""
+        layout = "<IIQQQQIIQQ" if wide else "<IIIIIIIIII"
+        entry_sizes = {NativeBinaries.SYMBOLS: 24 if wide else 16, NativeBinaries.DYNAMIC_SYMBOLS: 24 if wide else 16, NativeBinaries.DYNAMIC: 16 if wide else 8}
+        named = [*sections, (".shstrtab", NativeBinaries.STRINGS, b"", 0)]
         names = b"\0"
-        symbols = []
-        for name, section in [*((name, 1) for name in defined), *((name, 0) for name in needed)]:
-            offset = len(names)
-            names += name.encode("utf-8") + b"\0"
-            symbols.append((offset, section))
-        symbol_format = "<IBBHQQ" if wide else "<IIIBBH"
-        table = struct.pack(symbol_format, *((0, 0, 0, 0, 0, 0)))
-        for offset, section in symbols:
-            values = (offset, 0x12, 0, section, 0x1000, 0) if wide else (offset, 0x1000, 0, 0x12, 0, section)
-            table += struct.pack(symbol_format, *values)
+        positions = []
+        for name, *_ in named:
+            positions.append(len(names))
+            names += name.encode() + b"\0"
+        contents = [content for _, _, content, _ in sections] + [names]
 
         header_size = 64 if wide else 52
-        section_format = "<IIQQQQIIQQ" if wide else "<IIIIIIIIII"
-        section_size = struct.calcsize(section_format)
-        names_offset = header_size
-        table_offset = names_offset + len(names)
-        sections_offset = table_offset + len(table)
-        sections = struct.pack(section_format, *([0] * 10))
-        sections += struct.pack(section_format, 0, NativeBinaries.STRINGS, 0, 0, names_offset, len(names), 0, 0, 1, 0)
-        sections += struct.pack(section_format, 0, NativeBinaries.DYNAMIC_SYMBOLS, 0, 0, table_offset, len(table), 1, 1, 8, struct.calcsize(symbol_format))
-
+        offset = header_size
+        headers = [struct.pack(layout, *([0] * 10))]
+        for (_, kind, _, link), content, position in zip(named, contents, positions, strict=True):
+            headers.append(struct.pack(layout, position, kind, 0, 0, offset, len(content), link, 0, 1, entry_sizes.get(kind, 0)))
+            offset += len(content)
+        section_size = struct.calcsize(layout)
         identification = b"\x7fELF" + bytes([2 if wide else 1, 1, 1]) + bytes(9)
         if wide:
-            header = identification + struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 0, sections_offset, 0, header_size, 0, 0, section_size, 3, 0)
+            header = identification + struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 0, offset, 0, header_size, 0, 0, section_size, len(headers), len(headers) - 1)
         else:
-            header = identification + struct.pack("<HHIIIIIHHHHHH", 3, 40, 1, 0, 0, sections_offset, 0, header_size, 0, 0, section_size, 3, 0)
-        return header + names + table + sections
+            header = identification + struct.pack("<HHIIIIIHHHHHH", 3, 40, 1, 0, 0, offset, 0, header_size, 0, 0, section_size, len(headers), len(headers) - 1)
+        return header + b"".join(contents) + b"".join(headers)
+
+    @staticmethod
+    def elf(defined: Sequence[str], needed: Sequence[str] = (), wide: bool = True, libraries: Sequence[str] = ()) -> bytes:
+        """A shared library of 64-bit or 32-bit ELF in little endian, whose dynamic symbols define `defined` and leave `needed` undefined, and whose dynamic section needs `libraries`."""
+        strings = b"\0"
+        offsets = {}
+        for name in [*defined, *needed, *libraries]:
+            offsets[name] = len(strings)
+            strings += name.encode("utf-8") + b"\0"
+
+        symbol_format = "<IBBHQQ" if wide else "<IIIBBH"
+        table = struct.pack(symbol_format, 0, 0, 0, 0, 0, 0)
+        for name, section in [*((name, 1) for name in defined), *((name, 0) for name in needed)]:
+            values = (offsets[name], 0x12, 0, section, 0x1000, 0) if wide else (offsets[name], 0x1000, 0, 0x12, 0, section)
+            table += struct.pack(symbol_format, *values)
+        entry_format = "<qQ" if wide else "<iI"
+        dynamic = b"".join(struct.pack(entry_format, NativeBinaries.NEEDED, offsets[name]) for name in libraries) + struct.pack(entry_format, 0, 0)
+        return NativeBinaries.sections([(".dynstr", NativeBinaries.STRINGS, strings, 0), (".dynsym", NativeBinaries.DYNAMIC_SYMBOLS, table, 1), (".dynamic", NativeBinaries.DYNAMIC, dynamic, 1)], wide)
