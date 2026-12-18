@@ -11,18 +11,19 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/platform/Displays.hpp"
-#include "platform/Host.hpp"
+#include "platform/ContractOutputs.hpp"
+#include "platform/OutputReport.hpp"
 
 namespace haylen::platform {
 
-Outputs::Outputs(Host& source, Displays& known, graphics::Device& device, core::EventBus& bus) : host(source), displays(known), graphics(device), events(bus) {}
+Outputs::Outputs(OutputsClient client, Displays& known, graphics::Device& device, core::EventBus& bus) : service(client), displays(known), graphics(device), events(bus) {}
 
 // The app that stops lets go of its outputs without hearing of them.
 Outputs::~Outputs() {
     for (const std::shared_ptr<Output>& output : outputs) {
         releaseSurface(*output);
         if (!output->provided) {
-            host.closeOutput(output->id);
+            service.close(output->id);
         }
 
         output->state = Output::State::Closed;
@@ -43,17 +44,23 @@ std::shared_ptr<Output> Outputs::open(std::string_view display, const Output::Op
     }
 
     auto output = std::make_shared<Output>(nextId++, std::string(display), options.clearColor);
-    outputs.push_back(output);
     output->provided = Displays::findProvided(display) != nullptr;
     follow(*output);
 
     // The surface of a display that a plugin provides is there already, and the output shows it when the engine follows the displays in its next frame, as an output of the system shows once the platform reported it.
     if (output->provided) {
+        outputs.push_back(output);
         Displays::announce();
         return output;
     }
 
-    host.openOutput(output->id, display, options);
+    // A platform that cannot show the output, or that shows no outputs, ends it in the next frame, so the app hears of it as it hears of every other end. A platform that fails to answer leaves no output behind.
+    const std::string_view refusal = service.isPresent() ? service.open(output->id, display, ContractOutputs::write(options)) : OutputsClient::kAbsent;
+    outputs.push_back(output);
+    if (!refusal.empty()) {
+        refusals.push_back({.number = output->id, .reason = std::string(refusal)});
+    }
+
     return output;
 }
 
@@ -92,7 +99,7 @@ void Outputs::refresh(std::uint32_t number) {
         return;
     }
 
-    const Host::OutputReport report = host.getOutputReport(number);
+    const OutputReport report = ContractOutputs::read(service.getReport(number));
     if (report.ending) {
         end(*output, *report.ending, report.reason);
         return;
@@ -146,10 +153,10 @@ void Outputs::show(Output& output, const gpu::Surface& surface, float scale, boo
     const math::Vec2 size{static_cast<float>(surface.size.width), static_cast<float>(surface.size.height)};
     if (output.surface == 0) {
         try {
-            output.surface = gpu.addSurface(output.provided ? host.prepareProvidedSurface(output.id, surface) : surface);
+            output.surface = gpu.addSurface(prepare(output, surface));
         } catch (const std::runtime_error& error) {
             if (output.provided) {
-                host.releaseProvidedSurface(output.id);
+                service.releaseSurface(output.id);
             }
 
             end(output, Output::Ending::Unsupported, error.what());
@@ -197,15 +204,24 @@ void Outputs::releaseSurface(Output& output) {
     output.surface = 0;
     output.surfaceSize = {};
     if (output.provided) {
-        host.releaseProvidedSurface(output.id);
+        service.releaseSurface(output.id);
     }
+}
+
+// The platform prepares the surface of a display that a plugin provides for the GPU device, and a platform that shows no outputs of its own hands the device that surface as it is.
+gpu::Surface Outputs::prepare(const Output& output, const gpu::Surface& surface) const {
+    if (!output.provided || !service.isPresent()) {
+        return surface;
+    }
+
+    return ContractOutputs::read(service.prepareSurface(output.id, ContractOutputs::write(surface)));
 }
 
 // The GPU device lets go of the surface before the platform forgets the output and closes what showed it, however it ended.
 void Outputs::end(Output& output, Output::Ending ending, std::string_view reason) {
     releaseSurface(output);
     if (!output.provided) {
-        host.closeOutput(output.id);
+        service.close(output.id);
     }
 
     output.state = Output::State::Closed;
@@ -219,6 +235,22 @@ void Outputs::end(Output& output, Output::Ending ending, std::string_view reason
     std::erase(outputs, kept);
     const std::optional<std::string_view> given = reason.empty() ? std::nullopt : std::optional(reason);
     events.emit(OutputClosed{.output = kept->id, .display = kept->displayId, .ending = ending, .reason = given});
+}
+
+// The loop walks the refusals of the frames before, since a listener of an ending may open another output that the platform refuses.
+bool Outputs::endRefused() {
+    refused.swap(refusals);
+    bool ended = false;
+    for (const Refusal& refusal : refused) {
+        Output* output = find(refusal.number);
+        if (output != nullptr) {
+            end(*output, Output::Ending::Unsupported, refusal.reason);
+            ended = true;
+        }
+    }
+
+    refused.clear();
+    return ended;
 }
 
 // The pointer over an output reaches the app in the points of the output, apart from the input of the window.

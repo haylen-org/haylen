@@ -6,7 +6,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -74,20 +73,6 @@ class NativeHost : public Host {
     [[nodiscard]] Passthrough getMousePassthrough() const noexcept override;
     void setMousePassthrough(Passthrough mode, std::span<const math::Polygon::Outline> regions) override;
     void startDrag() override;
-
-    // Platforms without outputs end every output they are asked for, with the reason.
-    void openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) override;
-    void closeOutput(std::uint32_t number) override;
-    [[nodiscard]] OutputReport getOutputReport(std::uint32_t number) const override;
-
-    // The GPU device draws into the native surface itself, unless the platform says otherwise.
-    [[nodiscard]] gpu::Surface prepareProvidedSurface(std::uint32_t, const gpu::Surface& native) override {
-        return native;
-    }
-    void releaseProvidedSurface(std::uint32_t) noexcept override {}
-
-    // Platforms that connect external displays to every app need nothing.
-    void setExternalDisplays(bool value) override;
 
     [[nodiscard]] bool isFrameTransparent() const noexcept override;
 
@@ -204,9 +189,6 @@ class NativeHost : public Host {
         return desktop;
     }
 
-    // Ends the output with `Output::Ending::Unsupported` and the reason, which the frame thread reads after the announcement.
-    void refuseOutput(std::uint32_t number, std::string reason);
-
     // Whether an app may end itself on the platform, which the apps of phones, TVs and web pages may not.
     [[nodiscard]] virtual bool allowsQuit() const noexcept = 0;
 
@@ -233,7 +215,6 @@ class NativeHost : public Host {
     ContractTextInput platformText;
     SharedTextInput textInput{platformText};
     KeyboardTranslator keyboard;
-    std::unordered_map<std::uint32_t, OutputReport> refusedOutputs;
     std::unique_ptr<DevelopmentSession> developmentSession;
     bool launched = false;
     std::string launchReason = std::string(kWindowLaunchReason);

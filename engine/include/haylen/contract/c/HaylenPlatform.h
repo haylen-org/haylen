@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `eee3bb7d5a6dcb2937596f02745b405582641467addd1a22bc6bbae13fe0f11f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `de837b320d5284b0ecb41af272ecc8777a0a2156579a3c520d4739e5ff654fd7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,10 +9,13 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the outputs of the app on other displays, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
+
+// What the handles of a surface that the GPU device draws into are.
+enum HaylenPlatformGpuSurfaceKind { HAYLEN_PLATFORM_GPU_SURFACE_KIND_METAL_LAYER = 0, HAYLEN_PLATFORM_GPU_SURFACE_KIND_WIN32 = 1, HAYLEN_PLATFORM_GPU_SURFACE_KIND_XLIB = 2, HAYLEN_PLATFORM_GPU_SURFACE_KIND_WAYLAND = 3, HAYLEN_PLATFORM_GPU_SURFACE_KIND_ANDROID = 4, HAYLEN_PLATFORM_GPU_SURFACE_KIND_WEB_CANVAS = 5, HAYLEN_PLATFORM_GPU_SURFACE_KIND_GL = 6, HAYLEN_PLATFORM_GPU_SURFACE_KIND_PORT = 7 };
 
 // What the app lacks for a call, such as a feature of the permissions policy of a page.
 typedef struct HaylenPlatformAnswerRequirement {
@@ -49,6 +52,27 @@ typedef struct HaylenPlatformEdgeInsets {
 
 // The id of the type of `HaylenPlatformEdgeInsets`, the hash of `haylen.platform.EdgeInsets`.
 static const uint64_t HAYLEN_PLATFORM_EDGE_INSETS_TYPE = 0x75A01F6968F561E6ULL;
+
+// A surface that the GPU device of the app draws into, with the size of its drawable and of the window that shows it in pixels. The window is larger while the app caps its pixel density.
+typedef struct HaylenPlatformGpuSurface {
+    HaylenStruct header;
+    uint32_t kind;
+    uint64_t layer;
+    uint64_t window;
+    uint64_t display;
+    HaylenString canvas;
+    uint64_t gl;
+    int32_t width;
+    int32_t height;
+    int32_t windowWidth;
+    int32_t windowHeight;
+    int32_t sampleCount;
+    bool vsync;
+    bool transparent;
+} HaylenPlatformGpuSurface;
+
+// The id of the type of `HaylenPlatformGpuSurface`, the hash of `haylen.platform.GpuSurface`.
+static const uint64_t HAYLEN_PLATFORM_GPU_SURFACE_TYPE = 0xA61928966D150EECULL;
 
 // What a read of a frame found.
 enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
@@ -698,6 +722,36 @@ typedef struct HaylenPlatformTextInputField {
 // The id of the type of `HaylenPlatformTextInputField`, the hash of `haylen.platform.TextInput.Field`.
 static const uint64_t HAYLEN_PLATFORM_TEXT_INPUT_FIELD_TYPE = 0xF30E98D814845738ULL;
 
+// Why an output ended.
+enum HaylenPlatformOutputsEnding { HAYLEN_PLATFORM_OUTPUTS_ENDING_APP = 0, HAYLEN_PLATFORM_OUTPUTS_ENDING_PERSON = 1, HAYLEN_PLATFORM_OUTPUTS_ENDING_DISCONNECTED = 2, HAYLEN_PLATFORM_OUTPUTS_ENDING_UNSUPPORTED = 3 };
+
+// How an output opens.
+typedef struct HaylenPlatformOutputsOptions {
+    HaylenStruct header;
+    bool fullscreen;
+    HaylenVec2 size;
+    HaylenString title;
+    HaylenColor clearColor;
+} HaylenPlatformOutputsOptions;
+
+// The id of the type of `HaylenPlatformOutputsOptions`, the hash of `haylen.platform.Outputs.Options`.
+static const uint64_t HAYLEN_PLATFORM_OUTPUTS_OPTIONS_TYPE = 0x4D8F313A9AB7E759ULL;
+
+// What the platform reports of an output, which stays valid until the next call.
+typedef struct HaylenPlatformOutputsReport {
+    HaylenStruct header;
+    bool ended;
+    uint32_t ending;
+    HaylenString reason;
+    bool shown;
+    HaylenPlatformGpuSurface surface;
+    float scale;
+    bool placed;
+} HaylenPlatformOutputsReport;
+
+// The id of the type of `HaylenPlatformOutputsReport`, the hash of `haylen.platform.Outputs.Report`.
+static const uint64_t HAYLEN_PLATFORM_OUTPUTS_REPORT_TYPE = 0x4ECFC81F0441130FULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -1104,6 +1158,25 @@ typedef struct HaylenPlatformTextInputTable {
     // Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped. A press taps a field only while it travels less than the slop.
     HaylenResult (*setVisibleFields)(void* self, const HaylenPlatformTextInputField* fields, size_t fieldsCount, float tapSlop, HaylenError* error);
 } HaylenPlatformTextInputTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformOutputsTable`.
+static const char HAYLEN_PLATFORM_OUTPUTS_SERVICE[] = "haylen.platform.Outputs";
+
+// The outputs of the app on the displays that do not show its window, such as a monitor, a TV or a projector, each a surface that the GPU device of the app draws into. The runtime posts `outputChanged` to `haylen.platform.EventQueue` for an output whenever its report changes: once it shows with its surface, when the surface resizes, goes away or comes back, and once it ends. The runtime of a platform provides it where the platform shows an app on other displays.
+typedef struct HaylenPlatformOutputsTable {
+    // Opens an output on a display that does not show the window, which the platform announces with `outputChanged`, and returns the sentence that says why the platform cannot show it, or an empty text when it opens.
+    HaylenResult (*open)(void* self, uint32_t number, HaylenString display, const HaylenPlatformOutputsOptions* options, HaylenString* result, HaylenError* error);
+    // Closes an output that the app gave up or whose ending the engine read, which ends without another announcement.
+    void (*close)(void* self, uint32_t number);
+    // Returns what the platform reports of an output, which keeps the surface of the last announcement until the engine reads the next one.
+    void (*getReport)(void* self, uint32_t number, HaylenPlatformOutputsReport* result);
+    // Turns the surface of a display that a plugin provides into the surface that the GPU device of the app draws the output into, such as another drawable of the context of OpenGL ES for a window of Android, which the platform keeps for the output until `releaseSurface`.
+    HaylenResult (*prepareSurface)(void* self, uint32_t number, const HaylenPlatformGpuSurface* native, HaylenPlatformGpuSurface* result, HaylenError* error);
+    // Lets go of what `prepareSurface` made for an output, once the GPU device let go of it.
+    void (*releaseSurface)(void* self, uint32_t number);
+    // Lets the platform connect the external displays of the device to the app, as `window.externalDisplays` of `haylen.json` asks, where the platform connects them only for an app that declares it, such as an iPhone or an iPad of iOS 27 and later, which mirrors the app on them otherwise.
+    void (*setExternalDisplays)(void* self, bool value);
+} HaylenPlatformOutputsTable;
 
 #ifdef __cplusplus
 }

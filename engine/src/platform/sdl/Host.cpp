@@ -3,17 +3,13 @@
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 
-#include <algorithm>
 #include <cmath>
 #include <format>
 #include <optional>
-#include <stdexcept>
 #include <utility>
-#include <vector>
 
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
-#include "platform/ContractDisplays.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/TextHelper.hpp"
@@ -29,10 +25,8 @@
 #include "platform/apple/ApplePointer.hpp"
 #endif
 #if defined(__APPLE__) && !TARGET_OS_OSX
-#include "platform/apple/AppleOutputs.hpp"
 #include "platform/apple/AppleSplash.hpp"
 #elif defined(__EMSCRIPTEN__)
-#include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
 #endif
 
@@ -58,66 +52,6 @@ bool Host::isFullscreen() const noexcept {
     return WebPage::isFullscreen();
 #else
     return (SDL_GetWindowFlags(runtime.getWindow().get()) & SDL_WINDOW_FULLSCREEN) != 0U;
-#endif
-}
-
-// Desktops open a window of SDL on the display of the output, iPhones and iPads show it in the scene of an external display, a page opens a window of the browser on the screen of the output, and the other platforms end it with the reason.
-void Host::openOutput(std::uint32_t number, [[maybe_unused]] std::string_view display, [[maybe_unused]] const Output::Options& options) {
-#if defined(__EMSCRIPTEN__)
-    if (runtime.getWindow().getApi() != gpu::Device::Api::WebGpu) {
-        refuseOutput(number, "A WebGL2 context draws only into its own canvas, so the page shows outputs on other screens only through WebGPU.");
-        return;
-    }
-
-    WebOutputs::open(number, display, options, runtime.getWindow().getSampleCount());
-#elif defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    AppleOutputs::open(number, display, {.sampleCount = runtime.getWindow().getSampleCount(), .vsync = runtime.getWindow().isVsync()});
-#elif defined(__APPLE__) && !TARGET_OS_OSX
-    refuseOutput(number, "This platform shows the app on the display of its window alone.");
-#else
-    const std::vector<Display> displays = ContractDisplays::read(getSystemDisplays());
-    const auto found = std::ranges::find(displays, display, &Display::id);
-    if (found == displays.end()) {
-        refuseOutput(number, "The display \"" + std::string(display) + "\" disconnected before its output opened.");
-        return;
-    }
-
-    try {
-        runtime.getOutputs().open(number, *found, options, runtime.getWindow());
-    } catch (const std::runtime_error& error) {
-        refuseOutput(number, error.what());
-    }
-#endif
-}
-
-void Host::closeOutput(std::uint32_t number) {
-    NativeHost::closeOutput(number);
-#if defined(__EMSCRIPTEN__)
-    WebOutputs::close(number);
-#elif defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    AppleOutputs::close(number);
-#elif !defined(__APPLE__) || TARGET_OS_OSX
-    runtime.getOutputs().close(number);
-#endif
-}
-
-Host::OutputReport Host::getOutputReport(std::uint32_t number) const {
-#if defined(__EMSCRIPTEN__)
-    const OutputReport refused = NativeHost::getOutputReport(number);
-    return refused.reason.empty() ? WebOutputs::getReport(number) : refused;
-#elif defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    return AppleOutputs::getReport(number);
-#elif !defined(__APPLE__) || TARGET_OS_OSX
-    const OutputReport refused = NativeHost::getOutputReport(number);
-    return refused.reason.empty() ? runtime.getOutputs().getReport(number) : refused;
-#else
-    return NativeHost::getOutputReport(number);
-#endif
-}
-
-void Host::setExternalDisplays([[maybe_unused]] bool value) {
-#if defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    AppleOutputs::setAccessory(value);
 #endif
 }
 

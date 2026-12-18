@@ -19,6 +19,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
+#include "haylen/platform/Output.hpp"
 #include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
@@ -29,7 +30,7 @@
 
 namespace haylen::platform {
 
-// The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the web parts of plugins, the mirror of the UI for screen readers, the controllers of the Gamepad API and the video decoder of the browser. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
+// The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the web parts of plugins, the mirror of the UI for screen readers, the controllers of the Gamepad API, the windows of the browser that show the outputs of the app on other screens and the video decoder of the browser. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
 class WebServices final : public port::PlatformService {
   public:
     [[nodiscard]] static port::Services create();
@@ -65,6 +66,7 @@ class WebServices final : public port::PlatformService {
     static void pollGamepads(std::span<input::GamepadState> states);
     static void rumbleGamepad(std::size_t slot, float low, float high, float seconds);
     static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
+    [[nodiscard]] static std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
 };
 
 } // namespace haylen::platform

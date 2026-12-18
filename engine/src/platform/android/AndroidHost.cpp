@@ -7,7 +7,6 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/android/AndroidActivity.hpp"
-#include "platform/android/AndroidOutputs.hpp"
 #include "platform/android/AndroidRuntime.hpp"
 #include "platform/android/AndroidTextInput.hpp"
 #include "platform/android/JavaBridge.hpp"
@@ -26,21 +25,6 @@ float AndroidHost::getDpiScale() const noexcept {
 // The devices of Vulkan and OpenGL ES start during the call that creates them.
 bool AndroidHost::prepareGpuDevice() {
     return true;
-}
-
-// A device of OpenGL ES draws into the window of a display of a plugin through another drawable of its context, and a device of Vulkan into the window itself.
-gpu::Surface AndroidHost::prepareProvidedSurface(std::uint32_t number, const gpu::Surface& native) {
-    std::unique_ptr<gpu::GlContext> drawable;
-    const gpu::Surface surface = runtime.getGraphics().describeOutput(*static_cast<ANativeWindow*>(native.window), native.size.width, native.size.height, drawable);
-    if (drawable != nullptr) {
-        providedDrawables[number] = std::move(drawable);
-    }
-
-    return surface;
-}
-
-void AndroidHost::releaseProvidedSurface(std::uint32_t number) noexcept {
-    providedDrawables.erase(number);
 }
 
 std::unique_ptr<gpu::Device> AndroidHost::createGpuDevice() {
@@ -138,18 +122,6 @@ void AndroidHost::applyFrameRate(int framesPerSecond) {
 
 void AndroidHost::applyMaxPixelDensity(float cap) {
     runtime.setMaxPixelDensity(cap);
-}
-
-void AndroidHost::openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) {
-    AndroidOutputs::open(number, display, options);
-}
-
-void AndroidHost::closeOutput(std::uint32_t number) {
-    AndroidOutputs::close(number);
-}
-
-AndroidHost::OutputReport AndroidHost::getOutputReport(std::uint32_t number) const {
-    return AndroidOutputs::getReport(number, runtime.getGraphics());
 }
 
 } // namespace haylen::platform

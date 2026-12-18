@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <SDL3/SDL_events.h>
@@ -58,11 +59,6 @@ class Runtime final {
         return window;
     }
 
-    // The windows of the outputs of the app on other displays of a desktop.
-    [[nodiscard]] OutputWindows& getOutputs() noexcept {
-        return outputs;
-    }
-
     [[nodiscard]] bool isTransparent() const noexcept {
         return transparent;
     }
@@ -76,6 +72,13 @@ class Runtime final {
     static void pollGamepads(std::span<input::GamepadState> states);
     static void rumbleGamepad(std::size_t slot, float low, float high, float seconds);
     static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
+#endif
+
+#if !defined(__EMSCRIPTEN__) && (!defined(__APPLE__) || TARGET_OS_OSX)
+    // Open, close and report the windows of the outputs of the app on the other displays of the desktop of the runtime that plays, for `haylen.platform.Outputs`, which the engine reaches only while its runtime plays. Opening returns the sentence that says why the window cannot open, or an empty text.
+    [[nodiscard]] static std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
+    static void closeOutput(std::uint32_t number);
+    [[nodiscard]] static OutputReport getOutputReport(std::uint32_t number);
 #endif
 
 #if defined(_WIN32) || defined(__linux__)
