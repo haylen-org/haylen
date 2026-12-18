@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bf77fda489f6840adddaac7e0452aa9a0417667bd8c4c5fb9143690c5157b601`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b96bb33a73190e9b5646e943fcb68a5660d72b4b0cf186a43f4b8bdcb7a61bcd`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1259,7 +1259,7 @@ typedef struct HaylenPlatformWindowTable {
     void (*resumeScreenSaver)(void* self, HaylenCallback answer);
     // Paces the frames at the frames per second, or at every refresh of the display for 0.
     void (*setFrameRate)(void* self, int32_t framesPerSecond);
-    // Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, and the GPU device after it, as `platform::PixelDensityCap` computes it.
+    // Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, as `platform::PixelDensityCap` computes it. The engine then resizes the GPU device to the surface of the window.
     void (*setMaxPixelDensity)(void* self, float cap);
 } HaylenPlatformWindowTable;
 

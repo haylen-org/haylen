@@ -191,6 +191,7 @@ void NativeHost::setMaxPixelDensity(float value) {
 
     maxPixelDensity = value;
     window.setMaxPixelDensity(value);
+    Player::followSurface();
 }
 
 bool NativeHost::isTransparent() const noexcept {

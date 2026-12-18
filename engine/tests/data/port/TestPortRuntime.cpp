@@ -5,7 +5,6 @@
 #include "TestPortServices.hpp"
 #include "TestPortWindowService.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/gpu/Device.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/port/Player.hpp"
 
@@ -23,13 +22,6 @@ int TestPortRuntime::run(int argc, char* argv[]) {
     const int status = runtime.play();
     port::Player::shutdownProcess();
     return status;
-}
-
-void TestPortRuntime::setMaxPixelDensity(float cap) {
-    window.setMaxPixelDensity(cap);
-    if (gpu::Device* device = port::Player::getGpuDevice()) {
-        device->resizeSurface(window.getSurfaceSize());
-    }
 }
 
 // The app plays one frame at a time until it quits, and an app that never quits fails the run, as one that plays no sound through the output of the port does.

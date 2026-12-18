@@ -445,21 +445,17 @@ void AndroidRuntime::openWindow(const AndroidMessageQueue::Window& message) {
     if (!resized) {
         voteFrameRate();
         refreshRate.setTarget(static_cast<int>(std::lround(getHighestRefreshRate())));
-    }
-
-    try {
-        if (resized) {
-            graphics.resizeWindow(Player::getGpuDevice());
-        } else {
+        try {
             graphics.attachWindow(Player::getGpuDevice());
+        } catch (const std::exception& error) {
+            core::Log::error("The app cannot draw into the window of the activity. {}", error.what());
+            quit();
+            finishFrame();
+            return;
         }
-    } catch (const std::exception& error) {
-        core::Log::error("The app cannot draw into the window of the activity. {}", error.what());
-        quit();
-        finishFrame();
-        return;
     }
 
+    // The player resizes the swapchain to the window before the app hears it.
     Player::handleEvent({.type = Event::Type::Resized});
 }
 
@@ -481,7 +477,6 @@ void AndroidRuntime::requestFrame() {
 void AndroidRuntime::setMaxPixelDensity(float cap) {
     window.setMaxPixelDensity(cap);
     window.refresh();
-    graphics.resizeWindow(Player::getGpuDevice());
 }
 
 void AndroidRuntime::setFrameRate(int framesPerSecond) {
@@ -540,7 +535,6 @@ void AndroidRuntime::drawFrame(double now) {
         startApp();
     }
 
-    replaceLostDevice();
     AndroidOutputs::beginFrame();
     Player::frame(pacer.takeElapsed(now));
     AndroidOutputs::endFrame();
@@ -551,7 +545,6 @@ void AndroidRuntime::drawFrame(double now) {
 int AndroidRuntime::tick() {
     const double now = getTime();
     if (pacer.takeTick(now)) {
-        replaceLostDevice();
         AndroidOutputs::beginFrame();
         Player::frame(pacer.takeElapsed(now));
         AndroidOutputs::endFrame();
@@ -559,14 +552,6 @@ int AndroidRuntime::tick() {
     }
 
     return pacer.getWaitMilliseconds(getTime());
-}
-
-// A device that stopped working, after a reset of the GPU, a lost context or `VK_ERROR_DEVICE_LOST`, gives way to a new one, on which the app starts again.
-void AndroidRuntime::replaceLostDevice() {
-    const gpu::Device* device = Player::getGpuDevice();
-    if (device != nullptr && graphics.isLost(*device)) {
-        Player::recoverLostDevice();
-    }
 }
 
 // A quit ends the app and finishes the activity, whose destruction then ends the frame thread, which stops at once without an activity. The process lives on, since an exit would run the destructors of static objects while the threads of Android still use them.
