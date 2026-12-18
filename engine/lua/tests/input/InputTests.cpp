@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "haylen/input/Input.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::input {
@@ -10,7 +11,7 @@ TEST(InputLuaBindingTest, ReportsThePointerCapture) {
     test::LuaFixture fixture;
     fixture.runLua("input = require('haylen.input')");
     EXPECT_EQ(fixture.lua("return input.pointerCaptured()"), "false");
-    fixture.engine().getInput().setPointerCaptured(true);
+    fixture.engine().getService<haylen::input::Input>().setPointerCaptured(true);
     EXPECT_EQ(fixture.lua("return input.pointerCaptured()"), "true");
 }
 

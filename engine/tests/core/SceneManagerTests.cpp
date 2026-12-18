@@ -31,6 +31,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/input/ActionMaps.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
@@ -1156,7 +1157,7 @@ TEST_F(SceneManagerTest, ChangesHoldInputBack) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
-    engine.getActions().load(Json::parse(R"({"actions": [{"name": "jump", "type": "button", "bindings": ["key:space"]}]})"));
+    engine.getService<input::ActionMaps>().getDefault()->load(Json::parse(R"({"actions": [{"name": "jump", "type": "button", "bindings": ["key:space"]}]})"));
     engine.getService<SceneManager>().push(std::make_shared<test::RecordingScene>("scene", log));
     fixture.frames(1);
 
@@ -1164,14 +1165,14 @@ TEST_F(SceneManagerTest, ChangesHoldInputBack) {
     engine.getService<SceneManager>().push(std::make_shared<test::RecordingScene>("next", log), {.transition = transition});
     engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Space});
     fixture.frames(1);
-    EXPECT_FALSE(engine.getActions().isDown("jump"));
+    EXPECT_FALSE(engine.getService<input::ActionMaps>().getDefault()->isDown("jump"));
     EXPECT_EQ(std::count(log.begin(), log.end(), "scene:event"), 0);
 
     // A key still held when the change ends counts as pressed only after it is released and pressed again.
     fixture.frames(60);
     ASSERT_FALSE(engine.getService<SceneManager>().isInputBlocked());
     fixture.frames(1);
-    EXPECT_FALSE(engine.getActions().isDown("jump"));
+    EXPECT_FALSE(engine.getService<input::ActionMaps>().getDefault()->isDown("jump"));
     engine.handleEvent({.type = platform::Event::Type::KeyUp, .key = input::Key::Space});
     fixture.frames(1);
 
@@ -1179,7 +1180,7 @@ TEST_F(SceneManagerTest, ChangesHoldInputBack) {
     engine.getService<SceneManager>().pop(transition);
     engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Space});
     fixture.frames(1);
-    EXPECT_TRUE(engine.getActions().isPressed("jump"));
+    EXPECT_TRUE(engine.getService<input::ActionMaps>().getDefault()->isPressed("jump"));
 }
 
 TEST_F(SceneManagerTest, EasesTransitionsOnRealTime) {

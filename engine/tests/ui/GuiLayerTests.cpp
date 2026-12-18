@@ -139,7 +139,7 @@ TEST_F(GuiLayerTest, AStickClaimsItsFingerWhileASecondFingerTapsAButton) {
 
     touch(platform::Event::Type::TouchMoved, 1, center + math::Vec2{600.0F, 0.0F});
     frames();
-    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+    EXPECT_GT(getEngine().getService<input::VirtualInput>().getStick("move").x, 0.9F);
 
     // A finger reaches Dear ImGui a frame after it lands, so its tap clicks in the second frame after it lifts and the app hears the click in the third.
     touch(platform::Event::Type::TouchBegan, 2, save);
@@ -151,11 +151,11 @@ TEST_F(GuiLayerTest, AStickClaimsItsFingerWhileASecondFingerTapsAButton) {
     ASSERT_TRUE(tapped.has_value());
     EXPECT_EQ(tapped->arena.gesture, GestureArena::Gesture::Tap);
     EXPECT_EQ(getWinnerId(*tapped), "save");
-    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+    EXPECT_GT(getEngine().getService<input::VirtualInput>().getStick("move").x, 0.9F);
 
     touch(platform::Event::Type::TouchEnded, 1, center + math::Vec2{600.0F, 0.0F});
     frames();
-    EXPECT_EQ(getEngine().getVirtualInput().getStick("move"), math::Vec2());
+    EXPECT_EQ(getEngine().getService<input::VirtualInput>().getStick("move"), math::Vec2());
 }
 
 // A stick that hides while a finger holds it hears the finger cancelled and never follows it again, even once it shows while the finger is still down.
@@ -167,7 +167,7 @@ TEST_F(GuiLayerTest, AControlThatHidesLetsGoOfItsFinger) {
     frames();
     touch(platform::Event::Type::TouchMoved, 1, center + math::Vec2{300.0F, 0.0F});
     frames();
-    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+    EXPECT_GT(getEngine().getService<input::VirtualInput>().getStick("move").x, 0.9F);
 
     gui->set("stick", {{"visible", false}});
     frames();
@@ -175,7 +175,7 @@ TEST_F(GuiLayerTest, AControlThatHidesLetsGoOfItsFinger) {
     frames();
     touch(platform::Event::Type::TouchMoved, 1, center + math::Vec2{0.0F, 300.0F});
     frames();
-    EXPECT_EQ(getEngine().getVirtualInput().getStick("move"), math::Vec2());
+    EXPECT_EQ(getEngine().getService<input::VirtualInput>().getStick("move"), math::Vec2());
     touch(platform::Event::Type::TouchEnded, 1, center + math::Vec2{0.0F, 300.0F});
     frames();
 }

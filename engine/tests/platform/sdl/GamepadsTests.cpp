@@ -103,7 +103,7 @@ class GamepadsTest : public ::testing::Test {
 
     // A map of one player that reads only the controller in the slot, with the action `jump` on the south button.
     [[nodiscard]] std::shared_ptr<input::ActionMap> makePlayer(std::size_t slot) {
-        std::shared_ptr<input::ActionMap> map = session.engine().getActionMaps().create({.keyboard = false, .mouse = false, .gamepads = input::ActionMap::Devices::Gamepads::One, .gamepad = slot, .virtualControls = false});
+        std::shared_ptr<input::ActionMap> map = session.engine().getService<input::ActionMaps>().create({.keyboard = false, .mouse = false, .gamepads = input::ActionMap::Devices::Gamepads::One, .gamepad = slot, .virtualControls = false});
         map->define({.name = "jump", .type = input::ActionMap::Action::Type::Button, .bindings = {input::ActionMap::Binding{.source = input::ActionMap::Binding::Source::GamepadButton, .gamepadButton = input::GamepadButton::South}}});
         return map;
     }
@@ -268,8 +268,8 @@ TEST_F(GamepadsTest, KeepsFourPlayersApartWhileTheirControllersComeAndGo) {
     EXPECT_EQ(log, (std::vector<std::string>{R"(gamepadDisconnected {"gamepad":2,"name":"Player 2"})"}));
     EXPECT_FALSE(players[1]->isDown("jump"));
     EXPECT_TRUE(players[3]->isDown("jump"));
-    EXPECT_FALSE(session.engine().getInput().getGamepad(1).connected);
-    EXPECT_EQ(session.engine().getInput().getGamepad(3).name, "Player 4");
+    EXPECT_FALSE(session.engine().getService<input::Input>().getGamepad(1).connected);
+    EXPECT_EQ(session.engine().getService<input::Input>().getGamepad(3).name, "Player 4");
 
     // A controller that joins takes the free index of the second player.
     log.clear();
@@ -317,7 +317,7 @@ TEST_F(GamepadsTest, RumblesAndReadsTheMotionOfEachControllerOnItsOwn) {
 
     play();
     for (std::size_t slot = 0; slot < pads.size(); ++slot) {
-        EXPECT_EQ(session.engine().getInput().getGamepad(slot).motion.acceleration, (std::array<float, 3>{static_cast<float>(slot), 0.0F, 9.8F})) << "The controller " << slot + 1 << " read the motion of another.";
+        EXPECT_EQ(session.engine().getService<input::Input>().getGamepad(slot).motion.acceleration, (std::array<float, 3>{static_cast<float>(slot), 0.0F, 9.8F})) << "The controller " << slot + 1 << " read the motion of another.";
     }
 
     // A controller that leaves stops nothing of the others.
@@ -325,7 +325,7 @@ TEST_F(GamepadsTest, RumblesAndReadsTheMotionOfEachControllerOnItsOwn) {
     play();
     gamepads.rumble(2, 1.0F, 1.0F, 1.0F);
     EXPECT_EQ(controllerMotors[3].low, static_cast<Uint16>(std::lround(65535.0F)));
-    EXPECT_EQ(session.engine().getInput().getGamepad(3).motion.acceleration, (std::array<float, 3>{3.0F, 0.0F, 9.8F}));
+    EXPECT_EQ(session.engine().getService<input::Input>().getGamepad(3).motion.acceleration, (std::array<float, 3>{3.0F, 0.0F, 9.8F}));
 }
 
 } // namespace haylen::platform::sdl

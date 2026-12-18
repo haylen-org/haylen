@@ -24,7 +24,7 @@ template <ActionMapBinding::Operation Run> int ActionMapBinding::onMap(lua_State
 }
 
 template <ActionMapBinding::Operation Run> int ActionMapBinding::onDefault(lua_State* L) {
-    return lua::Binding::guarded(L, [L] { return Run(L, lua::Runtime::getEngine(L).getActions(), 1); });
+    return lua::Binding::guarded(L, [L] { return Run(L, *lua::Runtime::getEngine(L).getService<haylen::input::ActionMaps>().getDefault(), 1); });
 }
 
 template <bool (haylen::input::ActionMap::*Read)(std::string_view) const noexcept> int ActionMapBinding::readFlag(lua_State* L, haylen::input::ActionMap& map, int first) {
@@ -175,7 +175,7 @@ int ActionMapBinding::newActionMap(lua_State* L) {
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    std::shared_ptr<haylen::input::ActionMap> map = engine.getActionMaps().create(devices);
+    std::shared_ptr<haylen::input::ActionMap> map = engine.getService<haylen::input::ActionMaps>().create(devices);
     if (!lua_isnoneornil(L, 1) && lua_getfield(L, 1, "actions") != LUA_TNIL) {
         load(L, *map, lua_gettop(L));
     }
@@ -185,7 +185,7 @@ int ActionMapBinding::newActionMap(lua_State* L) {
 }
 
 int ActionMapBinding::actions(lua_State* L) {
-    lua::Userdata::emplace<haylen::input::ActionMap>(L, lua::Runtime::getEngine(L).getActionMaps().getDefault());
+    lua::Userdata::emplace<haylen::input::ActionMap>(L, lua::Runtime::getEngine(L).getService<haylen::input::ActionMaps>().getDefault());
     return 1;
 }
 

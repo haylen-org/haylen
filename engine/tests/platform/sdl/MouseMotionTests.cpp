@@ -64,7 +64,7 @@ TEST_F(MouseMotionTest, ReachesEveryFrameWhileThePointerStaysInTheWindow) {
     std::atomic<int> sent{0};
     std::thread pointer([&] { move(moving, sent); });
 
-    const input::Input& input = fixture.engine().getInput();
+    const input::Input& input = fixture.engine().getService<input::Input>();
     const auto end = std::chrono::steady_clock::now() + kSession;
     int received = 0;
     int movedFrames = 0;
@@ -137,7 +137,7 @@ TEST_F(MouseMotionTest, KeepsTheLastPositionOnceThePointerLeavesTheWindow) {
     }
 
     fixture.frames(30);
-    const input::Input& input = fixture.engine().getInput();
+    const input::Input& input = fixture.engine().getService<input::Input>();
     EXPECT_FALSE(input.isMouseInside());
     EXPECT_EQ(input.getMouseFramebufferPosition(), (math::Vec2{640.0F, 200.0F}));
 }

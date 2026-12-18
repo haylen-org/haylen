@@ -220,7 +220,7 @@ CameraControl3D::Input CameraControl3DBinding::readInput(lua_State* L, int index
 int CameraControl3DBinding::update(lua_State* L) {
     Control3D& control = check(L);
     const auto deltaTime = static_cast<float>(luaL_checknumber(L, 2));
-    const CameraControl3D::Input input = lua_isnoneornil(L, 3) ? CameraControl3D::readInput(lua::Runtime::getEngine(L).getInput(), control.read, deltaTime) : readInput(L, 3);
+    const CameraControl3D::Input input = lua_isnoneornil(L, 3) ? CameraControl3D::readInput(lua::Runtime::getEngine(L).getService<haylen::input::Input>(), control.read, deltaTime) : readInput(L, 3);
 
     lua::Userdata::pushField(L, 1, "follow");
     if (!lua_isnil(L, -1)) {

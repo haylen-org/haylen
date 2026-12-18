@@ -35,7 +35,7 @@ class RecordingScene final : public core::Scene {
         record("load");
         const core::SceneManager& scenes = engine.getService<core::SceneManager>();
         // clang-format off
-        engine.getInput().listen([this, &scenes](const platform::Event&) {
+        engine.getService<input::Input>().listen([this, &scenes](const platform::Event&) {
             if (scenes.isTakingInput(*this)) {
                 record("event");
             }

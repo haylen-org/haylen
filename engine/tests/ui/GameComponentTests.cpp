@@ -17,6 +17,7 @@
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/PointerEmulation.hpp"
+#include "haylen/input/VirtualInput.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -590,7 +591,7 @@ TEST_F(GameComponentTest, FocusesARadioOptionThatCanBePicked) {
 
 // A finger that lands on a touch stick stays with it wherever it slides until it lifts, so neither a button that takes sliding fingers nor the app sees it, as a touch, a gesture or the mouse that fingers drive, while a second finger that lands beside the stick stays the app's, and the UI answers that it uses the first finger and neither the second nor the mouse that the second drives.
 TEST_F(GameComponentTest, ATouchControlKeepsItsFingerWhereverItSlides) {
-    getEngine().getPointerEmulation().setTouchAsMouse(true);
+    getEngine().getService<input::PointerEmulation>().setTouchAsMouse(true);
     // clang-format off
     auto gui = mount(R"({"kind": "row", "padding": 40, "gap": 100, "children": [
         {"kind": "touchStick", "id": "stick", "action": "move", "radius": 100, "deadZone": 0},
@@ -600,7 +601,7 @@ TEST_F(GameComponentTest, ATouchControlKeepsItsFingerWhereverItSlides) {
     frames(2);
     const math::Vec2 center = getBounds(*gui, "stick").getCenter();
     const math::Vec2 jump = getBounds(*gui, "jump").getCenter();
-    const input::Input& devices = getEngine().getInput();
+    const input::Input& devices = getEngine().getService<input::Input>();
 
     touch(platform::Event::Type::TouchBegan, 1, center);
     frames();
@@ -608,20 +609,20 @@ TEST_F(GameComponentTest, ATouchControlKeepsItsFingerWhereverItSlides) {
         touch(platform::Event::Type::TouchMoved, 1, point);
         frames();
         EXPECT_TRUE(devices.getTouches().empty());
-        EXPECT_TRUE(getEngine().getGestures().getGestures().empty());
+        EXPECT_TRUE(getEngine().getService<input::GestureRecognizer>().getGestures().empty());
         EXPECT_FALSE(devices.isMouseDown(input::MouseButton::Left));
-        EXPECT_FALSE(getEngine().getVirtualInput().isButtonDown("jump"));
+        EXPECT_FALSE(getEngine().getService<input::VirtualInput>().isButtonDown("jump"));
     }
 
     ASSERT_EQ(devices.getControlTouches().size(), 1U);
-    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+    EXPECT_GT(getEngine().getService<input::VirtualInput>().getStick("move").x, 0.9F);
 
     touch(platform::Event::Type::TouchBegan, 2, center + math::Vec2{900.0F, 300.0F});
     frames();
     ASSERT_EQ(devices.getTouches().size(), 1U);
     EXPECT_EQ(devices.getTouches()[0].id, 2U);
     EXPECT_TRUE(devices.isMouseDown(input::MouseButton::Left));
-    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+    EXPECT_GT(getEngine().getService<input::VirtualInput>().getStick("move").x, 0.9F);
     EXPECT_TRUE(getUi().isUsingPointer(1));
     EXPECT_FALSE(getUi().isUsingPointer(2));
     EXPECT_FALSE(getUi().isUsingPointer());
@@ -629,9 +630,9 @@ TEST_F(GameComponentTest, ATouchControlKeepsItsFingerWhereverItSlides) {
 
     touch(platform::Event::Type::TouchEnded, 1, center + math::Vec2{720.0F, 30.0F});
     frames();
-    EXPECT_TRUE(getEngine().getGestures().getGestures().empty());
+    EXPECT_TRUE(getEngine().getService<input::GestureRecognizer>().getGestures().empty());
     EXPECT_TRUE(devices.getControlTouches().empty());
-    EXPECT_EQ(getEngine().getVirtualInput().getStick("move"), math::Vec2());
+    EXPECT_EQ(getEngine().getService<input::VirtualInput>().getStick("move"), math::Vec2());
     touch(platform::Event::Type::TouchEnded, 2, center + math::Vec2{900.0F, 300.0F});
     frames();
 }

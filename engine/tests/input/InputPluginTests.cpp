@@ -26,8 +26,8 @@ TEST_F(InputPluginTest, ReleasesWhatIsHeldBeforeTheAppHearsThatItLeftTheForegrou
     core::Engine& engine = fixture.engine();
     core::EventBus& events = engine.getEvents();
     std::vector<bool> held;
-    const core::ScopedConnection focus(events.on<core::Engine::WindowFocusLost>([&engine, &held](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { held.push_back(engine.getInput().isKeyDown(Key::A)); }));
-    const core::ScopedConnection background(events.on<core::Engine::AppBackground>([&engine, &held](const core::Engine::AppBackground&, core::EventBus::Event&) { held.push_back(engine.getInput().isKeyDown(Key::A)); }));
+    const core::ScopedConnection focus(events.on<core::Engine::WindowFocusLost>([&engine, &held](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { held.push_back(engine.getService<input::Input>().isKeyDown(Key::A)); }));
+    const core::ScopedConnection background(events.on<core::Engine::AppBackground>([&engine, &held](const core::Engine::AppBackground&, core::EventBus::Event&) { held.push_back(engine.getService<input::Input>().isKeyDown(Key::A)); }));
 
     press(engine, platform::Event::Type::KeyDown);
     engine.handleEvent({.type = platform::Event::Type::FocusLost});
