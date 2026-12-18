@@ -32,7 +32,7 @@ end)
 ```text
 Lua platform.call ─► Bridge::call ─► engine handler (C++ or Lua), answered at once
                                   ├► NativeApi::dispatch ─► handler of a native library
-                                  └► Host::dispatchPlatformCall ─► Services::dispatch ─► platform handler
+                                  └► haylen.platform.NativeCalls ─► platform handler
 native reply (any thread) ─► BridgeRelay::resolve ─► Bridge::resolve ─► queue
 next frame: Engine::frame ─► Bridge::pump ─► callback or Lua call, on the frame thread
 ```
@@ -42,8 +42,8 @@ Every step carries the JSON text of the payload together with its byte buffers, 
 1. The function `platform.call(method, params, options)` reaches `platform::Bridge::call` in `engine/src/platform/Bridge.cpp`. The bridge gives the call a numeric id and keeps its callback. With a timeout it also keeps the deadline.
 2. A handler registered inside the engine answers first. That is a C++ handler of `Bridge::registerHandler` or a Lua handler of `platform.registerHandler`. It runs during the call itself.
 3. Otherwise the bridge serializes the parameters and hands `(id, method, paramsJson, buffers)` to the dispatcher of the engine. A handler that a native library registered through `HaylenNativeApi`, in `engine/src/platform/native/NativeApi.cpp`, answers next.
-4. Otherwise the host gets the call through `Host::dispatchPlatformCall`. The native host, `platform::NativeHost`, forwards it to `platform::Services::dispatch`, which hands it to the bridge service that the platform registered: `HaylenBridge` on Android and Apple platforms and `Module.haylen` on the web. Windows and Linux register none, so the call fails there, as [desktop](#desktop) explains.
-5. Native code answers once, from any thread. The answer goes through `platform::BridgeRelay::resolve` in `engine/src/platform/BridgeRelay.cpp` to the bridge of the running engine, which the platform plugin attaches when the app starts. The bridge parses the answer and queues it.
+4. Otherwise the engine hands the call to the service `haylen.platform.NativeCalls` of the [plugin contract](../reference/contract.md), which the platform provides where it runs native parts of plugins: `HaylenBridge` on Android and Apple platforms and `Module.haylen` on the web. Windows and Linux provide none, so the call fails there, as [desktop](#desktop) explains.
+5. Native code answers once, from any thread. The answer goes through `platform::BridgeRelay::resolve` in `engine/src/platform/BridgeRelay.cpp` to the bridge of the running engine, which the platform plugin attaches when the app starts. Native parts of any language, such as those of a port, answer through the service `haylen.platform.NativeReplies`, which reaches the same relay. The bridge parses the answer and queues it.
 6. At the start of every frame, `Engine::frame` calls `Bridge::pump`. The pump runs the queued callbacks, the events and the work that native callbacks posted, on the frame thread. Then it polls the event loop of Varn, before the fixed update and the update.
 
 A method that no handler answers fails with the code `noHandler`. The headless host of the engine tests and of `haylen-headless` has no native side. It records each call that no engine handler answers and leaves it pending, so a test answers it or the call waits, as [testing bridge code](#testing-bridge-code) shows.
@@ -203,7 +203,7 @@ A view crosses with each call or event, so the app decides when it wants data an
 A call with a `timeout` fails with the code `timeout` at the first pump after its deadline. The method `call:cancel()` fails a pending call with the code `cancelled` at the next pump. In both cases the bridge tells the native side that the app gave the call up, through `Bridge::Canceller`:
 
 - A handler of a native library hears it through its `HaylenNativeCancel` function.
-- A platform handler hears it through `Host::cancelPlatformCall` and `Services::cancel`. These reach `HaylenBridge.cancel` on Android, the cancel block of a cancellable handler on Apple platforms and the `AbortSignal` of the handler on the web.
+- A platform handler hears it through the `cancel` of `haylen.platform.NativeCalls`. It reaches `HaylenBridge.cancel` on Android, the cancel block of a cancellable handler on Apple platforms and the `AbortSignal` of the handler on the web.
 - Windows and Linux fail the calls that reach them during the call itself, so no call of theirs is ever pending.
 
 An answer that comes after a call timed out or was cancelled is dropped, like a second answer to the same call. A call without a timeout waits for its answer as long as the app runs, so every handler answers exactly once. When the app stops or restarts, the bridge tells the native side of every call that is still pending that it was given up, the way `call:cancel()` does. So native work, such as a watch that streams events, stops with the app that started it.
@@ -215,12 +215,12 @@ Plugins also open screens: native UI that takes over the app until it ends with 
 ```text
 Lua handle:openScreen ─► Screens::open ─► ScreenRelay::show, or busy and notActive at the next pump
 next frame: Engine::frame ─► cover ─► Screens::present ─► NativeApi, a screen of a native library
-                                                        └► Host::openScreen ─► Services::openScreen ─► platform screen
+                                                        └► haylen.platform.Screens ─► platform screen
 native end (any thread) ─► ScreenRelay::finish ─► queue
 next pump: Screens::pump ─► the call, or <plugin>.screenRestored for the next app
 ```
 
-The engine covers the app before the platform shows the screen, and keeps it covered until the screen ends, however it ends. It draws nothing while an opaque screen shows. The screen that shows belongs to the process. So an app that restarts under it starts covered and receives its end as the retained event `<plugin>.screenRestored`, with the state that the earlier app gave. The platform keeps the pending screen where it survives the end of the process, such as the session storage of a page that leaves for a redirect. It hands the end to `ScreenRelay::restore` when the app starts again. A cancel or a timeout fails the call at once and asks the platform through `Host::cancelScreen` to dismiss the screen, whose end then reaches no app. The [plugin guide](plugins.md#plugin-screens) describes how screens work and how each platform opens them, and the [reference](../lua-api/platform.md#screens) lists the options and the codes.
+The engine covers the app before the platform shows the screen, and keeps it covered until the screen ends, however it ends. It draws nothing while an opaque screen shows. The screen that shows belongs to the process. So an app that restarts under it starts covered and receives its end as the retained event `<plugin>.screenRestored`, with the state that the earlier app gave. The platform keeps the pending screen where it survives the end of the process, such as the session storage of a page that leaves for a redirect. It hands the end to `ScreenRelay::restore` when the app starts again. A cancel or a timeout fails the call at once and asks the platform through the `cancel` of `haylen.platform.Screens` to dismiss the screen, whose end then reaches no app. The [plugin guide](plugins.md#plugin-screens) describes how screens work and how each platform opens them, and the [reference](../lua-api/platform.md#screens) lists the options and the codes.
 
 ## The JSON contract
 

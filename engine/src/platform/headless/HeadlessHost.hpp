@@ -29,8 +29,11 @@
 #include "haylen/platform/SystemClient.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/Host.hpp"
+#include "platform/NativeCallsService.hpp"
+#include "platform/NativeRepliesService.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/RuntimePlugin.hpp"
+#include "platform/ScreensService.hpp"
 #include "platform/SharedTextInput.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
@@ -336,10 +339,6 @@ class HeadlessHost final : public Host {
     void setGamepadMotion(input::GamepadMotion::Sensors sensors) override {
         gamepadMotion = sensors;
     }
-    void dispatchPlatformCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) override;
-    void cancelPlatformCall(std::uint64_t id) override {
-        cancelledCalls.push_back(id);
-    }
     [[nodiscard]] math::Insets getReservedInsets() const override {
         return nativeViews.getReservedInsets();
     }
@@ -347,22 +346,10 @@ class HeadlessHost final : public Host {
         return nativeViews.isAppCovered();
     }
 
-    [[nodiscard]] std::vector<std::string> getNativePlugins() const override {
-        return nativePlugins;
-    }
-    void reportError(const core::Json& report) override {
-        errorReports.push_back(report);
-    }
     void rumbleGamepad(std::size_t index, float low, float high, float seconds) override {
         rumbles.push_back({.index = index, .low = low, .high = high, .seconds = seconds});
     }
     // Every socket of the headless platform reads the reason a test set, the way a platform explains a socket it blocked.
-    void openScreen(const ScreenRequest& request) override {
-        screenRequests.push_back(request);
-    }
-    void cancelScreen(std::uint64_t id) override {
-        cancelledScreens.push_back(id);
-    }
 
     // The kernel of the process of the host, which every engine of the host shares, as the engines of a process share its kernel.
     [[nodiscard]] core::Kernel& getKernel() noexcept override {
@@ -508,6 +495,11 @@ class HeadlessHost final : public Host {
     }
     void answerHeldMouseMode(SystemAnswer value) {
         std::exchange(heldMouseModeAnswer, {})(std::move(value));
+    }
+
+    // Runs the process without native parts of plugins, as a platform without them does, before the plugins of the process start.
+    void removeNativeParts() noexcept {
+        nativeParts = false;
     }
 
     // The ids of the plugins whose native part the headless platform reports as loaded.
@@ -726,7 +718,7 @@ class HeadlessHost final : public Host {
     }
 
   private:
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system, the decoder of video files and the audio output of a test. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system, the decoder of video files, the native parts of plugins with their screens and answers, and the audio output of a test. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(system);
@@ -739,6 +731,12 @@ class HeadlessHost final : public Host {
         plugin->provide(screenReader);
         plugin->provide(fonts);
         plugin->provide(videos);
+        plugin->provide(nativeReplies);
+        if (nativeParts) {
+            plugin->provide(nativeCalls);
+            plugin->provide(screens);
+        }
+
         if (audioOutput.isPresent()) {
             plugin->provide(port::Provision{.service = AudioOutputClient::kName, .object = audioOutput.getObject(), .provider = nullptr});
         }
@@ -756,6 +754,7 @@ class HeadlessHost final : public Host {
     }
 
     void followDrawable();
+    void recordCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
 
     // The headless platform has no font of the system until a test gives it one, which draws the code points the test names from a font file.
     [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint) {
@@ -832,6 +831,18 @@ class HeadlessHost final : public Host {
     std::atomic<int> systemFontReads = 0;
     std::vector<ScreenRequest> screenRequests;
     std::vector<std::uint64_t> cancelledScreens;
+
+    // The headless platform records the calls, the screens and the reports that reach the native parts of its plugins, which tests answer through `BridgeRelay` and `ScreenRelay` the way native code does.
+    // clang-format off
+    NativeCallsService nativeCalls{
+        [this] { return nativePlugins; },
+        [this](std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) { recordCall(id, method, paramsJson, buffers, views); },
+        [this](std::uint64_t id) { cancelledCalls.push_back(id); },
+        [this](std::string_view report) { errorReports.push_back(core::Json::parse(report)); }};
+    ScreensService screens{[this](const ScreenRequest& request) { screenRequests.push_back(request); }, [this](std::uint64_t id) { cancelledScreens.push_back(id); }};
+    // clang-format on
+    NativeRepliesService nativeReplies;
+    bool nativeParts = true;
     static constexpr int kMaxHaltedPumps = 2000;
 
     std::unique_ptr<DevelopmentSession> developmentSession;

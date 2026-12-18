@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cd977e05609376d9da8ee3cf23e5a3e3d95ed5982bca39c65e5810d6ac56e261`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `656de2a820017f76d2214ace6558ccb590bb5a618417be87e3c563db4058e678`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 // What a read of a frame found.
 enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
@@ -356,6 +356,92 @@ typedef struct HaylenPlatformAudioOutputRequest {
 // The id of the type of `HaylenPlatformAudioOutputRequest`, the hash of `haylen.platform.AudioOutput.Request`.
 static const uint64_t HAYLEN_PLATFORM_AUDIO_OUTPUT_REQUEST_TYPE = 0x6A7D075913460537ULL;
 
+// The plugins whose native part the platform loaded.
+typedef struct HaylenPlatformNativeCallsPlugins {
+    HaylenStruct header;
+    const HaylenString* ids;
+    size_t idsCount;
+} HaylenPlatformNativeCallsPlugins;
+
+// The id of the type of `HaylenPlatformNativeCallsPlugins`, the hash of `haylen.platform.NativeCalls.Plugins`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_CALLS_PLUGINS_TYPE = 0x5E37548AF58B6CE9ULL;
+
+// A call of an app to the native part of a plugin.
+typedef struct HaylenPlatformNativeCallsCall {
+    HaylenStruct header;
+    uint64_t id;
+    HaylenString method;
+    HaylenString params;
+    const HaylenBytes* buffers;
+    size_t buffersCount;
+    varn_dataview* const* views;
+    size_t viewsCount;
+} HaylenPlatformNativeCallsCall;
+
+// The id of the type of `HaylenPlatformNativeCallsCall`, the hash of `haylen.platform.NativeCalls.Call`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_CALLS_CALL_TYPE = 0x17EDC1A472C4079BULL;
+
+// The screen of a plugin that the app asks the platform to open. The platform keeps the id, the plugin, the screen and the state where they survive the end of the process, so a result that arrives after the app started again still reaches it with the state.
+typedef struct HaylenPlatformScreensRequest {
+    HaylenStruct header;
+    uint64_t id;
+    HaylenString plugin;
+    HaylenString screen;
+    HaylenString params;
+    const HaylenBytes* buffers;
+    size_t buffersCount;
+    varn_dataview* const* views;
+    size_t viewsCount;
+    HaylenString state;
+    bool opaque;
+} HaylenPlatformScreensRequest;
+
+// The id of the type of `HaylenPlatformScreensRequest`, the hash of `haylen.platform.Screens.Request`.
+static const uint64_t HAYLEN_PLATFORM_SCREENS_REQUEST_TYPE = 0x91D2719CACCCBD69ULL;
+
+// The answer to a call or the end of a screen.
+typedef struct HaylenPlatformNativeRepliesReply {
+    HaylenStruct header;
+    uint64_t id;
+    bool ok;
+    HaylenString value;
+    const HaylenBytes* buffers;
+    size_t buffersCount;
+} HaylenPlatformNativeRepliesReply;
+
+// The id of the type of `HaylenPlatformNativeRepliesReply`, the hash of `haylen.platform.NativeReplies.Reply`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE = 0xED72C9090D6AD7B4ULL;
+
+// An event of a plugin for the app.
+typedef struct HaylenPlatformNativeRepliesEvent {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenString payload;
+    const HaylenBytes* buffers;
+    size_t buffersCount;
+    bool retain;
+    bool batched;
+    bool keep;
+} HaylenPlatformNativeRepliesEvent;
+
+// The id of the type of `HaylenPlatformNativeRepliesEvent`, the hash of `haylen.platform.NativeReplies.Event`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE = 0x794D4770C1EBC678ULL;
+
+// The end of a screen that the platform kept across the end of the process.
+typedef struct HaylenPlatformNativeRepliesRestored {
+    HaylenStruct header;
+    HaylenString plugin;
+    HaylenString screen;
+    HaylenString state;
+    bool ok;
+    HaylenString value;
+    const HaylenBytes* buffers;
+    size_t buffersCount;
+} HaylenPlatformNativeRepliesRestored;
+
+// The id of the type of `HaylenPlatformNativeRepliesRestored`, the hash of `haylen.platform.NativeReplies.Restored`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE = 0x5CEA6ACE6605C0E2ULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -608,6 +694,47 @@ typedef struct HaylenPlatformAudioOutputTable {
     // Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers.
     HaylenResult (*open)(void* self, const HaylenPlatformAudioOutputRequest* request, HaylenObject mix, HaylenObject* result, HaylenError* error);
 } HaylenPlatformAudioOutputTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeCallsTable`.
+static const char HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE[] = "haylen.platform.NativeCalls";
+
+// The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn.
+typedef struct HaylenPlatformNativeCallsTable {
+    // Returns the plugins whose native part the platform loaded, which stay valid until the next call.
+    HaylenResult (*getPlugins)(void* self, HaylenPlatformNativeCallsPlugins* result, HaylenError* error);
+    // Hands a call to the handlers of the platform, which answer it exactly once through `haylen.platform.NativeReplies`. A method without a handler answers with the code `noHandler`.
+    HaylenResult (*dispatch)(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error);
+    // Tells the handler of a call that the app gave it up.
+    HaylenResult (*cancel)(void* self, uint64_t id, HaylenError* error);
+    // Tells the native parts of plugins about a failure that stopped the app.
+    HaylenResult (*reportError)(void* self, HaylenString report, HaylenError* error);
+} HaylenPlatformNativeCallsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformScreensTable`.
+static const char HAYLEN_PLATFORM_SCREENS_SERVICE[] = "haylen.platform.Screens";
+
+// The screens of plugins in the language of the platform, such as a paywall, a sign-in flow or a payment page, which show over the app until they end with one result through `haylen.platform.NativeReplies`. A runtime provides it where its platform shows such screens, and the engine ends every screen of a platform without it with the code `noHandler`.
+typedef struct HaylenPlatformScreensTable {
+    // Opens the screen over the app, which the engine covered already, and ends it exactly once with the same id, with its result or a failure, such as `cancelled` when the person closed it, `notActive` when the platform cannot present it now or `unsupported`.
+    HaylenResult (*open)(void* self, const HaylenPlatformScreensRequest* request, HaylenError* error);
+    // Dismisses a screen that the app gave up, where the platform can, which still ends it once it is gone.
+    HaylenResult (*cancel)(void* self, uint64_t id, HaylenError* error);
+} HaylenPlatformScreensTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeRepliesTable`.
+static const char HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE[] = "haylen.platform.NativeReplies";
+
+// What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.
+typedef struct HaylenPlatformNativeRepliesTable {
+    // Answers a call of `haylen.platform.NativeCalls`.
+    HaylenResult (*resolve)(void* self, const HaylenPlatformNativeRepliesReply* reply, HaylenError* error);
+    // Sends an event of a plugin to the app. Fails with `invalid` for an event without a name.
+    HaylenResult (*emit)(void* self, const HaylenPlatformNativeRepliesEvent* event, HaylenError* error);
+    // Ends a screen of `haylen.platform.Screens`.
+    HaylenResult (*finishScreen)(void* self, const HaylenPlatformNativeRepliesReply* reply, HaylenError* error);
+    // Ends a screen that the platform kept across the end of the process, which the next app hears with the state it kept.
+    HaylenResult (*restoreScreen)(void* self, const HaylenPlatformNativeRepliesRestored* restored, HaylenError* error);
+} HaylenPlatformNativeRepliesTable;
 
 #ifdef __cplusplus
 }

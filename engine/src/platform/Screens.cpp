@@ -2,17 +2,19 @@
 
 #include <format>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
-#include "platform/Host.hpp"
+#include "platform/ContractBuffers.hpp"
 #include "platform/ScreenRelay.hpp"
 
 namespace haylen::platform {
 
 std::atomic<std::uint64_t> Screens::nextId{1};
 
-Screens::Screens(Host& owner, Bridge& channel, std::function<core::Engine::AppState()> state) : host(owner), bridge(channel), appState(std::move(state)) {}
+Screens::Screens(ScreensClient platform, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), bridge(channel), appState(std::move(state)) {}
 
 Screens::~Screens() {
     if (requested) {
@@ -104,9 +106,20 @@ void Screens::present() {
     const ScreenRequest request = std::move(*requested);
     requested.reset();
 
-    if (!NativeApi::openScreen(request)) {
-        host.openScreen(request);
+    if (NativeApi::openScreen(request)) {
+        return;
     }
+
+    if (!platformScreens.isPresent()) {
+        ScreenRelay::finish(request.id, false, core::Json{{"message", std::format("No native screen is registered for \"{}.{}\".", request.plugin, request.screen)}, {"code", "noHandler"}}.dump());
+        return;
+    }
+
+    const std::string params = request.params.json.dump();
+    const std::string state = request.state.dump();
+    const std::vector<HaylenBytes> buffers = ContractBuffers::toC(request.params.buffers);
+    const std::vector<varn_dataview*> views = ContractBuffers::toC(request.params.views);
+    platformScreens.open({.id = request.id, .plugin = request.plugin, .screen = request.screen, .params = params, .buffers = buffers, .views = views, .state = state, .opaque = request.opaque});
 }
 
 bool Screens::cancel(std::uint64_t id) {
@@ -138,8 +151,8 @@ void Screens::giveUp(std::uint64_t id, const Pending& entry) {
 
     ScreenRelay::abandon(id);
 
-    if (!NativeApi::cancelScreen(entry.plugin, entry.screen, id)) {
-        host.cancelScreen(id);
+    if (!NativeApi::cancelScreen(entry.plugin, entry.screen, id) && platformScreens.isPresent()) {
+        platformScreens.cancel(id);
     }
 }
 
