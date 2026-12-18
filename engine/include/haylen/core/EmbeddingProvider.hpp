@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `65ded58eef4f4f29552441a51d426dc0b94fda94a636b2bc2600ab065e5431d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `65d96ea144cc864be718bf0404a742a7fc365821254988862a5aff1441a338d3`.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +42,7 @@ class EmbeddingProvider {
     virtual void resume() noexcept = 0;
     virtual void destroy() noexcept = 0;
     virtual void shutdown() noexcept = 0;
+    virtual void listen(HaylenCallback listener, const EmbeddingClient::ListenOptions& options) = 0;
     [[nodiscard]] virtual std::int32_t getExitStatus() noexcept = 0;
 
   protected:
@@ -85,12 +86,21 @@ class EmbeddingProvider {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, EmbeddingClient::kName, "shutdown", {}}, [&]() noexcept { static_cast<EmbeddingProvider*>(self)->shutdown(); });
     }
 
+    static HaylenResult listenEntry(void* self, HaylenCallback listener, const HaylenCoreEmbeddingListenOptions* options, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EmbeddingClient::kName, "listen", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE, "haylen.core.Embedding.ListenOptions"}}}, [&] {
+            core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddingProvider*>(self)->getKnownChains(), EmbeddingClient::kName, "listen");
+            static_cast<EmbeddingProvider*>(self)->listen(listener, EmbeddingClient::ListenOptions::fromC(*options));
+        });
+        // clang-format on
+    }
+
     static int32_t getExitStatusEntry(void* self) noexcept {
         return core::ContractGuard::call([&]() noexcept { return static_cast<EmbeddingProvider*>(self)->getExitStatus(); });
     }
 
     [[nodiscard]] static const HaylenCoreEmbeddingTable& getTable() noexcept {
-        static constexpr HaylenCoreEmbeddingTable table{.launch = &EmbeddingProvider::launchEntry, .create = &EmbeddingProvider::createEntry, .start = &EmbeddingProvider::startEntry, .frame = &EmbeddingProvider::frameEntry, .suspend = &EmbeddingProvider::suspendEntry, .resume = &EmbeddingProvider::resumeEntry, .destroy = &EmbeddingProvider::destroyEntry, .shutdown = &EmbeddingProvider::shutdownEntry, .getExitStatus = &EmbeddingProvider::getExitStatusEntry};
+        static constexpr HaylenCoreEmbeddingTable table{.launch = &EmbeddingProvider::launchEntry, .create = &EmbeddingProvider::createEntry, .start = &EmbeddingProvider::startEntry, .frame = &EmbeddingProvider::frameEntry, .suspend = &EmbeddingProvider::suspendEntry, .resume = &EmbeddingProvider::resumeEntry, .destroy = &EmbeddingProvider::destroyEntry, .shutdown = &EmbeddingProvider::shutdownEntry, .listen = &EmbeddingProvider::listenEntry, .getExitStatus = &EmbeddingProvider::getExitStatusEntry};
         return table;
     }
 };

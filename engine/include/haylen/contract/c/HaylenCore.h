@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `0906d08ee85efb36b65f5db3a79db1e26e887622d3e874f14b533ccbdc29cb96`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `12825ce39a8e747cc4dc6c218a5e20e64ae593f5f09c06809aaa03f7ac182d57`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -296,18 +296,44 @@ typedef struct HaylenCoreStartHoldsOptions {
 // The id of the type of `HaylenCoreStartHoldsOptions`, the hash of `haylen.core.StartHolds.Options`.
 static const uint64_t HAYLEN_CORE_START_HOLDS_OPTIONS_TYPE = 0xC59DD80028E36473ULL;
 
+// What the player reports about the app that plays.
+enum HaylenCoreEmbeddingReportKind { HAYLEN_CORE_EMBEDDING_REPORT_KIND_STARTED = 0, HAYLEN_CORE_EMBEDDING_REPORT_KIND_START_FAILED = 1, HAYLEN_CORE_EMBEDDING_REPORT_KIND_STOPPED = 2, HAYLEN_CORE_EMBEDDING_REPORT_KIND_FRAME_FINISHED = 3 };
+
 // A launch phase of the process.
 enum HaylenCoreEmbeddingPhase { HAYLEN_CORE_EMBEDDING_PHASE_EARLY = 0, HAYLEN_CORE_EMBEDDING_PHASE_PLATFORM = 1, HAYLEN_CORE_EMBEDDING_PHASE_READY = 2 };
 
-// How the player of the process starts.
+// How the player of the process starts, and what the runtime that drives it allows.
 typedef struct HaylenCoreEmbeddingOptions {
     HaylenStruct header;
     const HaylenString* arguments;
     size_t argumentsCount;
+    bool audioDevice;
+    bool keepsWindowAfterFailure;
+    bool overlaysEveryPackage;
+    bool canHaltFrames;
 } HaylenCoreEmbeddingOptions;
 
 // The id of the type of `HaylenCoreEmbeddingOptions`, the hash of `haylen.core.Embedding.Options`.
 static const uint64_t HAYLEN_CORE_EMBEDDING_OPTIONS_TYPE = 0xD28BA5BF6994602EULL;
+
+// What the player tells the embedder about the app that plays. The empty screen of a player that the embedder stopped reports no start and no stop, while every frame reports its end.
+typedef struct HaylenCoreEmbeddingReport {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenString failure;
+} HaylenCoreEmbeddingReport;
+
+// The id of the type of `HaylenCoreEmbeddingReport`, the hash of `haylen.core.Embedding.Report`.
+static const uint64_t HAYLEN_CORE_EMBEDDING_REPORT_TYPE = 0x78E5074CA60106AAULL;
+
+// How a listener hears the reports.
+typedef struct HaylenCoreEmbeddingListenOptions {
+    HaylenStruct header;
+    HaylenOwner owner;
+} HaylenCoreEmbeddingListenOptions;
+
+// The id of the type of `HaylenCoreEmbeddingListenOptions`, the hash of `haylen.core.Embedding.ListenOptions`.
+static const uint64_t HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE = 0x540BD94320DFA18FULL;
 
 // The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type.
 typedef struct HaylenCoreTypeAccessorsTable {
@@ -479,14 +505,16 @@ typedef struct HaylenCoreEmbeddingTable {
     HaylenResult (*start)(void* self, HaylenError* error);
     // Plays one frame of the seconds since the last one, which delivers the events that the platform posted since then first.
     void (*frame)(void* self, double seconds);
-    // Tells the app that the platform suspends it, such as when it goes to the background, which halts the app as its lifecycle options decide.
+    // Pauses the app that plays because the embedder asks for it, such as the pause of a web editor. The app keeps its last frame on screen, and the engine sees it as suspended until `resume`. The background of the system reaches the engine as the `suspended` event of `haylen.platform.EventQueue` instead.
     void (*suspend)(void* self);
-    // Tells the app that the platform resumes it after `suspend`.
+    // Resumes the app that `suspend` paused.
     void (*resume)(void* self);
     // Ends the app that plays and the player as the window closes.
     void (*destroy)(void* self);
     // Stops the plugins of the process in reverse order, where the platform reports the end of the process.
     void (*shutdown)(void* self);
+    // Hands the listener every report of the player on the frame thread, from now on until its owner ends.
+    HaylenResult (*listen)(void* self, HaylenCallback listener, const HaylenCoreEmbeddingListenOptions* options, HaylenError* error);
     // Returns the status that the last app quit with, or 1 when the engine could not start, which the process exits with.
     int32_t (*getExitStatus)(void* self);
 } HaylenCoreEmbeddingTable;
