@@ -50,7 +50,7 @@ Stage3D.plinthRoom = 1.5
 Stage3D.leastFill = 0.65
 Stage3D.mostFill = 0.85
 
--- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews`.
+-- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press`, `hint`, `drawViews` and `hasPendingSteps`.
 Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'checkHiddenOverlays', 'drawBands', 'drawLegend', 'paletteColors'}
 
 function Stage3D:init(entry)
@@ -305,7 +305,12 @@ function Stage3D:cancel()
 end
 
 function Stage3D:isTouring()
-    return self.input:isTouring()
+    return self.input:isTouring() or self:hasPendingSteps()
+end
+
+-- Tells whether the test still plays steps of its own that the automatic run waits for, such as a vehicle that drives to the far end and back by itself. Tests that play such steps override it.
+function Stage3D:hasPendingSteps()
+    return false
 end
 
 function Stage3D:act(ray, pane)
