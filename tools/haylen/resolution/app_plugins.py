@@ -67,7 +67,7 @@ class AppPlugins:
         return json.loads((self.folder / AppManifest.FILE).read_text(encoding="utf-8"))
 
     def save(self, document: dict) -> None:
-        (self.folder / AppManifest.FILE).write_text(json.dumps(document, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+        AppManifest.write(self.folder, document)
 
     def add(self, plugin: str, ref: str | None, path: str | None, reference: bool) -> PluginManifest:
         """Copies a plugin folder or a folder of a git repository into `plugins/<id>/`, or with `reference` lists where it comes from, pinning a repository in `haylen.lock`. A required parameter gets an empty text for the developer to fill in."""
