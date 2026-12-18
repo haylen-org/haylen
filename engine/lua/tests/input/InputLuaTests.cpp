@@ -303,7 +303,7 @@ TEST(InputLuaAppTest, TakesThePointerDevicesFromTheAppSettings) {
 
 TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     fixture.device().resize({960.0F, 540.0F});
-    fixture.device().getPlatformTextInput().setNative(true);
+    fixture.device().setNativeTextInput(true);
     lua("events = {} require('haylen.scene').push({event = function(self, e) if e.type == 'textEdited' then events[#events + 1] = e end end})");
     fixture.frames(1);
 
