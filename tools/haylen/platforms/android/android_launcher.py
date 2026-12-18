@@ -96,7 +96,8 @@ class AndroidLauncher:
                 run.follow(self.bridge.command(serial, "logcat", "-v", "tag", f"--pid={pid}", *filters), line=AndroidLauncher.log_line)
             finally:
                 if forward is not None:
-                    self.context.process.settle(self.bridge.command(serial, "reverse", "--remove", forward), seconds=AndroidLauncher.ANSWER_SECONDS)
+                    left = f'The device "{serial}" still forwards "{forward}" to this machine. Remove it with "adb -s {serial} reverse --remove {forward}".'
+                    self.context.process.settle(self.bridge.command(serial, "reverse", "--remove", forward), seconds=AndroidLauncher.ANSWER_SECONDS, left=left)
 
     def install(self, product: BuildProduct, serial: str, name: str) -> None:
         resolved = product.prepared.product
@@ -115,7 +116,8 @@ class AndroidLauncher:
 
     def stop(self, run: AppRun, serial: str, package: str) -> None:
         """Ends the app, which may have ended already, and the log that follows it."""
-        self.context.process.settle(self.bridge.command(serial, "shell", "am", "force-stop", package), seconds=AndroidLauncher.ANSWER_SECONDS)
+        left = f'The app "{package}" may still run on "{serial}". Stop it with "adb -s {serial} shell am force-stop {package}".'
+        self.context.process.settle(self.bridge.command(serial, "shell", "am", "force-stop", package), seconds=AndroidLauncher.ANSWER_SECONDS, left=left)
         if run.process is not None:
             run.process.terminate()
 
