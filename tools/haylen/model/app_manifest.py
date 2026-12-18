@@ -47,6 +47,11 @@ class AppManifest:
         return (folder / AppManifest.FILE).is_file()
 
     @staticmethod
+    def write(folder: Path, document: Mapping[str, object]) -> None:
+        """Writes the `haylen.json` of an app, the one writer of every command that edits it, with the indentation of the templates and the text of every language as it is."""
+        (folder / AppManifest.FILE).write_text(json.dumps(document, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    @staticmethod
     def load(folder: Path) -> AppManifest:
         """Reads `haylen.json` of an app folder and fails with every problem it has, each with its key."""
         path = folder / AppManifest.FILE
