@@ -126,6 +126,7 @@ class ContractGeneratorTest:
                         {"name": "fill", "documentation": "Fills.", "thread": "frame", "errors": [], "parameters": [{"name": "indices", "type": "list<u32>", "documentation": "The indices."}]},
                         {"name": "getBounds", "documentation": "Measures.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Point>", "documentation": "The bounds."}},
                         {"name": "getValue", "documentation": "Reads.", "thread": "frame", "errors": ["invalid"], "parameters": [], "returns": {"type": "variant", "documentation": "The value."}},
+                        {"name": "share", "documentation": "Shares.", "thread": "frame", "errors": [], "parameters": [{"name": "memories", "type": "list<view>", "documentation": "The memories."}]},
                     ],
                 }
             ],
@@ -187,6 +188,8 @@ class ContractGeneratorTest:
         assert "    [[nodiscard]] std::uint32_t getCount() const noexcept {" in client
         assert '        failure.check(code, kName, "find");' in client
         assert "    void fill(std::span<const uint32_t> indices) const noexcept {" in client
+        assert "    void (*share)(void* self, varn_dataview* const* memories, size_t memoriesCount);" in header
+        assert "    void share(std::span<varn_dataview* const> memories) const noexcept {" in client
         assert "    [[nodiscard]] virtual ShapesClient::Point find(std::string_view label) = 0;" in provider
         assert "    [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;" in provider
         assert (
