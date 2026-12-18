@@ -42,10 +42,11 @@ math::Vec2 ButtonBase::measureContent(LayoutContext& layout, const Constraints& 
 }
 
 bool ButtonBase::pressButton(Context& context) {
-    const bool clicked = Widgets::interact(context, getBounds(), context.getMetric(Theme::Metric::ControlRadius)).clicked;
+    const Widgets::Interaction state = Widgets::interact(context, getBounds(), context.getMetric(Theme::Metric::ControlRadius));
+    const bool clicked = state.clicked;
 
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 
     if (clicked) {

@@ -45,7 +45,7 @@ void Toggle::render(Context& context, const math::Rect&) {
     }
 
     // The knob slides over the frames after a change, and each step records the switch again.
-    const float slid = Widgets::slideToggle(context, ImGui::GetItemID(), checked);
+    const float slid = Widgets::slideToggle(context, state.id, checked);
     if (slid != eased) {
         eased = slid;
         invalidateHighlight();
@@ -56,7 +56,7 @@ void Toggle::render(Context& context, const math::Rect&) {
     }
 
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 }
 

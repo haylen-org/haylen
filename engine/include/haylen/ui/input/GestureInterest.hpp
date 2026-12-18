@@ -24,8 +24,15 @@ struct GestureInterest {
     bool scrollsVertically = false;
     bool gliding = false;
 
+    // A surface that any pointer, the mouse included, moves along an axis once it travels past the slop, such as a sheet that a drag moves between its detents or a message that a swipe sends away.
+    bool pansHorizontally = false;
+    bool pansVertically = false;
+
+    // A press that stays the app's, which the node hears only to take the focus, such as a press on a play area.
+    bool appPress = false;
+
     [[nodiscard]] bool isEmpty() const noexcept {
-        return !tap && !longPress && !dragSource && !claim && !slideIn && !scrollsHorizontally && !scrollsVertically;
+        return !tap && !longPress && !dragSource && !claim && !slideIn && !scrollsHorizontally && !scrollsVertically && !pansHorizontally && !pansVertically;
     }
 };
 

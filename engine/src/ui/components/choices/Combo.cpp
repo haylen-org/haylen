@@ -54,7 +54,7 @@ void Combo::render(Context& context, const math::Rect&) {
     const Widgets::Interaction state = Widgets::interact(context, box, context.getMetric(Theme::Metric::ControlRadius), "##combo");
 
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 
     const bool open = ImGui::IsPopupOpen("##list");

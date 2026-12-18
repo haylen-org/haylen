@@ -90,13 +90,10 @@ std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math:
         return pointer;
     }
 
-    // A finger held still opens the menu once, and the control under it does not take the press as a tap.
-    if (!frame.isDown()) {
-        pressHandled = false;
-    } else if (!pressHandled && over && frame.isTouch() && frame.getButton().heldSeconds >= context.getMetric(Theme::Metric::LongPressDuration) && !frame.isDragging(input::MouseButton::Left, ImGui::GetIO().MouseDragThreshold)) {
-        pressHandled = true;
-        ImGui::ClearActiveID();
-        return pointer;
+    // A finger held still wins its long press over the control under it, which then never takes the press as a tap, and opens the menu where it lies.
+    const std::optional<PointerState::Press>& press = getPointerState().getPress();
+    if (press && press->began && press->won == GestureArena::Gesture::LongPress) {
+        return press->position;
     }
 
     if (context.getFocus().isMenuPressed()) {
@@ -110,7 +107,10 @@ std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math:
 
 void ContextMenu::drawingStopped(Context&) {
     openRequested = false;
-    pressHandled = false;
+}
+
+GestureInterest ContextMenu::getGestureInterest(const PointerEvent& down) const {
+    return {.longPress = down.device == PointerEvent::Device::Touch};
 }
 
 } // namespace haylen::ui

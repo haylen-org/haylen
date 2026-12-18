@@ -5,10 +5,8 @@
 
 #include <imgui_internal.h>
 
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
@@ -22,21 +20,20 @@ void PlayArea::describe(KindBuilder<PlayArea>& builder) {
     builder.property<&PlayArea::cornerColor>("cornerColor", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
-// A press on the area takes the focus when no control of the last frame lay under the pointer, such as touch controls drawn over the game.
-// The game takes the whole box of the area, padding included.
+// A press that goes down on the area takes the focus, while a press on a control drawn over the game, such as a touch control, goes to that control. The game takes the whole box of the area, padding included.
+GestureInterest PlayArea::getGestureInterest(const PointerEvent&) const {
+    return {.tap = true, .appPress = true};
+}
+
 void PlayArea::render(Context& context, const math::Rect&) {
     const math::Rect& bounds = getBounds();
     const ImGuiID itemId = ImGui::GetID("##play");
-    ImGui::ItemAdd(ImGuiConverter::toImRect(bounds), itemId);
     context.takePlayPointer(bounds);
     context.getFocus().addPlayArea(itemId, bounds);
 
-    const ImGuiContext& state = *GImGui;
-    const PointerFrame& pointer = context.getBackend().getPointer();
-    const std::optional<math::Vec2> place = pointer.getPosition();
-    const bool here = pointer.hasAnyBegun() && state.HoveredIdPreviousFrame == 0 && state.OpenPopupStack.Size == 0 && ImGui::IsWindowHovered() && place && bounds.contains(*place);
-    if (takeFocusRequest() || here) {
-        Widgets::focusItem(context);
+    const std::optional<PointerState::Press>& press = getPointerState().getPress();
+    if (takeFocusRequest() || (press && press->began)) {
+        Widgets::focusItem(context, itemId, bounds);
     }
 
     Widgets::showFocusRing(context, bounds, itemId, radius);

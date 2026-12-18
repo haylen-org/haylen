@@ -303,11 +303,11 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
         ImGui::PushID(button.id.c_str());
         const Widgets::Interaction press = Widgets::interact(context, place, context.getMetric(Theme::Metric::ControlRadius));
         button.state = press.state;
-        context.getAccessibility().addPart(context, ImGui::GetItemID(), place, platform::AccessibilityElement::Role::Button, text, 0);
+        context.getAccessibility().addPart(context, press.id, place, platform::AccessibilityElement::Role::Button, text, 0);
 
         if (index == focus && !focused) {
             focused = true;
-            Widgets::focusItem(context);
+            Widgets::focusItem(context, press.id, press.bounds);
         }
 
         ImGui::PopID();

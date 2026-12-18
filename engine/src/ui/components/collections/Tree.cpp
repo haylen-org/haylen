@@ -195,18 +195,18 @@ void Tree::drawItems(Context& context, const math::Rect& bounds, const std::vect
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
 
-        // The arrow claims the pointer before the row under it, since ImGui hands hover to the first of two overlapping items, and only the row takes the focus, where left and right close and open the item.
+        // The arrow lies above the row, so it takes the pointer over it, and only the row takes the focus, where left and right close and open the item.
+        const Widgets::Interaction state = ListRow::interact(context, area);
         const math::Rect arrow = context.mirror({left, area.y, indent, height}, area);
         bool toggled = !item.children.empty() && Widgets::interact(context, arrow, context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##toggle", ImGuiButtonFlags_NoNavFocus).clicked;
-        const Widgets::Interaction state = ListRow::interact(context, area);
         shown.show(index, state);
-        addPart(context, item, area, open);
+        addPart(context, state.id, item, area, open);
 
         if (item.id == focused) {
-            Widgets::focusItem(context);
+            Widgets::focusItem(context, state.id, state.bounds);
         }
 
-        if (pressedDirection && ImGui::GetItemID() == ImGui::GetFocusID() && !item.children.empty() && open == (Widgets::getStep(context, *pressedDirection) < 0)) {
+        if (pressedDirection && state.id == ImGui::GetFocusID() && !item.children.empty() && open == (Widgets::getStep(context, *pressedDirection) < 0)) {
             toggled = true;
             pressedDirection.reset();
         }
@@ -244,7 +244,7 @@ void Tree::toggle(Context& context, const ChoiceItem& item) {
 }
 
 // Every row reads as an element of the tree, with its text and whether it is selected, open and disabled.
-void Tree::addPart(Context& context, const ChoiceItem& item, const math::Rect& area, bool open) const {
+void Tree::addPart(Context& context, ImGuiID row, const ChoiceItem& item, const math::Rect& area, bool open) const {
     std::uint8_t states = item.id == selected ? platform::AccessibilityElement::Selected : 0;
     if (!item.enabled) {
         states |= platform::AccessibilityElement::Disabled;
@@ -254,7 +254,7 @@ void Tree::addPart(Context& context, const ChoiceItem& item, const math::Rect& a
         states |= platform::AccessibilityElement::Expanded;
     }
 
-    context.getAccessibility().addPart(context, ImGui::GetItemID(), area, platform::AccessibilityElement::Role::Button, context.getText(item.text), states);
+    context.getAccessibility().addPart(context, row, area, platform::AccessibilityElement::Role::Button, context.getText(item.text), states);
 }
 
 bool Tree::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

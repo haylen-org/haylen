@@ -798,14 +798,15 @@ TEST_F(CollectionTest, FollowsAFingerOneToOnePastTheSlop) {
     Collection& list = gui->getCollection("list");
     show(list, makeItems(1000));
     const math::Vec2 start = list.getBounds().getCenter() + math::Vec2{0.0F, 200.0F};
+    const float slop = getUi().getBackend().getScrollArbiter().getDragSlop();
     touch(platform::Event::Type::TouchBegan, 1, start);
     frames(2);
 
     for (int step = 1; step <= 40; ++step) {
         touch(platform::Event::Type::TouchMoved, 1, start - math::Vec2{0.0F, 5.0F * static_cast<float>(step)});
         frames();
-        const bool taken = 5.0F * static_cast<float>(step - 1) >= ScrollArbiter::kDragSlop;
-        const double travelled = taken ? 5.0 * step - ScrollArbiter::kDragSlop : 0.0;
+        const bool taken = 5.0F * static_cast<float>(step - 1) >= slop;
+        const double travelled = taken ? 5.0 * step - slop : 0.0;
         EXPECT_NEAR(list.getScrollOffset(), travelled, 0.01) << "step " << step;
     }
 
@@ -826,7 +827,7 @@ TEST_F(CollectionTest, FlingsWithAFlickThatLiftsBeforeTheListTookIt) {
     touch(platform::Event::Type::TouchMoved, 1, start - math::Vec2{0.0F, 100.0F});
     touch(platform::Event::Type::TouchEnded, 1, start - math::Vec2{0.0F, 100.0F});
     frames(2);
-    EXPECT_GE(list.getScrollOffset(), 100.0 - ScrollArbiter::kDragSlop);
+    EXPECT_GE(list.getScrollOffset(), 100.0 - getUi().getBackend().getScrollArbiter().getDragSlop());
     frames(60);
     EXPECT_GT(list.getScrollOffset(), 300.0);
     EXPECT_EQ(countEvents("select"), 0U);

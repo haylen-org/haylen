@@ -12,16 +12,17 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/input/GestureArena.hpp"
+#include "haylen/ui/input/PointerRegion.hpp"
+#include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
-#include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
 
-PresentationView::PresentationView(Backend& drawing, Context& drawingContext) : backend(drawing), context(drawingContext) {}
+PresentationView::PresentationView(Backend& drawing, Context& drawingContext, GuiLayer& pointerLayer) : backend(drawing), context(drawingContext), layer(pointerLayer) {}
 
 // The anchor of a popover counts only while its node drew in this frame or the last one, so a popover whose control went away floats in the middle.
 Presentation::Frame PresentationView::prepare(Presentation& presentation, Gui& gui) {
@@ -89,36 +90,45 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
         return;
     }
 
-    // The surface takes the presses that no control of the screen takes, so a drag on its empty parts moves it, and the grabber takes its own press, which cycles the detents.
+    // The backdrop of a modal presentation takes the presses that reach no part of it, the surface takes the presses that no control of the screen takes, so a drag on its empty parts moves it, and the grabber takes its own press, which cycles the detents.
+    const std::uint32_t window = context.getPointerWindow();
+    presentation.backdropRegion->setInterest({.tap = true});
+    if (presentation.isModal()) {
+        layer.showRegion(presentation.backdropRegion, backend.getLiftedDisplayRect(), window);
+    }
+
     const bool card = presentation.isCard(*presentation.lastFrame);
     const bool sheet = style == Presentation::Style::Sheet || (style == Presentation::Style::Popover && layout.compact);
+    const bool drawer = style == Presentation::Style::Drawer;
     const bool movable = presentation.getOptions().detents.size() > 1 || presentation.isDismissible();
-    ImGui::PushID(&presentation);
-    if ((sheet || card || style == Presentation::Style::Drawer) && movable && !surface.isEmpty()) {
-        ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(surface.getMin()));
-        ImGui::SetNextItemAllowOverlap();
-        static_cast<void>(ImGui::InvisibleButton("##surface", ImGuiConverter::toImVec2(surface.getSize()), ImGuiButtonFlags_NoNavFocus));
-        followDrag(presentation, ImGui::GetItemID());
+    presentation.surfaceRegion->setInterest({.pansHorizontally = drawer, .pansVertically = !drawer});
+    if ((sheet || card || drawer) && movable && !surface.isEmpty()) {
+        layer.showRegion(presentation.surfaceRegion, surface, window);
     }
 
     if (!layout.grabber.isEmpty()) {
         const math::Rect grabber = layout.grabber.translated(offset);
         const math::Rect reach = math::Rect::fromCenter(grabber.getCenter(), {grabber.width * 2.0F, Presentation::kGrabberBand});
-        ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(reach.getMin()));
-        const bool clicked = ImGui::InvisibleButton("##grabber", ImGuiConverter::toImVec2(reach.getSize()));
-        const ImGuiID item = ImGui::GetItemID();
+        presentation.grabberRegion->setInterest({.tap = true, .pansVertically = true});
+        layer.showRegion(presentation.grabberRegion, reach, window);
+        const std::optional<PointerState::Press>& press = presentation.grabberRegion->getState().getPress();
+        const bool clicked = press && press->tapped && press->over == PointerRegion::kWhole;
+        ImGui::PushID(&presentation);
+        const ImGuiID item = ImGui::GetID("##grabber");
+        ImGui::PopID();
         AccessibilityTree& tree = context.getAccessibility();
         tree.addButton(context, item, reach, "Sheet grabber");
         const bool pressed = clicked || tree.takePress(item);
         if (pressed && !presentation.dragging) {
             requests.cycled = presentation.weak_from_this();
         }
-
-        followDrag(presentation, item);
     }
 
-    ImGui::PopID();
+    followDrag(presentation);
     followBackdrop(presentation, layout.surface.isEmpty() ? layout.surface : surface, look);
+    for (const std::shared_ptr<PointerRegion>& region : {presentation.backdropRegion, presentation.surfaceRegion, presentation.grabberRegion}) {
+        region->getState().settle();
+    }
 }
 
 void PresentationView::paintBackdrop(Painter& painter, float shown) {
@@ -172,7 +182,7 @@ void PresentationView::paintArrow(Painter& painter, const Presentation::Layout& 
     painter.popClip();
 }
 
-float PresentationView::getDragDistance(const Presentation& presentation, const ImVec2& dragged) const {
+float PresentationView::getDragDistance(const Presentation& presentation, math::Vec2 dragged) const {
     if (presentation.getStyle() != Presentation::Style::Drawer) {
         return dragged.y;
     }
@@ -180,46 +190,42 @@ float PresentationView::getDragDistance(const Presentation& presentation, const 
     return context.isRightToLeft() ? dragged.x : -dragged.x;
 }
 
-// A press drags the surface once it travels past the slop along the axis the surface closes on, from where the surface showed, and its speed follows the last moments of the motion. The drag ends when the press lets go, which the next update settles.
-void PresentationView::followDrag(Presentation& presentation, ImGuiID item) {
-    if (ImGui::IsItemActive()) {
-        const math::Vec2 travel = context.getBackend().getPointer().getTravel();
-        const ImVec2 dragged{travel.x, travel.y};
-        const float along = getDragDistance(presentation, dragged);
-        const float across = presentation.getStyle() == Presentation::Style::Drawer ? dragged.y : dragged.x;
-        if (!presentation.dragging) {
-            if (std::fabs(along) < ScrollArbiter::kDragSlop || std::fabs(along) <= std::fabs(across)) {
-                return;
-            }
+// The gesture arena gives a press on the surface or the grabber to the drag once it travels past the slop along the axis the surface closes on, and the drag moves the surface from where it showed, with a speed that follows the last moments of the motion. The drag ends when the press lets go, which the next update settles.
+void PresentationView::followDrag(Presentation& presentation) {
+    for (const std::shared_ptr<PointerRegion>& region : {presentation.surfaceRegion, presentation.grabberRegion}) {
+        const std::optional<PointerState::Press>& press = region->getState().getPress();
+        const bool panning = press && press->isHeld() && (press->won == GestureArena::Gesture::PanVertical || press->won == GestureArena::Gesture::PanHorizontal);
+        if (!panning) {
+            continue;
+        }
 
+        if (!presentation.dragging) {
             presentation.dragStart = presentation.offset;
         }
 
-        const float distance = presentation.dragStart + along;
+        const float distance = presentation.dragStart + getDragDistance(presentation, press->position - press->start);
         const float seconds = std::max(context.getDeltaSeconds(), 1.0e-4F);
         const float motion = (distance - presentation.offset) / seconds;
         const float weight = std::min(1.0F, seconds / kSpeedWindow);
         presentation.drag(distance, presentation.speed + (motion - presentation.speed) * weight);
-        context.keepDrag(item);
         return;
     }
 
-    if (presentation.dragging && !context.getBackend().getPointer().isDown()) {
+    if (presentation.dragging) {
         requests.released = presentation.weak_from_this();
     }
 }
 
-// A tap outside the surface, or outside the root of a screen that draws its own card, dismisses a modal presentation in the next update, unless a control under the pointer took it.
+// A press outside the surface, or outside the root of a screen that draws its own card, dismisses a modal presentation in the next update, while a press that a control under the pointer takes never reaches the backdrop.
 void PresentationView::followBackdrop(Presentation& presentation, const math::Rect& surface, const Navigation::Look& look) {
-    const PointerFrame& pointer = context.getBackend().getPointer();
-    if (!presentation.isModal() || !presentation.isDismissible() || look.inert || !pointer.hasBegun() || ImGui::GetCurrentContext()->HoveredIdPreviousFrame != 0) {
+    const std::optional<PointerState::Press>& press = presentation.backdropRegion->getState().getPress();
+    if (!presentation.isModal() || !presentation.isDismissible() || look.inert || !press || !press->began) {
         return;
     }
 
-    const std::optional<math::Vec2> position = pointer.getPosition();
     const std::shared_ptr<Gui>& gui = presentation.getScreen()->getGui();
     const math::Rect kept = surface.isEmpty() && gui ? gui->getRoot().getBounds() : surface;
-    if (!position || !kept.contains(*position)) {
+    if (!kept.contains(press->start)) {
         requests.tapped = presentation.weak_from_this();
     }
 }

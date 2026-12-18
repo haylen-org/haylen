@@ -38,6 +38,9 @@ class ContextMenu final : public Component {
         return 1;
     }
 
+    // A finger held still on the content opens the menu.
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
   protected:
@@ -53,7 +56,6 @@ class ContextMenu final : public Component {
 
     std::vector<ChoiceItem> items;
     bool openRequested = false;
-    bool pressHandled = false;
     math::Vec2 openedAt;
     Popup popup;
 };

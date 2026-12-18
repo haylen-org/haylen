@@ -74,6 +74,7 @@ void PointerFrame::advance(float seconds) noexcept {
             const bool series = static_cast<float>(time - pressTimes[index]) < kClickSeconds && fromLast.getLengthSquared() < kClickDistance * kClickDistance;
             seriesCounts[index] = series ? seriesCounts[index] + 1 : 1;
             button.clicks = seriesCounts[index];
+            button.series = seriesCounts[index];
             button.start = lastPosition;
             button.travelSquared = 0.0F;
             pressTimes[index] = time;

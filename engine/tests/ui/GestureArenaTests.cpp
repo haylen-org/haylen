@@ -195,6 +195,27 @@ TEST_F(GestureArenaTest, AFingerDragsASourceOnlyAfterALongPressWhileTheMouseDrag
     EXPECT_EQ(mouse->reason, Reason::Slop);
 }
 
+// The mouse never scrolls the content of an area, while it moves a surface that pans, such as a sheet, the way a finger does.
+TEST_F(GestureArenaTest, TheMouseMovesASurfaceThatPansButScrollsNoArea) {
+    const std::array<GestureArena::Member, 3> members{{{.gesture = Gesture::Tap}, {.gesture = Gesture::PanVertical}, {.gesture = Gesture::ScrollVertical}}};
+    open(0, Device::Mouse, members);
+    move(0, Device::Mouse, {0.0F, 20.0F});
+    const std::optional<GestureArena::Decision> mouse = findDecision(0);
+    ASSERT_TRUE(mouse.has_value());
+    EXPECT_EQ(mouse->gesture, Gesture::PanVertical);
+    EXPECT_EQ(mouse->reason, Reason::Slop);
+
+    arena.clearDecisions();
+    const std::array<GestureArena::Member, 2> sideways{{{.gesture = Gesture::Tap}, {.gesture = Gesture::PanHorizontal}}};
+    open(0, Device::Mouse, sideways);
+    move(0, Device::Mouse, {0.0F, 20.0F});
+    EXPECT_FALSE(findDecision(0).has_value());
+    lift(0, Device::Mouse, {0.0F, 20.0F});
+    const std::optional<GestureArena::Decision> released = findDecision(0);
+    ASSERT_TRUE(released.has_value());
+    EXPECT_EQ(released->gesture, Gesture::Tap);
+}
+
 TEST_F(GestureArenaTest, TheSlopIsMeasuredInPointsOfTheScreen) {
     arena.setPointsPerUnit(2.0F);
     EXPECT_FLOAT_EQ(arena.getSlop(), GestureArena::kSlopPoints / 2.0F);
