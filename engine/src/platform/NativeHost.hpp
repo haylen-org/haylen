@@ -84,6 +84,7 @@ class NativeHost : public Host {
     void startDrag() override;
 
     [[nodiscard]] bool isFrameTransparent() const noexcept override;
+    [[nodiscard]] DesktopClient::Limits getWindowLimits() const noexcept override;
 
     [[nodiscard]] bool isTakingFrames() const noexcept override;
     [[nodiscard]] math::Insets getSafeAreaInsets() const override;

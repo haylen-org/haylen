@@ -1,4 +1,4 @@
-#include "platform/linux/LinuxDesktop.hpp"
+#include "platform/linux/X11Desktop.hpp"
 
 #include <algorithm>
 #include <array>
@@ -24,24 +24,24 @@
 
 namespace haylen::platform {
 
-::Display* LinuxDesktop::watcher = nullptr;
-unsigned long LinuxDesktop::workAreaAtom = 0;
-int LinuxDesktop::randrEvents = 0;
-WindowStyle LinuxDesktop::style{};
-Window::Passthrough LinuxDesktop::passthrough = Window::Passthrough::Off;
-std::vector<math::Polygon::Outline>& LinuxDesktop::regions = *new std::vector<math::Polygon::Outline>();
-bool LinuxDesktop::dragging = false;
+::Display* X11Desktop::watcher = nullptr;
+unsigned long X11Desktop::workAreaAtom = 0;
+int X11Desktop::randrEvents = 0;
+WindowStyle X11Desktop::style{};
+Window::Passthrough X11Desktop::passthrough = Window::Passthrough::Off;
+std::vector<math::Polygon::Outline>& X11Desktop::regions = *new std::vector<math::Polygon::Outline>();
+bool X11Desktop::dragging = false;
 
-::Display* LinuxDesktop::getDisplay() {
+::Display* X11Desktop::getDisplay() {
     return static_cast<::Display*>(NativeWindow::getDisplay());
 }
 
-::Window LinuxDesktop::getWindow() {
+::Window X11Desktop::getWindow() {
     return static_cast<::Window>(reinterpret_cast<std::uintptr_t>(NativeWindow::getHandle()));
 }
 
 // Desktop points follow `Xft.dpi`, the scale that the toolkits of the desktop share, and a desktop without it has the standard 96 DPI.
-float LinuxDesktop::getDesktopScale(::Display* display) {
+float X11Desktop::getDesktopScale(::Display* display) {
     constexpr float kStandardDpi = 96.0F;
     XrmInitialize();
     const char* resources = XResourceManagerString(display);
@@ -61,7 +61,7 @@ float LinuxDesktop::getDesktopScale(::Display* display) {
     return dpi > 0.0F ? dpi / kStandardDpi : 1.0F;
 }
 
-std::vector<long> LinuxDesktop::readCardinals(::Display* display, ::Window window, const char* name) {
+std::vector<long> X11Desktop::readCardinals(::Display* display, ::Window window, const char* name) {
     Atom type = None;
     int format = 0;
     unsigned long count = 0;
@@ -82,7 +82,7 @@ std::vector<long> LinuxDesktop::readCardinals(::Display* display, ::Window windo
 }
 
 // The window manager publishes one work area for the whole screen on every virtual desktop, and the current desktop picks its own.
-math::Rect LinuxDesktop::readWorkArea(::Display* display, float scale) {
+math::Rect X11Desktop::readWorkArea(::Display* display, float scale) {
     const ::Window root = DefaultRootWindow(display);
     const std::vector<long> current = readCardinals(display, root, "_NET_CURRENT_DESKTOP");
     const std::vector<long> areas = readCardinals(display, root, "_NET_WORKAREA");
@@ -96,7 +96,7 @@ math::Rect LinuxDesktop::readWorkArea(::Display* display, float scale) {
 }
 
 // The rate of a mode is its pixel clock over the pixels of a whole frame, the blanking included, which an interlaced mode draws twice and a double scanned one once in two.
-float LinuxDesktop::getRefreshRate(const XRRModeInfo& mode) {
+float X11Desktop::getRefreshRate(const XRRModeInfo& mode) {
     if (mode.hTotal == 0 || mode.vTotal == 0) {
         return 0.0F;
     }
@@ -114,7 +114,7 @@ float LinuxDesktop::getRefreshRate(const XRRModeInfo& mode) {
 }
 
 // A monitor of RandR shows one output or more, and the first one names it, with the name of its connector, such as `DP-1`, which stays the same across runs and reconnections, its modes and the rate of the mode it shows.
-void LinuxDesktop::describeOutput(::Display* display, XRRScreenResources* resources, RROutput output, platform::Display& described) {
+void X11Desktop::describeOutput(::Display* display, XRRScreenResources* resources, RROutput output, platform::Display& described) {
     XRROutputInfo* info = XRRGetOutputInfo(display, resources, output);
     if (info == nullptr) {
         return;
@@ -148,7 +148,7 @@ void LinuxDesktop::describeOutput(::Display* display, XRRScreenResources* resour
     XRRFreeOutputInfo(info);
 }
 
-std::vector<platform::Display> LinuxDesktop::readDisplays(::Display* display) {
+std::vector<platform::Display> X11Desktop::readDisplays(::Display* display) {
     const float scale = getDesktopScale(display);
     const math::Rect workArea = readWorkArea(display, scale);
     const auto toPoints = [scale](int x, int y, int width, int height) { return math::Rect{static_cast<float>(x) / scale, static_cast<float>(y) / scale, static_cast<float>(width) / scale, static_cast<float>(height) / scale}; };
@@ -190,7 +190,7 @@ std::vector<platform::Display> LinuxDesktop::readDisplays(::Display* display) {
 }
 
 // The player places the window before SDL connects to the display, so it reads the displays through a connection of its own then.
-std::vector<platform::Display> LinuxDesktop::getDisplays() {
+std::vector<platform::Display> X11Desktop::getDisplays() {
     if (::Display* display = getDisplay()) {
         return readDisplays(display);
     }
@@ -205,13 +205,13 @@ std::vector<platform::Display> LinuxDesktop::getDisplays() {
     return displays;
 }
 
-std::string LinuxDesktop::getWindowDisplayId() {
+std::string X11Desktop::getWindowDisplayId() {
     const std::vector<platform::Display> displays = getDisplays();
     return platform::Display::findHolding(displays, getFrame()).id;
 }
 
 // Window managers change the state of a mapped window when it asks the root window.
-void LinuxDesktop::changeState(::Display* display, ::Window window, const char* state, bool enabled) {
+void X11Desktop::changeState(::Display* display, ::Window window, const char* state, bool enabled) {
     XEvent event{};
     event.xclient.type = ClientMessage;
     event.xclient.window = window;
@@ -224,7 +224,7 @@ void LinuxDesktop::changeState(::Display* display, ::Window window, const char* 
 }
 
 // Static gravity places frames by their content area, and a window whose smallest and largest sizes match keeps that size.
-void LinuxDesktop::applySizeHints(::Display* display, ::Window window, int width, int height) {
+void X11Desktop::applySizeHints(::Display* display, ::Window window, int width, int height) {
     XSizeHints hints{};
     hints.flags = PWinGravity;
     hints.win_gravity = StaticGravity;
@@ -237,8 +237,8 @@ void LinuxDesktop::applySizeHints(::Display* display, ::Window window, int width
     XSetWMNormalHints(display, window, &hints);
 }
 
-// The server fills a window with its background as it maps it, before the app presented a frame into it, and with or without a compositor it keeps nothing that the app presented while the window was hidden. A window of a visual of another class than true color keeps its background. A window on Wayland, which shows only the frames of the app, has none.
-void LinuxDesktop::setBackground(const math::Color& value) {
+// The server fills a window with its background as it maps it, before the app presented a frame into it, and with or without a compositor it keeps nothing that the app presented while the window was hidden. A window of a visual of another class than true color keeps its background.
+void X11Desktop::setBackground(const math::Color& value) {
     ::Display* display = getDisplay();
     if (display == nullptr) {
         return;
@@ -256,7 +256,7 @@ void LinuxDesktop::setBackground(const math::Color& value) {
 }
 
 // Motif hints are how X11 apps ask window managers for a window without decorations.
-void LinuxDesktop::setStyle(const WindowStyle& value) {
+void X11Desktop::setStyle(const WindowStyle& value) {
     style = value;
     ::Display* display = getDisplay();
     if (display == nullptr) {
@@ -276,7 +276,7 @@ void LinuxDesktop::setStyle(const WindowStyle& value) {
 }
 
 // The scale of the window turns its framebuffer into its pixels, which are the units of X11.
-math::Rect LinuxDesktop::getFrame() {
+math::Rect X11Desktop::getFrame() {
     const math::Vec2 pixels = NativeWindow::getFramebufferSize() / NativeWindow::getScale();
     ::Display* display = getDisplay();
     if (display == nullptr) {
@@ -291,7 +291,7 @@ math::Rect LinuxDesktop::getFrame() {
     return {static_cast<float>(x) / scale, static_cast<float>(y) / scale, pixels.x / scale, pixels.y / scale};
 }
 
-std::string LinuxDesktop::getTitle() {
+std::string X11Desktop::getTitle() {
     ::Display* display = getDisplay();
     char* name = nullptr;
     if (display == nullptr || XFetchName(display, getWindow(), &name) == 0 || name == nullptr) {
@@ -303,7 +303,7 @@ std::string LinuxDesktop::getTitle() {
     return title;
 }
 
-math::Vec2 LinuxDesktop::getOrigin() {
+math::Vec2 X11Desktop::getOrigin() {
     ::Display* display = getDisplay();
     if (display == nullptr) {
         return {};
@@ -316,7 +316,7 @@ math::Vec2 LinuxDesktop::getOrigin() {
     return {static_cast<float>(x), static_cast<float>(y)};
 }
 
-void LinuxDesktop::setFrame(const math::Rect& value) {
+void X11Desktop::setFrame(const math::Rect& value) {
     ::Display* display = getDisplay();
     if (display == nullptr) {
         return;
@@ -332,7 +332,7 @@ void LinuxDesktop::setFrame(const math::Rect& value) {
 }
 
 // The window takes the mouse only inside its input shape, which changes only when the regions do, since apps may give them every frame.
-void LinuxDesktop::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value) {
+void X11Desktop::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value) {
     if (mode == passthrough && std::ranges::equal(value, regions)) {
         return;
     }
@@ -375,7 +375,7 @@ void LinuxDesktop::setPassthrough(Window::Passthrough mode, std::span<const math
 }
 
 // The window manager moves the window once the grab of the press ends, and keeps the release of the button from the app.
-void LinuxDesktop::startDrag() {
+void X11Desktop::startDrag() {
     ::Display* display = getDisplay();
     if (display == nullptr) {
         return;
@@ -411,7 +411,7 @@ void LinuxDesktop::startDrag() {
 }
 
 // The event loop of SDL drops events it does not handle, so a connection of its own hears the configure events of the window, the work area and RandR.
-void LinuxDesktop::watch() {
+void X11Desktop::watch() {
     if (getDisplay() == nullptr) {
         return;
     }
@@ -434,7 +434,7 @@ void LinuxDesktop::watch() {
     XFlush(watcher);
 }
 
-void LinuxDesktop::update() {
+void X11Desktop::update() {
     if (dragging) {
         followDrag(getDisplay());
     }
@@ -444,7 +444,7 @@ void LinuxDesktop::update() {
     }
 }
 
-void LinuxDesktop::followDrag(::Display* display) {
+void X11Desktop::followDrag(::Display* display) {
     ::Window root = 0;
     ::Window child = 0;
     int rootX = 0;
@@ -461,7 +461,7 @@ void LinuxDesktop::followDrag(::Display* display) {
     Player::handleEvent({.type = Event::Type::MouseUp, .mouseButton = input::MouseButton::Left, .position = {static_cast<float>(x), static_cast<float>(y)}});
 }
 
-void LinuxDesktop::readEvents() {
+void X11Desktop::readEvents() {
     while (XPending(watcher) > 0) {
         XEvent event{};
         XNextEvent(watcher, &event);
@@ -478,7 +478,7 @@ void LinuxDesktop::readEvents() {
     }
 }
 
-void LinuxDesktop::release() noexcept {
+void X11Desktop::release() noexcept {
     if (watcher != nullptr) {
         XCloseDisplay(watcher);
         watcher = nullptr;

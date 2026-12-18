@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `accf0e2d7ee0c08d359b5df8a6c2f4a70e9de03d3773305585d3704a9e943701`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `34fa24c867cea9f243d1253d41faf541de2c4394c1df96e1e7f4b3621214e733`.
 #pragma once
 
 #include <algorithm>
@@ -85,6 +85,32 @@ class DesktopClient final {
         }
     };
 
+    // What the window system of the session keeps to itself, so the window of the app takes only the rest of its options.
+    struct Limits {
+        bool placesWindows{};
+        bool choosesLevels{};
+        bool listsEveryWindow{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformDesktopLimits toC(const Limits& value) noexcept {
+            HaylenPlatformDesktopLimits result{};
+            result.header.type = HAYLEN_PLATFORM_DESKTOP_LIMITS_TYPE;
+            result.header.next = value.next;
+            result.placesWindows = value.placesWindows;
+            result.choosesLevels = value.choosesLevels;
+            result.listsEveryWindow = value.listsEveryWindow;
+            return result;
+        }
+        [[nodiscard]] static Limits fromC(const HaylenPlatformDesktopLimits& value) noexcept {
+            Limits result;
+            result.placesWindows = value.placesWindows;
+            result.choosesLevels = value.choosesLevels;
+            result.listsEveryWindow = value.listsEveryWindow;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.
     struct NativeWindow {
         std::uint64_t handle{};
@@ -138,25 +164,40 @@ class DesktopClient final {
         table->setWindowBackground(self, core::ContractValues::toC(color));
     }
 
-    void setWindowFrame(math::Rect frame) const noexcept {
+    void setWindowFrame(math::Rect frame) const {
         if (table == nullptr) {
-            return;
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        table->setWindowFrame(self, core::ContractValues::toC(frame));
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setWindowFrame(self, core::ContractValues::toC(frame), failure.getError());
+        failure.check(code, kName, "setWindowFrame");
     }
 
-    void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) const noexcept {
+    void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) const {
         if (table == nullptr) {
-            return;
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        table->setMousePassthrough(self, static_cast<std::uint32_t>(mode), regions.data(), regions.size());
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setMousePassthrough(self, static_cast<std::uint32_t>(mode), regions.data(), regions.size(), failure.getError());
+        failure.check(code, kName, "setMousePassthrough");
     }
 
-    void startWindowDrag() const noexcept {
+    void startWindowDrag() const {
         if (table == nullptr) {
-            return;
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        table->startWindowDrag(self);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->startWindowDrag(self, failure.getError());
+        failure.check(code, kName, "startWindowDrag");
+    }
+
+    [[nodiscard]] DesktopClient::Limits getWindowLimits() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        HaylenPlatformDesktopLimits result{};
+        table->getWindowLimits(self, &result);
+        return DesktopClient::Limits::fromC(result);
     }
 
     void watchWindow() const noexcept {

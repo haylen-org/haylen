@@ -1,9 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <span>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Polygon.hpp"
 #include "haylen/math/Rect.hpp"
@@ -13,6 +17,8 @@
 #include "haylen/platform/native/HaylenNative.h"
 #include "platform/ContractDesktop.hpp"
 #include "platform/DesktopService.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/LogListener.hpp"
 
 namespace haylen::platform {
 
@@ -26,6 +32,7 @@ class DesktopTest : public ::testing::Test {
         Window::Passthrough passthrough = Window::Passthrough::Off;
         std::vector<math::Polygon::Outline> regions;
         int drags = 0;
+        DesktopClient::Limits limits{.placesWindows = true, .listsEveryWindow = true};
         int updates = 0;
         int handle = 0;
 
@@ -37,6 +44,7 @@ class DesktopTest : public ::testing::Test {
                 .frame = [this](const math::Rect& value) { frame = value; },
                 .passthrough = [this](Window::Passthrough mode, std::span<const math::Polygon::Outline> value) { passthrough = mode; regions.assign(value.begin(), value.end()); },
                 .drag = [this] { ++drags; },
+                .limits = [this] { return limits; },
                 .watch = [] {},
                 .update = [this] { ++updates; },
                 .nativeWindow = [this] { return HaylenNativeWindow{.handle = &handle, .display = nullptr}; }};
@@ -64,6 +72,9 @@ TEST_F(DesktopTest, HandsWhatTheAppAsksOfItsWindowThroughTheContract) {
     EXPECT_EQ(desktop.background, (math::Color{0.25F, 0.5F, 0.75F, 1.0F}));
     EXPECT_EQ(desktop.frame, (math::Rect{40.0F, 60.0F, 800.0F, 600.0F}));
     EXPECT_EQ(desktop.drags, 1);
+    EXPECT_TRUE(client.getWindowLimits().placesWindows);
+    EXPECT_FALSE(client.getWindowLimits().choosesLevels);
+    EXPECT_TRUE(client.getWindowLimits().listsEveryWindow);
     EXPECT_EQ(desktop.updates, 1);
     EXPECT_EQ(ContractDesktop::read(client.getNativeWindow()).handle, &desktop.handle);
 }
@@ -89,13 +100,65 @@ TEST_F(DesktopTest, HandsTheRegionsOfAPassthroughThroughTheContract) {
 TEST_F(DesktopTest, AnswersForADesktopThatThePlatformLacks) {
     const DesktopClient client;
 
-    client.setWindowFrame({40.0F, 60.0F, 800.0F, 600.0F});
     client.updateWindow();
 
     EXPECT_FALSE(client.isPresent());
     EXPECT_THROW(client.setWindowStyle(ContractDesktop::write(WindowStyle{})), core::ContractError);
+    EXPECT_THROW(client.setWindowFrame({40.0F, 60.0F, 800.0F, 600.0F}), core::ContractError);
+    EXPECT_THROW(client.setMousePassthrough(ContractDesktop::write(Window::Passthrough::Whole), {}), core::ContractError);
+    EXPECT_THROW(client.startWindowDrag(), core::ContractError);
+    EXPECT_FALSE(client.getWindowLimits().placesWindows);
     EXPECT_EQ(ContractDesktop::read(client.getNativeWindow()).handle, nullptr);
     EXPECT_EQ(ContractDesktop::read(client.getNativeWindow()).display, nullptr);
+}
+
+// A window system that keeps a part of the window to itself, such as a Wayland compositor with the place of the window, refuses it with the reason, which reaches the app.
+TEST_F(DesktopTest, HandsTheRefusalOfTheWindowSystemToTheApp) {
+    Desktop desktop;
+    DesktopService::Functions functions = desktop.describe();
+    functions.frame = [](const math::Rect&) { throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The compositor places every window itself."); };
+    functions.drag = [] { throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The compositor moves a window only from its press."); };
+    DesktopService service(std::move(functions));
+    const DesktopClient client = service.getClient();
+
+    try {
+        client.setWindowFrame({40.0F, 60.0F, 800.0F, 600.0F});
+        ADD_FAILURE() << "The frame was not refused.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
+        EXPECT_STREQ(error.what(), "The compositor places every window itself.");
+    }
+
+    try {
+        client.startWindowDrag();
+        ADD_FAILURE() << "The drag was not refused.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
+        EXPECT_STREQ(error.what(), "The compositor moves a window only from its press.");
+    }
+}
+
+// An app whose "haylen.json" asks for what the window system keeps to itself opens with every other option, and the log names what it left out once at the start.
+TEST_F(DesktopTest, OpensWithoutTheOptionsThatTheWindowSystemKeeps) {
+    test::EngineFixture fixture;
+    fixture.device().setWindowLimits({.placesWindows = true, .choosesLevels = true, .listsEveryWindow = true});
+    std::vector<std::string> warnings;
+    // clang-format off
+    test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
+        if (level == core::Log::Level::Warning) {
+            warnings.emplace_back(line);
+        }
+    });
+    // clang-format on
+
+    fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest", "window": {"decorated": false, "alwaysOnTop": true, "showInTaskbar": false, "position": {"anchor": "bottom"}}})"}});
+    listener.stop();
+
+    EXPECT_FALSE(fixture.device().isDecorated());
+    EXPECT_FALSE(fixture.device().isAlwaysOnTop());
+    EXPECT_TRUE(fixture.device().isShownInTaskbar());
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_NE(warnings[0].find("The window system of this session places every window itself, keeps every window at the level it chooses and lists every window in its taskbar, so the window opens without the \"window.position\", \"window.alwaysOnTop\" and \"window.showInTaskbar\" of \"haylen.json\"."), std::string::npos);
 }
 
 } // namespace haylen::platform

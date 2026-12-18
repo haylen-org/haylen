@@ -98,6 +98,11 @@ class TestDevice final : public platform::HeadlessDevice {
         return dragCount;
     }
 
+    // Gives the desktop a window system that keeps what the limits say to itself, as a Wayland compositor does.
+    void setWindowLimits(const platform::DesktopClient::Limits& value) noexcept {
+        windowLimits = value;
+    }
+
     // Moves the window on the desktop, as the person does.
     void setFrame(const math::Rect& value) noexcept {
         frame = value;

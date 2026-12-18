@@ -261,13 +261,22 @@ Window::Passthrough NativeHost::getMousePassthrough() const noexcept {
     return passthrough;
 }
 
+// A window without a desktop, such as the screen of a phone, takes every touch and stays where the system shows it.
 void NativeHost::setMousePassthrough(Passthrough mode, std::span<const math::Polygon::Outline> regions) {
     passthrough = mode;
-    desktop.setMousePassthrough(ContractDesktop::write(mode), passthroughRegions.write(regions));
+    if (desktop.isPresent()) {
+        desktop.setMousePassthrough(ContractDesktop::write(mode), passthroughRegions.write(regions));
+    }
 }
 
 void NativeHost::startDrag() {
-    desktop.startWindowDrag();
+    if (desktop.isPresent()) {
+        desktop.startWindowDrag();
+    }
+}
+
+DesktopClient::Limits NativeHost::getWindowLimits() const noexcept {
+    return desktop.getWindowLimits();
 }
 
 // A window without a desktop fills its screen or the place that the system gives it, so it takes no style of its own.
