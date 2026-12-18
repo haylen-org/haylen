@@ -13,7 +13,6 @@
 #include "haylen/port/PlatformService.hpp"
 #include "haylen/port/Provision.hpp"
 #include "haylen/port/ScreenService.hpp"
-#include "haylen/port/TurnScreenService.hpp"
 #include "haylen/port/VideoService.hpp"
 #include "haylen/port/WindowSizeService.hpp"
 
@@ -28,7 +27,6 @@ struct Services {
     std::shared_ptr<WindowSizeService> windowSize{};
     std::shared_ptr<BridgeService> bridge{};
     std::shared_ptr<LinkService> links{};
-    std::shared_ptr<TurnScreenService> turnScreen{};
     std::shared_ptr<AccessibilityService> accessibility{};
     std::shared_ptr<VideoService> video{};
     std::shared_ptr<FontService> fonts{};

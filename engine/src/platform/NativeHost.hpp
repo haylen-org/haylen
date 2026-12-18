@@ -108,10 +108,6 @@ class NativeHost : public Host {
     void cancelPlatformCall(std::uint64_t id) override;
     [[nodiscard]] math::Insets getReservedInsets() const override;
     [[nodiscard]] bool isAppCovered() const override;
-    [[nodiscard]] bool isWindowShapeFree() const override;
-    [[nodiscard]] bool isWindowFillingScreen() const override;
-    void showTurnScreen(const port::TurnScreenService::Request& value) override;
-    void hideTurnScreen() override;
     [[nodiscard]] std::vector<std::string> getNativePlugins() const override;
     void reportError(const core::Json& report) override;
     [[nodiscard]] SystemInfo getSystemInfo() const override;

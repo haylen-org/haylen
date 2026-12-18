@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 16 of the contract.
+The engine follows version 17 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the reports of native crashes and the displays that plugins show the app on.
 
 ### `haylen.platform.BackgroundAudio`
 
@@ -519,6 +519,38 @@ Without a provider: This platform neither blocks the connections of an app nor g
 | --- | --- | --- | --- | --- |
 | `explainBlockedSocket(socket: i64)` | `string` | `any` | None | Explains why the platform blocked the connection of a socket, such as one that Local Network Protection of Android drops, or answers an empty text. |
 | `getRequirement()` | `string` | `frame` | None | Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text. |
+
+### `haylen.platform.TurnScreen`
+
+A singleton service. The screen that asks the person to turn the device, on a platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS always does and Android does on large screens. While the system leaves the shape of the window free, the engine fits the design of an app of one orientation into a window of the other shape, and covers the window with this screen while such a window fills its screen, where only turning the device gives the app its shape. The C++ layer calls it through `platform::TurnScreenClient` and implements it through `platform::TurnScreenProvider`.
+
+Without a provider: The windows of this platform take the orientations of the app, as the windows of phones do, so the person never turns the device to give a window the shape of the app.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `isWindowShapeFree()` | `bool` | `frame` | None | Answers whether the system leaves the shape of the window free now, which may change while the app runs, such as when a foldable device opens its large screen. |
+| `isWindowFillingScreen()` | `bool` | `frame` | None | Answers whether the window covers its whole screen, so the person gives it another shape only by turning the device. |
+| `show(request: struct<Request>)` | Nothing | `frame` | `unsupported` | Covers the window with the screen, which takes the input of the pointer and the touches until it hides, or replaces what it shows. |
+| `hide()` | Nothing | `frame` | None | Removes the screen from the window. |
+
+#### The enum `TurnScreen.Orientation` of platform
+
+The orientation that the person turns the device to.
+
+| Value | Description |
+| --- | --- |
+| `landscape` | The device lies on its long side. |
+| `portrait` | The device stands upright. |
+
+#### The struct `TurnScreen.Request` of platform
+
+What the screen shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `orientation` | `enum<Orientation>` | The orientation of the app, which the person turns the device to. |
+| `background` | `color` | The background of the splash of the app. |
+| `darkBackground` | `color` | The background while the system uses dark colors, which is the background for an app without one of its own. |
 
 ### `haylen.platform.CrashReports`
 

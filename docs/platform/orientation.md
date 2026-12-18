@@ -59,4 +59,4 @@ The lock `'any'` lets the window turn freely again, and resolves at once on iPho
 
 ## Ports
 
-A port whose system turns and resizes the window of an app whatever orientations the app takes registers `port::TurnScreenService`, which tells whether the system leaves the shape of the window free and whether the window fills its screen, and shows and hides its turn screen. The engine treats a platform without it as one whose windows take the orientations of the app, as the [ports guide](ports.md) describes.
+A platform whose system turns and resizes the window of an app whatever orientations the app takes provides `haylen.platform.TurnScreen` of the plugin contract through the plugin of its runtime, which tells whether the system leaves the shape of the window free and whether the window fills its screen, and shows and hides its turn screen. The engine treats a platform without it as one whose windows take the orientations of the app, as the [ports guide](ports.md) describes.

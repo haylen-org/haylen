@@ -10,9 +10,7 @@
 #include <utility>
 
 #include "core/EngineState.hpp"
-#include "core/kernel/ServiceRegistry.hpp"
 #include "graphics/ViewportMapping.hpp"
-#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
@@ -27,11 +25,12 @@
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/Host.hpp"
 #include "platform/LinkRelay.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), options(engineState.config.lifecycle), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(findBackgroundAudio(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), options(engineState.config.lifecycle), turnScreen(RuntimeServices::find<TurnScreenClient>(engineState.host.getKernel())), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
     Host& host = state.host;
     backgroundAudioService.setEnabled(backgroundAudio);
 
@@ -606,11 +605,6 @@ bool EnginePlatform::isBackgroundAudio() const noexcept {
     return backgroundAudio;
 }
 
-// A platform without the service keeps every app running in the background, as its description says, so every app may play there.
-BackgroundAudioClient EnginePlatform::findBackgroundAudio(core::Kernel& kernel) {
-    return BackgroundAudioClient(kernel.getServices().find(BackgroundAudioClient::kName).value_or(HaylenObject{}));
-}
-
 void EnginePlatform::setSafeAreaSimulation(std::optional<SafeAreaSimulation> value) {
     safeAreaSimulation = std::move(value);
 }
@@ -667,12 +661,21 @@ void EnginePlatform::showTurnScreen(bool value) {
 
     turnScreenShown = value;
     if (!value) {
-        state.host.hideTurnScreen();
+        turnScreen.hide();
         return;
     }
 
     const core::AppConfig::Splash& splash = state.config.splash;
-    state.host.showTurnScreen({.orientation = state.config.orientation, .background = splash.background, .darkBackground = splash.darkBackground});
+    const TurnScreenClient::Orientation turned = state.config.orientation == Orientation::Portrait ? TurnScreenClient::Orientation::Portrait : TurnScreenClient::Orientation::Landscape;
+    turnScreen.show({.orientation = turned, .background = splash.background, .darkBackground = splash.darkBackground.value_or(splash.background)});
+}
+
+bool EnginePlatform::isWindowShapeFree() const noexcept {
+    return turnScreen.isWindowShapeFree();
+}
+
+bool EnginePlatform::isWindowFillingScreen() const noexcept {
+    return !turnScreen.isPresent() || turnScreen.isWindowFillingScreen();
 }
 
 std::vector<AppPlugin> EnginePlatform::getAppPlugins() const {

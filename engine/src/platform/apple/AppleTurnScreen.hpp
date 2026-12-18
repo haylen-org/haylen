@@ -6,17 +6,19 @@
 #import <UIKit/UIKit.h>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/port/TurnScreenService.hpp"
+#include "haylen/platform/TurnScreenProvider.hpp"
 
 namespace haylen::platform {
 
 // The turn screen of an iPad, whose system turns and resizes the window of every app with the device and the person. It covers the window of the app with the symbol of a device in the orientation that the app takes and a caption that asks the person to turn the device, over the background of the splash, so screen readers read it and the touches and the pointer stay on it while the app runs under it.
-class AppleTurnScreen final : public port::TurnScreenService {
+class AppleTurnScreen final : public TurnScreenProvider {
   public:
-    [[nodiscard]] bool isWindowShapeFree() override;
-    [[nodiscard]] bool isWindowFillingScreen() override;
+    using Request = TurnScreenClient::Request;
+
+    [[nodiscard]] bool isWindowShapeFree() noexcept override;
+    [[nodiscard]] bool isWindowFillingScreen() noexcept override;
     void show(const Request& value) override;
-    void hide() override;
+    void hide() noexcept override;
 
   private:
     static constexpr CGFloat kSymbolSize = 72.0;
