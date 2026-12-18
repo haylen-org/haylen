@@ -261,12 +261,6 @@ void Backend::runSegment(const ImDrawList* list, const ImDrawCmd* command) {
     owner.player.play(*owner.rendering, segment, clip);
 }
 
-// Draws a child window at its place among the meshes of its parent, before the lists of ImGui reach it.
-void Backend::runChildCall(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto call = readCall<ChildCall>(list, command);
-    call.owner->drawWindow(*call.window);
-}
-
 void Backend::runPushFade(const ImDrawList* list, const ImDrawCmd* command) {
     const auto call = readCall<FadeCall>(list, command);
     const Fade& fade = call.owner->fades[call.index];
@@ -1154,22 +1148,11 @@ void Backend::addSegment(const DrawListPlayer::Segment& segment) {
     list.AddCallback(&runSegment, &call, sizeof(call));
 }
 
-bool Backend::beginChild(const char* id, math::Vec2 size, ImGuiChildFlags childFlags, ImGuiWindowFlags windowFlags) {
-    const ImGuiWindowFlags inputs = inertDepth > 0 ? ImGuiWindowFlags_NoMouseInputs : ImGuiWindowFlags_None;
-    const bool visible = ImGui::BeginChild(id, {size.x, size.y}, childFlags, windowFlags | inputs);
-    const ImGuiWindow& child = *ImGui::GetCurrentWindow();
-    ChildCall call{.owner = this, .window = &child};
-    child.ParentWindow->DrawList->AddCallback(&runChildCall, &call, sizeof(call));
-    return visible;
-}
-
 void Backend::beginInert() {
     ImGui::PushItemFlag(ImGuiItemFlags_Disabled, true);
-    ++inertDepth;
 }
 
 void Backend::endInert() {
-    --inertDepth;
     ImGui::PopItemFlag();
 }
 
@@ -1398,19 +1381,7 @@ void Backend::drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDraw
     rendering = nullptr;
 }
 
-void Backend::drawWindow(const ImGuiWindow& imguiWindow) {
-    if (!imguiWindow.Active || imguiWindow.Hidden) {
-        return;
-    }
-
-    drawList(*imguiWindow.DrawList);
-
-    for (const ImGuiWindow* child : imguiWindow.DC.ChildWindows) {
-        drawWindow(*child);
-    }
-}
-
-// A list draws once a frame, so a child window drawn inside its parent, or a window drawn before the frame ends, is left out when the lists of ImGui reach it, and a deferred list waits for `renderDeferred`.
+// A list draws once a frame, so a window drawn before the frame ends is left out when the lists of ImGui reach it, and a deferred list waits for `renderDeferred`.
 void Backend::drawList(const ImDrawList& list) {
     const bool deferred = std::ranges::find(deferredLists, &list, &DeferredList::list) != deferredLists.end();
     if (deferred || std::ranges::find(renderedLists, &list) != renderedLists.end()) {

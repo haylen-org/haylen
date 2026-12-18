@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <optional>
 
 #include <imgui.h>
@@ -30,6 +31,9 @@ class Popup final {
     ClampedScroll scroll;
     math::Rect frame;
     math::Rect box;
+    math::Vec2 contentStart;
+    float padding = 0.0F;
+    std::size_t firstTarget = 0;
     bool overflowing = false;
     bool faded = false;
 };

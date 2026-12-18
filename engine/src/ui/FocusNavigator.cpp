@@ -1,15 +1,16 @@
 #include "haylen/ui/FocusNavigator.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include <imgui_internal.h>
 
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "ui/FocusSearch.hpp"
+#include "ui/Scroller.hpp"
 
 namespace haylen::ui {
 
@@ -28,23 +29,14 @@ bool FocusNavigator::wrapsAlong(FocusWrap wrap, FocusDirection direction) noexce
     return wrap == FocusWrap::Both || wrap == (horizontal ? FocusWrap::Horizontal : FocusWrap::Vertical);
 }
 
-// Focus that moves into a draggable window brings it to the front, like a click would, and every scrolled container or popup around the item scrolls it into view, the innermost first, so an item of a list that a page hides shows on the screen.
-void FocusNavigator::setFocus(ImGuiID item, ImGuiWindow* window, const math::Rect& bounds) {
+// Focus that moves into a draggable window brings it to the front, like a click would, and the areas that scroll around the item bring it into view as they draw, through `revealIn`.
+void FocusNavigator::setFocus(ImGuiID item, ImGuiWindow* window) {
     const ImGuiWindow* current = GImGui->NavWindow;
     if ((window->RootWindow->Flags & ImGuiWindowFlags_Popup) == 0 && (current == nullptr || current->RootWindow != window->RootWindow)) {
         ImGui::FocusWindow(window);
     }
 
     ImGui::SetFocusID(item, window);
-
-    // Each area scrolls the item where the scrolls inside it will have moved it, and the window of the GUI around them never scrolls.
-    ImRect shown = ImGuiConverter::toImRect(bounds);
-    ImGuiWindow* area = window;
-    while (area != nullptr && (area->Flags & (ImGuiWindowFlags_ChildWindow | ImGuiWindowFlags_Popup)) != 0) {
-        const ImVec2 moved = ImGui::ScrollToRectEx(area, shown, ImGuiScrollFlags_KeepVisibleEdgeX | ImGuiScrollFlags_KeepVisibleEdgeY | ImGuiScrollFlags_NoScrollParent);
-        shown.Translate(ImVec2{-moved.x, -moved.y});
-        area = (area->Flags & ImGuiWindowFlags_ChildWindow) != 0 ? area->ParentWindow : nullptr;
-    }
 }
 
 void FocusNavigator::update(const NavigationInput& navigation, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer) {
@@ -53,7 +45,8 @@ void FocusNavigator::update(const NavigationInput& navigation, input::InputDevic
     pointerAvailable = hasPointerDevice;
     pendingDirection.reset();
     pendingPaging.reset();
-    reveal = 0;
+    reveal = std::exchange(revealNext, 0);
+    revealMoved = {};
 
     // A player without a pointer only navigates, so the ring always shows, and a pointer press hides it until the player navigates again.
     if (!hasPointerDevice) {
@@ -147,7 +140,8 @@ bool FocusNavigator::takeRevealing(const Target& current, bool accept) {
 
     ringVisible = true;
     reveal = current.id;
-    setFocus(current.id, current.window, current.bounds);
+    revealMoved = {};
+    setFocus(current.id, current.window);
     return true;
 }
 
@@ -317,6 +311,26 @@ std::optional<ImGuiID> FocusNavigator::findFocusedSince(std::size_t first) const
     return focused;
 }
 
+std::optional<double> FocusNavigator::revealIn(std::size_t first, const math::Rect& view, bool horizontal, double current, double maximum) {
+    if (reveal == 0) {
+        return std::nullopt;
+    }
+
+    const auto begin = building.targets.begin() + static_cast<std::ptrdiff_t>(std::min(first, building.targets.size()));
+    const auto found = std::find_if(begin, building.targets.end(), [this](const Target& target) { return target.id == reveal; });
+    if (found == building.targets.end()) {
+        return std::nullopt;
+    }
+
+    const math::Rect shown = found->bounds.translated(revealMoved);
+    const double position = horizontal ? shown.x - view.x : shown.y - view.y;
+    const double length = horizontal ? shown.width : shown.height;
+    const double offset = std::clamp(current + Scroller::getNearestShift(position, length, horizontal ? view.width : view.height), 0.0, maximum);
+    const auto moved = static_cast<float>(offset - current);
+    revealMoved -= horizontal ? math::Vec2{moved, 0.0F} : math::Vec2{0.0F, moved};
+    return offset;
+}
+
 bool FocusNavigator::hasTargetSince(std::size_t first, ImGuiID item) const {
     const auto begin = building.targets.begin() + static_cast<std::ptrdiff_t>(std::min(first, building.targets.size()));
     return item != 0 && std::any_of(begin, building.targets.end(), [item](const Target& target) { return target.id == item; });
@@ -404,6 +418,7 @@ FocusNavigator::Owner FocusNavigator::getOwner() const noexcept {
 void FocusNavigator::focus(ImGuiID item, const math::Rect& bounds) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     reveal = item;
+    revealMoved = {};
     ringVisible = ringVisible || lastInput == input::InputDevice::Gamepad || !pointerAvailable;
 
     if (const Target* target = find(building, item)) {
@@ -411,7 +426,7 @@ void FocusNavigator::focus(ImGuiID item, const math::Rect& bounds) {
         keepControl(*target);
     }
 
-    setFocus(item, window, bounds);
+    setFocus(item, window);
     focusedGui = currentGui;
     focusedRoot = window->RootWindow;
     focusedBounds = bounds;
@@ -823,9 +838,10 @@ void FocusNavigator::enter(bool backward) {
 
 void FocusNavigator::apply(const Target& target) {
     reveal = target.id;
+    revealMoved = {};
     remember(drawn, target);
     keepControl(target);
-    setFocus(target.id, target.window, target.bounds);
+    setFocus(target.id, target.window);
     focusedGui = drawn.nodes[target.node].gui;
     focusedRoot = target.window->RootWindow;
     focusedBounds = target.bounds;
@@ -971,7 +987,8 @@ void FocusNavigator::restore() {
         history.pop_back();
 
         if (const Target* target = find(drawn, item)) {
-            setFocus(target->id, target->window, target->bounds);
+            setFocus(target->id, target->window);
+            revealNext = target->id;
             return;
         }
     }
@@ -994,7 +1011,8 @@ void FocusNavigator::unpark() {
 
         const Target* target = find(drawn, entry->second);
         if (target != nullptr && find(drawn, g.NavId) == nullptr) {
-            setFocus(target->id, target->window, target->bounds);
+            setFocus(target->id, target->window);
+            revealNext = target->id;
         }
 
         entry = parked.erase(entry);
