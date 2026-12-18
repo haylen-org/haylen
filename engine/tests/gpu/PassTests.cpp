@@ -162,6 +162,34 @@ TEST_P(GpuPassTest, ResolvesMultisampledTargets) {
     device().destroy(pipeline);
 }
 
+// A pass that keeps its first target and clears a later target of four samples clears every sample of that target, so the resolve of that target reads the whole clear color while the first one keeps what it held.
+TEST_P(GpuPassTest, ClearsEverySampleOfALaterTargetOfFourSamples) {
+    if ((capabilities().getFormat(Device::PixelFormat::Rgba8).sampleCounts & 4U) == 0) {
+        GTEST_SKIP() << "The device resolves no render target of four samples.";
+    }
+
+    std::array<Device::Image, 2> samples{};
+    std::array<Device::Image, 2> resolved{};
+    for (std::size_t index = 0; index < samples.size(); ++index) {
+        samples[index] = makeTarget(kSize, kSize, Device::PixelFormat::Rgba8, 4);
+        resolved[index] = makeTarget(kSize, kSize);
+    }
+
+    const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
+    const math::Color blue{0.0F, 0.0F, 1.0F, 1.0F};
+    const std::array<Device::ColorAttachment, 2> cleared{{{.image = samples[0], .clear = red}, {.image = samples[1], .clear = red}}};
+    device().beginPass({.colors = cleared, .label = "haylen-test-cleared"});
+    device().endPass();
+
+    const std::array<Device::ColorAttachment, 2> later{{{.image = samples[0], .load = Device::Load::Keep, .resolve = resolved[0]}, {.image = samples[1], .clear = blue, .resolve = resolved[1]}}};
+    device().beginPass({.colors = later, .label = "haylen-test-later"});
+    device().endPass();
+    device().commit();
+
+    EXPECT_TRUE(isNear(read(resolved[0], kSize, kSize).at(3, 3), red));
+    EXPECT_TRUE(isNear(read(resolved[1], kSize, kSize).at(3, 3), blue));
+}
+
 // Every graphics API of the engine but WebGL2 and OpenGL ES before 3.1 reads the samples of a multisampled image one by one, so its device reports it for the target of four samples of the bytes of each color that every device draws, Direct3D 12 among them.
 TEST_P(GpuPassTest, ReportsTheReadsOfSamplesOnEveryGraphicsApiThatHasThem) {
     const Device::Api api = GetParam();
