@@ -25,8 +25,8 @@ local kRowHeight = 46
 -- The shop spends the coins of the same player data the test shows.
 local Shop = haylen.class('Shop', Overlay)
 
-function Shop:enter(params)
-    local data, journal = haylen.autoloads.playerData, params.journal
+function Shop:enter()
+    local data, journal = haylen.autoloads.playerData, self.journal
     local children = {ui.label{id = 'coins', text = data.coins .. ' coins', color = 'warningText'}}
     for _, item in ipairs(kItems) do
         children[#children + 1] = ui.button{id = item.id, text = item.text, onClick = function()

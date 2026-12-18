@@ -616,7 +616,7 @@ TEST_F(ScrollbarTest, KeepsTheGapInImmediateWindowsAndTheirChildren) {
         local scene = require('haylen.scene')
         local ui = require('haylen.ui')
         ui.setTheme(ui.addTheme({name = 'marked', colors = {scrollbar = '#FF00FF', scrollbarHover = '#FF00FF'}}, 'dark'))
-        scene.push({renderUi = function()
+        scene.push({ui = function()
             if imgui.beginWindow('Tool', {x = 20, y = 20, width = 300, height = 200}) then
                 for index = 1, 30 do
                     imgui.text('Line ' .. index)
@@ -664,7 +664,7 @@ TEST_F(ScrollbarTest, DrawsTheBarsOfImmediateWindowsInAGroove) {
         local scene = require('haylen.scene')
         local ui = require('haylen.ui')
         ui.setTheme(ui.addTheme({name = 'marked', colors = {scrollbar = '#FF00FF', scrollbarHover = '#FF00FF', scrollbarTrack = '#00FF00'}}, 'dark'))
-        scene.push({renderUi = function()
+        scene.push({ui = function()
             if imgui.beginWindow('Log', {x = 20, y = 20, width = 300, height = 200}) then
                 for index = 1, 200 do
                     imgui.text('Line ' .. index)

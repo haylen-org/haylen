@@ -32,7 +32,7 @@ class ConsumerApp final : public haylen::core::Application {
       public:
         explicit GreetingScene(bool value) : quits(value) {}
 
-        void renderUi(haylen::core::Engine& engine) override {
+        void ui(haylen::core::Engine& engine) override {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
             renderer.drawText(*engine.getDefaultFont(), "Haylen from another project", engine.getViewport().getSafeRect().getMin(), {.size = 48.0F});

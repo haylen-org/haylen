@@ -38,8 +38,9 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.readSection(Config::kSection);
     definition.hook<&ScriptPlugin::fixedUpdate>(haylen::core::Stages::kFixedUpdate);
     definition.hook<&ScriptPlugin::update>(haylen::core::Stages::kUpdate);
+    definition.hook<&ScriptPlugin::lateUpdate>(haylen::core::Stages::kLateUpdate);
     definition.hook<&ScriptPlugin::render>(haylen::core::Stages::kRender);
-    definition.hook<&ScriptPlugin::renderUi>(haylen::core::Stages::kUi);
+    definition.hook<&ScriptPlugin::ui>(haylen::core::Stages::kUi);
 }
 
 ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
@@ -149,14 +150,19 @@ void ScriptPlugin::update(haylen::core::Engine& engine, const haylen::core::Plug
     jobs->update();
 }
 
+void ScriptPlugin::lateUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context) {
+    const float deltaSeconds = context.delta;
+    autoloads->lateUpdate(engine, deltaSeconds);
+}
+
 void ScriptPlugin::render(haylen::core::Engine&, const haylen::core::Plugin::StageContext&) {
     autoloads->render();
 }
 
-void ScriptPlugin::renderUi(haylen::core::Engine&, const haylen::core::Plugin::StageContext& context) {
+void ScriptPlugin::ui(haylen::core::Engine&, const haylen::core::Plugin::StageContext& context) {
     const haylen::core::SceneView& view = *context.view;
     if (view.current) {
-        autoloads->renderUi();
+        autoloads->ui();
     }
 }
 

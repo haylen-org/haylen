@@ -303,7 +303,7 @@ function NodeTree:draw(area)
     self.tree:draw()
 end
 
-function NodeTree:renderUi()
+function NodeTree:ui()
     self.pointer:draw()
 end
 

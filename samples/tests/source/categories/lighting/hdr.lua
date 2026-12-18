@@ -55,11 +55,11 @@ function Hdr:draw(area)
     graphics2d.drawLight(self.held)
 end
 
-function Hdr:renderUi()
+function Hdr:ui()
     if not self.stage then
         return
     end
-    Hdr.super.renderUi(self)
+    Hdr.super.ui(self)
     for _, light in ipairs(self.fixed) do
         local x, y = self.camera:worldToScreen(light.x, light.y - 290)
         LightingTest.tag(string.format('Intensity %g', light.intensity), nil, x, y, {0.5, 1})

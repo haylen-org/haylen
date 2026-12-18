@@ -1,4 +1,3 @@
-#include <any>
 #include <format>
 #include <memory>
 #include <string>
@@ -12,6 +11,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Color.hpp"
@@ -35,7 +35,7 @@ class App final : public haylen::core::Application {
 
     class HomeScene final : public haylen::core::Scene {
       public:
-        void enter(haylen::core::Engine& engine, const std::any&) override {
+        void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
             logo = engine.getAssets().texture("logo.png");
 
             // The listener ends with the scene, and the call holds the greeting weakly, so neither runs once the scene is gone.
@@ -54,7 +54,7 @@ class App final : public haylen::core::Application {
             // clang-format on
         }
 
-        void renderUi(haylen::core::Engine& engine) override {
+        void ui(haylen::core::Engine& engine) override {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             haylen::text::Font& font = *engine.getDefaultFont();
             const haylen::math::Vec2 center = engine.getViewport().getSafeRect().getCenter();

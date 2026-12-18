@@ -84,7 +84,7 @@ function PauseMenu:update(dt)
     end
 end
 
-function PauseMenu:renderUi()
+function PauseMenu:ui()
     graphics2d.beginScreen()
     graphics2d.drawRect(graphics2d.canvasBounds(), {0.02, 0.03, 0.08, 0.35 + 0.25 * self.glow.alpha})
 end

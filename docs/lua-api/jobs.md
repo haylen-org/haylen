@@ -125,7 +125,7 @@ jobs.spawn(function()
 end)
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         if jobs.runningCount() > 0 then
             graphics2d.beginScreen()
             graphics2d.drawText(nil, 'Loading...', 80, 980, {size = 36, color = '#FFFFFFFF'})

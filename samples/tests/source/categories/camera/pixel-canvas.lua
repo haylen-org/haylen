@@ -13,7 +13,7 @@ PixelCanvas.code = [[
 local pixels = graphics2d.newPixelCanvas(width, height, {smooth = true})  -- A size with the shape of half the play area.
 pixels:begin(lowCamera, {clear = '#FF101418'})  -- In render, then draw the art in canvas pixels.
 graphics2d.draw(island, 0, 0, {pivotX = 0, pivotY = 0})
-pixels:draw(half.x, half.y, half.width, half.height)  -- In renderUi, scaled up to its half of the play area.]]
+pixels:draw(half.x, half.y, half.width, half.height)  -- In ui, scaled up to its half of the play area.]]
 
 -- The longer side of each canvas holds this many art pixels, so its pixels are big and its view stays on the island whatever the shape of the play area.
 PixelCanvas.pixels = 220
@@ -71,7 +71,7 @@ function PixelCanvas:render()
     end
 end
 
-function PixelCanvas:renderUi()
+function PixelCanvas:ui()
     if not self.canvases or not self.stage then
         return
     end

@@ -124,7 +124,7 @@ local scene = require('haylen.scene')
 local viewport = require('haylen.viewport')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         local safe = viewport.safeRect()
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Score 1200', safe:left() + 24, safe:top() + 24, {size = 40, color = '#FFFFFFFF'})

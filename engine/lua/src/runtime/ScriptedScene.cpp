@@ -3,7 +3,6 @@
 #include <exception>
 #include <new>
 #include <optional>
-#include <stdexcept>
 
 #include "core/SceneBinding.hpp"
 #include "haylen/core/Engine.hpp"
@@ -12,6 +11,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "input/InputBinding.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/Task.hpp"
@@ -73,20 +73,6 @@ std::shared_ptr<ScriptedScene> ScriptedScene::get(lua_State* L, int index) {
     return created;
 }
 
-void ScriptedScene::pushParams(lua_State* L, const std::any& params) {
-    if (!params.has_value()) {
-        lua_pushnil(L);
-        return;
-    }
-
-    const auto* value = std::any_cast<std::shared_ptr<Reference>>(&params);
-    if (value == nullptr) {
-        throw std::invalid_argument("A Lua scene takes the \"params\" of a change from Lua.");
-    }
-
-    (*value)->push(L);
-}
-
 void ScriptedScene::pushTable(lua_State* L) const {
     table.push(L);
 }
@@ -139,8 +125,8 @@ void ScriptedScene::load(haylen::core::Engine&, haylen::core::SceneLoad& context
     // clang-format on
 }
 
-void ScriptedScene::enter(haylen::core::Engine&, const std::any& params) {
-    call("enter", 1, [&params](lua_State* L) { pushParams(L, params); });
+void ScriptedScene::enter(haylen::core::Engine&, const haylen::core::Variant& parameters) {
+    call("enter", 1, [&parameters](lua_State* L) { VariantConverter::push(L, parameters); });
 }
 
 void ScriptedScene::enterTransitionFinished(haylen::core::Engine&) {
@@ -209,8 +195,12 @@ void ScriptedScene::render(haylen::core::Engine&) {
     call("render");
 }
 
-void ScriptedScene::renderUi(haylen::core::Engine&) {
-    call("renderUi");
+void ScriptedScene::lateUpdate(haylen::core::Engine&, float deltaSeconds) {
+    call("lateUpdate", 1, [deltaSeconds](lua_State* L) { lua_pushnumber(L, deltaSeconds); });
+}
+
+void ScriptedScene::ui(haylen::core::Engine&) {
+    call("ui");
 }
 
 haylen::core::ProcessMode ScriptedScene::readProcessMode(lua_State* L, int index) {

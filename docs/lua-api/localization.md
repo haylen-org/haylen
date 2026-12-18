@@ -272,7 +272,7 @@ scene.push({
         self.day = 3
         self.wood = 1
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, localization.text('hud.day', {day = self.day}), 20, 20)
         graphics2d.drawText(nil, localization.text('hud.wood', {count = self.wood}), 20, 60)

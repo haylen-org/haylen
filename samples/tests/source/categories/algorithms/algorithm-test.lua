@@ -59,7 +59,7 @@ function AlgorithmTest.milliseconds(value)
     return string.format('%.1f ms', value)
 end
 
-function AlgorithmTest:renderUi()
+function AlgorithmTest:ui()
     self.pointer:draw()
 end
 

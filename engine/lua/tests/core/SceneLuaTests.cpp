@@ -11,6 +11,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -192,13 +193,13 @@ TEST(SceneLuaTest, LoadsScenesInCoroutinesBehindALoadingView) {
         level = {
             load = function(self, context)
                 self.context = context
-                log[#log + 1] = 'load ' .. context.params.name
+                log[#log + 1] = 'load ' .. context.parameters.name
                 context:progress(0.5, 'reading the map')
                 mapRead:await()
                 context:preload('world'):await()
                 log[#log + 1] = 'loaded'
             end,
-            enter = function(self, params) log[#log + 1] = 'enter ' .. params.name end,
+            enter = function(self, parameters) log[#log + 1] = 'enter ' .. parameters.name end,
             enterTransitionFinished = function() log[#log + 1] = 'finished' end,
         }
         view = {
@@ -215,7 +216,7 @@ TEST(SceneLuaTest, LoadsScenesInCoroutinesBehindALoadingView) {
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(scene.state(level)) .. ' ' .. scene.state(menu)"), "nil active");
-    fixture.runLua("async.spawn(function() done = scene.replace(level, {duration = 0.2, loading = view, params = {name = 'forest'}}):await() end)");
+    fixture.runLua("async.spawn(function() done = scene.replace(level, {duration = 0.2, loading = view, parameters = {name = 'forest'}}):await() end)");
     fixture.frames(2, 0.05);
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' | ' .. scene.state(level) .. ' ' .. scene.state(menu)"), "load forest, view enter | loading unloaded");
     fixture.frames(1);
@@ -558,20 +559,23 @@ TEST(SceneLuaTest, HooksThatFailToLeaveStillEndWhatTheirTableOwns) {
     EXPECT_EQ(fixture.lua("return levelTimer.active"), "false");
 }
 
-// A Lua scene takes the "params" of a change from Lua, so native code that brings it with a value of its own reaches the error screen.
-TEST(SceneLuaTest, ALuaSceneRefusesParamsOfNativeCode) {
+// The parameters of a change are values, so native code and Lua hand a Lua scene the same tables, and a value that is no data stops the change.
+TEST(SceneLuaTest, TakesTheParametersOfAChangeAsValues) {
     test::LuaFixture fixture;
-    fixture.runLua("level = {enter = function(self, params) entered = params end}");
+    fixture.runLua("scene = require('haylen.scene') level = {enter = function(self, parameters) entered = parameters end}");
     lua_State* L = fixture.lua();
     lua_getglobal(L, "level");
     const std::shared_ptr<lua::ScriptedScene> level = lua::ScriptedScene::get(L, -1);
     lua_pop(L, 1);
 
-    fixture.engine().getScenes().push(level, {.params = 42});
+    const haylen::core::Variant waves = haylen::core::Variant::fromList({haylen::core::Variant::fromInteger(3), haylen::core::Variant::fromInteger(5)});
+    const haylen::core::Variant parameters = haylen::core::Variant::fromMap({{"difficulty", haylen::core::Variant::fromString("hard")}, {"waves", waves}});
+    fixture.engine().getScenes().push(level, {.parameters = parameters});
     fixture.frames(1);
-    ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_NE(std::string(fixture.engine().getError()->what()).find("A Lua scene takes the \"params\" of a change from Lua."), std::string::npos);
-    EXPECT_EQ(fixture.lua("return tostring(entered)"), "nil");
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(fixture.lua("return entered.difficulty .. ' ' .. entered.waves[1] .. ' ' .. entered.waves[2] .. ' ' .. #entered.waves"), "hard 3 5 2");
+
+    EXPECT_NE(fixture.lua("scene.push({}, {parameters = {print}})").find("not a function"), std::string::npos);
 }
 
 TEST(SceneLuaTest, PreloadsAndCancelsPreloads) {
@@ -581,8 +585,8 @@ TEST(SceneLuaTest, PreloadsAndCancelsPreloads) {
         scene = require('haylen.scene')
         async = require('async')
         level = {
-            load = function(self, context) self.loadedWith = context.params async.sleep(5):await() end,
-            enter = function(self, params) self.enteredWith = params end,
+            load = function(self, context) self.loadedWith = context.parameters async.sleep(5):await() end,
+            enter = function(self, parameters) self.enteredWith = parameters end,
         }
         spare = {load = function()
             local guard <close> = setmetatable({}, {__close = function() spareClosed = true end})
@@ -606,7 +610,7 @@ TEST(SceneLuaTest, PreloadsAndCancelsPreloads) {
     EXPECT_NE(fixture.lua("scene.cancelPreload(spare)").find("The scene is not preloaded."), std::string::npos);
     EXPECT_NE(fixture.lua("scene.preload(level)").find("already loaded or on the stack"), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loading = 3})").find("error: "), std::string::npos);
-    EXPECT_NE(fixture.lua("scene.pop({params = 1})").find("Unknown option \"params\""), std::string::npos);
+    EXPECT_NE(fixture.lua("scene.pop({parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loadingDelay = -1})").find("cannot be negative"), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loadingFadeOut = -0.5})").find("the loading fade-out cannot be negative"), std::string::npos);
 }

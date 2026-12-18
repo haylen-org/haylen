@@ -151,7 +151,7 @@ function ScrollBars:update(dt)
 end
 
 -- The immediate window covers the space of its card while the card shows whole, and scrolls a child without a border inside it.
-function ScrollBars:renderUi()
+function ScrollBars:ui()
     local bounds = self.gui and self.gui:bounds('immediate')
     local cards = self.gui and self.gui:bounds('cards')
     if not bounds or not cards or bounds.y < cards.y or bounds.y + bounds.height > cards.y + cards.height then

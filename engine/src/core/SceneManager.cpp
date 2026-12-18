@@ -91,7 +91,7 @@ void SceneManager::request(Change change) {
     pending = std::move(shared);
 }
 
-void SceneManager::preload(std::shared_ptr<Scene> scene, std::any params, Completion completion) {
+void SceneManager::preload(std::shared_ptr<Scene> scene, Variant parameters, Completion completion) {
     if (!scene) {
         throw std::invalid_argument("Cannot preload an empty scene.");
     }
@@ -106,7 +106,7 @@ void SceneManager::preload(std::shared_ptr<Scene> scene, std::any params, Comple
         watchers.emplace_back(scene, std::move(completion));
     }
 
-    startLoad(scene, std::move(params));
+    startLoad(scene, std::move(parameters));
 }
 
 void SceneManager::cancelPreload(const Scene& scene) {
@@ -253,8 +253,8 @@ bool SceneManager::needsLoad(const Scene* scene) noexcept {
     return scene != nullptr && (scene->state == Scene::State::Created || scene->state == Scene::State::Unloaded);
 }
 
-void SceneManager::startLoad(const std::shared_ptr<Scene>& scene, std::any params) {
-    auto load = std::make_shared<SceneLoad>(engine, std::move(params));
+void SceneManager::startLoad(const std::shared_ptr<Scene>& scene, Variant parameters) {
+    auto load = std::make_shared<SceneLoad>(engine, std::move(parameters));
     scene->state = Scene::State::Loading;
     scene->loading = load;
     publish<SceneLoading>(*scene);
@@ -425,6 +425,12 @@ void SceneManager::update(const FrameClock& clock) {
     }
 }
 
+void SceneManager::lateUpdate(const FrameClock& clock) {
+    if (canProcessTop(clock)) {
+        getTopShared()->lateUpdate(engine, static_cast<float>(clock.getDelta()));
+    }
+}
+
 // A change whose hook or listener fails ends there, with the scenes as the failure left them, so once the app recovers from the error no step runs twice, such as a pop that would pop one scene more.
 void SceneManager::advance(float deltaSeconds) {
     float remaining = deltaSeconds;
@@ -575,8 +581,8 @@ void SceneManager::start(const std::shared_ptr<Change>& change) {
     }
 
     if (const auto taken = std::ranges::find(preloaded, scene); scene && taken != preloaded.end()) {
-        if (change->options.params.has_value()) {
-            throw core::AppError("A preloaded scene keeps the \"params\" of its preload.");
+        if (!change->options.parameters.isNil()) {
+            throw core::AppError("A preloaded scene keeps the \"parameters\" of its preload.");
         }
 
         preloaded.erase(taken);
@@ -600,7 +606,7 @@ void SceneManager::start(const std::shared_ptr<Change>& change) {
     if (!change->covering) {
         change->phase = Phase::Load;
         if (needsLoad(scene.get())) {
-            startLoad(scene, std::move(change->options.params));
+            startLoad(scene, std::move(change->options.parameters));
         }
 
         return;
@@ -631,7 +637,7 @@ void SceneManager::start(const std::shared_ptr<Change>& change) {
     publishPhase<TransitionOutStarted>(*change);
     const bool unloadFirst = change->operation == Operation::Replace && change->options.unloadBeforeLoad && change->from;
     if (pending == change && !unloadFirst && needsLoad(scene.get())) {
-        startLoad(scene, std::move(change->options.params));
+        startLoad(scene, std::move(change->options.parameters));
     }
 }
 
@@ -737,7 +743,7 @@ void SceneManager::coverScreen(const std::shared_ptr<Change>& change) {
         }
 
         if (pending == change && needsLoad(change->scene.get())) {
-            startLoad(change->scene, std::move(change->options.params));
+            startLoad(change->scene, std::move(change->options.parameters));
         }
 
         break;
@@ -951,7 +957,7 @@ void SceneManager::enterScene(const std::shared_ptr<Scene>& scene) {
     stack.push_back(scene);
     scene->state = Scene::State::Entering;
     const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
-    scene->enter(engine, load->getParams());
+    scene->enter(engine, load->getParameters());
 
     if (scene->state == Scene::State::Entering) {
         publish<SceneEntered>(*scene);
@@ -1230,16 +1236,16 @@ void SceneManager::render(const SceneView& view) {
     }
 }
 
-void SceneManager::renderUi(const SceneView& view) {
+void SceneManager::ui(const SceneView& view) {
     for (const std::shared_ptr<Scene>& scene : view.scenes) {
         if (isAlive(*scene)) {
-            scene->renderUi(engine);
+            scene->ui(engine);
         }
     }
 
     if (view.current && isLoadingViewShown()) {
         const std::shared_ptr<Change> change = pending;
-        change->options.loading->renderUi(engine, getLoadingProgress(*change));
+        change->options.loading->ui(engine, getLoadingProgress(*change));
     }
 }
 

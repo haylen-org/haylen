@@ -90,7 +90,7 @@ function Easing:update(dt)
     self:status(string.format('The curve "%s" is %.0f%% through its time, with the value %.3f.', entry.name, entry.handle.progress * 100, entry.dot.value))
 end
 
-function Easing:renderUi()
+function Easing:ui()
     self.pointer:draw()
 end
 

@@ -40,8 +40,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
     void stop(haylen::core::Engine& engine) override;
     void fixedUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void update(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
+    void lateUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void render(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
-    void renderUi(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
+    void ui(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);

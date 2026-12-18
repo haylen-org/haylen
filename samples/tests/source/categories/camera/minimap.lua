@@ -90,7 +90,7 @@ function Minimap:render()
 end
 
 -- The frame of the map draws over every canvas of the frame.
-function Minimap:renderUi()
+function Minimap:ui()
     if not self.stage then
         return
     end

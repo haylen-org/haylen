@@ -63,7 +63,7 @@ function LightingTest:render()
 end
 
 -- Opens the screen canvas that the labels of a test draw on, and draws the ring of the pointer unless a lamp marks the cursor.
-function LightingTest:renderUi()
+function LightingTest:ui()
     if not self.stage then
         return
     end

@@ -188,7 +188,7 @@ TEST_F(NodeEventTest, KeepsTheFingerOfAButtonInAnImmediatePopup) {
         local scene = require('haylen.scene')
         clicks = 0
         local opened = false
-        scene.push({renderUi = function()
+        scene.push({ui = function()
             if imgui.beginWindow('Tool', {x = 20, y = 20, width = 500, height = 400}) then
                 if not opened then
                     imgui.openPopup('menu')

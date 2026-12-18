@@ -10,10 +10,13 @@ Overlay.transparent = true
 Overlay.transition = {effect = 'crossFade', duration = 0.25}
 Overlay.dim = true
 
--- Pushes the overlay with a cross fade and the `params` it enters with.
-function Overlay:open(params)
+-- Pushes the overlay with a cross fade once it holds the `fields` it works with, such as the journal of the test, which are objects and functions that the parameters of a change do not carry.
+function Overlay:open(fields)
     if not scene.transitioning() then
-        scene.push(self, {effect = Overlay.transition.effect, duration = Overlay.transition.duration, params = params})
+        for key, value in pairs(fields) do
+            self[key] = value
+        end
+        scene.push(self, Overlay.transition)
     end
 end
 

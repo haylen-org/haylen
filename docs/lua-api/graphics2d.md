@@ -1,6 +1,6 @@
 # 📖 `haylen.graphics2d`
 
-The module `haylen.graphics2d` draws everything a 2D app shows: sprites, sprite batches, shapes, lines, paths, meshes, text, rich text, nine-slices, vector images, metaballs, lights and occluders, into world, screen and offscreen canvases. It also has cameras, parallax layers, groups, masks, captures and the materials that shade draws with custom shaders. Draw inside the `render` and `renderUi` hooks of a scene, and make cameras, sprites, batches and materials anywhere. Textures, render targets, fonts and shaders come from [`haylen.graphics`](graphics.md), and lights and occluders from [`haylen.lighting2d`](lighting2d.md). The [rendering guide](../graphics/rendering.md) explains canvases, batching and every effect, and the [text guide](../graphics/text.md) explains text and markup.
+The module `haylen.graphics2d` draws everything a 2D app shows: sprites, sprite batches, shapes, lines, paths, meshes, text, rich text, nine-slices, vector images, metaballs, lights and occluders, into world, screen and offscreen canvases. It also has cameras, parallax layers, groups, masks, captures and the materials that shade draws with custom shaders. Draw inside the `render` and `ui` hooks of a scene, and make cameras, sprites, batches and materials anywhere. Textures, render targets, fonts and shaders come from [`haylen.graphics`](graphics.md), and lights and occluders from [`haylen.lighting2d`](lighting2d.md). The [rendering guide](../graphics/rendering.md) explains canvases, batching and every effect, and the [text guide](../graphics/text.md) explains text and markup.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -26,7 +26,7 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawRect({40, 40, 200, 100}, '#FF2050A0')
         graphics2d.drawRect(m.rect(260, 40, 200, 100), {r = 1, g = 0.5, b = 0})
@@ -193,7 +193,7 @@ scene.push({
 
 ## Canvases
 
-Every draw goes into the open canvas. A scene opens a world, screen or render target canvas, and each new canvas closes the one before it. Drawing without an open canvas raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`. Canvases exist only while the engine renders a frame, so draws belong in `render` or `renderUi` and never in `update`. The [rendering guide](../2d/graphics.md#canvases) explains the kinds of canvas and the order they reach the screen.
+Every draw goes into the open canvas. A scene opens a world, screen or render target canvas, and each new canvas closes the one before it. Drawing without an open canvas raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`. Canvases exist only while the engine renders a frame, so draws belong in `render` or `ui` and never in `update`. The [rendering guide](../2d/graphics.md#canvases) explains the kinds of canvas and the order they reach the screen.
 
 ### graphics2d.beginWorld(camera, options)
 
@@ -279,7 +279,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen({order = 10})
         graphics2d.drawText(nil, 'Score 120', 40, 40, {size = 48})
     end,
@@ -385,7 +385,7 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- A badge twice its size, turned a little around its corner.
         graphics2d.pushTransform(m.transform2d({600, 200}, 0.2, {2, 2}))
@@ -406,7 +406,7 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.pushTransform(m.translation({200, 100}))
         graphics2d.drawCircle(0, 0, 40, '#FF4080FF')
@@ -425,7 +425,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- The whole card shows at half its alpha.
         graphics2d.pushTint('#80FFFFFF')
@@ -445,7 +445,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.pushTint('#FFFF0000')
         graphics2d.drawRect({0, 0, 100, 100}, '#FFFFFFFF')
@@ -466,7 +466,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.pushClip({100, 100, 300, 80})
         graphics2d.drawText(nil, 'This line is cut at the edge of the box', 100, 110, {size = 40})
@@ -489,7 +489,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.pushClip({0, 0, 400, 400})
         graphics2d.drawCircle(400, 400, 200, '#FF4080FF')
@@ -518,7 +518,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.pushFade({100, 100, 600, 200}, {length = 80, right = 1})
         graphics2d.drawText(nil, 'This line fades out before its end', 100, 160, {size = 48})
@@ -536,7 +536,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.pushFade({0, 0, 400, 400}, {length = 100, bottom = 1})
         graphics2d.drawCircle(200, 200, 200, '#FF4080FF')
@@ -983,7 +983,7 @@ scene.push({
     update = function(self, dt)
         camera:update(dt)
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, string.format('Turning %.3f', camera:renderRotation()), 40, 40)
     end,
@@ -1049,7 +1049,7 @@ local scene = require('haylen.scene')
 local camera = graphics2d.newCamera()
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         local screenX, screenY = camera:worldToScreen(0, 0)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Origin', screenX, screenY)
@@ -1324,7 +1324,7 @@ scene.push({
         pixels:begin(camera, {clear = '#FF101418'})
         graphics2d.drawRect({0, 0, 16, 16}, '#FFFFD040')
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         local area = graphics2d.canvasBounds()
         pixels:draw(area.x, area.y, area.width, area.height)
@@ -1376,7 +1376,7 @@ local scene = require('haylen.scene')
 local pixels = graphics2d.newPixelCanvas(160, 90)
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         pixels:draw(0, 0, 1920, 1080, {layer = -1})
     end,
@@ -2714,7 +2714,7 @@ local ticket = {
 }
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawBox({100, 100, 240, 64}, button)
         graphics2d.drawBox({100, 200, 320, 56}, field)
@@ -2760,7 +2760,7 @@ scene.push({
             graphics2d.drawCircle(-450 + index * 100, math.sin(haylen.elapsed() + index) * 200, 60, '#FFE8A33D')
         end
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- A bar of frosted glass with a rim of light and a bend at its edge.
         graphics2d.drawGlass({60, 60, 1800, 140}, {radius = 40, blur = 24, saturation = 1.6, tint = '#33FFFFFF', rim = 0.6, refraction = 10})
@@ -3239,7 +3239,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Victory!', 960, 300, {
             size = 96,
@@ -3272,7 +3272,7 @@ local family = graphics.newFontFamily({
 })
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(family, 'مرحبا بالعالم، رقم 42 (Harbor)', 1200, 200, {size = 40, maxWidth = 600, language = 'ar'})
         graphics2d.drawText(family, 'Order 7: السعر 42', 100, 300, {size = 40, direction = 'leftToRight'})
@@ -3293,7 +3293,7 @@ local text = require('haylen.text')
 local score = text.layout(nil, 'Score 1200', {size = 48})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(score, 42, 42, {color = '#80000000'})
         graphics2d.drawText(score, 40, 40, {color = '#FFFFD166', outlineWidth = 2})
@@ -3357,7 +3357,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         local width, height = graphics2d.measureText(nil, 'Paused', {size = 64})
         graphics2d.drawRect({960 - width / 2 - 20, 500 - 10, width + 40, height + 20}, '#C0000000')
@@ -3401,7 +3401,7 @@ scene.push({
     update = function(self, dt)
         story:update(dt)
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         chapter:draw(660, 320)
         story:draw(660, 400)
@@ -3443,7 +3443,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawRichText('[outline=3 color=#402000][size=64]Level [color=gold]3[/color][/size][/outline]', 40, 40, {layer = 5, tint = '#FFFFE0C0'})
     end,
@@ -3584,7 +3584,7 @@ scene.push({
     update = function(self, dt)
         dialogue:update(dt)
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         dialogue:draw(100, 100)
     end,
@@ -3641,7 +3641,7 @@ scene.push({
             print(help:linkAt(x - 100, y - 100))
         end
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         help:draw(100, 100)
     end,
@@ -3660,7 +3660,7 @@ local scene = require('haylen.scene')
 local help = graphics2d.newRichText('Ask the [hint=The old keeper of the lighthouse]keeper[/hint].', {size = 28})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         help:draw(100, 100)
         local x, y = input.mousePosition()
@@ -3743,7 +3743,7 @@ local button = graphics2d.newNineSlice(texture, {borders = {45, 47, 45, 47}})
 local tiled = graphics2d.newNineSlice(texture, {source = {0, 0, texture.width, texture.height}, borders = {45, 47, 45, 47}, fill = 'tile'})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawNineSlice(button, {100, 100, 400, 120})
         graphics2d.drawNineSlice(tiled, {100, 300, 400, 120})
@@ -3763,7 +3763,7 @@ local scene = require('haylen.scene')
 local banner = graphics2d.newNineSlice(assets.texture('ui/banner.png'), {borders = {100, 68, 84, 111}})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawNineSlice(banner, {660, 200, 600, 400}, '#FFFFFFFF', {layer = 1, borderScale = 0.75})
     end,
@@ -3822,7 +3822,7 @@ local scene = require('haylen.scene')
 local heart = assets.vectorImage('icons/heart.svg')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         for index = 1, 8 do
             local size = 16 * index
