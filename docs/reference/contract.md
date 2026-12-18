@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 37 of the contract.
+The engine follows version 39 of the contract.
 
 ## The context core
 
@@ -456,11 +456,23 @@ A singleton service. The player of the process, which a platform runtime drives:
 | `create(options: struct<Options>)` | Nothing | `frame` | `invalid`, `unsupported` | Creates the player of the process for the arguments of its command line, the first one being the program, once the window of the runtime exists. |
 | `start()` | Nothing | `frame` | `invalid` | Starts the first app once the window is open and its graphics device started. |
 | `frame(seconds: f64)` | Nothing | `frame` | None | Plays one frame of the seconds since the last one, which delivers the events that the platform posted since then first. |
-| `suspend()` | Nothing | `frame` | None | Tells the app that the platform suspends it, such as when it goes to the background, which halts the app as its lifecycle options decide. |
-| `resume()` | Nothing | `frame` | None | Tells the app that the platform resumes it after `suspend`. |
+| `suspend()` | Nothing | `frame` | None | Pauses the app that plays because the embedder asks for it, such as the pause of a web editor. The app keeps its last frame on screen, and the engine sees it as suspended until `resume`. The background of the system reaches the engine as the `suspended` event of `haylen.platform.EventQueue` instead. |
+| `resume()` | Nothing | `frame` | None | Resumes the app that `suspend` paused. |
 | `destroy()` | Nothing | `frame` | None | Ends the app that plays and the player as the window closes. |
 | `shutdown()` | Nothing | `frame` | None | Stops the plugins of the process in reverse order, where the platform reports the end of the process. |
+| `listen(listener: callback<Report>, options: struct<ListenOptions>)` | Nothing | `frame` | `invalid`, `unsupported` | Hands the listener every report of the player on the frame thread, from now on until its owner ends. |
 | `getExitStatus()` | `i32` | `any` | None | Returns the status that the last app quit with, or 1 when the engine could not start, which the process exits with. |
+
+#### The enum `Embedding.ReportKind` of core
+
+What the player reports about the app that plays.
+
+| Value | Description |
+| --- | --- |
+| `started` | The engine of the app started, and the app runs or shows the error of its start. |
+| `startFailed` | The engine of the app could not start, so no app runs. |
+| `stopped` | The app stopped and its engine is gone. |
+| `frameFinished` | The player finished a frame of the app, which it plays whether or not the frame drew. |
 
 #### The enum `Embedding.Phase` of core
 
@@ -474,11 +486,32 @@ A launch phase of the process.
 
 #### The struct `Embedding.Options` of core
 
-How the player of the process starts.
+How the player of the process starts, and what the runtime that drives it allows.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `arguments` | `list<string>` | The arguments of the command line, the program first. |
+| `audioDevice` | `bool` | Whether the audio library of the engine plays through the audio device of the system while the runtime provides no `haylen.platform.AudioOutput`, as it does on every platform of the engine, while the mixer of a runtime without either keeps time without sound. |
+| `keepsWindowAfterFailure` | `bool` | Whether the window stays on the error screen after a failure that no app recovers from, such as a GPU that keeps no device, as the page of a browser does, instead of closing with the exit status 1. |
+| `overlaysEveryPackage` | `bool` | Whether every package that plays takes an overlay whose files the embedder replaces one by one, as the page of a web editor does. |
+| `canHaltFrames` | `bool` | Whether the Lua debugger may hold the frame thread inside a frame while it halts the app, which a page of a browser, whose one thread delivers every message, never allows. |
+
+#### The struct `Embedding.Report` of core
+
+What the player tells the embedder about the app that plays. The empty screen of a player that the embedder stopped reports no start and no stop, while every frame reports its end.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<ReportKind>` | What happened. |
+| `failure` | `string` | The error record of the failure as JSON for `startFailed`, and empty for the other kinds. |
+
+#### The struct `Embedding.ListenOptions` of core
+
+How a listener hears the reports.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end removes the listener, or 0 for a listener that lasts as long as the process. |
 
 ## The context io
 
