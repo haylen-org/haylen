@@ -4,7 +4,6 @@
 #include <functional>
 #include <memory>
 #include <span>
-#include <string>
 #include <string_view>
 
 #include "haylen/platform/TextInput.hpp"
@@ -14,7 +13,7 @@ namespace haylen::platform {
 
 class TestPortRuntime;
 
-// The window of the test port, which has a fixed size and no cursor, clipboard of the system or controllers, types through key and character events and plays without sound, and whose GPU device the runtime makes.
+// The window of the test port, which has a fixed size and no cursor, clipboard or controllers, types through key and character events and plays without sound, and whose GPU device the runtime makes.
 class TestPortHost final : public port::Host {
   public:
     explicit TestPortHost(TestPortRuntime& owner) noexcept : runtime(owner) {}
@@ -26,9 +25,6 @@ class TestPortHost final : public port::Host {
     void setTitle(std::string_view value) override;
     void setCursor(Window::Cursor value) override;
     void setMouseMode(Window::MouseMode value, std::function<void(SystemAnswer answer)> callback) override;
-    void setClipboard(std::string_view value, std::function<void(SystemAnswer answer)> callback) override;
-    [[nodiscard]] std::string getClipboard() const override;
-    void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) override;
     [[nodiscard]] bool canBeTransparent() const noexcept override;
     [[nodiscard]] TextInput& getTextInput() noexcept override;
     [[nodiscard]] bool prepareGpuDevice() override;
@@ -49,7 +45,6 @@ class TestPortHost final : public port::Host {
   private:
     TestPortRuntime& runtime;
     TextInput textInput;
-    std::string clipboard;
 };
 
 } // namespace haylen::platform

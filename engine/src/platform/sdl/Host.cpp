@@ -1,6 +1,5 @@
 #include "platform/sdl/Host.hpp"
 
-#include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 
@@ -22,9 +21,6 @@
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
-#endif
-#if defined(__APPLE__) && !TARGET_OS_TV
-#include "platform/apple/ApplePasteboard.hpp"
 #endif
 #if defined(__APPLE__)
 #include "platform/apple/AppleRuntime.hpp"
@@ -355,42 +351,6 @@ void Host::awaitMouseLock(std::function<void(SystemAnswer answer)> callback) {
     ApplePointer::awaitLock(std::move(callback));
 #else
     callback({.state = SystemAnswer::State::Granted});
-#endif
-}
-
-// SDL has no clipboard of the browser, so the page writes it and keeps what it may read.
-void Host::setClipboard(std::string_view value, std::function<void(SystemAnswer answer)> callback) {
-#if defined(__EMSCRIPTEN__)
-    WebPage::setClipboard(value, std::move(callback));
-#else
-    if (!SDL_SetClipboardText(TextHelper::toValidUtf8(value).c_str())) {
-        callback({.state = SystemAnswer::State::Unsupported, .message = "The clipboard could not be written, since the system refused it."});
-        return;
-    }
-
-    callback({.state = SystemAnswer::State::Granted});
-#endif
-}
-
-std::string Host::getClipboard() const {
-#if defined(__EMSCRIPTEN__)
-    return WebPage::getClipboard();
-#else
-    char* text = SDL_GetClipboardText();
-    std::string result = text != nullptr ? text : "";
-    SDL_free(text);
-    return result;
-#endif
-}
-
-// The pasteboards of Apple platforms and the clipboard of the browser may ask the person before the app reads them, while Windows, Linux and the clipboard that an Apple TV keeps inside the app answer during the call.
-void Host::readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) {
-#if defined(__EMSCRIPTEN__)
-    WebPage::readClipboard(std::move(callback));
-#elif defined(__APPLE__) && !TARGET_OS_TV
-    ApplePasteboard::read(std::move(callback));
-#else
-    callback({.state = SystemAnswer::State::Granted}, getClipboard());
 #endif
 }
 

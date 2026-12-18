@@ -72,15 +72,6 @@ class Host : public Window {
     // Runs the motion sensors in the set on every gamepad that has them, also on those that connect later, or stops them with an empty set. Their readings arrive with the gamepads.
     virtual void setGamepadMotion(input::GamepadMotion::Sensors sensors) = 0;
 
-    // Puts the text on the clipboard of the system and calls back with `Granted` once it got there, or `Denied` or `Unsupported` with the sentence that says why. Browsers write the clipboard of a page asynchronously and refuse a page without a recent input of the person or outside a secure context, so their answer comes later, while the other platforms answer during the call.
-    virtual void setClipboard(std::string_view value, std::function<void(SystemAnswer answer)> callback) = 0;
-
-    // The text on the clipboard for a paste of the person into a field of the UI, read during the call.
-    [[nodiscard]] virtual std::string getClipboard() const = 0;
-
-    // Reads the text on the clipboard for the app, which iOS, macOS and browsers may let the app read only once the person allows it in a prompt that the read shows. The callback runs exactly once, on any thread and possibly after the engine that asked is gone, with `Granted` and the text, or `Denied` or `Unsupported` with the sentence that says why.
-    virtual void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) = 0;
-
     // The screen edges that native views of plugins reserve, the largest reservation on each edge in framebuffer pixels, which the engine adds to the safe area.
     [[nodiscard]] virtual math::Insets getReservedInsets() const = 0;
 
