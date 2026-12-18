@@ -4,10 +4,12 @@
 #include <string>
 #include <utility>
 
+#include "haylen/platform/FullscreenTarget.hpp"
 #include "haylen/platform/WindowSizeClient.hpp"
 #include "platform/ContractAnswers.hpp"
 #include "platform/ContractDisplays.hpp"
 #include "platform/ContractScreen.hpp"
+#include "platform/ContractWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/Services.hpp"
@@ -27,16 +29,76 @@ void NativeHost::setKeyboardVisible(bool value) {
     textInput.setKeyboardVisible(value);
 }
 
+math::Vec2 NativeHost::getFramebufferSize() const noexcept {
+    return window.getFramebufferSize();
+}
+
+float NativeHost::getDpiScale() const noexcept {
+    return window.getDpiScale();
+}
+
+bool NativeHost::isFullscreen() const noexcept {
+    return window.isFullscreen();
+}
+
+// The window fills the display that shows it, in the mode that the system picks.
+void NativeHost::applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) {
+    if (!value) {
+        window.leaveFullscreen(ContractAnswers::make(std::move(callback)));
+        return;
+    }
+
+    applyFullscreenTarget({}, std::move(callback));
+}
+
+// The engine finds the display and the mode among the displays of the platform, and the platform answers whether its window can take them.
+void NativeHost::applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {
+    const FullscreenTarget target = FullscreenTarget::resolve(ContractDisplays::read(systemDisplays), systemDisplays.getWindowDisplayId(), value);
+    window.enterFullscreen(ContractWindow::write(target), ContractAnswers::make(std::move(callback)));
+}
+
+void NativeHost::setTitle(std::string_view value) {
+    window.setTitle(value);
+}
+
+void NativeHost::setCursor(Cursor value) {
+    window.setCursor(ContractWindow::write(value));
+}
+
+void NativeHost::applyMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) {
+    window.setMouseMode(ContractWindow::write(value), ContractAnswers::make(std::move(callback)));
+}
+
+bool NativeHost::canBeTransparent() const noexcept {
+    return window.canBeTransparent();
+}
+
+bool NativeHost::isTakingFrames() const noexcept {
+    return window.isTakingFrames();
+}
+
+bool NativeHost::pumpHaltedEvents() {
+    return window.pumpHaltedEvents();
+}
+
+void NativeHost::closeWindow() {
+    window.close();
+}
+
+void NativeHost::endSplashScreen(float fadeOutSeconds) {
+    window.endSplashScreen(fadeOutSeconds);
+}
+
 // A launched app quits back to the app that launched it, which takes over the same window.
 void NativeHost::requestQuit() {
     if (!launched) {
-        requestWindowClose();
+        window.requestClose();
     }
 }
 
 // An app that another app launched quits back to that app on every platform.
 bool NativeHost::canQuit() const noexcept {
-    return launched || allowsQuit();
+    return launched || window.canQuit();
 }
 
 Orientation NativeHost::getOrientation() const {
@@ -80,7 +142,7 @@ void NativeHost::setSystemGestures(SystemGestures value) {
 }
 
 // The services of the runtime exist once the plugins of the process started, before the player of the first app makes its host.
-NativeHost::NativeHost() : system(RuntimeServices::require<SystemClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), deviceScreen(RuntimeServices::find<DeviceScreenClient>(Player::getKernel())), desktop(RuntimeServices::find<DesktopClient>(Player::getKernel())), platformText(RuntimeServices::find<TextInputClient>(Player::getKernel())) {}
+NativeHost::NativeHost() : system(RuntimeServices::require<SystemClient>(Player::getKernel())), window(RuntimeServices::require<WindowClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), deviceScreen(RuntimeServices::find<DeviceScreenClient>(Player::getKernel())), desktop(RuntimeServices::find<DesktopClient>(Player::getKernel())), platformText(RuntimeServices::find<TextInputClient>(Player::getKernel())) {}
 
 bool NativeHost::hasPointerDevice() const noexcept {
     return system.hasPointerDevice();
@@ -96,7 +158,12 @@ bool NativeHost::isScreenKeptOn() const noexcept {
 
 void NativeHost::applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) {
     screenKeptOn = value;
-    setScreenSaverSuspended(value, std::move(callback));
+    if (value) {
+        window.suspendScreenSaver(ContractAnswers::make(std::move(callback)));
+        return;
+    }
+
+    window.resumeScreenSaver(ContractAnswers::make(std::move(callback)));
 }
 
 int NativeHost::getFrameRate() const noexcept {
@@ -106,7 +173,7 @@ int NativeHost::getFrameRate() const noexcept {
 void NativeHost::setFrameRate(int value) {
     requireFrameRate(value);
     frameRate = value;
-    applyFrameRate(value);
+    window.setFrameRate(value);
 }
 
 float NativeHost::getMaxPixelDensity() const noexcept {
@@ -121,7 +188,7 @@ void NativeHost::setMaxPixelDensity(float value) {
     }
 
     maxPixelDensity = value;
-    applyMaxPixelDensity(value);
+    window.setMaxPixelDensity(value);
 }
 
 bool NativeHost::isTransparent() const noexcept {
@@ -170,7 +237,7 @@ bool NativeHost::isFocusable() const noexcept {
 
 void NativeHost::setFocusable(bool value) {
     focusable = value;
-    setWindowFocusable(value);
+    window.setFocusable(value);
 }
 
 math::Rect NativeHost::getFrame() const {
@@ -200,23 +267,9 @@ void NativeHost::startDrag() {
     desktop.startWindowDrag();
 }
 
-FullscreenTarget NativeHost::resolveFullscreen(const Fullscreen& value) const {
-    return FullscreenTarget::resolve(ContractDisplays::read(systemDisplays), systemDisplays.getWindowDisplayId(), value);
-}
-
-void NativeHost::applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {
-    const FullscreenTarget target = resolveFullscreen(value);
-    if (target.display.id != systemDisplays.getWindowDisplayId() || target.mode) {
-        callback({.state = SystemAnswer::State::Unsupported, .message = "The window of this platform stays on the display that shows it, in the mode that the system picks."});
-        return;
-    }
-
-    setFullscreen(true, std::move(callback));
-}
-
 // A window without a desktop fills its screen or the place that the system gives it, so it takes no style of its own.
 void NativeHost::applyStyle() {
-    if (!isFullscreen() && desktop.isPresent()) {
+    if (desktop.isPresent()) {
         desktop.setWindowStyle(ContractDesktop::write(style));
     }
 }

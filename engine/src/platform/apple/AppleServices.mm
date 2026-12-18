@@ -66,6 +66,7 @@
 #import "platform/apple/HaylenAccessibilityView.h"
 #include "platform/sdl/Clipboard.hpp"
 #include "platform/sdl/Runtime.hpp"
+#include "platform/sdl/WindowService.hpp"
 #if !TARGET_OS_OSX
 #import "platform/apple/AppleGamepads.hpp"
 #endif
@@ -91,10 +92,13 @@ port::Services AppleServices::create() {
     port::Services registered{.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(std::make_shared<TextInputService>(&AppleTextInput::getShared)), port::Provision::of(deviceScreen), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
 #if TARGET_OS_OSX
     registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
-    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &AppleDesktop::setStyle, .background = &AppleDesktop::setBackground, .frame = &AppleDesktop::setFrame, .passthrough = &AppleDesktop::setPassthrough, .drag = &AppleDesktop::startDrag, .watch = &AppleDesktop::watch, .update = &AppleDesktop::update, .nativeWindow = &AppleDesktop::getNativeWindow});
+    const auto window = std::make_shared<sdl::WindowService>(&AppleDesktop::setStyle);
+    registered.provisions.push_back(port::Provision::of(window));
+    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = [window](const WindowStyle& value) { window->setStyle(value); }, .background = &AppleDesktop::setBackground, .frame = &AppleDesktop::setFrame, .passthrough = &AppleDesktop::setPassthrough, .drag = &AppleDesktop::startDrag, .watch = &AppleDesktop::watch, .update = &AppleDesktop::update, .nativeWindow = &AppleDesktop::getNativeWindow});
     registered.provisions.push_back(port::Provision::of(desktop));
     registered.provisions.push_back(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport})));
 #else
+    registered.provisions.push_back(port::Provision::of(std::make_shared<sdl::WindowService>()));
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
     registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AppleGamepads::poll, .motion = &AppleGamepads::setMotion, .rumble = &AppleGamepads::rumble})));
     registered.provisions.push_back(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));

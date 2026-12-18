@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -11,11 +12,13 @@
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_mouse.h>
 
 #include "gpu/DeviceFactory.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Window.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
 #include "platform/GraphicsStartup.hpp"
@@ -42,8 +45,6 @@
 
 namespace haylen::platform::sdl {
 
-class Host;
-
 // Plays apps in the window that SDL opens, through the main callbacks of SDL, which run the same frames on the desktops, on the display link of UIKit and on the animation frames of the browser. It opens the window for the graphics API that starts first among the ones the app prefers, calls the player of the platform as the window opens, draws its frames, receives its events and closes, and hands the player the GPU device of that window.
 class Runtime final {
   public:
@@ -62,6 +63,14 @@ class Runtime final {
     [[nodiscard]] bool isTransparent() const noexcept {
         return transparent;
     }
+
+    // Whether the window system takes the frame that plays next, which only a Wayland session turns off.
+    [[nodiscard]] bool isTakingFrames() const noexcept {
+        return takingFrames;
+    }
+
+    // Shows the cursor of the system over the window, which SDL makes the first time the app shows it.
+    void showCursor(platform::Window::Cursor value);
 
 #if !defined(__APPLE__) || TARGET_OS_OSX
     [[nodiscard]] Gamepads& getGamepads() noexcept {
@@ -189,9 +198,8 @@ class Runtime final {
     void updateCallbackRate();
     void followPresents();
     [[nodiscard]] int getRefreshRate() const;
+    [[nodiscard]] static SDL_SystemCursor toSystemCursor(platform::Window::Cursor cursor) noexcept;
 
-    // The host of the player, which the player owns while the window lives.
-    Host* host = nullptr;
     Window window;
     OutputWindows outputs;
     Events events;
@@ -208,6 +216,10 @@ class Runtime final {
     bool transparent = false;
     bool started = false;
     bool closing = false;
+    bool takingFrames = true;
+
+    // The cursors of the system, which SDL makes the first time the app shows each one.
+    std::array<SDL_Cursor*, static_cast<std::size_t>(platform::Window::Cursor::NotAllowed) + 1> cursors{};
 
     // Whether the player of the process exists, which the runtime cleans up as it ends, also before the app started.
     bool playerCreated = false;
