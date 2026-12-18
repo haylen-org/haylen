@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2915e56f118822e173c6a11c463e7fa14f9b8a144582f3d3afc5f7c729b42b44`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `eee3bb7d5a6dcb2937596f02745b405582641467addd1a22bc6bbae13fe0f11f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
@@ -669,6 +669,35 @@ typedef struct HaylenPlatformGamepadsPads {
 // The id of the type of `HaylenPlatformGamepadsPads`, the hash of `haylen.platform.Gamepads.Pads`.
 static const uint64_t HAYLEN_PLATFORM_GAMEPADS_PADS_TYPE = 0xFEF4B09E17D3DAB3ULL;
 
+// The keyboard that a field asks for.
+enum HaylenPlatformTextInputKeyboard { HAYLEN_PLATFORM_TEXT_INPUT_KEYBOARD_TEXT = 0, HAYLEN_PLATFORM_TEXT_INPUT_KEYBOARD_MULTILINE = 1, HAYLEN_PLATFORM_TEXT_INPUT_KEYBOARD_NUMBER = 2, HAYLEN_PLATFORM_TEXT_INPUT_KEYBOARD_DECIMAL = 3, HAYLEN_PLATFORM_TEXT_INPUT_KEYBOARD_PHONE = 4, HAYLEN_PLATFORM_TEXT_INPUT_KEYBOARD_EMAIL = 5, HAYLEN_PLATFORM_TEXT_INPUT_KEYBOARD_URL = 6, HAYLEN_PLATFORM_TEXT_INPUT_KEYBOARD_SEARCH = 7, HAYLEN_PLATFORM_TEXT_INPUT_KEYBOARD_PASSWORD = 8 };
+
+// What the return key of the keyboard reads.
+enum HaylenPlatformTextInputReturnKey { HAYLEN_PLATFORM_TEXT_INPUT_RETURN_KEY_DEFAULT = 0, HAYLEN_PLATFORM_TEXT_INPUT_RETURN_KEY_DONE = 1, HAYLEN_PLATFORM_TEXT_INPUT_RETURN_KEY_GO = 2, HAYLEN_PLATFORM_TEXT_INPUT_RETURN_KEY_NEXT = 3, HAYLEN_PLATFORM_TEXT_INPUT_RETURN_KEY_SEARCH = 4, HAYLEN_PLATFORM_TEXT_INPUT_RETURN_KEY_SEND = 5 };
+
+// What the keyboard writes in capitals.
+enum HaylenPlatformTextInputCapitalization { HAYLEN_PLATFORM_TEXT_INPUT_CAPITALIZATION_NONE = 0, HAYLEN_PLATFORM_TEXT_INPUT_CAPITALIZATION_SENTENCES = 1, HAYLEN_PLATFORM_TEXT_INPUT_CAPITALIZATION_WORDS = 2, HAYLEN_PLATFORM_TEXT_INPUT_CAPITALIZATION_CHARACTERS = 3 };
+
+// A text field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and the text input replaces its text only when the revision changes.
+typedef struct HaylenPlatformTextInputField {
+    HaylenStruct header;
+    uint64_t id;
+    uint64_t revision;
+    HaylenString text;
+    int32_t selectionStart;
+    int32_t selectionEnd;
+    HaylenRect bounds;
+    HaylenRect caret;
+    uint32_t keyboard;
+    uint32_t returnKey;
+    uint32_t capitalization;
+    bool autocorrect;
+    int32_t maxLength;
+} HaylenPlatformTextInputField;
+
+// The id of the type of `HaylenPlatformTextInputField`, the hash of `haylen.platform.TextInput.Field`.
+static const uint64_t HAYLEN_PLATFORM_TEXT_INPUT_FIELD_TYPE = 0xF30E98D814845738ULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -1060,6 +1089,21 @@ typedef struct HaylenPlatformGamepadsTable {
     // Runs the low and the high frequency motors of the gamepad in a slot, each from 0 to 1, for the seconds, where the gamepad rumbles, and stops them with 0.
     void (*rumble)(void* self, uint32_t slot, float low, float high, float seconds);
 } HaylenPlatformGamepadsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformTextInputTable`.
+static const char HAYLEN_PLATFORM_TEXT_INPUT_SERVICE[] = "haylen.platform.TextInput";
+
+// The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.
+typedef struct HaylenPlatformTextInputTable {
+    // Whether a field of the system edits the text, so the UI leaves the characters and the editing keys to it.
+    bool (*isNative)(void* self);
+    // Starts editing the field, or follows the field being edited when it moves or changes.
+    HaylenResult (*edit)(void* self, const HaylenPlatformTextInputField* field, HaylenError* error);
+    // Ends editing and hides the keyboard.
+    void (*finish)(void* self);
+    // Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped. A press taps a field only while it travels less than the slop.
+    HaylenResult (*setVisibleFields)(void* self, const HaylenPlatformTextInputField* fields, size_t fieldsCount, float tapSlop, HaylenError* error);
+} HaylenPlatformTextInputTable;
 
 #ifdef __cplusplus
 }

@@ -80,7 +80,7 @@ void NativeHost::setSystemGestures(SystemGestures value) {
 }
 
 // The services of the runtime exist once the plugins of the process started, before the player of the first app makes its host.
-NativeHost::NativeHost(TextInput& platformInput) : system(RuntimeServices::require<SystemClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), deviceScreen(RuntimeServices::find<DeviceScreenClient>(Player::getKernel())), desktop(RuntimeServices::find<DesktopClient>(Player::getKernel())), textInput(platformInput) {}
+NativeHost::NativeHost() : system(RuntimeServices::require<SystemClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), deviceScreen(RuntimeServices::find<DeviceScreenClient>(Player::getKernel())), desktop(RuntimeServices::find<DesktopClient>(Player::getKernel())), platformText(RuntimeServices::find<TextInputClient>(Player::getKernel())) {}
 
 bool NativeHost::hasPointerDevice() const noexcept {
     return system.hasPointerDevice();

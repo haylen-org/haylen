@@ -32,7 +32,6 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/LinksProvider.hpp"
-#include "haylen/platform/TextInput.hpp"
 #include "haylen/port/Host.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/Player.hpp"
@@ -153,10 +152,6 @@ class PlayerTest : public ::testing::Test {
             return false;
         }
 
-        [[nodiscard]] TextInput& getTextInput() noexcept override {
-            return textInput;
-        }
-
         [[nodiscard]] bool prepareGpuDevice() override {
             return true;
         }
@@ -192,7 +187,6 @@ class PlayerTest : public ::testing::Test {
       private:
         bool& destroyed;
         std::function<std::unique_ptr<gpu::Device>()> makeDevice;
-        TextInput textInput;
     };
 
     // The links of a platform that starts a process for every link, which cannot be listened for where the platform refuses them, as when the system refuses the channel that the links of later processes come through.

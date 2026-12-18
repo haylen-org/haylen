@@ -24,7 +24,6 @@
 #endif
 #if defined(__APPLE__)
 #include "platform/apple/AppleRuntime.hpp"
-#include "platform/apple/AppleTextInput.hpp"
 #endif
 #if defined(__APPLE__) && TARGET_OS_IOS
 #include "platform/apple/ApplePointer.hpp"
@@ -35,7 +34,6 @@
 #elif defined(__EMSCRIPTEN__)
 #include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
-#include "platform/web/WebTextInput.hpp"
 #endif
 
 namespace haylen::platform::sdl {
@@ -356,16 +354,6 @@ void Host::awaitMouseLock(std::function<void(SystemAnswer answer)> callback) {
 // The window composes premultiplied alpha with the desktop when it opened transparent, and while it is opaque the frames keep alpha 1.
 bool Host::canBeTransparent() const noexcept {
     return runtime.isTransparent();
-}
-
-platform::TextInput& Host::getPlatformTextInput([[maybe_unused]] Runtime& owner) noexcept {
-#if defined(__APPLE__)
-    return AppleTextInput::getShared();
-#elif defined(__EMSCRIPTEN__)
-    return WebTextInput::getShared();
-#else
-    return owner.getTextInput();
-#endif
 }
 
 // The apps of iPhones, iPads, TVs and pages never end themselves.
