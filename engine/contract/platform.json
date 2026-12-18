@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the reports of native crashes and the displays that plugins show the app on.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the reports of native crashes and the displays that plugins show the app on.",
   "services": [
     {
       "name": "BackgroundAudio",
@@ -136,6 +136,34 @@
           "errors": [],
           "parameters": [
             {"name": "points", "type": "vec2", "documentation": "The size of the window in points."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Links",
+      "kind": "singleton",
+      "documentation": "The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance of the app that runs.",
+      "absent": "This platform hands the links that open the app to the app that runs, so no process of the app forwards a link.",
+      "functions": [
+        {
+          "name": "forward",
+          "documentation": "Hands a link to the instance of the app that runs already, so the new process ends once the instance took it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "identifier", "type": "string", "documentation": "The identifier of the app."},
+            {"name": "url", "type": "string", "documentation": "The link."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether an instance of the app took the link."}
+        },
+        {
+          "name": "listen",
+          "documentation": "Takes the links that later processes of the app forward, for as long as the process runs, and hands each one to the app that runs.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "identifier", "type": "string", "documentation": "The identifier of the app."}
           ]
         }
       ]
