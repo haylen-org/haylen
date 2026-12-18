@@ -315,6 +315,7 @@ set(HAYLEN_TEST_SOURCES
   platform/worker/EventsTests.cpp
   platform/worker/GamepadsTests.cpp
   platform/worker/KeysTests.cpp
+  scenes/ScenesTests.cpp
   storage/StorageTests.cpp
   text/BitmapFontTests.cpp
   text/BufferTests.cpp

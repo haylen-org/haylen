@@ -1,0 +1,60 @@
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `9227e5ff4675193091fa13b176a2c6936bb5685adf5b90b941e7d6c41c61eb31`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/scenes/SceneTypeClient.hpp"
+#include "haylen/scenes/SceneTypesClient.hpp"
+
+namespace haylen::scenes {
+
+// The base of an implementation of `haylen.scenes.SceneTypes`, whose object fills the table of the contract with the functions of the class.
+class SceneTypesProvider {
+  public:
+    virtual ~SceneTypesProvider() = default;
+
+    SceneTypesProvider(const SceneTypesProvider&) = delete;
+    SceneTypesProvider& operator=(const SceneTypesProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] SceneTypesClient getClient() noexcept {
+        return SceneTypesClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(std::string_view name, SceneTypeClient type, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle type) = 0;
+
+  protected:
+    SceneTypesProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenString name, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypesClient::kName, "add", {}}, [&] { *result = static_cast<SceneTypesProvider*>(self)->add(core::ContractValues::fromC(name), SceneTypeClient(type), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle type, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SceneTypesClient::kName, "remove", {}}, [&] { static_cast<SceneTypesProvider*>(self)->remove(type); });
+    }
+
+    [[nodiscard]] static const HaylenScenesSceneTypesTable& getTable() noexcept {
+        static constexpr HaylenScenesSceneTypesTable table{.add = &SceneTypesProvider::addEntry, .remove = &SceneTypesProvider::removeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::scenes
