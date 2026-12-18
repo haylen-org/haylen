@@ -20,6 +20,7 @@
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "platform/ContractDesktop.hpp"
+#include "platform/ContractTextInput.hpp"
 #include "platform/Host.hpp"
 #include "platform/KeyboardTranslator.hpp"
 #include "platform/NativeViews.hpp"
@@ -31,10 +32,10 @@ class Engine;
 
 namespace haylen::platform {
 
-// The host of every platform layer on a real device, which reaches the system through the services of the platform folder compiled into the runtime. A platform layer derives its host from it and adds what its window does: its size, scale, fullscreen, title, cursor, clipboard, closing, focus, transparency and GPU device.
+// The host of every platform layer on a real device, which reaches the system through the services of the platform folder compiled into the runtime. A platform layer derives its host from it and adds what its window does: its size, scale, fullscreen, title, cursor, closing, focus, transparency and GPU device.
 class NativeHost : public Host {
   public:
-    explicit NativeHost(TextInput& platformInput);
+    NativeHost();
 
     [[nodiscard]] bool isResizable() const noexcept override;
     void setResizable(bool value) override;
@@ -229,7 +230,8 @@ class NativeHost : public Host {
     DeviceScreenClient deviceScreen;
     DesktopClient desktop;
     ContractDesktop::Regions passthroughRegions;
-    SharedTextInput textInput;
+    ContractTextInput platformText;
+    SharedTextInput textInput{platformText};
     KeyboardTranslator keyboard;
     std::unordered_map<std::uint32_t, OutputReport> refusedOutputs;
     std::unique_ptr<DevelopmentSession> developmentSession;

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 33 of the contract.
+The engine follows version 34 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 #### The enum `AnswerState` of platform
 
@@ -1704,6 +1704,78 @@ The slots of gamepads in a frame, which stay valid until the next poll.
 | Field | Type | Description |
 | --- | --- | --- |
 | `slots` | `list<struct<Pad>>` | Each slot by its index, at most as many as `haylen.input` keeps. |
+
+### `haylen.platform.TextInput`
+
+A singleton service. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own. The C++ layer calls it through `platform::TextInputClient` and implements it through `platform::TextInputProvider`.
+
+Without a provider: This platform has no text input of its own, so the app types through the key and character events of the window.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `isNative()` | `bool` | `frame` | None | Whether a field of the system edits the text, so the UI leaves the characters and the editing keys to it. |
+| `edit(field: struct<Field>)` | Nothing | `frame` | `unsupported` | Starts editing the field, or follows the field being edited when it moves or changes. |
+| `finish()` | Nothing | `frame` | None | Ends editing and hides the keyboard. |
+| `setVisibleFields(fields: list<struct<Field>>, tapSlop: f32)` | Nothing | `frame` | `unsupported` | Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped. A press taps a field only while it travels less than the slop. |
+
+#### The enum `TextInput.Keyboard` of platform
+
+The keyboard that a field asks for.
+
+| Value | Description |
+| --- | --- |
+| `text` | Text. |
+| `multiline` | Text of several lines. |
+| `number` | Digits. |
+| `decimal` | Digits with a decimal separator. |
+| `phone` | A phone number. |
+| `email` | An email address. |
+| `url` | An address of the web. |
+| `search` | A search. |
+| `password` | A password, which the field hides. |
+
+#### The enum `TextInput.ReturnKey` of platform
+
+What the return key of the keyboard reads.
+
+| Value | Description |
+| --- | --- |
+| `default` | The return key of the system. |
+| `done` | Done. |
+| `go` | Go. |
+| `next` | Next. |
+| `search` | Search. |
+| `send` | Send. |
+
+#### The enum `TextInput.Capitalization` of platform
+
+What the keyboard writes in capitals.
+
+| Value | Description |
+| --- | --- |
+| `none` | Nothing. |
+| `sentences` | The first letter of each sentence. |
+| `words` | The first letter of each word. |
+| `characters` | Every letter. |
+
+#### The struct `TextInput.Field` of platform
+
+A text field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and the text input replaces its text only when the revision changes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the field, or 0 for the plain keyboard that the window opens. |
+| `revision` | `u64` | The revision of the text and the selection. |
+| `text` | `string` | The text in UTF-8. |
+| `selectionStart` | `i32` | The first code point of the selection. |
+| `selectionEnd` | `i32` | The code point after the selection, the start again for a caret. |
+| `bounds` | `rect` | The field in framebuffer pixels. |
+| `caret` | `rect` | The caret in framebuffer pixels. |
+| `keyboard` | `enum<Keyboard>` | The keyboard that the field asks for. |
+| `returnKey` | `enum<ReturnKey>` | What the return key reads. |
+| `capitalization` | `enum<Capitalization>` | What the keyboard writes in capitals. |
+| `autocorrect` | `bool` | Whether the keyboard on the screen offers corrections. |
+| `maxLength` | `i32` | The most code points the field takes, or 0 without a limit. |
 
 ## The context scenes
 
