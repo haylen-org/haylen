@@ -677,6 +677,7 @@ TEST_F(EngineTest, ReportsFailuresOfPluginsInEveryHookOfAFrame) {
 TEST_F(EngineTest, StartsItsPluginsOnce) {
     test::TemporaryDirectory directory;
     haylen::platform::HeadlessHost host(directory.getPath());
+    host.launchProcess();
     std::optional<haylen::core::Engine::Phase> startPhase;
     auto application = std::make_unique<test::TestApplication>([&startPhase](haylen::core::Engine& running) { startPhase = running.getPhase(); });
     haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
@@ -868,6 +869,7 @@ TEST_F(EngineTest, ExposesServicesAndPlatformName) {
 TEST_F(EngineTest, ConstructorRejectsMissingParts) {
     test::TemporaryDirectory directory;
     haylen::platform::HeadlessHost host(directory.getPath());
+    host.launchProcess();
     EXPECT_THROW(haylen::core::Engine(host, nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(host.getKernel())), std::invalid_argument);
     EXPECT_THROW(haylen::core::Engine(host, std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(host.getKernel())), std::invalid_argument);
 }

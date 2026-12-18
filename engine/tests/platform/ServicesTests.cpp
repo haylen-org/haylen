@@ -14,47 +14,25 @@
 
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/Bridge.hpp"
+#include "haylen/platform/SystemClient.hpp"
+#include "haylen/platform/UserDataClient.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/Services.hpp"
+#include "platform/SystemService.hpp"
+#include "platform/UserDataService.hpp"
 
 namespace haylen::platform {
 
-// A platform with nothing but its name and one screen, which every port must give.
+// A platform with nothing but what every port must give: what it is, the folders of the user data of its apps and one screen.
 class MinimalServices final : public port::PlatformService, public port::DisplayService {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "minimal";
-    }
-
     void initialize() override {}
 
     void shutdown() noexcept override {}
 
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override {
         throw std::runtime_error("The minimal platform ships no package.");
-    }
-
-    [[nodiscard]] std::filesystem::path getUserDataDirectory(std::string_view identifier) override {
-        return std::filesystem::path("data") / std::string(identifier);
-    }
-
-    void persistUserData() override {}
-
-    [[nodiscard]] std::string getUserDataRefusal() override {
-        return {};
-    }
-
-    [[nodiscard]] SystemInfo getSystemInfo() override {
-        return {.os = SystemInfo::Os::Port};
-    }
-
-    [[nodiscard]] bool hasPointerDevice() const noexcept override {
-        return false;
-    }
-
-    [[nodiscard]] bool hasKeyRepeats() const noexcept override {
-        return false;
     }
 
     [[nodiscard]] std::vector<Display> getDisplays() override {
@@ -79,7 +57,9 @@ class MinimalServices final : public port::PlatformService, public port::Display
 
     [[nodiscard]] static port::Services create() {
         const auto services = std::make_shared<MinimalServices>();
-        return {.platform = services, .displays = services};
+        const auto system = std::make_shared<SystemService>("minimal", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
+        const auto userData = std::make_shared<UserDataService>([](std::string_view identifier) { return std::filesystem::path("data") / std::string(identifier); }, nullptr, nullptr);
+        return {.platform = services, .displays = services, .provisions = {port::Provision::of(system), port::Provision::of(userData)}};
     }
 
     // The services belong to the process, so the tests that run in one process install them once.
@@ -100,10 +80,19 @@ TEST(ServicesTest, RefusesAPlatformWithoutItsDisplays) {
     EXPECT_THROW(Services::install(std::move(services)), std::invalid_argument);
 }
 
+TEST(ServicesTest, RefusesAPlatformWithoutItsSystemOrTheFoldersOfItsUserData) {
+    for (const std::string_view service : {SystemClient::kName, UserDataClient::kName}) {
+        port::Services services = MinimalServices::create();
+        std::erase_if(services.provisions, [service](const port::Provision& provision) { return provision.service == service; });
+
+        EXPECT_THROW(Services::install(std::move(services)), std::invalid_argument) << service;
+    }
+}
+
 TEST(ServicesTest, InstallsTheServicesOfAProcessOnce) {
     MinimalServices::installOnce();
 
-    EXPECT_EQ(Services::getName(), "minimal");
+    EXPECT_EQ(Services::getWindowFrame().width, 1920.0F);
     EXPECT_THROW(Services::install(MinimalServices::create()), std::invalid_argument);
 }
 

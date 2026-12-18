@@ -142,6 +142,7 @@ TEST_F(ErrorScreenTest, ShowsTheLinesAroundTheErrorLineOfAPackageFile) {
 TEST_F(ErrorScreenTest, ShowsNoExcerptOfAFileThatCannotBeRead) {
     test::TemporaryDirectory directory;
     haylen::platform::HeadlessHost host(directory.getPath());
+    host.launchProcess();
     auto files = std::make_shared<haylen::io::MemoryPackage>("app", std::map<std::string, std::vector<std::uint8_t>>{{"source/broken.lua", test::TestFiles::bytes("error('boom')\n")}});
     auto application = std::make_unique<test::TestApplication>(nullptr);
     haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);

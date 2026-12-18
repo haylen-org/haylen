@@ -70,12 +70,15 @@ void NativeHost::setSystemGestures(SystemGestures value) {
     Services::setSystemGestures(value);
 }
 
+// The services of the runtime exist once the plugins of the process started, before the player of the first app makes its host.
+NativeHost::NativeHost(TextInput& platformInput) : system(RuntimeServices::require<SystemClient>(Player::getKernel())), textInput(platformInput) {}
+
 bool NativeHost::hasPointerDevice() const noexcept {
-    return Services::hasPointerDevice();
+    return system.hasPointerDevice();
 }
 
 bool NativeHost::hasKeyRepeats() const noexcept {
-    return Services::hasKeyRepeats();
+    return system.hasKeyRepeats();
 }
 
 bool NativeHost::isScreenKeptOn() const noexcept {
@@ -244,24 +247,8 @@ void NativeHost::applyStyle() {
     }
 }
 
-std::string_view NativeHost::getPlatformName() const noexcept {
-    return Services::getName();
-}
-
 bool NativeHost::isFrameTransparent() const noexcept {
     return style.transparent;
-}
-
-std::filesystem::path NativeHost::getUserDataDirectory(std::string_view identifier) {
-    return Services::getUserDataDirectory(identifier);
-}
-
-void NativeHost::persistUserData() {
-    Services::persistUserData();
-}
-
-std::string NativeHost::getUserDataRefusal() {
-    return Services::getUserDataRefusal();
 }
 
 math::Insets NativeHost::getSafeAreaInsets() const {
@@ -294,12 +281,6 @@ std::vector<std::string> NativeHost::getNativePlugins() const {
 
 void NativeHost::reportError(const core::Json& report) {
     Services::reportError(report);
-}
-
-// The platform reads the system once per process, which is when an app of the process first starts.
-SystemInfo NativeHost::getSystemInfo() const {
-    static const SystemInfo& info = *new SystemInfo(Services::getSystemInfo());
-    return info;
 }
 
 Theme NativeHost::getTheme() const {

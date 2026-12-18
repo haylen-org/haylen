@@ -472,6 +472,7 @@ TEST_F(HpakPackageTest, RunsAnAppFromItsRelease) {
     const std::shared_ptr<haylen::io::Package> package = open();
     test::TemporaryDirectory data;
     haylen::platform::HeadlessHost host(data.getPath());
+    host.launchProcess();
     auto application = std::make_unique<lua::Application>();
     haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
     haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());

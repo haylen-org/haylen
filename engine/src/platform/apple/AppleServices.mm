@@ -24,6 +24,8 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/SystemFontsService.hpp"
+#include "platform/SystemService.hpp"
+#include "platform/UserDataService.hpp"
 #import "platform/apple/AppleAccessibility.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
 #import "platform/apple/AppleBattery.hpp"
@@ -55,10 +57,14 @@
 
 namespace haylen::platform {
 
-// Only a Mac has a desktop of windows, which its own service follows.
+// Only a Mac has a desktop of windows, which its own service follows. AppKit repeats a held key, while UIKit apps read their hardware keyboard through GameController, which reports presses and releases alone.
 port::Services AppleServices::create() {
     const auto services = std::make_shared<AppleServices>();
-    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
+    // clang-format off
+    const auto system = std::make_shared<SystemService>(kName, &AppleSystem::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; });
+    // clang-format on
+    const auto userData = std::make_shared<UserDataService>(&AppleServices::getUserDataDirectory, nullptr, nullptr);
+    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
 #if TARGET_OS_OSX
     registered.desktop = std::make_shared<AppleDesktopService>();
 #else
@@ -74,16 +80,6 @@ port::Services AppleServices::create() {
     }
 #endif
     return registered;
-}
-
-std::string_view AppleServices::getName() const noexcept {
-#if TARGET_OS_OSX
-    return "macos";
-#elif TARGET_OS_TV
-    return "tvos";
-#else
-    return "ios";
-#endif
 }
 
 void AppleServices::initialize() {
@@ -167,13 +163,6 @@ std::filesystem::path AppleServices::getContentStoreDirectory(std::string_view i
     return folder;
 }
 
-void AppleServices::persistUserData() {}
-
-// Nothing keeps the user data of the apps from them on this platform.
-std::string AppleServices::getUserDataRefusal() {
-    return {};
-}
-
 // Windows of iPhones, iPads and TVs fill their screen.
 math::Rect AppleServices::getWindowFrame() {
 #if TARGET_OS_OSX
@@ -235,15 +224,6 @@ math::Insets AppleServices::getSafeAreaInsets() {
 
     return {.left = static_cast<float>(insets.left) * scale, .top = static_cast<float>(insets.top) * scale, .right = static_cast<float>(insets.right) * scale, .bottom = static_cast<float>(insets.bottom) * scale};
 #endif
-}
-
-bool AppleServices::hasPointerDevice() const noexcept {
-    return TARGET_OS_TV == 0;
-}
-
-// AppKit repeats a held key, while UIKit apps read their hardware keyboard through GameController, which reports presses and releases alone.
-bool AppleServices::hasKeyRepeats() const noexcept {
-    return TARGET_OS_OSX != 0;
 }
 
 // Only iPhones and iPads turn their screen, while Macs, Mac Catalyst windows and TVs count as landscape.
@@ -330,10 +310,6 @@ void AppleServices::dispatch(std::uint64_t call, std::string_view method, std::s
 
 void AppleServices::cancel(std::uint64_t call) {
     AppleBridge::cancel(call);
-}
-
-SystemInfo AppleServices::getSystemInfo() {
-    return AppleSystem::getInfo();
 }
 
 bool AppleServices::isTreeWanted() noexcept {

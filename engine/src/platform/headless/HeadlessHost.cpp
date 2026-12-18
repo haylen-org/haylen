@@ -2,24 +2,13 @@
 
 #include <algorithm>
 #include <stdexcept>
-#include <thread>
 #include <utility>
 
 #include "haylen/platform/FullscreenTarget.hpp"
 
 namespace haylen::platform {
 
-HeadlessHost::HeadlessHost(std::filesystem::path directory, math::Vec2 size) : dataDirectory(std::move(directory)), windowSize(size), frame{0.0F, 0.0F, size.x, size.y} {
-#if defined(__APPLE__)
-    systemInfo.os = SystemInfo::Os::MacOs;
-#elif defined(_WIN32)
-    systemInfo.os = SystemInfo::Os::Windows;
-#else
-    systemInfo.os = SystemInfo::Os::Linux;
-#endif
-    systemInfo.deviceKind = SystemInfo::DeviceKind::Desktop;
-    systemInfo.cpuCores = static_cast<int>(std::thread::hardware_concurrency());
-}
+HeadlessHost::HeadlessHost(std::filesystem::path directory, math::Vec2 size) : userData(std::move(directory)), windowSize(size), frame{0.0F, 0.0F, size.x, size.y} {}
 
 // The window moves to the display it covers, as a desktop window does.
 void HeadlessHost::applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {
@@ -65,10 +54,6 @@ void HeadlessHost::setTransparent(bool value) {
 
 bool HeadlessHost::isFrameTransparent() const noexcept {
     return transparent;
-}
-
-std::filesystem::path HeadlessHost::getUserDataDirectory(std::string_view identifier) {
-    return dataDirectory / std::string(identifier);
 }
 
 void HeadlessHost::pollGamepads(std::span<input::GamepadState> states) {

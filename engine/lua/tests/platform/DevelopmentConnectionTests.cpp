@@ -227,6 +227,7 @@ TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     PushingServer server;
     const test::TemporaryDirectory directory;
     haylen::platform::HeadlessHost host(directory.getPath());
+    host.launchProcess();
     (void)haylen::platform::ConsoleRelay::take();
     (void)haylen::platform::ConsoleRelay::takeCommandRequests();
 

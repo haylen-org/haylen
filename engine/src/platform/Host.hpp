@@ -58,7 +58,6 @@ class Host : public Window {
     // The reason of an engine that started for the window of the app.
     static constexpr std::string_view kWindowLaunchReason = "window";
 
-    [[nodiscard]] virtual std::string_view getPlatformName() const noexcept = 0;
     // Creates the GPU device, which draws into the window of the host. One exists while an app runs.
     [[nodiscard]] virtual std::unique_ptr<gpu::Device> createGpuDevice() = 0;
     [[nodiscard]] virtual audio::Mixer::Setup getAudioSetup() const = 0;
@@ -68,9 +67,6 @@ class Host : public Window {
 
     // Whether the window system takes a new frame of the window now. A Wayland compositor that still holds the frame callback of the last frame, or that suspends the window, takes none, and a frame then draws nothing while the app runs on.
     [[nodiscard]] virtual bool isTakingFrames() const noexcept = 0;
-    [[nodiscard]] virtual std::filesystem::path getUserDataDirectory(std::string_view identifier) = 0;
-    virtual void persistUserData() = 0;
-    [[nodiscard]] virtual std::string getUserDataRefusal() = 0;
     [[nodiscard]] virtual math::Insets getSafeAreaInsets() const = 0;
 
     // The height in framebuffer pixels of the status bar that shows over the top of the app, or 0 while none shows.
@@ -105,9 +101,6 @@ class Host : public Window {
 
     // Hands the error that stopped the app to native code as the JSON report of `core::AppError::toJson`, with its `message`, `file`, `line`, `traceback` and `frames`.
     virtual void reportError(const core::Json& report) = 0;
-
-    // What the device and its operating system are, read once when an app starts. The graphics device names the GPU, so `gpuName` stays empty here.
-    [[nodiscard]] virtual SystemInfo getSystemInfo() const = 0;
 
     // The theme and the battery as the platform last reported them, which the engine reads once per frame.
     [[nodiscard]] virtual Theme getTheme() const = 0;
