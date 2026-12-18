@@ -259,36 +259,12 @@ float NativeHost::getStatusBarHeight() const {
     return Services::getStatusBarHeight();
 }
 
-void NativeHost::dispatchPlatformCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
-    Services::dispatch(id, method, paramsJson, buffers, views);
-}
-
-void NativeHost::cancelPlatformCall(std::uint64_t id) {
-    Services::cancel(id);
-}
-
 math::Insets NativeHost::getReservedInsets() const {
     return getNativeViews().getReservedInsets();
 }
 
 bool NativeHost::isAppCovered() const {
     return getNativeViews().isAppCovered();
-}
-
-std::vector<std::string> NativeHost::getNativePlugins() const {
-    return Services::getNativePlugins();
-}
-
-void NativeHost::reportError(const core::Json& report) {
-    Services::reportError(report);
-}
-
-void NativeHost::openScreen(const ScreenRequest& request) {
-    Services::openScreen(request);
-}
-
-void NativeHost::cancelScreen(std::uint64_t id) {
-    Services::cancelScreen(id);
 }
 
 core::Kernel& NativeHost::getKernel() noexcept {

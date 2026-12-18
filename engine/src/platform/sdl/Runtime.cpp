@@ -252,7 +252,7 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
 // Without a player or a window there is no error screen, so a start that fails goes to the log and to the page, which would otherwise wait for an app that never starts.
 SDL_AppResult Runtime::failStart(const std::string& reason) {
     core::Log::error("{}", reason);
-    Services::reportError(core::AppError(reason).toJson());
+    Player::reportFailure(core::AppError(reason).toJson());
     return SDL_APP_FAILURE;
 }
 
