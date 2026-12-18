@@ -20,6 +20,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
@@ -44,7 +45,7 @@
 
 namespace haylen::platform {
 
-Player::Player(std::unique_ptr<NativeHost> nativeHost, const Options& options) : host(std::move(nativeHost)), allowed(options), desktop(RuntimeServices::find<DesktopClient>(getKernel())) {}
+Player::Player(std::unique_ptr<NativeHost> nativeHost, const Options& options) : host(std::move(nativeHost)), allowed(options), desktop(RuntimeServices::find<DesktopClient>(getKernel())), window(RuntimeServices::require<WindowClient>(getKernel())) {}
 
 const Player::Options& Player::getOptions() noexcept {
     return getCurrent().allowed;
@@ -121,8 +122,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
     // The window opens with its desktop options already in effect, so a frameless window never shows a title bar for its first frame. Whether it can be transparent lasts for the whole run.
     const core::AppConfig::Window& window = runtime.pending.config.window;
     runtime.openingSize = {static_cast<float>(window.width), static_cast<float>(window.height)};
-    runtime.graphicsApis = runtime.resolveGraphicsApis(launchOptions.graphicsApi, window.graphicsApis);
-    runtime.graphics.emplace(runtime.graphicsApis);
+    runtime.graphics.emplace(runtime.resolveGraphicsApis(launchOptions.graphicsApi, window.graphicsApis));
     runtime.host->prepare({.transparent = window.transparent, .resizable = window.resizable, .decorated = window.decorated, .alwaysOnTop = window.alwaysOnTop, .shownInTaskbar = window.showInTaskbar}, window.focusable);
 }
 
@@ -136,10 +136,6 @@ const core::AppConfig& Player::getOpeningConfig() noexcept {
 
 math::Vec2 Player::getOpeningSize() noexcept {
     return getCurrent().openingSize;
-}
-
-const std::vector<gpu::Device::Api>& Player::getGraphicsApis() noexcept {
-    return getCurrent().graphicsApis;
 }
 
 std::optional<math::Rect> Player::getOpeningFrame() {
@@ -190,8 +186,25 @@ void Player::stop() {
     runtime.replace(std::move(stopped));
 }
 
-std::unique_ptr<gpu::Device> Player::openGpuDevice(GraphicsStartup::Window& window) {
-    return getCurrent().graphics->open(window);
+// Debug builds turn on the validation of the graphics API.
+bool Player::openGpuDevice() {
+    Player& runtime = getCurrent();
+    if (runtime.openedDevice != nullptr) {
+        return true;
+    }
+
+#if defined(NDEBUG)
+    constexpr bool validation = false;
+#else
+    constexpr bool validation = true;
+#endif
+    const gpu::DeviceOptions options{.validation = validation, .lowPower = getOpeningConfig().window.lowPowerGpu};
+    runtime.openedDevice = runtime.graphics->open(runtime.window, options);
+    return runtime.openedDevice != nullptr;
+}
+
+std::unique_ptr<gpu::Device> Player::takeGpuDevice() noexcept {
+    return std::move(getCurrent().openedDevice);
 }
 
 bool Player::recoverLostDevice() {
@@ -418,7 +431,8 @@ void Player::initialize() {
     }
 
     runtime.initialized = true;
-    runtime.launch();
+    runtime.waiting = true;
+    runtime.launchWhenReady();
 }
 
 void Player::frame(double seconds) {
@@ -650,7 +664,7 @@ void Player::leaveFailedStart() {
 // A GPU on which no graphics API starts for the next app ends the app with the reason.
 void Player::launchWhenReady() {
     try {
-        if (!host->prepareGpuDevice()) {
+        if (!openGpuDevice()) {
             return;
         }
     } catch (const std::exception& error) {

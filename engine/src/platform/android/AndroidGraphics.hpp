@@ -1,18 +1,16 @@
 #pragma once
 
 #include <memory>
-#include <optional>
 
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/Surface.hpp"
-#include "platform/GraphicsStartup.hpp"
 #include "platform/android/AndroidEglContext.hpp"
 #include "platform/android/AndroidWindow.hpp"
 
 namespace haylen::platform {
 
-// The graphics of an Android activity, which the graphics startup of the player drives to make the GPU device of each app, and which hands the device the window of the activity as it comes, changes its size and goes. Vulkan draws into the `ANativeWindow` itself, and OpenGL ES through an EGL context that lasts while the activity lives, whose window surface comes and goes with the window, until the GPU loses it. It runs on the frame thread.
-class AndroidGraphics final : public GraphicsStartup::Window {
+// The graphics of an Android activity, which `AndroidWindowService` opens for each graphics API that the player tries, and which hands the device of the running app the window of the activity as it comes, changes its size and goes. Vulkan draws into the `ANativeWindow` itself, and OpenGL ES through an EGL context that lasts while the activity lives, whose window surface comes and goes with the window, until the GPU loses it. It runs on the frame thread.
+class AndroidGraphics final {
   public:
     // How the window shows the frames.
     struct Settings {
@@ -27,27 +25,20 @@ class AndroidGraphics final : public GraphicsStartup::Window {
         settings = value;
     }
 
-    // The activity draws through every graphics API into the same window, which a device without it waits for, so every API is ready at once.
-    [[nodiscard]] bool prepare(gpu::Device::Api, bool) override {
-        return true;
-    }
-
-    [[nodiscard]] gpu::Device::Api getApi() const noexcept override {
+    [[nodiscard]] gpu::Device::Api getApi() const noexcept {
         return api;
     }
 
-    void open(gpu::Device::Api value) override {
-        api = value;
-    }
+    // Opens the window for the graphics API. The window takes the frames of one graphics API at a time, so a device that draws into it directly first ends the context of OpenGL ES that an earlier app drew through, and OpenGL ES draws through the context of the activity, which a new one replaces once the GPU lost it. Throws `std::runtime_error` when EGL cannot start.
+    void open(gpu::Device::Api value);
 
-    [[nodiscard]] bool hasArea() override {
-        return true;
-    }
+    // Makes a new EGL context for the device that replaces a lost one of OpenGL ES, and keeps the window of the other graphics APIs as it is. Throws `std::runtime_error` when EGL cannot start.
+    void renewContext();
 
-    // Creates the GPU device of an app, which draws into the window while the activity has one.
-    [[nodiscard]] std::unique_ptr<gpu::Device> createDevice(gpu::Device::Api value, bool renewed) override;
+    // The surface of the window for the device of the graphics API it is open for, which is detached while the activity has no window.
+    [[nodiscard]] gpu::Surface describeWindow(bool& detached) const;
 
-    void close() noexcept override {
+    void close() noexcept {
         api = gpu::Device::Api::None;
     }
 
@@ -62,9 +53,10 @@ class AndroidGraphics final : public GraphicsStartup::Window {
     // Whether the device stopped working, as it reports itself or as the EGL context it draws through reports.
     [[nodiscard]] bool isLost(const gpu::Device& device) const noexcept;
 
-    // Ends the EGL context once the activity ends, after the last device.
+    // Ends the EGL context once the activity ends, after the last device, so the window of the next activity opens again.
     void release() noexcept {
         egl.reset();
+        api = gpu::Device::Api::None;
     }
 
   private:
@@ -74,7 +66,8 @@ class AndroidGraphics final : public GraphicsStartup::Window {
     static constexpr bool kValidation = true;
 #endif
 
-    [[nodiscard]] std::optional<gpu::Surface> describeSurface(gpu::Device::Api value) const;
+    [[nodiscard]] gpu::Surface describeSurface(gpu::Device::Api value) const;
+    void makeContext();
 
     const AndroidWindow& window;
     Settings settings;

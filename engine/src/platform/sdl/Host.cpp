@@ -1,24 +1,21 @@
 #include "platform/sdl/Host.hpp"
 
-#include "platform/sdl/Runtime.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
 
-#if defined(__EMSCRIPTEN__)
+#if defined(__APPLE__)
+#include "platform/sdl/apple/AppleFramePacer.hpp"
+#elif defined(__EMSCRIPTEN__)
 #include "platform/web/WebPage.hpp"
 #endif
 
 namespace haylen::platform::sdl {
 
-std::unique_ptr<gpu::Device> Host::createGpuDevice() {
-    return runtime.createDevice();
-}
-
-bool Host::prepareGpuDevice() {
-    return runtime.prepareDevice();
-}
-
-// A page hears when an app starts, fails to start and stops, shows the statistics of each frame, applies the files it edited between frames and hears what every batch of a development server did.
+// On Apple platforms the device of every app paces the frames of the window where it can, through the display link of its layer. A page hears when an app starts, fails to start and stops, shows the statistics of each frame, applies the files it edited between frames and hears what every batch of a development server did.
 void Host::appStarted([[maybe_unused]] core::Engine& engine, [[maybe_unused]] bool playing) {
-#if defined(__EMSCRIPTEN__)
+#if defined(__APPLE__)
+    AppleFramePacer::followDevice(&engine.getGraphics().getGpu());
+#elif defined(__EMSCRIPTEN__)
     if (playing) {
         WebPage::reportStarted(engine);
     }
@@ -32,7 +29,9 @@ void Host::appStartFailed([[maybe_unused]] const core::Json& report) {
 }
 
 void Host::appStopped([[maybe_unused]] bool playing) {
-#if defined(__EMSCRIPTEN__)
+#if defined(__APPLE__)
+    AppleFramePacer::followDevice(nullptr);
+#elif defined(__EMSCRIPTEN__)
     if (playing) {
         WebPage::reportStopped();
     }

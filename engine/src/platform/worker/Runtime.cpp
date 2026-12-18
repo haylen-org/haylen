@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <exception>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -12,6 +13,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
 #include "platform/worker/Host.hpp"
@@ -64,19 +66,6 @@ int Runtime::run(int argc, char* argv[]) {
 
     auto* runtime = new Runtime();
     return runtime->initialize(argc, argv);
-}
-
-std::unique_ptr<gpu::Device> Runtime::createDevice() {
-    return std::move(openedDevice);
-}
-
-bool Runtime::prepareDevice() {
-    if (openedDevice == nullptr) {
-        StartupWindow target(window);
-        openedDevice = Player::openGpuDevice(target);
-    }
-
-    return openedDevice != nullptr;
 }
 
 void Runtime::setFrameRate(int framesPerSecond) {
@@ -179,16 +168,6 @@ bool Runtime::hasAnimationFrames() noexcept {
     return haylen_js_has_animation_frames() != 0;
 }
 
-// Debug builds validate every call of the graphics API, as on the page.
-gpu::DeviceOptions Runtime::getDeviceOptions() noexcept {
-#if defined(NDEBUG)
-    constexpr bool validation = false;
-#else
-    constexpr bool validation = true;
-#endif
-    return {.validation = validation, .lowPower = Player::getOpeningConfig().window.lowPowerGpu};
-}
-
 // The page plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and the worker delivers every message of the page only once the frame returns, so the debugger never halts inside a frame.
 Player::Options Runtime::getPlayerOptions() noexcept {
     return {.audioDevice = false, .keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .canHaltFrames = false};
@@ -198,7 +177,7 @@ Player::Options Runtime::getPlayerOptions() noexcept {
 int Runtime::initialize(int argc, char* argv[]) {
     running = this;
     try {
-        Player::create(argc, argv, std::make_unique<Host>(*this), getPlayerOptions());
+        Player::create(argc, argv, std::make_unique<Host>(), getPlayerOptions());
     } catch (const std::exception& error) {
         core::Log::error("The player could not start: {}", error.what());
         Player::reportFailure(core::AppError(error.what()).toJson());
@@ -250,44 +229,7 @@ void Runtime::start() {
 }
 
 bool Runtime::openWindow() {
-    StartupWindow target(window);
-    openedDevice = Player::openGpuDevice(target);
-    return openedDevice != nullptr;
-}
-
-// The device that replaces a lost one waits until the browser restored the WebGL2 context of the canvas.
-bool Runtime::StartupWindow::prepare(gpu::Device::Api api, bool renewed) {
-    if (renewed && window.isGlContextLost()) {
-        return false;
-    }
-
-    return gpu::Devices::prepare(api, getDeviceOptions());
-}
-
-gpu::Device::Api Runtime::StartupWindow::getApi() const noexcept {
-    return window.getApi();
-}
-
-void Runtime::StartupWindow::open(gpu::Device::Api api) {
-    window.open(Player::getOpeningConfig().window, api);
-}
-
-bool Runtime::StartupWindow::hasArea() {
-    window.refresh();
-    return window.getSurfaceSize().hasArea();
-}
-
-// A context that the browser lost takes no more commands, so the device that replaces a lost one draws through a new context.
-std::unique_ptr<gpu::Device> Runtime::StartupWindow::createDevice(gpu::Device::Api api, bool renewed) {
-    if (renewed) {
-        window.renewGlContext();
-    }
-
-    return gpu::Devices::create(api, window.getSurface(), getDeviceOptions());
-}
-
-void Runtime::StartupWindow::close() noexcept {
-    window.close();
+    return Player::openGpuDevice();
 }
 
 // A device that stopped working, such as a WebGL2 context that the browser lost, gives way to a new one, which the app starts again on.
@@ -364,7 +306,6 @@ void Runtime::quit() noexcept {
     }
 
     platform::NativeWindow::install(nullptr);
-    openedDevice.reset();
     window.close();
     running = nullptr;
 }

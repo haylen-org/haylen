@@ -27,6 +27,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/WindowClient.hpp"
 #include "platform/GraphicsStartup.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/ReportedState.hpp"
@@ -91,13 +92,13 @@ class Player final {
     // The size in points that `haylen.json` gives the window the process opened with.
     [[nodiscard]] static math::Vec2 getOpeningSize() noexcept;
 
-    // The graphics APIs the window tries in turn until one starts: the one that `--graphics-api` names, or else the ones of `window.graphicsApis` of `haylen.json`, then the other APIs of the build in the order of the platform.
-    [[nodiscard]] static const std::vector<gpu::Device::Api>& getGraphicsApis() noexcept;
+    // Opens the window through `haylen.platform.Window` and starts the GPU device of the next app on it, as `GraphicsStartup::open` describes, through the graphics APIs that `--graphics-api` names, or else the ones of `window.graphicsApis` of `haylen.json`, then the other APIs of the build in the order of the platform. Returns whether the device started, and `false` while an API prepares or the window has no area, so the platform layer asks again in a later frame. Throws `std::runtime_error` once no API starts. The player starts the device of every app after the first, and of the one that replaces a lost device, by itself.
+    [[nodiscard]] static bool openGpuDevice();
 
-    // Starts the GPU device of the window through the graphics APIs of `getGraphicsApis`, for the first app and for each device that replaces a lost one, as `GraphicsStartup::open` describes.
-    [[nodiscard]] static std::unique_ptr<gpu::Device> openGpuDevice(GraphicsStartup::Window& window);
+    // Hands the device that `openGpuDevice` started to the engine of the next app.
+    [[nodiscard]] static std::unique_ptr<gpu::Device> takeGpuDevice() noexcept;
 
-    // Replaces the GPU device that the platform layer found lost, on which the app starts again once `openGpuDevice` made the new one, or ends the app with the reason when that device replaced a lost one already. Returns whether the app starts again.
+    // Replaces the GPU device that the platform layer found lost, on which the app starts again once the player started the new one, or ends the app with the reason when that device replaced a lost one already. Returns whether the app starts again.
     static bool recoverLostDevice();
 
     // Starts the app once the window of the platform layer is open.
@@ -257,9 +258,12 @@ class Player final {
     std::unique_ptr<NativeHost> host;
     Options allowed;
     DesktopClient desktop;
+    WindowClient window;
     math::Vec2 openingSize;
-    std::vector<gpu::Device::Api> graphicsApis;
     std::optional<GraphicsStartup> graphics;
+
+    // The device that the window started for the next app, until its engine takes it.
+    std::unique_ptr<gpu::Device> openedDevice;
     App pending;
     std::shared_ptr<io::Package> package;
     std::unique_ptr<core::Engine> engine;
