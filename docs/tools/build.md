@@ -394,8 +394,8 @@ The tooling keeps every build tree of the engine under `build/engine/`, apart fr
 
 | Tree | What builds there |
 | --- | --- |
-| `build/engine/<host>-<config>` | The engine of this machine with its tests, benchmarks, tools and players, such as `build/engine/macos-debug`, which [engine configure](#engine-configure) and `haylen test` use. A tree with sanitizers, the Xcode generator or GCC gets its own, such as `macos-debug-thread`, `macos-debug-xcode` or the `linux-debug-gcc` of [the check of GCC](testing.md#the-check-of-gcc). |
-| `build/engine/<host>-port-<config>` | The engine with the test port, which `haylen test --port` builds, with a tree of its own for each sanitizer, such as `<host>-port-<config>-thread`. |
+| `build/engine/<host>-<config>` | The engine of this machine with its tests, benchmarks, tools and players, such as `build/engine/macos-debug`, which [engine configure](#engine-configure) and `haylen engine test` use. A tree with sanitizers, the Xcode generator or GCC gets its own, such as `macos-debug-thread`, `macos-debug-xcode` or the `linux-debug-gcc` of [the check of GCC](testing.md#the-check-of-gcc). |
+| `build/engine/<host>-port-<config>` | The engine with the test port, which `haylen engine test --port` builds, with a tree of its own for each sanitizer, such as `<host>-port-<config>-thread`. |
 | `build/engine/coverage`, `build/engine/fuzz` | The trees of coverage and fuzzing. |
 | `build/engine/web-gpu-tests-<config>`, `build/engine/android-gpu-tests-<abi>-<config>`, `build/engine/<platform>-gpu-tests-<config>` | The GPU tests of the web, of Android and of the Apple platforms. |
 | `build/engine/<platform>-ui-tests`, `build/engine/android-ui-tests` | The runner of the UI tests on an Apple simulator or device, and the test APK of the UI tests on Android. |
@@ -434,11 +434,11 @@ The group `engine` builds the engine of this machine for developing it. Apps nev
 
 ```sh
 haylen engine configure
-haylen engine configure --config Release --sanitizers address
+haylen engine configure --config Release --sanitizer address
 haylen engine configure --xcode
 ```
 
-Configures the tree of this machine, with `--config` (`Debug`, `Release` or `RelWithDebInfo`, `Debug` by default), `--sanitizers` (`address` or `thread`) and `--xcode`, which uses the Xcode generator on macOS for debugging the engine in Xcode. Every tree receives `HAYLEN_SHADERC`, `CMAKE_BUILD_TYPE`, `HAYLEN_SANITIZERS` and `HAYLEN_UV`, the uv that the engine tests run the tooling with, and a macOS tree targets macOS 14.0 through `CMAKE_OSX_DEPLOYMENT_TARGET`.
+Configures the tree of this machine, with `--config` (`Debug`, `Release` or `RelWithDebInfo`, `Debug` by default), `--sanitizer` (`address` or `thread`) and `--xcode`, which uses the Xcode generator on macOS for debugging the engine in Xcode. Every tree receives `HAYLEN_SHADERC`, `CMAKE_BUILD_TYPE`, `HAYLEN_SANITIZERS` and `HAYLEN_UV`, the uv that the engine tests run the tooling with, and a macOS tree targets macOS 14.0 through `CMAKE_OSX_DEPLOYMENT_TARGET`.
 
 Every build carries the GPU device of each graphics API of its platform, which `HAYLEN_GRAPHICS_APIS` lists, and the app chooses one when it runs, as the [RHI guide](../graphics/rhi.md#choosing-the-graphics-api) describes.
 
@@ -448,9 +448,10 @@ Every build carries the GPU device of each graphics API of its platform, which `
 haylen engine build
 haylen engine build --cmake-target haylen-headless --cmake-target haylen-native-test
 haylen engine build --config Release --cmake-target haylen
+haylen engine build --compiler gcc
 ```
 
-Configures the tree when it needs it and runs `cmake --build`. It takes the options of `engine configure`, and `--cmake-target`, which repeats, builds some CMake targets alone. Without it, it builds everything the tree defines: the engine, the `haylen` player, the headless player, the content tool, the tests and the benchmarks. Useful targets are `haylen`, `haylen-headless`, `haylen-tests`, `haylen-gpu-tests`, `haylen-native-test` and `haylen-sprite-benchmark`.
+Configures the tree when it needs it and runs `cmake --build`. It takes the options of `engine configure`, and `--cmake-target`, which repeats, builds some CMake targets alone. Without it, it builds everything the tree defines: the engine, the `haylen` player, the headless player, the content tool, the tests and the benchmarks. Useful targets are `haylen`, `haylen-headless`, `haylen-tests`, `haylen-gpu-tests`, `haylen-native-test` and `haylen-sprite-benchmark`. With `--compiler gcc` on Linux, it compiles every source of every target with GCC and warnings as errors in a tree of its own instead, which [the check of GCC](testing.md#the-check-of-gcc) describes.
 
 ### engine bench
 
@@ -555,7 +556,7 @@ A compiler cache, such as ccache, speeds up builds that compile the same sources
 
 ```sh
 export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache CMAKE_OBJC_COMPILER_LAUNCHER=ccache CMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
-haylen test
+haylen engine test
 ```
 
 ### Links of large programs
@@ -622,7 +623,7 @@ The compiles of an app map the folders of the machine the same way. The function
 
 The Swift compiler maps the paths of its debug information with `-file-prefix-map` and names the folder of each compile with `-file-compilation-dir`. The linker also embeds the Swift module of the app into its dSYM, for the debugger, and a module keeps paths that no option of the Swift compiler maps: the search paths and options of its compile, the folder of each module that Xcode builds explicitly for it, such as the folder `SDKExplicitPrecompiledModules` of the derived data, and the path and the preprocessed contents of the bridging header. So the Release configuration keeps no search paths and options of the compile in a module, through `SWIFT_SERIALIZE_DEBUGGING_OPTIONS`, and builds the modules of the system implicitly from the prebuilt modules of Xcode, through `SWIFT_ENABLE_EXPLICIT_MODULES`, on the command line of `xcodebuild`, which reaches the Swift packages of the plugins too. A Debug build keeps the defaults of Xcode, with the search paths and options that the debugger reads, mapped through `-prefix-serialized-debugging-options`. The bridging header stays a public import, since the Objective-C classes of the plugins conform to its protocols, so its records stay in the module, a known gap that [symbols for crash reports](distribution.md#symbols-for-crash-reports) describes. No option maps the path that `#filePath` writes into the binary either. Every target compiles in the language mode Swift 6, where `#file` is the module and the name of the file, such as `HaylenApp/AppBridge.swift`, so `fatalError`, `precondition`, `assert` and the traps of a forced unwrap name no folder. Code that writes `#filePath` keeps the full path of its file, which the verification of a Release build reports with the file that names it.
 
-The test `ObjectPathsTest.ObjectsNameNoFolderOfTheMachine`, which `haylen test` runs with the tests of the trees whose compiler maps every path, Debug, RelWithDebInfo, ThreadSanitizer and Release without link-time optimization with Clang or GCC, fails when an object of the tree holds the folder of the repository, of the build tree, of the CPM cache or of the packages of Varn, and names each object. It reads the objects that the compile commands of the tree make, which a Ninja or Makefile build writes into `compile_commands.json`, so the objects of an earlier source folder of a dependency, which stay in the tree once a new version or patch of the dependency moves its sources, and the probes that CMake compiles while it configures stay out. A coverage build also compiles its coverage mapping relative to the folder `.`, and the tooling writes its report from the root of the repository, where the names resolve.
+The test `ObjectPathsTest.ObjectsNameNoFolderOfTheMachine`, which `haylen engine test` runs with the tests of the trees whose compiler maps every path, Debug, RelWithDebInfo, ThreadSanitizer and Release without link-time optimization with Clang or GCC, fails when an object of the tree holds the folder of the repository, of the build tree, of the CPM cache or of the packages of Varn, and names each object. It reads the objects that the compile commands of the tree make, which a Ninja or Makefile build writes into `compile_commands.json`, so the objects of an earlier source folder of a dependency, which stay in the tree once a new version or patch of the dependency moves its sources, and the probes that CMake compiles while it configures stay out. A coverage build also compiles its coverage mapping relative to the folder `.`, and the tooling writes its report from the root of the repository, where the names resolve.
 
 A debugger finds the sources of the engine as they are named when it starts at the root of the repository, where `engine/` lies. The files of the dependencies and of the build tree resolve through a map of the debugger, as the table shows for a build tree in `build/engine/linux-debug` and the CPM cache in `.cache/cpm`:
 
