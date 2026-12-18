@@ -90,18 +90,6 @@ void Host::applyMouseMode(MouseMode value, std::function<void(SystemAnswer answe
     // clang-format on
 }
 
-void Host::setClipboard(std::string_view value, std::function<void(SystemAnswer answer)> callback) {
-    WebPage::setClipboard(value, std::move(callback));
-}
-
-std::string Host::getClipboard() const {
-    return WebPage::getClipboard();
-}
-
-void Host::readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) {
-    WebPage::readClipboard(std::move(callback));
-}
-
 bool Host::canBeTransparent() const noexcept {
     return runtime.getWindow().isTransparent();
 }

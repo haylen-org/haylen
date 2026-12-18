@@ -150,18 +150,6 @@ class PlayerTest : public ::testing::Test {
             callback({.state = SystemAnswer::State::Unsupported});
         }
 
-        void setClipboard(std::string_view, std::function<void(SystemAnswer answer)> callback) override {
-            callback({.state = SystemAnswer::State::Unsupported});
-        }
-
-        [[nodiscard]] std::string getClipboard() const override {
-            return {};
-        }
-
-        void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) override {
-            callback({.state = SystemAnswer::State::Unsupported}, {});
-        }
-
         [[nodiscard]] bool canBeTransparent() const noexcept override {
             return false;
         }
