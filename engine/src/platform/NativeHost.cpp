@@ -93,14 +93,14 @@ void NativeHost::endSplashScreen(float fadeOutSeconds) {
 
 // A launched app quits back to the app that launched it, which takes over the same window.
 void NativeHost::requestQuit() {
-    if (!launched) {
+    if (!isLaunched()) {
         window.requestClose();
     }
 }
 
 // An app that another app launched quits back to that app on every platform.
 bool NativeHost::canQuit() const noexcept {
-    return launched || window.canQuit();
+    return isLaunched() || window.canQuit();
 }
 
 Orientation NativeHost::getOrientation() const {
