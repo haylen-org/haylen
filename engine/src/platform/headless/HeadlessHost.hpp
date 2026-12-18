@@ -24,6 +24,7 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
 #include "haylen/port/AudioOutput.hpp"
+#include "platform/AccessibilityService.hpp"
 #include "platform/Host.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/RuntimePlugin.hpp"
@@ -384,17 +385,6 @@ class HeadlessHost final : public Host {
     [[nodiscard]] AccessibilitySettings getAccessibilitySettings() const override {
         return systemState.getAccessibility();
     }
-    [[nodiscard]] bool isAccessibilityTreeWanted() const override {
-        return accessibilityWanted;
-    }
-    void updateAccessibility(std::span<const AccessibilityElement> elements, std::uint64_t focused) override {
-        accessibilityTrees.push_back({.elements = {elements.begin(), elements.end()}, .focused = focused});
-    }
-
-    void announce(std::string_view text, bool interrupt) override {
-        announcements.push_back({.text = std::string(text), .interrupt = interrupt});
-    }
-
     // The headless platform has no decoder of video files until a test gives it one.
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override {
         return videoOpener ? videoOpener(std::move(file), path) : nullptr;
@@ -716,13 +706,14 @@ class HeadlessHost final : public Host {
         return cancelledScreens;
     }
 
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background, the reports of native crashes, the network, the turn screen and the fonts of the system. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader and the fonts of the system. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(backgroundAudio);
         plugin->provide(crashReports);
         plugin->provide(network);
         plugin->provide(turnScreen);
+        plugin->provide(screenReader);
         plugin->provide(fonts);
         return plugin;
     }
@@ -794,6 +785,21 @@ class HeadlessHost final : public Host {
     HeadlessCrashReports crashReports;
     HeadlessNetwork network;
     HeadlessTurnScreen turnScreen;
+    void showAccessibilityTree(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
+        accessibilityTrees.push_back({.elements = {elements.begin(), elements.end()}, .focused = focused});
+    }
+
+    void announce(std::string_view text, bool interrupt) {
+        announcements.push_back({.text = std::string(text), .interrupt = interrupt});
+    }
+
+    // clang-format off
+    AccessibilityService screenReader{
+        [this] { return accessibilityWanted; },
+        [this](std::span<const AccessibilityElement> elements, std::uint64_t focused) { showAccessibilityTree(elements, focused); },
+        [this](std::string_view text, bool interrupt) { announce(text, interrupt); }
+    };
+    // clang-format on
     SystemFontsService fonts{[this](char32_t codePoint) { return findSystemFont(codePoint); }, [this](const SystemFont& font) { return readSystemFont(font); }};
     core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;

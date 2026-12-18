@@ -14,7 +14,7 @@
 namespace haylen::platform {
 
 // The services of Linux desktops: the platform, its displays, its windows among other windows, the links that start a new process of the app, the screen reader of AT-SPI and the fonts of fontconfig. Linux has no handler registry in the language of the platform, so native libraries and C++ plugins answer the methods of apps, and it gates none of the permissions of the engine for an app outside a sandbox.
-class LinuxServices final : public port::PlatformService, public port::DisplayService, public port::DesktopService, public port::AccessibilityService {
+class LinuxServices final : public port::PlatformService, public port::DisplayService, public port::DesktopService {
   public:
     [[nodiscard]] static port::Services create();
 
@@ -43,10 +43,6 @@ class LinuxServices final : public port::PlatformService, public port::DisplaySe
     void watchWindow() override;
     void updateWindow() override;
     [[nodiscard]] HaylenNativeWindow getNativeWindow() override;
-
-    [[nodiscard]] bool isTreeWanted() override;
-    void update(std::span<const AccessibilityElement> elements, std::uint64_t focused) override;
-    void announce(std::string_view text, bool interrupt) override;
 
   private:
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
