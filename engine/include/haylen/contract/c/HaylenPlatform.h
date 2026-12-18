@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b96bb33a73190e9b5646e943fcb68a5660d72b4b0cf186a43f4b8bdcb7a61bcd`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f350b403c40ff5786ee35f4d825f20ec013a7be38137882444610b1a390679df`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1115,12 +1115,12 @@ static const char HAYLEN_PLATFORM_DESKTOP_SERVICE[] = "haylen.platform.Desktop";
 
 // The desktop of a platform where the app runs in a window that moves among other windows, as on Windows, macOS and Linux. The runtime of a platform provides it only where the platform has such a desktop.
 typedef struct HaylenPlatformDesktopTable {
-    // Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.
+    // Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. A platform whose window system keeps the level of every window and the list of its taskbar to itself, such as a Wayland compositor, answers `unsupported` with the reason for a style that asks to stay above the other windows or to leave the taskbar.
     HaylenResult (*setWindowStyle)(void* self, const HaylenPlatformDesktopStyle* style, HaylenError* error);
     // Gives the window the color it shows where the app has not drawn yet, on a system that paints a window itself as it shows it.
     void (*setWindowBackground)(void* self, HaylenColor color);
-    // Moves and sizes the content area of the window in the points of the desktop.
-    void (*setWindowFrame)(void* self, HaylenRect frame);
+    // Moves and sizes the content area of the window in the points of the desktop. A platform whose window system places every window itself, such as a Wayland compositor, sizes the window and answers `unsupported` with the reason for a place other than the one the window has.
+    HaylenResult (*setWindowFrame)(void* self, HaylenRect frame, HaylenError* error);
     // Lets clicks through the window as the mode says.
     void (*setMousePassthrough)(void* self, uint32_t mode, const HaylenPlatformDesktopRegion* regions, size_t regionsCount);
     // Moves the window with the mouse while the button that went down last stays down.

@@ -31,7 +31,7 @@ class DesktopService final : public DesktopProvider {
 
     void setWindowStyle(const DesktopClient::Style& style) override;
     void setWindowBackground(math::Color color) noexcept override;
-    void setWindowFrame(math::Rect frame) noexcept override;
+    void setWindowFrame(math::Rect frame) override;
     void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) noexcept override;
     void startWindowDrag() noexcept override;
     void watchWindow() noexcept override;

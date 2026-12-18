@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 41 of the contract.
+The engine follows version 42 of the contract.
 
 ## The context core
 
@@ -1643,9 +1643,9 @@ Without a provider: This platform has no desktop, so the window of the app fills
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `setWindowStyle(style: struct<Style>)` | Nothing | `frame` | `unsupported` | Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. |
+| `setWindowStyle(style: struct<Style>)` | Nothing | `frame` | `unsupported` | Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. A platform whose window system keeps the level of every window and the list of its taskbar to itself, such as a Wayland compositor, answers `unsupported` with the reason for a style that asks to stay above the other windows or to leave the taskbar. |
 | `setWindowBackground(color: color)` | Nothing | `frame` | None | Gives the window the color it shows where the app has not drawn yet, on a system that paints a window itself as it shows it. |
-| `setWindowFrame(frame: rect)` | Nothing | `frame` | None | Moves and sizes the content area of the window in the points of the desktop. |
+| `setWindowFrame(frame: rect)` | Nothing | `frame` | `unsupported` | Moves and sizes the content area of the window in the points of the desktop. A platform whose window system places every window itself, such as a Wayland compositor, sizes the window and answers `unsupported` with the reason for a place other than the one the window has. |
 | `setMousePassthrough(mode: enum<Passthrough>, regions: list<struct<Region>>)` | Nothing | `frame` | None | Lets clicks through the window as the mode says. |
 | `startWindowDrag()` | Nothing | `frame` | None | Moves the window with the mouse while the button that went down last stays down. |
 | `watchWindow()` | Nothing | `frame` | None | Starts following the window once it opened, so its moves and the changes of the displays reach the app. |

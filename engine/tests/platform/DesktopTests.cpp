@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
@@ -89,13 +90,29 @@ TEST_F(DesktopTest, HandsTheRegionsOfAPassthroughThroughTheContract) {
 TEST_F(DesktopTest, AnswersForADesktopThatThePlatformLacks) {
     const DesktopClient client;
 
-    client.setWindowFrame({40.0F, 60.0F, 800.0F, 600.0F});
     client.updateWindow();
 
     EXPECT_FALSE(client.isPresent());
     EXPECT_THROW(client.setWindowStyle(ContractDesktop::write(WindowStyle{})), core::ContractError);
+    EXPECT_THROW(client.setWindowFrame({40.0F, 60.0F, 800.0F, 600.0F}), core::ContractError);
     EXPECT_EQ(ContractDesktop::read(client.getNativeWindow()).handle, nullptr);
     EXPECT_EQ(ContractDesktop::read(client.getNativeWindow()).display, nullptr);
+}
+
+// A window system that keeps a part of the window to itself, such as a Wayland compositor with the place of the window, refuses it with the reason, which reaches the app.
+TEST_F(DesktopTest, HandsTheRefusalOfTheWindowSystemToTheApp) {
+    Desktop desktop;
+    DesktopService::Functions functions = desktop.describe();
+    functions.frame = [](const math::Rect&) { throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The compositor places every window itself."); };
+    DesktopService service(std::move(functions));
+
+    try {
+        service.getClient().setWindowFrame({40.0F, 60.0F, 800.0F, 600.0F});
+        ADD_FAILURE() << "The frame was not refused.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
+        EXPECT_STREQ(error.what(), "The compositor places every window itself.");
+    }
 }
 
 } // namespace haylen::platform

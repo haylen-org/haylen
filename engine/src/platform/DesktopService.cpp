@@ -17,7 +17,7 @@ void DesktopService::setWindowBackground(math::Color color) noexcept {
     functions.background(color);
 }
 
-void DesktopService::setWindowFrame(math::Rect frame) noexcept {
+void DesktopService::setWindowFrame(math::Rect frame) {
     functions.frame(frame);
 }
 

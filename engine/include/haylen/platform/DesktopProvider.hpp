@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c56380df7082821911feda8280e43bcdb116a305d3be5f797d718336889e8b57`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e49dd792a4dfa64ec0d88b584eeeda463a826ce090e75822debfa066eb79b8e4`.
 #pragma once
 
 #include <cstdint>
@@ -39,7 +39,7 @@ class DesktopProvider {
 
     virtual void setWindowStyle(const DesktopClient::Style& style) = 0;
     virtual void setWindowBackground(math::Color color) noexcept = 0;
-    virtual void setWindowFrame(math::Rect frame) noexcept = 0;
+    virtual void setWindowFrame(math::Rect frame) = 0;
     virtual void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) noexcept = 0;
     virtual void startWindowDrag() noexcept = 0;
     virtual void watchWindow() noexcept = 0;
@@ -63,8 +63,8 @@ class DesktopProvider {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, DesktopClient::kName, "setWindowBackground", {}}, [&]() noexcept { static_cast<DesktopProvider*>(self)->setWindowBackground(core::ContractValues::fromC(color)); });
     }
 
-    static void setWindowFrameEntry(void* self, HaylenRect frame) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DesktopClient::kName, "setWindowFrame", {}}, [&]() noexcept { static_cast<DesktopProvider*>(self)->setWindowFrame(core::ContractValues::fromC(frame)); });
+    static HaylenResult setWindowFrameEntry(void* self, HaylenRect frame, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DesktopClient::kName, "setWindowFrame", {}}, [&] { static_cast<DesktopProvider*>(self)->setWindowFrame(core::ContractValues::fromC(frame)); });
     }
 
     static void setMousePassthroughEntry(void* self, uint32_t mode, const HaylenPlatformDesktopRegion* regions, size_t regionsCount) noexcept {

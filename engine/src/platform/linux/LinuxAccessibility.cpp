@@ -10,9 +10,9 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/TextHelper.hpp"
-#include "platform/linux/LinuxDesktop.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 #include "platform/linux/LinuxSettings.hpp"
+#include "platform/linux/X11Desktop.hpp"
 
 namespace haylen::platform {
 
@@ -694,7 +694,7 @@ std::vector<const char*> LinuxAccessibility::getInterfaces(const Object& object)
 
 std::string LinuxAccessibility::getName(const Object& object) {
     if (object.kind == Object::Kind::Root || object.kind == Object::Kind::Window) {
-        return TextHelper::toValidUtf8(LinuxDesktop::getTitle());
+        return TextHelper::toValidUtf8(X11Desktop::getTitle());
     }
 
     const AccessibilityElement* element = findElement(object.id);
@@ -789,7 +789,7 @@ math::Rect LinuxAccessibility::getBounds(const Object& object, std::uint32_t coo
     const float scale = NativeWindow::getScale();
     math::Rect area{framebuffer.x / scale, framebuffer.y / scale, framebuffer.width / scale, framebuffer.height / scale};
     if (coordinates == 0) {
-        const math::Vec2 origin = LinuxDesktop::getOrigin();
+        const math::Vec2 origin = X11Desktop::getOrigin();
         area.x += origin.x;
         area.y += origin.y;
     } else if (coordinates == 2 && element != nullptr) {

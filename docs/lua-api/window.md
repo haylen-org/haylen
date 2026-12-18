@@ -986,6 +986,10 @@ These messages are raised by the functions of the module.
 | `The window opened opaque, so it cannot turn transparent. Set "window.transparent" in "haylen.json" to open a window that can.` | The function `window.setTransparent(true)` ran on a window that opened opaque. |
 | `bad argument #3 to 'setFrame' (positive width expected)` | The width of `window.setFrame` is not positive. |
 | `bad argument #4 to 'setFrame' (positive height expected)` | The height of `window.setFrame` is not positive. |
+| `A Wayland compositor places every window itself, so the window of the app keeps the place that the compositor gives it in a Wayland session. Ask only for a size, at the place that "window.frame()" reports.` | The functions `window.setFrame` or `window.place` asked for another place in a Wayland session without X11. |
+| `A Wayland compositor keeps every window at the level it chooses, so the window of the app cannot stay above the other windows in a Wayland session.` | The function `window.setAlwaysOnTop(true)` ran in a Wayland session without X11. |
+| `A Wayland compositor lists every window in its taskbar, so the window of the app cannot leave the taskbar in a Wayland session.` | The function `window.setShowInTaskbar(false)` ran in a Wayland session without X11. |
+| `A Wayland compositor moves a window only with the press of the mouse that starts the move, which the window system keeps to itself, so the window of the app cannot follow the mouse in a Wayland session.` | The function `window.startDrag()` ran in a Wayland session without X11. |
 | `A window position is "center", a point with "x" and "y", or an object with an "anchor".` | The position of `window.place` has another form. |
 | `A window position has the unknown "<key>" <value>.` | The `anchor`, `area` or `fill` of a position has a value it does not take. |
 | `A window position needs a number for "<key>".` | The `x`, `y` or an item of `offset` is not a number. |

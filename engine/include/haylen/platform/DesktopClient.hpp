@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `accf0e2d7ee0c08d359b5df8a6c2f4a70e9de03d3773305585d3704a9e943701`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3c9a243c8f83d46d9025568ad8f857b2582dce0939756d08b2d84941a8736d74`.
 #pragma once
 
 #include <algorithm>
@@ -138,11 +138,13 @@ class DesktopClient final {
         table->setWindowBackground(self, core::ContractValues::toC(color));
     }
 
-    void setWindowFrame(math::Rect frame) const noexcept {
+    void setWindowFrame(math::Rect frame) const {
         if (table == nullptr) {
-            return;
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        table->setWindowFrame(self, core::ContractValues::toC(frame));
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setWindowFrame(self, core::ContractValues::toC(frame), failure.getError());
+        failure.check(code, kName, "setWindowFrame");
     }
 
     void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) const noexcept {

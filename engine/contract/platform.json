@@ -1822,7 +1822,7 @@
       "functions": [
         {
           "name": "setWindowStyle",
-          "documentation": "Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.",
+          "documentation": "Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. A platform whose window system keeps the level of every window and the list of its taskbar to itself, such as a Wayland compositor, answers `unsupported` with the reason for a style that asks to stay above the other windows or to leave the taskbar.",
           "thread": "frame",
           "errors": ["unsupported"],
           "parameters": [
@@ -1840,9 +1840,9 @@
         },
         {
           "name": "setWindowFrame",
-          "documentation": "Moves and sizes the content area of the window in the points of the desktop.",
+          "documentation": "Moves and sizes the content area of the window in the points of the desktop. A platform whose window system places every window itself, such as a Wayland compositor, sizes the window and answers `unsupported` with the reason for a place other than the one the window has.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["unsupported"],
           "parameters": [
             {"name": "frame", "type": "rect", "documentation": "The content area of the window."}
           ]
