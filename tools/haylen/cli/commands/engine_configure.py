@@ -1,10 +1,12 @@
 import argparse
 from collections.abc import Mapping
 
+from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cmake.engine_tree import EngineTree
 from haylen.core.repository import Repository
+from haylen.model.configuration import Configuration
 
 
 class EngineConfigureCommand(Command):
@@ -13,7 +15,7 @@ class EngineConfigureCommand(Command):
 
     @staticmethod
     def add_tree(parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--config", default="Debug", choices=EngineTree.CONFIGURATIONS, help='The configuration of the tree, "Debug" by default.')
+        Arguments.add_config(parser, "the tree", Configuration.DEBUG.value, EngineTree.CONFIGURATIONS)
         parser.add_argument("--sanitizer", choices=EngineTree.SANITIZERS, help="A tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer.")
         parser.add_argument("--xcode", action="store_true", help="A tree of its own with the Xcode generator on macOS, for debugging the engine in Xcode.")
 

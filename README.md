@@ -69,11 +69,11 @@ The command line of Haylen needs only [uv](https://docs.astral.sh/uv), which bri
 The script `haylen` at the root of the repository, or `haylen.cmd` on Windows, runs the tooling through uv. From the root, create an app and run it:
 
 ```sh
-./haylen new ~/apps/my-app --name "My App" --identifier com.example.myapp
+./haylen app new ~/apps/my-app --name "My App" --identifier com.example.myapp
 ./haylen app run ~/apps/my-app
 ```
 
-The command `new` writes a starter app with its `haylen.json`, and `app run` plays it in the desktop player with hot reload. The first run of a target compiles the engine into the SDK that the apps of the target link, as `sdk build` does, which takes about ten minutes with a warm compiler cache and up to an hour without one, and later runs reuse it. For another target, name it, such as `ios-simulator`, `android` or `web`:
+The command `app new` writes a starter app with its `haylen.json`, and `app run` plays it in the desktop player with hot reload. The first run of a target compiles the engine into the SDK that the apps of the target link, as `sdk build` does, which takes about ten minutes with a warm compiler cache and up to an hour without one, and later runs reuse it. For another target, name it, such as `ios-simulator`, `android` or `web`:
 
 ```sh
 ./haylen app run ~/apps/my-app --target web
@@ -82,7 +82,7 @@ The command `new` writes a starter app with its `haylen.json`, and `app run` pla
 An app written in C++ starts the same way and goes through the same targets, with its C++ code compiled against the SDK:
 
 ```sh
-./haylen new ~/apps/my-cpp-app --kind cpp
+./haylen app new ~/apps/my-cpp-app --kind cpp
 ./haylen app run ~/apps/my-cpp-app --target ios-simulator
 ```
 

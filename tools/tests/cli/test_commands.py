@@ -27,6 +27,7 @@ from haylen.extensions.backend_registry import BackendRegistry
 from haylen.extensions.contract import Contract
 from haylen.model.configuration import Configuration
 from haylen.model.device import Device
+from haylen.model.device_group import DeviceGroup
 from haylen.model.engine_target import EngineTarget
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
@@ -83,7 +84,7 @@ class CommandsTest:
             CommandsTest.RunningBackend.launched.append(product)
 
     class DeviceBackend(FakeBackend):
-        """The fake backend with the devices of several platforms, in the order a backend reports them."""
+        """The fake backend with the devices of several platforms, in the order a backend reports them, and the groups it declares for them."""
 
         DEVICES = (
             Device("SIM-OLD", "iPhone 17", "simulator", "iOS", "26.0", "shutdown", ("ios-simulator",)),
@@ -95,7 +96,8 @@ class CommandsTest:
 
         def describe(self) -> PlatformDescription:
             described = super().describe()
-            return replace(described, operations=described.operations | {Operation.DEVICES})
+            groups = (DeviceGroup("Android", ("Android",)), DeviceGroup("iOS and iPadOS", ("iOS", "iPadOS")))
+            return replace(described, operations=described.operations | {Operation.DEVICES}, device_groups=groups)
 
         def devices(self) -> tuple[Device, ...]:
             return CommandsTest.DeviceBackend.DEVICES
@@ -280,8 +282,8 @@ class CommandsTest:
 
     def test_a_new_app_names_a_category_and_an_identifier_only_when_the_command_gives_them(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         session = CommandsTest.session(ToolingFixture(tmp_path), monkeypatch)
-        notes = CommandsTest.run(session, ["new", str(tmp_path / "notes")])
-        puzzle = CommandsTest.run(session, ["new", str(tmp_path / "puzzle"), "--category", "game", "--identifier", "com.example.puzzle"])
+        notes = CommandsTest.run(session, ["app", "new", str(tmp_path / "notes")])
+        puzzle = CommandsTest.run(session, ["app", "new", str(tmp_path / "puzzle"), "--category", "game", "--identifier", "com.example.puzzle"])
 
         assert (notes["category"], notes["identifier"], puzzle["category"], puzzle["identifier"]) == (None, None, "game", "com.example.puzzle")
         plain = json.loads((tmp_path / "notes" / "haylen.json").read_text(encoding="utf-8"))
@@ -303,13 +305,13 @@ class CommandsTest:
         fixture.plugin(app, "kit", {})
         fixture.plugin(app, "stray", {})
 
-        listed = CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["plugin", "list", "--app", str(app)])
+        listed = CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["plugin", "list", str(app)])
         assert [(plugin["id"], plugin["listed"]) for plugin in listed["plugins"]] == [("kit", True), ("stray", False)]
         lines = fixture.output.getvalue().splitlines()
         assert lines[:2] == ["Plugins  2", "  Plugin  Version  Platforms  Source         State"]
         assert lines[3] == "  stray   1.0.0    fake       plugins/stray  \u25cb Not listed"
 
-    def test_devices_print_a_group_of_every_platform_in_the_order_developers_look_for_them(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_devices_print_the_groups_that_the_backends_declare_in_their_order_and_a_group_of_every_other_system(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         session = CommandsTest.session(fixture, monkeypatch)
         session.registry = fixture.registry([CommandsTest.DeviceBackend])

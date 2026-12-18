@@ -2,6 +2,7 @@ import argparse
 from collections.abc import Mapping
 from pathlib import Path
 
+from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.model.configuration import Configuration
@@ -20,12 +21,7 @@ class SdkBuildCommand(Command):
             required=True,
             help="A target whose engine to build, which repeats. Every target must belong to one engine port.",
         )
-        parser.add_argument(
-            "--config",
-            default="Release",
-            choices=[configuration.value for configuration in Configuration],
-            help='The configuration of the SDK, "Release" by default.',
-        )
+        Arguments.add_config(parser, "the SDK", Configuration.RELEASE.value)
         parser.add_argument(
             "--architecture",
             action="append",

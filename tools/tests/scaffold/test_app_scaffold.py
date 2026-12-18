@@ -12,7 +12,7 @@ from tests.support.tooling_fixture import ToolingFixture
 
 
 class AppScaffoldTest:
-    """The apps that `haylen new` creates from the common layer of `templates` and the layer of their kind."""
+    """The apps that `haylen app new` creates from the common layer of `templates` and the layer of their kind."""
 
     COMMON = Repository.TEMPLATES / "common"
     SETTINGS = (".gitignore", ".editorconfig", ".clang-format")
@@ -21,7 +21,7 @@ class AppScaffoldTest:
     def new(tmp_path: Path, words: list[str]) -> Path:
         session = CommandSession(ToolingFixture(tmp_path).context, False)
         parser, commands = Application.parser()
-        arguments = parser.parse_args(["new", *words])
+        arguments = parser.parse_args(["app", "new", *words])
         commands[arguments.command_path].run(arguments, session)
         return Path(words[0])
 

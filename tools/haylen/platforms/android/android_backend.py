@@ -16,6 +16,7 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
 from haylen.model.device import Device
+from haylen.model.device_group import DeviceGroup
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
@@ -83,6 +84,7 @@ class AndroidBackend(PlatformBackend):
             ("Android SDK", "Android NDK", "JDK", "Gradle", "bundletool", "cmake", "ninja", "adb"),
             MappingProxyType(AndroidContributions.types()),
             MappingProxyType({AndroidContributions.SECTION: AndroidContributions.section()}),
+            (DeviceGroup(AndroidLauncher.SYSTEM, (AndroidLauncher.SYSTEM,)),),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:

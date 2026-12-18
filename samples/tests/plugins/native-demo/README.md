@@ -5,10 +5,10 @@ A Haylen plugin that exercises every capability of native plugins with the APIs 
 ## Installation
 
 ```sh
-haylen plugin add samples/tests/plugins/native-demo --app my-app
+haylen plugin add samples/tests/plugins/native-demo my-app
 ```
 
-The plugin depends on the plugin [`native-base`](../native-base/README.md), which the app lists too, so add it first with `haylen plugin add samples/tests/plugins/native-base --app my-app`. The command `plugin add` copies the plugin into `plugins/native-demo/` of the app and lists it in the `plugins` section of its `haylen.json`. Every [parameter](#parameters) that the entry leaves out takes its default, and the values of the app go under `parameters`:
+The plugin depends on the plugin [`native-base`](../native-base/README.md), which the app lists too, so add it first with `haylen plugin add samples/tests/plugins/native-base my-app`. The command `plugin add` copies the plugin into `plugins/native-demo/` of the app and lists it in the `plugins` section of its `haylen.json`. Every [parameter](#parameters) that the entry leaves out takes its default, and the values of the app go under `parameters`:
 
 ```json
 {

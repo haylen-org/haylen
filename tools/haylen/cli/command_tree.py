@@ -5,6 +5,7 @@ from haylen.cli.commands.app_bake_fracture import AppBakeFractureCommand
 from haylen.cli.commands.app_build import AppBuildCommand
 from haylen.cli.commands.app_capture import AppCaptureCommand
 from haylen.cli.commands.app_check import AppCheckCommand
+from haylen.cli.commands.app_new import AppNewCommand
 from haylen.cli.commands.app_package import AppPackageCommand
 from haylen.cli.commands.app_prepare import AppPrepareCommand
 from haylen.cli.commands.app_run import AppRunCommand
@@ -34,7 +35,6 @@ from haylen.cli.commands.engine_format import EngineFormatCommand
 from haylen.cli.commands.engine_fuzz import EngineFuzzCommand
 from haylen.cli.commands.engine_test import EngineTestCommand
 from haylen.cli.commands.engine_tools import EngineToolsCommand
-from haylen.cli.commands.new import NewCommand
 from haylen.cli.commands.plugin_add import PluginAddCommand
 from haylen.cli.commands.plugin_list import PluginListCommand
 from haylen.cli.commands.plugin_new import PluginNewCommand
@@ -51,7 +51,7 @@ class CommandTree:
     """The commands of the command line, by the words that name them, and the help of the groups that hold them. A command that only some targets serve, such as packaging, asks the backend of its target through the pipeline, so a new platform adds no command."""
 
     GROUPS: ClassVar[dict[tuple[str, ...], str]] = {
-        ("app",): "Prepare, build, verify, run and package an app for a target.",
+        ("app",): "Create an app, and prepare, build, verify, run, test and package it for a target.",
         ("app", "bake"): "Bake the assets of an app ahead of time, such as the convex hulls of the colliders of its models and the pieces that they break into.",
         ("engine",): "Configure, build, benchmark, fuzz, measure, format and clean the engine itself, generate its plugin contract, and check that other projects consume it.",
         ("content",): "Build, verify, inspect, compare and publish the protected releases of an app, and show its keys.",
@@ -61,7 +61,6 @@ class CommandTree:
     }
 
     COMMANDS = (
-        NewCommand,
         DoctorCommand,
         DevicesCommand,
         PluginAddCommand,
@@ -73,6 +72,7 @@ class CommandTree:
         SdkBuildCommand,
         SdkJoinCommand,
         SdkListCommand,
+        AppNewCommand,
         AppPrepareCommand,
         AppBuildCommand,
         AppVerifyCommand,
