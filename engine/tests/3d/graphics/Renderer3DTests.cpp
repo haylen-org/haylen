@@ -653,6 +653,39 @@ TEST_F(Renderer3DTest, DrawsWithoutJitterWhileTheAntialiasingKeepsItsImage) {
     EXPECT_NE(antialiasing->jitter, math::Vec2{});
 }
 
+// A view counts as settled in the frames after it held still and its antialiasing stopped gathering, so a tool that compares frames knows when the image stays, and it stops counting once something that it draws changes.
+TEST_F(Renderer3DTest, CountsTheViewsThatSettled) {
+    Material3D material = Material3D::create();
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, material));
+    const auto antialiasing = std::make_shared<RecordingAntialiasing>();
+    antialiasing->keepsAfter = 3;
+    const core::Connection connection = getRenderer().addAntialiasing("recording", antialiasing);
+    camera.antialiasing = "recording";
+    renderWorldEachFrame();
+    // clang-format off
+    const auto settled = [this] {
+        debug::Counters counters;
+        fixture.engine().getFrameComposer().reportStats(counters);
+        return counters.get("settledViews3D");
+    };
+    // clang-format on
+    fixture.frames(4);
+    ASSERT_EQ(antialiasing->stillFrames, 3U);
+    EXPECT_EQ(getRenderer().getStats().views, 1U);
+    EXPECT_EQ(settled(), 0U);
+
+    fixture.frames(1);
+    EXPECT_EQ(settled(), 1U);
+    fixture.frames(1);
+    EXPECT_EQ(settled(), 1U);
+
+    Material3D::Options options = material.getOptions();
+    options.roughness = 0.9F;
+    material.setOptions(options);
+    fixture.frames(1);
+    EXPECT_EQ(settled(), 0U);
+}
+
 // An effect of the scene runs on the light of the view before its antialiasing, through the projection with the jitter of the frame, and an effect of the lens after it, through the projection without the jitter, whatever order the camera names them in.
 TEST_F(Renderer3DTest, RunsTheEffectsOfTheSceneBeforeTheAntialiasing) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
