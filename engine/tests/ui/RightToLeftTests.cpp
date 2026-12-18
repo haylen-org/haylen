@@ -34,7 +34,7 @@ class RightToLeftTest : public ::testing::Test {
     }
 
     [[nodiscard]] int getCaret() {
-        const auto& published = ui.getFixture().host().getPlatformTextInput().getPublished();
+        const auto& published = ui.getFixture().device().getPlatformTextInput().getPublished();
         if (published.empty()) {
             throw std::runtime_error("The field published no state to the text input of the platform.");
         }

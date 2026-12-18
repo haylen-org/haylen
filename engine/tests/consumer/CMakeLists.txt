@@ -28,7 +28,7 @@ haylen_add_app(haylen-consumer CPP
   CONTENT "${package}"
 )
 
-# A project that adds the engine from its sources also builds the app as a program of the headless player, which `haylen engine consumers` runs on the headless host, while the installed SDK has no headless host.
+# A project that adds the engine from its sources also builds the app as a program of the headless player, which `haylen engine consumers` runs on the headless platform, while the installed SDK has no headless platform.
 set(programs haylen-consumer)
 if(TARGET haylen::headless-player)
   add_executable(haylen-consumer-headless ConsumerApp.cpp)

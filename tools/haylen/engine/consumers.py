@@ -19,7 +19,7 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class Consumers:
-    """Builds the consumer project of the engine tests, which adds the engine the way another repository does and compiles a C++ app without Lua against its public headers: through `add_subdirectory` and CPM from the sources of the engine, and through `find_package` from an installed SDK of this machine. The build of the project fails when a program of the app holds a symbol of Lua, and a project that adds the engine from its sources also runs the app on the headless host with the application of its own sources, until it quits once it drew its first frame."""
+    """Builds the consumer project of the engine tests, which adds the engine the way another repository does and compiles a C++ app without Lua against its public headers: through `add_subdirectory` and CPM from the sources of the engine, and through `find_package` from an installed SDK of this machine. The build of the project fails when a program of the app holds a symbol of Lua, and a project that adds the engine from its sources also runs the app on the headless platform with the application of its own sources, until it quits once it drew its first frame."""
 
     PROJECT = Repository.ENGINE / "tests" / "consumer"
     MODES: ClassVar[dict[str, str]] = {"subdirectory": '"add_subdirectory"', "cpm": "CPM", "package": 'an installed SDK and "find_package"'}
@@ -62,7 +62,7 @@ class Consumers:
             tree.configure(command)
             self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])
             if mode != "package":
-                self.context.terminal.step("Running the C++ app of the project on the headless host")
+                self.context.terminal.step("Running the C++ app of the project on the headless platform")
                 program = tree.folder / "bin" / Host.executable(Consumers.HEADLESS)
                 self.context.process.run([program, tree.folder / "package", "--frames", str(Consumers.HEADLESS_FRAMES), "--", "--quit"])
             self.context.terminal.success(f"A project adds the engine through {Consumers.MODES[mode]}.")

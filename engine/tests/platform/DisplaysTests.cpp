@@ -24,7 +24,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/Outputs.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
@@ -101,14 +101,14 @@ TEST_F(DisplaysTest, ListsADisplayOfAPluginAndShowsAnOutputOnItsSurface) {
 
     // An output on it shows in the next frame on the surface of the display, in its pixels, with its work area and its appearance.
     const std::shared_ptr<Output> output = fixture.engine().getOutputs().open("test.car.dash", {});
-    EXPECT_TRUE(fixture.host().getOutputRequests().empty());
+    EXPECT_TRUE(fixture.device().getOutputRequests().empty());
     fixture.frames(1);
     EXPECT_EQ(output->getState(), Output::State::Shown);
     EXPECT_EQ(output->getSurfaceSize(), (math::Vec2{1600.0F, 960.0F}));
     EXPECT_EQ(output->getWorkArea(), (math::Rect{300.0F, 0.0F, 500.0F, 480.0F}));
     EXPECT_EQ(output->getAppearance(), std::optional(Theme::Dark));
-    ASSERT_EQ(fixture.host().getGpu().getAddedSurfaces().size(), 1U);
-    EXPECT_EQ(fixture.host().getGpu().getAddedSurfaces().begin()->second.layer, reinterpret_cast<void*>(0x1000));
+    ASSERT_EQ(fixture.device().getGpu().getAddedSurfaces().size(), 1U);
+    EXPECT_EQ(fixture.device().getGpu().getAddedSurfaces().begin()->second.layer, reinterpret_cast<void*>(0x1000));
 
     // A change of the work area and the appearance reaches the output, a display in the background hides it, and a removed display ends it.
     DisplaysClient::Description lighter = describe();
@@ -121,12 +121,12 @@ TEST_F(DisplaysTest, ListsADisplayOfAPluginAndShowsAnOutputOnItsSurface) {
     provider->client().setPresence("test.car.dash", DisplaysClient::Presence::Background);
     fixture.frames(1);
     EXPECT_EQ(output->getState(), Output::State::Hidden);
-    EXPECT_TRUE(fixture.host().getGpu().getAddedSurfaces().empty());
+    EXPECT_TRUE(fixture.device().getGpu().getAddedSurfaces().empty());
     provider->client().remove("test.car.dash");
     fixture.frames(1);
     EXPECT_EQ(output->getState(), Output::State::Closed);
     EXPECT_EQ(output->getEnding(), Output::Ending::Disconnected);
-    EXPECT_TRUE(fixture.host().getClosedOutputs().empty());
+    EXPECT_TRUE(fixture.device().getClosedOutputs().empty());
     EXPECT_EQ(heard, (std::vector<std::string>{"connected test.car.dash", "shown 1600", "changed test.car.dash", "hidden", "closed 2"}));
 }
 
@@ -210,7 +210,7 @@ TEST_F(DisplaysTest, KeepsTheAppInTheForegroundWhileADisplayOfAPluginShowsIt) {
     // The frames draw the output of the display and leave the window in the background alone.
     fixture.engine().requestRedraw();
     fixture.frames(1);
-    const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.host().getGpu().getLastFrame().passes;
+    const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.device().getGpu().getLastFrame().passes;
     EXPECT_TRUE(std::ranges::any_of(passes, [&output](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == output->getSurface(); }));
     EXPECT_FALSE(std::ranges::any_of(passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == 0; }));
     provider->client().setPresence("test.car.dash", DisplaysClient::Presence::Background);
@@ -247,7 +247,7 @@ TEST_F(DisplaysTest, DrawsTheOutputsOfAnEngineWithoutAWindowAndAllocatesNothingI
     ASSERT_EQ(output->getState(), Output::State::Shown);
     // clang-format off
     const auto drawsOutputAlone = [&fixture, &output] {
-        const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.host().getGpu().getLastFrame().passes;
+        const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.device().getGpu().getLastFrame().passes;
         const bool drewOutput = std::ranges::any_of(passes, [&output](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == output->getSurface(); });
         const bool drewWindow = std::ranges::any_of(passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == 0; });
         return drewOutput && !drewWindow;
@@ -269,7 +269,7 @@ TEST_F(DisplaysTest, DrawsTheOutputsOfAnEngineWithoutAWindowAndAllocatesNothingI
     EXPECT_TRUE(fixture.engine().isWindowAttached());
     EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Active);
     fixture.frames(1);
-    const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.host().getGpu().getLastFrame().passes;
+    const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.device().getGpu().getLastFrame().passes;
     EXPECT_TRUE(std::ranges::any_of(passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == 0; }));
     EXPECT_EQ(heard, (std::vector<std::string>{"detached", "attached"}));
 }

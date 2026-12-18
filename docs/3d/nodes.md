@@ -240,7 +240,7 @@ tween.to(door, 0.8, {rotation = m.fromAxisAngle(m.up(), math.pi / 2)})
 
 A tree keeps its nodes in contiguous arrays in tree order, so a subtree is one run of the arrays. The state an update reads, the local and world transforms and the flags of each node, sits next to each other, and the names, tags and data sit apart. An update after a few changes sorts the changed nodes and computes their subtrees. An update after many changes scans the order once. Neither allocates once the tree has grown, so a frame that moves nodes allocates nothing in the tree.
 
-The command `haylen engine bench --suite nodes` times a tree of 100,000 3D nodes on the headless host: a thousand roots with 99 children each. It reports the update after every root moved and after one root in a hundred moved, on one thread and on the job system, next to the rows of the 2D tree.
+The command `haylen engine bench --suite nodes` times a tree of 100,000 3D nodes on the headless platform: a thousand roots with 99 children each. It reports the update after every root moved and after one root in a hundred moved, on one thread and on the job system, next to the rows of the 2D tree.
 
 These are the numbers of a Linux machine in Release with 32 workers. When one root in a hundred moves, the tree computes only those ten subtrees, so the update costs a few hundredths of a millisecond on one thread as on the job system:
 

@@ -57,7 +57,7 @@ class Renderer3DViewsTest : public ::testing::Test {
     }
 
     [[nodiscard]] gpu::NullDevice& getGpu() {
-        return fixture.host().getGpu();
+        return fixture.device().getGpu();
     }
 
     MeshInstance3D addAt(math::Vec3 position, const Material3D& material) {

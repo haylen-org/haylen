@@ -32,11 +32,11 @@ class ExecutionBudgetTest : public ::testing::Test {
   protected:
     static constexpr const char* kAppJson = R"({"name": "Budget", "identifier": "com.haylen.app.budget", "lua": {"executionBudget": 0.1}})";
 
-    void start(const std::string& main, std::map<std::string, std::string> files = {}) {
+    void start(const std::string& main, std::map<std::string, std::string> files = {}, bool haltable = true) {
         files["haylen.json"] = kAppJson;
         files["source/main.lua"] = main;
         fixture.reset();
-        fixture = std::make_unique<test::LuaFixture>(std::move(files), nullptr, test::LuaFixture::Options{.development = true});
+        fixture = std::make_unique<test::LuaFixture>(std::move(files), nullptr, test::LuaFixture::Options{.development = true, .haltable = haltable});
     }
 
     // The frames that a cancel may take: the code that runs too long or takes too much stops inside the frame it runs in, and a task needs a few turns of the event loop to reach its code. Counting frames instead of time keeps the check apart from how fast the machine runs, such as under a sanitizer.
@@ -267,10 +267,9 @@ scene.push({update = function()
         require('haylen.debug').breakpoint()
     end
 end})
-)");
+)", {}, false);
     // clang-format on
-    fixture->host().setHaltable(false);
-    test::DebugClient client{fixture->host()};
+    test::DebugClient client;
     client.connect(fixture->engine().getService<lua::ScriptPlugin>().getState());
     runUntilCancelled();
     EXPECT_EQ(error().getCode(), haylen::core::AppError::Code::ExecutionBudget);
@@ -290,7 +289,7 @@ scene.push({update = function()
 end})
 )");
     // clang-format on
-    test::DebugClient client{fixture->host()};
+    test::DebugClient client;
     client.connect(fixture->engine().getService<lua::ScriptPlugin>().getState());
     const int resumes = lua::debug::ExecutionBudget::kCheckInstructions * 5;
     const std::string expression = "(function() local sum = 0 for _ = 1, " + std::to_string(resumes) + " do sum = sum + numbers() end return sum end)()";

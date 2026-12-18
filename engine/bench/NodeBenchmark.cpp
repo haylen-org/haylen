@@ -12,9 +12,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/NodeTree.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -26,28 +24,22 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
 namespace haylen::bench {
 
-// Times node trees on the CPU: the update of a large 2D tree and of a large 3D tree after every root moved and after a few moved, on one thread and on the job system, and the draw of a large 2D tree with every node in view and with most of them culled. The frames that draw go through the null device of the headless host or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
+// Times node trees on the CPU: the update of a large 2D tree and of a large 3D tree after every root moved and after a few moved, on one thread and on the job system, and the draw of a large 2D tree with every node in view and with most of them culled. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
 class NodeBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-node-benchmark");
-        host.launchProcess();
-        gpu.install(host);
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-node-benchmark");
+        gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Node Benchmark", "identifier": "com.haylen.app.nodebenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("node-benchmark", std::move(files));
-        auto application = std::make_unique<lua::Application>();
-        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
-        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-        application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-        engine.start();
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
         const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(16, 16, math::Color::white()));
 
         gpu.printDevice(engine);
@@ -64,8 +56,8 @@ class NodeBenchmark final {
             measureUpdate3D(engine, parallel, 100);
         }
 
-        measureDraw(engine, host, gpu, texture, false);
-        measureDraw(engine, host, gpu, texture, true);
+        measureDraw(engine, gpu, texture, false);
+        measureDraw(engine, gpu, texture, true);
         engine.stop();
         return 0;
     }
@@ -146,7 +138,7 @@ class NodeBenchmark final {
     }
 
     // Times the draw of the whole tree into a world canvas whose view covers every node, or a corner of 2000 by 1000 units.
-    static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture, bool culled) {
+    static void measureDraw(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture, bool culled) {
         auto [tree, roots] = makeTree(texture);
         graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         graphics2d::Camera camera;
@@ -165,7 +157,7 @@ class NodeBenchmark final {
             const auto start = std::chrono::steady_clock::now();
             tree->draw(renderer);
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            engine.getFrameComposer().endFrame(host.isFrameTransparent());
+            engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 

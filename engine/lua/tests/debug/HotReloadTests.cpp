@@ -33,7 +33,8 @@
 #include "haylen/plugins/HotReloadPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/text/Font.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/Player.hpp"
+#include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
@@ -45,28 +46,19 @@ namespace haylen::lua::debug {
 
 class HotReloadPluginTest : public PackageEditTest {
   protected:
-    // Scans run on the I/O pool, so a watched engine runs frames until what a scan found reached it.
+    // Scans run on the I/O pool, so a watched engine runs frames until what a scan found reached it. The player plays the folder in development, as it does with "--dev", and the frames run on the engine itself, so a test reads a restart that a change asks for before the player acts on it.
     class WatchedEngine final {
       public:
-        explicit WatchedEngine(const std::filesystem::path& folder, std::unique_ptr<haylen::core::Application> application = std::make_unique<test::TestApplication>(nullptr)) : host(folder.parent_path() / "data") {
-            host.enableDevelopment(folder);
-            host.launchProcess();
-            const std::shared_ptr<haylen::io::Package> package = haylen::io::Package::openDirectory(folder);
-            haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
-            haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-            application->configure(config);
-            engine = std::make_unique<haylen::core::Engine>(host, package, std::move(config), std::move(application), std::move(plugins));
-            engine->start();
-        }
+        explicit WatchedEngine(const std::filesystem::path& folder, std::unique_ptr<haylen::core::Application> application = std::make_unique<test::TestApplication>(nullptr)) : fixture({}, std::move(application), {.development = true, .folder = folder}) {}
 
-        [[nodiscard]] haylen::core::Engine& get() noexcept {
-            return *engine;
+        [[nodiscard]] haylen::core::Engine& get() {
+            return fixture.engine();
         }
 
         bool runUntil(const std::function<bool()>& condition) {
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
             while (!condition() && std::chrono::steady_clock::now() < deadline) {
-                engine->frame(0.1);
+                fixture.engine().frame(0.1);
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
 
@@ -74,8 +66,7 @@ class HotReloadPluginTest : public PackageEditTest {
         }
 
       private:
-        haylen::platform::HeadlessHost host;
-        std::unique_ptr<haylen::core::Engine> engine;
+        test::EngineFixture fixture;
     };
 };
 
@@ -224,7 +215,7 @@ TEST_F(HotReloadPluginTest, ScansWhileTheAppIsHalted) {
 TEST_F(HotReloadPluginTest, StaysIdleForShippedApps) {
     test::LuaFixture fixture;
     EXPECT_FALSE(fixture.engine().getService<haylen::plugins::HotReloadPlugin>().isActive());
-    EXPECT_EQ(fixture.host().getDevelopmentSession(), nullptr);
+    EXPECT_EQ(haylen::platform::Player::getDevelopmentSession(), nullptr);
     EXPECT_FALSE(fixture.engine().isRestartRequested());
     fixture.engine().requestRestart();
     EXPECT_TRUE(fixture.engine().isRestartRequested());
@@ -240,7 +231,9 @@ TEST_F(HotReloadPluginTest, KeepsChangesThatArriveDuringARestart) {
     session.addChanges(changed);
     fixture.restart();
     EXPECT_FALSE(fixture.engine().isRestartRequested());
-    fixture.frames(1);
+
+    // The frame runs on the engine itself, so the restart that the change asks for stays for the test to read.
+    fixture.engine().frame(1.0 / 60.0);
     EXPECT_TRUE(fixture.engine().isRestartRequested());
     EXPECT_TRUE(session.takeChanges().empty());
 }
@@ -250,30 +243,15 @@ TEST_F(HotReloadPluginTest, RestartsFromAFailedAppWhenHaylenJsonChanges) {
     directory.write("broken/haylen.json", R"({"name": "Broken", "window": {"widht": 100}})");
     directory.write("broken/source/main.lua", "");
 
-    // The runtime plays an app whose configuration fails with defaults and an application that shows the reason, and the app still restarts once the file is fixed.
-    haylen::platform::HeadlessHost host(directory.getPath() / "data");
-    host.launchProcess();
-    host.enableDevelopment(directory.getPath() / "broken");
-    // clang-format off
-    auto application = std::make_unique<test::TestApplication>([](haylen::core::Engine&) {
-        throw std::runtime_error("The app could not be loaded. Unknown key \"widht\".");
-    });
-    // clang-format on
-    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
-    haylen::core::Engine engine(host, haylen::io::Package::openDirectory(directory.getPath() / "broken"), haylen::core::AppConfig{}, std::move(application), std::move(plugins));
-    engine.start();
+    // The player plays an app whose configuration fails with defaults and an application that shows the reason, and the app still restarts once the file is fixed.
+    WatchedEngine watched(directory.getPath() / "broken");
+    haylen::core::Engine& engine = watched.get();
     ASSERT_NE(engine.getError(), nullptr);
     EXPECT_TRUE(engine.getService<haylen::plugins::HotReloadPlugin>().isActive());
 
     directory.write("broken/haylen.json", R"({"name": "Broken", "window": {"width": 100}})");
     touch(directory.getPath() / "broken/haylen.json", 5);
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    while (!engine.isRestartRequested() && std::chrono::steady_clock::now() < deadline) {
-        engine.frame(0.1);
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-
-    EXPECT_TRUE(engine.isRestartRequested());
+    EXPECT_TRUE(watched.runUntil([&engine] { return engine.isRestartRequested(); }));
 }
 
 } // namespace haylen::lua::debug

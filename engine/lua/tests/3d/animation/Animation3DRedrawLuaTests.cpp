@@ -26,9 +26,9 @@ class Animation3DRedrawLuaTest : public ::testing::Test {
 
     // Runs frames and returns how many of them the device committed.
     [[nodiscard]] std::uint64_t drawn(int count) {
-        const std::uint64_t before = fixture.host().getGpu().getCommittedFrames();
+        const std::uint64_t before = fixture.device().getGpu().getCommittedFrames();
         fixture.frames(count);
-        return fixture.host().getGpu().getCommittedFrames() - before;
+        return fixture.device().getGpu().getCommittedFrames() - before;
     }
 
     // The frames that an engine draws after the last change, so state that follows a frame behind shows.

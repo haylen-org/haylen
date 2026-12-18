@@ -92,12 +92,12 @@ TEST_F(TerrainSurface3DTest, WritesTheImagesAgainOnlyWhenTheTerrainChanges) {
     }
 
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 0);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0);
 
     static_cast<void>(terrain->applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {0.0F, 0.0F}, .radius = 4.0F, .strength = 1.0F, .layer = 1}));
     surface.update(device, terrain, material);
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 2);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 2);
 }
 
 TEST_F(TerrainSurface3DTest, RefusesATerrainWithLayersThatItDoesNotDescribeAndBadOptions) {

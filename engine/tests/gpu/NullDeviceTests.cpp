@@ -680,7 +680,7 @@ TEST_F(NullDeviceTest, WaitsForTheDisplayBetweenFramesAfterThoseThatPresented) {
     EXPECT_EQ(device.getPresentedWaits(), 1U);
 }
 
-// The headless host plays its frames itself, so the device paces no window, and the platform asks only between passes.
+// The headless platform plays its frames itself, so the device paces no window, and the platform asks only between passes.
 TEST_F(NullDeviceTest, PacesNoWindowAndTakesTheAskOnlyBetweenPasses) {
     NullDevice device;
     int calls = 0;

@@ -332,10 +332,10 @@ TEST_F(StyleTest, ShowsTheCursorOfTheNodeUnderThePointer) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "link", "text": "Open the map", "cursor": "pointingHand"}, {"kind": "label", "id": "plain", "text": "Plain"}]})");
     pointer(haylen::platform::Event::Type::MouseMove, getBounds(*gui, "link").getCenter());
     frames(2);
-    EXPECT_EQ(getFixture().host().getCursor(), haylen::platform::Window::Cursor::PointingHand);
+    EXPECT_EQ(getFixture().device().getCursor(), haylen::platform::Window::Cursor::PointingHand);
     pointer(haylen::platform::Event::Type::MouseMove, getBounds(*gui, "plain").getCenter());
     frames(2);
-    EXPECT_EQ(getFixture().host().getCursor(), haylen::platform::Window::Cursor::Default);
+    EXPECT_EQ(getFixture().device().getCursor(), haylen::platform::Window::Cursor::Default);
 }
 
 } // namespace haylen::lua::ui

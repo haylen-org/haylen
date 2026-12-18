@@ -1,5 +1,5 @@
--- The tests of the category in menu order. The headless host loads no native parts of plugins, so only the tests that also check the Lua side run there.
-local headless = 'The headless host loads no native parts of plugins.'
+-- The tests of the category in menu order. The headless platform loads no native parts of plugins, so only the tests that also check the Lua side run there.
+local headless = 'The headless platform loads no native parts of plugins.'
 
 return {
     prefix = 'PLG',

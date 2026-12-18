@@ -17,7 +17,7 @@
 #include "haylen/platform/SafeAreaSimulation.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/LuaUiFixture.hpp"
 
@@ -26,7 +26,7 @@ namespace haylen::lua::ui {
 class AnchorTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
     AnchorTest() {
-        getFixture().host().setSafeAreaInsets({.left = 100.0F, .top = 50.0F, .right = 80.0F, .bottom = 40.0F});
+        getFixture().device().setSafeAreaInsets({.left = 100.0F, .top = 50.0F, .right = 80.0F, .bottom = 40.0F});
         frames();
     }
 };
@@ -48,7 +48,7 @@ TEST_F(AnchorTest, AnchorsNodesToTheSafeAreaOrTheScreenOutsideTheLayout) {
     EXPECT_EQ(getBounds(*gui, "bar"), (haylen::math::Rect{120.0F, 1040.0F - 90.0F, 1700.0F, 90.0F}));
 
     // A new safe area moves every anchored node with it, and the anchor `none` puts a node back in the layout, where its margin keeps it away from the node above at a whole unit.
-    getFixture().host().setSafeAreaInsets({.left = 0.0F, .top = 0.0F, .right = 0.0F, .bottom = 0.0F});
+    getFixture().device().setSafeAreaInsets({.left = 0.0F, .top = 0.0F, .right = 0.0F, .bottom = 0.0F});
     frames(2);
     EXPECT_EQ(getBounds(*gui, "pause").getMin(), haylen::math::Vec2(1920.0F - 10.0F - 120.0F, 10.0F));
     gui->set("pause", {{"anchor", "none"}});
@@ -94,10 +94,10 @@ TEST_F(AnchorTest, MovesAnchoredNodesOutOfTheEdgesThatNativeViewsReserve) {
     EXPECT_EQ(getBounds(*gui, "buy").getBottom(), 1040.0F);
 
     // A banner reserves the bottom edge, and the node anchored to the safe area moves above it until the banner goes.
-    getFixture().host().getNativeViews().reserveInsets("banner", {.bottom = 150.0F});
+    getFixture().device().getNativeViews().reserveInsets("banner", {.bottom = 150.0F});
     frames(2);
     EXPECT_EQ(getBounds(*gui, "buy").getBottom(), 930.0F);
-    getFixture().host().getNativeViews().releaseInsets("banner");
+    getFixture().device().getNativeViews().releaseInsets("banner");
     frames(2);
     EXPECT_EQ(getBounds(*gui, "buy").getBottom(), 1040.0F);
 }

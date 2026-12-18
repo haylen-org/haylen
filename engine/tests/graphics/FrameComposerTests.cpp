@@ -70,7 +70,7 @@ class FrameComposerTest : public ::testing::Test {
     };
 
     [[nodiscard]] gpu::NullDevice& getGpu() {
-        return fixture.host().getGpu();
+        return fixture.device().getGpu();
     }
 
     test::EngineFixture fixture;

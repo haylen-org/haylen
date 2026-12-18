@@ -378,9 +378,9 @@ TEST(BridgeTest, RoutesCallsToHandlersAndNativeCode) {
     const std::uint64_t objectError = bridge.call("auth.logout", {.json = core::Json::object()}, [&](Bridge::Result result) { results.push_back(result); });
     const std::uint64_t invalid = bridge.call("broken", {.json = core::Json::object()}, [&](Bridge::Result result) { results.push_back(result); });
     bridge.call("fire.and.forget", {.json = core::Json::object()}, {});
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 5U);
-    EXPECT_EQ(fixture.host().getPlatformCalls().front().method, "shop.catalog");
-    EXPECT_EQ(fixture.host().getPlatformCalls().front().paramsJson, R"({"detail":true})");
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 5U);
+    EXPECT_EQ(fixture.device().getPlatformCalls().front().method, "shop.catalog");
+    EXPECT_EQ(fixture.device().getPlatformCalls().front().paramsJson, R"({"detail":true})");
 
     bridge.resolve(native, true, R"({"model": "test"})");
     bridge.resolve(failing, false, R"("cancelled")");

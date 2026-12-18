@@ -285,8 +285,8 @@ TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
     ASSERT_TRUE(added.has_value());
     const auto regionBytes = static_cast<std::size_t>(added->width * added->height) * sizeof(std::uint16_t);
     const std::size_t pageBytes = static_cast<std::size_t>(page.getWidth() * page.getHeight()) * sizeof(std::uint16_t);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWriteBytes, regionBytes);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, regionBytes);
     EXPECT_LT(regionBytes, pageBytes);
     EXPECT_EQ(font.getPage(0).getResource()->getImage().id, image);
 
@@ -294,7 +294,7 @@ TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
     (void)font.layout("Harbor", {.size = 24.0F});
     font.sync();
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 0);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0);
 }
 
 // A glyph wider than any texture of the device fails every time it is drawn, rather than drawing nothing after the first failure, and it fails before its distance field is computed.

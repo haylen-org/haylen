@@ -14,7 +14,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "runtime/ScriptedScene.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/RecordingScene.hpp"
@@ -348,8 +348,8 @@ TEST(SceneLuaTest, SpawnedTasksNeverResumeOnceTheirSceneUnloaded) {
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "waiting, quick, closed");
 
     // The call the task waited on settles after the scene is gone and resumes nothing.
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[0].id, true, "null");
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, true, "null");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "waiting, quick, closed");
 

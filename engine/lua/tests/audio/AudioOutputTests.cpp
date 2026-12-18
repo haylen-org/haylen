@@ -269,7 +269,7 @@ TEST_F(AudioOutputTest, ReportsTheStateAndTheLatencyOfTheOutput) {
 TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     accepting = true;
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Night Radio", "identifier": "com.haylen.app.radio", "audio": {"iosSession": "playback"}})"}}, nullptr, {.audioOutput = testOutput});
-    EXPECT_TRUE(fixture.host().isBackgroundAudio());
+    EXPECT_TRUE(fixture.device().isBackgroundAudio());
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getAudio().isOutputOpening(); }));
     haylen::audio::Mixer& radio = fixture.engine().getAudio();
 
@@ -286,11 +286,11 @@ TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     EXPECT_EQ(fixture.lua("return audio.background()"), "true");
     fixture.runLua("audio.setBackground(false)");
     EXPECT_EQ(radio.getOutputState(), haylen::audio::Mixer::OutputState::Suspended);
-    EXPECT_FALSE(fixture.host().isBackgroundAudio());
+    EXPECT_FALSE(fixture.device().isBackgroundAudio());
     fixture.runLua("audio.setBackground(true)");
     fixture.frames(1);
     EXPECT_EQ(radio.getOutputState(), haylen::audio::Mixer::OutputState::Running);
-    EXPECT_TRUE(fixture.host().isBackgroundAudio());
+    EXPECT_TRUE(fixture.device().isBackgroundAudio());
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Resumed});
     fixture.frames(1);
     EXPECT_EQ(radio.getOutputState(), haylen::audio::Mixer::OutputState::Running);
@@ -298,9 +298,9 @@ TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     // An app that does not declare it to the system stops its output in the background whatever plays.
     const std::string_view game = R"({"name": "Haylen Island", "identifier": "com.haylen.app.island"})";
     fixture.package().setFile("haylen.json", std::vector<std::uint8_t>(game.begin(), game.end()));
-    fixture.host().setBackgroundAudioDeclared(false);
+    fixture.device().setBackgroundAudioDeclared(false);
     fixture.restart();
-    EXPECT_FALSE(fixture.host().isBackgroundAudio());
+    EXPECT_FALSE(fixture.device().isBackgroundAudio());
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getAudio().isOutputOpening(); }));
     haylen::audio::Mixer& island = fixture.engine().getAudio();
     island.play(makeTone(toFrames(5.0F)));

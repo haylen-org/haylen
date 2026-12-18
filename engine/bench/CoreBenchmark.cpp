@@ -14,9 +14,7 @@
 #include <vector>
 
 #include "haylen/assets/Manager.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
@@ -32,17 +30,16 @@
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
 #include "varn/runtime/Runtime.h"
+#include "support/BenchmarkApp.hpp"
 
 namespace haylen::bench {
 
-// Times the base of the engine on the headless host: the frame loop, events, owners, timers, tweens, jobs and asset loading, and prints the average time of each run.
+// Times the base of the engine on the headless platform: the frame loop, events, owners, timers, tweens, jobs and asset loading, and prints the average time of each run.
 class CoreBenchmark final {
   public:
     static int run() {
-        platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-core-benchmark");
-        host.launchProcess();
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-core-benchmark");
         std::map<std::string, std::vector<std::uint8_t>> files;
         const auto add = [&files](const std::string& path, std::string_view text) { files.insert_or_assign(path, std::vector<std::uint8_t>(text.begin(), text.end())); };
         add("haylen.json", R"({"name": "Core Benchmark", "identifier": "com.haylen.app.corebenchmark"})");
@@ -53,12 +50,7 @@ class CoreBenchmark final {
         }
 
         const auto package = std::make_shared<io::MemoryPackage>("core-benchmark", std::move(files));
-        auto application = std::make_unique<lua::Application>();
-        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
-        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-        application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-        engine.start();
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
 
         std::printf("%-58s %12s %8s\n", "Measurement", "Average ms", "Runs");
         std::string failure;
