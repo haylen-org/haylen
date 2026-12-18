@@ -16,6 +16,7 @@
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Scaling.hpp"
+#include "haylen/ui/input/PointerRegion.hpp"
 
 namespace haylen::plugins {
 class UiPlugin;
@@ -269,6 +270,11 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     float speed = 0.0F;
     float dragStart = 0.0F;
     bool dragging = false;
+
+    // The areas of the chrome that hear the pointer: the backdrop of a modal presentation, whose press dismisses it, the surface that a drag moves and the grabber, which a tap cycles through the detents and a drag moves.
+    std::shared_ptr<PointerRegion> backdropRegion = std::make_shared<PointerRegion>();
+    std::shared_ptr<PointerRegion> surfaceRegion = std::make_shared<PointerRegion>();
+    std::shared_ptr<PointerRegion> grabberRegion = std::make_shared<PointerRegion>();
 
     // What the presentation laid out against when it last drew, which a glide between detents and the end of a drag measure from.
     std::optional<Frame> lastFrame;

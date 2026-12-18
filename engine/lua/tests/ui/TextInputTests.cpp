@@ -149,7 +149,7 @@ TEST_F(TextInputTest, PublishesTheFocusedFieldWithItsKeyboard) {
     EXPECT_EQ(visible[1].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Multiline}));
     EXPECT_EQ(visible[2].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Password, .capitalization = TextInput::Capitalization::None, .autocorrect = false}));
     EXPECT_EQ(visible[3].options.keyboard, TextInput::Keyboard::Text) << "Numeric keypads have no minus sign.";
-    EXPECT_FLOAT_EQ(getInput().getTapSlop(), haylen::ui::ScrollArbiter::kDragSlop) << "A press taps a field within the slop of a drag, in framebuffer pixels.";
+    EXPECT_FLOAT_EQ(getInput().getTapSlop(), getUi().getBackend().getScrollArbiter().getDragSlop()) << "A press taps a field within the slop of a drag, in framebuffer pixels.";
     EXPECT_TRUE(getInput().getPublished().empty());
 
     focus(*gui, "email");
@@ -747,7 +747,7 @@ TEST_F(TextInputTest, EndsEditingWhenAFingerThatPressedOutsideTheFieldLiftsWithi
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name"}, {"kind": "button", "id": "save", "text": "Save"}]})");
     focus(*gui, "name");
     const haylen::math::Vec2 button = test::LuaUiFixture::getComponent(*gui, "save").getBounds().getCenter();
-    const haylen::math::Vec2 lift = button + haylen::math::Vec2{haylen::ui::ScrollArbiter::kDragSlop * 0.5F, 0.0F};
+    const haylen::math::Vec2 lift = button + haylen::math::Vec2{getUi().getBackend().getScrollArbiter().getDragSlop() * 0.5F, 0.0F};
     touch(haylen::platform::Event::Type::TouchBegan, button);
     fixture.frames(3);
     EXPECT_TRUE(getInput().isEditing()) << "The field edits while the finger is down.";
@@ -988,6 +988,32 @@ TEST_F(TextInputTest, LiftsAnchoredFieldsWithTheRestOfTheInterface) {
     send({.type = haylen::platform::Event::Type::KeyboardChanged});
     fixture.frames(60);
     EXPECT_EQ(test::LuaUiFixture::getComponent(*gui, "message").getBounds(), resting);
+}
+
+// A mouse that drags across a field selects by the text the field draws, also in a field whose text stands in its middle, so the selection runs from where the press landed to where the mouse is.
+TEST_F(TextInputTest, SelectsTheTextThatAMouseDragsAcross) {
+    getInput().setNative(false);
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "numberField", "id": "count", "value": 12345, "max": 100000, "width": 600}]})");
+    const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
+    ASSERT_EQ(fields.size(), 1U);
+    const haylen::math::Rect field = fields[0].bounds;
+    const haylen::math::Vec2 middle = field.getCenter();
+    const haylen::math::Vec2 end{field.getRight() - 4.0F, middle.y};
+    send({.type = haylen::platform::Event::Type::MouseMove, .position = middle});
+    send({.type = haylen::platform::Event::Type::MouseDown, .position = middle});
+
+    for (int step = 1; step <= 10; ++step) {
+        const float share = static_cast<float>(step) / 10.0F;
+        send({.type = haylen::platform::Event::Type::MouseMove, .position = middle + (end - middle) * share});
+    }
+
+    send({.type = haylen::platform::Event::Type::MouseUp, .position = end});
+    ASSERT_TRUE(getInput().isEditing());
+    const int start = std::min(getPublished().selectionStart, getPublished().selectionEnd);
+    const int finish = std::max(getPublished().selectionStart, getPublished().selectionEnd);
+    EXPECT_GT(start, 0) << "The selection starts where the press landed, inside the digits in the middle of the field.";
+    EXPECT_LT(start, 5);
+    EXPECT_EQ(finish, 5) << "The selection runs to the end of the digits under the mouse.";
 }
 
 } // namespace haylen::lua::ui

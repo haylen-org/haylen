@@ -49,7 +49,7 @@ void Chip::render(Context& context, const math::Rect& bounds) {
     const Widgets::Interaction state = Widgets::interact(context, body, radius, "##chip");
     chipState = state.state;
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 
     removeState.clear();

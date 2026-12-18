@@ -37,7 +37,7 @@ void ColorField::render(Context& context, const math::Rect&) {
     const Widgets::Interaction state = Widgets::interact(context, field, context.getMetric(Theme::Metric::ControlRadius), "##color");
 
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 
     if (state.clicked) {

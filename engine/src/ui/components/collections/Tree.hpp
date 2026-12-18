@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include <imgui.h>
+
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
@@ -79,7 +81,7 @@ class Tree final : public Component {
     void drawItems(Context& context, const math::Rect& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row);
     void paintItems(PaintContext& paintContext, Painter& painter, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row, bool highlight);
     void toggle(Context& context, const ChoiceItem& item);
-    void addPart(Context& context, const ChoiceItem& item, const math::Rect& area, bool open) const;
+    void addPart(Context& context, ImGuiID row, const ChoiceItem& item, const math::Rect& area, bool open) const;
 
     std::vector<ChoiceItem> items;
     std::string selected;

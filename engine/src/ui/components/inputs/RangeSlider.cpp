@@ -62,13 +62,12 @@ math::Vec2 RangeSlider::measureContent(LayoutContext& layout, const Constraints&
 void RangeSlider::render(Context& context, const math::Rect& bounds) {
     const Parts parts = place(context, bounds);
     bool changed = follow(context, parts.area, parts.track);
-    const ImGuiID itemId = ImGui::GetItemID();
 
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, part, partBounds);
     }
 
-    if (GImGui->NavActivatePressedId == itemId) {
+    if (switched) {
         highActive = !highActive;
         invalidateHighlight();
     }
@@ -81,15 +80,10 @@ void RangeSlider::render(Context& context, const math::Rect& bounds) {
         moved = next;
     }
 
-    const bool ring = context.getFocus().isRingShown(itemId);
-    const bool pressed = GImGui->ActiveId == itemId;
-    if (pressed) {
-        context.keepDrag(itemId);
-    }
-
-    if (ring != ringShown || pressed != held) {
+    const bool ring = context.getFocus().isRingShown(part);
+    if (ring != ringShown || holding != held) {
         ringShown = ring;
-        held = pressed;
+        held = holding;
         invalidateHighlight();
     }
 
@@ -165,48 +159,45 @@ float RangeSlider::toPosition(const Context& context, double amount, const math:
     return context.isRightToLeft() ? track.getRight() - along : track.x + along;
 }
 
-// The pointer grabs the knob nearer to where it presses and drags it up to the other knob, the way ImGui's own slider follows the mouse and touch.
+// The pointer grabs the knob nearer to where it presses and drags it up to the other knob, claiming the pointer of its press, while accept switches the knob that the focus moves.
 bool RangeSlider::follow(Context& context, const math::Rect& bounds, const math::Rect& track) {
-    ImGuiContext& state = *GImGui;
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
     const ImGuiID itemId = ImGui::GetID("##range");
-    const ImRect box = ImGuiConverter::toImRect(bounds);
-    const bool shown = ImGui::ItemAdd(box, itemId);
     context.takePointer(bounds);
     context.getFocus().addTarget(itemId, bounds);
+    part = itemId;
+    partBounds = bounds;
+    switched = false;
+    holding = false;
 
-    if (!shown) {
+    if (!Widgets::isVisible(context, bounds)) {
         return false;
     }
 
-    const PointerFrame& frame = context.getBackend().getPointer();
-    const float pointer = frame.getLastPosition().x;
-    if (ImGui::ItemHoverable(box, itemId, state.LastItemData.ItemFlags) && ImGui::IsMouseClicked(0, ImGuiInputFlags_None, itemId)) {
-        ImGui::SetKeyOwner(ImGuiKey_MouseLeft, itemId);
-        ImGui::SetActiveID(itemId, window);
+    context.addPointerPart(bounds, itemId, true);
+    Widgets::showFocusRing(context, bounds, itemId, bounds.height * 0.5F);
+    const FocusNavigator::Activation activation = context.getFocus().takeActivation(itemId, context.getFocus().isFocusable());
+    switched = activation.pressed;
+    holding = activation.held;
 
+    const std::optional<PointerState::Press>& press = getPointerState().getPress();
+    const bool enabled = (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0;
+    if (!enabled || !press || press->part != itemId || !press->isHeld()) {
+        return false;
+    }
+
+    holding = true;
+    if (press->began) {
         if (context.getFocus().isFocusable()) {
-            ImGui::SetFocusID(itemId, window);
+            context.getFocus().focusPressed(itemId, bounds);
         }
 
-        ImGui::FocusWindow(window);
         const float highX = toPosition(context, high, track);
-        const float toLow = std::fabs(pointer - toPosition(context, low, track));
-        const float toHigh = std::fabs(pointer - highX);
-        highActive = toHigh < toLow || (toHigh == toLow && (context.isRightToLeft() ? pointer < highX : pointer > highX));
+        const float toLow = std::fabs(press->start.x - toPosition(context, low, track));
+        const float toHigh = std::fabs(press->start.x - highX);
+        highActive = toHigh < toLow || (toHigh == toLow && (context.isRightToLeft() ? press->start.x < highX : press->start.x > highX));
     }
 
-    Widgets::showFocusRing(context, bounds, itemId, bounds.height * 0.5F);
-
-    if (state.ActiveId != itemId) {
-        return false;
-    }
-
-    if (!frame.isDown()) {
-        ImGui::ClearActiveID();
-        return false;
-    }
-
+    const float pointer = press->position.x;
     const float along = context.isRightToLeft() ? track.getRight() - pointer : pointer - track.x;
     const double picked = Widgets::snap(minimum + static_cast<double>(std::clamp(along / std::max(1.0F, track.width), 0.0F, 1.0F)) * (maximum - minimum), minimum, maximum, step);
     double& moved = highActive ? high : low;
