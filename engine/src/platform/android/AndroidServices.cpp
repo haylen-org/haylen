@@ -14,6 +14,8 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
+#include "platform/SystemService.hpp"
+#include "platform/UserDataService.hpp"
 #include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidAssetPackage.hpp"
 #include "platform/android/AndroidAssetReader.hpp"
@@ -34,11 +36,11 @@ namespace haylen::platform {
 
 port::Services AndroidServices::create() {
     const auto services = std::make_shared<AndroidServices>();
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
-}
-
-std::string_view AndroidServices::getName() const noexcept {
-    return "android";
+    // clang-format off
+    const auto system = std::make_shared<SystemService>("android", &AndroidServices::getSystemInfo, [] { return !AndroidActivity::isTelevision(); }, [] { return true; });
+    // clang-format on
+    const auto userData = std::make_shared<UserDataService>(&AndroidServices::getUserDataDirectory, nullptr, nullptr);
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 }
 
 // Every activity of the process starts the runtime anew, and the first one may have ended before.
@@ -86,13 +88,6 @@ std::filesystem::path AndroidServices::getContentStoreDirectory(std::string_view
     return AndroidContext::getFilesFolder().parent_path() / "no_backup" / (std::string(identifier) + "-content");
 }
 
-void AndroidServices::persistUserData() {}
-
-// Nothing keeps the user data of the apps from them on this platform.
-std::string AndroidServices::getUserDataRefusal() {
-    return {};
-}
-
 // The window of the activity fills its display.
 math::Rect AndroidServices::getWindowFrame() {
     return {0.0F, 0.0F, NativeWindow::getFramebufferSize().x / NativeWindow::getScale(), NativeWindow::getFramebufferSize().y / NativeWindow::getScale()};
@@ -117,14 +112,6 @@ void AndroidServices::requestEveryScreen(std::function<void(SystemAnswer answer)
 
 math::Insets AndroidServices::getSafeAreaInsets() {
     return AndroidActivity::toFramebuffer(AndroidActivity::getSafeAreaInsets());
-}
-
-bool AndroidServices::hasPointerDevice() const noexcept {
-    return !AndroidActivity::isTelevision();
-}
-
-bool AndroidServices::hasKeyRepeats() const noexcept {
-    return true;
 }
 
 Orientation AndroidServices::getOrientation() {

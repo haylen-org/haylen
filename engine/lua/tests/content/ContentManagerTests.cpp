@@ -395,6 +395,7 @@ TEST_F(ContentManagerTest, TellsTheAppThatItPlaysEarlierContentWhenTheUpdateWasD
 TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomethingBringsThem) {
     test::TemporaryDirectory data;
     haylen::platform::HeadlessHost host(data.getPath());
+    host.launchProcess();
     std::map<std::string, std::vector<std::uint8_t>> files;
     files.emplace("haylen.json", test::TestFiles::bytes(R"({"content": {"delivery": [{"match": "levels/**", "mode": "onDemand"}]}})"));
     files.emplace("source/main.lua", test::TestFiles::bytes("started = true"));
@@ -428,6 +429,7 @@ TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomething
 TEST(ContentDevelopmentTest, HoldsTheStartForTheLanguagesThatARuleDeliversLater) {
     test::TemporaryDirectory data;
     haylen::platform::HeadlessHost host(data.getPath());
+    host.launchProcess();
     std::map<std::string, std::vector<std::uint8_t>> files;
     files.emplace("haylen.json", test::TestFiles::bytes(R"({"localization": {"folder": "locale"}, "content": {"delivery": [{"match": "locale/**", "mode": "onDemand"}]}})"));
     files.emplace("source/main.lua", test::TestFiles::bytes("greeting = require('haylen.localization').text('menu.play')"));

@@ -22,7 +22,6 @@
 #include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemFont.hpp"
-#include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/VideoDecoder.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
@@ -40,21 +39,17 @@ namespace haylen::platform {
 // The services of the platform as the player reaches them. Every platform runtime, of the engine or of a port, installs the services of its platform by capability once, and each method answers through the service that has the capability or, where the platform registered none, in the one way that the service of `haylen::port` describes. The services live as long as the process, since other threads may still use them while it exits.
 class Services final {
   public:
-    // Throws `std::invalid_argument` when the platform or the displays are missing, or when services were installed already.
+    // Throws `std::invalid_argument` when the platform, the displays, the system or the user data are missing, or when services were installed already.
     static void install(port::Services value);
 
-    [[nodiscard]] static std::string_view getName() noexcept;
+    // Hands the provisions of the installed services to the runtime plugin of the process, which owns them from then on.
+    [[nodiscard]] static std::vector<port::Provision> takeProvisions() noexcept;
+
     static void initialize();
     static void shutdown() noexcept;
     static void reportError(const core::Json& report);
     [[nodiscard]] static std::vector<std::string> getNativePlugins();
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
-    [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
-    static void persistUserData();
-    [[nodiscard]] static std::string getUserDataRefusal();
-    [[nodiscard]] static SystemInfo getSystemInfo();
-    [[nodiscard]] static bool hasPointerDevice() noexcept;
-    [[nodiscard]] static bool hasKeyRepeats() noexcept;
 
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();
@@ -96,6 +91,7 @@ class Services final {
   private:
     // Throws `std::logic_error` before the runtime installed the services, which no runtime of the engine or of a port reaches.
     [[nodiscard]] static const port::Services& getInstalled();
+    [[nodiscard]] static bool provides(const port::Services& services, std::string_view service) noexcept;
 
     static port::Services& installed;
 };

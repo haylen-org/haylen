@@ -1,9 +1,13 @@
 #include "platform/Services.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "haylen/io/Package.hpp"
+#include "haylen/platform/SystemClient.hpp"
+#include "haylen/platform/UserDataClient.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ScreenRelay.hpp"
 
@@ -16,11 +20,23 @@ void Services::install(port::Services value) {
         throw std::invalid_argument("The services of a platform need its platform and its displays. Register both in \"port::Services\".");
     }
 
+    if (!provides(value, SystemClient::kName) || !provides(value, UserDataClient::kName)) {
+        throw std::invalid_argument("The services of a platform need its system and the folders of its user data. Provide \"haylen.platform.System\" and \"haylen.platform.UserData\" among the provisions of \"port::Services\".");
+    }
+
     if (installed.platform != nullptr) {
         throw std::invalid_argument("The services of the platform were installed already. Install them once, before the first player of the process.");
     }
 
     installed = std::move(value);
+}
+
+std::vector<port::Provision> Services::takeProvisions() noexcept {
+    return std::exchange(installed.provisions, {});
+}
+
+bool Services::provides(const port::Services& services, std::string_view service) noexcept {
+    return std::ranges::any_of(services.provisions, [service](const port::Provision& provision) { return provision.service == service; });
 }
 
 const port::Services& Services::getInstalled() {
@@ -29,10 +45,6 @@ const port::Services& Services::getInstalled() {
     }
 
     return installed;
-}
-
-std::string_view Services::getName() noexcept {
-    return installed.platform->getName();
 }
 
 void Services::initialize() {
@@ -56,30 +68,6 @@ std::vector<std::string> Services::getNativePlugins() {
 
 std::shared_ptr<io::Package> Services::openBundledPackage() {
     return getInstalled().platform->openBundledPackage();
-}
-
-std::filesystem::path Services::getUserDataDirectory(std::string_view identifier) {
-    return getInstalled().platform->getUserDataDirectory(identifier);
-}
-
-void Services::persistUserData() {
-    getInstalled().platform->persistUserData();
-}
-
-std::string Services::getUserDataRefusal() {
-    return getInstalled().platform->getUserDataRefusal();
-}
-
-SystemInfo Services::getSystemInfo() {
-    return getInstalled().platform->getSystemInfo();
-}
-
-bool Services::hasPointerDevice() noexcept {
-    return installed.platform->hasPointerDevice();
-}
-
-bool Services::hasKeyRepeats() noexcept {
-    return installed.platform->hasKeyRepeats();
 }
 
 std::vector<Display> Services::getDisplays() {

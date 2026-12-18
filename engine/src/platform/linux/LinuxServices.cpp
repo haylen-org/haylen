@@ -14,6 +14,8 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
+#include "platform/SystemService.hpp"
+#include "platform/UserDataService.hpp"
 #include "platform/linux/LinuxAccessibility.hpp"
 #include "platform/linux/LinuxDesktop.hpp"
 #include "platform/linux/LinuxFonts.hpp"
@@ -27,11 +29,11 @@ namespace haylen::platform {
 
 port::Services LinuxServices::create() {
     const auto services = std::make_shared<LinuxServices>();
-    return {.platform = services, .displays = services, .desktop = services, .provisions = {port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
-}
-
-std::string_view LinuxServices::getName() const noexcept {
-    return "linux";
+    // clang-format off
+    const auto system = std::make_shared<SystemService>("linux", &LinuxSystem::getInfo, [] { return true; }, [] { return true; });
+    // clang-format on
+    const auto userData = std::make_shared<UserDataService>(&LinuxServices::getUserDataDirectory, nullptr, nullptr);
+    return {.platform = services, .displays = services, .desktop = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
 }
 
 void LinuxServices::initialize() {
@@ -89,25 +91,6 @@ std::filesystem::path LinuxServices::getContentStoreDirectory(std::string_view i
     }
 
     return std::filesystem::path(home) / ".cache" / std::string(identifier) / "content";
-}
-
-void LinuxServices::persistUserData() {}
-
-// Nothing keeps the user data of the apps from them on this platform.
-std::string LinuxServices::getUserDataRefusal() {
-    return {};
-}
-
-SystemInfo LinuxServices::getSystemInfo() {
-    return LinuxSystem::getInfo();
-}
-
-bool LinuxServices::hasPointerDevice() const noexcept {
-    return true;
-}
-
-bool LinuxServices::hasKeyRepeats() const noexcept {
-    return true;
 }
 
 void LinuxServices::setWindowStyle(const WindowStyle& value) {
