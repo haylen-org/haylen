@@ -93,9 +93,6 @@ class Services final {
     static void openScreen(const ScreenRequest& request);
     static void cancelScreen(std::uint64_t id);
 
-    [[nodiscard]] static std::string explainBlockedSocket(std::intptr_t socket);
-    [[nodiscard]] static std::string getNetworkRequirement();
-
     [[nodiscard]] static bool forwardLink(std::string_view identifier, std::string_view url);
     static void listenForLinks(std::string_view identifier);
 

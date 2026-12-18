@@ -48,9 +48,6 @@ class DevelopmentSession;
 // Boundary between the portable engine and a platform. The hosts of the platform layers implement it for real devices, the one of SDL and the one of Android, and the headless host implements it for tests.
 class Host : public Window {
   public:
-    // Explains, from any thread, why the platform blocked the connection of a socket, given its descriptor, or answers an empty text when it blocked nothing or cannot tell.
-    using BlockedReason = std::function<std::string(std::intptr_t socket)>;
-
     // What the platform reports of an output that `openOutput` opened: whether it ended and why, with a sentence for an output that the platform cannot show, and while it shows, the surface that the GPU device draws into, with the size of its drawable in pixels, the pixels in a point of its display, and whether its window reached its place on its display. A window that has not reached its place yet still takes frames, since a window system such as Wayland places a window only once it showed one.
     struct OutputReport {
         std::optional<Output::Ending> ending{};
@@ -161,12 +158,6 @@ class Host : public Window {
 
     // Runs the low and the high frequency motors of a gamepad, each from 0 to 1, for the seconds, where the gamepad and the platform rumble, and does nothing elsewhere. Zero intensities stop the gamepad.
     virtual void rumbleGamepad(std::size_t index, float low, float high, float seconds) = 0;
-
-    // The explanation of blocked sockets that the connections the engine opens itself read when they fail, such as the Local Network Protection of Android. It never refers to the host, so connections that outlive the host may still call it.
-    [[nodiscard]] virtual BlockedReason getBlockedReason() const = 0;
-
-    // The sentence that engine-owned network errors end with while the project of the app lacks what network access needs on this platform, such as the permission `INTERNET` that an Android app does not declare, or an empty text. The engine reads it when an app starts.
-    [[nodiscard]] virtual std::string getNetworkRequirement() const = 0;
 
     // Opens the screen of a plugin over the app, which the engine covered already. The platform keeps the id, the plugin, the screen and the state where it keeps them across the end of the process, and ends the screen exactly once through `ScreenRelay::finish` with the same id, from any thread, with its result or a failure, such as `cancelled` when the user closed it, `notActive` when the platform cannot present it now or `unsupported`. A screen that ended after the process did reaches the next app through `ScreenRelay::restore` with the kept state.
     virtual void openScreen(const ScreenRequest& request) = 0;

@@ -1,22 +1,27 @@
 #include "platform/DevelopmentConnection.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <exception>
 #include <span>
 #include <string_view>
 #include <utility>
 
+#include "core/kernel/ServiceRegistry.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/NetworkClient.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/ConsoleRelay.hpp"
 
 namespace haylen::platform {
 
-DevelopmentConnection::DevelopmentConnection(std::string url, DevelopmentSession& owner, net::WebSocket::BlockedReason blockedReason) : session(owner), address(std::move(url)), explainBlocked(std::move(blockedReason)) {}
+DevelopmentConnection::DevelopmentConnection(std::string url, DevelopmentSession& owner, core::Kernel& processKernel) : session(owner), address(std::move(url)), kernel(processKernel) {}
 
 // The lines that the server sent and no frame ran yet would answer into the socket that goes away here.
 DevelopmentConnection::~DevelopmentConnection() {
@@ -39,7 +44,13 @@ void DevelopmentConnection::pump() {
 }
 
 void DevelopmentConnection::open() {
-    socket = std::make_unique<net::WebSocket>(address, net::WebSocket::Options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}, .blockedReason = explainBlocked});
+    net::WebSocket::Options options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}};
+    const NetworkClient network(kernel.getServices().find(NetworkClient::kName).value_or(HaylenObject{}));
+    if (network.isPresent()) {
+        options.blockedReason = [network](std::intptr_t handle) { return std::string(network.explainBlockedSocket(handle)); };
+    }
+
+    socket = std::make_unique<net::WebSocket>(address, std::move(options));
     socket->opened.connect([this] { sendHello(); });
     socket->received.connect([this](std::string_view data, bool binary) { receive(data, binary); });
     socket->failed.connect([](std::string_view message) { core::Log::warning("The development server is out of reach: {}", message); });
