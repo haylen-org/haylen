@@ -11,7 +11,9 @@
 #include "platform/linux/LinuxAccessibility.hpp"
 #include "platform/linux/LinuxServices.hpp"
 #include "platform/sdl/Runtime.hpp"
-#include "platform/sdl/WaylandFramePacer.hpp"
+#include "platform/sdl/linux/LinuxDisplays.hpp"
+#include "platform/sdl/linux/WaylandDisplays.hpp"
+#include "platform/sdl/linux/WaylandFramePacer.hpp"
 
 namespace haylen::platform {
 
@@ -21,8 +23,8 @@ int LinuxMain::run(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    // A window of a Wayland session takes its frames by the frame callbacks of its surface, and screen readers follow the focus of the window that is active.
-    return sdl::Runtime::run(argc, argv, {.start = &sdl::WaylandFramePacer::attach, .followFocus = &LinuxAccessibility::setActive});
+    // A window of a Wayland session takes its frames by the frame callbacks of its surface and shows at once, since the compositor takes its frames only once it shows, and screen readers follow the focus of the window that is active.
+    return sdl::Runtime::run(argc, argv, {.start = &sdl::WaylandFramePacer::attach, .followFocus = &LinuxAccessibility::setActive, .findDisplay = &sdl::LinuxDisplays::find, .showsWindowAtOnce = &sdl::WaylandDisplays::isSession});
 }
 
 } // namespace haylen::platform
