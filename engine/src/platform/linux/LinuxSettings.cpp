@@ -6,8 +6,7 @@
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/NativeHost.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 
 namespace haylen::platform {
@@ -47,7 +46,7 @@ void LinuxSettings::observe() {
 
 void LinuxSettings::setScreenReader(bool value) {
     accessibility.screenReader = value;
-    NativeHost::getSystemState().setAccessibility(accessibility);
+    Process::getSystemState().reportAccessibilitySettings(accessibility);
 }
 
 bool LinuxSettings::load(void* library) {
@@ -78,17 +77,17 @@ void LinuxSettings::apply(std::string_view space, std::string_view key, void* va
 
     const bool number = isOfType(value, "u") != 0;
     if (space == kAppearance && key == kColorScheme && number) {
-        NativeHost::getSystemState().setTheme(getUint32(value) == kPreferDark ? Theme::Dark : Theme::Light);
+        Process::getSystemState().reportTheme(getUint32(value) == kPreferDark ? Theme::Dark : Theme::Light);
     } else if (space == kAppearance && key == kContrast && number) {
         accessibility.highContrast = getUint32(value) == kHigherContrast;
-        NativeHost::getSystemState().setAccessibility(accessibility);
+        Process::getSystemState().reportAccessibilitySettings(accessibility);
     } else if (space == kAppearance && key == kMotion && number) {
         accessibility.reducedMotion = getUint32(value) == kReducedMotion;
-        NativeHost::getSystemState().setAccessibility(accessibility);
+        Process::getSystemState().reportAccessibilitySettings(accessibility);
     } else if (space == kInterface && key == kTextScaling && isOfType(value, "d") != 0) {
         accessibility.textCurve = TextCurve::uniform(static_cast<float>(getDouble(value)));
         accessibility.textScale = accessibility.textCurve.getFactor();
-        NativeHost::getSystemState().setAccessibility(accessibility);
+        Process::getSystemState().reportAccessibilitySettings(accessibility);
     }
 
     unref(value);

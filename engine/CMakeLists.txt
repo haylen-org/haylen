@@ -753,7 +753,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/SystemInfo.cpp
   src/platform/SystemAnswer.cpp
   src/platform/SystemColors.cpp
-  src/platform/SystemState.cpp
+  src/platform/SystemStateService.cpp
   src/platform/TextCurve.cpp
   src/platform/VideoStream.cpp
   src/platform/Display.cpp
@@ -1263,7 +1263,7 @@ set(HAYLEN_RUNTIME_SOURCES
 )
 # A port brings the platform layer and the services of its platform, which reach the engine through the public API of `haylen/port`.
 if(HAYLEN_PORT_PLATFORM)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/port/BridgeReplies.cpp src/port/GpuDevices.cpp src/port/Player.cpp src/port/PortHost.cpp src/port/SystemReports.cpp ${HAYLEN_PORT_RUNTIME_SOURCES})
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/port/BridgeReplies.cpp src/port/GpuDevices.cpp src/port/Player.cpp src/port/PortHost.cpp ${HAYLEN_PORT_RUNTIME_SOURCES})
 elseif(APPLE)
   set(HAYLEN_APPLE_SOURCES
     src/platform/apple/AppleAccessibility.mm

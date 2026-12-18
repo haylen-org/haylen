@@ -16,6 +16,7 @@ std::optional<std::string_view> Process::start(const Runtime& runtime) {
     }
 
     auto plugin = std::make_unique<RuntimePlugin>(runtime.name);
+    plugin->provide(getSystemState());
     for (void (*add)(RuntimePlugin&) : runtime.capabilities) {
         add(*plugin);
     }
@@ -28,6 +29,12 @@ std::optional<std::string_view> Process::start(const Runtime& runtime) {
 
     Player::setRuntime(std::move(plugin));
     return std::nullopt;
+}
+
+// Other threads may report until the process ends, so the state is never destroyed.
+SystemStateService& Process::getSystemState() noexcept {
+    static SystemStateService& state = *new SystemStateService();
+    return state;
 }
 
 } // namespace haylen::platform

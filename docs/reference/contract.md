@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 22 of the contract.
+The engine follows version 23 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
 
 ### `haylen.platform.Accessibility`
 
@@ -776,6 +776,143 @@ A singleton service. The folders where the platform keeps the files of each app,
 | `getDirectory(identifier: string)` | `string` | `frame` | `failed` | Answers the folder of the user data of an app. |
 | `persist()` | Nothing | `any` | `failed` | Commits the user data where the platform saves it only on request, such as the database of a browser, and does nothing where every write is saved. |
 | `getRefusal()` | `string` | `frame` | `failed` | Answers why the apps cannot use their user data now, such as a web page whose user data another tab of the site holds. The storage of an app that starts then refuses every call with it. |
+
+### `haylen.platform.SystemState`
+
+A singleton service. What the system tells the engine whenever it changes, which the runtime of every platform reports from any thread and the engine reads on the frame thread: the theme, the battery, the power saving mode, the thermal state, the time zone, the languages of the person and the accessibility settings, which belong to the process so every app that starts reads the last report, and the memory warnings, the links that open the app and the actions of the screen reader. The plugin of the runtime provides it. The C++ layer calls it through `platform::SystemStateClient` and implements it through `platform::SystemStateProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setTheme(theme: enum<Theme>)` | Nothing | `any` | None | Reports the theme. |
+| `setBattery(battery: struct<Battery>)` | Nothing | `any` | `unsupported` | Reports the battery. |
+| `setPowerSaving(mode: enum<PowerSaving>)` | Nothing | `any` | None | Reports the power saving mode. |
+| `setThermalState(state: enum<ThermalState>)` | Nothing | `any` | None | Reports the thermal state. |
+| `setTimeZone(zone: string)` | Nothing | `any` | `failed` | Reports the time zone. |
+| `setLanguages(languages: struct<Languages>)` | Nothing | `any` | `failed`, `unsupported` | Reports the languages the person prefers. A text that is no language tag is left out with a warning, and the canonical form of each tag stays once. |
+| `setAccessibilitySettings(settings: struct<AccessibilitySettings>)` | Nothing | `any` | `invalid`, `unsupported` | Reports the accessibility settings. |
+| `raiseMemoryWarning(level: enum<MemoryLevel>)` | Nothing | `any` | None | Tells that the device runs short of memory, which the app hears at its next frame. |
+| `receiveLink(url: string)` | Nothing | `any` | `failed` | Hands over a link that opened the app or reached it while it runs, which the app hears as `linkOpened`. |
+| `performAccessibility(action: struct<AccessibilityAction>)` | Nothing | `any` | `failed`, `unsupported` | Hands over an action of the screen reader, which the interface of the app takes at its next frame. |
+| `getRevision()` | `u64` | `frame` | None | Answers a number that grows with every report that changes the theme, the battery, the power saving mode, the thermal state, the time zone, the languages or the accessibility settings, so the engine reads them again only when it grew. |
+| `getTheme()` | `enum<Theme>` | `frame` | None | Answers the theme as the platform last reported it, light before any report. |
+| `getBattery()` | `struct<Battery>` | `frame` | None | Answers the battery as the platform last reported it. |
+| `getPowerSaving()` | `enum<PowerSaving>` | `frame` | None | Answers the power saving mode as the platform last reported it. |
+| `getThermalState()` | `enum<ThermalState>` | `frame` | None | Answers the thermal state as the platform last reported it. |
+| `getTimeZone()` | `string` | `frame` | `failed` | Answers the time zone as the platform last reported it. |
+| `getLanguages()` | `struct<Languages>` | `frame` | `failed` | Answers the languages the person prefers as the platform last reported them. |
+| `getAccessibilitySettings()` | `struct<AccessibilitySettings>` | `frame` | `failed` | Answers the accessibility settings as the platform last reported them. |
+
+#### The enum `SystemState.Theme` of platform
+
+Whether the system shows light or dark colors.
+
+| Value | Description |
+| --- | --- |
+| `light` | Light colors. |
+| `dark` | Dark colors. |
+
+#### The enum `SystemState.BatteryState` of platform
+
+What the battery does.
+
+| Value | Description |
+| --- | --- |
+| `unknown` | The platform does not tell it. |
+| `charging` | The battery charges. |
+| `discharging` | The device runs on the battery. |
+| `full` | The battery is full while the device is plugged in. |
+| `none` | The device has no battery. |
+
+#### The enum `SystemState.PowerSaving` of platform
+
+Whether the person turned the power saving mode of the system on.
+
+| Value | Description |
+| --- | --- |
+| `unknown` | The platform does not tell it. |
+| `off` | The mode is off. |
+| `on` | The mode is on, so the app does less to save the battery. |
+
+#### The enum `SystemState.ThermalState` of platform
+
+How hot the device runs as the system judges it, where the system slows the device down to cool it.
+
+| Value | Description |
+| --- | --- |
+| `unknown` | The platform does not tell it. |
+| `nominal` | The device runs cool. |
+| `fair` | The device runs warm. |
+| `serious` | The system slows the device down. |
+| `critical` | The system slows the device down hard and may close the app. |
+
+#### The enum `SystemState.MemoryLevel` of platform
+
+How short of memory the device runs.
+
+| Value | Description |
+| --- | --- |
+| `warning` | The app should free what it can build again. |
+| `critical` | The system may end the app unless it frees memory now. |
+
+#### The enum `SystemState.ColorRole` of platform
+
+A color that forced colors set, the order of the colors of `AccessibilitySettings.colors`.
+
+| Value | Description |
+| --- | --- |
+| `canvas` | The background of the app. |
+| `canvasText` | The text on the background. |
+| `linkText` | The text of links. |
+| `grayText` | The text of what is disabled. |
+| `highlight` | The background of what is selected. |
+| `highlightText` | The text of what is selected. |
+| `buttonFace` | The background of buttons. |
+| `buttonText` | The text of buttons. |
+
+#### The struct `SystemState.Battery` of platform
+
+The battery of the device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<BatteryState>` | What the battery does. |
+| `charging` | `bool` | Whether the battery charges. |
+| `hasLevel` | `bool` | Whether the platform tells the charge. |
+| `level` | `f32` | The charge from 0 to 1, while `hasLevel` is set. |
+
+#### The struct `SystemState.Languages` of platform
+
+The languages the person prefers.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tags` | `list<string>` | The tags of BCP 47 of the languages, most preferred first, in any case and with either separator. |
+
+#### The struct `SystemState.AccessibilitySettings` of platform
+
+The accessibility settings of the system, where a platform that has no such setting reports its default.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `textScale` | `f32` | How much larger the system draws body text than its normal size, where 1 is the normal size. |
+| `textSizes` | `list<f32>` | How large the system draws text of each family, as the sizes in points that text of the sample sizes of the engine takes, one row of the 12 samples for each of the 6 families display, headline, title, body, label and caption, or no size where the system grows text of every size by the text scale alike. |
+| `reducedMotion` | `bool` | Whether the person asked for less motion. |
+| `highContrast` | `bool` | Whether the person asked for higher contrast. |
+| `reducedTransparency` | `bool` | Whether the person asked for less transparency. |
+| `screenReader` | `bool` | Whether a screen reader runs. |
+| `colors` | `list<color>` | The colors that the system forces on every app while forced colors are on, one for each value of `ColorRole` in its order, or no color while they are off. |
+
+#### The struct `SystemState.AccessibilityAction` of platform
+
+An action of the screen reader on an element of the tree that the service `Accessibility` took.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `element` | `u64` | The id of the element. |
+| `action` | `enum<Accessibility.Action>` | The action. |
+| `selectionStart` | `u32` | The first grapheme of the selection that the action `setSelection` makes. |
+| `selectionEnd` | `u32` | The grapheme after the selection that the action `setSelection` makes. |
+| `text` | `string` | The text that the action `replaceText` puts in the field. |
 
 ### `haylen.platform.CrashReports`
 

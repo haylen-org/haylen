@@ -4,7 +4,7 @@
 
 #include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/LinkRelay.hpp"
+#include "platform/SystemStateService.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 
 namespace haylen::platform {
@@ -112,7 +112,7 @@ void LinuxLinks::methodCalled(void*, const char*, const char*, const char*, cons
             void* links = getChild(parameters, 0);
             for (std::size_t index = 0, count = countChildren(links); index < count; ++index) {
                 void* link = getChild(links, index);
-                LinkRelay::receive(getString(link, nullptr));
+                SystemStateService::reportLink(getString(link, nullptr));
                 unref(link);
             }
 

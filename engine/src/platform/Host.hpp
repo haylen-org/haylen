@@ -102,25 +102,6 @@ class Host : public Window {
     // Hands the error that stopped the app to native code as the JSON report of `core::AppError::toJson`, with its `message`, `file`, `line`, `traceback` and `frames`.
     virtual void reportError(const core::Json& report) = 0;
 
-    // The theme and the battery as the platform last reported them, which the engine reads once per frame.
-    [[nodiscard]] virtual Theme getTheme() const = 0;
-    [[nodiscard]] virtual Battery getBattery() const = 0;
-
-    // Whether the power saving mode of the system is on, such as the low power mode of Apple platforms or the battery saver of Android and Windows, or empty where the platform does not tell, which the engine reads once per frame.
-    [[nodiscard]] virtual std::optional<bool> getPowerSaving() const = 0;
-
-    // How hot the device runs as the system judges it, such as the thermal state of Apple platforms or the thermal status of Android, or `Unknown` where the platform does not tell, which the engine reads once per frame.
-    [[nodiscard]] virtual ThermalState getThermalState() const = 0;
-
-    // The IANA name of the time zone of the device, such as `America/Sao_Paulo`, or an empty text where the platform does not tell, which the engine reads once per frame.
-    [[nodiscard]] virtual std::string getTimeZone() const = 0;
-    // The languages the person prefers, most preferred first, in their canonical form, as the platform last reported them, with the revision that grows whenever they change. The engine reads the revision once per frame and the languages when it changed.
-    [[nodiscard]] virtual std::vector<std::string> getLanguages() const = 0;
-    [[nodiscard]] virtual std::uint64_t getLanguagesRevision() const = 0;
-
-    // The accessibility settings as the platform last reported them, which the engine reads once per frame to publish `accessibilitySettingsChanged`.
-    [[nodiscard]] virtual AccessibilitySettings getAccessibilitySettings() const = 0;
-
     // Opens a decoder of the video file that the reader reads, which the engine calls on a worker of the I/O pool, so several may open at once. Returns null where the platform has no decoder of video files, and throws `std::runtime_error` for a file the platform cannot decode.
     [[nodiscard]] virtual std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) = 0;
 

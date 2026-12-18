@@ -6,8 +6,7 @@
 #include <cstddef>
 #include <string_view>
 
-#include "platform/NativeHost.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 #include "platform/windows/WindowsPowerStatus.hpp"
 #include "platform/windows/WindowsSettings.hpp"
 #include "platform/windows/WindowsText.hpp"
@@ -28,15 +27,15 @@ SystemInfo WindowsSystem::getInfo() {
 }
 
 void WindowsSystem::reportTheme() {
-    NativeHost::getSystemState().setTheme(WindowsSettings::readTheme());
+    Process::getSystemState().reportTheme(WindowsSettings::readTheme());
 }
 
 void WindowsSystem::reportLanguages() {
-    NativeHost::getSystemState().setLanguages(getLanguages());
+    Process::getSystemState().reportLanguages(getLanguages());
 }
 
 void WindowsSystem::reportAccessibility() {
-    NativeHost::getSystemState().setAccessibility(WindowsSettings::readAccessibility());
+    Process::getSystemState().reportAccessibilitySettings(WindowsSettings::readAccessibility());
 }
 
 // The status flag tells whether the battery saver, which Windows 11 calls the energy saver, is on.
@@ -46,12 +45,12 @@ void WindowsSystem::reportPowerStatus() {
         return;
     }
 
-    NativeHost::getSystemState().setBattery(WindowsPowerStatus::toBattery(status.ACLineStatus, status.BatteryFlag, status.BatteryLifePercent));
-    NativeHost::getSystemState().setPowerSaving(status.SystemStatusFlag == kPowerSaverOn);
+    Process::getSystemState().reportBattery(WindowsPowerStatus::toBattery(status.ACLineStatus, status.BatteryFlag, status.BatteryLifePercent));
+    Process::getSystemState().reportPowerSaving(status.SystemStatusFlag == kPowerSaverOn);
 }
 
 void WindowsSystem::reportTimeZone() {
-    NativeHost::getSystemState().setTimeZone(getTimeZone());
+    Process::getSystemState().reportTimeZone(getTimeZone());
 }
 
 // Reads the real version from `ntdll`, because `GetVersionEx` reports an older one to applications without a compatibility manifest.
