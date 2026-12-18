@@ -15,8 +15,7 @@ haylen app prepare|build|verify|run|test|check|package|sign|zip|shaders|serve|ca
 haylen app bake collision|fracture
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
-haylen test
-haylen engine configure|build|bench|fuzz|coverage|format|contract|clean|tools|consumers
+haylen engine configure|build|test|bench|fuzz|coverage|format|contract|clean|tools|consumers
 ```
 
 Every command also takes `--verbose`, `--json` and `--jobs`, and `haylen` alone takes `--version`. With `--json`, a command prints `{"ok": true, "result": {...}}` when it succeeds and `{"ok": false, "error": {...}}` when it fails, as [options of every command](../tools/build.md#options-of-every-command) describes. The sections below list the `result` of each command.
@@ -567,41 +566,10 @@ Result: `folder`, the key folder, and `report`.
 
 ## The engine
 
-### test
-
-```sh
-haylen test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizers address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--graphics-api <api>] [--device <identifier>] [--libraries] [--compiler gcc] [--port]
-```
-
-Builds and runs the engine tests of this machine by default. The [testing guide](../tools/testing.md#running-the-tests) explains each mode.
-
-| Option | Meaning |
-| --- | --- |
-| `--target` | The target that the tests build for and run on, with the names of the app commands and `haylen devices`: `macos`, `windows`, `linux`, `web`, `android`, `ios-simulator`, `tvos-simulator`, `visionos-simulator`, `catalyst`, `ios`, `tvos` or `visionos`, this machine by default. |
-| `--config` | The configuration of the build tree, `Debug` by default. |
-| `--sanitizers` | A tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer. |
-| `--cmake-target` | A CMake target that builds before CTest runs, which repeats, every target of the tree by default. |
-| `--shard` | Runs one of the equal parts of the engine tests of this machine, or of the checks of the web with `--target web`, such as `2/4`, so several machines run them side by side and together run each test once. |
-| `--gpu` | Runs the GPU tests instead of the engine tests. |
-| `--graphics-api` | A name of `gpu::Device::kApiNames` that the GPU tests, or the pages of the checks of the web, use alone. |
-| `--device` | The device, simulator or emulator of the target, which `haylen devices` lists. |
-| `--libraries` | With `--target android`, runs the tests of the Android libraries of the engine instead: the tests of `src/test` on the Java of this machine and the instrumented tests of `src/androidTest` on the device of `--device` or on an emulator that it starts. Gradle installs the test app, runs it and uninstalls it. |
-| `--compiler` | Compiles every source of every target of the engine with the GCC of this Linux machine and warnings as errors instead, without linking, as [the check of GCC](../tools/testing.md#the-check-of-gcc) describes. It takes `--config` alone and runs on Linux alone. |
-| `--port` | Builds the engine with the test port and plays its app instead. |
-
-Result: the build tree with what ran, which depends on what the command ran:
-
-- The engine tests: `tree`, `configuration`, `sanitizers` and `shard`.
-- The GPU tests: `tree`, `graphicsApi` and the `output` folder of their images, with the `target` or the `abi` and the `device` where they ran on the web, Android and the Apple platforms.
-- The checks of the web: `graphicsApi`, `memory` and `shard`.
-- The tests of the Android libraries: `tree`, `abi` and `reports`.
-- The check of GCC: `tree`, `compiler` and `configuration`.
-- The test port: `tree` and `app`.
-
 ### engine configure
 
 ```sh
-haylen engine configure [--config Debug|Release|RelWithDebInfo] [--sanitizers address|thread] [--xcode]
+haylen engine configure [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--xcode]
 ```
 
 Configures the build tree of the engine of this machine under `build/engine/`, with its tests, benchmarks, tools and player, for developing the engine. With `--xcode` the tree uses the Xcode generator of macOS.
@@ -611,12 +579,44 @@ Result: `tree`.
 ### engine build
 
 ```sh
-haylen engine build [--config] [--sanitizers] [--xcode] [--cmake-target <cmake target>...]
+haylen engine build [--config] [--sanitizer] [--xcode] [--cmake-target <cmake target>...]
+haylen engine build --compiler gcc [--config]
 ```
 
 Configures the tree when it needs it and builds every CMake target, or each one that `--cmake-target` names. The option takes CMake targets, so it has a name of its own, and `--target` names the targets of apps and SDKs in every other command.
 
-Result: `tree` and `targets`.
+With `--compiler gcc` it compiles every source of every target of the engine with the GCC of this Linux machine and warnings as errors instead, in a tree of its own and without linking, as [the check of GCC](../tools/testing.md#the-check-of-gcc) describes. It takes `--config` alone and runs on Linux alone.
+
+Result: `tree` and `targets`, or with `--compiler` `tree`, `compiler` and `configuration`.
+
+### engine test
+
+```sh
+haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--graphics-api <api>] [--device <identifier>] [--libraries] [--port]
+```
+
+Builds and runs the engine tests of this machine by default. The [testing guide](../tools/testing.md#running-the-tests) explains each mode.
+
+| Option | Meaning |
+| --- | --- |
+| `--target` | The target that the tests build for and run on, with the names of the app commands and `haylen devices`: `macos`, `windows`, `linux`, `web`, `android`, `ios-simulator`, `tvos-simulator`, `visionos-simulator`, `catalyst`, `ios`, `tvos` or `visionos`, this machine by default. |
+| `--config` | The configuration of the build tree, `Debug` by default. |
+| `--sanitizer` | A tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer. |
+| `--cmake-target` | A CMake target that builds before CTest runs, which repeats, every target of the tree by default. |
+| `--shard` | Runs one of the equal parts of the engine tests of this machine, or of the checks of the web with `--target web`, such as `2/4`, so several machines run them side by side and together run each test once. |
+| `--gpu` | Runs the GPU tests instead of the engine tests. |
+| `--graphics-api` | A name of `gpu::Device::kApiNames` that the GPU tests, or the pages of the checks of the web, use alone. |
+| `--device` | The device, simulator or emulator of the target, which `haylen devices` lists. |
+| `--libraries` | With `--target android`, runs the tests of the Android libraries of the engine instead: the tests of `src/test` on the Java of this machine and the instrumented tests of `src/androidTest` on the device of `--device` or on an emulator that it starts. Gradle installs the test app, runs it and uninstalls it. |
+| `--port` | Builds the engine with the test port and plays its app instead. |
+
+Result: the build tree with what ran, which depends on what the command ran:
+
+- The engine tests: `tree`, `configuration`, `sanitizer` and `shard`.
+- The GPU tests: `tree`, `graphicsApi` and the `output` folder of their images, with the `target` or the `abi` and the `device` where they ran on the web, Android and the Apple platforms.
+- The checks of the web: `graphicsApi`, `memory` and `shard`.
+- The tests of the Android libraries: `tree`, `abi` and `reports`.
+- The test port: `tree` and `app`.
 
 ### engine bench
 
@@ -649,7 +649,7 @@ Result: `tree`, `fuzzers` and `seconds`.
 ### engine coverage
 
 ```sh
-haylen engine coverage [--sanitizers address|thread]
+haylen engine coverage [--sanitizer address|thread]
 ```
 
 Measures the coverage of the engine tests with the source-based coverage of LLVM and writes its report.

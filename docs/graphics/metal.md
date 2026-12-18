@@ -69,7 +69,7 @@ Uniform blocks take the buffer indices from 0 of each stage, and vertex buffers 
 With validation on, the device sets `MTL_DEBUG_LAYER` before it makes its first device, which loads the API validation layer of Metal, and asks command buffers for the execution status of each encoder. A command buffer that fails names the pass that faulted in the log. Every object takes its label and debug groups become groups of the command buffer, which the frame capture of Xcode shows.
 
 ```sh
-haylen test --graphics-api metal
+haylen engine test --graphics-api metal
 ```
 
 ## Lost devices
