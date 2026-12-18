@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `529220f7cac4efabfb495b309f97125b48293f7e04713c15f50a49dfff1b5e59`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dea0550c27ddac93ab0bfb31c000d5e92c326899ad5472efa6c09ccb3629691e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 // What an element is to a screen reader.
 enum HaylenPlatformAccessibilityRole { HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_GROUP = 0, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT = 1, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_HEADING = 2, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_IMAGE = 3, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_BUTTON = 4, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_CHECK_BOX = 5, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SWITCH = 6, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_GROUP = 7, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_BUTTON = 8, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB_LIST = 9, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB = 10, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SLIDER = 11, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT_FIELD = 12, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_COMBO_BOX = 13, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PROGRESS_BAR = 14, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LIST = 15, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU = 16, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU_ITEM = 17, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SCROLL_AREA = 18, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LINK = 19, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_DIALOG = 20, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_ALERT = 21, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PLAY_AREA = 22 };
@@ -228,6 +228,66 @@ typedef struct HaylenPlatformDisplaysInput {
 // The id of the type of `HaylenPlatformDisplaysInput`, the hash of `haylen.platform.Displays.Input`.
 static const uint64_t HAYLEN_PLATFORM_DISPLAYS_INPUT_TYPE = 0xE95812F45E487F38ULL;
 
+// What happened.
+enum HaylenPlatformEventQueueType { HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEY_DOWN = 0, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEY_UP = 1, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_CHARACTER = 2, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_DOWN = 3, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_UP = 4, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_MOVE = 5, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_SCROLL = 6, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_ENTER = 7, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_LEAVE = 8, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_BEGAN = 9, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_MOVED = 10, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_ENDED = 11, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_CANCELLED = 12, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_RESIZED = 13, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_SUSPENDED = 14, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_RESUMED = 15, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_FOCUS_GAINED = 16, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_FOCUS_LOST = 17, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_QUIT_REQUESTED = 18, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_LOW_MEMORY = 19, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TEXT_EDITED = 20, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TEXT_ACTION = 21, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEYBOARD_CHANGED = 22, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_NETWORK_CHANGED = 23, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_INTERRUPTION_BEGAN = 24, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_INTERRUPTION_ENDED = 25, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_WINDOW_MOVED = 26, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_DISPLAYS_CHANGED = 27, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_OUTPUT_CHANGED = 28, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_AUDIO_SERVICES_RESET = 29, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_WINDOW_ATTACHED = 30, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_WINDOW_DETACHED = 31 };
+
+// A button of the mouse.
+enum HaylenPlatformEventQueueMouseButton { HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_LEFT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_RIGHT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_MIDDLE = 2 };
+
+// How a native text field ended its editing.
+enum HaylenPlatformEventQueueTextAction { HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_SUBMIT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_NEXT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_CANCEL = 2, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_DISMISSED = 3 };
+
+// A finger on the screen.
+typedef struct HaylenPlatformEventQueueTouchPoint {
+    HaylenStruct header;
+    uint64_t id;
+    HaylenVec2 position;
+    bool changed;
+} HaylenPlatformEventQueueTouchPoint;
+
+// The id of the type of `HaylenPlatformEventQueueTouchPoint`, the hash of `haylen.platform.EventQueue.TouchPoint`.
+static const uint64_t HAYLEN_PLATFORM_EVENT_QUEUE_TOUCH_POINT_TYPE = 0x3EA4307DCE547FD7ULL;
+
+// An event, whose fields beyond `type` carry what its type tells.
+typedef struct HaylenPlatformEventQueueEvent {
+    HaylenStruct header;
+    uint32_t type;
+    HaylenString key;
+    bool repeat;
+    bool typedOnScreen;
+    bool fromBackButton;
+    bool shift;
+    bool control;
+    bool alt;
+    bool super;
+    uint32_t character;
+    uint32_t mouseButton;
+    bool fromTouch;
+    HaylenVec2 position;
+    HaylenVec2 delta;
+    HaylenVec2 scroll;
+    bool preciseScroll;
+    uint32_t scrollPhase;
+    const HaylenPlatformEventQueueTouchPoint* touches;
+    size_t touchesCount;
+    uint64_t field;
+    uint64_t revision;
+    HaylenString text;
+    int32_t selectionStart;
+    int32_t selectionEnd;
+    int32_t compositionStart;
+    int32_t compositionEnd;
+    uint32_t textAction;
+    HaylenRect keyboardFrame;
+    bool online;
+    uint32_t memoryLevel;
+    uint32_t output;
+    HaylenString display;
+} HaylenPlatformEventQueueEvent;
+
+// The id of the type of `HaylenPlatformEventQueueEvent`, the hash of `haylen.platform.EventQueue.Event`.
+static const uint64_t HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE = 0x3D495386AF6F8050ULL;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAccessibilityTable`.
 static const char HAYLEN_PLATFORM_ACCESSIBILITY_SERVICE[] = "haylen.platform.Accessibility";
 
@@ -409,6 +469,17 @@ typedef struct HaylenPlatformDisplaysTable {
     // Removes a display, which ends its output as `disconnected` in the next frame of the engine.
     void (*remove)(void* self, HaylenString id);
 } HaylenPlatformDisplaysTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformEventQueueTable`.
+static const char HAYLEN_PLATFORM_EVENT_QUEUE_SERVICE[] = "haylen.platform.EventQueue";
+
+// The events of the window and of the player that the runtime of every platform hands the engine: keys, text, the mouse, touches, the edits of native text fields and what happens to the window and the app. Positions are in the pixels of the framebuffer. The engine provides it, and the runtime of every platform posts the events it receives from any thread.
+typedef struct HaylenPlatformEventQueueTable {
+    // Queues an event, which the player handles at its next frame.
+    HaylenResult (*post)(void* self, const HaylenPlatformEventQueueEvent* event, HaylenError* error);
+    // Hands an event to the player at once, or at its next frame while the debugger halts the app.
+    HaylenResult (*handle)(void* self, const HaylenPlatformEventQueueEvent* event, HaylenError* error);
+} HaylenPlatformEventQueueTable;
 
 #ifdef __cplusplus
 }

@@ -270,6 +270,7 @@ set(HAYLEN_TEST_SOURCES
   platform/AndroidHandledMessagesTests.cpp
   platform/AndroidKeyClaimsTests.cpp
   platform/AndroidYuvImageTests.cpp
+  platform/EventQueueServiceTests.cpp
   platform/FrameTimerTests.cpp
   platform/GraphicsStartupTests.cpp
   platform/GraphicsApiOrderTests.cpp
@@ -426,7 +427,7 @@ target_include_directories(haylen-test-support PUBLIC "${CMAKE_CURRENT_LIST_DIR}
 haylen_enable_warnings(haylen-test-support)
 haylen_enable_coverage(haylen-test-support)
 
-add_executable(haylen-tests ${HAYLEN_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/platform/NativeHost.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/Player.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/Process.cpp" "${HAYLEN_ENGINE_DIR}/src/port/PortHost.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Events.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/FullscreenRequest.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Gamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/GlContext.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Hints.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Keys.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/OutputPlacement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/PostedEvents.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/TextInput.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/WaylandDisplays.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Window.cpp")
+add_executable(haylen-tests ${HAYLEN_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/platform/EventQueueService.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/NativeHost.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/Player.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/Process.cpp" "${HAYLEN_ENGINE_DIR}/src/port/PortHost.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Events.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/FullscreenRequest.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Gamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/GlContext.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Hints.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Keys.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/OutputPlacement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/PostedEvents.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/TextInput.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/WaylandDisplays.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/sdl/Window.cpp")
 set_target_properties(haylen-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 # The tests export the variables that the drivers of a laptop with two GPUs read, like the player and the apps.
 if(WIN32)
