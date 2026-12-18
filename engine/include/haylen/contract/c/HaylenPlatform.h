@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5c0ab398fdf1ab52f7ccf7454bc6d5376f0f845bf98c64ecc4d8fd0d5fca7614`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f1d02e01de5b99a770ab485d8ae3e4f2f2abdd211a7570baf8f02b3d301133db`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,21 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the reports of native crashes and the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the reports of native crashes and the displays that plugins show the app on.
+
+// The orientation that the person turns the device to.
+enum HaylenPlatformTurnScreenOrientation { HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_PORTRAIT = 1 };
+
+// What the screen shows.
+typedef struct HaylenPlatformTurnScreenRequest {
+    HaylenStruct header;
+    uint32_t orientation;
+    HaylenColor background;
+    HaylenColor darkBackground;
+} HaylenPlatformTurnScreenRequest;
+
+// The id of the type of `HaylenPlatformTurnScreenRequest`, the hash of `haylen.platform.TurnScreen.Request`.
+static const uint64_t HAYLEN_PLATFORM_TURN_SCREEN_REQUEST_TYPE = 0x14697359E56452A9ULL;
 
 // Whether a display shows light or dark colors.
 enum HaylenPlatformDisplaysAppearance { HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_UNSPECIFIED = 0, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_LIGHT = 1, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_DARK = 2 };
@@ -78,6 +92,21 @@ typedef struct HaylenPlatformNetworkTable {
     // Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text.
     HaylenString (*getRequirement)(void* self);
 } HaylenPlatformNetworkTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformTurnScreenTable`.
+static const char HAYLEN_PLATFORM_TURN_SCREEN_SERVICE[] = "haylen.platform.TurnScreen";
+
+// The screen that asks the person to turn the device, on a platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS always does and Android does on large screens. While the system leaves the shape of the window free, the engine fits the design of an app of one orientation into a window of the other shape, and covers the window with this screen while such a window fills its screen, where only turning the device gives the app its shape.
+typedef struct HaylenPlatformTurnScreenTable {
+    // Answers whether the system leaves the shape of the window free now, which may change while the app runs, such as when a foldable device opens its large screen.
+    bool (*isWindowShapeFree)(void* self);
+    // Answers whether the window covers its whole screen, so the person gives it another shape only by turning the device.
+    bool (*isWindowFillingScreen)(void* self);
+    // Covers the window with the screen, which takes the input of the pointer and the touches until it hides, or replaces what it shows.
+    HaylenResult (*show)(void* self, const HaylenPlatformTurnScreenRequest* request, HaylenError* error);
+    // Removes the screen from the window.
+    void (*hide)(void* self);
+} HaylenPlatformTurnScreenTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformCrashReportsTable`.
 static const char HAYLEN_PLATFORM_CRASH_REPORTS_SERVICE[] = "haylen.platform.CrashReports";

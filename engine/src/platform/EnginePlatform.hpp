@@ -22,6 +22,7 @@
 #include "haylen/platform/FoldSimulation.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
+#include "haylen/platform/TurnScreenClient.hpp"
 
 namespace haylen::graphics {
 class FrameComposer;
@@ -122,6 +123,10 @@ class EnginePlatform final {
     [[nodiscard]] math::Insets getSafeAreaInsets() const;
 
     void showTurnScreen(bool value);
+
+    // Whether the system leaves the shape of the window free now and whether the window fills its screen, which the windows of a platform without `haylen.platform.TurnScreen` never leave free and always fill.
+    [[nodiscard]] bool isWindowShapeFree() const noexcept;
+    [[nodiscard]] bool isWindowFillingScreen() const noexcept;
     void setStatusBarColor(std::optional<math::Color> value) noexcept;
     [[nodiscard]] std::optional<math::Color> getStatusBarColor() const noexcept;
     void setBackLeavesApp(bool value) noexcept;
@@ -148,7 +153,6 @@ class EnginePlatform final {
     [[nodiscard]] core::Engine::AppState getForegroundState() const noexcept;
     [[nodiscard]] core::Engine::AppState getWindowState() const noexcept;
     [[nodiscard]] core::Engine::AppState getSuspendedState() const noexcept;
-    [[nodiscard]] static BackgroundAudioClient findBackgroundAudio(core::Kernel& kernel);
 
     core::Engine& engine;
     core::EngineState& state;
@@ -172,6 +176,7 @@ class EnginePlatform final {
     bool fullscreen = false;
     math::Vec2 windowPosition;
     Orientation orientation = Orientation::Landscape;
+    TurnScreenClient turnScreen;
     bool turnScreenShown = false;
     math::Rect safeRect;
     math::Insets reservedInsets;

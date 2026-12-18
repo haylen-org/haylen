@@ -34,6 +34,7 @@
 #include "platform/headless/HeadlessCrashReports.hpp"
 #include "platform/headless/HeadlessNetwork.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
+#include "platform/headless/HeadlessTurnScreen.hpp"
 
 namespace haylen::platform {
 
@@ -349,19 +350,6 @@ class HeadlessHost final : public Host {
         return nativeViews.isAppCovered();
     }
 
-    // The headless window takes the orientations of the app, as the window of a phone does, until a test gives it the free shape of an iPad window, which fills its screen until the test says otherwise.
-    [[nodiscard]] bool isWindowShapeFree() const override {
-        return windowShapeFree;
-    }
-    [[nodiscard]] bool isWindowFillingScreen() const override {
-        return windowFillingScreen;
-    }
-    void showTurnScreen(const port::TurnScreenService::Request& value) override {
-        turnScreen = value;
-    }
-    void hideTurnScreen() override {
-        turnScreen.reset();
-    }
     [[nodiscard]] std::vector<std::string> getNativePlugins() const override {
         return nativePlugins;
     }
@@ -700,15 +688,15 @@ class HeadlessHost final : public Host {
         return orientationLock;
     }
     void setWindowShapeFree(bool value) noexcept {
-        windowShapeFree = value;
+        turnScreen.setWindowShapeFree(value);
     }
     void setWindowFillingScreen(bool value) noexcept {
-        windowFillingScreen = value;
+        turnScreen.setWindowFillingScreen(value);
     }
 
     // What the turn screen shows while the engine covers the window with it.
-    [[nodiscard]] const std::optional<port::TurnScreenService::Request>& getTurnScreen() const noexcept {
-        return turnScreen;
+    [[nodiscard]] const std::optional<TurnScreenClient::Request>& getTurnScreen() const noexcept {
+        return turnScreen.getShown();
     }
     [[nodiscard]] int getPersistCount() const noexcept {
         return persistCount;
@@ -743,12 +731,13 @@ class HeadlessHost final : public Host {
         return cancelledScreens;
     }
 
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background, the reports of native crashes and the network. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background, the reports of native crashes, the network and the turn screen. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(backgroundAudio);
         plugin->provide(crashReports);
         plugin->provide(network);
+        plugin->provide(turnScreen);
         return plugin;
     }
 
@@ -801,6 +790,7 @@ class HeadlessHost final : public Host {
     HeadlessBackgroundAudio backgroundAudio;
     HeadlessCrashReports crashReports;
     HeadlessNetwork network;
+    HeadlessTurnScreen turnScreen;
     core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;
     std::function<std::unique_ptr<gpu::Device>()> gpuDeviceMaker;
@@ -872,9 +862,6 @@ class HeadlessHost final : public Host {
     std::string clipboard;
     Cursor cursor = Cursor::Default;
     Orientation orientationLock = Orientation::Any;
-    bool windowShapeFree = false;
-    bool windowFillingScreen = true;
-    std::optional<port::TurnScreenService::Request> turnScreen;
     int persistCount = 0;
     std::string userDataRefusal;
     bool fullscreen = false;
