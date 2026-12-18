@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 23 of the contract.
+The engine follows version 24 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 ### `haylen.platform.Accessibility`
 
@@ -1017,6 +1017,123 @@ An input that a display received, which reaches the input of the engine with the
 | `precise` | `bool` | Whether the scroll is in points, as a pan of a finger or of a knob is. |
 | `phase` | `enum<ScrollPhase>` | The phase of the gesture of a precise scroll. |
 | `key` | `string` | The name of a key, such as `up`, `left` or `enter`, as the scripts name keys. |
+
+### `haylen.platform.EventQueue`
+
+A singleton service. The events of the window and of the player that the runtime of every platform hands the engine: keys, text, the mouse, touches, the edits of native text fields and what happens to the window and the app. Positions are in the pixels of the framebuffer. The engine provides it, and the runtime of every platform posts the events it receives from any thread. The C++ layer calls it through `platform::EventQueueClient` and implements it through `platform::EventQueueProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `post(event: struct<Event>)` | Nothing | `any` | `invalid`, `unsupported` | Queues an event, which the player handles at its next frame. |
+| `handle(event: struct<Event>)` | Nothing | `frame` | `invalid`, `unsupported` | Hands an event to the player at once, or at its next frame while the debugger halts the app. |
+
+#### The enum `EventQueue.Type` of platform
+
+What happened.
+
+| Value | Description |
+| --- | --- |
+| `keyDown` | A key went down, or repeats while it is held. |
+| `keyUp` | A key went up. |
+| `character` | A key typed a character outside a native text field. |
+| `mouseDown` | A button of the mouse went down. |
+| `mouseUp` | A button of the mouse went up. |
+| `mouseMove` | The mouse moved. |
+| `mouseScroll` | The wheel or a trackpad scrolled. |
+| `mouseEnter` | The pointer entered the window. |
+| `mouseLeave` | The pointer left the window. |
+| `touchBegan` | Fingers touched the screen. |
+| `touchMoved` | Fingers moved. |
+| `touchEnded` | Fingers left the screen. |
+| `touchCancelled` | The system took the touches over. |
+| `resized` | The window changed its size. |
+| `suspended` | The app went to the background. |
+| `resumed` | The app came back to the foreground. |
+| `focusGained` | The window took the focus. |
+| `focusLost` | The window lost the focus. |
+| `quitRequested` | The person or the system asked the app to quit. |
+| `lowMemory` | The device runs short of memory. |
+| `textEdited` | A native text field changed its text, its selection or its composition. |
+| `textAction` | A native text field ended its editing with an action. |
+| `keyboardChanged` | The on-screen keyboard showed, hid or moved. |
+| `networkChanged` | The device reached or lost the network. |
+| `interruptionBegan` | The system interrupted the audio of the app, such as for a call. |
+| `interruptionEnded` | The interruption ended. |
+| `windowMoved` | The window moved on its desktop. |
+| `displaysChanged` | A display connected, disconnected or changed. |
+| `outputChanged` | An output of the app changed. |
+| `audioServicesReset` | The audio services of the system restarted. |
+| `windowAttached` | The app took a window. |
+| `windowDetached` | The app lost its window, which a later event gives back. |
+
+#### The enum `EventQueue.MouseButton` of platform
+
+A button of the mouse.
+
+| Value | Description |
+| --- | --- |
+| `left` | The left button. |
+| `right` | The right button. |
+| `middle` | The middle button. |
+
+#### The enum `EventQueue.TextAction` of platform
+
+How a native text field ended its editing.
+
+| Value | Description |
+| --- | --- |
+| `submit` | The person submitted the text. |
+| `next` | The person moved to the next field. |
+| `cancel` | The person cancelled the editing. |
+| `dismissed` | The keyboard closed without an action. |
+
+#### The struct `EventQueue.TouchPoint` of platform
+
+A finger on the screen.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the finger, the same while it touches. |
+| `position` | `vec2` | Where the finger is. |
+| `changed` | `bool` | Whether the event is about this finger. |
+
+#### The struct `EventQueue.Event` of platform
+
+An event, whose fields beyond `type` carry what its type tells.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<Type>` | What happened. |
+| `key` | `string` | The name of the key of a key event, such as `space` or `a`, or an empty text for a key that the engine does not know. |
+| `repeat` | `bool` | Whether a key event repeats a held key. |
+| `typedOnScreen` | `bool` | Whether the plain on-screen keyboard typed the key. |
+| `fromBackButton` | `bool` | Whether the back button of the platform pressed the key, which reaches the app as escape. |
+| `shift` | `bool` | Whether a shift key is held. |
+| `control` | `bool` | Whether a control key is held. |
+| `alt` | `bool` | Whether an alt or option key is held. |
+| `super` | `bool` | Whether the command key of Apple keyboards, or the key of the system on others, is held. |
+| `character` | `u32` | The code point that a `character` event typed. |
+| `mouseButton` | `enum<MouseButton>` | The button of a mouse button event. |
+| `fromTouch` | `bool` | Whether a finger drives the mouse event. |
+| `position` | `vec2` | Where the pointer is. |
+| `delta` | `vec2` | How far the pointer moved. |
+| `scroll` | `vec2` | How far a scroll moves, with positive values for scrolling up and to the left, in points of the screen while `preciseScroll` is set and in steps of a wheel otherwise. |
+| `preciseScroll` | `bool` | Whether a precise device, such as a trackpad, scrolls. |
+| `scrollPhase` | `enum<Displays.ScrollPhase>` | The phase of the gesture of the scroll. |
+| `touches` | `list<struct<TouchPoint>>` | The fingers on the screen of a touch event, at most 10. |
+| `field` | `u64` | The native text field of a text event. |
+| `revision` | `u64` | The revision of the text of the field that a `textEdited` event reports. |
+| `text` | `string` | The text of the field that a `textEdited` event reports. |
+| `selectionStart` | `i32` | The start of the selection of the field, in bytes of the text. |
+| `selectionEnd` | `i32` | The end of the selection of the field, in bytes of the text. |
+| `compositionStart` | `i32` | The start of the text that an input method composes, or -1 without one. |
+| `compositionEnd` | `i32` | The end of the text that an input method composes, or -1 without one. |
+| `textAction` | `enum<TextAction>` | The action of a `textAction` event. |
+| `keyboardFrame` | `rect` | The area that the on-screen keyboard covers, which is empty while it is hidden. |
+| `online` | `bool` | Whether the device reaches the network, as `networkChanged` reports it. |
+| `memoryLevel` | `enum<SystemState.MemoryLevel>` | How short of memory the device runs, as `lowMemory` reports it. |
+| `output` | `u32` | The output that the event is about or that the pointer is over, or 0 for the window of the app. |
+| `display` | `string` | The display that a plugin provides and that took the input, or an empty text for the window of the app. |
 
 ## The context scenes
 

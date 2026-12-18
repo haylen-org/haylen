@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "services": [
     {
       "name": "Accessibility",
@@ -881,6 +881,138 @@
           "errors": [],
           "parameters": [
             {"name": "id", "type": "string", "documentation": "The id of the display."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "EventQueue",
+      "kind": "singleton",
+      "documentation": "The events of the window and of the player that the runtime of every platform hands the engine: keys, text, the mouse, touches, the edits of native text fields and what happens to the window and the app. Positions are in the pixels of the framebuffer. The engine provides it, and the runtime of every platform posts the events it receives from any thread.",
+      "enums": [
+        {
+          "name": "Type",
+          "documentation": "What happened.",
+          "values": [
+            {"name": "keyDown", "documentation": "A key went down, or repeats while it is held."},
+            {"name": "keyUp", "documentation": "A key went up."},
+            {"name": "character", "documentation": "A key typed a character outside a native text field."},
+            {"name": "mouseDown", "documentation": "A button of the mouse went down."},
+            {"name": "mouseUp", "documentation": "A button of the mouse went up."},
+            {"name": "mouseMove", "documentation": "The mouse moved."},
+            {"name": "mouseScroll", "documentation": "The wheel or a trackpad scrolled."},
+            {"name": "mouseEnter", "documentation": "The pointer entered the window."},
+            {"name": "mouseLeave", "documentation": "The pointer left the window."},
+            {"name": "touchBegan", "documentation": "Fingers touched the screen."},
+            {"name": "touchMoved", "documentation": "Fingers moved."},
+            {"name": "touchEnded", "documentation": "Fingers left the screen."},
+            {"name": "touchCancelled", "documentation": "The system took the touches over."},
+            {"name": "resized", "documentation": "The window changed its size."},
+            {"name": "suspended", "documentation": "The app went to the background."},
+            {"name": "resumed", "documentation": "The app came back to the foreground."},
+            {"name": "focusGained", "documentation": "The window took the focus."},
+            {"name": "focusLost", "documentation": "The window lost the focus."},
+            {"name": "quitRequested", "documentation": "The person or the system asked the app to quit."},
+            {"name": "lowMemory", "documentation": "The device runs short of memory."},
+            {"name": "textEdited", "documentation": "A native text field changed its text, its selection or its composition."},
+            {"name": "textAction", "documentation": "A native text field ended its editing with an action."},
+            {"name": "keyboardChanged", "documentation": "The on-screen keyboard showed, hid or moved."},
+            {"name": "networkChanged", "documentation": "The device reached or lost the network."},
+            {"name": "interruptionBegan", "documentation": "The system interrupted the audio of the app, such as for a call."},
+            {"name": "interruptionEnded", "documentation": "The interruption ended."},
+            {"name": "windowMoved", "documentation": "The window moved on its desktop."},
+            {"name": "displaysChanged", "documentation": "A display connected, disconnected or changed."},
+            {"name": "outputChanged", "documentation": "An output of the app changed."},
+            {"name": "audioServicesReset", "documentation": "The audio services of the system restarted."},
+            {"name": "windowAttached", "documentation": "The app took a window."},
+            {"name": "windowDetached", "documentation": "The app lost its window, which a later event gives back."}
+          ]
+        },
+        {
+          "name": "MouseButton",
+          "documentation": "A button of the mouse.",
+          "values": [
+            {"name": "left", "documentation": "The left button."},
+            {"name": "right", "documentation": "The right button."},
+            {"name": "middle", "documentation": "The middle button."}
+          ]
+        },
+        {
+          "name": "TextAction",
+          "documentation": "How a native text field ended its editing.",
+          "values": [
+            {"name": "submit", "documentation": "The person submitted the text."},
+            {"name": "next", "documentation": "The person moved to the next field."},
+            {"name": "cancel", "documentation": "The person cancelled the editing."},
+            {"name": "dismissed", "documentation": "The keyboard closed without an action."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "TouchPoint",
+          "documentation": "A finger on the screen.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The id of the finger, the same while it touches."},
+            {"name": "position", "type": "vec2", "documentation": "Where the finger is."},
+            {"name": "changed", "type": "bool", "documentation": "Whether the event is about this finger."}
+          ]
+        },
+        {
+          "name": "Event",
+          "documentation": "An event, whose fields beyond `type` carry what its type tells.",
+          "fields": [
+            {"name": "type", "type": "enum<Type>", "documentation": "What happened."},
+            {"name": "key", "type": "string", "documentation": "The name of the key of a key event, such as `space` or `a`, or an empty text for a key that the engine does not know."},
+            {"name": "repeat", "type": "bool", "documentation": "Whether a key event repeats a held key."},
+            {"name": "typedOnScreen", "type": "bool", "documentation": "Whether the plain on-screen keyboard typed the key."},
+            {"name": "fromBackButton", "type": "bool", "documentation": "Whether the back button of the platform pressed the key, which reaches the app as escape."},
+            {"name": "shift", "type": "bool", "documentation": "Whether a shift key is held."},
+            {"name": "control", "type": "bool", "documentation": "Whether a control key is held."},
+            {"name": "alt", "type": "bool", "documentation": "Whether an alt or option key is held."},
+            {"name": "super", "type": "bool", "documentation": "Whether the command key of Apple keyboards, or the key of the system on others, is held."},
+            {"name": "character", "type": "u32", "documentation": "The code point that a `character` event typed."},
+            {"name": "mouseButton", "type": "enum<MouseButton>", "documentation": "The button of a mouse button event."},
+            {"name": "fromTouch", "type": "bool", "documentation": "Whether a finger drives the mouse event."},
+            {"name": "position", "type": "vec2", "documentation": "Where the pointer is."},
+            {"name": "delta", "type": "vec2", "documentation": "How far the pointer moved."},
+            {"name": "scroll", "type": "vec2", "documentation": "How far a scroll moves, with positive values for scrolling up and to the left, in points of the screen while `preciseScroll` is set and in steps of a wheel otherwise."},
+            {"name": "preciseScroll", "type": "bool", "documentation": "Whether a precise device, such as a trackpad, scrolls."},
+            {"name": "scrollPhase", "type": "enum<Displays.ScrollPhase>", "documentation": "The phase of the gesture of the scroll."},
+            {"name": "touches", "type": "list<struct<TouchPoint>>", "documentation": "The fingers on the screen of a touch event, at most 10."},
+            {"name": "field", "type": "u64", "documentation": "The native text field of a text event."},
+            {"name": "revision", "type": "u64", "documentation": "The revision of the text of the field that a `textEdited` event reports."},
+            {"name": "text", "type": "string", "documentation": "The text of the field that a `textEdited` event reports."},
+            {"name": "selectionStart", "type": "i32", "documentation": "The start of the selection of the field, in bytes of the text."},
+            {"name": "selectionEnd", "type": "i32", "documentation": "The end of the selection of the field, in bytes of the text."},
+            {"name": "compositionStart", "type": "i32", "documentation": "The start of the text that an input method composes, or -1 without one."},
+            {"name": "compositionEnd", "type": "i32", "documentation": "The end of the text that an input method composes, or -1 without one."},
+            {"name": "textAction", "type": "enum<TextAction>", "documentation": "The action of a `textAction` event."},
+            {"name": "keyboardFrame", "type": "rect", "documentation": "The area that the on-screen keyboard covers, which is empty while it is hidden."},
+            {"name": "online", "type": "bool", "documentation": "Whether the device reaches the network, as `networkChanged` reports it."},
+            {"name": "memoryLevel", "type": "enum<SystemState.MemoryLevel>", "documentation": "How short of memory the device runs, as `lowMemory` reports it."},
+            {"name": "output", "type": "u32", "documentation": "The output that the event is about or that the pointer is over, or 0 for the window of the app."},
+            {"name": "display", "type": "string", "documentation": "The display that a plugin provides and that took the input, or an empty text for the window of the app."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "post",
+          "documentation": "Queues an event, which the player handles at its next frame.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "event", "type": "struct<Event>", "documentation": "The event."}
+          ]
+        },
+        {
+          "name": "handle",
+          "documentation": "Hands an event to the player at once, or at its next frame while the debugger halts the app.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "event", "type": "struct<Event>", "documentation": "The event."}
           ]
         }
       ]
