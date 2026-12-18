@@ -468,7 +468,12 @@ void UiPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
     navigation->update(static_cast<float>(engine.getClock().getUnscaledDelta()));
 }
 
-void UiPlugin::render(core::Engine&, const core::Plugin::StageContext&) {
+// The screens draw their world in the view of the current scenes alone, so a view that shows other scenes, such as the scenes that a transition leaves, draws none of them again.
+void UiPlugin::render(core::Engine&, const core::Plugin::StageContext& stage) {
+    if (!stage.view->current) {
+        return;
+    }
+
     navigation->render();
 }
 
