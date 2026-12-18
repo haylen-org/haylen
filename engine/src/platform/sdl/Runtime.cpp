@@ -21,7 +21,7 @@
 #include <SDL3/SDL_touch.h>
 #include <SDL3/SDL_video.h>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/DesktopClient.hpp"
@@ -378,7 +378,7 @@ bool Runtime::StartupWindow::prepare(gpu::Device::Api api, bool renewed) {
         return false;
     }
 
-    return gpu::DeviceFactory::prepare(api, getDeviceOptions());
+    return gpu::Devices::prepare(api, getDeviceOptions());
 }
 
 gpu::Device::Api Runtime::StartupWindow::getApi() const noexcept {
@@ -403,7 +403,7 @@ std::unique_ptr<gpu::Device> Runtime::StartupWindow::createDevice(gpu::Device::A
         window.renewGlContext();
     }
 
-    return gpu::DeviceFactory::create(api, window.getSurface(), getDeviceOptions());
+    return gpu::Devices::create(api, window.getSurface(), getDeviceOptions());
 }
 
 void Runtime::StartupWindow::close() noexcept {

@@ -5,7 +5,7 @@
 #include <memory>
 #include <optional>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::metal {

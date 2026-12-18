@@ -16,7 +16,7 @@
 #include <variant>
 #include <vector>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Kernel.hpp"
