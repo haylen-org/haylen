@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dd11fa2b6b7584af2446423ed216737f77f27502b19e73d9064cce2b98a66f39`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6b0af8bd336b1d28c430a3d71d8a063e92a31698d020ee239d79e19a48d5485`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the reports of native crashes and the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the reports of native crashes and the displays that plugins show the app on.
 
 // Whether a display shows light or dark colors.
 enum HaylenPlatformDisplaysAppearance { HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_UNSPECIFIED = 0, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_LIGHT = 1, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_DARK = 2 };
@@ -56,6 +56,17 @@ typedef struct HaylenPlatformDisplaysInput {
 
 // The id of the type of `HaylenPlatformDisplaysInput`, the hash of `haylen.platform.Displays.Input`.
 static const uint64_t HAYLEN_PLATFORM_DISPLAYS_INPUT_TYPE = 0xE95812F45E487F38ULL;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBackgroundAudioTable`.
+static const char HAYLEN_PLATFORM_BACKGROUND_AUDIO_SERVICE[] = "haylen.platform.BackgroundAudio";
+
+// The audio of an app in the background, on a platform that halts apps in the background unless they declare to the system that they play audio there, such as iOS and Android. The runtime of such a platform runs the frames of an app that plays there, so the mixer keeps its streams full.
+typedef struct HaylenPlatformBackgroundAudioTable {
+    // Answers whether the app declared to the system that it plays audio in the background, as its bundle or its manifest holds it.
+    bool (*isDeclared)(void* self);
+    // Keeps the frames of an app that plays audio in the background running there, or lets the system halt them, which the engine asks for only within what the app declared.
+    void (*setEnabled)(void* self, bool value);
+} HaylenPlatformBackgroundAudioTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformCrashReportsTable`.
 static const char HAYLEN_PLATFORM_CRASH_REPORTS_SERVICE[] = "haylen.platform.CrashReports";

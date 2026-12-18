@@ -156,12 +156,6 @@ class Host : public Window {
     // Reads the font file of a face that `findSystemFont` found, on a worker of the I/O pool, which throws `std::runtime_error` when the system does not hand it over.
     [[nodiscard]] virtual std::vector<std::uint8_t> readSystemFont(const SystemFont& font) = 0;
 
-    // Whether the app declared to the system that it plays audio in the background: the mode `audio` of `UIBackgroundModes` in the `Info.plist` of its bundle on Apple platforms and a service of the type `mediaPlayback` in its merged manifest on Android, while a platform that keeps every app running in the background lets every app play there.
-    [[nodiscard]] virtual bool isBackgroundAudioDeclared() const = 0;
-
-    // Tells the platform whether the app plays audio in the background, within what it declared, when an app starts and whenever the app turns it on or off. The platform then keeps running the frames of the app in the background while the system lets it, and on Android keeps the audio focus there.
-    virtual void setBackgroundAudio(bool value) = 0;
-
     // Asks the screen reader to say a text, after what it says now or interrupting it, where the platform has a screen reader.
     virtual void announce(std::string_view text, bool interrupt) = 0;
 
