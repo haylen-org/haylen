@@ -253,7 +253,8 @@ class UiTests:
             if phone:
                 self.set_keyboard_minimization(udid, minimization)
             for identifier in (info["CFBundleIdentifier"], UiTests.runner(info["CFBundleIdentifier"])):
-                self.context.process.settle(["xcrun", "simctl", "uninstall", udid, identifier], seconds=UiTests.ANSWER_SECONDS)
+                left = f'The app "{identifier}" stays installed on the simulator "{simulator["name"]}". Uninstall it with "xcrun simctl uninstall {udid} {identifier}".'
+                self.context.process.settle(["xcrun", "simctl", "uninstall", udid, identifier], seconds=UiTests.ANSWER_SECONDS, left=left)
         if errors:
             raise BuildError(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
 
@@ -384,10 +385,10 @@ class UiTests:
             results.keep(error, self.context.terminal)
             raise
         finally:
-            copy = [*devicectl, "copy", "from", "--device", target.identifier, "--domain-type", "appDataContainer", "--domain-identifier", UiTests.runner(info["CFBundleIdentifier"])]
-            self.context.process.settle([*copy, "--source", UiTests.DEVICE_OUTPUT, "--destination", output], seconds=UiTests.COPY_SECONDS)
+            devices = AppleDevices(self.context)
+            devices.copy_from_app(target.identifier, UiTests.runner(info["CFBundleIdentifier"]), UiTests.DEVICE_OUTPUT, output)
             for identifier in (info["CFBundleIdentifier"], UiTests.runner(info["CFBundleIdentifier"])):
-                self.context.process.settle([*devicectl, "uninstall", "app", "--device", target.identifier, identifier], seconds=UiTests.ANSWER_SECONDS)
+                devices.uninstall(target.identifier, identifier)
         results.discard()
         return target.name
 

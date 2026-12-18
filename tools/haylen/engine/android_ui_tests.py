@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -195,16 +196,23 @@ class AndroidUiTests:
         self.context.terminal.info(f"The log of the device during the UI tests is in `{Repository.shown(path)}`.")
 
     def copy_results(self, serial: str, identifier: str, output: Path) -> None:
-        """Copies the screenshots and the failure reports that the tests saved in the files of the runner of the app of the identifier in the current user of the device, which a debuggable app lets adb read. A run whose tests saved none, such as one that passed before its first screenshot, leaves no folder to copy."""
+        """Copies the screenshots and the failure reports that the tests saved in the files of the runner of the app of the identifier in the current user of the device, which a debuggable app lets adb read. A run whose tests saved none, such as one that passed before its first screenshot, leaves no folder to copy. The copy runs as the run ends and warns instead of failing, so it never hides how the run ended."""
         runner = AndroidUiTests.runner(identifier)
         folder = f"files/{AndroidUiTests.DEVICE_OUTPUT}"
-        exists = self.context.process.attempt(self.bridge.run_as(serial, "shell", runner, "test", "-d", folder), seconds=AndroidUiTests.COPY_SECONDS)
-        if exists.code != 0:
+        lost = f'The screenshots of the UI tests on "{serial}" were not copied into `{Repository.shown(output)}`.'
+        try:
+            exists = self.context.process.attempt(self.bridge.run_as(serial, "shell", runner, "test", "-d", folder), seconds=AndroidUiTests.COPY_SECONDS)
+            if exists.code != 0:
+                return
+            command = self.bridge.run_as(serial, "exec-out", runner, "tar", "-c", "-C", "files", AndroidUiTests.DEVICE_OUTPUT)
+            archived = self.context.process.attempt(command, seconds=AndroidUiTests.COPY_SECONDS)
+        except HaylenError as error:
+            # The copy runs as the run ends, so its failure never hides how the run ended.
+            self.context.terminal.warning(error.message, lost)
             return
-        command = self.bridge.run_as(serial, "exec-out", runner, "tar", "-c", "-C", "files", AndroidUiTests.DEVICE_OUTPUT)
-        archived = self.context.process.attempt(command, seconds=AndroidUiTests.COPY_SECONDS)
         if archived.code != 0:
-            raise BuildError(f'The results of the UI tests could not be copied from the device "{serial}".', details=archived.error_text.strip())
+            self.context.terminal.warning(f'The command "adb" failed with exit code {archived.code} while it read the screenshots of the UI tests.', lost)
+            return
         with tarfile.open(fileobj=io.BytesIO(archived.output)) as archive:
             for member in archive.getmembers():
                 if member.isfile() and member.name.endswith(AndroidUiTests.RESULT_SUFFIXES):
