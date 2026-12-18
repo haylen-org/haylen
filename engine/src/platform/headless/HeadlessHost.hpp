@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -29,6 +30,7 @@
 #include "haylen/platform/SystemClient.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/ClipboardService.hpp"
+#include "platform/GamepadsService.hpp"
 #include "platform/Host.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeRepliesService.hpp"
@@ -306,10 +308,6 @@ class HeadlessHost final : public Host {
     [[nodiscard]] float getStatusBarHeight() const override {
         return statusBar == StatusBar::Hidden ? 0.0F : statusBarHeight;
     }
-    void pollGamepads(std::span<input::GamepadState> states) override;
-    void setGamepadMotion(input::GamepadMotion::Sensors sensors) override {
-        gamepadMotion = sensors;
-    }
     [[nodiscard]] math::Insets getReservedInsets() const override {
         return nativeViews.getReservedInsets();
     }
@@ -317,9 +315,6 @@ class HeadlessHost final : public Host {
         return nativeViews.isAppCovered();
     }
 
-    void rumbleGamepad(std::size_t index, float low, float high, float seconds) override {
-        rumbles.push_back({.index = index, .low = low, .high = high, .seconds = seconds});
-    }
     // Every socket of the headless platform reads the reason a test set, the way a platform explains a socket it blocked.
 
     // The kernel of the process of the host, which every engine of the host shares, as the engines of a process share its kernel.
@@ -726,6 +721,7 @@ class HeadlessHost final : public Host {
         plugin->provide(nativeReplies);
         plugin->provide(systemDisplays);
         plugin->provide(clipboardService);
+        plugin->provide(gamepadsService);
         if (nativeParts) {
             plugin->provide(nativeCalls);
             plugin->provide(screens);
@@ -882,6 +878,10 @@ class HeadlessHost final : public Host {
     std::string clipboard;
 
     // clang-format off
+    GamepadsService gamepadsService{{
+        .poll = [this](std::span<input::GamepadState> states) { std::copy_n(gamepads.begin(), std::min(states.size(), gamepads.size()), states.begin()); },
+        .motion = [this](input::GamepadMotion::Sensors sensors) { gamepadMotion = sensors; },
+        .rumble = [this](std::size_t index, float low, float high, float seconds) { rumbles.push_back({.index = index, .low = low, .high = high, .seconds = seconds}); }}};
     ClipboardService clipboardService{{
         .write = [this](std::string_view value, const std::function<void(SystemAnswer answer)>& callback) { setClipboard(value, callback); },
         .text = [this] { return getClipboard(); },

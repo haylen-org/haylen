@@ -81,12 +81,6 @@ bool TestPortHost::pumpHaltedEvents() {
 }
 
 // The test port has no controllers.
-void TestPortHost::pollGamepads(std::span<input::GamepadState>) {}
-
-void TestPortHost::rumbleGamepad(std::size_t, float, float, float) {}
-
-void TestPortHost::setGamepadMotion(input::GamepadMotion::Sensors) {}
-
 void TestPortHost::setFocusable(bool) {}
 
 // The test port has no screen saver, so its screen stays on.

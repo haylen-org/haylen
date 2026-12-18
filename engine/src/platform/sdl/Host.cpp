@@ -30,7 +30,6 @@
 #include "platform/apple/ApplePointer.hpp"
 #endif
 #if defined(__APPLE__) && !TARGET_OS_OSX
-#include "platform/apple/AppleGamepads.hpp"
 #include "platform/apple/AppleOutputs.hpp"
 #include "platform/apple/AppleSplash.hpp"
 #elif defined(__EMSCRIPTEN__)
@@ -479,31 +478,6 @@ bool Host::canHaltFrames() const noexcept {
 
 bool Host::pumpHaltedEvents() {
     return runtime.pumpHaltedEvents();
-}
-
-// UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
-void Host::pollGamepads(std::span<input::GamepadState> gamepads) {
-#if defined(__APPLE__) && !TARGET_OS_OSX
-    AppleGamepads::poll(gamepads);
-#else
-    runtime.getGamepads().poll(gamepads);
-#endif
-}
-
-void Host::rumbleGamepad(std::size_t index, float low, float high, float seconds) {
-#if defined(__APPLE__) && !TARGET_OS_OSX
-    AppleGamepads::rumble(index, low, high, seconds);
-#else
-    runtime.getGamepads().rumble(index, low, high, seconds);
-#endif
-}
-
-void Host::setGamepadMotion(input::GamepadMotion::Sensors value) {
-#if defined(__APPLE__) && !TARGET_OS_OSX
-    AppleGamepads::setMotion(value);
-#else
-    runtime.getGamepads().setMotion(value);
-#endif
 }
 
 void Host::requestWindowClose() {

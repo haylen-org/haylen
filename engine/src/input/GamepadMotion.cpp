@@ -3,11 +3,11 @@
 #include <algorithm>
 #include <stdexcept>
 
-#include "platform/Host.hpp"
+#include "platform/ContractGamepads.hpp"
 
 namespace haylen::input {
 
-GamepadMotion::GamepadMotion(platform::Host& owner) : host(owner) {}
+GamepadMotion::GamepadMotion(platform::GamepadsClient value) : gamepads(value) {}
 
 GamepadMotion::~GamepadMotion() {
     clear();
@@ -18,7 +18,7 @@ void GamepadMotion::clear() {
 
     if (running.any()) {
         running.reset();
-        host.setGamepadMotion({});
+        gamepads.setMotion(platform::ContractGamepads::write(Sensors()));
     }
 }
 
@@ -50,7 +50,7 @@ void GamepadMotion::update(bool foreground) {
 
     if (wanted != running) {
         running = wanted;
-        host.setGamepadMotion(wanted);
+        gamepads.setMotion(platform::ContractGamepads::write(wanted));
     }
 }
 

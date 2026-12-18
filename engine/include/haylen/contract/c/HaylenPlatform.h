@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `49f3eab1a1c223d5c98da6c2b97dc02a4e13565f54a15a3928daa4a802fed064`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2915e56f118822e173c6a11c463e7fa14f9b8a144582f3d3afc5f7c729b42b44`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
@@ -620,6 +620,55 @@ static const uint64_t HAYLEN_PLATFORM_SAFE_AREA_SAFE_AREA_CHANGED_TYPE = 0x8CC60
 // The name of the type of `HaylenPlatformSafeAreaSafeAreaChanged` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
 static const char HAYLEN_PLATFORM_SAFE_AREA_SAFE_AREA_CHANGED_NAME[] = "SafeAreaChanged";
 
+// How a gamepad labels its face buttons, by their layout.
+enum HaylenPlatformGamepadsLabels { HAYLEN_PLATFORM_GAMEPADS_LABELS_UNKNOWN = 0, HAYLEN_PLATFORM_GAMEPADS_LABELS_LETTERS = 1, HAYLEN_PLATFORM_GAMEPADS_LABELS_SWAPPED_LETTERS = 2, HAYLEN_PLATFORM_GAMEPADS_LABELS_SHAPES = 3 };
+
+// A finger on a touchpad of a gamepad.
+typedef struct HaylenPlatformGamepadsFinger {
+    HaylenStruct header;
+    bool down;
+    uint32_t touchpad;
+    HaylenVec2 position;
+    float pressure;
+} HaylenPlatformGamepadsFinger;
+
+// The id of the type of `HaylenPlatformGamepadsFinger`, the hash of `haylen.platform.Gamepads.Finger`.
+static const uint64_t HAYLEN_PLATFORM_GAMEPADS_FINGER_TYPE = 0x0C24DCA773F9BC14ULL;
+
+// What a slot of gamepads holds in a frame. The axes of the motion sensors follow the face of a gamepad that lies flat in the hands, with x to the right, y away from the person and z out of the face.
+typedef struct HaylenPlatformGamepadsPad {
+    HaylenStruct header;
+    bool connected;
+    HaylenString name;
+    uint32_t labels;
+    const bool* buttons;
+    size_t buttonsCount;
+    const float* axes;
+    size_t axesCount;
+    const bool* sensors;
+    size_t sensorsCount;
+    const bool* readings;
+    size_t readingsCount;
+    HaylenVec3 acceleration;
+    HaylenVec3 rotationRate;
+    HaylenQuat attitude;
+    const HaylenPlatformGamepadsFinger* fingers;
+    size_t fingersCount;
+} HaylenPlatformGamepadsPad;
+
+// The id of the type of `HaylenPlatformGamepadsPad`, the hash of `haylen.platform.Gamepads.Pad`.
+static const uint64_t HAYLEN_PLATFORM_GAMEPADS_PAD_TYPE = 0x30CADABD46164372ULL;
+
+// The slots of gamepads in a frame, which stay valid until the next poll.
+typedef struct HaylenPlatformGamepadsPads {
+    HaylenStruct header;
+    const HaylenPlatformGamepadsPad* slots;
+    size_t slotsCount;
+} HaylenPlatformGamepadsPads;
+
+// The id of the type of `HaylenPlatformGamepadsPads`, the hash of `haylen.platform.Gamepads.Pads`.
+static const uint64_t HAYLEN_PLATFORM_GAMEPADS_PADS_TYPE = 0xFEF4B09E17D3DAB3ULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -998,6 +1047,19 @@ typedef struct HaylenPlatformSafeAreaTable {
     // Returns the insets of the safe area from the edges of the window.
     void (*getInsets)(void* self, HaylenPlatformEdgeInsets* result);
 } HaylenPlatformSafeAreaTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformGamepadsTable`.
+static const char HAYLEN_PLATFORM_GAMEPADS_SERVICE[] = "haylen.platform.Gamepads";
+
+// The gamepads of the platform in their slots, with their buttons, sticks, triggers, motion sensors and touchpads, and their rumble. The runtime of a platform provides it where the platform reads gamepads.
+typedef struct HaylenPlatformGamepadsTable {
+    // Reads the gamepads once for the frame.
+    void (*poll)(void* self, HaylenPlatformGamepadsPads* result);
+    // Runs the motion sensors whose places are set on every gamepad that has them, also on those that connect later, or stops them all with none set.
+    void (*setMotion)(void* self, const bool* sensors, size_t sensorsCount);
+    // Runs the low and the high frequency motors of the gamepad in a slot, each from 0 to 1, for the seconds, where the gamepad rumbles, and stops them with 0.
+    void (*rumble)(void* self, uint32_t slot, float low, float high, float seconds);
+} HaylenPlatformGamepadsTable;
 
 #ifdef __cplusplus
 }

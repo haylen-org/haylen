@@ -3,13 +3,10 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
-#include <span>
 #include <string>
 #include <string_view>
 
 #include "haylen/gpu/Device.hpp"
-#include "haylen/input/GamepadMotion.hpp"
-#include "haylen/input/GamepadState.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/TextInput.hpp"
@@ -61,11 +58,6 @@ class Host {
 
     // Keeps the platform responsive while the Lua debugger halts the frame thread, and returns whether the platform asks the frame to finish, such as a quit.
     [[nodiscard]] virtual bool pumpHaltedEvents() = 0;
-
-    // The controllers of the platform, with their rumble and their motion sensors, which run only for the sensors in the set.
-    virtual void pollGamepads(std::span<input::GamepadState> gamepads) = 0;
-    virtual void rumbleGamepad(std::size_t index, float low, float high, float seconds) = 0;
-    virtual void setGamepadMotion(input::GamepadMotion::Sensors sensors) = 0;
 
     virtual void setFocusable(bool value) = 0;
     virtual void setScreenSaverSuspended(bool value, std::function<void(platform::SystemAnswer answer)> callback) = 0;
