@@ -46,6 +46,8 @@ env:
   LINUX_PACKAGES: clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev
   # Mesa lavapipe for Vulkan with its validation layers, and Mesa llvmpipe for OpenGL through EGL, which draw the GPU tests of Linux without a GPU, and Xvfb, the X server without a screen whose windows the tests of the surfaces beyond the window draw into.
   MESA_PACKAGES: mesa-vulkan-drivers libvulkan1 vulkan-validationlayers libegl-mesa0 libgl1-mesa-dri xvfb
+  # The release of Android whose system image for x86-64 the emulator of the Android jobs runs.
+  ANDROID_EMULATOR_RELEASE: android-37.0
 
 # The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
 jobs:
@@ -55,13 +57,16 @@ jobs:
     timeout-minutes: 30
     steps:
       # The whole history reaches the check of the commit messages, which reads the commits that a push or a pull request brings.
-      - uses: actions/checkout@v7
+      - name: Check out
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
-      - uses: astral-sh/setup-uv@v10.3.3
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.3
       - name: Check the format
         run: uv run --locked haylen --verbose engine format --check
       - name: Check the plugin contract
@@ -88,21 +93,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: linux-sdk
           packages: ${{ env.LINUX_PACKAGES }}
       - name: Build the SDK
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target linux
-      - uses: ./.github/actions/sdk
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target player
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
         with:
           name: linux-sdk
           folder: build/sdk/desktop-release
           upload: "true"
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   windows-sdk:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
@@ -110,48 +120,78 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 135
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: windows-sdk
       - name: Build the SDK
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target windows
-      - uses: ./.github/actions/sdk
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target player
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
         with:
           name: windows-sdk
           folder: build/sdk/desktop-release
           upload: "true"
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
-  # The web SDK, which the page checks and the Apple job take, and the GPU tests in the headless Chrome of the runner, where WebGPU and WebGL2 draw through the Vulkan of SwiftShader.
+  # The web SDK, which the jobs "web-apps" and "apple-apps" take.
   web-sdk:
     if: github.event_name == 'workflow_dispatch'
     name: Web SDK
     runs-on: ubuntu-latest
     timeout-minutes: 135
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           emscripten: "true"
           save-tools: emscripten
       - name: Build the SDK
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target web
-      - uses: ./.github/actions/sdk
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
         with:
           name: web-sdk
           folder: build/sdk/web-release
           upload: "true"
-      - uses: ./.github/actions/browser
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The GPU tests in the headless Chrome of the runner, where WebGPU and WebGL2 draw through the Vulkan of SwiftShader.
+  web-gpu:
+    if: github.event_name == 'workflow_dispatch'
+    name: Web GPU tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          emscripten: "true"
+      - name: Set up the browser
+        uses: ./.github/actions/browser
       - name: GPU tests on WebGPU
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target web --graphics-api webGpu
       - name: GPU tests on WebGL2
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target web --graphics-api webGl2
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The Android SDK of every ABI, with the Android libraries in its local Maven repository.
   android-sdk:
@@ -160,8 +200,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 135
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: android-sdk
           ndk: "true"
@@ -170,19 +212,22 @@ jobs:
           save-tools: gradle
       - name: Build the SDK
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target android
-      - uses: ./.github/actions/sdk
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
         with:
           name: android-sdk
           folder: build/sdk/android-release
           upload: "true"
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
-  # The slices of "Haylen.xcframework" compile with the architectures that the SDK ships in parallel jobs, one slice each, and the Apple job joins them. The slices of the iOS and tvOS simulators, which the UI tests take, build in a job of their own that comes first, so the UI tests start once those two slices are built.
-  apple-simulator-slices:
+  # The slices of "Haylen.xcframework" compile with the architectures that the SDK ships in parallel jobs, one slice each, and the job "apple-apps" joins them. The slices of the iOS and tvOS simulators, which the UI tests take, build in a job of their own that comes first, so the UI tests start once those two slices are built.
+  apple-simulator-sdk:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
-    name: Apple slice
+    name: Apple simulator SDK
     strategy:
       fail-fast: false
       matrix:
@@ -191,14 +236,16 @@ jobs:
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/apple-slice
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/apple-slice
         with:
           slice: ${{ matrix.slice }}
 
-  apple-slices:
+  apple-sdk:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
-    name: Apple slice
+    name: Apple SDK
     strategy:
       fail-fast: false
       matrix:
@@ -206,32 +253,39 @@ jobs:
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/apple-slice
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/apple-slice
         with:
           slice: ${{ matrix.slice }}
 
-  # The desktop SDK of macOS, whose content tool builds the protected releases of the Apple job.
+  # The desktop SDK of macOS, whose content tool builds the protected releases of the job "apple-apps".
   macos-sdk:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: macOS SDK
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: macos-sdk
       - name: Build the SDK
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target player
-      - uses: ./.github/actions/sdk
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
         with:
           name: macos-sdk
           folder: build/sdk/desktop-release
           upload: "true"
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The engine tests and the GPU tests on every device that a hosted runner starts, with the validation of each API on: Mesa lavapipe and llvmpipe on Linux, WARP on Windows and the paravirtual GPU of macOS. Windows runners have no Vulkan driver and only the OpenGL 1.1 of the system.
   tests:
@@ -243,8 +297,10 @@ jobs:
     runs-on: ${{ matrix.system == 'macOS' && (github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27') || fromJSON('{"Linux":"ubuntu-latest","Windows":"windows-latest"}')[matrix.system] }}
     timeout-minutes: 195
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: tests-${{ matrix.system }}
           packages: ${{ env.LINUX_PACKAGES }} ${{ env.MESA_PACKAGES }}
@@ -276,9 +332,11 @@ jobs:
       - name: GPU tests on Metal
         if: github.event_name == 'workflow_dispatch' && runner.os == 'macOS'
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api metal
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # AddressSanitizer with UndefinedBehaviorSanitizer and ThreadSanitizer run the engine tests in shards, which together run every test once.
   sanitizers:
@@ -301,16 +359,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: sanitizers-${{ matrix.sanitizer }}
           packages: ${{ env.LINUX_PACKAGES }}
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --sanitizer ${{ matrix.sanitizer }} --shard ${{ matrix.shard }}
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # Linux builds compile with Clang, so the check of GCC compiles every source of the engine with GCC and warnings as errors, without linking, and catches the warnings that only GCC raises.
   gcc:
@@ -319,16 +381,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: gcc
           packages: ${{ env.LINUX_PACKAGES }}
       - name: Compile with GCC
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --compiler gcc
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The headless player runs the categories of the test project in three shards, which together run every test once, each well inside the bound of its frames.
   test-project:
@@ -341,8 +407,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: test-project
           packages: ${{ env.LINUX_PACKAGES }}
@@ -352,9 +420,11 @@ jobs:
         env:
           HAYLEN_TESTS_SHARD: ${{ matrix.shard }}
         run: build/engine/linux-debug/bin/haylen-headless samples/tests --frames 60000
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   fuzz:
     if: github.event_name == 'workflow_dispatch'
@@ -362,16 +432,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: fuzz
           packages: ${{ env.LINUX_PACKAGES }}
       - name: Fuzz each parser for a minute
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine fuzz --seconds 60 --llvm /usr/bin
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # An engine port and a backend installed from outside the tooling build, verify and run an app with a plugin, and the test port plays its app under ThreadSanitizer, which checks the worker threads of the loop that the port pumps.
   port:
@@ -380,8 +454,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: port
           packages: ${{ env.LINUX_PACKAGES }}
@@ -391,9 +467,11 @@ jobs:
         run: uv run --locked pytest -m port tools/tests/extensions --verbose
       - name: Port under ThreadSanitizer
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --port --sanitizer thread
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The emulator of an x86-64 image runs on the KVM of the runner and draws through SwiftShader.
   android-gpu:
@@ -403,11 +481,13 @@ jobs:
     timeout-minutes: 105
     env:
       ANDROID_AVD_HOME: ${{ github.workspace }}/.android/avd
-      ANDROID_IMAGE: system-images;android-37.0;default;x86_64
+      ANDROID_IMAGE_TAG: default
       HAYLEN_TEST_GPU_SOFTWARE: "1"
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           dependencies: android-gpu
           ndk: "true"
@@ -419,16 +499,21 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Install the emulator and its image
-        run: sdkmanager platform-tools emulator "$ANDROID_IMAGE"
+        run: |
+          image="system-images;$ANDROID_EMULATOR_RELEASE;$ANDROID_IMAGE_TAG;x86_64"
+          echo "ANDROID_IMAGE=$image" >> "$GITHUB_ENV"
+          sdkmanager platform-tools emulator "$image"
       - name: Create the virtual device
         run: mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-gpu-tests --package "$ANDROID_IMAGE"
       - name: GPU tests on the emulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target android
       - name: Tests of the Android libraries
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --libraries --target android
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button.
   android-ui:
@@ -440,18 +525,22 @@ jobs:
     env:
       ANDROID_AVD_HOME: ${{ github.workspace }}/.android/avd
       # The image with the Google APIs ships Gboard, the keyboard of most phones, while the keyboard of the default image loses its letters when the display turns as the app comes back, in any app.
-      ANDROID_IMAGE: system-images;android-37.0;google_apis;x86_64
+      ANDROID_IMAGE_TAG: google_apis
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           packages: ${{ env.LINUX_PACKAGES }}
           android: "true"
           gradle: android-ui
-      - uses: ./.github/actions/sdk
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
         with:
           name: linux-sdk
-      - uses: ./.github/actions/sdk
+      - name: Take the Android SDK
+        uses: ./.github/actions/sdk
         with:
           name: android-sdk
       - name: Let the emulator use KVM
@@ -460,7 +549,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Install the emulator and its image
-        run: sdkmanager platform-tools emulator "$ANDROID_IMAGE"
+        run: |
+          image="system-images;$ANDROID_EMULATOR_RELEASE;$ANDROID_IMAGE_TAG;x86_64"
+          echo "ANDROID_IMAGE=$image" >> "$GITHUB_ENV"
+          sdkmanager platform-tools emulator "$image"
       # The device profile has a back camera alone, and the camera test of the test project starts the front camera too. The tooling starts the emulator with half the cores of the runner, so the renderer of the emulator, which draws on the processor of the runner, keeps the other half.
       - name: Create the virtual device
         run: |
@@ -484,9 +576,11 @@ jobs:
             build/apps/*/ui-tests/android
           retention-days: 3
           if-no-files-found: ignore
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # A project that finds the desktop SDK of the run with "find_package", the same project built from the sources of the engine, whose C++ app without Lua runs on the headless host, the starter app with a plugin from the plugin template, packaged as the installers of the system, and the starter C++ app in Debug and in its protected Release.
   linux-apps:
@@ -496,11 +590,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           packages: ${{ env.LINUX_PACKAGES }} dpkg-dev desktop-file-utils
-      - uses: ./.github/actions/sdk
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
         with:
           name: linux-sdk
       - name: Build a project that finds the SDK
@@ -524,9 +621,11 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp
       - name: Build the protected release of the C++ app
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --config Release
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   windows-apps:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
@@ -535,9 +634,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
-      - uses: ./.github/actions/sdk
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+      - name: Take the Windows SDK
+        uses: ./.github/actions/sdk
         with:
           name: windows-sdk
       - name: Build a project that finds the SDK
@@ -556,14 +658,16 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp
       - name: Build the protected release of the C++ app
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --config Release
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The checks of the pages in two shards, and the start of the protected web release of the test project in the first, in the headless Chrome of the runner, on WebGPU and WebGL2.
-  web:
+  web-apps:
     if: github.event_name == 'workflow_dispatch'
-    name: Web
+    name: Web apps
     needs: [linux-sdk, web-sdk]
     strategy:
       fail-fast: false
@@ -572,18 +676,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 105
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           packages: ${{ env.LINUX_PACKAGES }}
           emscripten: "true"
-      - uses: ./.github/actions/sdk
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
         with:
           name: linux-sdk
-      - uses: ./.github/actions/sdk
+      - name: Take the web SDK
+        uses: ./.github/actions/sdk
         with:
           name: web-sdk
-      - uses: ./.github/actions/browser
+      - name: Set up the browser
+        uses: ./.github/actions/browser
       - name: Check the pages
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --target web --shard ${{ matrix.shard }}
       - name: Start the protected release of the test project
@@ -597,28 +706,34 @@ jobs:
           path: build/logs/web-checks
           retention-days: 3
           if-no-files-found: ignore
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The signed protected release of the starter app and the starter C++ app, whose C++ code Gradle compiles for every ABI against the Android SDK of the run.
-  android:
+  android-apps:
     if: github.event_name == 'workflow_dispatch'
-    name: Android
+    name: Android apps
     needs: [linux-sdk, android-sdk]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           packages: ${{ env.LINUX_PACKAGES }}
           android: "true"
           gradle: android
-      - uses: ./.github/actions/sdk
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
         with:
           name: linux-sdk
-      - uses: ./.github/actions/sdk
+      - name: Take the Android SDK
+        uses: ./.github/actions/sdk
         with:
           name: android-sdk
       - name: Create the starter apps and an upload key
@@ -630,26 +745,32 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter --target android --config Release
       - name: Build the C++ app
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --target android
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV.
   apple-ui:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Apple UI tests
-    needs: apple-simulator-slices
+    needs: apple-simulator-sdk
     runs-on: xcode-27
     timeout-minutes: 135
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           xcodegen: "true"
-      - uses: ./.github/actions/sdk
+      - name: Take the iOS simulator slice
+        uses: ./.github/actions/sdk
         with:
           name: apple-slice-ios-simulator
-      - uses: ./.github/actions/sdk
+      - name: Take the tvOS simulator slice
+        uses: ./.github/actions/sdk
         with:
           name: apple-slice-tvos-simulator
       - name: Join the slices of the simulators
@@ -666,26 +787,32 @@ jobs:
           path: build/engine/*-simulator-ui-tests/results
           retention-days: 3
           if-no-files-found: ignore
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The UI tests of the Mac on the runner of the job, which nobody else uses, so their clicks and keys reach only the apps they test: the text input of the test project and the start of Haylen Island as a macOS and as a Mac Catalyst app, and the quit of Haylen Island on macOS.
-  apple-mac-ui:
+  macos-ui:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Mac UI tests
-    needs: apple-slices
+    needs: apple-sdk
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           xcodegen: "true"
-      - uses: ./.github/actions/sdk
+      - name: Take the macOS slice
+        uses: ./.github/actions/sdk
         with:
           name: apple-slice-macos
-      - uses: ./.github/actions/sdk
+      - name: Take the Mac Catalyst slice
+        uses: ./.github/actions/sdk
         with:
           name: apple-slice-catalyst
       - name: Join the slices of the Mac
@@ -707,35 +834,42 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: apple-mac-ui-results
+          name: macos-ui-results
           path: build/engine/*-ui-tests/results
           retention-days: 3
           if-no-files-found: ignore
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The joined Apple SDK, the starter apps for the iOS simulator against it, the quit of the starter app on macOS and Mac Catalyst, and the start of the protected web release of the test project on WebGPU, which Chrome draws through Metal.
-  apple:
+  apple-apps:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
-    name: Apple
-    needs: [apple-simulator-slices, apple-slices, macos-sdk, web-sdk]
+    name: Apple apps
+    needs: [apple-simulator-sdk, apple-sdk, macos-sdk, web-sdk]
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/build-environment
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
         with:
           xcodegen: "true"
           emscripten: "true"
           save-tools: xcodegen emscripten
-      - uses: ./.github/actions/sdk
+      - name: Take the Apple slices
+        uses: ./.github/actions/sdk
         with:
           name: apple-slice-*
-      - uses: ./.github/actions/sdk
+      - name: Take the macOS SDK
+        uses: ./.github/actions/sdk
         with:
           name: macos-sdk
-      - uses: ./.github/actions/sdk
+      - name: Take the web SDK
+        uses: ./.github/actions/sdk
         with:
           name: web-sdk
       - name: Join the slices
@@ -752,9 +886,12 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/starter --target macos
       - name: Quit the starter app on Mac Catalyst
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/starter --target catalyst
-      - uses: ./.github/actions/browser
+      - name: Set up the browser
+        uses: ./.github/actions/browser
       - name: Start the protected web release on WebGPU
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target web --config Release --graphics-api webGpu
-      - uses: ./.github/actions/compiler-cache
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
         if: always()
-      - uses: ./.github/actions/caches
+      - name: Save the caches
+        uses: ./.github/actions/caches
