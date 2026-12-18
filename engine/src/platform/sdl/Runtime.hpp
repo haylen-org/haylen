@@ -157,6 +157,7 @@ class Runtime final {
     static SDL_AppResult onEvent(void* state, SDL_Event* event);
     static void onQuit(void* state, SDL_AppResult result);
     [[nodiscard]] static Player::Options getPlayerOptions() noexcept;
+    static void listenToPlayer();
     [[nodiscard]] static bool isHiddenUntilComplete() noexcept;
     [[nodiscard]] static SDL_AppResult failStart(const std::string& reason);
 

@@ -248,6 +248,29 @@ std::string WebPage::getCanvasSelector() {
 }
 
 // The page learns the orientation of `haylen.json` with the start of the app, so a handheld page held the other way asks the person to turn the device.
+// A frame without an engine, such as the empty screen of a stopped player, still answers the changes that the editor applied.
+void WebPage::hear(const core::EmbeddingClient::Report& report) {
+    core::Engine* engine = Player::getEngine();
+    switch (report.kind) {
+    case core::EmbeddingClient::ReportKind::Started:
+        reportStarted(*engine);
+        return;
+    case core::EmbeddingClient::ReportKind::StartFailed:
+        reportStartFailed(core::Json::parse(report.failure));
+        return;
+    case core::EmbeddingClient::ReportKind::Stopped:
+        reportStopped();
+        return;
+    case core::EmbeddingClient::ReportKind::FrameFinished:
+        if (engine != nullptr) {
+            reportFrame(*engine);
+        }
+
+        finishFrame();
+        return;
+    }
+}
+
 void WebPage::reportStarted(core::Engine& engine) {
     lastStats = emscripten_get_now();
     const core::AppConfig& config = engine.getConfig();

@@ -17,6 +17,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Log.hpp"
@@ -38,6 +39,7 @@
 #include "platform/GraphicsApiOrder.hpp"
 #include "platform/LaunchOptions.hpp"
 #include "platform/MemoryWarning.hpp"
+#include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SdkShaders.hpp"
 #include "platform/Services.hpp"
@@ -460,7 +462,7 @@ void Player::frame(double seconds) {
         return;
     }
 
-    runtime.host->frameFinished(*runtime.engine);
+    platform::Process::getEmbedding().report(core::EmbeddingClient::ReportKind::FrameFinished);
 
     // Every platform reads the events of the next frame after this one returns, so the frame ends once the displays can take another frame, and that input reaches the screen as soon as they allow.
     runtime.engine->getGraphics().getGpu().waitForDisplay();
@@ -561,6 +563,11 @@ bool Player::isBackToSystem() {
     return current->played && !current->engine->isBackCaptured();
 }
 
+core::Engine* Player::getEngine() noexcept {
+    const std::unique_ptr<Player>& current = getProcess().current;
+    return current != nullptr ? current->engine.get() : nullptr;
+}
+
 gpu::Device* Player::getGpuDevice() noexcept {
     const std::unique_ptr<Player>& current = getProcess().current;
     if (current == nullptr || current->engine == nullptr) {
@@ -629,7 +636,7 @@ void Player::launch() {
         core::Json report = core::AppError(error.what()).toJson();
         report["phase"] = "startup";
         reportFailure(report);
-        host->appStartFailed(report);
+        platform::Process::getEmbedding().report(core::EmbeddingClient::ReportKind::StartFailed, report.dump());
     }
 
     if (engine == nullptr) {
@@ -643,7 +650,9 @@ void Player::launch() {
         engine->handleEvent(event);
     }
 
-    host->appStarted(*engine, playing);
+    if (playing) {
+        platform::Process::getEmbedding().report(core::EmbeddingClient::ReportKind::Started);
+    }
 }
 
 // An app whose engine could not start returns to the app that launched it. The app that runs first closes its desktop window, while the web runtime waits for the next package.
@@ -684,7 +693,9 @@ void Player::close() noexcept {
     getProcess().exitStatus = engine->getExitStatus();
     engine.reset();
 
-    host->appStopped(playing);
+    if (playing) {
+        platform::Process::getEmbedding().report(core::EmbeddingClient::ReportKind::Stopped);
+    }
 }
 
 // The typing of the plain keyboard reaches the app as the key and character events a physical keyboard would send.

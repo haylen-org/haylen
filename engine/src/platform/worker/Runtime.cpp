@@ -11,11 +11,15 @@
 #include <utility>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
+#include "platform/web/WebPage.hpp"
 #include "platform/worker/Host.hpp"
 
 // clang-format off
@@ -186,6 +190,7 @@ int Runtime::initialize(int argc, char* argv[]) {
         return 1;
     }
 
+    Process::getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&WebPage::hear), {});
     window.setMaxPixelDensity(Player::getOpeningConfig().window.maxPixelDensity);
     platform::NativeWindow::install(&window);
     emscripten_set_main_loop_arg(&Runtime::onFrame, this, 0, false);
