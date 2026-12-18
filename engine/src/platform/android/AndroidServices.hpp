@@ -16,7 +16,7 @@
 namespace haylen::platform {
 
 // The services of Android, which reach the activity through JNI: the platform, its displays, the screen of the activity with its insets, orientation, bars, gestures, fold and cutouts, the Android parts of plugins, why it blocked a connection, the accessibility tree, the video decoder of the media codecs and the fonts of the font matcher. The activity fills its display and hands the links that open the app to the activity that runs.
-class AndroidServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::NetworkService, public port::AccessibilityService, public port::VideoService, public port::FontService {
+class AndroidServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::AccessibilityService, public port::VideoService, public port::FontService {
   public:
     [[nodiscard]] static port::Services create();
 
@@ -52,9 +52,6 @@ class AndroidServices final : public port::PlatformService, public port::Display
     void openScreen(const ScreenRequest& request) override;
     void cancelScreen(std::uint64_t id) override;
     void reportError(const core::Json& report) override;
-
-    [[nodiscard]] std::string explainBlockedSocket(std::intptr_t socket) override;
-    [[nodiscard]] std::string getNetworkRequirement() override;
 
     [[nodiscard]] bool isTreeWanted() override;
     void update(std::span<const AccessibilityElement> elements, std::uint64_t focused) override;

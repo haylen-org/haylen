@@ -59,7 +59,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<Physics3DPlugin>());
     set.addBuiltIn(std::make_unique<UiPlugin>());
     set.addBuiltIn(std::make_unique<ReturnHoldPlugin>(host));
-    set.addBuiltIn(std::make_unique<NetPlugin>(host.getNetworkRequirement(), host.getBlockedReason()));
+    set.addBuiltIn(std::make_unique<NetPlugin>());
     set.addBuiltIn(std::make_unique<PlatformPlugin>());
     set.addBuiltIn(std::make_unique<ScenesPlugin>());
 }

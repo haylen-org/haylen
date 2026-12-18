@@ -265,16 +265,6 @@ void Services::cancelScreen(std::uint64_t id) {
     }
 }
 
-std::string Services::explainBlockedSocket(std::intptr_t socket) {
-    const auto& network = getInstalled().network;
-    return network != nullptr ? network->explainBlockedSocket(socket) : std::string();
-}
-
-std::string Services::getNetworkRequirement() {
-    const auto& network = getInstalled().network;
-    return network != nullptr ? network->getNetworkRequirement() : std::string();
-}
-
 // A platform that hands links to the running app itself never starts a process for a link, so no process forwards one.
 bool Services::forwardLink(std::string_view identifier, std::string_view url) {
     const auto& links = getInstalled().links;

@@ -1,8 +1,5 @@
 #include "platform/android/AndroidServices.hpp"
 
-#include <android/multinetwork.h>
-#include <dlfcn.h>
-
 #include <cstdint>
 #include <span>
 #include <string>
@@ -25,6 +22,7 @@
 #include "platform/android/AndroidFonts.hpp"
 #include "platform/android/AndroidGamepads.hpp"
 #include "platform/android/AndroidMouseWheel.hpp"
+#include "platform/android/AndroidNetwork.hpp"
 #include "platform/android/AndroidTurnScreen.hpp"
 #include "platform/android/AndroidVideoDecoder.hpp"
 #include "platform/android/JavaBridge.hpp"
@@ -34,7 +32,7 @@ namespace haylen::platform {
 
 port::Services AndroidServices::create() {
     const auto services = std::make_shared<AndroidServices>();
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .network = services, .turnScreen = std::make_shared<AndroidTurnScreen>(), .accessibility = services, .video = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<AndroidBackgroundAudio>())}};
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .turnScreen = std::make_shared<AndroidTurnScreen>(), .accessibility = services, .video = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>())}};
 }
 
 std::string_view AndroidServices::getName() const noexcept {
@@ -186,22 +184,6 @@ void AndroidServices::cancel(std::uint64_t id) {
 
 SystemInfo AndroidServices::getSystemInfo() {
     return AndroidDeviceInfo::toSystemInfo(JavaBridge::getSystemInfo());
-}
-
-// Android 17 records why it dropped the packets of a socket, which Local Network Protection does for an app that may not reach the local network. Older systems lack the function, which the library of the app looks up while it runs, since it starts on Android 8.1.
-std::string AndroidServices::explainBlockedSocket(std::intptr_t socket) {
-    using ReadBlockedReason = std::int32_t (*)(int socket);
-    static const auto readBlockedReason = reinterpret_cast<ReadBlockedReason>(dlsym(RTLD_DEFAULT, "android_getnetworkblockedreason"));
-    if (readBlockedReason == nullptr || readBlockedReason(static_cast<int>(socket)) != ANDROID_NETWORK_BLOCKED_REASON_LNP) {
-        return {};
-    }
-
-    return "Android blocked the connection, because the app may not reach the local network without the permission \"android.permission.ACCESS_LOCAL_NETWORK\", which a plugin of the app declares in the manifest and asks the person for.";
-}
-
-// Android is the only platform where the project of an app declares network access, through the permission `INTERNET` of its manifest.
-std::string AndroidServices::getNetworkRequirement() {
-    return JavaBridge::getNetworkRequirement();
 }
 
 bool AndroidServices::isTreeWanted() {
