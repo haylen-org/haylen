@@ -14,11 +14,11 @@
 
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
+#include "platform/ContractDisplays.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/TextHelper.hpp"
 #include "platform/sdl/Runtime.hpp"
-#include "platform/sdl/WaylandDisplays.hpp"
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -83,7 +83,7 @@ void Host::openOutput(std::uint32_t number, [[maybe_unused]] std::string_view di
 #elif defined(__APPLE__) && !TARGET_OS_OSX
     refuseOutput(number, "This platform shows the app on the display of its window alone.");
 #else
-    const std::vector<Display> displays = getDisplays();
+    const std::vector<Display> displays = ContractDisplays::read(getSystemDisplays());
     const auto found = std::ranges::find(displays, display, &Display::id);
     if (found == displays.end()) {
         refuseOutput(number, "The display \"" + std::string(display) + "\" disconnected before its output opened.");
@@ -136,7 +136,7 @@ void Host::applyFullscreen(bool value, std::function<void(SystemAnswer answer)> 
         return;
     }
 #if defined(__EMSCRIPTEN__)
-    WebPage::setFullscreen(value, getDisplayId(), std::move(callback));
+    WebPage::setFullscreen(value, getSystemDisplays().getWindowDisplayId(), std::move(callback));
 #else
     if (!fullscreenRequest.isPending() && isFullscreen() == value) {
         callback({.state = SystemAnswer::State::Granted});
@@ -497,23 +497,6 @@ bool Host::overlaysEveryPackage() const noexcept {
 
 void Host::closeWindow() {
     runtime.close();
-}
-
-// A Wayland session keeps its outputs to the compositor, where SDL reads them, while the services read the displays of every other desktop with the ids and work areas of its own system.
-std::vector<Display> Host::getDisplays() const {
-    if (WaylandDisplays::isSession()) {
-        return WaylandDisplays::read();
-    }
-
-    return Services::getDisplays();
-}
-
-std::string Host::getDisplayId() const {
-    if (WaylandDisplays::isSession()) {
-        return WaylandDisplays::findWindowDisplay(runtime.getWindow().get());
-    }
-
-    return NativeHost::getDisplayId();
 }
 
 // A Mac, Windows and Linux open their window at once, without a launch screen, while the other Apple platforms keep theirs over the window and a page shows its own splash.

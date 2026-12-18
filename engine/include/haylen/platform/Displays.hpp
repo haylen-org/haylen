@@ -12,7 +12,8 @@
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/platform/Window.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/platform/SystemDisplaysClient.hpp"
 
 namespace haylen::core {
 class EventBus;
@@ -65,7 +66,8 @@ class Displays final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    Displays(Window& window, core::EventBus& events);
+    // Lists the displays of the system that `haylen.platform.SystemDisplays` reads with the displays that plugins provide.
+    Displays(SystemDisplaysClient system, core::EventBus& events);
     ~Displays();
 
     Displays(const Displays&) = delete;
@@ -111,7 +113,7 @@ class Displays final {
         return unlisted;
     }
 
-    // Asks the platform to list every display, as `Window::requestEveryScreen` describes, and calls back as the window does, which `refresh` follows to read the displays that a granted request added.
+    // Asks the platform to list every display, which a browser does once the person lets the page see every screen, and calls back on the frame thread with `Granted` once the list can hold them, or with `Denied` or `Unsupported` and the sentence that says why, which `refresh` follows to read the displays that a granted request added. Every other platform lists every display already and answers `Granted`.
     void requestEveryScreen(std::function<void(SystemAnswer answer)> callback);
 
     // Reads the displays again and publishes what changed, the displays that went away first.
@@ -128,7 +130,7 @@ class Displays final {
     static std::vector<Event>& news;
     static Displays* running;
 
-    Window& window;
+    SystemDisplaysClient system;
     core::EventBus& events;
     std::vector<Display> displays;
     std::string windowDisplay;

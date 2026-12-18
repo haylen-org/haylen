@@ -190,7 +190,7 @@ int WindowBinding::setFullscreen(lua_State* L) {
 
     lua_pop(L, 1);
     // A display that is not connected or a mode that it does not list raises before the call waits for an answer.
-    static_cast<void>(haylen::platform::FullscreenTarget::resolve(engine.getDisplays().getAll(), engine.getWindow().getDisplayId(), target));
+    static_cast<void>(haylen::platform::FullscreenTarget::resolve(engine.getDisplays().getAll(), engine.getDisplays().getWindowDisplay().id, target));
     engine.getWindow().enterFullscreen(target, awaitAnswer(L));
     return 1;
 }

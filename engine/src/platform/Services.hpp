@@ -12,7 +12,6 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Polygon.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
@@ -39,12 +38,6 @@ class Services final {
     static void initialize();
     static void shutdown() noexcept;
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
-
-    [[nodiscard]] static std::vector<Display> getDisplays();
-    [[nodiscard]] static std::string getWindowDisplayId();
-    [[nodiscard]] static bool hasUnlistedDisplays();
-    static void requestEveryScreen(std::function<void(SystemAnswer answer)> callback);
-    [[nodiscard]] static math::Rect getWindowFrame();
 
     [[nodiscard]] static bool hasDesktop() noexcept;
     static void setWindowStyle(const WindowStyle& value);

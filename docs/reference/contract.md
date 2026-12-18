@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 27 of the contract.
+The engine follows version 28 of the contract.
 
 ## The context core
 
@@ -496,7 +496,39 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+
+#### The enum `AnswerState` of platform
+
+How the system answered a call that it may refuse.
+
+| Value | Description |
+| --- | --- |
+| `granted` | The call did its work. |
+| `prompt` | The system did not show the prompt that the call needs, such as a browser without a recent input of the person. |
+| `denied` | The person or the system refused the call. |
+| `unsupported` | The platform has no such capability, or the project of the app lacks a requirement. |
+
+#### The struct `AnswerRequirement` of platform
+
+What the app lacks for a call, such as a feature of the permissions policy of a page.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `string` | The kind of the requirement, such as `permissionsPolicy`. |
+| `name` | `string` | The name of what is missing. |
+| `file` | `string` | The file of the app that adds it. |
+| `snippet` | `string` | What the file takes. |
+
+#### The struct `Answer` of platform
+
+The answer of a call that the system may refuse, which the engine hands the app as a state of one vocabulary on every platform.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<AnswerState>` | How the system answered. |
+| `missing` | `list<struct<AnswerRequirement>>` | What the app lacks, for an answer of `unsupported`. |
+| `message` | `string` | The sentence that says why the call did not do its work, or an empty text. |
 
 ### `haylen.platform.VideoDecoder`
 
@@ -1372,6 +1404,52 @@ The end of a screen that the platform kept across the end of the process.
 | `ok` | `bool` | Whether the screen succeeded. |
 | `value` | `string` | The result or the failure as JSON text. |
 | `buffers` | `list<bytes>` | The byte buffers that the JSON refers to. |
+
+### `haylen.platform.SystemDisplays`
+
+A singleton service. The displays of the device and where the window of the app shows among them, which the runtime of every platform provides, since every platform has at least the display that shows the app. The engine lists them with the displays that plugins add through `haylen.platform.Displays`. The C++ layer calls it through `platform::SystemDisplaysClient` and implements it through `platform::SystemDisplaysProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDisplays()` | `struct<List>` | `frame` | `failed` | Returns every display of the device, at least one, which stay valid until the next call. A device whose system hides some displays until the person lets the app see every screen, as a browser does, lists only the ones it shows. |
+| `getWindowDisplayId()` | `string` | `frame` | `failed` | Returns the id of the display that shows the window of the app. |
+| `hasUnlistedDisplays()` | `bool` | `frame` | None | Returns whether the device has displays that `getDisplays` leaves out until the person lets the app see every screen. |
+| `requestEveryScreen(answer: callback<Answer>)` | Nothing | `frame` | `failed` | Asks the system to list every display of the device, and answers once on the frame thread with `granted` once `getDisplays` holds them, or with `denied` or `unsupported` and the sentence that says why. A platform that lists every display already answers `granted` at once. |
+| `getWindowFrame()` | `rect` | `frame` | `failed` | Returns the content area of the window in points, with y down from the top left corner of the primary display, which is the whole display where the window fills it. |
+
+#### The struct `SystemDisplays.Mode` of platform
+
+A mode that a display can run in for exclusive fullscreen, in pixels.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `refreshRate` | `f32` | The refreshes per second, or 0 where the system does not tell. |
+| `scale` | `f32` | The pixels in each point. |
+
+#### The struct `SystemDisplays.Display` of platform
+
+A display of the device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `string` | The id of the display, which stays the same while the display stays connected. |
+| `name` | `string` | The name that the system gives the display. |
+| `bounds` | `rect` | The area of the display in points, with y down from the top left corner of the primary display. |
+| `workArea` | `rect` | The part of the bounds that the bars and docks of the system leave free. |
+| `scale` | `f32` | The pixels in each point. |
+| `refreshRate` | `f32` | The refreshes per second, or 0 where the system does not tell. |
+| `primary` | `bool` | Whether the system calls it the primary display. |
+| `modes` | `list<struct<Mode>>` | The modes for exclusive fullscreen, or none where the platform has no such fullscreen. |
+
+#### The struct `SystemDisplays.List` of platform
+
+The displays of the device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `displays` | `list<struct<Display>>` | Every display, at least one. |
 
 ## The context scenes
 

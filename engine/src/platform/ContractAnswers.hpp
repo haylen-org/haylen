@@ -1,0 +1,25 @@
+#pragma once
+
+#include <functional>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/platform/Answer.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+
+namespace haylen::platform {
+
+// Carries the answers of the calls that the system may refuse across the plugin contract, as the struct `Answer` of the platform context.
+class ContractAnswers final {
+  public:
+    // Makes the callback of the contract that hands each answer to the function.
+    [[nodiscard]] static HaylenCallback make(std::function<void(SystemAnswer answer)> function);
+
+    // Hands the answer to a callback of the contract.
+    static void send(const core::ContractCallback& callback, const SystemAnswer& value);
+
+    // Copies an answer that the contract borrows only while its callback runs.
+    [[nodiscard]] static SystemAnswer read(const Answer& value);
+};
+
+} // namespace haylen::platform
