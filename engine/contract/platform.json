@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the reports of native crashes and the displays that plugins show the app on.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.",
   "services": [
     {
       "name": "BackgroundAudio",
@@ -165,6 +165,45 @@
           "parameters": [
             {"name": "identifier", "type": "string", "documentation": "The identifier of the app."}
           ]
+        }
+      ]
+    },
+    {
+      "name": "SystemFonts",
+      "kind": "singleton",
+      "documentation": "The fonts of the system, which draw the characters that no font of the app holds, as the platform hands them to apps.",
+      "absent": "This platform hands no font of the system to apps, so a character that no font of the app holds draws without a glyph.",
+      "structs": [
+        {
+          "name": "Face",
+          "documentation": "A face of a font of the system.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the face, which tells one face from another."},
+            {"name": "file", "type": "string", "documentation": "The path of the font file, or an empty text where the system reads the face by its name."},
+            {"name": "index", "type": "u32", "documentation": "The index of the face in its font file."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "find",
+          "documentation": "Finds the face of the system that draws a character, which needs no face that holds bitmaps alone.",
+          "thread": "worker",
+          "errors": [],
+          "parameters": [
+            {"name": "codePoint", "type": "u32", "documentation": "The code point of the character."}
+          ],
+          "returns": {"type": "struct<Face>", "documentation": "The face, whose texts stay valid until the next call, or a face with an empty name where no face draws the character."}
+        },
+        {
+          "name": "read",
+          "documentation": "Reads the font file of a face that `find` found.",
+          "thread": "worker",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "face", "type": "struct<Face>", "documentation": "The face."}
+          ],
+          "returns": {"type": "bytes", "documentation": "The bytes of the font file, which stay valid until the next call."}
         }
       ]
     },

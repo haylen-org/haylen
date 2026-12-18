@@ -40,7 +40,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<Graphics2DPlugin>());
     set.addBuiltIn(std::make_unique<Graphics3DPlugin>());
     set.addBuiltIn(std::make_unique<ContentPlugin>());
-    set.addBuiltIn(std::make_unique<TextPlugin>(host));
+    set.addBuiltIn(std::make_unique<TextPlugin>());
     set.addBuiltIn(std::make_unique<Animation2DPlugin>());
     set.addBuiltIn(std::make_unique<Particles2DPlugin>());
     set.addBuiltIn(std::make_unique<AudioPlugin>());

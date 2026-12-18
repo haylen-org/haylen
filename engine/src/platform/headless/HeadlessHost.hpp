@@ -29,6 +29,7 @@
 #include "platform/RuntimePlugin.hpp"
 #include "platform/SharedTextInput.hpp"
 #include "platform/SystemFontReader.hpp"
+#include "platform/SystemFontsService.hpp"
 #include "platform/SystemState.hpp"
 #include "platform/headless/HeadlessBackgroundAudio.hpp"
 #include "platform/headless/HeadlessCrashReports.hpp"
@@ -398,22 +399,6 @@ class HeadlessHost final : public Host {
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override {
         return videoOpener ? videoOpener(std::move(file), path) : nullptr;
     }
-    // The headless platform has no font of the system until a test gives it one, which draws the code points the test names from a font file.
-    [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint) override {
-        ++systemFontLookups;
-
-        for (const TestSystemFont& font : systemFonts) {
-            if (font.codePoints.contains(codePoint)) {
-                return font.font;
-            }
-        }
-
-        return std::nullopt;
-    }
-    [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font) override {
-        ++systemFontReads;
-        return SystemFontReader::read(font.file);
-    }
     void rumbleGamepad(std::size_t index, float low, float high, float seconds) override {
         rumbles.push_back({.index = index, .low = low, .high = high, .seconds = seconds});
     }
@@ -731,13 +716,14 @@ class HeadlessHost final : public Host {
         return cancelledScreens;
     }
 
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background, the reports of native crashes, the network and the turn screen. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background, the reports of native crashes, the network, the turn screen and the fonts of the system. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(backgroundAudio);
         plugin->provide(crashReports);
         plugin->provide(network);
         plugin->provide(turnScreen);
+        plugin->provide(fonts);
         return plugin;
     }
 
@@ -787,10 +773,28 @@ class HeadlessHost final : public Host {
   private:
     void followDrawable();
 
+    // The headless platform has no font of the system until a test gives it one, which draws the code points the test names from a font file.
+    [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint) {
+        ++systemFontLookups;
+
+        for (const TestSystemFont& font : systemFonts) {
+            if (font.codePoints.contains(codePoint)) {
+                return font.font;
+            }
+        }
+
+        return std::nullopt;
+    }
+    [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font) {
+        ++systemFontReads;
+        return SystemFontReader::read(font);
+    }
+
     HeadlessBackgroundAudio backgroundAudio;
     HeadlessCrashReports crashReports;
     HeadlessNetwork network;
     HeadlessTurnScreen turnScreen;
+    SystemFontsService fonts{[this](char32_t codePoint) { return findSystemFont(codePoint); }, [this](const SystemFont& font) { return readSystemFont(font); }};
     core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;
     std::function<std::unique_ptr<gpu::Device>()> gpuDeviceMaker;
