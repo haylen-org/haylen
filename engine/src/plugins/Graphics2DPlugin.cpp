@@ -24,7 +24,7 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     composer.addSource(*renderer);
     composer.setScreenCanvas(screenCanvas.get());
 
-    core::SceneManager& scenes = engine.getScenes();
+    core::SceneManager& scenes = engine.getService<core::SceneManager>();
     for (const auto& named : graphics2d::SceneTransition::kKindNames) {
         // clang-format off
         effects.push_back(scenes.addEffect(std::string(named.first), [kind = named.second](const core::TransitionEffect::Options& options) {

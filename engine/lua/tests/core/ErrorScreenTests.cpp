@@ -265,7 +265,7 @@ TEST_F(ErrorScreenTest, FollowsTheArrowKeysAndEnterOfATvRemote) {
 TEST_F(ErrorScreenTest, CopiesAndRestartsWithAClickOrATap) {
     test::LuaFixture fixture({{"source/scenes/battle.lua", std::string(kBattle)}, {"source/main.lua", ""}});
     haylen::core::ErrorScreen screen(fixture.engine(), raiseAt("source/scenes/battle.lua", 6, "attempt to call a nil value"), true);
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&screen](haylen::core::Engine&) { screen.render(); }));
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&screen](haylen::core::Engine&) { screen.render(); }));
     fixture.frames(2);
 
     // Only the left button clicks, and a press that lifts away from its button runs nothing.
@@ -330,7 +330,7 @@ TEST_F(ErrorScreenTest, OffersToGoBackOnlyInARecoverableApp) {
     EXPECT_EQ(recoverable.getFocusedAction(), haylen::core::ErrorScreen::Action::Back);
 
     // clang-format off
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&](haylen::core::Engine&) {
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&](haylen::core::Engine&) {
         plain.render();
         recoverable.render();
     }));
@@ -355,7 +355,7 @@ TEST_F(ErrorScreenTest, ClosesAnAppThatAnotherAppLaunched) {
     haylen::core::ErrorScreen launched(fixture.engine(), raiseAt("source/scenes/battle.lua", 6, "boom"), true);
 
     // clang-format off
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&](haylen::core::Engine&) {
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&](haylen::core::Engine&) {
         plain.render();
         launched.render();
     }));
@@ -397,7 +397,7 @@ TEST_F(ErrorScreenTest, ScrollsContentTallerThanTheScreen) {
     test::LuaFixture fixture({{"source/scenes/battle.lua", std::string(kBattle)}, {"source/main.lua", ""}});
     fixture.host().resize({480.0F, 320.0F});
     haylen::core::ErrorScreen screen(fixture.engine(), raiseAt("source/scenes/battle.lua", 6, "attempt to call a nil value"), true);
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&screen](haylen::core::Engine&) { screen.render(); }));
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&screen](haylen::core::Engine&) { screen.render(); }));
     fixture.frames(2);
     ASSERT_GT(screen.getMaxScroll(), 0.0F);
     const haylen::math::Vec2 content = fixture.engine().getViewport().getSafeRect().getCenter();

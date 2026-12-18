@@ -18,6 +18,7 @@
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
@@ -345,7 +346,7 @@ TEST_F(GroupTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
         .mask = Renderer2D::GroupMask{.area = {-60.0F, -60.0F, 120.0F, 120.0F}, .gradient = makeFade()},
     };
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &options](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &options](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera);
         renderer.drawRect({-80.0F, -80.0F, 160.0F, 160.0F}, math::Color::white());
@@ -364,7 +365,7 @@ TEST_F(GroupTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
 
 TEST_F(GroupTest, DrawsTheSameGroupsEveryFrameWithoutAllocating) {
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera);
         renderer.pushClip({0.0F, 0.0F, 100.0F, 100.0F});

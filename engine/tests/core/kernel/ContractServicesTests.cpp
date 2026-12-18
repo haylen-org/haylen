@@ -191,7 +191,7 @@ TEST_F(ContractServicesTest, RegistersTheTypesOfPluginsForTheInspectorTweensAndO
     const LifetimeSource lifetime;
     auto tween = std::make_shared<PropertyTween>(0.5F);
     tween->addTrack(PropertyTrack::forProperty(*type, gauge, "level", lifetime.getLifetime(), TweenProperty::to(Variant::fromNumber(5.0))));
-    engine.getTweens().add(tween);
+    engine.getService<TweenManager>().add(tween);
     fixture.frames(40);
     EXPECT_DOUBLE_EQ(gauge->level, 5.0);
 

@@ -33,10 +33,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/ProfilerClient.hpp"
-#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
-#include "haylen/core/TimerScheduler.hpp"
-#include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Displays.hpp"
@@ -789,20 +786,12 @@ JobSystem& Engine::getJobs() noexcept {
     return *state->jobs;
 }
 
-TimerScheduler& Engine::getTimers() noexcept {
-    return getService<TimerScheduler>();
-}
-
 input::GestureRecognizer& Engine::getGestures() noexcept {
     return state->gestures;
 }
 
 debug::Profiler& Engine::getProfiler() noexcept {
     return state->profiler;
-}
-
-TweenManager& Engine::getTweens() noexcept {
-    return getService<TweenManager>();
 }
 
 FrameClock& Engine::getClock() noexcept {
@@ -867,10 +856,6 @@ input::PointerEmulation& Engine::getPointerEmulation() noexcept {
 
 input::AppTextField& Engine::getAppTextField() noexcept {
     return state->appTextField;
-}
-
-SceneManager& Engine::getScenes() noexcept {
-    return getService<SceneManager>();
 }
 
 content::ContentManager& Engine::getContent() noexcept {
