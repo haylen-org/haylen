@@ -7,8 +7,9 @@
 #include <string>
 #include <utility>
 
+#include "haylen/platform/AudioOutputClient.hpp"
 #include "platform/Player.hpp"
-#include "platform/Services.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
 #include "platform/worker/Runtime.hpp"
@@ -155,9 +156,9 @@ void Host::endSplashScreen(float fadeOutSeconds) {
     WebPage::endSplashScreen(fadeOutSeconds);
 }
 
-// The page plays the mixed audio through its own output, which the web platform registers.
+// The page plays the mixed audio through its own output, which the web platform provides.
 audio::Mixer::Setup Host::getAudioSetup() const {
-    return {.device = true, .output = Services::getAudioOutput()};
+    return {.device = true, .output = RuntimeServices::find<AudioOutputClient>(Player::getKernel())};
 }
 
 // The worker delivers every message of the page only once the frame returns, so a halt would never end.

@@ -223,8 +223,4 @@ void Services::cancelScreen(std::uint64_t id) {
     }
 }
 
-std::shared_ptr<port::AudioOutput> Services::getAudioOutput() {
-    return getInstalled().audio;
-}
-
 } // namespace haylen::platform

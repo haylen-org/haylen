@@ -26,6 +26,7 @@
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/platform/AudioOutputClient.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -33,10 +34,6 @@ class JobSystem;
 
 namespace haylen::platform {
 class AudioStream;
-}
-
-namespace haylen::port {
-class AudioOutput;
 }
 
 namespace haylen::audio {
@@ -100,7 +97,7 @@ class Mixer final {
         RouteChanged,
     };
 
-    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port.
+    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port.
     struct Setup {
         bool device = true;
         bool keepsTime = false;
@@ -109,7 +106,7 @@ class Mixer final {
         std::size_t maxVoices = 128;
         Session session{};
         OutputSettings::Latency latency = OutputSettings::Latency::Balanced;
-        std::shared_ptr<port::AudioOutput> output{};
+        platform::AudioOutputClient output{};
     };
 
     // A looping voice repeats the part of its sound between the loop start and the loop end in seconds, the whole sound by default, after it played from its start to the loop end once. An emitter makes the voice positional. A pitch variation picks the pitch of each play at random within pitch plus or minus the variation, so repeated sounds never sound exactly alike. The process mode decides whether the voice plays while the engine is paused, where `Inherit` takes the mode of its bus, and the effects process the voice in order before its bus. When every voice plays, a new one stops the voice of the lowest priority, the quietest among them and then the oldest.

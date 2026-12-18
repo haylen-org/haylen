@@ -201,7 +201,7 @@ std::optional<Device::Refusal> Device::initialize(Connection& target, const Mixe
 
     // The audio output that the host gives is the only one the context tries.
     const ma_backend custom = ma_backend_custom;
-    const bool hosted = setup.output != nullptr;
+    const bool hosted = setup.output.isPresent();
     if (hosted) {
         target.hosted.emplace(setup.output, setup.latency);
         target.hosted->configure(contextConfig);

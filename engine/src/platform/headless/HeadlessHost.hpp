@@ -23,10 +23,10 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
 #include "haylen/platform/SystemClient.hpp"
-#include "haylen/port/AudioOutput.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/Host.hpp"
 #include "platform/NativeViews.hpp"
@@ -305,12 +305,12 @@ class HeadlessHost final : public Host {
     }
     // Without an audio output the mixer has no device and mixes only when a test asks it to.
     [[nodiscard]] audio::Mixer::Setup getAudioSetup() const override {
-        return {.device = audioOutput != nullptr, .keepsTime = true, .output = audioOutput};
+        return {.device = audioOutput.isPresent(), .keepsTime = true, .output = audioOutput};
     }
 
-    // Gives the mixers of the engines created afterwards a device that opens through the audio output, which simulates an output that plays, refuses or never answers.
-    void setAudioOutput(std::shared_ptr<port::AudioOutput> value) noexcept {
-        audioOutput = std::move(value);
+    // Provides the audio output of a test, before the plugins of the process start, whose playbacks the mixers of the engines open their devices through, which simulates an output that plays, refuses or never answers.
+    void setAudioOutput(AudioOutputClient value) noexcept {
+        audioOutput = value;
     }
     [[nodiscard]] bool isFrameTransparent() const noexcept override;
 
@@ -726,7 +726,7 @@ class HeadlessHost final : public Host {
     }
 
   private:
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system and the decoder of video files. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system, the decoder of video files and the audio output of a test. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(system);
@@ -739,6 +739,10 @@ class HeadlessHost final : public Host {
         plugin->provide(screenReader);
         plugin->provide(fonts);
         plugin->provide(videos);
+        if (audioOutput.isPresent()) {
+            plugin->provide(port::Provision{.service = AudioOutputClient::kName, .object = audioOutput.getObject(), .provider = nullptr});
+        }
+
         return plugin;
     }
 
@@ -838,7 +842,7 @@ class HeadlessHost final : public Host {
     std::string launchReason = std::string(kWindowLaunchReason);
     std::vector<std::string> launchArguments;
     bool nativeAccess = true;
-    std::shared_ptr<port::AudioOutput> audioOutput;
+    AudioOutputClient audioOutput;
     SystemAnswer clipboardAnswer{.state = SystemAnswer::State::Granted};
 
     // The headless desktop is one 1920 by 1080 display at 60 frames per second whose work area leaves a 40 point taskbar at the bottom, with the window at the top left corner of it.

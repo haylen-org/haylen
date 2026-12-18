@@ -1,9 +1,10 @@
 #include "port/PortHost.hpp"
 
-#include <memory>
 #include <utility>
 
-#include "platform/Services.hpp"
+#include "haylen/platform/AudioOutputClient.hpp"
+#include "platform/Player.hpp"
+#include "platform/RuntimeServices.hpp"
 
 namespace haylen::port {
 
@@ -59,11 +60,11 @@ bool PortHost::prepareGpuDevice() {
     return host->prepareGpuDevice();
 }
 
-// A port plays through the audio output it registered, and the mixer of a port without one keeps time without sound.
+// A port plays through the audio output it provides, and the mixer of a port without one keeps time without sound.
 audio::Mixer::Setup PortHost::getAudioSetup() const {
-    std::shared_ptr<AudioOutput> output = platform::Services::getAudioOutput();
-    const bool device = output != nullptr;
-    return {.device = device, .keepsTime = !device, .output = std::move(output)};
+    const platform::AudioOutputClient output = platform::RuntimeServices::find<platform::AudioOutputClient>(platform::Player::getKernel());
+    const bool device = output.isPresent();
+    return {.device = device, .keepsTime = !device, .output = output};
 }
 
 void PortHost::closeWindow() {

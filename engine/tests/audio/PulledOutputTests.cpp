@@ -5,14 +5,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
 #include "haylen/io/MemoryReader.hpp"
-#include "haylen/port/AudioOutput.hpp"
+#include "haylen/platform/AudioMixClient.hpp"
+#include "haylen/platform/AudioOutputProvider.hpp"
+#include "haylen/platform/AudioPlaybackProvider.hpp"
 #include "support/AudioFiles.hpp"
 
 namespace haylen::audio {
@@ -20,18 +22,14 @@ namespace haylen::audio {
 // Plays through an audio output whose playback reads the mix on a thread of its own, the way the audio thread of a platform does, so the tests see what the frame thread may touch while the output reads.
 class PulledOutputTest : public MixerFixture {
   protected:
-    class PulledPlayback final : public port::AudioOutput::Playback {
+    class PulledPlayback final : public platform::AudioPlaybackProvider {
       public:
-        PulledPlayback(const port::AudioOutput::Request& request, port::AudioOutput::Stream& source) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, stream(source) {}
-
-        ~PulledPlayback() override {
-            stop();
-        }
+        PulledPlayback(const platform::AudioOutputClient::Request& request, platform::AudioMixClient source) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source) {}
 
         PulledPlayback(const PulledPlayback&) = delete;
         PulledPlayback& operator=(const PulledPlayback&) = delete;
 
-        [[nodiscard]] port::AudioOutput::Format getFormat() const noexcept override {
+        [[nodiscard]] platform::AudioPlaybackClient::Format getFormat() noexcept override {
             return format;
         }
 
@@ -47,43 +45,48 @@ class PulledOutputTest : public MixerFixture {
             }
         }
 
-        [[nodiscard]] bool isLocked() const noexcept override {
+        [[nodiscard]] bool isLocked() noexcept override {
             return false;
         }
 
-        [[nodiscard]] std::optional<std::string> getFailure() const override {
-            return std::nullopt;
+        [[nodiscard]] std::string_view getFailure() noexcept override {
+            return {};
+        }
+
+        void release() noexcept override {
+            stop();
+            delete this;
         }
 
       private:
         void pull() {
-            std::vector<float> samples(static_cast<std::size_t>(kPeriod) * format.channels);
             while (running) {
-                stream.render(samples);
+                (void)mix.render(kPeriod);
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
         }
 
-        port::AudioOutput::Format format;
-        port::AudioOutput::Stream& stream;
+        platform::AudioPlaybackClient::Format format;
+        platform::AudioMixClient mix;
         std::atomic<bool> running = false;
         std::thread reader;
     };
 
-    class PulledOutput final : public port::AudioOutput {
+    class PulledOutput final : public platform::AudioOutputProvider {
       public:
-        [[nodiscard]] std::unique_ptr<Playback> open(const Request& request, Stream& stream) override {
-            return std::make_unique<PulledPlayback>(request, stream);
+        [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient mix) override {
+            auto* playback = new PulledPlayback(request, mix);
+            return playback->getClient();
         }
     };
 
     static constexpr std::uint32_t kPeriod = 256;
 
-    std::shared_ptr<port::AudioOutput> output = std::make_shared<PulledOutput>();
+    PulledOutput output;
 };
 
 TEST_F(PulledOutputTest, MovesTheCursorOfStreamedVoicesWhileTheDeviceReadsThem) {
-    Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = output}, jobs);
+    Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = output.getClient()}, jobs);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (pulled.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
         pulled.update(0.0F);
