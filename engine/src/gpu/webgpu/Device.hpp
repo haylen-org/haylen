@@ -18,7 +18,7 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
@@ -38,7 +38,7 @@ namespace haylen::gpu::webgpu {
 // The device of WebGPU, which draws through the WebGPU C API of the browser into the canvas of the page. The uniform blocks of a program live in bind group 0 with dynamic offsets into the uniform ring or into the uniform buffers that the bindings name, and its textures and samplers in bind group 1, whose groups the device keeps by what they hold. Queue writes carry images and the contents of stream buffers to the GPU in the order of the frames, the writes into dynamic buffers and the copies between buffers are copies of the command encoder of the frame between its passes, and WebGPU frees a destroyed object only once the GPU finished the frames that use it, so the device hands what is destroyed to WebGPU once the frame that may still record it is submitted. The views of images are texture views of WebGPU, which WebGPU tracks by subresource, so a pass samples mip levels and layers of an image that it does not draw into, and the device generates mip levels with the draws of `MipmapGenerator`, since WebGPU has no generation of its own.
 class Device final : public gpu::Device {
   public:
-    // Creates the device on the connection that `DeviceFactory::prepare` made ready, drawing into the canvas of the surface, or offscreen when there is none. Throws `std::runtime_error` with the reason when WebGPU cannot start, so the platform tries the next graphics API. The adapter followed the options when `DeviceFactory::prepare` requested it, and WebGPU validates every call and the device labels every object in every build.
+    // Creates the device on the connection that `Devices::prepare` made ready, drawing into the canvas of the surface, or offscreen when there is none. Throws `std::runtime_error` with the reason when WebGPU cannot start, so the platform tries the next graphics API. The adapter followed the options when `Devices::prepare` requested it, and WebGPU validates every call and the device labels every object in every build.
     [[nodiscard]] static std::unique_ptr<gpu::Device> create(const std::optional<Surface>& surface, const DeviceOptions& options);
 
     Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface);

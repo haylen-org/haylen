@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/LoggedErrors.hpp"
@@ -161,10 +161,10 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
             fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
         } catch (const std::runtime_error& error) {
             if (test::GpuFixture::isApiRequired()) {
-                FAIL() << "The device of \"" << DeviceFactory::getApiName(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+                FAIL() << "The device of \"" << Devices::getApiName(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
             }
 
-            GTEST_SKIP() << "The device of \"" << DeviceFactory::getApiName(GetParam()) << "\" cannot start on this machine: " << error.what();
+            GTEST_SKIP() << "The device of \"" << Devices::getApiName(GetParam()) << "\" cannot start on this machine: " << error.what();
         }
 
         ASSERT_TRUE(fixture->readShaders3D());

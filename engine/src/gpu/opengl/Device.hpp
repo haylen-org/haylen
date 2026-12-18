@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"

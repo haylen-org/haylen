@@ -6,7 +6,7 @@
 #include <string_view>
 #include <utility>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::platform {
@@ -31,12 +31,12 @@ std::unique_ptr<gpu::Device> GraphicsStartup::open(Window& window) {
             }
 
             std::unique_ptr<gpu::Device> device = window.createDevice(api, renewed);
-            core::Log::info("The app draws through \"{}\".", gpu::DeviceFactory::getApiName(api));
+            core::Log::info("The app draws through \"{}\".", gpu::Devices::getApiName(api));
             started = api;
             renewing = false;
             return device;
         } catch (const std::exception& error) {
-            core::Log::warning("The graphics API \"{}\" could not start. {}", gpu::DeviceFactory::getApiName(api), error.what());
+            core::Log::warning("The graphics API \"{}\" could not start. {}", gpu::Devices::getApiName(api), error.what());
             window.close();
         }
     }
@@ -45,7 +45,7 @@ std::unique_ptr<gpu::Device> GraphicsStartup::open(Window& window) {
 }
 
 std::optional<std::string> GraphicsStartup::recordLoss() {
-    const std::string_view name = gpu::DeviceFactory::getApiName(started);
+    const std::string_view name = gpu::Devices::getApiName(started);
     if (replaced) {
         return std::format("The GPU device of \"{}\" stopped working again after it replaced a lost one, so the app cannot draw.", name);
     }

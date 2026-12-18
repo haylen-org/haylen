@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 
 namespace haylen::gpu::webgpu {
 

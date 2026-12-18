@@ -14,7 +14,7 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_mouse.h>
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/platform/Event.hpp"
