@@ -46,8 +46,6 @@ class EnginePluginsTest : public ::testing::Test {
     // The network of an app, which replaces the built-in one.
     class Network final : public plugins::NetPlugin {
       public:
-        Network() : NetPlugin({}, {}) {}
-
         void define(PluginDefinition& definition) override {
             NetPlugin::define(definition);
             definition.setId("test.net");

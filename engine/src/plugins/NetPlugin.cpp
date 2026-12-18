@@ -1,6 +1,7 @@
 #include "haylen/plugins/NetPlugin.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <utility>
 
@@ -16,11 +17,10 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.net");
     definition.setName("Network");
     definition.provide(*this);
+    definition.require(platform::NetworkClient::kName, networkObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NetPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NetPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
-
-NetPlugin::NetPlugin(std::string networkRequirement, net::WebSocket::BlockedReason blockedReason) : requirement(std::move(networkRequirement)), explainBlocked(std::move(blockedReason)) {}
 
 void NetPlugin::start(core::Engine& engine) {
     core::TypeRegistry& types = engine.getTypes();
@@ -28,11 +28,15 @@ void NetPlugin::start(core::Engine& engine) {
     types.add<WebSocketDisconnected>();
     types.add<WebSocketReconnecting>();
     events = &engine.getEvents();
+    network = platform::NetworkClient(networkObject);
 }
 
 std::shared_ptr<net::WebSocket> NetPlugin::connectWebSocket(std::string url, net::WebSocket::Options options) {
-    options.failureHint = requirement;
-    options.blockedReason = explainBlocked;
+    if (network.isPresent()) {
+        options.failureHint = network.getRequirement();
+        options.blockedReason = [service = network](std::intptr_t handle) { return std::string(service.explainBlockedSocket(handle)); };
+    }
+
     auto socket = std::make_shared<net::WebSocket>(std::move(url), std::move(options));
     if (events != nullptr) {
         publishEvents(*socket);

@@ -5,11 +5,13 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/net/WebSocket.hpp"
+#include "haylen/platform/NetworkClient.hpp"
 
 namespace haylen::core {
 class EventBus;
@@ -18,7 +20,7 @@ class EventBus;
 namespace haylen::plugins {
 
 // Opens WebSockets and delivers their events at the start of every frame. The plugin keeps each socket alive until it closes, so an app can hold on to its listeners alone, and it closes whatever is still open when the app stops. Every socket publishes `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` on the event bus with its address.
-// The network requirement is the sentence that the platform reports while the project of the app lacks what network access needs, which the failures of every socket end with, and the blocked reason explains a socket that the platform blocked, such as one that Local Network Protection of Android drops.
+// The plugin reads `haylen.platform.Network` where the platform provides it: the failures of every socket end with the sentence that the platform reports while the project of the app lacks what network access needs, and a socket that the platform blocked, such as one that Local Network Protection of Android drops, fails with the reason the platform gives.
 // A plugin that replaces the network of the engine derives from it and provides its service under an id of its own.
 class NetPlugin : public core::Plugin {
   public:
@@ -52,8 +54,6 @@ class NetPlugin : public core::Plugin {
         }
     };
 
-    NetPlugin(std::string networkRequirement, net::WebSocket::BlockedReason blockedReason);
-
     static constexpr std::string_view kService = "haylen.net.Net";
 
     void define(core::PluginDefinition& definition) override;
@@ -75,8 +75,8 @@ class NetPlugin : public core::Plugin {
 
     void publishEvents(net::WebSocket& socket);
 
-    std::string requirement;
-    net::WebSocket::BlockedReason explainBlocked;
+    HaylenObject networkObject{};
+    platform::NetworkClient network;
     core::EventBus* events = nullptr;
     std::vector<std::shared_ptr<net::WebSocket>> sockets;
     std::vector<std::shared_ptr<net::WebSocket>> pumping;

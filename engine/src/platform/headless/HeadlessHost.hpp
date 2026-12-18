@@ -32,6 +32,7 @@
 #include "platform/SystemState.hpp"
 #include "platform/headless/HeadlessBackgroundAudio.hpp"
 #include "platform/headless/HeadlessCrashReports.hpp"
+#include "platform/headless/HeadlessNetwork.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
 
 namespace haylen::platform {
@@ -429,12 +430,6 @@ class HeadlessHost final : public Host {
         rumbles.push_back({.index = index, .low = low, .high = high, .seconds = seconds});
     }
     // Every socket of the headless platform reads the reason a test set, the way a platform explains a socket it blocked.
-    [[nodiscard]] BlockedReason getBlockedReason() const override {
-        return [reason = blockedReason](std::intptr_t) { return reason; };
-    }
-    [[nodiscard]] std::string getNetworkRequirement() const override {
-        return networkRequirement;
-    }
     void openScreen(const ScreenRequest& request) override {
         screenRequests.push_back(request);
     }
@@ -673,14 +668,9 @@ class HeadlessHost final : public Host {
         return gamepadMotion;
     }
 
-    // What the platform explains for a socket of the connections that start after the change, such as a connection that Local Network Protection of Android blocked.
-    void setBlockedReason(std::string value) {
-        blockedReason = std::move(value);
-    }
-
-    // What the network errors of the apps that start after the change end with, the way a platform reports what the project of the app lacks for network access.
-    void setNetworkRequirement(std::string value) {
-        networkRequirement = std::move(value);
+    // What the failures of the sockets that open after the change end with, the way a platform reports what the project of the app lacks for network access.
+    void setNetworkRequirement(std::string value) noexcept {
+        network.setRequirement(std::move(value));
     }
 
     // The native views of the headless screen, which tests reserve edges and cover the app with from any thread, the way native code does. They outlive the engines a test restarts on this host.
@@ -753,11 +743,12 @@ class HeadlessHost final : public Host {
         return cancelledScreens;
     }
 
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background and the reports of native crashes. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background, the reports of native crashes and the network. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(backgroundAudio);
         plugin->provide(crashReports);
+        plugin->provide(network);
         return plugin;
     }
 
@@ -809,6 +800,7 @@ class HeadlessHost final : public Host {
 
     HeadlessBackgroundAudio backgroundAudio;
     HeadlessCrashReports crashReports;
+    HeadlessNetwork network;
     core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;
     std::function<std::unique_ptr<gpu::Device>()> gpuDeviceMaker;
@@ -830,9 +822,7 @@ class HeadlessHost final : public Host {
     SystemInfo systemInfo;
     SystemState systemState;
     std::vector<Rumble> rumbles;
-    std::string networkRequirement;
     input::GamepadMotion::Sensors gamepadMotion;
-    std::string blockedReason;
     std::vector<AccessibilityTree> accessibilityTrees;
     std::vector<Announcement> announcements;
     bool accessibilityWanted = false;
