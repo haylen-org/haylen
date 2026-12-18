@@ -34,6 +34,7 @@
 #include "platform/android/AndroidInputEvents.hpp"
 #include "platform/android/AndroidOutputs.hpp"
 #include "platform/android/AndroidServices.hpp"
+#include "platform/android/AndroidTextInput.hpp"
 #include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
@@ -97,6 +98,23 @@ std::uint64_t AndroidRuntime::runOnFrameThread(std::function<void()> task) {
 
     task();
     return 0;
+}
+
+// Only a frame thread that runs plays an app, so an event that comes while it stopped goes nowhere, as every event without an app does.
+void AndroidRuntime::postWindowEvent(Event event) {
+    const std::scoped_lock lock(threadMutex);
+    if (!running) {
+        return;
+    }
+
+    // clang-format off
+    messages.push(AndroidMessageQueue::Task{.run = [event]() mutable {
+        const float scale = NativeWindow::getScale();
+        event.position = event.position * scale;
+        event.keyboardFrame = {event.keyboardFrame.x * scale, event.keyboardFrame.y * scale, event.keyboardFrame.width * scale, event.keyboardFrame.height * scale};
+        Player::handleEvent(event);
+    }});
+    // clang-format on
 }
 
 // A frame thread that runs takes the new activity or the news of the hold, and one that stopped is joined and started again, which waits for the end of the app that it was stopping.
@@ -272,7 +290,9 @@ void AndroidRuntime::run() {
         argv.push_back(argument.data());
     }
 
-    Player::create(static_cast<int>(argv.size()), argv.data(), std::make_unique<AndroidHost>(*this));
+    // The audio library of the engine plays through the audio device of Android, the activity closes after a failure that no app recovers from, and the debugger may halt the frame thread, which runs apart from the UI thread of the activity.
+    backReported = true;
+    Player::create(static_cast<int>(argv.size()), argv.data(), std::make_unique<AndroidHost>(*this), {.audioDevice = true, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true});
     const core::AppConfig::Window& config = Player::getOpeningConfig().window;
     window.setMaxPixelDensity(config.maxPixelDensity);
     graphics.configure({.sampleCount = config.sampleCount, .vsync = config.vsync});
@@ -551,6 +571,7 @@ void AndroidRuntime::replaceLostDevice() {
 
 // A quit ends the app and finishes the activity, whose destruction then ends the frame thread, which stops at once without an activity. The process lives on, since an exit would run the destructors of static objects while the threads of Android still use them.
 void AndroidRuntime::finishFrame() {
+    reportBack();
     if (quitRequested) {
         quitRequested = false;
         quitOrdered = true;
@@ -565,6 +586,17 @@ void AndroidRuntime::finishFrame() {
     if (activity != nullptr) {
         GameActivity_finish(activity);
     }
+}
+
+// Back reaches the app only through the back callback of the activity, which is enabled only while the app takes back, plays as a launched app, still starts or edits a text field, so the predictive back animation of the system plays only when back leaves the app.
+void AndroidRuntime::reportBack() {
+    const bool captured = !Player::isBackToSystem() || AndroidTextInput::isEditing();
+    if (captured == backReported) {
+        return;
+    }
+
+    backReported = captured;
+    JavaBridge::captureBack(captured);
 }
 
 void AndroidRuntime::end() {

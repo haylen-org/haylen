@@ -44,17 +44,21 @@
 
 namespace haylen::platform {
 
-Player::Player(std::unique_ptr<NativeHost> nativeHost) : host(std::move(nativeHost)), desktop(RuntimeServices::find<DesktopClient>(getKernel())) {}
+Player::Player(std::unique_ptr<NativeHost> nativeHost, const Options& options) : host(std::move(nativeHost)), allowed(options), desktop(RuntimeServices::find<DesktopClient>(getKernel())) {}
+
+const Player::Options& Player::getOptions() noexcept {
+    return getCurrent().allowed;
+}
 
 int Player::getExitStatus() noexcept {
     return getProcess().exitStatus;
 }
 
 // A player that fails to start leaves the services of the platform as it found them, so the process ends without a player to clean up.
-void Player::create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost) {
+void Player::create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options) {
     Services::initialize();
     try {
-        prepare(argc, argv, std::move(nativeHost));
+        prepare(argc, argv, std::move(nativeHost), options);
     } catch (...) {
         getProcess().current.reset();
         Services::shutdown();
@@ -62,38 +66,38 @@ void Player::create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHo
     }
 }
 
-void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost) {
+void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options) {
     Process& process = getProcess();
-    process.current = std::make_unique<Player>(std::move(nativeHost));
+    process.current = std::make_unique<Player>(std::move(nativeHost), options);
     Player& runtime = *process.current;
-    LaunchOptions options = LaunchOptions::parse(argc, argv);
+    LaunchOptions launchOptions = LaunchOptions::parse(argc, argv);
     // A release build carries the bootstrap of its app and plays its protected release, which never runs in development.
-    if (options.development && content::Bootstrap::find() != nullptr) {
+    if (launchOptions.development && content::Bootstrap::find() != nullptr) {
         core::Log::warning("The release build of the app ignores \"--dev\" and \"--dev-server\", since a release never runs in development.");
-        options.development = false;
+        launchOptions.development = false;
     }
 
-    if (!options.package.empty() && content::Bootstrap::find() != nullptr) {
-        core::Log::warning("The release build of the app ignores the package \"{}\", since it plays only its own release.", options.package);
-        options.package.clear();
+    if (!launchOptions.package.empty() && content::Bootstrap::find() != nullptr) {
+        core::Log::warning("The release build of the app ignores the package \"{}\", since it plays only its own release.", launchOptions.package);
+        launchOptions.package.clear();
     }
 
-    for (const std::string& folder : options.nativeFolders) {
+    for (const std::string& folder : launchOptions.nativeFolders) {
         NativeLibraries::addSearchFolder(folder);
     }
 
-    runtime.host->setLaunchArguments(std::move(options.arguments));
+    runtime.host->setLaunchArguments(std::move(launchOptions.arguments));
 
-    if (options.development) {
+    if (launchOptions.development) {
         // A player that a development server feeds takes the saved files from the server alone, so a save never reloads twice.
         std::error_code error;
-        const bool watched = options.developmentServer.empty() && !options.package.empty() && std::filesystem::is_directory(options.package, error);
-        runtime.enableDevelopment(watched ? std::optional<std::filesystem::path>(options.package) : std::nullopt, options.developmentServer);
+        const bool watched = launchOptions.developmentServer.empty() && !launchOptions.package.empty() && std::filesystem::is_directory(launchOptions.package, error);
+        runtime.enableDevelopment(watched ? std::optional<std::filesystem::path>(launchOptions.package) : std::nullopt, launchOptions.developmentServer);
     }
 
     // clang-format off
-    runtime.pending = runtime.load([&options] {
-        return options.package.empty() ? Services::openBundledPackage() : SdkShaders::mount(io::Package::open(options.package), SdkShaders::find());
+    runtime.pending = runtime.load([&launchOptions] {
+        return launchOptions.package.empty() ? Services::openBundledPackage() : SdkShaders::mount(io::Package::open(launchOptions.package), SdkShaders::find());
     });
     // clang-format on
     runtime.package = runtime.pending.package;
@@ -101,13 +105,13 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
     // A link that launched the process reaches the instance that runs already, or this app once it starts, which takes the links of later processes from then on.
     const std::string& identifier = runtime.pending.config.identifier;
     const auto links = RuntimeServices::find<LinksClient>(getKernel());
-    if (!options.link.empty()) {
-        if (links.forward(identifier, options.link)) {
+    if (!launchOptions.link.empty()) {
+        if (links.forward(identifier, launchOptions.link)) {
             process.launchForwarded = true;
             return;
         }
 
-        SystemStateService::reportLink(std::move(options.link));
+        SystemStateService::reportLink(std::move(launchOptions.link));
     }
 
     if (links.isPresent()) {
@@ -117,7 +121,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
     // The window opens with its desktop options already in effect, so a frameless window never shows a title bar for its first frame. Whether it can be transparent lasts for the whole run.
     const core::AppConfig::Window& window = runtime.pending.config.window;
     runtime.openingSize = {static_cast<float>(window.width), static_cast<float>(window.height)};
-    runtime.graphicsApis = runtime.resolveGraphicsApis(options.graphicsApi, window.graphicsApis);
+    runtime.graphicsApis = runtime.resolveGraphicsApis(launchOptions.graphicsApi, window.graphicsApis);
     runtime.graphics.emplace(runtime.graphicsApis);
     runtime.host->prepare({.transparent = window.transparent, .resizable = window.resizable, .decorated = window.decorated, .alwaysOnTop = window.alwaysOnTop, .shownInTaskbar = window.showInTaskbar}, window.focusable);
 }
@@ -213,7 +217,7 @@ void Player::fail(std::string_view reason) {
     runtime.close();
     core::Log::error("{}", reason);
     reportFailure(core::AppError(std::string(reason)).toJson());
-    if (runtime.host->keepsWindowAfterFailure()) {
+    if (runtime.allowed.keepsWindowAfterFailure) {
         return;
     }
 
@@ -394,7 +398,7 @@ std::vector<gpu::Device::Api> Player::resolveGraphicsApis(std::string_view reque
 // The web plays every package under an overlay, which the page edits file by file, and so does an app that a development server sends files to. A protected release plays as it ships, since no file of it is ever replaced.
 std::shared_ptr<io::Package> Player::withOverlay(std::shared_ptr<io::Package> source) const {
     const DevelopmentSession* session = host->getDevelopmentSession();
-    const bool overlaid = host->overlaysEveryPackage() || (session != nullptr && session->isConnected());
+    const bool overlaid = allowed.overlaysEveryPackage || (session != nullptr && session->isConnected());
     if (!overlaid || std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
         return source;
     }
@@ -432,7 +436,6 @@ void Player::frame(double seconds) {
     }
 
     runtime.play(seconds);
-    runtime.host->framePlayed(*runtime.engine);
     if (!runtime.engine->isRunning()) {
         if (!runtime.launchers.empty()) {
             runtime.returnToLauncher();
@@ -464,8 +467,7 @@ void Player::play(double seconds) {
         engine->handleEvent({.type = Event::Type::LowMemory, .memoryLevel = *level});
     }
 
-    for (Event& event : takePostedEvents()) {
-        host->preparePostedEvent(event);
+    for (const Event& event : takePostedEvents()) {
         deliver(event);
     }
 
@@ -475,6 +477,7 @@ void Player::play(double seconds) {
 
     endSplashScreenWhenDue();
     engine->frame(seconds);
+    played = true;
 }
 
 // The page hears what every batch of a development server did, as the web editor shows it.
@@ -537,7 +540,11 @@ bool Player::isBackToSystem() {
         return false;
     }
 
-    return current->engine == nullptr || !current->engine->isBackCaptured();
+    if (current->engine == nullptr) {
+        return true;
+    }
+
+    return current->played && !current->engine->isBackCaptured();
 }
 
 gpu::Device* Player::getGpuDevice() noexcept {
@@ -601,6 +608,7 @@ void Player::launch() {
         }
 
         engine = std::make_unique<core::Engine>(*host, std::move(app.package), std::move(app.config), std::move(app.application), std::move(*app.plugins));
+        played = false;
     } catch (const std::exception& error) {
         // Without an engine there is no error screen, so the failure goes to the log and the page.
         core::Log::error("The engine could not start: {}", error.what());
@@ -631,7 +639,7 @@ void Player::leaveFailedStart() {
         return;
     }
 
-    if (host->keepsWindowAfterFailure()) {
+    if (allowed.keepsWindowAfterFailure) {
         return;
     }
 
@@ -659,7 +667,6 @@ void Player::close() noexcept {
         return;
     }
 
-    host->appStopping();
     getProcess().exitStatus = engine->getExitStatus();
     engine.reset();
 

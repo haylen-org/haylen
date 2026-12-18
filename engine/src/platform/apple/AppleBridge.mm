@@ -12,9 +12,6 @@
 
 namespace haylen::platform {
 
-KeptEvents& AppleBridge::waiting = *new KeptEvents();
-bool AppleBridge::running = false;
-
 void AppleBridge::setHandler(NSString* method, HaylenCancellableHandler handler) {
     @synchronized([HaylenBridge class]) {
         getHandlers()[method] = [handler copy];
@@ -92,29 +89,7 @@ void AppleBridge::emit(NSString* event, id payload, const Bridge::EmitOptions& o
         return;
     }
 
-    // The event reaches the bridge under the lock, so an app that stops meanwhile never drops it: it waits for the next app instead.
-    @synchronized([HaylenBridge class]) {
-        if (!running) {
-            waiting.keep({.name = event.UTF8String, .json = std::move(encoded->json), .buffers = std::move(encoded->buffers), .views = std::move(encoded->views), .options = options});
-            return;
-        }
-
-        BridgeRelay::emit(event.UTF8String, encoded->json, std::move(encoded->buffers), options);
-    }
-}
-
-// The events reach the bridge under the lock, so an event that another thread sends meanwhile never overtakes them.
-void AppleBridge::setAppRunning(bool value) {
-    @synchronized([HaylenBridge class]) {
-        running = value;
-        if (!running) {
-            return;
-        }
-
-        for (KeptEvents::Event& entry : waiting.take()) {
-            BridgeRelay::emit(entry.name, entry.json, std::move(entry.buffers), entry.options);
-        }
-    }
+    BridgeRelay::emitOrKeep({.name = event.UTF8String, .json = std::move(encoded->json), .buffers = std::move(encoded->buffers), .views = std::move(encoded->views), .options = options});
 }
 
 // Native code may register handlers before the engine starts, even before haylen_main, so the table exists from the first registration.

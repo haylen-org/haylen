@@ -4,6 +4,7 @@
 
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/android/AndroidRuntime.hpp"
 
 namespace haylen::platform {
 
@@ -26,12 +27,13 @@ bool AndroidMouseWheel::handleEvent(const GameActivityMotionEvent& event) {
     return true;
 }
 
-// The phases come in the order of `Event::ScrollPhase`, from `HaylenTouchpadSwipe`, and the host turns the place into framebuffer pixels on the frame thread.
+// The phases come in the order of `Event::ScrollPhase`, from `HaylenTouchpadSwipe`, and the place arrives in pixels of the window.
 void AndroidMouseWheel::receiveTouchpadScroll(int phase, float x, float y, float deltaX, float deltaY) {
     const auto scrollPhase = static_cast<Event::ScrollPhase>(phase);
     const math::Vec2 position{x, y};
-    Player::postEvent({.type = Event::Type::MouseMove, .position = position});
-    Player::postEvent({.type = Event::Type::MouseScroll, .position = position, .scroll = {deltaX, deltaY}, .preciseScroll = true, .scrollPhase = scrollPhase});
+    AndroidRuntime& runtime = AndroidRuntime::get();
+    runtime.postWindowEvent({.type = Event::Type::MouseMove, .position = position});
+    runtime.postWindowEvent({.type = Event::Type::MouseScroll, .position = position, .scroll = {deltaX, deltaY}, .preciseScroll = true, .scrollPhase = scrollPhase});
 }
 
 } // namespace haylen::platform

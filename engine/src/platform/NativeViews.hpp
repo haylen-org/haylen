@@ -10,7 +10,7 @@
 
 namespace haylen::platform {
 
-// What the native views of plugins over the app tell the engine: the screen edges they reserve, by the key of each view in framebuffer pixels, and how many of them cover the app, such as full screen ads and sign-in forms. Native code calls it from any thread, and the engine reads it on the frame thread once per frame.
+// What the native views of plugins over the app tell the engine: the screen edges they reserve, by the key of each view in the units that the system gives the window, points on Apple platforms and the web and pixels of the window on Android, and how many of them cover the app, such as full screen ads and sign-in forms. Native code calls it from any thread, and the engine reads it on the frame thread once per frame.
 class NativeViews final {
   public:
     // Reserves the edges that the view named by `key` takes, replacing its earlier reservation. Negative insets reserve nothing.
