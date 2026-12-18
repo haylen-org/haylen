@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 19 of the contract.
+The engine follows version 20 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
 
 ### `haylen.platform.BackgroundAudio`
 
@@ -572,6 +572,27 @@ Without a provider: This platform hands the links that open the app to the app t
 | --- | --- | --- | --- | --- |
 | `forward(identifier: string, url: string)` | `bool` | `frame` | None | Hands a link to the instance of the app that runs already, so the new process ends once the instance took it. |
 | `listen(identifier: string)` | Nothing | `frame` | `failed`, `unsupported` | Takes the links that later processes of the app forward, for as long as the process runs, and hands each one to the app that runs. |
+
+### `haylen.platform.SystemFonts`
+
+A singleton service. The fonts of the system, which draw the characters that no font of the app holds, as the platform hands them to apps. The C++ layer calls it through `platform::SystemFontsClient` and implements it through `platform::SystemFontsProvider`.
+
+Without a provider: This platform hands no font of the system to apps, so a character that no font of the app holds draws without a glyph.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `find(codePoint: u32)` | `struct<Face>` | `worker` | None | Finds the face of the system that draws a character, which needs no face that holds bitmaps alone. |
+| `read(face: struct<Face>)` | `bytes` | `worker` | `failed`, `unsupported` | Reads the font file of a face that `find` found. |
+
+#### The struct `SystemFonts.Face` of platform
+
+A face of a font of the system.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the face, which tells one face from another. |
+| `file` | `string` | The path of the font file, or an empty text where the system reads the face by its name. |
+| `index` | `u32` | The index of the face in its font file. |
 
 ### `haylen.platform.CrashReports`
 

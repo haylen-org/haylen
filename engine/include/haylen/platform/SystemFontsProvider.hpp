@@ -1,0 +1,65 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4a54bfbb2513b556697ff1ebbfddf3cea7b2b7376583e630808b409eb85b1c95`.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/platform/SystemFontsClient.hpp"
+
+namespace haylen::platform {
+
+// The base of an implementation of `haylen.platform.SystemFonts`, whose object fills the table of the contract with the functions of the class.
+class SystemFontsProvider {
+  public:
+    virtual ~SystemFontsProvider() = default;
+
+    SystemFontsProvider(const SystemFontsProvider&) = delete;
+    SystemFontsProvider& operator=(const SystemFontsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] SystemFontsClient getClient() noexcept {
+        return SystemFontsClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual SystemFontsClient::Face find(std::uint32_t codePoint) noexcept = 0;
+    [[nodiscard]] virtual std::span<const std::byte> read(const SystemFontsClient::Face& face) = 0;
+
+  protected:
+    SystemFontsProvider() = default;
+
+  private:
+    static void findEntry(void* self, uint32_t codePoint, HaylenPlatformSystemFontsFace* result) noexcept {
+        core::ContractGuard::call([&]() noexcept { *result = SystemFontsClient::Face::toC(static_cast<SystemFontsProvider*>(self)->find(codePoint)); });
+    }
+
+    static HaylenResult readEntry(void* self, const HaylenPlatformSystemFontsFace* face, HaylenBytes* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Worker, SystemFontsClient::kName, "read", {{face == nullptr ? nullptr : &face->header, HAYLEN_PLATFORM_SYSTEM_FONTS_FACE_TYPE, "haylen.platform.SystemFonts.Face"}}}, [&] {
+            core::ContractChain::requireKnown(face->header.next, static_cast<SystemFontsProvider*>(self)->getKnownChains(), SystemFontsClient::kName, "read");
+            *result = core::ContractValues::toC(static_cast<SystemFontsProvider*>(self)->read(SystemFontsClient::Face::fromC(*face)));
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] static const HaylenPlatformSystemFontsTable& getTable() noexcept {
+        static constexpr HaylenPlatformSystemFontsTable table{.find = &SystemFontsProvider::findEntry, .read = &SystemFontsProvider::readEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::platform

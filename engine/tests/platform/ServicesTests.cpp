@@ -124,8 +124,6 @@ TEST(ServicesTest, AnswersForEveryCapabilityThePlatformLacks) {
     EXPECT_TRUE(Services::getNativePlugins().empty());
     EXPECT_FALSE(Services::isAccessibilityTreeWanted());
     EXPECT_EQ(Services::openVideo(nullptr, "intro.mp4"), nullptr);
-    EXPECT_FALSE(Services::findSystemFont(U'A'));
-    EXPECT_THROW((void)Services::readSystemFont({.name = "Sans"}), std::logic_error);
 }
 
 TEST(ServicesTest, FailsACallThatNoNativePartOfThePlatformHandles) {

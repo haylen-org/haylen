@@ -12,29 +12,25 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/platform/SystemFontsClient.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextOptions.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/text/SystemFonts.hpp"
 
-namespace haylen::platform {
-class Host;
-}
-
 namespace haylen::plugins {
 
-// Owns the text services the engine shares: the registry of the effects and icons rich text markup names, the fonts of the system that families draw what none of their fonts holds with, and the `bitmapFont` asset type for BMFont files and the `gridFont` type for images of equal cells.
+// Owns the text services the engine shares: the registry of the effects and icons rich text markup names, the fonts of the system that families draw what none of their fonts holds with, which `haylen.platform.SystemFonts` finds where the platform provides it, and the `bitmapFont` asset type for BMFont files and the `gridFont` type for images of equal cells.
 class TextPlugin final : public core::Plugin {
   public:
-    explicit TextPlugin(platform::Host& platformHost) : host(platformHost) {}
-
     static constexpr std::string_view kService = "haylen.text.Text";
 
     void define(core::PluginDefinition& definition) override;
@@ -91,7 +87,7 @@ class TextPlugin final : public core::Plugin {
 
     // Looks up the code points that families asked for since the last lookup, one lookup at a time, and adds the faces it finds once they arrive.
     void lookUpSystemFonts(core::Engine& engine);
-    [[nodiscard]] static SystemLookup findSystemFaces(platform::Host& target, std::span<const char32_t> codePoints, std::vector<std::string> known);
+    [[nodiscard]] static SystemLookup findSystemFaces(const platform::SystemFontsClient& fonts, std::span<const char32_t> codePoints, std::vector<std::string> known);
     void addSystemFonts(core::Engine& engine, core::JobSystem::Result<SystemLookup> lookup);
 
     struct DrawnText {
@@ -113,7 +109,8 @@ class TextPlugin final : public core::Plugin {
     [[nodiscard]] static core::Json normalizeGrid(const core::Json& options);
     [[nodiscard]] static text::BitmapFont::Grid readGrid(const core::Json& options);
 
-    platform::Host& host;
+    HaylenObject systemFontsObject{};
+    platform::SystemFontsClient systemFontsService;
     std::shared_ptr<text::RichTextRegistry> registry;
     std::shared_ptr<text::SystemFonts> systemFonts;
     std::vector<char32_t> requested;

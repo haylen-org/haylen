@@ -8,7 +8,6 @@
 #include "haylen/port/BridgeService.hpp"
 #include "haylen/port/DesktopService.hpp"
 #include "haylen/port/DisplayService.hpp"
-#include "haylen/port/FontService.hpp"
 #include "haylen/port/PlatformService.hpp"
 #include "haylen/port/Provision.hpp"
 #include "haylen/port/ScreenService.hpp"
@@ -25,7 +24,6 @@ struct Services {
     std::shared_ptr<BridgeService> bridge{};
     std::shared_ptr<AccessibilityService> accessibility{};
     std::shared_ptr<VideoService> video{};
-    std::shared_ptr<FontService> fonts{};
     std::shared_ptr<AudioOutput> audio{};
 
     // The services of the plugin contract that the platform provides for the capabilities it has, such as `haylen.platform.BackgroundAudio`, which the plugin of its runtime provides to every plugin.

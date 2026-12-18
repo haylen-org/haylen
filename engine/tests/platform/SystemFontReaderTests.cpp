@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "haylen/platform/SystemFont.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
@@ -17,8 +18,8 @@ TEST(SystemFontReaderTest, ReadsTheWholeFileOrFails) {
     const std::string_view bytes = "font";
     test::TestFiles::write(folder / "face.ttf", bytes);
 
-    EXPECT_EQ(SystemFontReader::read(folder / "face.ttf").size(), bytes.size());
-    EXPECT_THROW((void)SystemFontReader::read(folder / "missing.ttf"), std::runtime_error);
+    EXPECT_EQ(SystemFontReader::read({.name = "Face", .file = folder / "face.ttf"}).size(), bytes.size());
+    EXPECT_THROW((void)SystemFontReader::read({.name = "Face", .file = folder / "missing.ttf"}), std::runtime_error);
 }
 
 } // namespace haylen::platform
