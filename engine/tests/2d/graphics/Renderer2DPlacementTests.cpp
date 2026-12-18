@@ -65,7 +65,7 @@ class Renderer2DPlacementTest : public ::testing::Test {
     // Draws one frame with the function and returns the draws the device recorded that read the draw block of the 2D programs.
     [[nodiscard]] std::vector<gpu::NullDevice::DrawRecord> drawFrame(std::function<void(Renderer2D&)> draw) {
         // clang-format off
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([draw = std::move(draw)](core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([draw = std::move(draw)](core::Engine& engine) {
             draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
         }));
         // clang-format on
@@ -299,7 +299,7 @@ TEST_F(Renderer2DPlacementTest, DrawsALaidOutTextWithoutAllocating) {
     fixture.host().getGpu().setRecordingDraws(false);
     // clang-format off
     const auto measure = [this](std::function<void(core::Engine&)> draw) {
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
         fixture.frames(5);
         const test::AllocationTracker tracker;
         fixture.frames(10);

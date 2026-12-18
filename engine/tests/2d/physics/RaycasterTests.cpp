@@ -198,7 +198,7 @@ TEST_F(RaycasterTest, DrawsRaysHitsAndNormalsForDebugging) {
 
     std::optional<RayDebugDraw::Hit> mark;
     // clang-format off
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&rays, &mark](haylen::core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&rays, &mark](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
         rays.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
         RayDebugDraw::drawRay(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {0.0F, 20.0F}, {100.0F, 20.0F}, mark);

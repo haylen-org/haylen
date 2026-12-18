@@ -331,7 +331,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     drawBegun = false;
     currentDrawn = false;
     guiAppeared = false;
-    navigationInput.update(engine.getActions(), engine.getInput(), engine.getVirtualInput(), engine.isHalted() || engine.getScenes().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
+    navigationInput.update(engine.getActions(), engine.getInput(), engine.getVirtualInput(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
     const graphics::Viewport& viewport = engine.getViewport();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
     backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getDpiScale(), viewport.getVisibleRect().getSize()));
@@ -533,7 +533,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
 
 // Collects the GUIs a view draws in layer order, into storage every frame reuses: those of its scenes, those of no scene, or both. A scene in the current view and in a leaving view, such as one under a transparent scene pushed through an effect that shows both, keeps its GUIs in the current view. A GUI of a region draws right after the GUI of its region, which lays out the area first. The anchored GUIs of a layer learn where their anchors put them and draw under the other GUIs of the layer, the farthest first, so a nearer label covers a farther one and takes the pointer over it.
 void UiPlugin::collectGuis(core::Engine& engine, const core::SceneView& view, bool sceneGuis, bool freeGuis) {
-    const std::vector<core::SceneView>& views = engine.getScenes().getViews();
+    const std::vector<core::SceneView>& views = engine.getService<core::SceneManager>().getViews();
     const auto current = std::ranges::find_if(views, &core::SceneView::current);
     // clang-format off
     const auto shows = [](const core::SceneView& candidate, const core::Scene* scene) {
@@ -913,7 +913,7 @@ void UiPlugin::drawUnder(core::Engine& engine, std::size_t count) {
 
 void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     ui::Backend& drawing = getBackend();
-    const bool aboveTransition = view.target.isValid() && engine.getScenes().isShowingBothScenes();
+    const bool aboveTransition = view.target.isValid() && engine.getService<core::SceneManager>().isShowingBothScenes();
     if (aboveTransition) {
         drawAbove(engine, view);
     }

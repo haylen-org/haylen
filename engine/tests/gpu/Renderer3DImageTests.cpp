@@ -324,7 +324,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
     // Replaces the scene with one that draws the world through the camera into the target, with the 2D of `overlay` after it, in every frame, or in the frames of a count and in none after them, so the frames that wait for a read add no work to the GPU.
     void drawScene(std::function<void(graphics2d::Renderer2D&)> overlay, std::optional<int> frames) {
         // clang-format off
-        fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, overlay = std::move(overlay)](core::Engine& engine) {
+        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, overlay = std::move(overlay)](core::Engine& engine) {
             if (orbit) {
                 orbit->update(camera, {}, getFrameTime(orbitFrames++));
             }
@@ -1431,7 +1431,7 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     held.layers = 2;
 
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &held](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &held](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
         graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
         renderer.render(world, camera);
@@ -1465,7 +1465,7 @@ TEST_P(GpuRenderer3DTest, DrawsThePartOfAViewportInsideTheImage) {
     camera.viewport = math::Rect{-0.5F, 0.0F, 1.0F, 1.0F};
 
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &backdrop](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &backdrop](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
         graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
         renderer.render(world, backdrop);
@@ -1764,7 +1764,7 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntia
     // The box moves a tenth of a meter, about one pixel and a half, in each frame, from the left toward the right.
     float place = -2.0F;
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &place, box](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &place, box](core::Engine& engine) {
         place += 0.1F;
         world->setTransform(box, math::Mat4::compose({place, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
         engine.getFrameComposer().beginCapture(target);
@@ -1811,7 +1811,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheMotionOfAStillSurfaceAtZeroWhereTheGpuSnapsIts
     camera.antialiasing = "temporal";
     camera.post.effects = {{"motionProbe"}};
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &renderer](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &renderer](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
         renderer.render(world, camera);
         engine.getFrameComposer().endCapture();
@@ -1895,7 +1895,7 @@ TEST_P(GpuRenderer3DTest, DrawsAnEffectWithTheSettingsOfEachCameraThatSharesIt) 
     right.post.effects = {{"bloom"}};
     graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
         renderer.render(world, left);
         renderer.render(world, right);
@@ -2362,7 +2362,7 @@ TEST_P(GpuRenderer3DTest, BringsTheNearestSurfacesOfTheIncomingSceneInFirst) {
     const graphics::RenderTarget incoming = fixture->engine().getGraphics().createRenderTarget(kSize, kSize, {}, attachments);
     // clang-format off
     const auto read = [&](graphics3d::SceneTransition3D::Kind kind, float progress) {
-        fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([&, kind, progress](core::Engine& engine) {
+        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&, kind, progress](core::Engine& engine) {
             graphics3d::Renderer3D& drawing = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
             engine.getFrameComposer().beginCapture(outgoing);
             drawing.render(world, camera);
@@ -3958,7 +3958,7 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfItsViewIntoARenderTargetThatKeepsIt) {
         depthView.setTexture("scene_depth", scene.getDepthTexture());
         const math::Rect visible = fixture->engine().getViewport().getVisibleRect();
         // clang-format off
-        fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &scene, &depthView, visible](core::Engine& engine) {
+        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &scene, &depthView, visible](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(scene);
             engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
             engine.getFrameComposer().endCapture();
@@ -3997,7 +3997,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheHighDynamicRangeOfAViewInARenderTargetOfFloats
     const graphics3d::Material3D screen = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromLinear({0.25F, 0.25F, 0.25F, 1.0F}), .baseColorTexture = light.getTexture()});
     static_cast<void>(world->add({.mesh = makeWall(false), .materials = {screen}}));
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &light, &glowing, &linear](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &light, &glowing, &linear](core::Engine& engine) {
         graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
         engine.getFrameComposer().beginCapture(light);
         renderer.render(glowing, linear);
@@ -4028,7 +4028,7 @@ TEST_P(GpuRenderer3DTest, DrawsTheImageOfOneCameraThroughTheSubcamerasOfAGroup) 
     right.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
     const std::array<const graphics3d::Camera3D*, 2> subcameras{&left, &right};
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &subcameras](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &subcameras](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
         engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().renderGroup(world, camera, subcameras);
         engine.getFrameComposer().endCapture();
@@ -4069,7 +4069,7 @@ TEST_P(GpuRenderer3DTest, ReflectsWhatStandsInFrontOfAMirrorUpright) {
     ASSERT_TRUE(reflected.has_value());
     reflected->clearColor = math::Color::fromHex(0x00FF00FFU);
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &reflection, &reflected](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &reflection, &reflected](core::Engine& engine) {
         graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
         engine.getFrameComposer().beginCapture(reflection);
         renderer.render(world, *reflected);
@@ -4258,7 +4258,7 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindAMeshThatItsPaletteMovesUnderTempor
 
     float place = -2.0F;
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &place, figure](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &place, figure](core::Engine& engine) {
         place += 0.1F;
         const std::array palette{math::Mat4::compose({place, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})};
         world->setPalette(figure, palette);
