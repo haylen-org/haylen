@@ -260,7 +260,7 @@ TEST(GestureEngineTest, FocusLossDropsTheHeldPress) {
     fixture.frames(1);
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
     fixture.frames(1);
-    EXPECT_TRUE(engine.getGestures().getGestures().empty());
+    EXPECT_TRUE(engine.getService<input::GestureRecognizer>().getGestures().empty());
 }
 
 } // namespace haylen::input

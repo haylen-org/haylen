@@ -29,7 +29,7 @@ void ContentPlugin::start(core::Engine& engine) {
     engine.getContent().start();
 
     // clang-format off
-    engine.getInput().listen([this](const platform::Event& event) {
+    engine.getService<input::Input>().listen([this](const platform::Event& event) {
         if (screen) {
             screen->handleEvent(event);
         }

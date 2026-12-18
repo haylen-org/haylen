@@ -14,6 +14,7 @@
 #include "haylen/core/Utf8.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
@@ -39,7 +40,7 @@
 namespace haylen::lua::input {
 
 haylen::input::Input& InputBinding::getInput(lua_State* L) {
-    return lua::Runtime::getEngine(L).getInput();
+    return lua::Runtime::getEngine(L).getService<haylen::input::Input>();
 }
 
 // Lua counts gamepads from one, like every other sequence in the language.
@@ -170,17 +171,17 @@ int InputBinding::pointerCaptured(lua_State* L) {
 }
 
 int InputBinding::keyCaptured(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getActions().isKeyCaptured(lua::Stack::read<haylen::input::Key>(L, 1)));
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::input::ActionMaps>().getDefault()->isKeyCaptured(lua::Stack::read<haylen::input::Key>(L, 1)));
     return 1;
 }
 
 int InputBinding::gamepadButtonCaptured(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getActions().isGamepadButtonCaptured(readGamepadIndex(L, 2), lua::Stack::read<haylen::input::GamepadButton>(L, 1)));
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::input::ActionMaps>().getDefault()->isGamepadButtonCaptured(readGamepadIndex(L, 2), lua::Stack::read<haylen::input::GamepadButton>(L, 1)));
     return 1;
 }
 
 int InputBinding::gamepadAxisCaptured(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getActions().isGamepadAxisCaptured(readGamepadIndex(L, 2), lua::Stack::read<haylen::input::GamepadAxis>(L, 1)));
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::input::ActionMaps>().getDefault()->isGamepadAxisCaptured(readGamepadIndex(L, 2), lua::Stack::read<haylen::input::GamepadAxis>(L, 1)));
     return 1;
 }
 
@@ -237,7 +238,7 @@ int InputBinding::findTouch(lua_State* L) {
 
 // Returns the gestures of this frame as `{type, x, y, dx, dy, scale, rotation}` tables, in design coordinates.
 int InputBinding::gestures(lua_State* L) {
-    const std::span<const haylen::input::Gesture> recognized = lua::Runtime::getEngine(L).getGestures().getGestures();
+    const std::span<const haylen::input::Gesture> recognized = lua::Runtime::getEngine(L).getService<haylen::input::GestureRecognizer>().getGestures();
     lua_createtable(L, static_cast<int>(recognized.size()), 0);
     for (std::size_t index = 0; index < recognized.size(); ++index) {
         const haylen::input::Gesture& gesture = recognized[index];
@@ -266,7 +267,7 @@ int InputBinding::gestures(lua_State* L) {
 int InputBinding::setGestureSettings(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kGestureFields});
-    haylen::input::GestureRecognizer& recognizer = lua::Runtime::getEngine(L).getGestures();
+    haylen::input::GestureRecognizer& recognizer = lua::Runtime::getEngine(L).getService<haylen::input::GestureRecognizer>();
     haylen::input::GestureRecognizer::Settings settings = recognizer.getSettings();
     lua::Table::readField(L, 1, "tapMaxDuration", settings.tapMaxDuration);
     lua::Table::readField(L, 1, "tapMaxMovement", settings.tapMaxMovement);
@@ -282,7 +283,7 @@ int InputBinding::setGestureSettings(lua_State* L) {
 
 // Returns the thresholds of gesture recognition in the table format `setGestureSettings` accepts.
 int InputBinding::gestureSettings(lua_State* L) {
-    const haylen::input::GestureRecognizer::Settings& settings = lua::Runtime::getEngine(L).getGestures().getSettings();
+    const haylen::input::GestureRecognizer::Settings& settings = lua::Runtime::getEngine(L).getService<haylen::input::GestureRecognizer>().getSettings();
     lua_createtable(L, 0, static_cast<int>(kGestureFields.size()));
     lua::Stack::push(L, settings.tapMaxDuration);
     lua_setfield(L, -2, "tapMaxDuration");
@@ -463,52 +464,52 @@ int InputBinding::editText(lua_State* L) {
     readChoice(L, "autocapitalize", haylen::platform::TextInput::kCapitalizations, state.options.capitalization);
     lua::Table::readField(L, 1, "autocorrect", state.options.autocorrect);
     lua::Table::readField(L, 1, "maxLength", state.options.maxLength);
-    lua::Runtime::getEngine(L).getAppTextField().edit(std::move(state));
+    lua::Runtime::getEngine(L).getService<haylen::input::AppTextField>().edit(std::move(state));
     return 0;
 }
 
 int InputBinding::finishText(lua_State* L) {
-    lua::Runtime::getEngine(L).getAppTextField().finish();
+    lua::Runtime::getEngine(L).getService<haylen::input::AppTextField>().finish();
     return 0;
 }
 
 int InputBinding::editingText(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getAppTextField().isEditing());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::input::AppTextField>().isEditing());
     return 1;
 }
 
 int InputBinding::setMouseAsTouch(lua_State* L) {
-    lua::Runtime::getEngine(L).getPointerEmulation().setMouseAsTouch(lua::Stack::read<bool>(L, 1));
+    lua::Runtime::getEngine(L).getService<haylen::input::PointerEmulation>().setMouseAsTouch(lua::Stack::read<bool>(L, 1));
     return 0;
 }
 
 int InputBinding::mouseAsTouch(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getPointerEmulation().isMouseAsTouch());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::input::PointerEmulation>().isMouseAsTouch());
     return 1;
 }
 
 int InputBinding::setTouchAsMouse(lua_State* L) {
-    lua::Runtime::getEngine(L).getPointerEmulation().setTouchAsMouse(lua::Stack::read<bool>(L, 1));
+    lua::Runtime::getEngine(L).getService<haylen::input::PointerEmulation>().setTouchAsMouse(lua::Stack::read<bool>(L, 1));
     return 0;
 }
 
 int InputBinding::touchAsMouse(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getPointerEmulation().isTouchAsMouse());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::input::PointerEmulation>().isTouchAsMouse());
     return 1;
 }
 
 int InputBinding::setVirtualButton(lua_State* L) {
-    lua::Runtime::getEngine(L).getVirtualInput().setButton(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<bool>(L, 2));
+    lua::Runtime::getEngine(L).getService<haylen::input::VirtualInput>().setButton(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<bool>(L, 2));
     return 0;
 }
 
 int InputBinding::setVirtualStick(lua_State* L) {
-    lua::Runtime::getEngine(L).getVirtualInput().setStick(lua::Stack::read<std::string_view>(L, 1), {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)});
+    lua::Runtime::getEngine(L).getService<haylen::input::VirtualInput>().setStick(lua::Stack::read<std::string_view>(L, 1), {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)});
     return 0;
 }
 
 int InputBinding::clearVirtual(lua_State* L) {
-    lua::Runtime::getEngine(L).getVirtualInput().clear();
+    lua::Runtime::getEngine(L).getService<haylen::input::VirtualInput>().clear();
     return 0;
 }
 

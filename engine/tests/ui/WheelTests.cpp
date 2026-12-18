@@ -38,7 +38,7 @@ TEST_F(WheelTest, WheelsScrollByLinesOfTheThemeAndTrackpadsByTheirPoints) {
     EXPECT_NEAR(scrolled(*gui, "styled", "styledContent", -2.0F, false), 40.0F, 0.5F);
 
     // The scroll speed of the app multiplies both.
-    getEngine().getInput().setScrollSpeed(0.5F);
+    getEngine().getService<input::Input>().setScrollSpeed(0.5F);
     EXPECT_NEAR(scrolled(*gui, "plain", "plainContent", -1.0F, false), 32.0F, 0.5F);
     EXPECT_NEAR(scrolled(*gui, "plain", "plainContent", -30.0F, true), 15.0F, 0.5F);
 }

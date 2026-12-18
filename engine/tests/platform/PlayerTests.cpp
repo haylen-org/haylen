@@ -440,7 +440,7 @@ class PlayerTest : public ::testing::Test {
         std::thread runtime([&queue] { queue.post({.type = EventQueueClient::Type::KeyDown, .key = "space"}); });
         runtime.join();
         Player::frame(1.0 / 60.0);
-        const bool heard = startedEngines.back()->getInput().isKeyDown(input::Key::Space);
+        const bool heard = startedEngines.back()->getService<input::Input>().isKeyDown(input::Key::Space);
 
         bool refused = false;
         try {
