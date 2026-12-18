@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 9 of the contract.
+The engine follows version 10 of the contract.
 
 ## The context core
 
@@ -467,6 +467,20 @@ How the player of the process starts.
 | Field | Type | Description |
 | --- | --- | --- |
 | `arguments` | `list<string>` | The arguments of the command line, the program first. |
+
+## The context io
+
+The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory.
+
+### `haylen.io.PackageReader`
+
+An interface. A file of the package, opened for reads in ranges from any thread, such as the video file that a decoder of the platform reads. The one who receives a reader lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `io::PackageReaderClient` and implements it through `io::PackageReaderProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getSize()` | `u64` | `any` | None | Answers the size of the file. |
+| `read(offset: u64, target: view)` | `u64` | `any` | `invalid`, `failed` | Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file. |
+| `release()` | Nothing | `any` | None | Lets the reader go, which closes the file once nothing else reads it. |
 
 ## The context platform
 

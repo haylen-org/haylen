@@ -1,0 +1,38 @@
+{
+  "context": "io",
+  "documentation": "The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory.",
+  "interfaces": [
+    {
+      "name": "PackageReader",
+      "documentation": "A file of the package, opened for reads in ranges from any thread, such as the video file that a decoder of the platform reads. The one who receives a reader lets it go once with `release`, and no call reaches it after that.",
+      "functions": [
+        {
+          "name": "getSize",
+          "documentation": "Answers the size of the file.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The size of the file in bytes."}
+        },
+        {
+          "name": "read",
+          "documentation": "Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file.",
+          "thread": "any",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "offset", "type": "u64", "documentation": "The offset of the first byte in the file."},
+            {"name": "target", "type": "view", "documentation": "The memory that the read fills."}
+          ],
+          "returns": {"type": "u64", "documentation": "How many bytes the read wrote, which is fewer than the view holds only at the end of the file."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the reader go, which closes the file once nothing else reads it.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    }
+  ]
+}
