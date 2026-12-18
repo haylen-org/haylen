@@ -301,6 +301,7 @@ set(HAYLEN_TEST_SOURCES
   platform/RuntimePluginTests.cpp
   platform/SdkShadersTests.cpp
   platform/SafeAreaTests.cpp
+  platform/ProcessTests.cpp
   platform/ServicesTests.cpp
   platform/SharedTextInputTests.cpp
   platform/sdl/EventsTests.cpp

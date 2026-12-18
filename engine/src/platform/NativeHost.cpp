@@ -13,8 +13,8 @@
 #include "platform/ContractWindow.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
-#include "platform/Services.hpp"
 
 namespace haylen::platform {
 
@@ -291,7 +291,7 @@ float NativeHost::getStatusBarHeight() const {
 
 // Native views reserve edges in the units that the system gives the window, which the engine reads in framebuffer pixels at the scale the window has in this frame.
 math::Insets NativeHost::getReservedInsets() const {
-    const math::Insets reserved = getNativeViews().getReservedInsets();
+    const math::Insets reserved = Process::getCurrent().getNativeViews().getReservedInsets();
     if (reserved == math::Insets{}) {
         return reserved;
     }
@@ -316,16 +316,11 @@ bool NativeHost::canHaltFrames() const noexcept {
 }
 
 bool NativeHost::isAppCovered() const {
-    return getNativeViews().isAppCovered();
+    return Process::getCurrent().getNativeViews().isAppCovered();
 }
 
 core::Kernel& NativeHost::getKernel() noexcept {
     return Player::getKernel();
-}
-
-NativeViews& NativeHost::getNativeViews() noexcept {
-    static NativeViews& views = *new NativeViews();
-    return views;
 }
 
 } // namespace haylen::platform

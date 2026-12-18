@@ -470,7 +470,7 @@ class PlayerTest : public ::testing::Test {
         std::array<char*, 2> arguments{program.data(), package.data()};
         create(arguments, [] { return std::make_unique<gpu::NullDevice>(); });
         Player::initialize();
-        NativeHost::getNativeViews().reserveInsets("banner", {.bottom = 50.0F});
+        Process::getCurrent().getNativeViews().reserveInsets("banner", {.bottom = 50.0F});
         Player::frame(1.0 / 60.0);
         const bool doubled = startedEngines.size() == 1 && startedEngines.back()->getReservedInsets() == math::Insets{.bottom = 100.0F};
 
@@ -478,7 +478,7 @@ class PlayerTest : public ::testing::Test {
         Player::frame(1.0 / 60.0);
         const bool tripled = startedEngines.size() == 1 && startedEngines.back()->getReservedInsets() == math::Insets{.bottom = 150.0F};
 
-        NativeHost::getNativeViews().releaseInsets("banner");
+        Process::getCurrent().getNativeViews().releaseInsets("banner");
         Player::cleanup();
         NativeWindow::install(nullptr);
         return doubled && tripled ? Outcome::Clean : Outcome::EdgesMisplaced;

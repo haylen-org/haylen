@@ -46,7 +46,7 @@ void LinuxSettings::observe() {
 
 void LinuxSettings::setScreenReader(bool value) {
     accessibility.screenReader = value;
-    Process::getSystemState().reportAccessibilitySettings(accessibility);
+    Process::getCurrent().getSystemState().reportAccessibilitySettings(accessibility);
 }
 
 bool LinuxSettings::load(void* library) {
@@ -77,17 +77,17 @@ void LinuxSettings::apply(std::string_view space, std::string_view key, void* va
 
     const bool number = isOfType(value, "u") != 0;
     if (space == kAppearance && key == kColorScheme && number) {
-        Process::getSystemState().reportTheme(getUint32(value) == kPreferDark ? Theme::Dark : Theme::Light);
+        Process::getCurrent().getSystemState().reportTheme(getUint32(value) == kPreferDark ? Theme::Dark : Theme::Light);
     } else if (space == kAppearance && key == kContrast && number) {
         accessibility.highContrast = getUint32(value) == kHigherContrast;
-        Process::getSystemState().reportAccessibilitySettings(accessibility);
+        Process::getCurrent().getSystemState().reportAccessibilitySettings(accessibility);
     } else if (space == kAppearance && key == kMotion && number) {
         accessibility.reducedMotion = getUint32(value) == kReducedMotion;
-        Process::getSystemState().reportAccessibilitySettings(accessibility);
+        Process::getCurrent().getSystemState().reportAccessibilitySettings(accessibility);
     } else if (space == kInterface && key == kTextScaling && isOfType(value, "d") != 0) {
         accessibility.textCurve = TextCurve::uniform(static_cast<float>(getDouble(value)));
         accessibility.textScale = accessibility.textCurve.getFactor();
-        Process::getSystemState().reportAccessibilitySettings(accessibility);
+        Process::getCurrent().getSystemState().reportAccessibilitySettings(accessibility);
     }
 
     unref(value);

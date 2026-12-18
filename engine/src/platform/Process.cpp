@@ -1,64 +1,92 @@
 #include "platform/Process.hpp"
 
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
-#include "haylen/core/Kernel.hpp"
 #include "platform/Player.hpp"
 #include "platform/ProcessorCheck.hpp"
-#include "platform/Services.hpp"
 
 namespace haylen::platform {
 
-// The capabilities come before the services, so the native parts of plugins that the services load find them, such as the handlers of native crashes that a crash reporter of a plugin hands every crash on to.
+Process* Process::current = nullptr;
+
+// The capabilities come before the services, so the native parts of plugins that the services load find them, such as the handlers of native crashes that a crash reporter of a plugin hands every crash on to. The services are checked whole before the runtime plugin takes their provisions.
+Process::Process(const Runtime& value) {
+    if (current != nullptr) {
+        throw std::logic_error("A process of the player runs already. Start one process at a time.");
+    }
+
+    auto plugin = std::make_unique<RuntimePlugin>(value.name);
+    plugin->provide(systemState);
+    plugin->provide(eventQueue);
+    plugin->provide(nativeReplies);
+    for (void (*add)(RuntimePlugin&) : value.capabilities) {
+        add(*plugin);
+    }
+
+    services.install(value.createServices());
+    for (port::Provision& provision : services.takeProvisions()) {
+        plugin->provide(std::move(provision));
+    }
+
+    runtimePlugin = std::move(plugin);
+    kernel.getServices().set(core::EmbeddingClient::kName, embedding.getObject());
+    current = this;
+}
+
+// The player ends before the plugins of the process stop, since its app stands on them.
+Process::~Process() {
+    if (player != nullptr) {
+        Player::cleanup();
+    }
+
+    kernel.shutdown();
+    current = nullptr;
+}
+
+// Other threads may report into the process until it exits, so the process of an executable is never destroyed.
 std::optional<std::string_view> Process::start(const Runtime& runtime) {
     if (const char* missing = ProcessorCheck::describeMissing(ProcessorCheck::readFeatures())) {
         return missing;
     }
 
-    auto plugin = std::make_unique<RuntimePlugin>(runtime.name);
-    plugin->provide(getSystemState());
-    plugin->provide(getEventQueue());
-    plugin->provide(getNativeReplies());
-    for (void (*add)(RuntimePlugin&) : runtime.capabilities) {
-        add(*plugin);
-    }
-
-    // The services are checked whole before the runtime plugin takes their provisions.
-    Services::install(runtime.createServices());
-    for (port::Provision& provision : Services::takeProvisions()) {
-        plugin->provide(std::move(provision));
-    }
-
-    Player::setRuntime(std::move(plugin));
-    Player::getKernel().getServices().set(core::EmbeddingClient::kName, getEmbedding().getObject());
+    (void)*new Process(runtime);
     return std::nullopt;
 }
 
-// Other threads may report until the process ends, so the state is never destroyed.
-SystemStateService& Process::getSystemState() noexcept {
-    static SystemStateService& state = *new SystemStateService();
-    return state;
+Process& Process::getCurrent() {
+    if (current == nullptr) {
+        throw std::logic_error("No process of the player runs. Start the process before its runtime reaches it.");
+    }
+
+    return *current;
 }
 
-// Other threads may post events until the process ends, so the queue is never destroyed.
-EventQueueService& Process::getEventQueue() noexcept {
-    static EventQueueService& queue = *new EventQueueService();
-    return queue;
+void Process::setPlayer(std::unique_ptr<Player> value) noexcept {
+    player = std::move(value);
 }
 
-// The kernel holds the embedding until the process ends, so it is never destroyed.
-EmbeddingService& Process::getEmbedding() noexcept {
-    static EmbeddingService& embedding = *new EmbeddingService();
-    return embedding;
+void Process::postEvent(Event event) {
+    const std::scoped_lock lock(postedMutex);
+    posted.push_back(std::move(event));
 }
 
-// The native parts of plugins may answer until the process ends, so the replies are never destroyed.
-NativeRepliesService& Process::getNativeReplies() noexcept {
-    static NativeRepliesService& replies = *new NativeRepliesService();
-    return replies;
+void Process::postBack() {
+    const std::scoped_lock lock(postedMutex);
+    ++backPresses;
+}
+
+std::vector<Event> Process::takePostedEvents() {
+    const std::scoped_lock lock(postedMutex);
+    return std::exchange(posted, {});
+}
+
+int Process::takeBackPresses() {
+    const std::scoped_lock lock(postedMutex);
+    return std::exchange(backPresses, 0);
 }
 
 } // namespace haylen::platform
