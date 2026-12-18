@@ -23,7 +23,7 @@ EM_JS(int, haylen_js_hosted_in_worker, (), {
 namespace haylen::platform {
 
 int WebMain::run(int argc, char* argv[]) {
-    if (const std::optional<std::string_view> missing = Process::start(&WebServices::create)) {
+    if (const std::optional<std::string_view> missing = Process::start({.name = haylen_js_hosted_in_worker() != 0 ? "worker" : "sdl", .capabilities = {}, .createServices = &WebServices::create})) {
         core::Log::error("{}", *missing);
         return EXIT_FAILURE;
     }

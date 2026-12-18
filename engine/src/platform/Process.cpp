@@ -1,19 +1,27 @@
 #include "platform/Process.hpp"
 
-#include "platform/CrashGuard.hpp"
+#include <memory>
+#include <utility>
+
+#include "platform/Player.hpp"
 #include "platform/ProcessorCheck.hpp"
 #include "platform/Services.hpp"
 
 namespace haylen::platform {
 
-// The crash handlers come before the services, so the native parts of plugins that the services load find them and hand every crash on to them.
-std::optional<std::string_view> Process::start(const std::function<port::Services()>& createServices) {
+// The capabilities come before the services, so the native parts of plugins that the services load find them, such as the handlers of native crashes that a crash reporter of a plugin hands every crash on to.
+std::optional<std::string_view> Process::start(const Runtime& runtime) {
     if (const char* missing = ProcessorCheck::describeMissing(ProcessorCheck::readFeatures())) {
         return missing;
     }
 
-    CrashGuard::install();
-    Services::install(createServices());
+    auto plugin = std::make_unique<RuntimePlugin>(runtime.name);
+    for (void (*add)(RuntimePlugin&) : runtime.capabilities) {
+        add(*plugin);
+    }
+
+    Services::install(runtime.createServices());
+    Player::setRuntime(std::move(plugin));
     return std::nullopt;
 }
 

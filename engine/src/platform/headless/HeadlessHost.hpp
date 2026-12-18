@@ -18,6 +18,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Plugin.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -25,9 +26,11 @@
 #include "haylen/port/AudioOutput.hpp"
 #include "platform/Host.hpp"
 #include "platform/NativeViews.hpp"
+#include "platform/RuntimePlugin.hpp"
 #include "platform/SharedTextInput.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemState.hpp"
+#include "platform/headless/HeadlessCrashReports.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
 
 namespace haylen::platform {
@@ -443,12 +446,6 @@ class HeadlessHost final : public Host {
     void cancelScreen(std::uint64_t id) override {
         cancelledScreens.push_back(id);
     }
-    void guardCrashes(const std::filesystem::path& report) override {
-        crashReport = report;
-    }
-    void setCrashContext(std::string_view json) override {
-        crashContext = json;
-    }
 
     // The kernel of the process of the host, which every engine of the host shares, as the engines of a process share its kernel.
     [[nodiscard]] core::Kernel& getKernel() noexcept override {
@@ -761,12 +758,16 @@ class HeadlessHost final : public Host {
         return cancelledScreens;
     }
 
-    // The report file and the context that the engine handed the crash guard, which the headless platform never installs.
-    [[nodiscard]] const std::filesystem::path& getCrashReport() const noexcept {
-        return crashReport;
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the reports of native crashes. The plugins of the process of the host take it first.
+    [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
+        auto plugin = std::make_unique<RuntimePlugin>("headless");
+        plugin->provide(crashReports);
+        return plugin;
     }
-    [[nodiscard]] const std::string& getCrashContext() const noexcept {
-        return crashContext;
+
+    // The report file and the context that the engine handed the reports of native crashes.
+    [[nodiscard]] const HeadlessCrashReports& getCrashReports() const noexcept {
+        return crashReports;
     }
 
   protected:
@@ -810,6 +811,7 @@ class HeadlessHost final : public Host {
   private:
     void followDrawable();
 
+    HeadlessCrashReports crashReports;
     core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;
     std::function<std::unique_ptr<gpu::Device>()> gpuDeviceMaker;
@@ -850,8 +852,6 @@ class HeadlessHost final : public Host {
     std::atomic<int> systemFontReads = 0;
     std::vector<ScreenRequest> screenRequests;
     std::vector<std::uint64_t> cancelledScreens;
-    std::filesystem::path crashReport;
-    std::string crashContext;
     static constexpr int kMaxHaltedPumps = 2000;
 
     std::unique_ptr<DevelopmentSession> developmentSession;
