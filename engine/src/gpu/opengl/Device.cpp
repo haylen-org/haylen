@@ -1155,13 +1155,20 @@ void Device::loadAttachments() {
     }
 }
 
-// A depth that the pass clears by drawing reaches the attachment through the depth of clip space that the depth range of the device maps onto it.
+// A color attachment that the pass clears by drawing takes the clear in a framebuffer that holds it alone, since the driver that needs it reaches one sample of a later attachment through draw buffers that leave the first one out, and the pass gets its framebuffer back. A depth that the pass clears by drawing reaches the attachment through the depth of clip space that the depth range of the device maps onto it.
 void Device::clearByDrawing() {
+    bool drawn = false;
     for (std::size_t index = 0; index < pass.colorCount; ++index) {
         const ColorAttachment& color = pass.colors[index];
         if (color.load == Load::Clear && isClearedByDrawing(color)) {
-            drawnClear->clear(index, pass.colorCount, color.clear, pass.width, pass.height);
+            const Gl::Uint alone = getSingleFramebuffer(color.image, color.mipLevel, color.layer, "haylen-drawn-clear");
+            drawnClear->clear(alone, color.clear, pass.width, pass.height);
+            drawn = true;
         }
+    }
+
+    if (drawn) {
+        state.bindDrawFramebuffer(pass.framebuffer);
     }
 
     if (!pass.depthStencil || !isDepthStencilClearedByDrawing()) {

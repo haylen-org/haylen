@@ -80,7 +80,7 @@ const std::array<DriverIssues::Entry, 16> DriverIssues::kEntries{{
         .issue = Issue::ClearSamplesByDrawing,
         .renderer = "Google SwiftShader",
         .version = "SwiftShader 4.0.0",
-        .reason = "The OpenGL ES of SwiftShader 4.0.0.1, which the Android emulator draws through on a Linux host, clears only one sample of a multisampled renderbuffer of the sRGB, 10-bit and float formats, so its resolve reads the clear color divided by the count of samples, while its draws reach every sample, which the x86_64 images of Android 17 and SwiftShader on Linux showed, so a pass clears a multisampled attachment by drawing.",
+        .reason = "The OpenGL ES of SwiftShader 4.0.0.1, which the Android emulator draws through on a Linux host, clears only one sample of a multisampled renderbuffer of the sRGB, 10-bit and float formats, so its resolve reads the clear color divided by the count of samples, while its draws reach every sample, and a draw whose draw buffers leave the first attachment out reaches only one sample of a later attachment in every format, which the x86_64 images of Android 17 and SwiftShader on Linux showed, so a pass clears a multisampled attachment by drawing into a framebuffer that holds it alone.",
     },
     {
         .api = Device::Api::OpenGlEs,
