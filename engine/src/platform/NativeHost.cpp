@@ -342,14 +342,6 @@ AccessibilitySettings NativeHost::getAccessibilitySettings() const {
     return getSystemState().getAccessibility();
 }
 
-bool NativeHost::isBackgroundAudioDeclared() const {
-    return Services::isBackgroundAudioDeclared();
-}
-
-void NativeHost::setBackgroundAudio(bool value) {
-    Services::setBackgroundAudio(value);
-}
-
 bool NativeHost::isAccessibilityTreeWanted() const {
     return Services::isAccessibilityTreeWanted();
 }

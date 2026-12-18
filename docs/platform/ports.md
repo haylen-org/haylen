@@ -168,6 +168,7 @@ A port reaches the engine through the headers of `engine/include/haylen/port/`, 
 | `Host.hpp` | `port::Host`, the window that the port implements: the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, the clipboard, the text input, closing, whether an app may quit itself, the splash, the halts of the debugger, the controllers, the screen saver, the frame rate, the pixel density cap and the GPU device. |
 | `Player.hpp` | `port::Player`, which installs the services and plays apps for the runtime of the port: `installServices`, `launchProcess`, `shutdownProcess`, `create`, `getGraphicsApis`, `initialize`, `frame`, `handleEvent`, `postEvent`, `cleanup`, `getGpuDevice` and `getExitStatus`. |
 | `Services.hpp` and the services | `port::Services`, the services of the platform by capability, which [the services of a port](#the-services-of-a-port) lists. |
+| `Provision.hpp` | `port::Provision`, a service of the plugin contract that the port provides for a capability it has, with its provider. |
 | `SystemReports.hpp` | `port::SystemReports`, what the system tells the engine from any thread: the theme, the battery, the power saving mode, the thermal state, the time zone, the languages, the accessibility settings, memory warnings, the links that open the app and the actions of the screen reader. |
 | `BridgeReplies.hpp` | `port::BridgeReplies`, the answers, events and screen endings of the native parts of plugins, from any thread. |
 | `GpuDevices.hpp` | `port::GpuDevices`, which makes the device of a graphics API of the build, names an API and makes the checking device of `createChecking`, which draws nothing and checks every call against the contract of `gpu::Device`. |
@@ -202,13 +203,19 @@ Every platform, of the engine or of a port, registers the services of the capabi
 | `NetworkService` | Why the platform blocked a connection and what the project lacks for network access. | Nothing to explain. |
 | `LinkService` | The links of a platform that starts a new process of the app for every link. | No process forwards a link. |
 | `TurnScreenService` | A platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS and the large screens of Android do: whether the system leaves the shape of the window free now, whether the window fills its screen, and the screen that asks the person to turn the device, which the engine shows while such a window fills its screen in the shape of the other orientation than the one of the app, whose design it fits into a window of that shape. | Windows that take the orientations of the app, as the windows of phones do. |
-| `BackgroundAudioService` | Whether the app declared to the system that it plays audio in the background, and running its frames there while it plays. | Every app plays in the background, with frames that keep running there. |
 | `AccessibilityService` | The screen reader. | A tree that nobody wants. |
 | `VideoService` | The decoder of video files. | No decoder, so a video fails with the sentence of the video system. |
 | `FontService` | The fonts of the system. | No font of the system. |
 | `AudioOutput` | The output that plays the mix of each app, as [the audio output of a port](#the-audio-output-of-a-port) describes. | A mixer that keeps time without sound, as a device that nobody hears would play. |
 
 The platforms of the engine register their services the same way, so the table is also the map of what each platform offers.
+
+The capabilities that the [plugin contract](../reference/contract.md) describes reach the engine as services of the contract instead, which the field `provisions` of `port::Services` lists, each made with `port::Provision::of` from a provider of the contract. The plugin of the runtime of the port provides them to every plugin, and a capability that the port leaves out has no provider, whose client answers with the sentence of the description.
+
+| Service | What it covers | What the engine answers without it |
+| --- | --- | --- |
+| `haylen.platform.BackgroundAudio` | Whether the app declared to the system that it plays audio in the background, and running its frames there while it plays, through a `platform::BackgroundAudioProvider`. | Every app plays in the background, with frames that keep running there. |
+
 
 ### The audio output of a port
 

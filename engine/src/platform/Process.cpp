@@ -20,7 +20,13 @@ std::optional<std::string_view> Process::start(const Runtime& runtime) {
         add(*plugin);
     }
 
-    Services::install(runtime.createServices());
+    port::Services services = runtime.createServices();
+    for (port::Provision& provision : services.provisions) {
+        plugin->provide(std::move(provision));
+    }
+
+    services.provisions.clear();
+    Services::install(std::move(services));
     Player::setRuntime(std::move(plugin));
     return std::nullopt;
 }
