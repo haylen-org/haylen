@@ -45,7 +45,7 @@ from haylen.model.target import Target
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.native.desktop_system import DesktopSystem
-from haylen.native.elf_symbols import ElfSymbols
+from haylen.native.elf_file import ElfFile
 from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.machine_folders import MachineFolders
 from haylen.native.prefix_maps import PrefixMaps
@@ -262,7 +262,7 @@ class DesktopBackend(PlatformBackend):
             return [SymbolResolution.verify(PdbSymbols().resolve(pdb), pdb, DesktopBackend.NAME)]
 
         checks = []
-        unstripped = ElfSymbols.unstripped_sections(layout.executable.read_bytes(), f"`{Repository.shown(layout.executable)}`")
+        unstripped = ElfFile.read(layout.executable).unstripped_sections()
         if unstripped:
             listed = ", ".join(f'"{name}"' for name in unstripped[: DesktopBackend.LISTED_SECTIONS])
             checks.append(
@@ -271,7 +271,7 @@ class DesktopBackend(PlatformBackend):
                 )
             )
         debug = folder / f"{layout.executable.name}.debug"
-        checks.append(SymbolResolution.verify(ElfSymbols().resolve(debug), debug, DesktopBackend.NAME))
+        checks.append(SymbolResolution.verify(ElfFile.read(debug).engine_function(), debug, DesktopBackend.NAME))
         folders = MachineFolders.of(product.prepared, self.context.environment)
         libraries = sorted(path for path in layout.libraries.glob("*") if path.is_file())
         shipped = [MachineFolders.Shipped.of_file(path) for path in (layout.executable, *libraries, debug)]

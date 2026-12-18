@@ -130,9 +130,8 @@ class AndroidPort(EnginePort):
     def check_libraries(self, tree: CMakeTree, abi: str) -> None:
         """Checks that the player library of an ABI needs exactly the system libraries that the engine lists for Android, which the tree writes into `haylen-android.json`."""
         listed = json.loads((tree.folder / AndroidPort.LIBRARIES_FILE).read_text(encoding="utf-8"))["libraries"]
-        readelf = AndroidNdk(AndroidSdk(self.context.environment)).tool("llvm-readelf")
         self.context.terminal.step(f'Checking the system libraries of "{abi}"')
-        AndroidLibraryCheck(self.context).check(readelf, tree.folder / "lib" / "libhaylen.so", abi, listed)
+        AndroidLibraryCheck.check(tree.folder / "lib" / "libhaylen.so", abi, listed)
 
     def publish_libraries(self, request: SdkRequest, tree: CMakeTree, slices: tuple[SdkSlice, ...]) -> None:
         """Publishes the Android libraries of the engine to the Maven repository of the SDK, the `haylen` library with the player of every ABI of the SDK and the Kotlin transport of Varn from where CPM placed it for the native build."""

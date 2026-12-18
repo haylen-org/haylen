@@ -11,7 +11,7 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
-from haylen.native.elf_symbols import ElfSymbols
+from haylen.native.elf_file import ElfFile
 from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.android.android_apk import AndroidApk
@@ -23,7 +23,6 @@ from haylen.platforms.android.android_module_manifest import AndroidModuleManife
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_native_methods import AndroidNativeMethods
 from haylen.platforms.android.android_platform import AndroidPlatform
-from haylen.platforms.android.elf_library import ElfLibrary
 from haylen.toolchains.android_sdk import AndroidSdk
 
 
@@ -53,7 +52,6 @@ class AndroidVerifier:
 
     def symbols(self, product: BuildProduct, apk: AndroidApk, entries: set[str]) -> list[VerificationCheck]:
         """Checks for every ABI of a release that the APK ships the library of the app stripped, that the library as it links, which the symbols of the product keep, resolves an address of the engine through its line tables, that a bundle carries its debug information to Google Play, and that none of them names a folder of this machine."""
-        resolver = ElfSymbols()
         library = f"lib{AndroidNativeBuild.APP_LIBRARY}.so"
         bundle = AndroidGradleBuild.bundle(product.prepared)
         checks = AndroidVerifier.bundle_symbols(product, bundle) if bundle.is_file() else []
@@ -61,7 +59,7 @@ class AndroidVerifier:
             abi = project.target.abi
             entry = f"lib/{abi}/{library}"
             if entry in entries:
-                unstripped = ElfSymbols.unstripped_sections(apk.read(entry), f'"{entry}" of `{Repository.shown(product.path)}`')
+                unstripped = ElfFile(apk.read(entry), f'"{entry}" of `{Repository.shown(product.path)}`').unstripped_sections()
                 if unstripped:
                     listed = ", ".join(f'"{name}"' for name in unstripped[: AndroidVerifier.LISTED_NATIVES])
                     checks.append(
@@ -70,7 +68,7 @@ class AndroidVerifier:
                         )
                     )
             symbols = product.prepared.folders.symbols / abi / library
-            checks.append(SymbolResolution.verify(resolver.resolve(symbols), symbols, AndroidVerifier.SOURCE))
+            checks.append(SymbolResolution.verify(ElfFile.read(symbols).engine_function(), symbols, AndroidVerifier.SOURCE))
         checks.append(self.machine_folders(product, apk, entries, bundle))
         return checks
 
@@ -122,7 +120,7 @@ class AndroidVerifier:
             entry = f"lib/{project.target.abi}/lib{library}.so"
             if entry not in entries:
                 continue
-            symbols = ElfLibrary.defined_symbols(apk.read(entry), f'"{entry}" of `{Repository.shown(product.path)}`')
+            symbols = ElfFile(apk.read(entry), f'"{entry}" of `{Repository.shown(product.path)}`').defined_symbols()
             missing = [native.shown for native in methods.missing(symbols)]
             if AndroidVerifier.LOAD_ENTRY not in symbols:
                 missing.insert(0, AndroidVerifier.LOAD_ENTRY)
