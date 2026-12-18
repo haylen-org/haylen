@@ -571,7 +571,12 @@ bool RenderWorld3D::containsLight(LightInstance3D light) const noexcept {
 
 void RenderWorld3D::setLight(LightInstance3D light, const LightOptions& value) {
     const std::uint32_t place = placeOf(light);
-    lights[place] = checkLight(value);
+    const LightOptions checked = checkLight(value);
+    if (lights[place] == checked) {
+        return;
+    }
+
+    lights[place] = checked;
     ++lightsVersion;
 }
 
