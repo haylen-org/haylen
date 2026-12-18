@@ -279,6 +279,7 @@ set(HAYLEN_TEST_SOURCES
   platform/LinuxSystemReaderTests.cpp
   platform/LinuxVisualColorTests.cpp
   platform/NativeCallsTests.cpp
+  platform/SystemDisplaysTests.cpp
   platform/NativeLibrariesTests.cpp
   platform/NativeSignatureTests.cpp
   platform/PlatformTests.cpp
