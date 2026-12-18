@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (426 tasks) | DOING (37 tasks) | BLOCKED (3 tasks) | REVIEW (1 task) | TESTING (18 tasks) | DONE (174 tasks, 30 days) |
+| TODO (426 tasks) | DOING (36 tasks) | BLOCKED (3 tasks) | REVIEW (1 task) | TESTING (18 tasks) | DONE (174 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-665 · O teste ForgetsTagsThatNoTweenUses estoura o tempo no macOS porque o rastreador de alocações busca o símbolo de cada chamador](#kb-665)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-431 · A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui](#kb-431)**<br>🔴 critical · `improvement` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 | **[KB-652 · O PLG-007 não acusa mudança da área de jogo quando o banner reserva espaço no visionOS](#kb-652)**<br>🟠 high · `bug` · 3/10 |
@@ -40,7 +40,7 @@
 | **[KB-388 · O headless é um port de verdade, com serviços de teste, e o lançamento de apps tem uma pilha só](#kb-388)**<br>🟠 high · `refactor` · 6/10 | **[KB-126 · Materiais com shaders próprios pelo contrato de superfície](#kb-126)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-520 · Contrato de plugins, bloco 4: tipos, eventos, tempos de vida e assíncrono pela fronteira](#kb-520)**<br>🔴 critical · `refactor` · 8/10 |
 | **[KB-389 · Uma só linguagem de animação: esqueleto e pose, clipe, animador, e a máquina de estados sem dimensão](#kb-389)**<br>🟠 high · `refactor` · 8/10 | **[KB-371 · O tooling em camadas: um executor de processos, um relógio, um leitor de ELF, backends com o mesmo desenho e testes que espelham o pacote](#kb-371)**<br>🟡 medium · `refactor` · 8/10 | — | — | — | **[KB-517 · Contrato de plugins, bloco 1: a descrição do contrato, os geradores e as checagens](#kb-517)**<br>🔴 critical · `feature` · 7/10 |
 | **[KB-391 · Uma cena é dona de um `nodes::World`, com as árvores e os subsistemas do seu mundo](#kb-391)**<br>🟠 high · `refactor` · 7/10 | **[KB-377 · A linha de comando com `engine test`, `app test` e `app check` como capacidades dos backends, e a CI com todo passo nomeado](#kb-377)**<br>🟡 medium · `refactor` · 7/10 | — | — | — | **[KB-480 · Bloco 4 da GUI: o motor de layout por restrições](#kb-480)**<br>🔴 critical · `refactor` · 9/10 |
-| **[KB-393 · O vocabulário da API Lua: handles, um verbo para criar e um para acabar, um jeito de ouvir, `save` e `restore`](#kb-393)**<br>🟠 high · `refactor` · 9/10 | **[KB-545 · Sample Car Dashboard com o mapa na tela do carro](#kb-545)**<br>🟢 low · `feature` · 5/10 | — | — | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 |
+| **[KB-393 · O vocabulário da API Lua: handles, um verbo para criar e um para acabar, um jeito de ouvir, `save` e `restore`](#kb-393)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 |
 | **[KB-394 · Cada capacidade de cada plataforma é uma instância com o seu estado, com as mesmas palavras em toda plataforma](#kb-394)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-454 · O comando haylen serve toma a pasta atual quando não recebe pasta](#kb-454)**<br>🟢 low · `improvement` · 2/10 |
 | **[KB-397 · Tudo numa classe e num namespace em toda linguagem, com a regra de cada linguagem e o seu teste](#kb-397)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-423 · A leitura do cache do bucket R2 no CI não estoura o tempo](#kb-423)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-399 · As pastas, os alvos e os namespaces da plataforma: um namespace por pasta, o runtime numa pasta própria e cada variante ao lado do seu cabeçalho](#kb-399)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-412 · O teste do trace grava o span do job sem depender do tempo dos workers](#kb-412)**<br>🟠 high · `bug` · 2/10 |
@@ -15038,31 +15038,6 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 
 - None
 
-### KB-545
-
-- **Title:** Sample Car Dashboard com o mapa na tela do carro
-- **Status:** doing
-- **Type:** feature
-- **Priority:** low
-- **Complexity:** 5
-- **Progress:** O teste no celular emprestado parou porque o Android Auto está oculto para o usuário daquele aparelho, e nada nosso ficou nele. O APK da amostra de carro, os scripts do head unit (DHU) e o passo a passo estão prontos para a rodada no moto g8 do dono, que só acontece quando o dono estiver com ele e avisar. A pendência de lint `ExportedService` no `CarAppService` segue a exceção das regras do projeto: o serviço é exportado porque o host do sistema se liga a ele, e ele confere quem chama no código, então o aviso é ignorado só nesse elemento, com um comentário que cita a exigência e o link da página da plataforma.
-- **Parent:** [KB-365](#kb-365)
-- **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
-
-#### Description
-
-Faz parte do [KB-365](#kb-365). O sample `samples/apps/car-dashboard` desenha o seu mapa pela engine na tela do carro, como um app de navegação: na vista base do CarPlay com o mapa no painel e no cluster, e na superfície do Android for Cars com o cluster, pelas saídas em superfícies nativas. Um plugin local `dashboard-car`, só com as APIs de cada plataforma, declara as cenas pelo `appleScene`, mostra os botões do mapa e as manobras nos templates de navegação, segura o motor sem janela e entrega as superfícies, e o Lua desenha só o mapa nelas, com a área segura, o estilo claro ou escuro e os gestos de arrastar e dar zoom que o carro manda. O README ganha a seção do carro e o limite de cada plataforma. Os testes de UI rodam na unidade de cabeça e no emulador do Android Automotive OS, e o CarPlay roda no simulador do iOS com o arquivo de permissões.
-
-#### Acceptance criteria
-
-- [ ] O mapa do sample aparece na tela do carro do Android Auto e do Android Automotive OS e segue os gestos do carro, em testes de UI.
-- [ ] O mapa do sample aparece na vista base e no painel do CarPlay no simulador do iOS.
-- [ ] O README descreve o uso no carro e os limites de cada plataforma.
-
-#### Attachments
-
-- None
-
 ### KB-546
 
 - **Title:** Sample Smart Home com app de relógio
@@ -17567,7 +17542,7 @@ No simulador do Apple Vision Pro com visionOS 27.2, o PLG-007 falha nas duas rod
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** Provas comuns: a pilha 3d-stack entrou na main como 2da43de2d. A matriz completa 50047100819 passou nos 38 jobs (o job Tests (macOS) 154365908378 é a nova execução aprovada, 4555 de 4555). Na round7, passaram `haylen test` (4548), GCC sem aviso, ASan (4547 e 1 pulado), TSan (4548), o projeto de testes sem tela (571), as GPUs Vulkan (349, 5 pulados), OpenGL (347, 7 pulados), WebGPU (260, 5 pulados) e WebGL2 (246, 19 pulados) e as checagens da web. No Mac passaram `haylen engine format --check` e o pytest (795, 1 pulado). Entrou a parte da página: o teclado do celular abre só para o campo que a pessoa focou e só para o campo que ela tocou, ou enquanto ele está aberto. O check `web-text-input` da web confere os dois casos e passou na matriz. Isso cumpre a causa achada na raiz e o teste da página. Aberto: a subida da interface sobre o teclado no ramo `keyboard-lift`, que ainda não está na main, e com ela a prova no Safari do iPhone de que o teclado abre só depois do toque em paisagem.
+- **Progress:** A UI sobe sobre o teclado movendo o que as GUIs desenham, e não o layout, e a página mantém o elemento em edição no viewport visível. No mac3, o Safari do iPhone 17 com iOS 27.2 passa SafariTextFieldTests em WebGL2 e WebGPU: em retrato o teclado fica fechado sob a tela de girar, e em paisagem a digitação segue o campo tocado. Está no keyboard-lift-train (d913e9814) e pronto para o trem.
 
 #### Description
 
@@ -17663,7 +17638,7 @@ No sanitizador de threads da matriz de `vulkan-object-names`, o teste `AudioTapT
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
-- **Progress:** Pousou na main (9989ca65a): o cache do CPM mapeia para `deps/` como é dado e como destino do link, e o `ObjectPathsTest` lê a pasta como é dada. Numa árvore com o cache por link, a árvore sem o mapa novo falhou no `ObjectPathsTest` (os objetos nomeavam a pasta do link) e a árvore com a correção passou nele e em `haylen test` (4509). Falta ver a verificação do release da web passar com o cache por link, na próxima rodada do ramo `keyboard-lift`.
+- **Progress:** O Release web do projeto de testes passa a verificação com o cache do CPM atrás de um link simbólico, e o binário não nomeia nenhuma pasta da máquina. Está no keyboard-lift-train (d913e9814) e pronto para o trem.
 
 #### Description
 
@@ -18830,6 +18805,33 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Attachments
+
+- None
+
+### KB-545
+
+- **Title:** Sample Car Dashboard com o mapa na tela do carro
+- **Status:** doing
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 5
+- **Progress:** O dono pediu o CarPlay no Haylen Rides e no Haylen Music, e não no Car Dashboard. O 555f49f42 do trem 2 tira o CarPlay do Car Dashboard, e as partes gerais (o simulador do CarPlay, os testes de UI e a documentação) seguem no trem 2. O CarPlay do mapa vive no [KB-660](#kb-660) e o de áudio no [KB-662](#kb-662).
+- **Closed as:** canceled
+- **Archived:** 2026-12-18
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O sample `samples/apps/car-dashboard` desenha o seu mapa pela engine na tela do carro, como um app de navegação: na vista base do CarPlay com o mapa no painel e no cluster, e na superfície do Android for Cars com o cluster, pelas saídas em superfícies nativas. Um plugin local `dashboard-car`, só com as APIs de cada plataforma, declara as cenas pelo `appleScene`, mostra os botões do mapa e as manobras nos templates de navegação, segura o motor sem janela e entrega as superfícies, e o Lua desenha só o mapa nelas, com a área segura, o estilo claro ou escuro e os gestos de arrastar e dar zoom que o carro manda. O README ganha a seção do carro e o limite de cada plataforma. Os testes de UI rodam na unidade de cabeça e no emulador do Android Automotive OS, e o CarPlay roda no simulador do iOS com o arquivo de permissões.
+
+#### Acceptance criteria
+
+- [ ] O mapa do sample aparece na tela do carro do Android Auto e do Android Automotive OS e segue os gestos do carro, em testes de UI.
+- [ ] O mapa do sample aparece na vista base e no painel do CarPlay no simulador do iOS.
+- [ ] O README descreve o uso no carro e os limites de cada plataforma.
 
 #### Attachments
 
