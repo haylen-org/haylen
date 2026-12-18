@@ -7,12 +7,12 @@
 
 namespace haylen::platform {
 
-bool AppleTurnScreen::isWindowShapeFree() {
+bool AppleTurnScreen::isWindowShapeFree() noexcept {
     return true;
 }
 
 // The window fills its screen when it has the size of the screen in points, which a window that iPadOS shows beside others or that the person resized lacks.
-bool AppleTurnScreen::isWindowFillingScreen() {
+bool AppleTurnScreen::isWindowFillingScreen() noexcept {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     if (window == nil || window.windowScene == nil) {
         return false;
@@ -46,7 +46,7 @@ void AppleTurnScreen::show(const Request& value) {
     UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, content);
 }
 
-void AppleTurnScreen::hide() {
+void AppleTurnScreen::hide() noexcept {
     if (cover == nil) {
         return;
     }
@@ -63,7 +63,7 @@ UIColor* AppleTurnScreen::toColor(const math::Color& value) {
 // The background follows the theme of the system as the splash does, and the text takes black or white, whichever reads better on it.
 UIColor* AppleTurnScreen::toDynamicColor(const Request& value, bool text) {
     const math::Color light = value.background;
-    const math::Color dark = value.darkBackground.value_or(value.background);
+    const math::Color dark = value.darkBackground;
     UIColor* lightColor = toColor(text ? light.getContrastingColor() : light);
     UIColor* darkColor = toColor(text ? dark.getContrastingColor() : dark);
 
@@ -134,7 +134,7 @@ void AppleTurnScreen::drawArrow(CGContextRef context, CGFloat turn) {
 
 // The symbol shows a phone in the orientation that the app takes between arrows that turn it, and the caption says it in words, which Dynamic Type scales.
 UIView* AppleTurnScreen::makeContent(const Request& value) {
-    const bool landscape = value.orientation == Orientation::Landscape;
+    const bool landscape = value.orientation == TurnScreenClient::Orientation::Landscape;
     UIColor* textColor = toDynamicColor(value, true);
 
     UIImageView* symbol = [[UIImageView alloc] initWithImage:makeSymbol(landscape)];

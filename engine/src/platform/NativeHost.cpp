@@ -42,22 +42,6 @@ void NativeHost::applyOrientationLock(Orientation value, std::function<void(Syst
     Services::lockOrientation(value, std::move(callback));
 }
 
-bool NativeHost::isWindowShapeFree() const {
-    return Services::isWindowShapeFree();
-}
-
-bool NativeHost::isWindowFillingScreen() const {
-    return Services::isWindowFillingScreen();
-}
-
-void NativeHost::showTurnScreen(const port::TurnScreenService::Request& value) {
-    Services::showTurnScreen(value);
-}
-
-void NativeHost::hideTurnScreen() {
-    Services::hideTurnScreen();
-}
-
 std::optional<Fold> NativeHost::getFold() const {
     return Services::getFold();
 }
