@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (426 tasks) | DOING (36 tasks) | BLOCKED (3 tasks) | REVIEW (1 task) | TESTING (18 tasks) | DONE (174 tasks, 30 days) |
+| TODO (427 tasks) | DOING (36 tasks) | BLOCKED (3 tasks) | REVIEW (1 task) | TESTING (18 tasks) | DONE (174 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-665 · O teste ForgetsTagsThatNoTweenUses estoura o tempo no macOS porque o rastreador de alocações busca o símbolo de cada chamador](#kb-665)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-431 · A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui](#kb-431)**<br>🔴 critical · `improvement` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 | **[KB-652 · O PLG-007 não acusa mudança da área de jogo quando o banner reserva espaço no visionOS](#kb-652)**<br>🟠 high · `bug` · 3/10 |
@@ -419,6 +419,7 @@
 | **[KB-644 · Plugin de rollback no repositório de plugins, usado pelos exemplos multijogador](#kb-644)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-646 · Os pipelines do WebGPU compilam em paralelo na primeira vez, sem segurar o quadro](#kb-646)**<br>🟡 medium · `improvement` · 6/10 | — | — | — | — | — |
 | **[KB-647 · Abrir a página do editor web sem a tela de erro da pasta do pacote](#kb-647)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
+| **[KB-678 · Verificar as dependências do Gradle por SHA-256 e guardá-las no cache como as fontes do CPM](#kb-678)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -18175,6 +18176,28 @@ O compilador de shaders fixado (1141667) caiu com "Bus error: 10" (código 138) 
 
 - None
 
+### KB-678
+
+- **Title:** Verificar as dependências do Gradle por SHA-256 e guardá-las no cache como as fontes do CPM
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** medium
+- **Complexity:** 5
+
+#### Description
+
+Os jobs Android dos ramos baixam todo o classpath do Gradle do Maven Central quando a chave do cache das dependências do Gradle ainda não existe no bucket, porque só as runs do ramo padrão salvam essa chave. Com muitas runs em paralelo, o Maven Central responde 429 Too Many Requests, como na run 50178469183, e o job falha antes de compilar. A verificação de dependências do Gradle (verification-metadata.xml com SHA-256) confere cada artefato baixado. Com ela, as dependências do Gradle podem seguir a regra das fontes do CPM: qualquer run do repositório salva o que a sua chave ainda não tem, e cada ramo baixa uma vez só o que as suas versões novas pedem.
+
+#### Acceptance criteria
+
+- [ ] O projeto Android gerado e as bibliotecas do engine verificam cada dependência do Gradle por SHA-256, e uma dependência sem hash ou com hash diferente falha com uma frase clara.
+- [ ] A ação de caches salva as dependências do Gradle em qualquer run do repositório depois que a verificação passa, e o AGENTS.md e o docs/tools/testing.md descrevem a regra.
+- [ ] Uma run de ramo com as mesmas versões lê o cache e não pede nada ao Maven Central.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -18199,7 +18222,7 @@ O compilador de shaders fixado (1141667) caiu com "Bus error: 10" (código 138) 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-678. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-679. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
