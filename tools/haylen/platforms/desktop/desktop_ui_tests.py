@@ -54,7 +54,7 @@ class DesktopUiTests:
         folder = request.product.app_folder
         tests = UiTestFolder.tests(folder, DesktopUiTests.RUNNER, DesktopUiTests.LANGUAGE, DesktopUiTests.PATTERN)
 
-        product = build((Host.architecture(),))
+        product = build(None)
         output = UiTestFolder.output(folder, DesktopUiTests.RUNNER)
         self.context.terminal.step(f'Running the UI tests of "{product.prepared.product.app.name}" on this machine')
         executable = product.components[0].path

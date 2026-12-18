@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -27,6 +28,7 @@ from haylen.extensions.contract import Contract
 from haylen.model.configuration import Configuration
 from haylen.model.device import Device
 from haylen.model.engine_target import EngineTarget
+from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.port_description import PortDescription
@@ -64,6 +66,21 @@ class CommandsTest:
 
         def check(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], object]) -> Mapping[str, object]:
             return {"device": request.device, "graphicsApi": request.graphics_api, "built": build(None)}
+
+    class RunningBackend(FakeBackend):
+        """The fake backend that runs apps on devices of one architecture, as Android runs a build for the ABI of the device alone, and keeps what it launched."""
+
+        launched: ClassVar[list[object]] = []
+
+        def describe(self) -> PlatformDescription:
+            description = super().describe()
+            return replace(description, operations=description.operations | {Operation.RUN})
+
+        def run_architectures(self, target: str, device: str | None) -> tuple[str, ...] | None:
+            return ("x86_64",) if device == "phone" else None
+
+        def run(self, product: object, launch: LaunchRequest) -> None:
+            CommandsTest.RunningBackend.launched.append(product)
 
     class DeviceBackend(FakeBackend):
         """The fake backend with the devices of several platforms, in the order a backend reports them."""
@@ -202,10 +219,16 @@ class CommandsTest:
         with pytest.raises(MissingOperationError, match=re.escape(f'The backend "fake" of "fake" does not {capability} apps.')):
             CommandsTest.run(session, [*words[:2], str(app), *words[2:]])
 
-    @staticmethod
-    def built(tmp_path: Path, request: ProductRequest) -> SimpleNamespace:
-        """What the build that a backend calls makes in these tests: the request that it resolved, with the architectures it chose."""
-        return SimpleNamespace(path=tmp_path, request=request)
+    class Built:
+        """What the build that a command calls makes in these tests: the request that it resolved, with the architectures it chose, in a product of the app "App"."""
+
+        def __init__(self, path: Path, request: ProductRequest) -> None:
+            self.path = path
+            self.request = request
+            self.prepared = SimpleNamespace(product=SimpleNamespace(app=SimpleNamespace(name="App"), target_name=request.target))
+
+        def describe(self) -> dict:
+            return {"architectures": self.request.architectures}
 
     def test_the_ui_tests_and_the_start_check_are_operations_of_the_backend_which_builds_for_its_device(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
@@ -214,7 +237,7 @@ class CommandsTest:
         session.registry = fixture.registry([CommandsTest.TestingBackend])
         monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
         monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
-        monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.built(tmp_path, prepared))
+        monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
         monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(()))
 
         tested = CommandsTest.run(session, ["app", "test", str(app), "--target", "fake", "--device", "phone", "--ui-test", "MenuTests"])
@@ -223,6 +246,22 @@ class CommandsTest:
         assert (checked["graphicsApi"], checked["built"].request.architectures) == ("webGpu", ("arm64",))
         with pytest.raises(InvalidOptionError, match=re.escape('so "--device-farm" takes no "--ui-test"')):
             CommandsTest.run(session, ["app", "test", str(app), "--target", "fake", "--device-farm", "Pixel 9", "--ui-test", "MenuTests"])
+
+    def test_a_run_builds_for_the_device_it_plays_on_unless_the_command_names_the_architectures(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({})
+        session = CommandsTest.session(fixture, monkeypatch)
+        session.registry = fixture.registry([CommandsTest.RunningBackend])
+        monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
+        monkeypatch.setattr(AppPipeline, "require", lambda pipeline, resolved, operation: None)
+        monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
+        monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
+        monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(()))
+        CommandsTest.RunningBackend.launched.clear()
+
+        for words in (["--device", "phone"], ["--device", "tablet"], ["--device", "phone", "--architecture", "arm64"]):
+            CommandsTest.run(session, ["app", "run", str(app), "--target", "fake", *words])
+        assert [product.request.architectures for product in CommandsTest.RunningBackend.launched] == [("x86_64",), None, ("arm64",)]
 
     def test_the_release_that_a_build_follows_needs_the_release_configuration(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
