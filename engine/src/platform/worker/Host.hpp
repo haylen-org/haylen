@@ -26,9 +26,6 @@ class Host final : public platform::NativeHost {
     [[nodiscard]] bool isFullscreen() const noexcept override;
     void setTitle(std::string_view value) override;
     void setCursor(Cursor value) override;
-    void setClipboard(std::string_view value, std::function<void(SystemAnswer answer)> callback) override;
-    [[nodiscard]] std::string getClipboard() const override;
-    void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) override;
     [[nodiscard]] bool canBeTransparent() const noexcept override;
     [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice() override;
     [[nodiscard]] bool prepareGpuDevice() override;

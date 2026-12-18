@@ -280,6 +280,7 @@ set(HAYLEN_TEST_SOURCES
   platform/LinuxVisualColorTests.cpp
   platform/NativeCallsTests.cpp
   platform/SystemDisplaysTests.cpp
+  platform/ClipboardTests.cpp
   platform/DesktopTests.cpp
   platform/DeviceScreenTests.cpp
   platform/NativeLibrariesTests.cpp
