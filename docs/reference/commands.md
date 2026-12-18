@@ -571,9 +571,9 @@ Result: `folder`, the key folder, and `report`.
 haylen engine configure [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--xcode]
 ```
 
-Configures the build tree of the engine of this machine under `build/engine/`, with its tests, benchmarks, tools and player, for developing the engine. With `--xcode` the tree uses the Xcode generator of macOS. It also installs the hook `commit-msg` of the checkout, which runs [engine commits](#engine-commits) on the message of every new commit, unless the checkout already has a hook of that name, which it keeps with a warning.
+Configures the build tree of the engine of this machine under `build/engine/`, with its tests, benchmarks, tools and player, for developing the engine. With `--xcode` the tree uses the Xcode generator of macOS.
 
-Result: `tree` and `hook`, the path of the hook, or `null` when the checkout keeps a hook of its own.
+Result: `tree`.
 
 ### engine build
 
@@ -680,11 +680,12 @@ Result: `version`, the version of the contract, with `written` and `removed`, th
 ```sh
 haylen engine commits <range>
 haylen engine commits --message <file>
+haylen engine commits --install-hook
 ```
 
-Checks that commit messages follow the rule of the repository: one short lowercase sentence after a type prefix, `feature`, `fix`, `refactor`, `perf`, `test`, `docs`, `build` or `chore`, such as `feature: add scene loading lifecycle`, with no body and no trailer. It checks the commits of a range of git, such as `origin/main..HEAD`, or with `--message` the message file that git hands the hook `commit-msg`, without the comments and the diff of a verbose commit. It fails with a sentence for each message that breaks the rule.
+Checks that commit messages follow the rule of the repository: one short lowercase sentence after a type prefix, `feature`, `fix`, `refactor`, `perf`, `test`, `docs`, `build` or `chore`, such as `feature: add scene loading lifecycle`, with no body and no trailer. It checks the commits of a range of git, such as `origin/main..HEAD`, or with `--message` the message file that git hands the hook `commit-msg`, without the comments and the diff of a verbose commit. It fails with a sentence for each message that breaks the rule. With `--install-hook` it installs the hook `commit-msg` into the folder of hooks of the checkout, which every worktree of the checkout shares, so git checks each new message with `--message` before it records the commit. A different hook of that name stays as it is, with a warning.
 
-Result: `range` and `commits`, the number of commits it checked, or with `--message` `message`.
+Result: `range` and `commits`, the number of commits it checked, with `--message` `message`, and with `--install-hook` `hook`, the path of the hook, or `null` when the checkout keeps a hook of its own.
 
 ### engine clean
 
