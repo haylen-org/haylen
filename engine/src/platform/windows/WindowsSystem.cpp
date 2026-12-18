@@ -27,15 +27,15 @@ SystemInfo WindowsSystem::getInfo() {
 }
 
 void WindowsSystem::reportTheme() {
-    Process::getSystemState().reportTheme(WindowsSettings::readTheme());
+    Process::getCurrent().getSystemState().reportTheme(WindowsSettings::readTheme());
 }
 
 void WindowsSystem::reportLanguages() {
-    Process::getSystemState().reportLanguages(getLanguages());
+    Process::getCurrent().getSystemState().reportLanguages(getLanguages());
 }
 
 void WindowsSystem::reportAccessibility() {
-    Process::getSystemState().reportAccessibilitySettings(WindowsSettings::readAccessibility());
+    Process::getCurrent().getSystemState().reportAccessibilitySettings(WindowsSettings::readAccessibility());
 }
 
 // The status flag tells whether the battery saver, which Windows 11 calls the energy saver, is on.
@@ -45,12 +45,12 @@ void WindowsSystem::reportPowerStatus() {
         return;
     }
 
-    Process::getSystemState().reportBattery(WindowsPowerStatus::toBattery(status.ACLineStatus, status.BatteryFlag, status.BatteryLifePercent));
-    Process::getSystemState().reportPowerSaving(status.SystemStatusFlag == kPowerSaverOn);
+    Process::getCurrent().getSystemState().reportBattery(WindowsPowerStatus::toBattery(status.ACLineStatus, status.BatteryFlag, status.BatteryLifePercent));
+    Process::getCurrent().getSystemState().reportPowerSaving(status.SystemStatusFlag == kPowerSaverOn);
 }
 
 void WindowsSystem::reportTimeZone() {
-    Process::getSystemState().reportTimeZone(getTimeZone());
+    Process::getCurrent().getSystemState().reportTimeZone(getTimeZone());
 }
 
 // Reads the real version from `ntdll`, because `GetVersionEx` reports an older one to applications without a compatibility manifest.

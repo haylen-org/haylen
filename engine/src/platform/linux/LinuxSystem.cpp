@@ -35,20 +35,20 @@ bool LinuxSystem::isTimeZoneFixed() {
 
 void LinuxSystem::reportTimeZone() {
     std::error_code error;
-    Process::getSystemState().reportTimeZone(LinuxSystemReader::readTimeZone(getVariable("TZ"), std::filesystem::read_symlink(kLocalTime, error).string()));
+    Process::getCurrent().getSystemState().reportTimeZone(LinuxSystemReader::readTimeZone(getVariable("TZ"), std::filesystem::read_symlink(kLocalTime, error).string()));
 }
 
 void LinuxSystem::reportLanguages() {
-    Process::getSystemState().reportLanguages(LinuxSystemReader::readLanguages(getVariable("LANGUAGE"), getVariable("LC_ALL"), getVariable("LC_MESSAGES"), getVariable("LANG")));
+    Process::getCurrent().getSystemState().reportLanguages(LinuxSystemReader::readLanguages(getVariable("LANGUAGE"), getVariable("LC_ALL"), getVariable("LC_MESSAGES"), getVariable("LANG")));
 }
 
 void LinuxSystem::watchBattery() {
-    Process::getSystemState().reportBattery(LinuxSystemReader::readBattery(kPowerSupplies));
+    Process::getCurrent().getSystemState().reportBattery(LinuxSystemReader::readBattery(kPowerSupplies));
     // clang-format off
     std::thread([] {
         for (;;) {
             std::this_thread::sleep_for(kBatteryInterval);
-            Process::getSystemState().reportBattery(LinuxSystemReader::readBattery(kPowerSupplies));
+            Process::getCurrent().getSystemState().reportBattery(LinuxSystemReader::readBattery(kPowerSupplies));
         }
     }).detach();
     // clang-format on

@@ -15,7 +15,7 @@ void AppleTimeZone::observe() {
 // Foundation keeps the time zone it read first until it is reset.
 void AppleTimeZone::report() {
     [NSTimeZone resetSystemTimeZone];
-    Process::getSystemState().reportTimeZone(NSTimeZone.systemTimeZone.name.UTF8String);
+    Process::getCurrent().getSystemState().reportTimeZone(NSTimeZone.systemTimeZone.name.UTF8String);
 }
 
 } // namespace haylen::platform

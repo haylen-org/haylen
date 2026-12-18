@@ -30,7 +30,7 @@ void AppleThermalState::report() {
         break;
     }
 
-    Process::getSystemState().reportThermalState(state);
+    Process::getCurrent().getSystemState().reportThermalState(state);
 }
 
 } // namespace haylen::platform

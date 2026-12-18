@@ -9,8 +9,8 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/NativeHost.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/Process.hpp"
 #import "platform/apple/AppleBridge.hpp"
 #import "platform/apple/AppleScreens.hpp"
 #import "platform/apple/HaylenAudioStream+Runtime.h"
@@ -29,8 +29,8 @@ using haylen::platform::AppleBridge;
 using haylen::platform::AppleScreens;
 using haylen::platform::AudioStream;
 using haylen::platform::BoundaryGuard;
-using haylen::platform::NativeHost;
 using haylen::platform::PluginStreams;
+using haylen::platform::Process;
 using haylen::platform::VideoStream;
 
 @interface HaylenPluginContext ()
@@ -153,7 +153,7 @@ using haylen::platform::VideoStream;
             ++covers;
         }
 
-        NativeHost::getNativeViews().coverApp();
+        Process::getCurrent().getNativeViews().coverApp();
     });
     // clang-format on
 }
@@ -170,7 +170,7 @@ using haylen::platform::VideoStream;
             --covers;
         }
 
-        NativeHost::getNativeViews().uncoverApp();
+        Process::getCurrent().getNativeViews().uncoverApp();
     });
     // clang-format on
 }
@@ -185,7 +185,7 @@ using haylen::platform::VideoStream;
         }
 
         for (NSInteger index = 0; index < open; ++index) {
-            NativeHost::getNativeViews().uncoverApp();
+            Process::getCurrent().getNativeViews().uncoverApp();
         }
     });
     // clang-format on
