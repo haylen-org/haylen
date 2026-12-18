@@ -1,6 +1,5 @@
 #pragma once
 
-#include <any>
 #include <functional>
 #include <optional>
 #include <stdexcept>
@@ -12,6 +11,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneLoad.hpp"
+#include "haylen/core/Variant.hpp"
 
 namespace haylen::test {
 
@@ -28,7 +28,7 @@ class RecordingScene final : public core::Scene {
 
     void load(core::Engine&, core::SceneLoad& context) override {
         record("load");
-        loadParams = context.getParams();
+        loadParameters = context.getParameters();
 
         for (const std::string& group : groups) {
             context.preload(group);
@@ -42,8 +42,8 @@ class RecordingScene final : public core::Scene {
             throw core::AppError(name + " cannot load");
         }
     }
-    void enter(core::Engine&, const std::any& params) override {
-        enterParams = params;
+    void enter(core::Engine&, const core::Variant& parameters) override {
+        enterParameters = parameters;
         record("enter");
     }
     void enterTransitionFinished(core::Engine&) override {
@@ -79,10 +79,13 @@ class RecordingScene final : public core::Scene {
     void update(core::Engine&, float) override {
         ++updates;
     }
+    void lateUpdate(core::Engine&, float) override {
+        ++lateUpdates;
+    }
     void render(core::Engine&) override {
         ++renders;
     }
-    void renderUi(core::Engine&) override {
+    void ui(core::Engine&) override {
         ++uiRenders;
     }
     [[nodiscard]] bool isTransparent() const noexcept override {
@@ -106,10 +109,11 @@ class RecordingScene final : public core::Scene {
     Load loading = Load::Instant;
     std::vector<std::string> groups;
     std::optional<core::SceneLoad::Deferral> deferral;
-    std::any loadParams;
-    std::any enterParams;
+    core::Variant loadParameters;
+    core::Variant enterParameters;
     int fixedSteps = 0;
     int updates = 0;
+    int lateUpdates = 0;
     int renders = 0;
     int uiRenders = 0;
 

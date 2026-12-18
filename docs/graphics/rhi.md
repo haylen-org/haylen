@@ -32,7 +32,7 @@ The [architecture guide](../core/architecture.md#layers) describes the platform 
 ### How a frame flows
 
 1. The platform layer starts a frame and calls `Player::frame`, which runs `Engine::frame`.
-2. Scripts and plugins record draws in `render` and `renderUi`. The renderer turns each draw into vertices or instances at once.
+2. Scripts and plugins record draws in `render` and `ui`. The renderer turns each draw into vertices or instances at once.
 3. `FrameComposer::endFrame` asks every renderer to prepare its frame, where the 2D renderer sorts the canvases, merges draws into batches and writes the data of the whole frame with `writeBuffer`. The composer sends the region that changed of every changed dynamic texture in one `writeImages` call.
 4. The renderers record their passes as the composer asks: the offscreen passes of render targets, lights and effects first, the captures, then the pass into the swapchain that the composer opens. Each pass applies pipelines, bindings and uniforms and draws.
 5. `commit` submits the frame to the GPU and presents the swapchain.

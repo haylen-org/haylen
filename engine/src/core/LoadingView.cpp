@@ -10,6 +10,6 @@ void LoadingView::update(Engine&, float, const SceneLoad::Progress&) {}
 
 void LoadingView::render(Engine&, const SceneLoad::Progress&) {}
 
-void LoadingView::renderUi(Engine&, const SceneLoad::Progress&) {}
+void LoadingView::ui(Engine&, const SceneLoad::Progress&) {}
 
 } // namespace haylen::core

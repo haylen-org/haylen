@@ -15,7 +15,7 @@ class LoadingView {
     virtual void exit(Engine& engine);
     virtual void update(Engine& engine, float deltaSeconds, const SceneLoad::Progress& progress);
     virtual void render(Engine& engine, const SceneLoad::Progress& progress);
-    virtual void renderUi(Engine& engine, const SceneLoad::Progress& progress);
+    virtual void ui(Engine& engine, const SceneLoad::Progress& progress);
 };
 
 } // namespace haylen::core

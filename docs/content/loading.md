@@ -99,7 +99,7 @@ The engine decodes no asset of `content/` on its own, except the few files that 
 
 ## Autoloads
 
-An autoload is a Lua module of the app that loads before the first scene and lives for the whole app. It receives the callbacks of the [lifecycle](../core/lifecycle.md#autoloads): `start`, `event`, `fixedUpdate`, `update`, `render`, `renderUi` and `stop`. It holds what every scene shares, such as the profile of the player, the music or a connection.
+An autoload is a Lua module of the app that loads before the first scene and lives for the whole app. It receives the callbacks of the [lifecycle](../core/lifecycle.md#autoloads): `start`, `event`, `fixedUpdate`, `update`, `lateUpdate`, `render`, `ui` and `stop`. It holds what every scene shares, such as the profile of the player, the music or a connection.
 
 ```json
 {
@@ -223,7 +223,7 @@ The `boot` group stays loaded for the whole app, while the menu releases its own
 
 The `load` hook of a scene runs before the scene enters, as a task that can await promises. The call `context:preload(groups)` loads groups as part of it. The load waits for every group, the progress of each group folds into the progress of the load that loading views show, and an asset that fails fails the load. With content that downloads, the same call first brings the assets of the groups that are not on the device. So a scene never knows whether its bytes shipped with the app, arrived earlier, came from a store or download now, as the [optional region](#an-optional-region) shows.
 
-The function `scene.preload(scene, params)` runs the `load` hook of a scene in the background without changing the stack. So the next area loads, and downloads what it lacks, while the player is still in the current one. A later `push` or `replace` of that scene is instant, or waits only for the rest of its load.
+The function `scene.preload(scene, parameters)` runs the `load` hook of a scene in the background without changing the stack. So the next area loads, and downloads what it lacks, while the player is still in the current one. A later `push` or `replace` of that scene is instant, or waits only for the rest of its load.
 
 ```lua
 -- The file `source/scenes/map.lua`.

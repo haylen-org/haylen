@@ -264,7 +264,7 @@ function StateGraph:drawNode(name, node)
     end
 end
 
-function StateGraph:renderUi()
+function StateGraph:ui()
     self.pointer:draw()
 end
 

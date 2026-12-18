@@ -115,7 +115,7 @@ function OneShots:update(dt)
     self:status(string.format('%s, and the limit of %s of one sound %s.', playing, AudioTest.count(self.limit, 'voice', 'voices'), stopped))
 end
 
-function OneShots:renderUi()
+function OneShots:ui()
     self.pointer:draw()
 end
 

@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <any>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -21,6 +20,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -70,7 +70,7 @@ class SpriteBenchmark final : public core::Application {
 
     class Stage final : public core::Scene {
       public:
-        void enter(core::Engine& engine, const std::any&) override {
+        void enter(core::Engine& engine, const core::Variant&) override {
             graphics::Device& graphics = engine.getGraphics();
             texture = graphics.createTexture(graphics::Image(4, 4, math::Color::white()));
             core::Log::info("Graphics API \"{}\" on \"{}\".", graphics.getApiName(), graphics.getAdapterName());

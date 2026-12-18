@@ -42,7 +42,7 @@ void SceneLoad::Deferral::drop() {
     }
 }
 
-SceneLoad::SceneLoad(Engine& owner, std::any value) : engine(owner), params(std::move(value)) {}
+SceneLoad::SceneLoad(Engine& owner, Variant value) : engine(owner), parameters(std::move(value)) {}
 
 void SceneLoad::setProgress(float value, std::string text) {
     if (!(value >= 0.0F && value <= 1.0F)) {

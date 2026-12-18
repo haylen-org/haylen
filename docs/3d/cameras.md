@@ -492,18 +492,17 @@ scene.push({
 The same camera is `haylen::graphics3d::Camera3D` in `haylen/3d/graphics/Camera3D.hpp`. Its settings are public fields, and the methods that use them throw `std::invalid_argument` with a sentence for a value they cannot use. The struct `DepthConvention3D` of `haylen/3d/graphics/DepthConvention3D.hpp` gives the range and direction of depth of a GPU device from its capabilities. The controls derive from `haylen::graphics3d::CameraControl3D`, whose `readInput` gathers the input of a frame from the devices and whose `update` moves a camera, so a plugin adds a control of its own the same way: `OrbitControl3D`, `FlyControl3D`, `FollowControl3D` and `RailControl3D` take a struct of options, and `CameraShake3D` and `CameraTransition3D` apply to a camera after its control.
 
 ```cpp
-#include <any>
-
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Mat4.hpp"
 
 class Showroom final : public haylen::core::Scene {
   public:
-    void enter(haylen::core::Engine& engine, const std::any&) override {
+    void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
         camera.position = {0.0F, 2.0F, 6.0F};
         camera.lookAt({0.0F, 1.0F, 0.0F});
 

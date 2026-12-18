@@ -1,6 +1,5 @@
 #pragma once
 
-#include <any>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -11,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Variant.hpp"
 
 namespace haylen::core {
 
@@ -51,13 +51,13 @@ class SceneLoad final : public std::enable_shared_from_this<SceneLoad> {
     // Receives the failure of a preload, or nothing once its group loaded.
     using PreloadCompletion = std::function<void(const std::optional<core::AppError>& failure)>;
 
-    SceneLoad(Engine& owner, std::any value);
+    SceneLoad(Engine& owner, Variant value);
 
     SceneLoad(const SceneLoad&) = delete;
     SceneLoad& operator=(const SceneLoad&) = delete;
 
-    [[nodiscard]] const std::any& getParams() const noexcept {
-        return params;
+    [[nodiscard]] const Variant& getParameters() const noexcept {
+        return parameters;
     }
 
     // Reports the progress of the work the scene does itself, from 0 to 1, with an optional message for a loading view.
@@ -93,7 +93,7 @@ class SceneLoad final : public std::enable_shared_from_this<SceneLoad> {
     void cancel() noexcept;
 
     Engine& engine;
-    std::any params;
+    Variant parameters;
     std::optional<float> ownProgress;
     std::string message;
     std::vector<float> groups;

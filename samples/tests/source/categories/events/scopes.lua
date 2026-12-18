@@ -19,7 +19,7 @@ local Scopes = haylen.class('Scopes', EventsTest)
 
 local kCode = [[
 -- In "Arena:enter", with the arena as the owner of everything:
-self:listen(params.wave, onWave)
+self:listen(self.wave, onWave)
 self:listen('waveStarted', onWave)
 self:spawn(function() ... end)
 timer.every(0.5, tick, {owner = self})
@@ -39,16 +39,16 @@ local kOwned = {
 local Arena = haylen.class('Arena', Overlay)
 Arena.dim = false
 
-function Arena:enter(params)
-    local journal, board = params.journal, params.board
-    self.journal, self.board, self.ticks, self.glow = journal, board, 0, {value = 0}
+function Arena:enter()
+    local journal, board = self.journal, self.board
+    self.ticks, self.glow = 0, {value = 0}
     self:card('The arena', {
         ui.label{text = 'This scene owns a signal connection, an event listener, a timer, a tween, a task and this card.', color = 'textMuted'},
         ui.progress{id = 'glow', value = 0, text = 'Tween'},
         ui.label{id = 'ticks', text = 'Timer ticks 0'},
-        ui.button{id = 'wave', text = 'Start a wave', onClick = params.startWave},
-    }, params.place)
-    self:listen(params.wave, function(number)
+        ui.button{id = 'wave', text = 'Start a wave', onClick = self.startWave},
+    }, self.place)
+    self:listen(self.wave, function(number)
         board:pulse('signal')
         journal:add('The arena hears wave ' .. number .. ' on the signal.', Test.green)
     end)
@@ -143,7 +143,7 @@ function Scopes:busListeners()
 end
 
 -- The test does not update while the arena is on top of it, so the status line changes as it renders.
-function Scopes:renderUi()
+function Scopes:ui()
     local text
     if self.arenaOpen then
         local counts = debugging.stats().counts
