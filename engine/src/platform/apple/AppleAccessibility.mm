@@ -25,7 +25,7 @@ void AppleAccessibility::observe() {
 }
 
 void AppleAccessibility::report() {
-    Process::getSystemState().reportAccessibilitySettings(read());
+    Process::getCurrent().getSystemState().reportAccessibilitySettings(read());
 }
 
 // The text scale is how much larger the system draws body text, and macOS has no setting for the size of text.

@@ -14,7 +14,7 @@
 #include "haylen/io/Path.hpp"
 #include "haylen/platform/AppPlugin.hpp"
 #include "platform/PluginLoadOrder.hpp"
-#include "platform/Services.hpp"
+#include "platform/Process.hpp"
 #import "platform/apple/AppleBridge.hpp"
 #import "platform/apple/AppleScenes.hpp"
 #import "platform/apple/HaylenPluginContext+Runtime.h"
@@ -134,7 +134,7 @@ std::vector<ApplePlugins::Declaration> ApplePlugins::readDeclarations() {
         return {};
     }
 
-    const std::shared_ptr<io::Package> package = Services::openBundledPackage();
+    const std::shared_ptr<io::Package> package = Process::getCurrent().getServices().openBundledPackage();
     const std::map<std::string, core::AppConfig::Plugin> listed = core::AppConfig::readPlugins(*package);
     std::vector<Declaration> declarations;
     for (const std::string& identifier : PluginLoadOrder::read(*package)) {

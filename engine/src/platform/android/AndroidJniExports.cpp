@@ -6,7 +6,6 @@
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
-#include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/ScreenRelay.hpp"
@@ -46,19 +45,19 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenBridge_nativeEmit(JNIEnv* env, jcla
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenOverlayLayer_nativeReserveInsets(JNIEnv* env, jclass, jbyteArray key, jint left, jint top, jint right, jint bottom) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().reserveInsets(haylen::platform::JavaBridge::toString(*env, key), {.left = static_cast<float>(left), .top = static_cast<float>(top), .right = static_cast<float>(right), .bottom = static_cast<float>(bottom)}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().reserveInsets(haylen::platform::JavaBridge::toString(*env, key), {.left = static_cast<float>(left), .top = static_cast<float>(top), .right = static_cast<float>(right), .bottom = static_cast<float>(bottom)}); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenOverlayLayer_nativeReleaseInsets(JNIEnv* env, jclass, jbyteArray key) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().releaseInsets(haylen::platform::JavaBridge::toString(*env, key)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().releaseInsets(haylen::platform::JavaBridge::toString(*env, key)); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenPluginContext_nativeCoverApp(JNIEnv*, jclass) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().coverApp(); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().coverApp(); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenPluginContext_nativeUncoverApp(JNIEnv*, jclass) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().uncoverApp(); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().uncoverApp(); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeCutouts(JNIEnv* env, jclass, jintArray edges) {
@@ -138,15 +137,15 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeBack(JNIEnv*, jclass
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenSystemState_nativeTheme(JNIEnv*, jclass, jboolean dark) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getSystemState().reportTheme(dark == JNI_TRUE ? haylen::platform::Theme::Dark : haylen::platform::Theme::Light); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportTheme(dark == JNI_TRUE ? haylen::platform::Theme::Dark : haylen::platform::Theme::Light); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenSystemState_nativeLanguages(JNIEnv* env, jclass, jbyteArray languages) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getSystemState().reportLanguages(haylen::platform::AndroidDeviceInfo::toLanguages(haylen::platform::JavaBridge::toString(*env, languages))); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLanguages(haylen::platform::AndroidDeviceInfo::toLanguages(haylen::platform::JavaBridge::toString(*env, languages))); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibility_nativeAccessibility(JNIEnv* env, jclass, jfloatArray textSizes, jboolean reducedMotion, jboolean highContrast, jboolean screenReader) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getSystemState().reportAccessibilitySettings(haylen::platform::AndroidAccessibility::toSettings(haylen::platform::JavaBridge::toFloats(*env, textSizes), reducedMotion == JNI_TRUE, highContrast == JNI_TRUE, screenReader == JNI_TRUE)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilitySettings(haylen::platform::AndroidAccessibility::toSettings(haylen::platform::JavaBridge::toFloats(*env, textSizes), reducedMotion == JNI_TRUE, highContrast == JNI_TRUE, screenReader == JNI_TRUE)); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativeWanted(JNIEnv*, jclass, jboolean wanted) {
@@ -178,19 +177,19 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenFold_nativeFold(JNIEnv*, jclass, jb
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenBattery_nativeBattery(JNIEnv*, jclass, jboolean present, jint level, jint scale, jint status) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getSystemState().reportBattery(haylen::platform::AndroidBatteryStatus::toBattery(present == JNI_TRUE, level, scale, status)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportBattery(haylen::platform::AndroidBatteryStatus::toBattery(present == JNI_TRUE, level, scale, status)); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenPowerSaving_nativePowerSaving(JNIEnv*, jclass, jboolean enabled) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getSystemState().reportPowerSaving(enabled == JNI_TRUE); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportPowerSaving(enabled == JNI_TRUE); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenThermalState_nativeThermalState(JNIEnv*, jclass, jint status) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getSystemState().reportThermalState(haylen::platform::AndroidThermalStatus::toThermalState(status)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportThermalState(haylen::platform::AndroidThermalStatus::toThermalState(status)); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenTimeZone_nativeTimeZone(JNIEnv* env, jclass, jbyteArray zone) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getSystemState().reportTimeZone(haylen::platform::JavaBridge::toString(*env, zone)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportTimeZone(haylen::platform::JavaBridge::toString(*env, zone)); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenScreen_nativeFinish(JNIEnv* env, jclass, jlong id, jboolean ok, jbyteArray json, jobjectArray buffers) {

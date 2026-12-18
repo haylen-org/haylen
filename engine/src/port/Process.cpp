@@ -8,7 +8,6 @@
 
 #include "core/kernel/ServiceRegistry.hpp"
 #include "platform/CrashReportsService.hpp"
-#include "platform/Player.hpp"
 #include "platform/Process.hpp"
 
 namespace haylen::port {
@@ -22,7 +21,7 @@ void Process::start(Services services) {
 }
 
 HaylenObject Process::findService(std::string_view name) {
-    return platform::Player::getKernel().getServices().find(name).value_or(HaylenObject{});
+    return platform::Process::getCurrent().getKernel().getServices().find(name).value_or(HaylenObject{});
 }
 
 } // namespace haylen::port

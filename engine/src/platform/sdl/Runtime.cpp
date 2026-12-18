@@ -240,9 +240,9 @@ Player::Options Runtime::getPlayerOptions() noexcept {
 // The frame pacer of Apple platforms follows the device of each app, and a page hears what the player does with its apps.
 void Runtime::listenToPlayer() {
 #if defined(__APPLE__)
-    Process::getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&AppleFramePacer::hear), {});
+    Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&AppleFramePacer::hear), {});
 #elif defined(__EMSCRIPTEN__)
-    Process::getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&WebPage::hear), {});
+    Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&WebPage::hear), {});
 #endif
 }
 

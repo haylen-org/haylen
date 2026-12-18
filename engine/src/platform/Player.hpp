@@ -5,7 +5,6 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -73,9 +72,6 @@ class Player final {
 
     // The kernel of the process, which every app of the process stands on.
     [[nodiscard]] static core::Kernel& getKernel() noexcept;
-
-    // Takes the plugin of the runtime of the platform, which joins the plugins of the process first, as `Process::start` hands it over.
-    static void setRuntime(std::unique_ptr<core::Plugin> plugin);
 
     // Starts the plugin of the runtime and the plugins of the process that `core::Application::configureProcess` adds, and runs the launch phases up to this one, which each platform runtime calls at the point of the platform that the phase names, while the first app runs the phases that are left. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status that `getExitStatus` then answers.
     static bool launchProcess(core::Kernel::Phase phase);
@@ -218,28 +214,12 @@ class Player final {
         ReturnOverlayStyle returnOverlay{};
     };
 
-    // What outlives every player of the process: the player that plays, which the frame thread creates when the platform layer asks for the app and destroys when its window closes, the events other threads queue for it and the status the process exits with. It is never destroyed, because an exit() on another thread, such as the one the iOS simulator calls on a background queue when its render server dies, runs the destructors of static objects while the frame thread still plays the app.
-    struct Process {
-        core::Kernel kernel;
-        std::unique_ptr<core::Plugin> runtime;
-        std::unique_ptr<Player> current;
-        std::mutex postedMutex;
-        std::vector<Event> posted;
-        int backPresses = 0;
-        int exitStatus = 0;
-        bool processEnded = false;
-        bool launchForwarded = false;
-    };
-
-    [[nodiscard]] static Process& getProcess() noexcept;
     [[nodiscard]] static Player& getCurrent() noexcept;
 
     // The execution budget of the development session, which times every call of the player into the engine, or null for an app that plays as it ships.
     [[nodiscard]] App load(const std::function<std::shared_ptr<io::Package>()>& open);
     void failLoad(App& app, const std::exception& error);
     [[nodiscard]] std::vector<gpu::Device::Api> resolveGraphicsApis(std::string_view requested, std::span<const gpu::Device::Api> configured);
-    [[nodiscard]] static std::vector<Event> takePostedEvents();
-    [[nodiscard]] static int takeBackPresses();
     void pressBack();
 
     [[nodiscard]] std::shared_ptr<io::Package> withOverlay(std::shared_ptr<io::Package> source) const;
