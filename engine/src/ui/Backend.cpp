@@ -233,13 +233,6 @@ void Backend::setClipboardText(ImGuiContext* context, const char* text) {
     getOwner(context).system.setClipboard(text, {});
 }
 
-// ImGui copies the data of a callback into its draw list byte by byte, with no alignment, so the data is copied back out the same way.
-template <typename Call> Call Backend::readCall(const ImDrawList* list, const ImDrawCmd* command) {
-    Call call;
-    std::memcpy(&call, list->_CallbacksDataBuf.Data + command->UserCallbackDataOffset, sizeof(call));
-    return call;
-}
-
 math::Rect Backend::getClip(const ImDrawCmd& command) noexcept {
     return math::Rect::fromMinMax({command.ClipRect.x, command.ClipRect.y}, {command.ClipRect.z, command.ClipRect.w});
 }
@@ -247,52 +240,8 @@ math::Rect Backend::getClip(const ImDrawCmd& command) noexcept {
 // Every mesh carries its own render state, so a request to reset it needs no work.
 void Backend::resetRenderState(const ImDrawList*, const ImDrawCmd*) {}
 
-// Replays a segment of a draw list at its place among the meshes, inside the clip of its command mapped where the transforms of the nodes around its window put it. Its data lives in the draw list, where ImGui points the command only once the frame ends, so a window drawn before that finds it by its offset.
-void Backend::runSegment(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto call = readCall<SegmentCall>(list, command);
-    Backend& owner = *call.owner;
-    owner.player.take(call.index);
-    const DrawListPlayer::Segment& segment = owner.player.getSegment(call.index);
-    const math::Rect clip = DrawListPlayer::mapClip(segment, getClip(*command));
-    if (clip.isEmpty()) {
-        return;
-    }
-
-    owner.player.play(*owner.rendering, segment, clip);
-}
-
-void Backend::runPushFade(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto call = readCall<FadeCall>(list, command);
-    const Fade& fade = call.owner->fades[call.index];
-    call.owner->rendering->pushFade(fade.area, fade.edges);
-}
-
-void Backend::runPopFade(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto call = readCall<FadeCall>(list, command);
-    call.owner->rendering->popFade();
-}
-
-// The group draws within the clip of the window around the node, so a blur or a shadow of a node in a scroll area stays inside the area.
-void Backend::runPushGroup(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto call = readCall<EffectCall>(list, command);
-    const NodeEffect& effect = *call.owner->effects[call.index];
-    graphics2d::Renderer2D& renderer = *call.owner->rendering;
-    renderer.pushClip(getClip(*command));
-    renderer.beginGroup(effect.group);
-}
-
-void Backend::runPopGroup(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto call = readCall<EffectCall>(list, command);
-    graphics2d::Renderer2D& renderer = *call.owner->rendering;
-    renderer.endGroup();
-    renderer.popClip();
-}
-
 // A box whose corners all round alike clips through the rounded clip of the renderer, and any other shape through a mask of the box.
-void Backend::runPushEffectClip(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto call = readCall<EffectCall>(list, command);
-    const NodeEffect& effect = *call.owner->effects[call.index];
-    graphics2d::Renderer2D& renderer = *call.owner->rendering;
+void Backend::pushEffectClip(graphics2d::Renderer2D& renderer, const NodeEffect& effect) {
     if (effect.clip == Effects::Clip::Bounds) {
         renderer.pushClip(effect.bounds);
     } else if (isRoundClip(effect.shape)) {
@@ -304,10 +253,7 @@ void Backend::runPushEffectClip(const ImDrawList* list, const ImDrawCmd* command
     }
 }
 
-void Backend::runPopEffectClip(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto call = readCall<EffectCall>(list, command);
-    const NodeEffect& effect = *call.owner->effects[call.index];
-    graphics2d::Renderer2D& renderer = *call.owner->rendering;
+void Backend::popEffectClip(graphics2d::Renderer2D& renderer, const NodeEffect& effect) {
     if (effect.clip == Effects::Clip::Shape && !isRoundClip(effect.shape)) {
         renderer.popMask();
     } else {
@@ -911,6 +857,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     requestedCursor.reset();
     frameTextures.clear();
     player.beginFrame();
+    paint.beginFrame();
     fades.clear();
     effects.clear();
     renderedLists.clear();
@@ -1138,14 +1085,12 @@ bool Backend::isUsingKeyboard() const {
     return imguiContext->IO.WantCaptureKeyboard;
 }
 
-// The segment keeps the clip that its command takes, which tools read back with `inspect`.
+// The segment keeps the clip of the window at this point, which tools read back with `inspect`.
 void Backend::addSegment(const DrawListPlayer::Segment& segment) {
-    ImDrawList& list = *ImGui::GetWindowDrawList();
+    const ImVec4 clip = ImGui::GetWindowDrawList()->_CmdHeader.ClipRect;
     DrawListPlayer::Segment placed = segment;
-    const ImVec4 clip = list._CmdHeader.ClipRect;
     placed.placeClip = math::Rect::fromMinMax({clip.x, clip.y}, {clip.z, clip.w});
-    SegmentCall call{.owner = this, .index = player.add(placed)};
-    list.AddCallback(&runSegment, &call, sizeof(call));
+    record(WindowPaint::Kind::Segment, player.add(placed));
 }
 
 void Backend::beginInert() {
@@ -1158,41 +1103,48 @@ void Backend::endInert() {
 
 void Backend::pushFade(const Fade& fade) {
     fades.push_back(fade);
-    FadeCall call{.owner = this, .index = fades.size() - 1};
-    ImGui::GetWindowDrawList()->AddCallback(&runPushFade, &call, sizeof(call));
+    record(WindowPaint::Kind::PushFade, fades.size() - 1);
 }
 
 void Backend::popFade() {
-    FadeCall call{.owner = this};
-    ImGui::GetWindowDrawList()->AddCallback(&runPopFade, &call, sizeof(call));
+    record(WindowPaint::Kind::PopFade, 0);
 }
 
 std::size_t Backend::pushEffect(std::shared_ptr<const NodeEffect> effect) {
     const bool grouped = effect->grouped;
     effects.push_back(std::move(effect));
-    EffectCall call{.owner = this, .index = effects.size() - 1};
+    const std::size_t index = effects.size() - 1;
     if (grouped) {
-        ImGui::GetWindowDrawList()->AddCallback(&runPushGroup, &call, sizeof(call));
+        record(WindowPaint::Kind::PushGroup, index);
     }
 
-    return call.index;
+    return index;
 }
 
 void Backend::popEffect(std::size_t index) {
-    EffectCall call{.owner = this, .index = index};
     if (effects[index]->grouped) {
-        ImGui::GetWindowDrawList()->AddCallback(&runPopGroup, &call, sizeof(call));
+        record(WindowPaint::Kind::PopGroup, index);
     }
 }
 
 void Backend::pushEffectClip(std::size_t index) {
-    EffectCall call{.owner = this, .index = index};
-    ImGui::GetWindowDrawList()->AddCallback(&runPushEffectClip, &call, sizeof(call));
+    record(WindowPaint::Kind::PushEffectClip, index);
 }
 
 void Backend::popEffectClip(std::size_t index) {
-    EffectCall call{.owner = this, .index = index};
-    ImGui::GetWindowDrawList()->AddCallback(&runPopEffectClip, &call, sizeof(call));
+    record(WindowPaint::Kind::PopEffectClip, index);
+}
+
+// The count of indices places the command among the triangles of the window, which holds only while ImGui draws the window into one channel, since a split list joins its channels in another order once it merges them.
+void Backend::record(WindowPaint::Kind kind, std::size_t index) {
+    const ImDrawList& list = *ImGui::GetWindowDrawList();
+    if (list._Splitter._Count > 1) {
+        throw std::logic_error("Haylen hit an internal error while it drew the interface. Please report it.");
+    }
+
+    const ImVec4 clip = list._CmdHeader.ClipRect;
+    const math::Rect area = math::Rect::fromMinMax({clip.x, clip.y}, {clip.z, clip.w});
+    paint.record(&list, {.kind = kind, .index = index, .clip = area, .meshEnd = static_cast<std::size_t>(list.IdxBuffer.Size)});
 }
 
 ImTextureRef Backend::getTextureReference(const graphics::Texture& texture) {
@@ -1287,7 +1239,24 @@ void Backend::render(graphics2d::Renderer2D& renderer) {
         window.setCursor(wanted);
     }
 
-    drawLists(renderer, std::span<const ImDrawList* const>(data.CmdLists.Data, static_cast<std::size_t>(data.CmdLists.Size)));
+    collectFrame(frameLists);
+    drawLists(renderer, frameLists);
+}
+
+// The windows draw in the order that ImGui stacks them, the tooltips over every other window, between the lists that ImGui draws under and over every window. The windows that hold only the paint of the GUIs draw too, which the draw data of ImGui leaves out since their own lists are empty.
+void Backend::collectFrame(std::vector<const ImDrawList*>& lists) const {
+    lists.clear();
+    lists.push_back(ImGui::GetBackgroundDrawList());
+    for (const bool tooltips : {false, true}) {
+        for (const ImGuiWindow* stacked : imguiContext->Windows) {
+            const bool tooltip = (stacked->Flags & ImGuiWindowFlags_Tooltip) != 0;
+            if ((stacked->Flags & ImGuiWindowFlags_ChildWindow) == 0 && tooltip == tooltips) {
+                collectLists(*stacked, lists);
+            }
+        }
+    }
+
+    lists.push_back(ImGui::GetForegroundDrawList());
 }
 
 // The windows that began inside the root, such as its popups and the flights of its shared elements, draw over it in the order of the windows.
@@ -1329,7 +1298,7 @@ void Backend::endDeferring() {
     }
 }
 
-// The deferred windows draw in the order of the draw data of the frame, so they cover each other as they would have in it.
+// The deferred windows draw in the order that ImGui stacks them, so they cover each other as they would have in the frame.
 void Backend::renderDeferred(graphics2d::Renderer2D& renderer, const void* group) {
     const auto inGroup = [group](const DeferredList& deferred) { return deferred.group == group; };
     if (std::ranges::none_of(deferredLists, inGroup)) {
@@ -1338,8 +1307,8 @@ void Backend::renderDeferred(graphics2d::Renderer2D& renderer, const void* group
 
     makeCurrent();
     drawnLists.clear();
-    const ImDrawData& data = *ImGui::GetDrawData();
-    for (const ImDrawList* list : std::span<ImDrawList* const>(data.CmdLists.Data, static_cast<std::size_t>(data.CmdLists.Size))) {
+    collectFrame(frameLists);
+    for (const ImDrawList* list : frameLists) {
         if (std::ranges::any_of(deferredLists, [&](const DeferredList& deferred) { return deferred.group == group && deferred.list == list; })) {
             drawnLists.push_back(list);
         }
@@ -1362,8 +1331,8 @@ void Backend::collectLists(const ImGuiWindow& window, std::vector<const ImDrawLi
 
 // A command whose texture never reached the GPU, such as an atlas that the frame creates and a window drawn before the frame ends uses, draws nothing.
 void Backend::drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists) {
-    const bool empty = std::ranges::all_of(lists, [](const ImDrawList* list) { return list->VtxBuffer.Size == 0; });
-    if (empty && player.getSegments().empty()) {
+    const bool empty = std::ranges::all_of(lists, [this](const ImDrawList* list) { return list->VtxBuffer.Size == 0 && paint.find(list).empty(); });
+    if (empty) {
         return;
     }
 
@@ -1381,7 +1350,7 @@ void Backend::drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDraw
     rendering = nullptr;
 }
 
-// A list draws once a frame, so a window drawn before the frame ends is left out when the lists of ImGui reach it, and a deferred list waits for `renderDeferred`.
+// A list draws once a frame, so a window drawn before the frame ends is left out when the lists of ImGui reach it, and a deferred list waits for `renderDeferred`. The paint that the GUIs recorded into the window draws between the triangles that ImGui drew there before and after it.
 void Backend::drawList(const ImDrawList& list) {
     const bool deferred = std::ranges::find(deferredLists, &list, &DeferredList::list) != deferredLists.end();
     if (deferred || std::ranges::find(renderedLists, &list) != renderedLists.end()) {
@@ -1389,26 +1358,70 @@ void Backend::drawList(const ImDrawList& list) {
     }
 
     renderedLists.push_back(&list);
+    std::size_t drawn = 0;
+    for (const WindowPaint::Command& command : paint.find(&list)) {
+        drawMeshes(list, drawn, command.meshEnd);
+        drawn = command.meshEnd;
+        replay(command);
+    }
 
-    for (const ImDrawCmd& command : list.CmdBuffer) {
-        if (command.UserCallback != nullptr) {
-            command.UserCallback(&list, &command);
-            continue;
+    drawMeshes(list, drawn, static_cast<std::size_t>(list.IdxBuffer.Size));
+}
+
+void Backend::replay(const WindowPaint::Command& command) {
+    graphics2d::Renderer2D& renderer = *rendering;
+    switch (command.kind) {
+    case WindowPaint::Kind::Segment: {
+        player.take(command.index);
+        const DrawListPlayer::Segment& segment = player.getSegment(command.index);
+        const math::Rect clip = DrawListPlayer::mapClip(segment, command.clip);
+        if (!clip.isEmpty()) {
+            player.play(renderer, segment, clip);
         }
 
+        break;
+    }
+    case WindowPaint::Kind::PushFade:
+        renderer.pushFade(fades[command.index].area, fades[command.index].edges);
+        break;
+    case WindowPaint::Kind::PopFade:
+        renderer.popFade();
+        break;
+    case WindowPaint::Kind::PushGroup:
+        // The group draws within the clip of the window around the node, so a blur or a shadow of a node in a scroll area stays inside the area.
+        renderer.pushClip(command.clip);
+        renderer.beginGroup(effects[command.index]->group);
+        break;
+    case WindowPaint::Kind::PopGroup:
+        renderer.endGroup();
+        renderer.popClip();
+        break;
+    case WindowPaint::Kind::PushEffectClip:
+        pushEffectClip(renderer, *effects[command.index]);
+        break;
+    case WindowPaint::Kind::PopEffectClip:
+        popEffectClip(renderer, *effects[command.index]);
+        break;
+    }
+}
+
+void Backend::drawMeshes(const ImDrawList& list, std::size_t first, std::size_t end) {
+    for (const ImDrawCmd& command : list.CmdBuffer) {
+        const std::size_t from = std::max<std::size_t>(command.IdxOffset, first);
+        const std::size_t to = std::min<std::size_t>(command.IdxOffset + command.ElemCount, end);
         const ImTextureData* atlas = command.TexRef._TexData;
         const graphics::Texture* texture = atlas != nullptr && atlas->TexID == ImTextureID_Invalid ? nullptr : findTexture(command.GetTexID());
         const math::Rect clip = getClip(command);
-        if (texture == nullptr || command.ElemCount == 0 || clip.isEmpty()) {
+        if (texture == nullptr || from >= to || clip.isEmpty()) {
             continue;
         }
 
-        // Only the vertices this command uses are copied, so each mesh uploads exactly what it draws.
-        const std::span<const ImDrawIdx> used(list.IdxBuffer.Data + command.IdxOffset, command.ElemCount);
+        // Only the vertices of the indices in the range are copied, so each mesh uploads exactly what it draws.
+        const std::span<const ImDrawIdx> used(list.IdxBuffer.Data + from, to - from);
         const auto [lowest, highest] = std::ranges::minmax(used);
-        const std::size_t first = command.VtxOffset + lowest;
+        const std::size_t firstVertex = command.VtxOffset + lowest;
         meshVertices.clear();
-        for (std::size_t index = first; index <= command.VtxOffset + highest; ++index) {
+        for (std::size_t index = firstVertex; index <= command.VtxOffset + highest; ++index) {
             const ImDrawVert& vertex = list.VtxBuffer[static_cast<int>(index)];
             meshVertices.push_back({.position = {vertex.pos.x, vertex.pos.y}, .uv = {vertex.uv.x, vertex.uv.y}, .color = toColor(vertex.col)});
         }

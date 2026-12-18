@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <memory>
 #include <string>
 
@@ -9,6 +8,7 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/LuaUiFixture.hpp"
@@ -28,15 +28,12 @@ class SceneGuiTest : public ::testing::Test, public test::LuaUiFixture {
         frames(2);
     }
 
-    // Whether a window of the UI drew this frame, with ImGui meshes or with the shapes and text of its callbacks.
+    // Whether the GUIs painted into a window of the UI this frame.
     [[nodiscard]] bool hasDrawn(const char* name) {
-        getUi().getBackend().makeCurrent();
+        haylen::ui::Backend& backend = getUi().getBackend();
+        backend.makeCurrent();
         const ImGuiWindow* window = ImGui::FindWindowByName(name);
-        // clang-format off
-        return window != nullptr && window->Active && std::ranges::any_of(window->DrawList->CmdBuffer, [](const ImDrawCmd& command) {
-            return command.ElemCount > 0 || command.UserCallback != nullptr;
-        });
-        // clang-format on
+        return window != nullptr && window->Active && !backend.getPaint(*window->DrawList).empty();
     }
 
     void push(float switchProgress, float exitProgress) {

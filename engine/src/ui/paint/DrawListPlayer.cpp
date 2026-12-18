@@ -121,6 +121,8 @@ void DrawListPlayer::playCommand(Replay& replay, const DrawList::Command& comman
             renderer.drawGlass(drawn.shape, drawn.glass);
         } else if constexpr (std::is_same_v<Kind, DrawList::Box>) {
             renderer.drawBox(drawn.rect, drawn.box);
+        } else if constexpr (std::is_same_v<Kind, DrawList::Polygon>) {
+            renderer.drawPolygon(drawn.points, drawn.color);
         } else if constexpr (std::is_same_v<Kind, DrawList::Text>) {
             renderer.drawText(*drawn.layout, drawn.position, drawn.style);
         } else if constexpr (std::is_same_v<Kind, DrawList::RichText>) {
