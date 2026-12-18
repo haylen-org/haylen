@@ -8,8 +8,8 @@ from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
+from haylen.development.running_app import RunningApp
 from haylen.extensions.contract import Contract
 from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_kind import AppKind
@@ -167,6 +167,6 @@ class PortBackend(PlatformBackend):
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         """Plays the built app on this machine in development with its log in the terminal, and fails when the app quits with a status other than 0."""
         executable = PortBackend.executable(product.prepared.product, product.prepared.folders)
-        with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, executable.parent / PortVerifier.CONTENT) as run:
+        with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, executable.parent / PortVerifier.CONTENT) as run:
             run.show(PortBackend.DEVICE)
             run.follow([executable, *run.arguments], cwd=executable.parent)
