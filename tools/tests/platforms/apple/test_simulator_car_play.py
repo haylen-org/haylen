@@ -2,7 +2,7 @@ import pytest
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.process import Process
-from haylen.engine.simulator_car_play import SimulatorCarPlay
+from haylen.platforms.apple.simulator_car_play import SimulatorCarPlay
 from tests.support.tooling_fixture import ToolingFixture
 
 

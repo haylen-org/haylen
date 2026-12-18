@@ -3,15 +3,19 @@ import dataclasses
 import pytest
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
-from haylen.engine.android_app_check import AndroidAppCheck
+from haylen.model.configuration import Configuration
+from haylen.model.product_request import ProductRequest
+from haylen.model.start_check_request import StartCheckRequest
+from haylen.platforms.android.android_app_check import AndroidAppCheck
 from haylen.platforms.android.android_launcher import AndroidLauncher
 from tests.support.manual_clock import ManualClock
 from tests.support.recorded_commands import RecordedCommands
 
 
 class AndroidAppCheckTest:
-    """The start check of an app on Android passes an app that drew through its graphics API and kept running without an error, and names the first reason of a start that went wrong with the end of the log."""
+    """The start check of an app on Android passes an app that drew through its graphics API and kept running without an error, names the first reason of a start that went wrong with the end of the log, and takes no graphics API, since an Android app picks its own."""
 
     STARTS = f"I/haylen: Haylen {Repository.engine_version()} starts the app."
     DRAWS = 'I/haylen  : [2026-11-19 02:24:19.878] [info] The app draws through "vulkan".'
@@ -35,7 +39,7 @@ class AndroidAppCheckTest:
         clock = ManualClock()
         monkeypatch.setattr(AndroidLauncher, "pid", lambda self, serial, package: "4242" if alive else "")
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "android-sdk")}, AndroidAppCheckTest.Dumps(logs).answer)
-        return AndroidAppCheck(dataclasses.replace(recorded.context, clock=clock), None).follow("emulator-5554", "com.haylen.tests")
+        return AndroidAppCheck(dataclasses.replace(recorded.context, clock=clock)).follow("emulator-5554", "com.haylen.tests")
 
     def test_an_app_that_draws_and_keeps_running_passes_with_its_graphics_api(self, tmp_path, monkeypatch):
         logs = [[AndroidAppCheckTest.STARTS], [AndroidAppCheckTest.STARTS, AndroidAppCheckTest.DRAWS]]
@@ -53,3 +57,9 @@ class AndroidAppCheckTest:
             AndroidAppCheckTest.follow(tmp_path / "ended", monkeypatch, [[AndroidAppCheckTest.DRAWS]], alive=False)
         with pytest.raises(BuildError, match="did not log the graphics API it draws through within 180 seconds"):
             AndroidAppCheckTest.follow(tmp_path / "silent", monkeypatch, [[AndroidAppCheckTest.STARTS]])
+
+    def test_an_android_app_picks_its_graphics_api_so_the_check_takes_none(self, tmp_path):
+        product = ProductRequest(tmp_path, "android", Configuration.DEBUG, Configuration.RELEASE, None)
+        check = AndroidAppCheck(RecordedCommands(tmp_path).context)
+        with pytest.raises(UnsupportedTargetError, match='takes no "--graphics-api"'):
+            check.run(StartCheckRequest(product, None, "vulkan"), lambda architectures: pytest.fail("The check built the app before it checked the request."))

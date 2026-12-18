@@ -4,12 +4,14 @@ from haylen.cli.commands.app_bake_collision import AppBakeCollisionCommand
 from haylen.cli.commands.app_bake_fracture import AppBakeFractureCommand
 from haylen.cli.commands.app_build import AppBuildCommand
 from haylen.cli.commands.app_capture import AppCaptureCommand
+from haylen.cli.commands.app_check import AppCheckCommand
 from haylen.cli.commands.app_package import AppPackageCommand
 from haylen.cli.commands.app_prepare import AppPrepareCommand
 from haylen.cli.commands.app_run import AppRunCommand
 from haylen.cli.commands.app_serve import AppServeCommand
 from haylen.cli.commands.app_shaders import AppShadersCommand
 from haylen.cli.commands.app_sign import AppSignCommand
+from haylen.cli.commands.app_test import AppTestCommand
 from haylen.cli.commands.app_verify import AppVerifyCommand
 from haylen.cli.commands.app_zip import AppZipCommand
 from haylen.cli.commands.content_build import ContentBuildCommand
@@ -75,6 +77,8 @@ class CommandTree:
         AppBuildCommand,
         AppVerifyCommand,
         AppRunCommand,
+        AppTestCommand,
+        AppCheckCommand,
         AppPackageCommand,
         AppSignCommand,
         AppZipCommand,

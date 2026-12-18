@@ -466,9 +466,9 @@ jobs:
       - name: Create an upload key
         run: uv run --locked haylen --verbose app sign samples/tests --target android
       - name: Start the protected release
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target android --app samples/tests --config Release
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target android --config Release
       - name: UI tests on the emulator
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/tests --target android
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target android
       # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into "build/logs", with the screenshots of the UI tests.
       - name: Keep the logs and the results
         if: failure()
@@ -586,7 +586,7 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target web --shard ${{ matrix.shard }}
       - name: Start the protected release of the test project
         if: matrix.shard == '1/2'
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target web --app samples/tests --config Release
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target web --config Release
       - name: Keep the logs of the failed pages
         if: failure()
         uses: actions/upload-artifact@v7
@@ -659,9 +659,9 @@ jobs:
       - name: Join the slices of the simulators
         run: uv run --locked haylen --verbose sdk join build/slices/ios-simulator build/slices/tvos-simulator
       - name: UI tests on the iOS simulator
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/tests --target ios-simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target ios-simulator
       - name: UI tests on the tvOS simulator
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/tests --target tvos-simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target tvos-simulator
       - name: Keep the results of the UI tests
         if: failure()
         uses: actions/upload-artifact@v7
@@ -698,15 +698,15 @@ jobs:
       - name: Let the UI tests drive the Mac
         run: sudo automationmodetool enable-automationmode-without-authentication
       - name: UI tests of the macOS app
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/tests --target macos --ui-test MacTextInputTests --ui-test KeyboardTests
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target macos --ui-test MacTextInputTests --ui-test KeyboardTests
       - name: UI tests of the Mac Catalyst app
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/tests --target catalyst --ui-test MacTextInputTests --ui-test KeyboardTests
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target catalyst --ui-test MacTextInputTests --ui-test KeyboardTests
       - name: Start Tiny Island on macOS
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/games/tiny-island --target macos
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/games/tiny-island --target macos
       - name: Start Tiny Island on Mac Catalyst
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/games/tiny-island --target catalyst
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/games/tiny-island --target catalyst
       - name: Quit Tiny Island on macOS
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target macos --app samples/games/tiny-island
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/games/tiny-island --target macos
       - name: Keep the results of the UI tests
         if: failure()
         uses: actions/upload-artifact@v7
@@ -753,12 +753,12 @@ jobs:
       - name: Build the C++ app for the iOS simulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --target ios-simulator
       - name: Quit the starter app on macOS
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target macos --app build/starter
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/starter --target macos
       - name: Quit the starter app on Mac Catalyst
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target catalyst --app build/starter
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/starter --target catalyst
       - uses: ./.github/actions/browser
       - name: Start the protected web release on WebGPU
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target web --app samples/tests --config Release --graphics-api webGpu
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target web --config Release --graphics-api webGpu
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches

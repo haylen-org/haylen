@@ -1,3 +1,6 @@
+import functools
+from collections.abc import Callable, Mapping
+
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
@@ -16,23 +19,27 @@ from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.start_check_request import StartCheckRequest
 from haylen.model.target import Target
+from haylen.model.ui_test_request import UiTestRequest
 from haylen.model.verification_report import VerificationReport
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.symbol_files import SymbolFiles
 from haylen.pipeline.preparation import Preparation
 from haylen.platforms.apple.app_bundle import AppBundle
+from haylen.platforms.apple.apple_app_check import AppleAppCheck
 from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
-from haylen.platforms.apple.apple_devices import AppleDevices
 from haylen.platforms.apple.apple_launcher import AppleLauncher
 from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_project import AppleProject
+from haylen.platforms.apple.apple_ui_tests import AppleUiTests
 from haylen.platforms.apple.apple_verifier import AppleVerifier
 from haylen.platforms.apple.background_asset_packs import BackgroundAssetPacks
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.xcode_target import XcodeTarget
 from haylen.platforms.apple.xcode_tools import XcodeTools
+from haylen.toolchains.apple_devices import AppleDevices
 
 
 class AppleBackend(PlatformBackend):
@@ -45,7 +52,7 @@ class AppleBackend(PlatformBackend):
 
     def describe(self) -> PlatformDescription:
         host = Host.architecture()
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.DEVICES})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.DEVICES, Operation.TEST, Operation.CHECK})
         targets = tuple(target.describe(host) for target in ApplePlatform.ALL)
         return PlatformDescription(
             AppleBackend.NAME,
@@ -132,3 +139,9 @@ class AppleBackend(PlatformBackend):
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         AppleLauncher(self.context).run(product, launch, ApplePlatform.named(product.target_name))
+
+    def test(self, request: UiTestRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        return AppleUiTests(self.context).run(request, build)
+
+    def check(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        return AppleAppCheck(self.context, functools.partial(AppleAppCheck.Run, self.context.process)).run(request, build)

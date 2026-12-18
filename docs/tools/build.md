@@ -87,10 +87,11 @@ The package `tools/haylen` holds layers that depend on each other in one directi
 | `sdk/`, `shaders/` | The installed SDKs, their builds and the choice of the slice of each target, and the shaders of apps. |
 | `resolution/` | The resolution of an app into an immutable project for one target: its plugins with `haylen.lock`, the merge of their contributions and the static linking of native libraries. |
 | `content/` | Protected releases, their keys and the content tool, which also bakes collision hulls and fractures. |
-| `pipeline/` | The one pipeline of prepare, build, verify, run, package and sign, with the preparation of generated projects and the generic verification. |
+| `pipeline/` | The one pipeline of prepare, build, verify, run, package, sign, the UI tests and the start checks, with the preparation of generated projects, the generic verification and what the UI tests of every backend share, such as the runs on AWS Device Farm. |
 | `development/` | The development server of runs. |
+| `engine/` | The trees, tests, benchmarks, fuzzers, coverage and format of the engine itself, with what its checks share with the backends, such as the headless browser of the web and the Android device of a test run. No module of it imports a backend. |
 | `platforms/` | One folder per backend, `apple`, `android`, `desktop`, `player` and `web`, each in the shape that [the shape of a backend](#the-shape-of-a-backend) describes. |
-| `engine/`, `scaffold/` | The trees, tests, benchmarks, fuzzers, coverage and format of the engine itself, and the app and plugin that `new` and `plugin new` create. |
+| `scaffold/` | The app and the plugin that `new` and `plugin new` create. |
 | `cli/` | The command line: the tree of commands, their options and the printing of results. |
 
 Every native tool runs through the `Process` of the context, and every wait takes its time from its `Clock`. A tool whose output the developer reads streams it, any other tool writes into the log of the command, and a check reads what a tool answers through `attempt`, which returns its exit status with its output. A long-running child, such as an app, a log stream, an emulator or a browser, starts through `spawn`, which returns a `Child` whose waits all have a bound, and a command that cleans up as a run ends, such as the uninstall of the app that the run installed, runs through `settle`, which never raises, so it never hides how the run ended, and warns with the reason and the sentence that names what stays and how to remove it. A tool or a child that passes its bound is stopped with a sentence that names it.
@@ -118,6 +119,8 @@ Every backend of `tools/haylen/platforms/<name>/` has the same shape, so a reade
 | `<name>_project.py` | `<Name>Project`, which writes the generated project from the template in `template/`. |
 | `<name>_verifier.py` | `<Name>Verifier`, the checks of a built app. |
 | `<name>_launcher.py` | `<Name>Launcher`, which installs and runs a built app. |
+| `<name>_ui_tests.py` | `<Name>UiTests`, which runs the UI tests of an app for `app test`. |
+| `<name>_app_check.py` | `<Name>AppCheck`, which checks for `app check` that an app starts and ends as it should. |
 | One module for each package format | Such as `desktop_installer.py` and `desktop_steam.py`, each with the `FORMAT` that `app package --format` takes. |
 
 The other modules of a folder hold the pieces that those parts share, such as the bundle of an Apple app, the tools that only this backend runs and the readers of the files of its platform. The tests `BackendShapeTest` of `tools/tests/test_backend_shape.py` check the names, the entry points, the methods of each backend and that a backend and its port never import each other.

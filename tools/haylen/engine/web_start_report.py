@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
-from haylen.platforms.web.web_project import WebProject
+from haylen.model.web_site_files import WebSiteFiles
 
 
 class WebStartReport:
@@ -77,7 +77,7 @@ class WebStartReport:
 
         downloads = WebStartReport.downloads(report["resources"])
         release = config.get("release") if config is not None else None
-        files = [WebStartReport.RUNTIME, *(f"app/{name}" for name in release["files"])] if isinstance(release, Mapping) else [WebStartReport.RUNTIME, WebProject.ARCHIVE]
+        files = [WebStartReport.RUNTIME, *(f"app/{name}" for name in release["files"])] if isinstance(release, Mapping) else [WebStartReport.RUNTIME, WebSiteFiles.ARCHIVE]
         missing = next((name for name in files if name not in downloads), None)
         if missing is not None:
             raise BuildError(f'{page} started the app without downloading "{missing}".')

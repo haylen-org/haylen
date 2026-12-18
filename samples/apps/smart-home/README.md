@@ -31,5 +31,5 @@ The original room photograph is 1440 × 1120 pixels. It shows a pearl gray sofa 
 The headless tour acts through the accessibility tree to check scene selection, lighting, energy day selection, temperature, security, playback, seeking and device controls. The iOS tests exercise touch and capture both orientations.
 
 ```sh
-haylen test --ui samples/apps/smart-home --target ios-simulator
+haylen app test samples/apps/smart-home --target ios-simulator
 ```
