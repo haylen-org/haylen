@@ -8,40 +8,67 @@
 
 #include "gpu/Devices.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/ContractOutputs.hpp"
+#include "platform/ContractWindow.hpp"
 
 namespace haylen::platform {
 
 GraphicsStartup::GraphicsStartup(std::vector<gpu::Device::Api> order) : apis(std::move(order)) {}
 
-std::unique_ptr<gpu::Device> GraphicsStartup::open(Window& window) {
+// A device that replaces a lost one draws through a renewed context, since a lost context takes no more commands.
+std::unique_ptr<gpu::Device> GraphicsStartup::open(const WindowClient& window, const gpu::DeviceOptions& options) {
     for (; next < apis.size(); ++next) {
         const gpu::Device::Api api = apis[next];
         const bool renewed = renewing && api == started;
-        if (!window.prepare(api, renewed)) {
+        if (renewed && window.isContextLost()) {
+            return nullptr;
+        }
+
+        if (!gpu::Devices::prepare(api, options)) {
             return nullptr;
         }
 
         try {
-            if (window.getApi() != api) {
-                window.open(api);
+            if (ContractWindow::read(window.getApi()) != api) {
+                window.openFor(ContractWindow::write(api));
             }
 
             if (!window.hasArea()) {
                 return nullptr;
             }
 
-            std::unique_ptr<gpu::Device> device = window.createDevice(api, renewed);
+            if (renewed) {
+                window.renewContext();
+            }
+
+            std::unique_ptr<gpu::Device> device = createDevice(api, window, options);
             core::Log::info("The app draws through \"{}\".", gpu::Devices::getApiName(api));
             started = api;
             renewing = false;
             return device;
         } catch (const std::exception& error) {
             core::Log::warning("The graphics API \"{}\" could not start. {}", gpu::Devices::getApiName(api), error.what());
-            window.close();
+            window.closeSurface();
         }
     }
 
     throw std::runtime_error(kFailure);
+}
+
+// The surface borrows the selector of the canvas of the surface that the window described, which lives until the device started.
+std::unique_ptr<gpu::Device> GraphicsStartup::createDevice(gpu::Device::Api api, const WindowClient& window, const gpu::DeviceOptions& options) {
+    const GpuSurface described = window.getSurface();
+    const bool throughContext = gpu::Devices::usesGlContext(api);
+    if (described.detached && !throughContext) {
+        return gpu::Devices::create(api, std::nullopt, options);
+    }
+
+    std::unique_ptr<gpu::Device> device = gpu::Devices::create(api, ContractOutputs::read(described), options);
+    if (described.detached) {
+        device->detachSurface();
+    }
+
+    return device;
 }
 
 std::optional<std::string> GraphicsStartup::recordLoss() {

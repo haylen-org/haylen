@@ -1,14 +1,12 @@
 #include "TestPortRuntime.hpp"
 
-#include <exception>
-#include <utility>
+#include <memory>
 
-#include "TestPortHost.hpp"
 #include "TestPortServices.hpp"
 #include "TestPortWindowService.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
-#include "haylen/port/GpuDevices.hpp"
 #include "haylen/port/Player.hpp"
 
 namespace haylen::platform {
@@ -21,18 +19,10 @@ int TestPortRuntime::run(int argc, char* argv[]) {
         return port::Player::getExitStatus();
     }
 
-    port::Player::create(argc, argv, std::make_unique<TestPortHost>(runtime));
+    port::Player::create(argc, argv);
     const int status = runtime.play();
     port::Player::shutdownProcess();
     return status;
-}
-
-std::unique_ptr<gpu::Device> TestPortRuntime::createDevice() {
-    if (openedDevice != nullptr) {
-        return std::move(openedDevice);
-    }
-
-    return port::GpuDevices::create(api, gpu::Surface{.kind = gpu::Surface::Kind::Port, .size = window.getSurfaceSize()}, {});
 }
 
 void TestPortRuntime::setMaxPixelDensity(float cap) {
@@ -42,29 +32,8 @@ void TestPortRuntime::setMaxPixelDensity(float cap) {
     }
 }
 
-// The graphics APIs of the app open the window in turn, as on every platform, and the reason of each one that fails reaches the log.
-bool TestPortRuntime::openWindow() {
-    for (const gpu::Device::Api candidate : port::Player::getGraphicsApis()) {
-        try {
-            api = candidate;
-            openedDevice = createDevice();
-            core::Log::info("The app draws through \"{}\".", port::GpuDevices::getApiName(api));
-            return true;
-        } catch (const std::exception& error) {
-            core::Log::warning("The graphics API \"{}\" could not start. {}", port::GpuDevices::getApiName(candidate), error.what());
-        }
-    }
-
-    core::Log::error("No graphics API could start on the test port.");
-    return false;
-}
-
 // The app plays one frame at a time until it quits, and an app that never quits fails the run, as one that plays no sound through the output of the port does.
 int TestPortRuntime::play() {
-    if (!openWindow()) {
-        return 1;
-    }
-
     port::Player::initialize();
 
     int frames = 0;

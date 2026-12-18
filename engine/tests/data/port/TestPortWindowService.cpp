@@ -4,9 +4,38 @@
 #include "TestPortWindow.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/platform/AnswerState.hpp"
+#include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
 
 namespace haylen::platform {
+
+void TestPortWindowService::openFor(GpuApi value) {
+    api = value;
+}
+
+GpuApi TestPortWindowService::getApi() noexcept {
+    return api;
+}
+
+bool TestPortWindowService::hasArea() noexcept {
+    return true;
+}
+
+GpuSurface TestPortWindowService::getSurface() {
+    const gpu::Surface::Size size = runtime.getWindow().getSurfaceSize();
+    return {.kind = GpuSurfaceKind::Port, .width = size.width, .height = size.height, .windowWidth = size.windowWidth, .windowHeight = size.windowHeight, .sampleCount = 1, .vsync = true};
+}
+
+// The test port has no context that the GPU loses.
+bool TestPortWindowService::isContextLost() noexcept {
+    return false;
+}
+
+void TestPortWindowService::renewContext() {}
+
+void TestPortWindowService::closeSurface() noexcept {
+    api = GpuApi::None;
+}
 
 math::Vec2 TestPortWindowService::getFramebufferSize() noexcept {
     const gpu::Surface::Size size = runtime.getWindow().getSurfaceSize();

@@ -10,11 +10,18 @@ namespace haylen::platform {
 
 class TestPortRuntime;
 
-// The window of the test port as `haylen.platform.Window` hands it to the engine, which has a fixed size and no title, cursor or pointer, always fills its screen and paces no frames of its own.
+// The window of the test port as `haylen.platform.Window` hands it to the engine, which has a fixed size and no title, cursor or pointer, always fills its screen, paces no frames of its own and hands every graphics API a surface of the kind `port` without native handles.
 class TestPortWindowService final : public WindowProvider {
   public:
     explicit TestPortWindowService(TestPortRuntime& owner) noexcept : runtime(owner) {}
 
+    void openFor(GpuApi value) override;
+    [[nodiscard]] GpuApi getApi() noexcept override;
+    [[nodiscard]] bool hasArea() noexcept override;
+    [[nodiscard]] GpuSurface getSurface() override;
+    [[nodiscard]] bool isContextLost() noexcept override;
+    void renewContext() override;
+    void closeSurface() noexcept override;
     [[nodiscard]] math::Vec2 getFramebufferSize() noexcept override;
     [[nodiscard]] float getDpiScale() noexcept override;
     [[nodiscard]] bool isFullscreen() noexcept override;
@@ -41,6 +48,7 @@ class TestPortWindowService final : public WindowProvider {
     static void send(HaylenCallback callback, const Answer& value);
 
     TestPortRuntime& runtime;
+    GpuApi api = GpuApi::None;
 };
 
 } // namespace haylen::platform
