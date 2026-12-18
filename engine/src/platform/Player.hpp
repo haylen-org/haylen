@@ -25,6 +25,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/GraphicsStartup.hpp"
 #include "platform/NativeHost.hpp"
@@ -243,6 +244,7 @@ class Player final {
     void deliver(const Event& event);
 
     std::unique_ptr<NativeHost> host;
+    DesktopClient desktop;
     math::Vec2 openingSize;
     std::vector<gpu::Device::Api> graphicsApis;
     std::optional<GraphicsStartup> graphics;

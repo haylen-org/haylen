@@ -80,7 +80,7 @@ void NativeHost::setSystemGestures(SystemGestures value) {
 }
 
 // The services of the runtime exist once the plugins of the process started, before the player of the first app makes its host.
-NativeHost::NativeHost(TextInput& platformInput) : system(RuntimeServices::require<SystemClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), deviceScreen(RuntimeServices::find<DeviceScreenClient>(Player::getKernel())), textInput(platformInput) {}
+NativeHost::NativeHost(TextInput& platformInput) : system(RuntimeServices::require<SystemClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), deviceScreen(RuntimeServices::find<DeviceScreenClient>(Player::getKernel())), desktop(RuntimeServices::find<DesktopClient>(Player::getKernel())), textInput(platformInput) {}
 
 bool NativeHost::hasPointerDevice() const noexcept {
     return system.hasPointerDevice();
@@ -179,8 +179,8 @@ math::Rect NativeHost::getFrame() const {
 
 // A window without a desktop to place it on, such as a window of visionOS in the space around the person, takes the size alone where the platform lets the app ask for one.
 void NativeHost::setFrame(const math::Rect& value) {
-    if (Services::hasDesktop()) {
-        Services::setWindowFrame(value);
+    if (desktop.isPresent()) {
+        desktop.setWindowFrame(value);
         return;
     }
 
@@ -193,11 +193,11 @@ Window::Passthrough NativeHost::getMousePassthrough() const noexcept {
 
 void NativeHost::setMousePassthrough(Passthrough mode, std::span<const math::Polygon::Outline> regions) {
     passthrough = mode;
-    Services::setMousePassthrough(mode, regions);
+    desktop.setMousePassthrough(ContractDesktop::write(mode), passthroughRegions.write(regions));
 }
 
 void NativeHost::startDrag() {
-    Services::startWindowDrag();
+    desktop.startWindowDrag();
 }
 
 FullscreenTarget NativeHost::resolveFullscreen(const Fullscreen& value) const {
@@ -234,9 +234,10 @@ void NativeHost::refuseOutput(std::uint32_t number, std::string reason) {
     Player::postEvent({.type = Event::Type::OutputChanged, .output = number});
 }
 
+// A window without a desktop fills its screen or the place that the system gives it, so it takes no style of its own.
 void NativeHost::applyStyle() {
-    if (!isFullscreen()) {
-        Services::setWindowStyle(style);
+    if (!isFullscreen() && desktop.isPresent()) {
+        desktop.setWindowStyle(ContractDesktop::write(style));
     }
 }
 

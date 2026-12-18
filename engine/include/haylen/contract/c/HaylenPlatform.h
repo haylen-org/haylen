@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c42ddfbca161c732d4b02e45ee618cbfdbe78694cbc64ec48f0b40656357f6ad`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d43c70bdb78fd7be6545e43b26f5033a3344f0786ed823fafacd9c1de0802172`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
@@ -559,6 +559,42 @@ typedef struct HaylenPlatformDeviceScreenCutouts {
 // The id of the type of `HaylenPlatformDeviceScreenCutouts`, the hash of `haylen.platform.DeviceScreen.Cutouts`.
 static const uint64_t HAYLEN_PLATFORM_DEVICE_SCREEN_CUTOUTS_TYPE = 0x45A71E42136B38A8ULL;
 
+// Where clicks pass through the window to what lies under it.
+enum HaylenPlatformDesktopPassthrough { HAYLEN_PLATFORM_DESKTOP_PASSTHROUGH_OFF = 0, HAYLEN_PLATFORM_DESKTOP_PASSTHROUGH_WHOLE = 1, HAYLEN_PLATFORM_DESKTOP_PASSTHROUGH_REGIONS = 2 };
+
+// The options of the window that the platform turns into its decorations, window levels and hints at once, because they depend on each other there.
+typedef struct HaylenPlatformDesktopStyle {
+    HaylenStruct header;
+    bool transparent;
+    bool resizable;
+    bool decorated;
+    bool alwaysOnTop;
+    bool shownInTaskbar;
+} HaylenPlatformDesktopStyle;
+
+// The id of the type of `HaylenPlatformDesktopStyle`, the hash of `haylen.platform.Desktop.Style`.
+static const uint64_t HAYLEN_PLATFORM_DESKTOP_STYLE_TYPE = 0xC32DACC10E388F18ULL;
+
+// A polygon of the window where the app keeps the mouse.
+typedef struct HaylenPlatformDesktopRegion {
+    HaylenStruct header;
+    const HaylenVec2* points;
+    size_t pointsCount;
+} HaylenPlatformDesktopRegion;
+
+// The id of the type of `HaylenPlatformDesktopRegion`, the hash of `haylen.platform.Desktop.Region`.
+static const uint64_t HAYLEN_PLATFORM_DESKTOP_REGION_TYPE = 0x8359FED1A3FEA8EFULL;
+
+// The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.
+typedef struct HaylenPlatformDesktopNativeWindow {
+    HaylenStruct header;
+    uint64_t handle;
+    uint64_t display;
+} HaylenPlatformDesktopNativeWindow;
+
+// The id of the type of `HaylenPlatformDesktopNativeWindow`, the hash of `haylen.platform.Desktop.NativeWindow`.
+static const uint64_t HAYLEN_PLATFORM_DESKTOP_NATIVE_WINDOW_TYPE = 0x10DD05BF2504FAA8ULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -892,6 +928,29 @@ typedef struct HaylenPlatformDeviceScreenTable {
     // Returns the cutouts of the screen over the window, which stay valid until the next call.
     void (*getCutouts)(void* self, HaylenPlatformDeviceScreenCutouts* result);
 } HaylenPlatformDeviceScreenTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDesktopTable`.
+static const char HAYLEN_PLATFORM_DESKTOP_SERVICE[] = "haylen.platform.Desktop";
+
+// The desktop of a platform where the app runs in a window that moves among other windows, as on Windows, macOS and Linux. The runtime of a platform provides it only where the platform has such a desktop.
+typedef struct HaylenPlatformDesktopTable {
+    // Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it.
+    HaylenResult (*setWindowStyle)(void* self, const HaylenPlatformDesktopStyle* style, HaylenError* error);
+    // Gives the window the color it shows where the app has not drawn yet, on a system that paints a window itself as it shows it.
+    void (*setWindowBackground)(void* self, HaylenColor color);
+    // Moves and sizes the content area of the window in the points of the desktop.
+    void (*setWindowFrame)(void* self, HaylenRect frame);
+    // Lets clicks through the window as the mode says.
+    void (*setMousePassthrough)(void* self, uint32_t mode, const HaylenPlatformDesktopRegion* regions, size_t regionsCount);
+    // Moves the window with the mouse while the button that went down last stays down.
+    void (*startWindowDrag)(void* self);
+    // Starts following the window once it opened, so its moves and the changes of the displays reach the app.
+    void (*watchWindow)(void* self);
+    // Reads what happened to the window since the last frame, before every frame of the app.
+    void (*updateWindow)(void* self);
+    // Returns the window of the app for native libraries.
+    void (*getNativeWindow)(void* self, HaylenPlatformDesktopNativeWindow* result);
+} HaylenPlatformDesktopTable;
 
 #ifdef __cplusplus
 }

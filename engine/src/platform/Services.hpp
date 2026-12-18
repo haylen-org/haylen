@@ -1,15 +1,8 @@
 #pragma once
 
 #include <memory>
-#include <span>
 #include <string_view>
 
-#include "haylen/math/Color.hpp"
-#include "haylen/math/Polygon.hpp"
-#include "haylen/math/Rect.hpp"
-#include "haylen/platform/Window.hpp"
-#include "haylen/platform/WindowStyle.hpp"
-#include "haylen/platform/native/HaylenNative.h"
 #include "haylen/port/Services.hpp"
 
 namespace haylen::io {
@@ -18,7 +11,7 @@ class Package;
 
 namespace haylen::platform {
 
-// The services of the platform as the player reaches them. Every platform runtime, of the engine or of a port, installs the services of its platform by capability once, and each method answers through the service that has the capability or, where the platform registered none, in the one way that the service of `haylen::port` describes. The services live as long as the process, since other threads may still use them while it exits.
+// The services of the platform as the player reaches them. Every platform runtime, of the engine or of a port, installs the services of its platform by capability once, and each capability that the platform does not provide answers through the absent client of its service of the contract. The services live as long as the process, since other threads may still use them while it exits.
 class Services final {
   public:
     // Throws `std::invalid_argument` when the platform, the displays, the system or the user data are missing, or when services were installed already.
@@ -30,16 +23,6 @@ class Services final {
     static void initialize();
     static void shutdown() noexcept;
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
-
-    [[nodiscard]] static bool hasDesktop() noexcept;
-    static void setWindowStyle(const WindowStyle& value);
-    static void setWindowBackground(const math::Color& value);
-    static void setWindowFrame(const math::Rect& value);
-    static void setMousePassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> regions);
-    static void startWindowDrag();
-    static void watchWindow();
-    static void updateWindow();
-    [[nodiscard]] static HaylenNativeWindow getNativeWindow();
 
   private:
     // Throws `std::logic_error` before the runtime installed the services, which no runtime of the engine or of a port reaches.

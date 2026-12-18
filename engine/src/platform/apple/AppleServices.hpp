@@ -14,14 +14,21 @@
 #include <vector>
 
 #include "haylen/io/PackageReader.hpp"
+#include "haylen/math/Insets.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/platform/Display.hpp"
+#include "haylen/platform/Fold.hpp"
+#include "haylen/platform/Orientation.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/platform/Window.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/NativeVideoDecoder.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::platform {
 
-// The services of Apple platforms: the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `AppleDesktopService`, UIKit adds the audio in the background of `AppleBackgroundAudio`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
+// The services of Apple platforms: the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `AppleDesktop`, UIKit adds the audio in the background of `AppleBackgroundAudio`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
 class AppleServices final : public port::PlatformService {
   public:
     [[nodiscard]] static port::Services create();
