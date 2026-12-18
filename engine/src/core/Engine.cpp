@@ -36,6 +36,14 @@
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/ActionMap.hpp"
+#include "haylen/input/ActionMaps.hpp"
+#include "haylen/input/AppTextField.hpp"
+#include "haylen/input/GamepadMotion.hpp"
+#include "haylen/input/GestureRecognizer.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/input/PointerEmulation.hpp"
+#include "haylen/input/VirtualInput.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Outputs.hpp"
@@ -48,6 +56,7 @@
 #include "platform/EnginePlatform.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "plugins/BuiltInPlugins.hpp"
+#include "plugins/InputPlugin.hpp"
 #include "plugins/ViewportPlugin.hpp"
 
 namespace haylen::core {
@@ -154,10 +163,6 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     const std::span<const std::uint8_t> font = EmbeddedFiles::getDefaultFont();
     current.defaultFont = std::make_shared<text::TrueTypeFont>(*current.graphics, std::vector<std::uint8_t>(font.begin(), font.end()));
 
-    current.pointerEmulation.setMouseAsTouch(current.config.input.mouseAsTouch);
-    current.pointerEmulation.setTouchAsMouse(current.config.input.touchAsMouse);
-    current.input.setScrollSpeed(current.config.input.scrollSpeed);
-
     current.platform->readWindow();
 
     // The engine, its plugin set and the services of the contract that belong to one engine are services of the engine, and the plugins of the process start their parts of the engine first.
@@ -209,7 +214,6 @@ Engine::~Engine() {
     EngineState& current = *state;
     current.frameQueue.clear();
     current.events.clear();
-    current.input.removeListeners();
     current.assets->cancelAll();
     current.content.reset();
     current.platform->shutdown();
@@ -353,7 +357,7 @@ void Engine::frame(double frameSeconds) {
         reportError(exception);
     }
 
-    runner.runInputStage(delta, halted, hidden);
+    runner.runInputStage(delta);
 
     try {
         if (current.errorScreen) {
@@ -401,17 +405,25 @@ void Engine::frame(double frameSeconds) {
 
     current.graphics->collectGarbage();
     current.graphics->followSpareMemory(frameSeconds);
-    current.input.endFrame();
+
+    if (plugins::InputPlugin* input = findService<plugins::InputPlugin>()) {
+        input->endFrame();
+    }
+
     current.frames.endFrame(runner.isDrawing());
     profiler.endFrame();
 }
 
-// The mouse and the fingers reach the app as the device the app asked for, which may turn one event into several, and the scroll speed of the app scales every scroll.
+// The input plugin turns the mouse and the fingers into the device the app asked for, which may turn one event into several. An engine without it takes no input of the player.
 void Engine::handleEvent(const platform::Event& event) {
     const EntryScope entry(*this, "event");
-    platform::Event scaled = event;
-    scaled.scroll *= state->input.getScrollSpeed();
-    for (const platform::Event& converted : state->pointerEmulation.convert(scaled, state->input, getService<graphics::Viewport>())) {
+    plugins::InputPlugin* input = findService<plugins::InputPlugin>();
+    if (input == nullptr) {
+        dispatchEvent(event);
+        return;
+    }
+
+    for (const platform::Event& converted : input->convert(event)) {
         dispatchEvent(converted);
     }
 }
@@ -426,7 +438,9 @@ void Engine::dispatchEvent(const platform::Event& event) {
         return;
     }
 
-    current.input.handleEvent(event, getService<graphics::Viewport>());
+    if (plugins::InputPlugin* input = findService<plugins::InputPlugin>()) {
+        input->receive(event);
+    }
 
     // The error screen takes the input of the stopped app, so its actions work even when a plugin fails on the same event.
     if (current.errorScreen) {
@@ -434,11 +448,6 @@ void Engine::dispatchEvent(const platform::Event& event) {
     }
 
     runReporting([&current, &event] { current.platform->receive(event); });
-
-    // The listeners of the input hear the input of the player in the input stage of the next frame, and every other fact reaches them as an event of the bus.
-    if (event.isInput()) {
-        current.frameRunner->queueInput(event);
-    }
 }
 
 void Engine::setPaused(bool value) {
@@ -788,7 +797,7 @@ JobSystem& Engine::getJobs() noexcept {
 }
 
 input::GestureRecognizer& Engine::getGestures() noexcept {
-    return state->gestures;
+    return getService<input::GestureRecognizer>();
 }
 
 debug::Profiler& Engine::getProfiler() noexcept {
@@ -836,27 +845,27 @@ graphics::Viewport& Engine::getViewport() noexcept {
 }
 
 input::Input& Engine::getInput() noexcept {
-    return state->input;
+    return getService<input::Input>();
 }
 
 input::ActionMap& Engine::getActions() noexcept {
-    return *state->actions.getDefault();
+    return *getService<input::ActionMaps>().getDefault();
 }
 
 input::ActionMaps& Engine::getActionMaps() noexcept {
-    return state->actions;
+    return getService<input::ActionMaps>();
 }
 
 input::VirtualInput& Engine::getVirtualInput() noexcept {
-    return state->virtualInput;
+    return getService<input::VirtualInput>();
 }
 
 input::PointerEmulation& Engine::getPointerEmulation() noexcept {
-    return state->pointerEmulation;
+    return getService<input::PointerEmulation>();
 }
 
 input::AppTextField& Engine::getAppTextField() noexcept {
-    return state->appTextField;
+    return getService<input::AppTextField>();
 }
 
 content::ContentManager& Engine::getContent() noexcept {
@@ -872,7 +881,7 @@ platform::Bridge& Engine::getPlatform() noexcept {
 }
 
 input::GamepadMotion& Engine::getGamepadMotion() noexcept {
-    return state->platform->getGamepadMotion();
+    return getService<input::GamepadMotion>();
 }
 
 platform::System& Engine::getSystem() noexcept {

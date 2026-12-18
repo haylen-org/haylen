@@ -1,0 +1,156 @@
+#include "plugins/InputPlugin.hpp"
+
+#include <cstddef>
+#include <exception>
+#include <utility>
+
+#include "haylen/core/AppConfig.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Stages.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/platform/GamepadsClient.hpp"
+#include "platform/ContractGamepads.hpp"
+
+namespace haylen::plugins {
+
+void InputPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.input");
+    definition.setName("Input");
+    definition.provide(*this);
+    definition.provide(input);
+    definition.provide(gestures);
+    definition.provide(actions);
+    definition.provide(virtualInput);
+    definition.provide(pointerEmulation);
+    definition.provide(appTextField);
+    definition.provide(gamepadMotion);
+    definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
+    definition.hook<&InputPlugin::takeInput>(core::Stages::kInput);
+    definition.hook<&InputPlugin::beginStep>(core::Stages::kFixedUpdate);
+}
+
+// The input follows the input section of haylen.json before any other plugin starts. What is held lets go before the app hears that the window lost the focus or that the app left the foreground, so nothing stays pressed while the app is away.
+void InputPlugin::start(core::Engine& owner) {
+    engine = &owner;
+    const core::AppConfig::Input& config = owner.getConfig().input;
+    pointerEmulation.setMouseAsTouch(config.mouseAsTouch);
+    pointerEmulation.setTouchAsMouse(config.touchAsMouse);
+    input.setScrollSpeed(config.scrollSpeed);
+    gamepadMotion.setGamepads(platform::GamepadsClient(gamepadsObject));
+
+    core::EventBus& events = owner.getEvents();
+    const core::EventBus::Options first{.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}};
+    events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { releaseHeld(); }, first);
+    events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { releaseHeld(); }, first);
+    events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { releaseHeld(); }, first);
+}
+
+// The listeners hold values of the scripts of the app, which they let go of before the plugin that runs the scripts closes their runtime, and the sensors of the gamepads stop with the app.
+void InputPlugin::stop(core::Engine&) {
+    input.removeListeners();
+    gamepadMotion.clear();
+}
+
+// The scroll speed of the app scales every scroll.
+std::span<const platform::Event> InputPlugin::convert(const platform::Event& event) {
+    scaled = event;
+    scaled.scroll *= input.getScrollSpeed();
+    return pointerEmulation.convert(scaled, input, engine->getService<graphics::Viewport>());
+}
+
+void InputPlugin::receive(const platform::Event& event) {
+    input.handleEvent(event, engine->getService<graphics::Viewport>());
+    if (event.isInput()) {
+        queuedInput.push_back(event);
+    }
+}
+
+void InputPlugin::endFrame() {
+    input.endFrame();
+}
+
+// The input of the player reaches the listeners in the order it arrived, and the gamepads, the action map and the gestures update after it. Whatever is held asks an app that redraws on change for the frame.
+void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContext&) {
+    deliverInput(owner);
+    readGamepads(owner);
+
+    const core::SceneManager* scenes = owner.findService<core::SceneManager>();
+    const bool blocked = owner.isHalted() || (scenes != nullptr && scenes->isInputBlocked());
+    const auto delta = static_cast<float>(owner.getClock().getUnscaledDelta());
+    actions.update(input, virtualInput, blocked);
+    input.updateTouchDurations(delta);
+    gestures.update(input, delta);
+    publishGamepadChanges(owner);
+
+    if (input.isActive()) {
+        owner.getFrames().requestFrame(getLifetime());
+    }
+}
+
+void InputPlugin::beginStep(core::Engine&, const core::Plugin::StageContext& context) {
+    actions.beginStep(context.step);
+}
+
+// Every input reaches the listeners also when a listener of an earlier one failed. The text field that the app draws takes its edits first.
+void InputPlugin::deliverInput(core::Engine& owner) {
+    std::swap(queuedInput, deliveredInput);
+    for (const platform::Event& event : deliveredInput) {
+        try {
+            if (event.type == platform::Event::Type::TextEdited) {
+                appTextField.receive(event.textEdit);
+            }
+
+            input.dispatch(event);
+        } catch (const std::exception& exception) {
+            owner.reportError(exception);
+        }
+    }
+
+    deliveredInput.clear();
+}
+
+// The sensors run only while the app is in the foreground. The buttons that are already down when an engine first reads the gamepads, such as the ones that ended the hold of a launched app, stay hidden from the app until they are released.
+void InputPlugin::readGamepads(core::Engine& owner) {
+    gamepadMotion.update(owner.getAppState() != core::Engine::AppState::Background);
+    platform::ContractGamepads::read(platform::GamepadsClient(gamepadsObject).poll(), gamepads);
+    input.updateGamepads(gamepads);
+    if (!std::exchange(gamepadsRead, true)) {
+        input.hideHeldButtons();
+    }
+}
+
+// Gamepads count from one in the event, as haylen.input counts them, and the gamepads of the start are announced in the first frame.
+void InputPlugin::publishGamepadChanges(core::Engine& owner) {
+    core::EventBus& events = owner.getEvents();
+    for (std::size_t index = 0; index < gamepads.size(); ++index) {
+        const input::GamepadState& gamepad = gamepads[index];
+        std::optional<std::string>& known = gamepadNames[index];
+        if (gamepad.connected == known.has_value()) {
+            continue;
+        }
+
+        const int number = static_cast<int>(index) + 1;
+        if (gamepad.connected) {
+            known = gamepad.name;
+            events.emit(core::Engine::GamepadConnected{.gamepad = number, .name = gamepad.name});
+            continue;
+        }
+
+        const std::string name = std::move(*known);
+        known.reset();
+        events.emit(core::Engine::GamepadDisconnected{.gamepad = number, .name = name});
+    }
+}
+
+void InputPlugin::releaseHeld() {
+    input.releaseAll();
+    pointerEmulation.releaseAll();
+    gestures.cancel();
+    virtualInput.clear();
+}
+
+} // namespace haylen::plugins
