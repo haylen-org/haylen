@@ -13,29 +13,35 @@
 
 namespace haylen::ui {
 
-// The nodes that a GUI drew in its last frame, in the order it painted them, each with the rectangle it drew at in UI units, the clip that cut it, how it takes a pointer and the node it lies in. The GUI records it as it draws, into storage that the next frame reuses, so a frame that draws what the frame before it drew allocates nothing, and a hit test reads what the person saw.
+// The nodes that a GUI drew in its last frame, in the order it painted them, each with the rectangle it drew at in UI units, the clip that cut it, how it takes a pointer, the node it lies in and the window it drew in, which is the window of the GUI or a window of a node of its own, such as a popup or a dialog, that shows above every GUI. The GUI records it as it draws, into storage that the next frame reuses, so a frame that draws what the frame before it drew allocates nothing, and a hit test reads what the person saw.
 class DisplayList final {
   public:
     static constexpr std::int32_t kNone = -1;
 
-    // A node as it was drawn. A node with a null handle, such as the cell of a collection, takes no pointer itself, and one that ignores the pointer or is disabled passes that on to every node inside it.
+    // A node as it was drawn, or a part of a node that a press presses on its own, such as the arrow of a stepper or a row of a list, which takes the pointer for its node and wants its tap, or claims the pointer at once when the part drags, such as the knob of a slider, named by the id its node gives it, where 0 is no part. A node with a null handle, such as the cell of a collection, takes no pointer itself, and one that ignores the pointer or is disabled passes that on to every node inside it.
     struct Entry {
         NodeHandle node;
         std::int32_t parent = kNone;
         std::int32_t clip = kNone;
         math::Rect rect;
+        std::uint32_t window = 0;
         PointerCoverage coverage = PointerCoverage::Pass;
         bool ignoresPointer = false;
         bool enabled = true;
+        std::uint32_t part = 0;
+        bool claims = false;
     };
 
-    // What a node is drawn with as it enters the list.
+    // What a node or a part is drawn with as it enters the list.
     struct Node {
         NodeHandle handle{};
         math::Rect rect;
+        std::uint32_t window = 0;
         PointerCoverage coverage = PointerCoverage::Pass;
         bool ignoresPointer = false;
         bool enabled = true;
+        std::uint32_t part = 0;
+        bool claims = false;
     };
 
     // Starts the list of a frame, keeping the storage of the last one.
@@ -52,7 +58,10 @@ class DisplayList final {
     // Forgets every node, such as when the GUI stops drawing.
     void clear() noexcept;
 
-    // Returns the place of the topmost node that takes a point in UI units: a node of the last frame that does not ignore the pointer, whose coverage takes or blocks the pointer, which covers the point inside its clips. Nodes that pass the pointer let it through to what lies under them.
+    // Returns the place of the topmost node that takes a point in UI units in a window: a node of the last frame drawn in the window that does not ignore the pointer, whose coverage takes or blocks the pointer, which covers the point inside its clips. Nodes that pass the pointer let it through to what lies under them.
+    [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point, std::uint32_t window) const noexcept;
+
+    // Returns the place of the topmost node that takes a point in any window of the list, where the windows of its nodes, such as a popup, lie above the window of the GUI, which its first node drew in.
     [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point) const noexcept;
 
     // Whether a point in UI units lies inside the clips of an entry.

@@ -88,6 +88,9 @@ class Backend final {
     // Whether a finger that lands at a point in UI units lands on the UI: where ImGui takes the pointer, unless the last area drawn under the point over the window of app GUIs is a play area, which takes presses only to give the game the focus.
     [[nodiscard]] bool isInterfaceAt(math::Vec2 point) const;
 
+    // Returns the id of the root window that the pointer is over at a point in UI units, where a GUI or a node of its own drew in the last frame, or 0 over no window, or over a window that an open popup keeps the pointer from, which Dear ImGui then hears so it closes the popup.
+    [[nodiscard]] std::uint32_t findPointerWindow(math::Vec2 point) const;
+
     // Follows the focus of the window, which the engine publishes as `windowFocusGained` and `windowFocusLost`.
     void setFocused(bool value);
 

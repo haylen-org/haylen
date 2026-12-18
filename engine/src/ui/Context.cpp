@@ -546,6 +546,19 @@ void Context::takePointer(const math::Rect& area) {
     }
 }
 
+std::uint32_t Context::getPointerWindow() const {
+    return ImGui::GetCurrentWindow()->RootWindow->ID;
+}
+
+void Context::addPointerPart(const math::Rect& area, std::uint32_t part, bool claims) {
+    if (displayList == nullptr || drawingNode == nullptr) {
+        return;
+    }
+
+    displayList->enter({.handle = drawingNode->getHandle(), .rect = area, .window = getPointerWindow(), .coverage = PointerCoverage::Take, .ignoresPointer = ignoringPointer > 0, .part = part, .claims = claims});
+    displayList->leave();
+}
+
 void Context::takePlayPointer(const math::Rect& area) {
     if (ignoringPointer == 0) {
         backend.takePlayPointer(area);

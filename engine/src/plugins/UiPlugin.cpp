@@ -178,8 +178,8 @@ void UiPlugin::start(core::Engine& engine) {
 
     setTheme(themeName);
     navigation = std::make_unique<ui::Navigation>(engine, *this);
-    presentationView = std::make_unique<ui::PresentationView>(*backend, *context);
-    messageView = std::make_unique<ui::MessageView>(*context, engine.getAccessibility());
+    presentationView = std::make_unique<ui::PresentationView>(*backend, *context, *guiLayer);
+    messageView = std::make_unique<ui::MessageView>(*context, *guiLayer, engine.getAccessibility());
     // clang-format off
     focus.setBackHandler([this] {
         if (!navigation->canGoBack()) {
@@ -625,7 +625,8 @@ void UiPlugin::beginWindow(const char* name, ImGuiWindowFlags flags) {
     ImGui::SetNextWindowSize(ui::ImGuiConverter::toImVec2(display.getSize()));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-    const ImGuiWindowFlags common = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse;
+    // The UI places the windows of the GUIs, so a press on them never moves one, which would also focus it and close the popups above it.
+    const ImGuiWindowFlags common = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse;
     ImGui::Begin(name, nullptr, common | flags);
     ImGui::PopStyleVar(2);
 }
@@ -772,7 +773,7 @@ void UiPlugin::drawPresented(const Mounted& entry, ui::Presentation& presentatio
         ImGui::SetNextWindowSize(ui::ImGuiConverter::toImVec2(surface.getSize()));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-        ImGui::Begin(name.data(), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNavInputs);
+        ImGui::Begin(name.data(), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNavInputs);
         ImGui::PopStyleVar(2);
     }
 

@@ -164,12 +164,13 @@ void SegmentedControl::render(Context& context, const math::Rect& bounds) {
         return;
     }
 
-    // Segments share the width as `layOut` divides it, each picks itself on a click, and the whole control takes the focus on top of them.
+    // Segments share the width as `layOut` divides it and each picks itself on a click. The whole control takes the focus and the presses around its segments, which lie over it.
     const int current = ChoiceItem::indexOf(items, selected);
     const math::Insets padding = getPadding(context);
     const math::Rect inner = bounds.inset(padding);
     const float radius = Surfaces::getInnerRadius(outer, std::max(padding.left, padding.top));
     labelPadding = layOut(context, inner.width);
+    const Widgets::Interaction body = Widgets::interact(context, getBounds(), outer, "##segments");
     std::optional<int> clicked;
     float offset = 0.0F;
     for (std::size_t index = 0; index < items.size(); ++index) {
@@ -188,10 +189,8 @@ void SegmentedControl::render(Context& context, const math::Rect& bounds) {
         }
     }
 
-    const Widgets::Interaction body = Widgets::interact(context, getBounds(), outer, "##segments");
-
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, body.id, body.bounds);
     }
 
     if (clicked) {

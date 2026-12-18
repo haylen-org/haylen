@@ -19,6 +19,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
@@ -34,6 +35,10 @@ namespace haylen::ui {
 Component::~Component() {
     if (motions != nullptr) {
         motions->release(*this);
+    }
+
+    if (nodeTable != nullptr) {
+        nodeTable->remove(handle);
     }
 }
 
@@ -781,11 +786,19 @@ void Component::draw(Context& context) {
         ImGui::BeginDisabled();
     }
 
+    // A node of a collection cell, which its GUI never builds, takes a handle of the GUI that draws it as it first draws, so the pointer reaches it as it reaches every node.
+    if (handle.isNull() && nodeTable == nullptr) {
+        if (NodeTable* table = context.getNodeTable()) {
+            handle = table->add(*this);
+            nodeTable = table;
+        }
+    }
+
     // The node enters the display list of its GUI before what it draws, so the nodes inside it lie in it and over it.
     DisplayList* displayList = context.getDisplayList();
     const bool ignoresPointer = common.pointer == Pointer::None;
     if (displayList != nullptr) {
-        displayList->enter({.handle = handle, .rect = bounds, .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = common.enabled});
+        displayList->enter({.handle = handle, .rect = bounds, .window = context.getPointerWindow(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = common.enabled});
     }
 
     if (ignoresPointer) {
@@ -872,6 +885,7 @@ void Component::draw(Context& context) {
     }
 
     focus.leave();
+    pointerState.settle();
     ImGui::PopID();
 }
 
@@ -1258,6 +1272,7 @@ void Component::noticeStoppedDrawing(Context& context) {
         drawingStopped(context);
 
         // A node that no longer draws is neither under the pointer, pressed nor focused.
+        pointerState.clear();
         if (!interaction.isEmpty()) {
             interaction.clear();
             invalidate(Invalidation::kPaint | Invalidation::kStyle);

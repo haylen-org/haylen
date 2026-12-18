@@ -114,6 +114,10 @@ math::Vec2 SlotGrid::measureContent(LayoutContext& layout, const Constraints&) {
     return {size * static_cast<float>(across) + getGap(context) * static_cast<float>(across - 1), size * static_cast<float>(rows) + getGap(context) * static_cast<float>(std::max(rows - 1, 0))};
 }
 
+GestureInterest SlotGrid::getGestureInterest(const PointerEvent&) const {
+    return {.tap = true, .dragSource = draggable};
+}
+
 void SlotGrid::render(Context& context, const math::Rect& bounds) {
     if (ImGui::GetDragDropPayload() == nullptr) {
         dragging.clear();
@@ -207,14 +211,14 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect& a
     ImGui::BeginDisabled(!slot.enabled);
     const Widgets::Interaction state = Widgets::interact(context, area, radius, "##slot");
     shown.show(index, state);
-    const ImGuiID item = ImGui::GetItemID();
+    const ImGuiID item = state.id;
     const bool activated = GImGui->NavActivatePressedId == item;
 
     if (focusTarget) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 
-    const DragAndDrop::Result moved = draggable ? DragAndDrop::handle(context, *this, slot.id, slot.image, area) : DragAndDrop::Result{};
+    const DragAndDrop::Result moved = draggable ? DragAndDrop::handle(context, *this, slot.id, slot.image, state.id, area) : DragAndDrop::Result{};
     if (moved.hovering) {
         DrawList& list = context.getFrameDrawList();
         Painter painter(list);

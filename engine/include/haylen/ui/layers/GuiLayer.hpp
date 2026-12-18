@@ -15,13 +15,14 @@
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/GestureInterest.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/PointerRegion.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 
 namespace haylen::ui {
 
 class ImGuiLayer;
 
-// The layer of the GUIs of the app, which lies over the layer of Dear ImGui and hit tests the display lists of the GUIs that showed in the last frame, from the top. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out. A node that wins the pointer at once, such as a touch control that claims it, hears every later event of the pointer until it goes up, and Dear ImGui never hears it. Every other press over what Dear ImGui drew goes on to Dear ImGui through this layer, which still answers the controls whose kinds it reads, while the arena follows the pointer and records how it ended. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are.
+// The layer of the GUIs of the app, which lies over the layer of Dear ImGui and hit tests what the GUIs drew in the last frame, from the top, in the window that the pointer is over, so a popup or a sheet takes the pointer from the GUIs under it. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out, and the areas of the UI that are no node, such as the surface of a sheet or a message, take the pointer through their pointer regions where they lie on top. A node that wins the pointer at once, such as a touch control or a slider that claims it, hears every later event of the pointer until it goes up, and Dear ImGui never hears it. A press goes down on the innermost node that wants a press, which hears the pointer until it goes up or until the arena gives it to another member, such as an area that scrolls once the finger travels past the slop, which cancels the press. Every press that no node claimed goes on to Dear ImGui where it drew, for the parts of the UI that it still answers. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are, and tell the innermost node which of its parts they are over.
 class GuiLayer final : public Layer {
   public:
     // How an arena ended, the GUI and node of the member that won, and the real time of the UI when it ended.
@@ -44,9 +45,10 @@ class GuiLayer final : public Layer {
     // The points of the screen in one UI unit and how long a pointer is held for a long press, which the UI sets at every frame.
     void configure(float pointsPerUnit, float longPressDuration) noexcept;
 
-    // The UI lists the GUIs it draws in a frame between these calls, from the bottom, each with the clip it drew in and whether it took no input, and the layer hit tests them until the next frame. The end lets go of the pointers whose nodes stopped drawing in the frame.
+    // The UI lists what it draws in a frame between these calls, from the bottom: each GUI with the clip it drew in and whether it took no input, and each region with its area and the window it drew in. The layer hit tests them until the next frame. The end lets go of the pointers whose nodes stopped drawing in the frame.
     void beginShowing() noexcept;
     void show(const std::shared_ptr<Gui>& gui, const std::optional<math::Rect>& clip, bool inert);
+    void showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect& area, std::uint32_t window);
     void endShowing(std::uint64_t frame);
 
     // Gives the pointers held still long enough to their long presses, at the real time of the UI in seconds.
@@ -55,6 +57,9 @@ class GuiLayer final : public Layer {
     [[nodiscard]] std::span<const Decision> getDecisions() const noexcept {
         return decisions;
     }
+
+    // Whether a press of a node or a region holds a pointer, such as a button that a finger holds down or a slider that the mouse drags.
+    [[nodiscard]] bool isPressing() const noexcept;
 
     // Lets go of every pointer and forgets the GUIs, such as when the UI stops.
     void reset() noexcept;
@@ -65,63 +70,78 @@ class GuiLayer final : public Layer {
     [[nodiscard]] bool isAnimating() const override;
 
   private:
-    // A node of a GUI that hears a pointer.
+    // A node of a GUI or a region that hears a pointer, with the part of the node under the pointer where the hit test found it, whether that part claims the pointer and whether the node was enabled.
     struct Target {
         std::weak_ptr<Gui> gui{};
-        NodeHandle node;
+        std::weak_ptr<PointerRegion> region{};
+        NodeHandle node{};
+        std::uint32_t part = 0;
+        bool claims = false;
+        bool enabled = true;
 
         [[nodiscard]] bool isEmpty() const noexcept {
-            return node.isNull();
+            return node.isNull() && region.expired();
         }
-        [[nodiscard]] bool isSame(const Target& other) const noexcept {
-            return node == other.node && !gui.owner_before(other.gui) && !other.gui.owner_before(gui);
-        }
+        [[nodiscard]] bool isSame(const Target& other) const noexcept;
     };
 
-    // A pointer that went down on the layer, with the nodes of the members of its arena, the node that holds it, whether that node takes sliding pointers, whether the layer took its press and whether the pointer belongs to the nodes, which Dear ImGui then never hears again.
+    // A pointer that went down on the layer: the targets of the members of its arena, the target that claimed it or that it slid onto, which Dear ImGui never hears of, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone and where it is now.
     struct Press {
         bool active = false;
         PointerEvent::Device device = PointerEvent::Device::Mouse;
         std::uint64_t id = 0;
         std::weak_ptr<Gui> gui{};
-        std::array<NodeHandle, GestureArena::kMaxMembers> members{};
+        std::array<Target, GestureArena::kMaxMembers> members{};
         std::size_t memberCount = 0;
         Target holder{};
         bool slides = false;
+        Target pressed{};
+        bool appPress = false;
         bool taken = false;
         bool native = false;
+        math::Vec2 position;
+        double time = 0.0;
     };
 
-    // A pointer that hovers, with the nodes it is over from the innermost out.
+    // A pointer that hovers, with the targets it is over from the innermost out.
     struct Hover {
         bool active = false;
         PointerEvent::Device device = PointerEvent::Device::Mouse;
         std::uint64_t id = 0;
-        std::weak_ptr<Gui> gui{};
-        std::array<NodeHandle, Gui::kMaxDepth> path{};
+        std::array<Target, Gui::kMaxDepth> path{};
         std::size_t depth = 0;
         bool taken = false;
     };
 
+    // A GUI or a region as it was shown, from the bottom.
     struct Shown {
         std::weak_ptr<Gui> gui{};
-        std::optional<math::Rect> clip;
+        std::weak_ptr<PointerRegion> region{};
+        std::optional<math::Rect> clip{};
+        math::Rect area{};
+        std::uint32_t window = 0;
         bool inert = false;
-    };
-
-    struct Hit {
-        std::shared_ptr<Gui> gui;
-        std::size_t entry = 0;
     };
 
     static constexpr std::size_t kMaxHovers = 4;
 
-    [[nodiscard]] std::optional<Hit> findHit(math::Vec2 point) const;
+    // Fills the targets under a point, from the innermost out, and returns how many there are: the nodes of the topmost GUI that takes the point in the window under it, or the topmost region there. A node appears once, with the part the point lies on.
+    std::size_t findPath(math::Vec2 point, std::span<Target> found) const;
+
     [[nodiscard]] Press* findPress(PointerEvent::Device device, std::uint64_t id) noexcept;
+
+    // Whether a target drew in a frame: a node that drew in it, or a region that the UI showed in it.
+    [[nodiscard]] bool isShown(const Target& target, std::uint64_t frame) const;
     [[nodiscard]] Hover* findHover(PointerEvent::Device device, std::uint64_t id) noexcept;
 
+    // Returns the part of a target under a point, or 0 when the point lies on the target as a whole or off it.
+    [[nodiscard]] std::uint32_t findPart(const Target& target, math::Vec2 point);
+
     // Returns the innermost node under a point that takes sliding pointers, or an empty target.
-    [[nodiscard]] Target findSlideTarget(const PointerEvent& event) const;
+    [[nodiscard]] Target findSlideTarget(const PointerEvent& event);
+
+    // Returns what a target wants from a pointer that goes down on it, which a part asks as a press.
+    [[nodiscard]] GestureInterest getInterest(const Target& target, const PointerEvent& down) const;
 
     bool press(const PointerEvent& event);
     bool move(const PointerEvent& event);
@@ -133,17 +153,24 @@ class GuiLayer final : public Layer {
     // Moves a pointer that slides onto or off a node that takes sliding pointers.
     void slide(Press& record, const PointerEvent& event);
 
-    // Hands an event to the node of a target, and returns false once the node lets the pointer go or is gone.
-    bool deliver(const Target& target, const PointerEvent& event);
+    // Hands an event to a target with the part of it under the pointer, and returns false once the target lets the pointer go or is gone.
+    bool deliver(const Target& target, const PointerEvent& event, std::uint32_t part = 0);
 
-    // Tells the nodes that a hovering pointer left and entered that it did, from the common ancestor of the nodes it was over and the nodes it is over.
+    // Tells a target that it won the arena of the pointer of its press with a gesture, and the innermost target that the mouse or a pen hovers which of its parts it is over.
+    void win(const Target& target, GestureArena::Gesture gesture);
+    void setHoveredPart(const Target& target, std::uint32_t part);
+
+    // Tells the nodes that a hovering pointer left and entered that it did, from the common ancestor of the targets it was over and the targets it is over.
     void hover(const PointerEvent& event, bool taken);
     void leaveHover(Hover& record, const PointerEvent& event);
 
-    // Adds the gestures that a node wants to the members of an arena from a count of members, and returns the new count.
-    std::size_t addMembers(const GestureInterest& interest, NodeHandle node, std::size_t count);
+    // Adds the gestures that a target wants to the members of an arena from a count of members, and returns the new count.
+    std::size_t addMembers(const GestureInterest& interest, const Target& target, std::size_t count);
 
-    // Keeps the decisions the arena made since the last call, with the node of the member that won each one.
+    // Ends the press of a pointer that the arena gave to another member, and hands the press to a member that won it as a press of its own, such as a long press.
+    void follow(Press& record, const GestureArena::Decision& made);
+
+    // Follows and keeps the decisions the arena made since the last call, with the node of the member that won each one.
     void collectDecisions(double time);
 
     ImGuiLayer& below;
@@ -153,8 +180,8 @@ class GuiLayer final : public Layer {
     std::array<Hover, kMaxHovers> hovers{};
     std::vector<Decision> decisions;
     std::array<GestureArena::Member, GestureArena::kMaxMembers> members{};
-    std::array<NodeHandle, GestureArena::kMaxMembers> memberNodes{};
-    std::array<NodeHandle, Gui::kMaxDepth> path{};
+    std::array<Target, GestureArena::kMaxMembers> memberTargets{};
+    std::array<Target, Gui::kMaxDepth> path{};
 };
 
 } // namespace haylen::ui

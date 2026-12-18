@@ -83,7 +83,8 @@ void Stepper::render(Context& context, const math::Rect& bounds) {
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     const Arrows arrows = placeArrows(context, bounds);
 
-    // The arrows come first, so they win the pointer over the value under them, even at the end of the range, and only the whole control takes the focus.
+    // The arrows enter the pointer after the value, so they lie over it and win the pointer where they cover, even at the end of the range, and only the whole control takes the focus.
+    const Widgets::Interaction body = Widgets::interact(context, getBounds(), radius, "##value");
     int stepped = 0;
     for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
         ImGui::PushID(direction);
@@ -97,10 +98,8 @@ void Stepper::render(Context& context, const math::Rect& bounds) {
         }
     }
 
-    const Widgets::Interaction body = Widgets::interact(context, getBounds(), radius, "##value");
-
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, body.id, body.bounds);
     }
 
     if (const std::optional<FocusDirection> direction = takeFocusDirection(context)) {

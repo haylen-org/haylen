@@ -41,6 +41,7 @@
 #include "haylen/ui/input/GestureInterest.hpp"
 #include "haylen/ui/input/PointerCoverage.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/PointerState.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/DirectionalInsets.hpp"
 #include "haylen/ui/layout/LayoutCache.hpp"
@@ -61,6 +62,7 @@ class Context;
 class InputContext;
 class LayoutContext;
 class MotionSet;
+class NodeTable;
 class PaintContext;
 class Painter;
 
@@ -352,6 +354,14 @@ class Component {
 
     // Hears a pointer that the GUI layer hands the node: the press of a gesture the node won, its moves and its end, a pointer that slides onto a node that takes sliding pointers, and the mouse or a pen entering and leaving it.
     virtual void handlePointer(InputContext&, const PointerEvent&) {}
+
+    // The pointers that the GUI layer handed the node since it last drew, which its kind reads while it draws, such as the press of a button or the hover of a link.
+    [[nodiscard]] PointerState& getPointerState() noexcept {
+        return pointerState;
+    }
+    [[nodiscard]] const PointerState& getPointerState() const noexcept {
+        return pointerState;
+    }
 
     // The handle of the node in the table of its GUI, null while the node belongs to no GUI, such as a node of a collection cell.
     [[nodiscard]] NodeHandle getHandle() const noexcept {
@@ -794,11 +804,15 @@ class Component {
     NodeKey key;
     NodeHandle handle;
 
+    // The node table that handed out the handle, which the node gives the handle back to as it goes, since a node of a collection cell takes its handle as it first draws and leaves with its cell.
+    NodeTable* nodeTable = nullptr;
+
     // The changed nodes of the GUI that holds the node, which a node joins once while it is marked.
     std::vector<NodeHandle>* changedNodes = nullptr;
     Invalidation invalidation;
     InteractionState interaction;
     InteractionState pendingInteraction;
+    PointerState pointerState;
 
     // The focus ring of the node in the coordinates of its layout.
     struct FocusRing {

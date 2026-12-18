@@ -49,6 +49,11 @@ class ImGuiLayer final : public Layer {
         return kGuiOrder;
     }
     [[nodiscard]] bool hitTest(math::Vec2 point) const override;
+
+    // The root window that the pointer is over at a point, where an open popup keeps it from the windows under it, or 0.
+    [[nodiscard]] std::uint32_t findPointerWindow(math::Vec2 point) const {
+        return backend.findPointerWindow(point);
+    }
     bool handlePointer(const PointerEvent& event) override;
     bool handleKey(const KeyEvent& event) override;
     bool handleText(const TextEvent& event) override;

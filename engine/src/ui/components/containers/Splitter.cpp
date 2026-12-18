@@ -79,14 +79,14 @@ void Splitter::render(Context& context, const math::Rect& bounds) {
     const math::Rect divider = getDivider(context, bounds, getFirstLength(context, bounds));
     const float previous = ratio;
 
-    const Widgets::Interaction state = Widgets::interact(context, divider, 0.0F, "##handle");
+    const Widgets::Interaction state = Widgets::drag(context, divider, 0.0F, "##handle");
     if (state.isHovered() || state.isPressed()) {
         ImGui::SetMouseCursor(vertical ? ImGuiMouseCursor_ResizeNS : ImGuiMouseCursor_ResizeEW);
     }
 
-    if (state.isPressed()) {
-        context.keepDrag(ImGui::GetItemID());
-        const math::Vec2 mouse = context.getBackend().getPointer().getLastPosition();
+    const std::optional<PointerState::Press>& press = getPointerState().getPress();
+    if (state.isPressed() && press) {
+        const math::Vec2 mouse = press->position;
         const float offset = vertical ? mouse.y - bounds.y : (context.isRightToLeft() ? bounds.getRight() - mouse.x : mouse.x - bounds.x);
         ratio = std::clamp((offset - gutter * 0.5F) / std::max(1.0F, span - gutter), kMinRatio, kMaxRatio);
         dragging = true;

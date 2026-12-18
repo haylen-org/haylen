@@ -7,7 +7,6 @@
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
-#include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
 
@@ -74,8 +73,9 @@ void TextSession::receiveEdit(platform::TextInput::Edit edit) {
     }
 }
 
-void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiScale, float deltaSeconds, bool pointerDown) {
+void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiScale, float dragSlop, float deltaSeconds, bool pointerDown) {
     viewport = frameViewport;
+    slop = dragSlop;
     origin = frameViewport.getVisibleRect().getMin();
     scale = uiScale;
     fields.clear();
@@ -237,7 +237,7 @@ void TextSession::publishVisibleFields() {
         visibleFields.push_back({.id = entry.id, .bounds = toFramebuffer(entry.bounds), .options = entry.options});
     }
 
-    const float tapSlop = toFramebuffer({0.0F, 0.0F, ScrollArbiter::kDragSlop, 0.0F}).width;
+    const float tapSlop = toFramebuffer({0.0F, 0.0F, slop, 0.0F}).width;
     if (visibleFields != sentFields || tapSlop != sentTapSlop) {
         input.setVisibleFields(visibleFields, tapSlop);
         sentFields = visibleFields;

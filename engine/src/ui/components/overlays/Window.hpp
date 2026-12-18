@@ -86,6 +86,9 @@ class Window final : public Linear {
     std::optional<math::Vec2> designPosition;
     bool dragging = false;
 
+    // How far the window lies from the pointer that drags it by its title bar, so the window keeps its place under the pointer.
+    math::Vec2 grabbed;
+
     // The state of the pointer over the close button when the window last drew, which its highlight paints.
     InteractionState closeState;
 

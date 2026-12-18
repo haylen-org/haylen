@@ -417,6 +417,20 @@ void FocusNavigator::focus(ImGuiID item, const math::Rect& bounds) {
     focusedBounds = bounds;
 }
 
+void FocusNavigator::focusPressed(ImGuiID item, const math::Rect& bounds) {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    if (const Target* target = find(building, item)) {
+        remember(building, *target);
+        keepControl(*target);
+    }
+
+    ImGui::FocusWindow(window, ImGuiFocusRequestFlags_RestoreFocusedChild);
+    ImGui::SetFocusID(item, window);
+    focusedGui = currentGui;
+    focusedRoot = window->RootWindow;
+    focusedBounds = bounds;
+}
+
 void FocusNavigator::forget(const Gui& gui) {
     std::erase_if(parked, [&gui](const auto& entry) { return entry.first == &gui; });
     if (focusedGui == &gui) {
@@ -855,6 +869,35 @@ bool FocusNavigator::stepTarget(ImGuiID item, FocusDirection direction) {
     }
 
     return true;
+}
+
+// The navigation keeps the activation in the state of ImGui, where accept raises the activation ids of the focused item and holds the active id of the item until it goes up, the way ImGui activates its own items.
+FocusNavigator::Activation FocusNavigator::takeActivation(ImGuiID item, bool takesFocus) {
+    ImGuiContext& g = *GImGui;
+    if ((g.CurrentItemFlags & ImGuiItemFlags_Disabled) != 0) {
+        return {};
+    }
+
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    Activation activation;
+    activation.lit = (g.NavId == item && g.NavCursorVisible && g.NavHighlightItemUnderNav) || g.NavHighlightActivatedId == item;
+    if (g.NavActivateDownId == item && (g.NavActivateId == item || g.NavActivatePressedId == item)) {
+        activation.pressed = true;
+        ImGui::SetActiveID(item, window);
+        g.ActiveIdSource = g.NavInputSource;
+        if (takesFocus) {
+            ImGui::SetFocusID(item, window);
+        }
+    }
+
+    if (g.ActiveId == item && (g.ActiveIdSource == ImGuiInputSource_Keyboard || g.ActiveIdSource == ImGuiInputSource_Gamepad)) {
+        activation.held = g.NavActivateDownId == item;
+        if (!activation.held) {
+            ImGui::ClearActiveID();
+        }
+    }
+
+    return activation;
 }
 
 // Activation happens the way ImGui activates an item from the keyboard, preferring text input, so a text field starts editing.

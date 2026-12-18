@@ -1,28 +1,29 @@
 #include "ui/components/DragAndDrop.hpp"
 
 #include <algorithm>
+#include <optional>
 
 #include <imgui_internal.h>
 
 #include "haylen/core/Json.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 
 namespace haylen::ui {
 
-DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& component, std::string_view entry, std::string_view image, const math::Rect& bounds, bool carries) {
+DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ImGuiID part, const math::Rect& bounds, bool carries) {
     Result result;
     const ImGuiContext& state = *GImGui;
-    const ImGuiID item = state.LastItemData.ID;
+    const ImGuiID item = part;
 
     // A drag carries the node and the entry it left, and shows its picture under the pointer. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
-    const PointerFrame& pointer = context.getBackend().getPointer();
-    const bool held = !pointer.isTouch() || pointer.getButton().heldSeconds >= context.getMetric(Theme::Metric::LongPressDuration);
-    if (held && ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
+    const std::optional<PointerState::Press>& press = component.getPointerState().getPress();
+    const bool held = press && press->isHeld() && press->part == part && press->won == GestureArena::Gesture::DragSource;
+    if (held && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceExtern)) {
         // The payload stays the same through the drag, so only its first frame writes it, and the others keep it fresh for the targets.
         if (state.DragDropPayload.DataFrameCount == -1) {
             const std::string payload = core::Json{{"source", component.getId()}, {"item", entry}}.dump();
@@ -48,7 +49,7 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
         result.dragged = true;
     }
 
-    if (ImGui::BeginDragDropTarget()) {
+    if (ImGui::BeginDragDropTargetCustom(ImGuiConverter::toImRect(bounds), item)) {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kPayload, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
             result.hovering = true;
             if (payload->IsDelivery()) {
