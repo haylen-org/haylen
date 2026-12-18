@@ -282,6 +282,7 @@ set(HAYLEN_TEST_SOURCES
   platform/KeptEventsTests.cpp
   platform/LaunchOptionsTests.cpp
   platform/LinuxSystemReaderTests.cpp
+  platform/WaylandInputRegionTests.cpp
   platform/LinuxVisualColorTests.cpp
   platform/NativeCallsTests.cpp
   platform/SystemDisplaysTests.cpp

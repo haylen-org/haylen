@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c56380df7082821911feda8280e43bcdb116a305d3be5f797d718336889e8b57`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5f7fdf01704b18f03bb38a169533f1810658481c03c558b55f3f235432b00c3a`.
 #pragma once
 
 #include <cstdint>
@@ -39,9 +39,10 @@ class DesktopProvider {
 
     virtual void setWindowStyle(const DesktopClient::Style& style) = 0;
     virtual void setWindowBackground(math::Color color) noexcept = 0;
-    virtual void setWindowFrame(math::Rect frame) noexcept = 0;
-    virtual void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) noexcept = 0;
-    virtual void startWindowDrag() noexcept = 0;
+    virtual void setWindowFrame(math::Rect frame) = 0;
+    virtual void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) = 0;
+    virtual void startWindowDrag() = 0;
+    [[nodiscard]] virtual DesktopClient::Limits getWindowLimits() noexcept = 0;
     virtual void watchWindow() noexcept = 0;
     virtual void updateWindow() noexcept = 0;
     [[nodiscard]] virtual DesktopClient::NativeWindow getNativeWindow() noexcept = 0;
@@ -63,16 +64,20 @@ class DesktopProvider {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, DesktopClient::kName, "setWindowBackground", {}}, [&]() noexcept { static_cast<DesktopProvider*>(self)->setWindowBackground(core::ContractValues::fromC(color)); });
     }
 
-    static void setWindowFrameEntry(void* self, HaylenRect frame) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DesktopClient::kName, "setWindowFrame", {}}, [&]() noexcept { static_cast<DesktopProvider*>(self)->setWindowFrame(core::ContractValues::fromC(frame)); });
+    static HaylenResult setWindowFrameEntry(void* self, HaylenRect frame, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DesktopClient::kName, "setWindowFrame", {}}, [&] { static_cast<DesktopProvider*>(self)->setWindowFrame(core::ContractValues::fromC(frame)); });
     }
 
-    static void setMousePassthroughEntry(void* self, uint32_t mode, const HaylenPlatformDesktopRegion* regions, size_t regionsCount) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DesktopClient::kName, "setMousePassthrough", {}}, [&]() noexcept { static_cast<DesktopProvider*>(self)->setMousePassthrough(static_cast<DesktopClient::Passthrough>(mode), regionsCount == 0 ? std::span<const HaylenPlatformDesktopRegion>() : std::span<const HaylenPlatformDesktopRegion>(regions, regionsCount)); });
+    static HaylenResult setMousePassthroughEntry(void* self, uint32_t mode, const HaylenPlatformDesktopRegion* regions, size_t regionsCount, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DesktopClient::kName, "setMousePassthrough", {}}, [&] { static_cast<DesktopProvider*>(self)->setMousePassthrough(static_cast<DesktopClient::Passthrough>(mode), regionsCount == 0 ? std::span<const HaylenPlatformDesktopRegion>() : std::span<const HaylenPlatformDesktopRegion>(regions, regionsCount)); });
     }
 
-    static void startWindowDragEntry(void* self) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DesktopClient::kName, "startWindowDrag", {}}, [&]() noexcept { static_cast<DesktopProvider*>(self)->startWindowDrag(); });
+    static HaylenResult startWindowDragEntry(void* self, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DesktopClient::kName, "startWindowDrag", {}}, [&] { static_cast<DesktopProvider*>(self)->startWindowDrag(); });
+    }
+
+    static void getWindowLimitsEntry(void* self, HaylenPlatformDesktopLimits* result) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DesktopClient::kName, "getWindowLimits", {}}, [&]() noexcept { *result = DesktopClient::Limits::toC(static_cast<DesktopProvider*>(self)->getWindowLimits()); });
     }
 
     static void watchWindowEntry(void* self) noexcept {
@@ -88,7 +93,7 @@ class DesktopProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformDesktopTable& getTable() noexcept {
-        static constexpr HaylenPlatformDesktopTable table{.setWindowStyle = &DesktopProvider::setWindowStyleEntry, .setWindowBackground = &DesktopProvider::setWindowBackgroundEntry, .setWindowFrame = &DesktopProvider::setWindowFrameEntry, .setMousePassthrough = &DesktopProvider::setMousePassthroughEntry, .startWindowDrag = &DesktopProvider::startWindowDragEntry, .watchWindow = &DesktopProvider::watchWindowEntry, .updateWindow = &DesktopProvider::updateWindowEntry, .getNativeWindow = &DesktopProvider::getNativeWindowEntry};
+        static constexpr HaylenPlatformDesktopTable table{.setWindowStyle = &DesktopProvider::setWindowStyleEntry, .setWindowBackground = &DesktopProvider::setWindowBackgroundEntry, .setWindowFrame = &DesktopProvider::setWindowFrameEntry, .setMousePassthrough = &DesktopProvider::setMousePassthroughEntry, .startWindowDrag = &DesktopProvider::startWindowDragEntry, .getWindowLimits = &DesktopProvider::getWindowLimitsEntry, .watchWindow = &DesktopProvider::watchWindowEntry, .updateWindow = &DesktopProvider::updateWindowEntry, .getNativeWindow = &DesktopProvider::getNativeWindowEntry};
         return table;
     }
 };

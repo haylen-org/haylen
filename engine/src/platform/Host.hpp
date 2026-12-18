@@ -16,6 +16,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
 #include "haylen/platform/Battery.hpp"
+#include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/ReturnOverlayStyle.hpp"
 #include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
@@ -46,6 +47,9 @@ class Host : public Window {
 
     // Whether the window composes the alpha of every frame with the desktop.
     [[nodiscard]] virtual bool isFrameTransparent() const noexcept = 0;
+
+    // What the window system of the session keeps to itself, such as the place of every window in a Wayland session.
+    [[nodiscard]] virtual DesktopClient::Limits getWindowLimits() const noexcept = 0;
 
     // Whether the window system takes a new frame of the window now. A Wayland compositor that still holds the frame callback of the last frame, or that suspends the window, takes none, and a frame then draws nothing while the app runs on.
     [[nodiscard]] virtual bool isTakingFrames() const noexcept = 0;

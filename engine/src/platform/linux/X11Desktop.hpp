@@ -17,8 +17,8 @@ struct _XRRScreenResources;
 
 namespace haylen::platform {
 
-// The desktop window of X11. Desktop points are pixels divided by the scale of `Xft.dpi`, which sizes the window of `haylen.json` too. The input shape of the window lets clicks through outside the regions, and a connection of its own hears the moves of the window and the changes of the displays, because the event loop of SDL drops what it does not handle. Window managers apply the hints, and transparency needs a compositing one. A window on Wayland, which keeps the place, the level and the input of every window to the compositor, keeps the style it opened with, and its frame sits at the origin.
-class LinuxDesktop final {
+// The desktop window of X11. Desktop points are pixels divided by the scale of `Xft.dpi`, which sizes the window of `haylen.json` too. The input shape of the window lets clicks through outside the regions, and a connection of its own hears the moves of the window and the changes of the displays, because the event loop of SDL drops what it does not handle. Window managers apply the hints, and transparency needs a compositing one. Until the window opens, the desktop keeps what the app asks for its opening.
+class X11Desktop final {
   public:
     static void setStyle(const WindowStyle& value);
     static void setBackground(const math::Color& value);
