@@ -3791,6 +3791,55 @@ TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollo
     EXPECT_GT(countChangedPixels(readScene(), flat), kSize * kSize / 4);
 }
 
+// The water foams only on the crests whose lift passes where its foam starts, which the ripples break into streaks, so a swell whose crests stay under it draws the same whatever the color of its foam.
+TEST_P(GpuRenderer3DTest, FoamsOnlyTheCrestsThatPassWhereItsFoamStarts) {
+    constexpr int kCells = 40;
+    constexpr float kSide = 40.0F;
+    graphics3d::MeshData3D gridData;
+    for (int row = 0; row <= kCells; ++row) {
+        for (int column = 0; column <= kCells; ++column) {
+            gridData.positions.push_back({static_cast<float>(column) * kSide / kCells - kSide / 2.0F, 0.0F, static_cast<float>(row) * kSide / kCells - kSide / 2.0F});
+            gridData.normals.push_back({0.0F, 1.0F, 0.0F});
+        }
+    }
+
+    for (std::uint32_t row = 0; row < kCells; ++row) {
+        for (std::uint32_t column = 0; column < kCells; ++column) {
+            const std::uint32_t corner = row * (kCells + 1) + column;
+            const std::uint32_t below = corner + kCells + 1;
+            gridData.indices.insert(gridData.indices.end(), {corner, below, corner + 1, corner + 1, below, below + 1});
+        }
+    }
+
+    graphics3d::Material3D::Options options{.doubleSided = true};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
+    graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+    const std::array color{0.05F, 0.3F, 0.4F, 1.0F};
+    const std::array grid{kSide / kCells, 0.0F, 0.0F, 0.0F};
+    const std::array ripples{0.1F, 0.5F, 4.0F, 0.0F};
+    sea.set("water_color", color);
+    sea.set("water_grid", grid);
+    sea.set("water_surface", ripples);
+    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 16.0F, .amplitude = 0.5F, .steepness = 0.3F}}), 1.0F);
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+    camera.position = {0.0F, 12.0F, 3.0F};
+    camera.lookAt({});
+
+    // The crests of the swell lift its normal by at most its steepness of 0.3, under the 0.35 where the foam starts, so it draws as water that never foams.
+    const std::array never{1.0F, 1.0F, 1.0F, 10.0F};
+    sea.set("water_foam", never);
+    const graphics::Image unfoamed = readScene();
+    const std::array above{1.0F, 1.0F, 1.0F, 0.35F};
+    sea.set("water_foam", above);
+    expectSameImage(readScene(), unfoamed);
+
+    // Where the foam starts at 0.2, the crests foam.
+    const std::array lower{1.0F, 1.0F, 1.0F, 0.2F};
+    sea.set("water_foam", lower);
+    EXPECT_GT(countChangedPixels(readScene(), unfoamed), kSize * kSize / 20);
+}
+
 // The water never shows inside a box that keeps it out, such as the dry hold of a boat, so the floor under the box shows through the water around it, and soft water fades by the depth of the water over what lies under it, so a shallow bed shows through it while the deep water keeps its color.
 TEST_P(GpuRenderer3DTest, CutsTheWaterAwayInsideItsExclusionsAndFadesItOverTheShallows) {
     graphics3d::MeshData3D shallowData;
