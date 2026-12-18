@@ -106,9 +106,6 @@ class Runtime final {
     // Paces the iterations at the frames per second of the app, or at every refresh of the display for 0.
     void setFrameRate(int framesPerSecond);
 
-    // Caps the framebuffer pixels in each point of the window, or takes every pixel for 0, and resizes the drawable of the GPU device after it.
-    void setMaxPixelDensity(float cap);
-
     // Queues an event that the platform read on its own, in the order of the events of SDL, such as the scrolls of macOS trackpads with their phases.
     void post(const platform::Event& event);
 
@@ -165,7 +162,6 @@ class Runtime final {
     [[nodiscard]] SDL_AppResult start();
     [[nodiscard]] bool openWindow();
     [[nodiscard]] SDL_AppResult iterate();
-    void recover();
     [[nodiscard]] SDL_AppResult handle(const SDL_Event& event);
     void deliver(const SDL_Event& event);
     void quit() noexcept;
@@ -173,7 +169,6 @@ class Runtime final {
     [[nodiscard]] Events::Context getContext() const noexcept;
     void followWindow(const SDL_Event& event);
     void followVisibility();
-    void followDrawable();
     void updateCallbackRate();
     void followPresents();
     [[nodiscard]] int getRefreshRate() const;

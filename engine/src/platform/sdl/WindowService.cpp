@@ -421,7 +421,9 @@ void WindowService::setFrameRate(std::int32_t framesPerSecond) noexcept {
 }
 
 void WindowService::setMaxPixelDensity(float cap) noexcept {
-    Runtime::find()->setMaxPixelDensity(cap);
+    Window& window = Runtime::find()->getWindow();
+    window.setMaxPixelDensity(cap);
+    window.refresh();
 }
 
 } // namespace haylen::platform::sdl

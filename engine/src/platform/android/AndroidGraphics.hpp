@@ -9,7 +9,7 @@
 
 namespace haylen::platform {
 
-// The graphics of an Android activity, which `AndroidWindowService` opens for each graphics API that the player tries, and which hands the device of the running app the window of the activity as it comes, changes its size and goes. Vulkan draws into the `ANativeWindow` itself, and OpenGL ES through an EGL context that lasts while the activity lives, whose window surface comes and goes with the window, until the GPU loses it. It runs on the frame thread.
+// The graphics of an Android activity, which `AndroidWindowService` opens for each graphics API that the player tries, and which hands the device of the running app the window of the activity as it comes and goes. Vulkan draws into the `ANativeWindow` itself, and OpenGL ES through an EGL context that lasts while the activity lives, whose window surface comes and goes with the window, until the GPU loses it. It runs on the frame thread.
 class AndroidGraphics final {
   public:
     // How the window shows the frames.
@@ -42,16 +42,12 @@ class AndroidGraphics final {
         api = gpu::Device::Api::None;
     }
 
-    // Hand the window to the device of the running app, or to none, when the window comes or changes its size, and take it away before it goes.
+    // Hand the window to the device of the running app, or to none, when the window comes, and take it away before it goes.
     void attachWindow(gpu::Device* device);
-    void resizeWindow(gpu::Device* device);
     void detachWindow(gpu::Device* device) noexcept;
 
     // The surface of a window beyond the activity, such as the window of an output on another display, for the device of the running app: the window itself for Vulkan, or another drawable of the EGL context for OpenGL ES, which `drawable` keeps. Throws `std::runtime_error` when EGL cannot draw into the window.
     [[nodiscard]] gpu::Surface describeOutput(ANativeWindow& native, int width, int height, std::unique_ptr<gpu::GlContext>& drawable) const;
-
-    // Whether the device stopped working, as it reports itself or as the EGL context it draws through reports.
-    [[nodiscard]] bool isLost(const gpu::Device& device) const noexcept;
 
     // Ends the EGL context once the activity ends, after the last device, so the window of the next activity opens again.
     void release() noexcept {

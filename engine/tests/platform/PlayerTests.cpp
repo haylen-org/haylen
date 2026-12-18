@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -26,6 +27,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
@@ -38,7 +40,10 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
+#include "haylen/platform/GpuSurface.hpp"
+#include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/LinksProvider.hpp"
+#include "haylen/platform/WindowProvider.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/NativeViews.hpp"
@@ -98,6 +103,9 @@ class PlayerTest : public ::testing::Test {
         BackLeftStartingApp = 11,
         EdgesMisplaced = 12,
         ReportsMissed = 13,
+        DeviceNotReplaced = 14,
+        HeldTimeLost = 15,
+        SurfaceNotFollowed = 16,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -210,10 +218,29 @@ class PlayerTest : public ::testing::Test {
         bool refuses;
     };
 
-    // A platform with one screen and the user data of its apps in a folder of the test, which counts how often the player starts and ends it.
+    // A window whose drawable the test resizes, to a side without pixels too.
+    class ResizedWindow final : public test::PlainWindow {
+      public:
+        void resize(std::int32_t value) noexcept {
+            side = value;
+        }
+
+        [[nodiscard]] bool hasArea() noexcept override {
+            return side > 0;
+        }
+
+        [[nodiscard]] GpuSurface getSurface() override {
+            return {.kind = GpuSurfaceKind::Port, .width = side, .height = side, .windowWidth = side, .windowHeight = side, .sampleCount = 1, .vsync = true};
+        }
+
+      private:
+        std::int32_t side = kSide;
+    };
+
+    // A platform with one screen, its window and the user data of its apps in a folder of the test, which counts how often the player starts and ends it.
     class Platform final : public port::PlatformService {
       public:
-        explicit Platform(std::filesystem::path data) noexcept : userData(std::move(data)) {}
+        explicit Platform(std::filesystem::path data, std::shared_ptr<WindowProvider> shown = std::make_shared<test::PlainWindow>()) noexcept : userData(std::move(data)), window(std::move(shown)) {}
 
         void initialize() override {
             ++initialized;
@@ -233,7 +260,7 @@ class PlayerTest : public ::testing::Test {
             const auto system = std::make_shared<SystemService>("player-test", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
             const auto data = std::make_shared<UserDataService>([folder](std::string_view identifier) { return folder / std::string(identifier); }, nullptr, nullptr);
             const auto displays = std::make_shared<SystemDisplaysService>([] { return std::vector<Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
-            return {port::Provision::of(system), port::Provision::of(data), port::Provision::of(displays), port::Provision::of(std::make_shared<test::PlainWindow>())};
+            return {port::Provision::of(system), port::Provision::of(data), port::Provision::of(displays), port::Provision::of(window)};
         }
 
         int initialized = 0;
@@ -243,6 +270,7 @@ class PlayerTest : public ::testing::Test {
         static constexpr math::Rect kScreen{0.0F, 0.0F, 64.0F, 64.0F};
 
         std::filesystem::path userData;
+        std::shared_ptr<WindowProvider> window;
     };
 
     // Starts the process of the test with the services of the platform, as `Process::start` starts every process.
@@ -493,6 +521,128 @@ class PlayerTest : public ::testing::Test {
         return heard == expected && paused && resumed ? Outcome::Clean : Outcome::ReportsMissed;
     }
 
+    // Plays an app whose GPU device stops working twice, and tells whether the app started again on a new device after the first loss and ended with the status 1 once that replacement stopped working too.
+    [[nodiscard]] static Outcome loseDevices(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"name": "Lost Devices"})");
+        std::vector<gpu::NullDevice*> made;
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        // clang-format off
+        create(arguments, [&made] {
+            auto device = std::make_unique<gpu::NullDevice>();
+            made.push_back(device.get());
+            return device;
+        });
+        // clang-format on
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        if (made.size() != 1) {
+            Player::cleanup();
+            return Outcome::DeviceNotReplaced;
+        }
+
+        made.back()->lose();
+        Player::frame(1.0 / 60.0);
+        const bool replaced = made.size() == 2 && startedEngines.size() == 2 && Player::isPlaying();
+
+        made.back()->lose();
+        Player::frame(1.0 / 60.0);
+        const bool ended = made.size() == 2 && Player::getEngine() == nullptr && Player::getExitStatus() == 1;
+        Player::cleanup();
+        return replaced && ended ? Outcome::Clean : Outcome::DeviceNotReplaced;
+    }
+
+    // Plays an app while its GPU holds the frames, and tells whether the frames it held played and drew nothing and handed their seconds to the frame that played once the GPU let them go on.
+    [[nodiscard]] static Outcome holdFrames(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"name": "Held Frames"})");
+        gpu::NullDevice* device = nullptr;
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        // clang-format off
+        create(arguments, [&device] {
+            auto made = std::make_unique<gpu::NullDevice>();
+            device = made.get();
+            return made;
+        });
+        // clang-format on
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        if (device == nullptr || startedEngines.size() != 1) {
+            Player::cleanup();
+            return Outcome::HeldTimeLost;
+        }
+
+        const core::FrameClock& clock = startedEngines.back()->getClock();
+        const std::uint64_t played = clock.getFrameIndex();
+        device->holdFrames(true);
+        Player::frame(1.0 / 60.0);
+        Player::frame(1.0 / 60.0);
+        const bool held = clock.getFrameIndex() == played && !Player::isDrawing();
+
+        device->holdFrames(false);
+        Player::frame(1.0 / 60.0);
+        const bool carried = clock.getFrameIndex() == played + 1 && std::abs(clock.getUnscaledDelta() - (3.0 / 60.0)) < 1.0e-9;
+        Player::cleanup();
+        return held && carried ? Outcome::Clean : Outcome::HeldTimeLost;
+    }
+
+    // Plays an app on a window whose drawable grows and then loses its pixels, and tells whether the device took the grown drawable and kept it while the window had no area.
+    [[nodiscard]] static Outcome followSurface(const std::filesystem::path& userData) {
+        const auto window = std::make_shared<ResizedWindow>();
+        const auto platform = std::make_shared<Platform>(userData, window);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"name": "Resized"})");
+        gpu::NullDevice* device = nullptr;
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        // clang-format off
+        create(arguments, [&device] {
+            auto made = std::make_unique<gpu::NullDevice>();
+            device = made.get();
+            return made;
+        });
+        // clang-format on
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        if (device == nullptr) {
+            Player::cleanup();
+            return Outcome::SurfaceNotFollowed;
+        }
+
+        window->resize(kGrownSide);
+        Player::handleEvent({.type = Event::Type::Resized});
+        const bool grown = device->getSurfaceSize().width == kGrownSide && device->getSurfaceSize().height == kGrownSide;
+
+        window->resize(0);
+        Player::handleEvent({.type = Event::Type::Resized});
+        Player::frame(1.0 / 60.0);
+        const bool kept = device->getSurfaceSize().width == kGrownSide;
+        Player::cleanup();
+        return grown && kept ? Outcome::Clean : Outcome::SurfaceNotFollowed;
+    }
+
+    // The side in pixels that the window of the test of resizes grows to.
+    static constexpr std::int32_t kGrownSide = 96;
+
     // Plays an app that launches another, and tells whether back stayed with the first app until it played its first frame, went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
@@ -574,6 +724,24 @@ TEST_F(PlayerTest, KeepsALaunchedAppThroughEveryPressOfBack) {
 TEST_F(PlayerTest, PlaysAnAppThatTheEmbedderDrivesThroughTheContract) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(driveThroughTheContract))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// A GPU device that stops working gives the app one replacement at the start of the next frame, on which the app starts again, and a replacement that stops working too ends the app with the status 1.
+TEST_F(PlayerTest, ReplacesALostDeviceOnceAtTheStartOfAFrame) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(loseDevices))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// A frame that the GPU cannot take yet plays nothing, and the next frame that plays takes its seconds, so the app keeps the time of the refreshes it skipped.
+TEST_F(PlayerTest, HandsTheSecondsOfTheFramesThatTheGpuHeldToTheNextFrame) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(holdFrames))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// The swapchain follows the drawable of the window as it resizes, and keeps the last size with pixels while the window has none.
+TEST_F(PlayerTest, ResizesTheDeviceToTheSurfaceOfTheWindow) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(followSurface))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
 // Every platform reads the events of a frame after the frame before it returned, so each frame that presented ends with a wait for the display, and input reaches the screen as soon as the display allows.
