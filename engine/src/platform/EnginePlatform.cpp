@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -20,10 +21,13 @@
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Outputs.hpp"
 #include "haylen/platform/Screens.hpp"
+#include "haylen/platform/ScreensClient.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
+#include "platform/BridgeRelay.hpp"
+#include "platform/ContractBuffers.hpp"
 #include "platform/Host.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -31,22 +35,17 @@
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), options(engineState.config.lifecycle), turnScreen(RuntimeServices::find<TurnScreenClient>(engineState.host.getKernel())), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), turnScreen(RuntimeServices::find<TurnScreenClient>(engineState.host.getKernel())), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
     Host& host = state.host;
     backgroundAudioService.setEnabled(backgroundAudio);
 
-    // Handlers that native libraries register through the C interface answer before the handlers of the platform.
     // clang-format off
     bridge = std::make_unique<Bridge>(
-        [&host](std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
-            if (!NativeApi::dispatch(id, method, params, buffers)) {
-                host.dispatchPlatformCall(id, method, params, buffers, views);
-            }
+        [this](std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
+            dispatchNative(id, method, params, buffers, views);
         },
-        [&host](std::uint64_t id, std::string_view method) {
-            if (!NativeApi::cancel(id, method)) {
-                host.cancelPlatformCall(id);
-            }
+        [this](std::uint64_t id, std::string_view method) {
+            cancelNative(id, method);
         });
     // clang-format on
 
@@ -55,7 +54,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     displays = std::make_unique<Displays>(host, state.events);
     outputs = std::make_unique<Outputs>(host, *displays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(host.getKernel()), RuntimeServices::require<SystemStateClient>(host.getKernel()));
-    screens = std::make_unique<Screens>(host, *bridge, [this] { return appState; });
+    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(host.getKernel()), *bridge, [this] { return appState; });
 }
 
 EnginePlatform::~EnginePlatform() = default;
@@ -505,8 +504,40 @@ void EnginePlatform::markFrameDrawn() noexcept {
 // The player reaches the buttons of the error screen with the mouse, also when the app hid, locked or confined it.
 void EnginePlatform::reportError(const core::Json& record) {
     state.host.setMouseMode(Window::MouseMode::Normal, {});
-    state.host.reportError(record);
+    reportToNativeParts(nativeCalls, record);
     NativeApi::reportError(record);
+}
+
+// Script errors may quote bytes that are not UTF-8, which reach the native parts replaced instead of failing the report.
+void EnginePlatform::reportToNativeParts(const NativeCallsClient& calls, const core::Json& report) {
+    if (!calls.isPresent()) {
+        return;
+    }
+
+    const std::string text = report.dump(-1, ' ', false, core::Json::error_handler_t::replace);
+    calls.reportError(text);
+}
+
+// Handlers that native libraries register through the C interface answer before the handlers of the platform, and a platform without native parts of plugins answers every other call as it is made.
+void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
+    if (NativeApi::dispatch(id, method, params, buffers)) {
+        return;
+    }
+
+    if (!nativeCalls.isPresent()) {
+        BridgeRelay::resolve(id, false, core::Json{{"message", std::format("No native handler is registered for \"{}\".", method)}, {"code", "noHandler"}}.dump());
+        return;
+    }
+
+    const std::vector<HaylenBytes> callBuffers = ContractBuffers::toC(buffers);
+    const std::vector<varn_dataview*> callViews = ContractBuffers::toC(views);
+    nativeCalls.dispatch({.id = id, .method = method, .params = params, .buffers = callBuffers, .views = callViews});
+}
+
+void EnginePlatform::cancelNative(std::uint64_t id, std::string_view method) {
+    if (!NativeApi::cancel(id, method) && nativeCalls.isPresent()) {
+        nativeCalls.cancel(id);
+    }
 }
 
 // The services of the platform go once their replies can no longer reach the app, and the rumbles of the gamepads stop before the system goes.
@@ -690,9 +721,13 @@ std::vector<AppPlugin> EnginePlatform::getAppPlugins() const {
 }
 
 std::vector<std::string> EnginePlatform::getNativePlugins() const {
-    std::vector<std::string> ids = state.host.getNativePlugins();
-    const std::vector<std::string> declared = NativeApi::getPlugins();
-    ids.insert(ids.end(), declared.begin(), declared.end());
+    std::vector<std::string> ids = NativeApi::getPlugins();
+    if (nativeCalls.isPresent()) {
+        for (const HaylenString id : nativeCalls.getPlugins().ids) {
+            ids.emplace_back(core::ContractValues::fromC(id));
+        }
+    }
+
     std::ranges::sort(ids);
     ids.erase(std::ranges::unique(ids).begin(), ids.end());
     return ids;

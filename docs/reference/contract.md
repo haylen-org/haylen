@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 26 of the contract.
+The engine follows version 27 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 ### `haylen.platform.VideoDecoder`
 
@@ -1265,6 +1265,113 @@ The output that the mixer asks for.
 | `sampleRate` | `u32` | The samples of each second. |
 | `channels` | `u32` | The channels of each frame. |
 | `latency` | `enum<Latency>` | How the output trades its delay for its power. |
+
+### `haylen.platform.NativeCalls`
+
+A singleton service. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the native libraries and the C++ plugins of the app had their turn. The C++ layer calls it through `platform::NativeCallsClient` and implements it through `platform::NativeCallsProvider`.
+
+Without a provider: This platform runs no native parts of plugins in its own language.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getPlugins()` | `struct<Plugins>` | `frame` | `failed`, `unsupported` | Returns the plugins whose native part the platform loaded, which stay valid until the next call. |
+| `dispatch(call: struct<Call>)` | Nothing | `frame` | `failed`, `unsupported` | Hands a call to the handlers of the platform, which answer it exactly once through `haylen.platform.NativeReplies`. A method without a handler answers with the code `noHandler`. |
+| `cancel(id: u64)` | Nothing | `frame` | `failed`, `unsupported` | Tells the handler of a call that the app gave it up. |
+| `reportError(report: string)` | Nothing | `frame` | `failed`, `unsupported` | Tells the native parts of plugins about a failure that stopped the app. |
+
+#### The struct `NativeCalls.Plugins` of platform
+
+The plugins whose native part the platform loaded.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ids` | `list<string>` | The ids of the plugins. |
+
+#### The struct `NativeCalls.Call` of platform
+
+A call of an app to the native part of a plugin.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the call, which its answer names. |
+| `method` | `string` | The method, such as `camera.scan`. |
+| `params` | `string` | The parameters as JSON text. |
+| `buffers` | `list<bytes>` | The byte buffers that the parameters refer to, which stay valid until the call returns. |
+| `views` | `list<view>` | The data views that the parameters refer to, which stay valid until the call returns, so a part that keeps one takes its own reference. |
+
+### `haylen.platform.Screens`
+
+A singleton service. The screens of plugins in the language of the platform, such as a paywall, a sign-in flow or a payment page, which show over the app until they end with one result through `haylen.platform.NativeReplies`. A runtime provides it where its platform shows such screens, and the engine ends every screen of a platform without it with the code `noHandler`. The C++ layer calls it through `platform::ScreensClient` and implements it through `platform::ScreensProvider`.
+
+Without a provider: This platform shows no screens of plugins.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(request: struct<Request>)` | Nothing | `frame` | `failed`, `unsupported` | Opens the screen over the app, which the engine covered already, and ends it exactly once with the same id, with its result or a failure, such as `cancelled` when the person closed it, `notActive` when the platform cannot present it now or `unsupported`. |
+| `cancel(id: u64)` | Nothing | `frame` | `failed`, `unsupported` | Dismisses a screen that the app gave up, where the platform can, which still ends it once it is gone. |
+
+#### The struct `Screens.Request` of platform
+
+The screen of a plugin that the app asks the platform to open. The platform keeps the id, the plugin, the screen and the state where they survive the end of the process, so a result that arrives after the app started again still reaches it with the state.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the screen, which its end names. |
+| `plugin` | `string` | The id of the plugin. |
+| `screen` | `string` | The name of the screen in the plugin. |
+| `params` | `string` | The parameters as JSON text. |
+| `buffers` | `list<bytes>` | The byte buffers that the parameters refer to, which stay valid until the call returns. |
+| `views` | `list<view>` | The data views that the parameters refer to, which stay valid until the call returns. |
+| `state` | `string` | The state that the app keeps with the screen as JSON text. |
+| `opaque` | `bool` | Whether the screen hides the app completely. |
+
+### `haylen.platform.NativeReplies`
+
+A singleton service. What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it. The C++ layer calls it through `platform::NativeRepliesClient` and implements it through `platform::NativeRepliesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `resolve(reply: struct<Reply>)` | Nothing | `any` | `unsupported` | Answers a call of `haylen.platform.NativeCalls`. |
+| `emit(event: struct<Event>)` | Nothing | `any` | `invalid`, `unsupported` | Sends an event of a plugin to the app. Fails with `invalid` for an event without a name. |
+| `finishScreen(reply: struct<Reply>)` | Nothing | `any` | `unsupported` | Ends a screen of `haylen.platform.Screens`. |
+| `restoreScreen(restored: struct<Restored>)` | Nothing | `any` | `unsupported` | Ends a screen that the platform kept across the end of the process, which the next app hears with the state it kept. |
+
+#### The struct `NativeReplies.Reply` of platform
+
+The answer to a call or the end of a screen.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the call or the screen. |
+| `ok` | `bool` | Whether the call or the screen succeeded. |
+| `value` | `string` | The result, or the failure with its message, its code and its data, as JSON text. |
+| `buffers` | `list<bytes>` | The byte buffers that the JSON refers to. |
+
+#### The struct `NativeReplies.Event` of platform
+
+An event of a plugin for the app.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the event, such as `camera.frame`. |
+| `payload` | `string` | The payload as JSON text. |
+| `buffers` | `list<bytes>` | The byte buffers that the JSON refers to. |
+| `retain` | `bool` | Whether the event waits for the first listener of its name. |
+| `batched` | `bool` | Whether the event reaches the listeners in the list of its frame. |
+| `keep` | `bool` | Whether the event waits for the next app while no app runs, as the events of native libraries that the app launches or restarts do. |
+
+#### The struct `NativeReplies.Restored` of platform
+
+The end of a screen that the platform kept across the end of the process.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plugin` | `string` | The id of the plugin. |
+| `screen` | `string` | The name of the screen. |
+| `state` | `string` | The state that the app kept with the screen as JSON text. |
+| `ok` | `bool` | Whether the screen succeeded. |
+| `value` | `string` | The result or the failure as JSON text. |
+| `buffers` | `list<bytes>` | The byte buffers that the JSON refers to. |
 
 ## The context scenes
 
