@@ -10,6 +10,7 @@ from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.preparation_state import PreparationState
 from haylen.model.verification_check import VerificationCheck
+from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.platforms.player import player_backend
 from haylen.platforms.player.player_backend import PlayerBackend
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
@@ -87,6 +88,6 @@ class PlayerBackendTest:
         assert command == [str(product.primary.sdk.file("player")), "--dev-server", "ws://127.0.0.1:8000/development", str(built.path)]
         assert environment == ({"MTL_CAPTURE_ENABLED": "1"} if Host.system() == "macos" else None)
 
-        (PlayerBackend.native_folder(built.prepared.folders) / "libglue.so").write_bytes(b"glue")
+        (HostNativeLibraries.folder(built.prepared.folders) / "libglue.so").write_bytes(b"glue")
         backend.run(built, LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}))
-        assert PlayerBackendTest.RecordedRun.commands[1][0][3:5] == ["--native", str(PlayerBackend.native_folder(built.prepared.folders))]
+        assert PlayerBackendTest.RecordedRun.commands[1][0][3:5] == ["--native", str(HostNativeLibraries.folder(built.prepared.folders))]

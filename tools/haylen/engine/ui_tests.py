@@ -33,7 +33,7 @@ from haylen.platforms.apple.apple_devices import AppleDevices
 from haylen.platforms.apple.apple_simulators import AppleSimulators
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.unified_log import UnifiedLog
-from haylen.toolchains.xcodegen import XcodeGen
+from haylen.platforms.apple.xcodegen import XcodeGen
 
 
 class UiTests:

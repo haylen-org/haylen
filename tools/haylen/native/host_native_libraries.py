@@ -10,6 +10,7 @@ from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.native_library import NativeLibrary
+from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_project import ResolvedProject
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.xc_framework import XcFramework
@@ -24,6 +25,11 @@ class HostNativeLibraries:
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
+
+    @staticmethod
+    def folder(folders: ProductFolders) -> Path:
+        """The folder of a product where the player and the executables of desktop apps find the native libraries of the app and its plugins."""
+        return folders.build / "native"
 
     def place(self, project: ResolvedProject, package: Path, builds: Path, folder: Path, maps: PrefixMaps) -> tuple[Path, ...]:
         """Builds or copies every library of a project into `folder`, which it empties first, with the CMake package of the SDK in `package`, the build trees of the libraries under `builds` and the folders of the machine mapped in their compiles, and returns the placed libraries."""

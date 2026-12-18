@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from haylen.model.configuration import Configuration
 from haylen.model.product_folders import ProductFolders
 from haylen.native.prefix_maps import PrefixMaps
-from haylen.platforms.apple.apple_backend import AppleBackend
+from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 
 
 class PrefixMapsTest:
@@ -50,12 +50,12 @@ class PrefixMapsTest:
 
     def test_xcode_takes_the_maps_on_its_command_line_over_the_flags_of_the_targets(self, tmp_path: Path):
         maps = PrefixMaps(((f"{tmp_path}/My Apps/sky", "app"),))
-        settings = AppleBackend.machine_settings(maps, tmp_path / "build", Configuration.DEBUG)
+        settings = AppleBuildSettings.machine(maps, tmp_path / "build", Configuration.DEBUG)
 
         assert settings[0] == f'OTHER_CFLAGS=$(inherited) "-fdebug-prefix-map={tmp_path.as_posix()}/build=." "-ffile-prefix-map={tmp_path}/My Apps/sky/=app/"'
         assert settings[1] == f'OTHER_SWIFT_FLAGS=$(inherited) "-file-compilation-dir" "." "-prefix-serialized-debugging-options" "-file-prefix-map" "{tmp_path}/My Apps/sky=app"'
 
     def test_a_release_keeps_the_options_and_the_explicit_modules_out_of_the_swift_modules_of_every_target(self, tmp_path: Path):
-        settings = AppleBackend.machine_settings(PrefixMaps(((f"{tmp_path}/sky", "app"),)), tmp_path / "build", Configuration.RELEASE)
+        settings = AppleBuildSettings.machine(PrefixMaps(((f"{tmp_path}/sky", "app"),)), tmp_path / "build", Configuration.RELEASE)
 
         assert settings[2:] == ["SWIFT_SERIALIZE_DEBUGGING_OPTIONS=NO", "SWIFT_ENABLE_EXPLICIT_MODULES=NO"]

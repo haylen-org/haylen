@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
@@ -28,12 +26,12 @@ from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_devices import AppleDevices
 from haylen.platforms.apple.apple_launcher import AppleLauncher
+from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_project import AppleProject
-from haylen.platforms.apple.apple_target import AppleTarget
-from haylen.platforms.apple.apple_targets import AppleTargets
 from haylen.platforms.apple.apple_verifier import AppleVerifier
 from haylen.platforms.apple.background_asset_packs import BackgroundAssetPacks
 from haylen.platforms.apple.ios_devices import IosDevices
+from haylen.platforms.apple.xcode_target import XcodeTarget
 from haylen.platforms.apple.xcode_tools import XcodeTools
 
 
@@ -48,7 +46,7 @@ class AppleBackend(PlatformBackend):
     def describe(self) -> PlatformDescription:
         host = Host.architecture()
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.DEVICES})
-        targets = tuple(target.describe(host) for target in AppleTargets.ALL)
+        targets = tuple(target.describe(host) for target in ApplePlatform.ALL)
         return PlatformDescription(
             AppleBackend.NAME,
             Contract.BACKEND,
@@ -63,19 +61,15 @@ class AppleBackend(PlatformBackend):
     def check_environment(self, target: Target) -> EnvironmentReport:
         if Host.system() != "macos":
             return EnvironmentReport((), (f'Xcode builds the apps of Apple platforms only on macOS, and this machine runs "{Host.system()}".',))
-        apple = AppleTargets.named(target.name)
+        apple = ApplePlatform.named(target.name)
         return EnvironmentReport((XcodeTools.xcode(self.context.process), XcodeTools.sdk(self.context.process, apple.sdk, apple.xcode_platform), *XcodeTools.host_tools(self.context.process)), ())
 
     def check_app(self, app: AppManifest, target: str) -> None:
-        IosDevices.check(app, AppleTargets.named(target))
-
-    @staticmethod
-    def target_of(product: ResolvedProduct) -> AppleTarget:
-        return AppleTargets.named(product.target_name)
+        IosDevices.check(app, ApplePlatform.named(target))
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         """Generates the project, with the protected release and its bootstrap in Release, which the content tool builds every time, since the keys of the app and the release it follows are no inputs of the preparation. An app for a device names its identifier, which Apple registers for the team that signs it."""
-        target = AppleBackend.target_of(product)
+        target = ApplePlatform.named(product.target_name)
         if target.device:
             product.app.require_identifier(f'Signing an app for a device of "{target.name}" needs an identifier that Apple registers for your team')
         project = AppleProject(self.context, product, target, folders)
@@ -89,7 +83,7 @@ class AppleBackend(PlatformBackend):
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
         product = prepared.product
-        target = AppleBackend.target_of(product)
+        target = ApplePlatform.named(product.target_name)
         configuration = product.configuration.value
         derived = prepared.folders.build / "derived"
         command: list[object] = [
@@ -106,7 +100,7 @@ class AppleBackend(PlatformBackend):
             derived,
             "-jobs",
             self.context.jobs,
-            *AppleBackend.machine_settings(PrefixMaps.of(product, prepared.folders), prepared.folders.build, product.configuration),
+            *AppleBuildSettings.machine(PrefixMaps.of(product, prepared.folders), prepared.folders.build, product.configuration),
             "build",
         ]
         if target.device:
@@ -126,25 +120,15 @@ class AppleBackend(PlatformBackend):
             app_dsym = products / f"{path.name}.dSYM"
             dsyms = {found.name: found for found in sorted(products.glob("*.dSYM"))} | {app_dsym.name: app_dsym}
             auxiliary.append(SymbolFiles.place(prepared.folders.symbols, dsyms))
-            release = ProtectedReleases.last(product.app, AppleTarget.RELEASE_PROFILE)
+            release = ProtectedReleases.last(product.app, XcodeTarget.RELEASE_PROFILE)
             auxiliary += BackgroundAssetPacks(self.context).package(product.primary, target, release, prepared.folders.products / "asset-packs")
         return BuildProduct(prepared, path, "app", components, tuple(auxiliary))
 
-    @staticmethod
-    def machine_settings(maps: PrefixMaps, compile_folder: Path, configuration: Configuration) -> list[str]:
-        """The settings of the command line that keep the folders of the machine out of every compile of Xcode, the targets of the project and the Swift packages of the plugins alike, which only the command line reaches: the maps, after the flags that the targets give themselves through `$(inherited)`, and in Release the settings of the Swift modules that the dSYM carries. Xcode splits a setting at every space that no quotes hold, so each flag keeps its quotes."""
-        clang = " ".join(f'"{flag}"' for flag in maps.clang(compile_folder))
-        swift = " ".join(f'"{flag}"' for flag in maps.swift())
-        settings = [f"OTHER_CFLAGS=$(inherited) {clang}", f"OTHER_SWIFT_FLAGS=$(inherited) {swift}"]
-        if configuration is Configuration.RELEASE:
-            settings += [f"{name}={value}" for name, value in AppleBuildSettings.SWIFT_MODULES.items()]
-        return settings
-
     def verify(self, product: BuildProduct) -> VerificationReport:
-        return AppleVerifier(self.context).verify(product, AppleBackend.target_of(product.prepared.product))
+        return AppleVerifier(self.context).verify(product, ApplePlatform.named(product.target_name))
 
     def devices(self) -> tuple[Device, ...]:
         return AppleDevices(self.context).all()
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
-        AppleLauncher(self.context).run(product, launch, AppleBackend.target_of(product.prepared.product))
+        AppleLauncher(self.context).run(product, launch, ApplePlatform.named(product.target_name))

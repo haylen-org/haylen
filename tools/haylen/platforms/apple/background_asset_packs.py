@@ -10,7 +10,7 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.resolved_project import ResolvedProject
 from haylen.platforms.apple.apple_contributions import AppleContributions
-from haylen.platforms.apple.apple_target import AppleTarget
+from haylen.platforms.apple.xcode_target import XcodeTarget
 
 
 class BackgroundAssetPacks:
@@ -21,7 +21,7 @@ class BackgroundAssetPacks:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def package(self, project: ResolvedProject, target: AppleTarget, release: ProtectedRelease, output: Path) -> tuple[Path, ...]:
+    def package(self, project: ResolvedProject, target: XcodeTarget, release: ProtectedRelease, output: Path) -> tuple[Path, ...]:
         Folders.remove(output)
         delivering = project.of_type(AppleContributions.ASSET_PACKS)
         if not delivering or not release.packs:

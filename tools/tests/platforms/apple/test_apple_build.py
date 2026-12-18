@@ -14,8 +14,8 @@ from haylen.platforms.apple.apple_backend import AppleBackend
 from haylen.platforms.apple.apple_devices import AppleDevices
 from haylen.platforms.apple.apple_launcher import AppleLauncher
 from haylen.platforms.apple.apple_native_libraries import AppleNativeLibraries
+from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_project import AppleProject
-from haylen.platforms.apple.apple_targets import AppleTargets
 from haylen.platforms.apple.apple_verifier import AppleVerifier
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from tests.platforms.apple.apple_fixture import AppleFixture
@@ -85,7 +85,7 @@ class AppleBuildTest:
         return self.built(apple, info, linked, AppleBuildTest.LISTING)
 
     def test_an_app_with_every_part_passes_the_verification(self, apple):
-        report = AppleVerifier(apple.context).verify(self.complete(apple), AppleTargets.named("ios-simulator"))
+        report = AppleVerifier(apple.context).verify(self.complete(apple), ApplePlatform.named("ios-simulator"))
         assert report.failures == ()
 
     def test_the_last_build_loads_with_the_xcode_project_of_the_build_folder_and_passes_the_verification(self, apple):
@@ -96,12 +96,12 @@ class AppleBuildTest:
         assert product.prepared.project == built.prepared.folders.build / AppleProject.XCODE_PROJECT
         assert product.prepared.state == built.prepared.state
         assert (product.path, product.components) == (built.path, built.components)
-        report = AppleVerifier(apple.context).verify(product, AppleTargets.named("ios-simulator"))
+        report = AppleVerifier(apple.context).verify(product, ApplePlatform.named("ios-simulator"))
         assert report.failures == ()
 
     def test_the_verification_names_what_a_built_app_lacks(self, apple):
         product = self.built(apple, {"UIStatusBarHidden": True}, "Test App:\n", "")
-        report = AppleVerifier(apple.context).verify(product, AppleTargets.named("ios-simulator"))
+        report = AppleVerifier(apple.context).verify(product, ApplePlatform.named("ios-simulator"))
         failed = {check.name: check.detail for check in report.checks if check.outcome is VerificationCheck.Outcome.FAILED}
         assert '"StoreKit.framework" of the plugin "store"' in failed["frameworks"]
         assert '"StorePlugin" of the plugin "store"' in failed["classes"]

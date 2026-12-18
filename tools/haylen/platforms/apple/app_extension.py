@@ -3,8 +3,8 @@ from typing import ClassVar
 from haylen.core.frozen import Frozen
 from haylen.model.merged_contribution import MergedContribution
 from haylen.pipeline.generated_tree import GeneratedTree
-from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.property_lists import PropertyLists
+from haylen.platforms.apple.xcode_target import XcodeTarget
 
 
 class AppExtension:
@@ -17,7 +17,7 @@ class AppExtension:
     }
 
     @staticmethod
-    def target(tree: GeneratedTree, extension: MergedContribution, target: AppleTarget) -> tuple[str, dict]:
+    def target(tree: GeneratedTree, extension: MergedContribution, target: XcodeTarget) -> tuple[str, dict]:
         """Writes the Info.plist and the entitlements of an extension into `extensions/<name>/` of a generated project and returns its name with its XcodeGen target."""
         fields = Frozen.thaw(extension.fields)
         name = str(fields["name"])

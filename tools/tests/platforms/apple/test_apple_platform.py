@@ -7,19 +7,19 @@ from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.model.app_colors import AppColors
 from haylen.model.app_kind import AppKind
-from haylen.platforms.apple.apple_engine_port import AppleEnginePort
+from haylen.platforms.apple.apple_platform import ApplePlatform
+from haylen.platforms.apple.apple_port import ApplePort
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_simulators import AppleSimulators
-from haylen.platforms.apple.apple_targets import AppleTargets
+from haylen.platforms.apple.simulator_diagnostics import SimulatorDiagnostics
 from haylen.platforms.apple.splash_catalog import SplashCatalog
 from haylen.toolchains.apple_sdk import AppleSdk
-from haylen.toolchains.simulator_diagnostics import SimulatorDiagnostics
 from tests.platforms.apple.apple_fixture import AppleFixture
 from tests.support.phone_simulator import PhoneSimulator
 from tests.support.recorded_commands import RecordedCommands
 
 
-class AppleTargetsTest:
+class ApplePlatformTest:
     """The targets of the Apple backend and the slices of its engine port, which match by what they describe, the template of the targets and the splash of their launch screens."""
 
     @pytest.fixture
@@ -27,7 +27,7 @@ class AppleTargetsTest:
         return AppleFixture(tmp_path, monkeypatch)
 
     def test_every_target_has_the_slice_of_the_engine_port_that_serves_it(self, apple):
-        for target in AppleTargets.ALL:
+        for target in ApplePlatform.ALL:
             port, port_target = apple.registry.port_for(apple.registry.target(target.name))
             assert (port.name, port_target.name) == ("apple", target.slice)
 
@@ -40,21 +40,21 @@ class AppleTargetsTest:
         assert "-DCMAKE_SYSTEM_NAME=visionOS" in device
         assert "-DCMAKE_OSX_SYSROOT=xros" in device
         assert "-DCMAKE_OSX_SYSROOT=xrsimulator" in AppleSdk.cmake_options("xros-simulator", "arm64")
-        assert (AppleTargets.named("visionos").slice, AppleTargets.named("visionos-simulator").slice) == ("xros", "xros-simulator")
-        assert AppleTargets.named("visionos-simulator").platform == "visionos"
-        assert tuple(AppleTargets.named("visionos-simulator").target.architectures) == ("arm64",)
+        assert (ApplePlatform.named("visionos").slice, ApplePlatform.named("visionos-simulator").slice) == ("xros", "xros-simulator")
+        assert ApplePlatform.named("visionos-simulator").platform == "visionos"
+        assert tuple(ApplePlatform.named("visionos-simulator").target.architectures) == ("arm64",)
 
     def test_a_request_builds_the_architectures_of_a_slice_that_it_names(self):
-        simulator = AppleTargets.of_slice("ios-simulator")
-        assert AppleEnginePort.architectures(simulator, None) == ("arm64", "x86_64")
-        assert AppleEnginePort.architectures(simulator, ("arm64",)) == ("arm64",)
+        simulator = ApplePlatform.of_slice("ios-simulator")
+        assert ApplePort.architectures(simulator, None) == ("arm64", "x86_64")
+        assert ApplePort.architectures(simulator, ("arm64",)) == ("arm64",)
         with pytest.raises(UnsupportedTargetError, match='"xros-simulator" builds "arm64"'):
-            AppleEnginePort.architectures(AppleTargets.of_slice("xros-simulator"), ("x86_64",))
+            ApplePort.architectures(ApplePlatform.of_slice("xros-simulator"), ("x86_64",))
 
     def test_simulators_and_this_mac_build_the_architecture_of_this_mac(self):
-        assert AppleTargets.named("ios-simulator").default_architectures("x86_64") == ("x86_64",)
-        assert AppleTargets.named("visionos-simulator").default_architectures("x86_64") == ("arm64",)
-        assert AppleTargets.named("ios").default_architectures("x86_64") == ("arm64",)
+        assert ApplePlatform.named("ios-simulator").default_architectures("x86_64") == ("x86_64",)
+        assert ApplePlatform.named("visionos-simulator").default_architectures("x86_64") == ("arm64",)
+        assert ApplePlatform.named("ios").default_architectures("x86_64") == ("arm64",)
 
     def test_extensions_build_for_every_apple_platform_but_mac_catalyst(self, apple):
         app = apple.app({"plugins": {"shelf": {}}})
@@ -136,7 +136,7 @@ class AppleTargetsTest:
         recorded = PhoneSimulator.recorded(tmp_path, monkeypatch, stopped=stopped)
         simulators = AppleSimulators(recorded.context)
         with simulators.use(simulators.find("iOS", "PHONE"), "iOS") as simulator:
-            recorded.context.process.run = AppleTargetsTest.refuse_install
+            recorded.context.process.run = ApplePlatformTest.refuse_install
             with pytest.raises(BuildError, match=r"exit code 149, and its output above shows why\.$"):
                 simulators.install(simulator, tmp_path / "Tests.app")
             stopped["now"] = True
