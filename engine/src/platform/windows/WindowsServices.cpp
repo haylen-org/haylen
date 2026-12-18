@@ -23,6 +23,7 @@
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
+#include "platform/TextInputService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/VideoDecodersService.hpp"
 #include "platform/sdl/Clipboard.hpp"
@@ -48,7 +49,8 @@ port::Services WindowsServices::create() {
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &WindowsDesktop::setStyle, .background = &WindowsServices::setWindowBackground, .frame = &WindowsDesktop::setFrame, .passthrough = &WindowsDesktop::setPassthrough, .drag = &WindowsDesktop::startDrag, .watch = &WindowsServices::watchWindow, .update = &WindowsDesktop::update, .nativeWindow = &WindowsServices::getNativeWindow});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
-    return {.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
+    const auto textInput = std::make_shared<TextInputService>(&sdl::Runtime::getPlayingTextInput);
+    return {.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
 }
 
 void WindowsServices::initialize() {

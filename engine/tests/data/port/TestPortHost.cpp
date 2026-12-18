@@ -47,10 +47,6 @@ bool TestPortHost::canBeTransparent() const noexcept {
     return false;
 }
 
-TextInput& TestPortHost::getTextInput() noexcept {
-    return textInput;
-}
-
 bool TestPortHost::prepareGpuDevice() {
     return true;
 }
