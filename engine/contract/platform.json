@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the reports of native crashes and the displays that plugins show the app on.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the reports of native crashes and the displays that plugins show the app on.",
   "services": [
     {
       "name": "BackgroundAudio",
@@ -59,6 +59,67 @@
             "type": "string",
             "documentation": "The sentence, which stays valid until the next call, or an empty text."
           }
+        }
+      ]
+    },
+    {
+      "name": "TurnScreen",
+      "kind": "singleton",
+      "documentation": "The screen that asks the person to turn the device, on a platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS always does and Android does on large screens. While the system leaves the shape of the window free, the engine fits the design of an app of one orientation into a window of the other shape, and covers the window with this screen while such a window fills its screen, where only turning the device gives the app its shape.",
+      "absent": "The windows of this platform take the orientations of the app, as the windows of phones do, so the person never turns the device to give a window the shape of the app.",
+      "enums": [
+        {
+          "name": "Orientation",
+          "documentation": "The orientation that the person turns the device to.",
+          "values": [
+            {"name": "landscape", "documentation": "The device lies on its long side."},
+            {"name": "portrait", "documentation": "The device stands upright."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Request",
+          "documentation": "What the screen shows.",
+          "fields": [
+            {"name": "orientation", "type": "enum<Orientation>", "documentation": "The orientation of the app, which the person turns the device to."},
+            {"name": "background", "type": "color", "documentation": "The background of the splash of the app."},
+            {"name": "darkBackground", "type": "color", "documentation": "The background while the system uses dark colors, which is the background for an app without one of its own."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "isWindowShapeFree",
+          "documentation": "Answers whether the system leaves the shape of the window free now, which may change while the app runs, such as when a foldable device opens its large screen.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the window may take the shape of the other orientation than the one of the app."}
+        },
+        {
+          "name": "isWindowFillingScreen",
+          "documentation": "Answers whether the window covers its whole screen, so the person gives it another shape only by turning the device.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the window fills its screen."}
+        },
+        {
+          "name": "show",
+          "documentation": "Covers the window with the screen, which takes the input of the pointer and the touches until it hides, or replaces what it shows.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<Request>", "documentation": "What the screen shows."}
+          ]
+        },
+        {
+          "name": "hide",
+          "documentation": "Removes the screen from the window.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
         }
       ]
     },

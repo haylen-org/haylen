@@ -32,7 +32,7 @@ namespace haylen::platform {
 
 port::Services AndroidServices::create() {
     const auto services = std::make_shared<AndroidServices>();
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .turnScreen = std::make_shared<AndroidTurnScreen>(), .accessibility = services, .video = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>())}};
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .accessibility = services, .video = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 }
 
 std::string_view AndroidServices::getName() const noexcept {

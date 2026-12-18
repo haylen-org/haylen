@@ -68,7 +68,7 @@ port::Services AppleServices::create() {
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
     // The system of an iPad turns and resizes the window of every app with the device and the person, whatever orientations the app takes, while an iPhone gives the window the orientations of the app.
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
-        registered.turnScreen = std::make_shared<AppleTurnScreen>();
+        registered.provisions.push_back(port::Provision::of(std::make_shared<AppleTurnScreen>()));
     }
 #endif
     return registered;

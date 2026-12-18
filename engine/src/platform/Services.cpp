@@ -182,29 +182,6 @@ void Services::lockOrientation(Orientation value, std::function<void(SystemAnswe
     callback({.state = SystemAnswer::State::Unsupported, .message = "The window of this platform does not turn, so it takes no lock of its orientation."});
 }
 
-// A platform without the service gives its windows the orientations of the app, so they never need to turn and fill their screen as far as the engine asks.
-bool Services::isWindowShapeFree() {
-    const auto& turnScreen = getInstalled().turnScreen;
-    return turnScreen != nullptr && turnScreen->isWindowShapeFree();
-}
-
-bool Services::isWindowFillingScreen() {
-    const auto& turnScreen = getInstalled().turnScreen;
-    return turnScreen == nullptr || turnScreen->isWindowFillingScreen();
-}
-
-void Services::showTurnScreen(const port::TurnScreenService::Request& value) {
-    if (const auto& turnScreen = getInstalled().turnScreen) {
-        turnScreen->show(value);
-    }
-}
-
-void Services::hideTurnScreen() {
-    if (const auto& turnScreen = getInstalled().turnScreen) {
-        turnScreen->hide();
-    }
-}
-
 void Services::setStatusBar(Window::StatusBar value) {
     if (const auto& screen = getInstalled().screen) {
         screen->setStatusBar(value);
