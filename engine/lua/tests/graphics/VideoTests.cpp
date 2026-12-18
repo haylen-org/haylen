@@ -13,7 +13,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Video.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/FakeVideoDecoder.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -29,7 +29,7 @@ class VideoTest : public ::testing::Test {
     // Opens every video with the fake decoder of the settings, and the file `videos/broken.mp4` with an error.
     void useDecoder(test::FakeVideoDecoder::Settings settings) {
         // clang-format off
-        fixture.host().setVideoOpener([settings, log = log](std::shared_ptr<haylen::io::PackageReader> file, std::string_view path) -> std::unique_ptr<haylen::platform::NativeVideoDecoder> {
+        fixture.device().setVideoOpener([settings, log = log](std::shared_ptr<haylen::io::PackageReader> file, std::string_view path) -> std::unique_ptr<haylen::platform::NativeVideoDecoder> {
             if (path == "videos/broken.mp4") {
                 throw std::runtime_error("The file is no video this platform decodes.");
             }
@@ -234,7 +234,7 @@ TEST_F(VideoTest, ReportsFilesThatFailAndPlatformsWithoutADecoder) {
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return intro.state") == "failed"; }));
     EXPECT_EQ(fixture.lua("return intro.error"), "The fake video broke at its frame 3.");
 
-    fixture.host().setVideoOpener({});
+    fixture.device().setVideoOpener({});
     fixture.runLua("events = {} none = video.load('videos/intro.mp4') none:on('error', function(error) events[#events + 1] = error.code end)");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return none.state") == "failed"; }));
     EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. none.error"), "unsupported This platform has no decoder of video files.");

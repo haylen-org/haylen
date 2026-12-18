@@ -13,7 +13,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/DebugClient.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -198,14 +198,14 @@ TEST_F(DebuggerTest, PausesAtTheNextLineAndLetsTheFrameFinishWhenThePlatformAsks
 
     client.request("setBreakpoints", breakpoints({{{"line", 14}}}));
     client.getDebugger().update(fixture.lua());
-    fixture.host().setFinishingHalts(true);
+    fixture.device().setFinishingHalts(true);
     EXPECT_EQ(run(fixture.lua(), "result = require('mod').loop()"), "");
     EXPECT_EQ(fixture.lua("return result"), "21");
     EXPECT_EQ(client.getEvents("stopped").size(), 2U);
     EXPECT_EQ(client.getEvents("continued").size(), 1U);
 
     // The next frame halts again.
-    fixture.host().setFinishingHalts(false);
+    fixture.device().setFinishingHalts(false);
     client.getDebugger().update(fixture.lua());
     client.then([](test::DebugClient& debug) { debug.request("disconnect"); });
     EXPECT_EQ(run(fixture.lua(), "require('mod').loop()"), "");

@@ -43,7 +43,7 @@ class NativeApi final {
     // Whether native UI of a library covers the app.
     [[nodiscard]] static bool isAppCovered();
 
-    // The window of the app that `getWindow` hands the libraries, which the runtime sets once the window opened.
+    // The window of the app that `getWindow` hands the libraries, which the runtime sets once the window opened. A window without a handle, of a platform whose apps have no desktop window, leaves the libraries without one.
     static void setWindow(const HaylenNativeWindow& value);
 
   private:

@@ -19,7 +19,7 @@
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/System.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "platform/sdl/Gamepads.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLog.hpp"
@@ -95,7 +95,7 @@ class GamepadsTest : public ::testing::Test {
     void play(int frames = 1) {
         pump();
         for (std::size_t index = 0; index < states.size(); ++index) {
-            session.host().setGamepad(index, states[index]);
+            session.device().setGamepad(index, states[index]);
         }
 
         session.frames(frames);
@@ -296,9 +296,9 @@ TEST_F(GamepadsTest, RumblesAndReadsTheMotionOfEachControllerOnItsOwn) {
     }
 
     // The engine hands each rumble to the platform with its index, which the controllers of SDL play in their slots.
-    const std::vector<platform::HeadlessHost::Rumble>& asked = session.host().getRumbles();
+    const std::vector<platform::HeadlessDevice::Rumble>& asked = session.device().getRumbles();
     ASSERT_EQ(asked.size(), pads.size());
-    for (const platform::HeadlessHost::Rumble& rumble : asked) {
+    for (const platform::HeadlessDevice::Rumble& rumble : asked) {
         gamepads.rumble(rumble.index, rumble.low, rumble.high, rumble.seconds);
     }
 

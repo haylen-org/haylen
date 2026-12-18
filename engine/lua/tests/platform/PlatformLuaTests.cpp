@@ -11,7 +11,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/platform/Bridge.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 #include "varn/dataview/DataViewJson.h"
@@ -37,11 +37,11 @@ TEST(PlatformLuaTest, CallsNativeAndLuaHandlersWithPromises) {
     // clang-format on
     EXPECT_EQ(fixture.lua("return platform.hasHandler('math.double') and not platform.hasHandler('device.model')"), "true");
 
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.host().getPlatformCalls().size() == 1; }));
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[0].id, true, R"({"model": "phone"})");
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.host().getPlatformCalls().size() == 2; }));
-    EXPECT_EQ(fixture.host().getPlatformCalls()[1].paramsJson, R"({"provider":"email"})");
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[1].id, false, R"("denied")");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().size() == 1; }));
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, true, R"({"model": "phone"})");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().size() == 2; }));
+    EXPECT_EQ(fixture.device().getPlatformCalls()[1].paramsJson, R"({"provider":"email"})");
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[1].id, false, R"("denied")");
 
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return summary ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return summary"), "42 true phone denied");
@@ -64,8 +64,8 @@ TEST(PlatformLuaTest, EndsALuaHandlerWithItsOwnerOrItsConnection) {
 
     fixture.runLua("second.blocked = true async = require('async') async.spawn(function() answer = platform.call('store.buy'):await() end)");
     EXPECT_EQ(fixture.lua("return platform.hasHandler('store.buy')"), "false");
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.host().getPlatformCalls().size() == 1; }));
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[0].id, true, R"("native")");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().size() == 1; }));
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, true, R"("native")");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return answer ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return answer"), "native");
 
@@ -78,8 +78,8 @@ TEST(PlatformLuaTest, EndsALuaHandlerWithItsOwnerOrItsConnection) {
 TEST(PlatformLuaTest, ResumesAnAwaitedCallInTheFrameItsReplyReaches) {
     test::LuaFixture fixture;
     fixture.runLua("platform = require('haylen.platform') async = require('async') async.spawn(function() platform.call('native.echo'):await() resumed = true end)");
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.host().getPlatformCalls().size() == 1; }));
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[0].id, true, "1");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().size() == 1; }));
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, true, "1");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return resumed"), "true");
 }
@@ -134,8 +134,8 @@ TEST(PlatformLuaTest, AnswersCallsAndSendsEventsFromLua) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return platform.pendingCallCount() .. ' ' .. tostring(math.type(slowId)) .. ' ' .. tostring(slowId ~= deniedId)"), "2 integer true");
-    ASSERT_FALSE(fixture.host().getPlatformCalls().empty());
-    EXPECT_EQ(fixture.host().getPlatformCalls().back().id, std::stoull(fixture.lua("return deniedId")));
+    ASSERT_FALSE(fixture.device().getPlatformCalls().empty());
+    EXPECT_EQ(fixture.device().getPlatformCalls().back().id, std::stoull(fixture.lua("return deniedId")));
 
     fixture.runLua("platform.resolve(slowId, true, {done = true}) platform.resolve(deniedId, false, {message = 'no network'})");
     fixture.runLua("platform.emit('app.link', {url = 'island://beach'})");
@@ -166,13 +166,13 @@ TEST(PlatformLuaTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
         end)
     )");
     // clang-format on
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 3U);
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 3U);
     fixture.engine().getPlatform().resolve(std::stoull(fixture.lua("return typed.id")), false, R"({"message": "The store is closed.", "code": "closed", "data": {"retry": 30}})");
     EXPECT_EQ(fixture.lua("return given:cancel()"), "true");
 
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return summary ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return summary"), "timeout|The platform call \"store.slow\" timed out.|closed|The store is closed.|30|cancelled|true|Island|7");
-    EXPECT_EQ(fixture.host().getCancelledCalls(), (std::vector<std::uint64_t>{std::stoull(fixture.lua("return given.id")), std::stoull(fixture.lua("return slow.id"))}));
+    EXPECT_EQ(fixture.device().getCancelledCalls(), (std::vector<std::uint64_t>{std::stoull(fixture.lua("return given.id")), std::stoull(fixture.lua("return slow.id"))}));
     EXPECT_EQ(fixture.lua("return given:cancel()"), "false");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
@@ -196,10 +196,10 @@ TEST(PlatformLuaTest, SendsCallsAndRetainsEventsFromLua) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return table.concat(tracked, ',') .. ' ' .. platform.pendingCallCount()"), "start 0");
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
-    EXPECT_EQ(fixture.host().getPlatformCalls().front().method, "store.restore");
-    EXPECT_EQ(fixture.host().getPlatformCalls().front().paramsJson, "{}");
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls().front().id, true, "true");
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
+    EXPECT_EQ(fixture.device().getPlatformCalls().front().method, "store.restore");
+    EXPECT_EQ(fixture.device().getPlatformCalls().front().paramsJson, "{}");
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls().front().id, true, "true");
     fixture.frames(1);
 
     // The retained event waited for the listener that connected after it, and the plain one was dropped.
@@ -237,8 +237,8 @@ TEST(PlatformLuaTest, SendsAndReceivesBytesNextToJson) {
 
     // The marked strings cross as buffers, while a plain string with the same bytes stays text.
     const auto bytesOf = [](std::string_view text) { return std::vector<std::byte>(reinterpret_cast<const std::byte*>(text.data()), reinterpret_cast<const std::byte*>(text.data()) + text.size()); };
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
-    const haylen::platform::HeadlessHost::PlatformCall& stored = fixture.host().getPlatformCalls()[0];
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
+    const haylen::platform::HeadlessDevice::PlatformCall& stored = fixture.device().getPlatformCalls()[0];
     const haylen::core::Json params = haylen::core::Json::parse(stored.paramsJson);
     ASSERT_EQ(stored.buffers.size(), 2U);
     const std::optional<std::size_t> photo = haylen::core::JsonBytes::findReference(params.at("photo"));
@@ -287,8 +287,8 @@ TEST(PlatformLuaTest, SharesDataViewsWithNativeCodeWithoutCopies) {
     // clang-format on
 
     // Native code reads the bytes of Lua in place and writes into them, and Lua sees the change in its own view.
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
-    const haylen::platform::HeadlessHost::PlatformCall& shown = fixture.host().getPlatformCalls()[0];
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
+    const haylen::platform::HeadlessDevice::PlatformCall& shown = fixture.device().getPlatformCalls()[0];
     ASSERT_EQ(shown.views.size(), 1U);
     EXPECT_EQ(haylen::core::Json::parse(shown.paramsJson).at("frame").at("size"), 5);
     std::memcpy(shown.views[0].data(), "FRAME", 5);
@@ -346,7 +346,7 @@ TEST(PlatformLuaTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
         {"plugins/ads-kit/source/init.lua", "local handle = require('haylen.platform').plugin('ads-kit') return {handle = handle}"},
     });
     // clang-format on
-    fixture.host().setNativePlugins({"ads-kit"});
+    fixture.device().setNativePlugins({"ads-kit"});
     // clang-format off
     fixture.runLua(R"(
         platform = require('haylen.platform')
@@ -363,7 +363,7 @@ TEST(PlatformLuaTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
     EXPECT_EQ(fixture.lua("return tostring(platform.plugin('sign-in').native)"), "false");
 
     // Calls, sends and events of the handle carry the id of the plugin in front of their names, and a send creates no call.
-    const std::vector<haylen::platform::HeadlessHost::PlatformCall>& calls = fixture.host().getPlatformCalls();
+    const std::vector<haylen::platform::HeadlessDevice::PlatformCall>& calls = fixture.device().getPlatformCalls();
     ASSERT_EQ(calls.size(), 2U);
     EXPECT_EQ(calls[0].method, "ads-kit.show");
     EXPECT_EQ(calls[0].paramsJson, R"({"format":"banner"})");

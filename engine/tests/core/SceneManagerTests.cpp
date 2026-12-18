@@ -1205,7 +1205,7 @@ TEST_F(SceneManagerTest, EasesTransitionsOnRealTime) {
 TEST_F(SceneManagerTest, ShortensOrSkipsTransitionsUnderReducedMotion) {
     std::vector<std::string> log;
     test::EngineFixture fixture;
-    fixture.host().setAccessibilitySettings({.reducedMotion = true});
+    fixture.device().setAccessibilitySettings({.reducedMotion = true});
     fixture.frames(1);
     SceneManager& scenes = fixture.engine().getScenes();
     SceneManager::Transition skipped = graphics2d::SceneTransition::fade(1.0F);

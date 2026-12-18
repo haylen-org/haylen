@@ -16,7 +16,7 @@
 
 namespace consumer {
 
-// An app of a project that adds the engine like another repository does, whose scene writes one line in the safe area. Launched with the argument `--quit`, as the run on the headless host is, it quits once it drew that line.
+// An app of a project that adds the engine like another repository does, whose scene writes one line in the safe area. Launched with the argument `--quit`, as the run on the headless platform is, it quits once it drew that line.
 class ConsumerApp final : public haylen::core::Application {
   public:
     static constexpr std::string_view kQuitArgument = "--quit";

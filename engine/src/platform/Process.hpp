@@ -7,7 +7,9 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Application.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/EmbeddingService.hpp"
@@ -25,11 +27,13 @@ class Player;
 // The process that plays apps, which holds what outlives every app of the process: the services of the platform, what the system reported, the events that other threads post, the native views of plugins, the kernel with the plugin of the runtime and the player. The entry file of each platform folder and every port start it first, and one process lives at a time, so its parts reach it through `getCurrent`. The process of an executable lives until the process exits, since other threads may still use it then.
 class Process final {
   public:
-    // What the entry file tells of its runtime: the name of its plugin `haylen.platform.<name>`, the functions that add the services of its capabilities to that plugin before the services of the platform exist, and the function that creates the services of its platform, whose provisions the plugin provides too.
+    // What the entry file tells of its runtime: the name of its plugin `haylen.platform.<name>`, the functions that add the services of its capabilities to that plugin before the services of the platform exist, and the function that creates the services of its platform, whose provisions the plugin provides too. The application of every app and the plugins of the process come from the functions that the executable defines, unless the runtime names others, such as a test that plays an application of its own.
     struct Runtime {
         std::string_view name;
         std::vector<void (*)(RuntimePlugin& runtime)> capabilities;
         std::function<port::Services()> createServices;
+        std::function<std::unique_ptr<core::Application>()> createApplication = &core::Application::create;
+        std::function<void(core::PluginSet& set)> configureProcess = &core::Application::configureProcess;
     };
 
     // Starts the process with the plugin of the runtime, the services of its capabilities and the services of its platform, which the first launch phase starts, and provides the player as `haylen.core.Embedding`. Throws `std::logic_error` while another process lives, and `std::invalid_argument` as `Services::install` describes.
@@ -57,6 +61,16 @@ class Process final {
     // Hands over the plugin of the runtime, which joins the plugins of the process first, as the first launch phase configures them.
     [[nodiscard]] std::unique_ptr<core::Plugin> takeRuntime() noexcept {
         return std::move(runtimePlugin);
+    }
+
+    // Makes the application of the next app that the player starts.
+    [[nodiscard]] std::unique_ptr<core::Application> createApplication() const {
+        return applications();
+    }
+
+    // Adds the plugins of the process after the plugin of the runtime.
+    void configureProcess(core::PluginSet& set) const {
+        processPlugins(set);
     }
 
     // The services of the platform as the player reaches them.
@@ -138,6 +152,8 @@ class Process final {
     NativeViews nativeViews;
     core::Kernel kernel;
     std::unique_ptr<core::Plugin> runtimePlugin;
+    std::function<std::unique_ptr<core::Application>()> applications;
+    std::function<void(core::PluginSet& set)> processPlugins;
     std::unique_ptr<Player> player;
     std::mutex postedMutex;
     std::vector<Event> posted;

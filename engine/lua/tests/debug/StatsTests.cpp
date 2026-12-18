@@ -419,7 +419,7 @@ TEST(StatsTest, ReturnsTheAgeOfTheInputWhereTheDeviceReportsIt) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(debugging.stats().frame.inputAge)"), "nil");
 
-    fixture.host().getGpu().setInputAge(0.0125);
+    fixture.device().getGpu().setInputAge(0.0125);
     EXPECT_EQ(fixture.lua("return string.format('%.1f', debugging.stats().frame.inputAge)"), "12.5");
 }
 

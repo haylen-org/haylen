@@ -23,8 +23,9 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "platform/ConsoleRelay.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/NativeHost.hpp"
 #include "platform/headless/HeadlessPlayer.hpp"
+#include "support/EngineFixture.hpp"
 #include "support/EventLoop.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
@@ -173,11 +174,11 @@ TEST(DevelopmentConnectionTest, AppliesPushedFilesAndRefusesPathsOutsideThePacka
     EXPECT_NE(bytes->at("output").get<std::string>().find("\xEF\xBF\xBD"), std::string::npos);
 
     // The restart that the server asks for restarts the app, which tells the server why.
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().isRestartRequested(); }));
     ASSERT_TRUE(fixture.frameUntil([&] { return std::ranges::any_of(server.getMessages(), [](const haylen::core::Json& message) { return message.at("type") == "report" && message.value("restarted", false); }); }));
     listener.stop();
     const std::scoped_lock lock(linesMutex);
     EXPECT_TRUE(std::ranges::any_of(lines, [](const std::string& line) { return line.find("The development server sent the path \"../secret.lua\", which is not a file of the package, so it was refused.") != std::string::npos; }));
+    EXPECT_TRUE(std::ranges::any_of(lines, [](const std::string& line) { return line.find("The developer restarted the app from the development server.") != std::string::npos; }));
     EXPECT_EQ(std::ranges::count_if(lines, [](const std::string& line) { return line.find("The development server sent a message that this engine does not know.") != std::string::npos; }), 4);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
@@ -225,9 +226,8 @@ TEST(DevelopmentConnectionTest, PlaysALaunchedAppInDevelopmentWithTheServerItNam
 // A line of the console that the server sends just before the session ends, such as the session of a launched app that quits in the frame the line arrives, never answers into the connection that is gone.
 TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     PushingServer server;
-    const test::TemporaryDirectory directory;
-    haylen::platform::HeadlessHost host(directory.getPath());
-    host.launchProcess();
+    test::EngineFixture fixture;
+    haylen::platform::NativeHost host;
     (void)haylen::platform::ConsoleRelay::take();
     (void)haylen::platform::ConsoleRelay::takeCommandRequests();
 

@@ -4,7 +4,7 @@ This guide explains how the benchmarks of the engine measure the renderer on the
 
 ## Two ways to draw
 
-Most benchmarks run the engine on the headless host, the host of the engine tests. By default it draws through the null GPU device, which takes every draw call and upload without a GPU. So the numbers show what the frame thread spends to record, sort, batch and submit a frame, and they are the same on every machine with the same processor.
+Most benchmarks run the engine on the headless platform, the host of the engine tests. By default it draws through the null GPU device, which takes every draw call and upload without a GPU. So the numbers show what the frame thread spends to record, sort, batch and submit a frame, and they are the same on every machine with the same processor.
 
 The benchmarks that draw also run on a real GPU device of the build. The option `--graphics-api` names the graphics API, and the option `--gpu` runs the benchmark once on every API that the build compiled:
 
@@ -20,7 +20,7 @@ The `render` benchmark draws 3D with the shader packages of 3D that the build ke
 
 ## How the headless benchmarks draw on a GPU
 
-A headless benchmark that names an API makes the device of that API without a window. The device draws every frame of the engine offscreen: each pass that would draw into the window draws into a render target of the size of the framebuffer of the headless host, 1920 by 1080 pixels, with one sample. Every other pass, such as a render target or a lit scene, draws as it does in an app. The frames present nothing, and the device runs without the validation of its API, as an app of the Release configuration does. OpenGL draws through an offscreen context, the same one that the [GPU tests](testing.md#the-gpu-tests) use: a pixel buffer of EGL on Linux and a hidden window of WGL on Windows.
+A headless benchmark that names an API makes the device of that API without a window. The device draws every frame of the engine offscreen: each pass that would draw into the window draws into a render target of the size of the framebuffer of the headless platform, 1920 by 1080 pixels, with one sample. Every other pass, such as a render target or a lit scene, draws as it does in an app. The frames present nothing, and the device runs without the validation of its API, as an app of the Release configuration does. OpenGL draws through an offscreen context, the same one that the [GPU tests](testing.md#the-gpu-tests) use: a pixel buffer of EGL on Linux and a hidden window of WGL on Windows.
 
 So the GPU does the real work of every frame, and the device waits for it as it does in a window, through its fixed number of frames in flight. A device that cannot start on the machine, such as Vulkan without a driver, prints the reason, and `--gpu` goes on with the next API. A device that the GPU loses while the benchmark measures, such as in a reset of the GPU, stops the benchmark with the reason and the exit status 4, since the frames after it measure nothing. The offscreen context of OpenGL asks to be lost when the GPU resets, as the contexts of apps do, so a reset ends that way instead of in a wait for a frame that the GPU never finishes.
 

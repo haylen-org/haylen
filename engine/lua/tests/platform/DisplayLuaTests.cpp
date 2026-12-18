@@ -10,7 +10,7 @@
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Outputs.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -33,7 +33,7 @@ class DisplayLuaTest : public ::testing::Test {
     }
 
     static void openOutput(test::LuaFixture& fixture) {
-        fixture.host().setDisplays(twoDisplays());
+        fixture.device().setDisplays(twoDisplays());
         fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
         fixture.runLua("display = require('haylen.display') events = require('haylen.events') heard = {} "
                        "for _, name in ipairs({'outputShown', 'outputHidden', 'outputResized', 'outputClosed', 'outputInput'}) do "
@@ -42,14 +42,14 @@ class DisplayLuaTest : public ::testing::Test {
     }
 
     static void report(test::LuaFixture& fixture, int width, int height) {
-        fixture.host().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}}, .scale = 1.0F});
+        fixture.device().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}}, .scale = 1.0F});
         fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 1});
     }
 };
 
 TEST_F(DisplayLuaTest, ListsTheDisplaysWithTheirModes) {
     test::LuaFixture fixture;
-    fixture.host().setDisplays(twoDisplays());
+    fixture.device().setDisplays(twoDisplays());
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.runLua("display = require('haylen.display') window = require('haylen.window')");
     EXPECT_EQ(fixture.lua("local all = display.list() return #all .. ' ' .. all[1].id .. ' ' .. all[1].name .. ' ' .. tostring(all[1].workArea) .. ' ' .. all[1].scale .. ' ' .. all[1].refreshRate .. ' ' .. tostring(all[1].primary)"), "2 main-id main Rect(0.0, 25.0, 1920.0, 1055.0) 2.0 120.0 true");
@@ -57,11 +57,11 @@ TEST_F(DisplayLuaTest, ListsTheDisplaysWithTheirModes) {
 
     // The display of the window holds most of it, and a window placed by the id of a display lands there.
     EXPECT_EQ(fixture.lua("return display.current().id"), "main-id");
-    fixture.host().setFrame({2200.0F, 100.0F, 640.0F, 480.0F});
+    fixture.device().setFrame({2200.0F, 100.0F, 640.0F, 480.0F});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
     EXPECT_EQ(fixture.lua("return display.current().name"), "side");
     fixture.runLua("window.place({anchor = 'topLeft', display = 'main-id'})");
-    EXPECT_EQ(fixture.host().getFrame(), (haylen::math::Rect{0.0F, 25.0F, 640.0F, 480.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{0.0F, 25.0F, 640.0F, 480.0F}));
 }
 
 // A browser lists only the screen of the page before the person lets it see every screen, while it tells that the device has more, and the list holds them all once the page sees them.
@@ -70,12 +70,12 @@ TEST_F(DisplayLuaTest, TellsOfDisplaysThatTheBrowserHides) {
     fixture.runLua("display = require('haylen.display')");
     EXPECT_EQ(fixture.lua("return tostring(display.unlisted())"), "false");
 
-    fixture.host().setUnlistedDisplays(true);
+    fixture.device().setUnlistedDisplays(true);
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     EXPECT_EQ(fixture.lua("return #display.list() .. ' ' .. tostring(display.unlisted())"), "1 true");
 
-    fixture.host().setUnlistedDisplays(false);
-    fixture.host().setDisplays(twoDisplays());
+    fixture.device().setUnlistedDisplays(false);
+    fixture.device().setDisplays(twoDisplays());
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     EXPECT_EQ(fixture.lua("return #display.list() .. ' ' .. tostring(display.unlisted())"), "2 false");
 }
@@ -83,9 +83,9 @@ TEST_F(DisplayLuaTest, TellsOfDisplaysThatTheBrowserHides) {
 // The list holds every display when the promise of the request resolves, and a refusal rejects with the sentence and the code of the browser.
 TEST_F(DisplayLuaTest, AsksForEveryScreen) {
     test::LuaFixture fixture;
-    fixture.host().setUnlistedDisplays(true);
-    fixture.host().setDisplays(twoDisplays());
-    fixture.host().setEveryScreenAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The person has not allowed the page to see every screen."});
+    fixture.device().setUnlistedDisplays(true);
+    fixture.device().setDisplays(twoDisplays());
+    fixture.device().setEveryScreenAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The person has not allowed the page to see every screen."});
 
     // clang-format off
     fixture.runLua(R"(
@@ -104,7 +104,7 @@ TEST_F(DisplayLuaTest, AsksForEveryScreen) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "1"; }));
     EXPECT_EQ(fixture.lua("return answers[1]"), "denied: The person has not allowed the page to see every screen.");
 
-    fixture.host().setEveryScreenAnswer({.state = haylen::platform::SystemAnswer::State::Granted});
+    fixture.device().setEveryScreenAnswer({.state = haylen::platform::SystemAnswer::State::Granted});
     fixture.runLua("ask()");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "2"; }));
     EXPECT_EQ(fixture.lua("return answers[2]"), "2 false");
@@ -118,7 +118,7 @@ TEST_F(DisplayLuaTest, PublishesEveryDisplayThatConnectsDisconnectsOrChanges) {
                    "events.on(name, function(info) heard[#heard + 1] = name .. ' ' .. info.display .. (info.name and (' ' .. info.name) or '') end) end");
 
     std::vector<haylen::platform::Display> displays = twoDisplays();
-    fixture.host().setDisplays(displays);
+    fixture.device().setDisplays(displays);
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "displayDisconnected headless headless, displayConnected main-id main, displayConnected side-id side, windowDisplayChanged main-id");
@@ -126,7 +126,7 @@ TEST_F(DisplayLuaTest, PublishesEveryDisplayThatConnectsDisconnectsOrChanges) {
     // A display whose work area changed is published once, and a report without changes publishes nothing.
     fixture.runLua("heard = {}");
     displays[1].workArea.height = 990.0F;
-    fixture.host().setDisplays(displays);
+    fixture.device().setDisplays(displays);
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.frames(1);
@@ -134,10 +134,10 @@ TEST_F(DisplayLuaTest, PublishesEveryDisplayThatConnectsDisconnectsOrChanges) {
 
     // The window moves to the display that stays when the one that held it disconnects.
     fixture.runLua("heard = {}");
-    fixture.host().setFrame({2000.0F, 0.0F, 640.0F, 480.0F});
+    fixture.device().setFrame({2000.0F, 0.0F, 640.0F, 480.0F});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
-    fixture.host().setDisplays({displays[0]});
-    fixture.host().setFrame({0.0F, 0.0F, 640.0F, 480.0F});
+    fixture.device().setDisplays({displays[0]});
+    fixture.device().setFrame({0.0F, 0.0F, 640.0F, 480.0F});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "windowDisplayChanged side-id, displayDisconnected side-id side, windowDisplayChanged main-id");
@@ -147,22 +147,22 @@ TEST_F(DisplayLuaTest, PublishesEveryDisplayThatConnectsDisconnectsOrChanges) {
 
 TEST_F(DisplayLuaTest, GoesFullscreenOnAChosenDisplayInAChosenMode) {
     test::LuaFixture fixture;
-    fixture.host().setDisplays(twoDisplays());
+    fixture.device().setDisplays(twoDisplays());
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.runLua("display = require('haylen.display') window = require('haylen.window')");
 
     // The window covers the display it goes fullscreen on, and a mode of the display makes the fullscreen exclusive, at the highest rate of its size when it names none.
     fixture.runLua("window.setFullscreen(true, {display = 'side-id', mode = display.list()[2].modes[2]})");
-    EXPECT_TRUE(fixture.host().isFullscreen());
-    EXPECT_EQ(fixture.host().getFrame(), (haylen::math::Rect{1920.0F, 0.0F, 1280.0F, 1024.0F}));
-    EXPECT_EQ(fixture.host().getFullscreenTarget().display, "side-id");
-    ASSERT_TRUE(fixture.host().getFullscreenTarget().mode.has_value());
-    EXPECT_EQ(fixture.host().getFullscreenTarget().mode->refreshRate, 75.0F);
+    EXPECT_TRUE(fixture.device().isFullscreen());
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{1920.0F, 0.0F, 1280.0F, 1024.0F}));
+    EXPECT_EQ(fixture.device().getFullscreenTarget().display, "side-id");
+    ASSERT_TRUE(fixture.device().getFullscreenTarget().mode.has_value());
+    EXPECT_EQ(fixture.device().getFullscreenTarget().mode->refreshRate, 75.0F);
     fixture.runLua("window.setFullscreen(true, {mode = {width = 3840, height = 2160}, display = 'main-id'})");
-    EXPECT_EQ(fixture.host().getFullscreenTarget().mode->refreshRate, 120.0F);
+    EXPECT_EQ(fixture.device().getFullscreenTarget().mode->refreshRate, 120.0F);
     fixture.runLua("window.setFullscreen(false)");
-    EXPECT_FALSE(fixture.host().isFullscreen());
-    EXPECT_FALSE(fixture.host().getFullscreenTarget().mode.has_value());
+    EXPECT_FALSE(fixture.device().isFullscreen());
+    EXPECT_FALSE(fixture.device().getFullscreenTarget().mode.has_value());
 
     EXPECT_NE(fixture.lua("window.setFullscreen(true, {display = 'gone'})").find("There is no display \"gone\" to go fullscreen on."), std::string::npos);
     EXPECT_NE(fixture.lua("window.setFullscreen(true, {display = 'side-id', mode = {width = 800, height = 600, refreshRate = 60}})").find("The display \"side-id\" has no mode of 800 by 600 pixels at 60 frames per second."), std::string::npos);
@@ -175,14 +175,14 @@ TEST_F(DisplayLuaTest, GoesFullscreenOnAChosenDisplayInAChosenMode) {
 TEST_F(DisplayLuaTest, AnnouncesAnOutputOnceItsWindowReachedItsPlace) {
     test::LuaFixture fixture;
     openOutput(fixture);
-    fixture.host().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = 2560, .height = 1440, .windowWidth = 2560, .windowHeight = 1440}}, .scale = 2.0F, .placed = false});
+    fixture.device().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = 2560, .height = 1440, .windowWidth = 2560, .windowHeight = 1440}}, .scale = 2.0F, .placed = false});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 1});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.state .. ' ' .. tostring(output.shown) .. ' ' .. table.concat(heard, ', ')"), "opening false ");
-    const std::vector<haylen::gpu::NullDevice::PassRecord>& passes = fixture.host().getGpu().getLastFrame().passes;
+    const std::vector<haylen::gpu::NullDevice::PassRecord>& passes = fixture.device().getGpu().getLastFrame().passes;
     EXPECT_NE(std::ranges::find_if(passes, [](const haylen::gpu::NullDevice::PassRecord& pass) { return pass.surface == 1; }), passes.end());
 
-    fixture.host().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = 1920, .height = 1080, .windowWidth = 1920, .windowHeight = 1080}}, .scale = 1.0F});
+    fixture.device().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = 1920, .height = 1080, .windowWidth = 1920, .windowHeight = 1080}}, .scale = 1.0F});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 1});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.width .. 'x' .. output.height .. ' ' .. output.scale .. ' ' .. table.concat(heard, ', ')"), "shown 1920x1080 1.0 outputShown 1920");
@@ -191,8 +191,8 @@ TEST_F(DisplayLuaTest, AnnouncesAnOutputOnceItsWindowReachedItsPlace) {
 TEST_F(DisplayLuaTest, ShowsAnOutputOnAnotherDisplay) {
     test::LuaFixture fixture;
     showOutput(fixture, 1280, 1024);
-    ASSERT_EQ(fixture.host().getOutputRequests().size(), 1U);
-    const haylen::platform::HeadlessHost::OutputRequest& request = fixture.host().getOutputRequests().front();
+    ASSERT_EQ(fixture.device().getOutputRequests().size(), 1U);
+    const haylen::platform::HeadlessDevice::OutputRequest& request = fixture.device().getOutputRequests().front();
     EXPECT_EQ(request.display, "side-id");
     EXPECT_FALSE(request.options.fullscreen);
     EXPECT_EQ(request.options.size, (haylen::math::Vec2{800.0F, 600.0F}));
@@ -201,8 +201,8 @@ TEST_F(DisplayLuaTest, ShowsAnOutputOnAnotherDisplay) {
     // The output draws its target into a surface of its own at the end of the frame, cleared to its color around the target.
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.width .. 'x' .. output.height .. ' ' .. tostring(output.target ~= nil) .. ' ' .. table.concat(heard, ', ')"), "shown 1280x1024 true outputShown 1280");
-    EXPECT_EQ(fixture.host().getGpu().getAddedSurfaces().size(), 1U);
-    const std::vector<haylen::gpu::NullDevice::PassRecord>& passes = fixture.host().getGpu().getLastFrame().passes;
+    EXPECT_EQ(fixture.device().getGpu().getAddedSurfaces().size(), 1U);
+    const std::vector<haylen::gpu::NullDevice::PassRecord>& passes = fixture.device().getGpu().getLastFrame().passes;
     const auto presented = std::ranges::find_if(passes, [](const haylen::gpu::NullDevice::PassRecord& pass) { return pass.surface == 1; });
     ASSERT_NE(presented, passes.end());
     EXPECT_TRUE(presented->swapchain);
@@ -212,9 +212,9 @@ TEST_F(DisplayLuaTest, ShowsAnOutputOnAnotherDisplay) {
     // A surface that resizes gives the output a target of its size, and one that goes away hides the output until it comes back.
     fixture.runLua("heard = {}");
     report(fixture, 640, 512);
-    fixture.host().setOutputReport(1, {});
+    fixture.device().setOutputReport(1, {});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 1});
-    EXPECT_TRUE(fixture.host().getGpu().getAddedSurfaces().empty());
+    EXPECT_TRUE(fixture.device().getGpu().getAddedSurfaces().empty());
     report(fixture, 640, 512);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.width .. ' ' .. table.concat(heard, ', ')"), "640 outputResized 640, outputHidden , outputShown 640");
@@ -227,13 +227,13 @@ TEST_F(DisplayLuaTest, ShowsAnOutputOnAnotherDisplay) {
 
     // A person that closes the window of the output ends it, and the platform forgets it once the GPU device let go of its surface.
     fixture.runLua("heard = {}");
-    fixture.host().setOutputReport(1, {.ending = haylen::platform::Output::Ending::Person});
+    fixture.device().setOutputReport(1, {.ending = haylen::platform::Output::Ending::Person});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 1});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.ending .. ' ' .. table.concat(heard, ', ')"), "closed person outputClosed person");
-    EXPECT_TRUE(fixture.host().getGpu().getAddedSurfaces().empty());
-    EXPECT_EQ(fixture.host().getClosedOutputs(), (std::vector<std::uint32_t>{1}));
-    EXPECT_EQ(fixture.host().getSurfacesAtClose(), (std::vector<std::size_t>{0}));
+    EXPECT_TRUE(fixture.device().getGpu().getAddedSurfaces().empty());
+    EXPECT_EQ(fixture.device().getClosedOutputs(), (std::vector<std::uint32_t>{1}));
+    EXPECT_EQ(fixture.device().getSurfacesAtClose(), (std::vector<std::size_t>{0}));
     EXPECT_TRUE(fixture.engine().getOutputs().getAll().empty());
 }
 
@@ -265,12 +265,12 @@ TEST_F(DisplayLuaTest, EndsTheOutputOfADisplayThatLeaves) {
     showOutput(fixture, 1280, 1024);
     fixture.frames(1);
     fixture.runLua("heard = {} events.on('displayDisconnected', function(info) heard[#heard + 1] = 'displayDisconnected ' .. info.display end)");
-    fixture.host().setDisplays({twoDisplays().front()});
+    fixture.device().setDisplays({twoDisplays().front()});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.ending .. ' ' .. table.concat(heard, ', ')"), "closed disconnected displayDisconnected side-id, outputClosed disconnected");
-    EXPECT_EQ(fixture.host().getClosedOutputs(), (std::vector<std::uint32_t>{1}));
-    EXPECT_EQ(fixture.host().getSurfacesAtClose(), (std::vector<std::size_t>{0}));
+    EXPECT_EQ(fixture.device().getClosedOutputs(), (std::vector<std::uint32_t>{1}));
+    EXPECT_EQ(fixture.device().getSurfacesAtClose(), (std::vector<std::size_t>{0}));
     EXPECT_TRUE(fixture.engine().getOutputs().getAll().empty());
 }
 
@@ -297,7 +297,7 @@ TEST_F(DisplayLuaTest, OpensOutputsOnlyWhereTheyCanShow) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.ending .. ' ' .. table.concat(heard, ', ')"), "app outputClosed app");
     fixture.runLua("heard = {} refused = display.open('side-id')");
-    fixture.host().setOutputReport(2, {.ending = haylen::platform::Output::Ending::Unsupported, .reason = "No outputs here."});
+    fixture.device().setOutputReport(2, {.ending = haylen::platform::Output::Ending::Unsupported, .reason = "No outputs here."});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 2});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return refused.state .. ' ' .. table.concat(heard, ', ')"), "closed outputClosed unsupported");

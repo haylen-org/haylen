@@ -162,7 +162,7 @@ class Device final {
     // Sends the regions of the dynamic textures that changed since the last upload and returns how many bytes they took, together with the images that the frame fills itself, such as the shadow atlas of the lights, since the GPU device takes the images of a frame in one call, and then generates the mip levels of the textures whose GPU makes them. The renderer calls it once per frame, before its passes.
     std::size_t uploadTextures(std::span<const gpu::Device::ImageWrite> frameImages = {});
 
-    // The name of the graphics API the device draws through, from `gpu::Device::kApiNames`: `metal`, `direct3D12`, `direct3D11`, `vulkan`, `openGl`, `openGlEs`, `webGl2`, `webGpu`, `port` for the device of a port, or `none` where nothing draws, such as the headless host of tests.
+    // The name of the graphics API the device draws through, from `gpu::Device::kApiNames`: `metal`, `direct3D12`, `direct3D11`, `vulkan`, `openGl`, `openGlEs`, `webGl2`, `webGpu`, `port` for the device of a port, or `none` where nothing draws, such as the headless platform of tests.
     [[nodiscard]] std::string_view getApiName() const noexcept;
 
     // The seconds the GPU took for the last frame that it finished, which lags the frame that runs by a frame or two, or nothing where the graphics API does not measure it. Metal measures it, and the other APIs do not.
@@ -171,7 +171,7 @@ class Device final {
     // The seconds from the moment the platform read the input of the last frame that the window showed until the display showed it, or nothing where the graphics API does not report when its frames reach the display. Metal, Direct3D 12, Direct3D 11 and Vulkan with `VK_GOOGLE_display_timing` report it.
     [[nodiscard]] std::optional<double> getInputAge() const noexcept;
 
-    // The name of the GPU the device runs on, as its graphics API reports it: the name of the Metal device, the description of the DXGI adapter behind Direct3D 11, the `GL_RENDERER` string of OpenGL and WebGL 2, and the adapter info of WebGPU. It is empty where the API reports none, such as on the headless host of tests.
+    // The name of the GPU the device runs on, as its graphics API reports it: the name of the Metal device, the description of the DXGI adapter behind Direct3D 11, the `GL_RENDERER` string of OpenGL and WebGL 2, and the adapter info of WebGPU. It is empty where the API reports none, such as on the headless platform of tests.
     [[nodiscard]] std::string getAdapterName() const;
     [[nodiscard]] int getMaxTextureSize() const noexcept;
 

@@ -44,7 +44,7 @@ TEST(NativeViewsTest, CountsNestedCovers) {
 
 TEST(NativeViewsTest, TakesReservationsAndCoversFromOtherThreads) {
     test::EngineFixture fixture;
-    NativeViews& views = fixture.host().getNativeViews();
+    NativeViews& views = fixture.device().getNativeViews();
     std::atomic<bool> done = false;
     // clang-format off
     std::jthread native([&views, &done] {

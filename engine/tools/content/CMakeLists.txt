@@ -28,7 +28,7 @@ haylen_enable_warnings(haylen-content-tool)
 haylen_enable_coverage(haylen-content-tool)
 
 add_executable(haylen-content ContentToolMain.cpp)
-# The tool reads the configuration of apps with the engine, whose graphics calls the headless host completes without a device.
-target_link_libraries(haylen-content PRIVATE haylen-content-tool haylen-headless-host)
+# The tool reads the configuration of apps with the engine, whose graphics calls the null GPU device of the headless runtime completes.
+target_link_libraries(haylen-content PRIVATE haylen-content-tool haylen-headless-runtime)
 set_target_properties(haylen-content PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 haylen_enable_warnings(haylen-content)

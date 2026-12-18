@@ -809,7 +809,7 @@ A Debug build of the engine has no optimizations, so it runs physics several tim
 
 ### The physics benchmark
 
-The command `haylen engine bench --suite physics` builds `haylen-physics-benchmark` in Release and runs it on the headless host. It prints the workers of the job system. Then, for each scene, it prints the average time of one step or one operation in milliseconds. These numbers come from an Apple silicon Mac with a Release build. Absolute values vary from machine to machine and from run to run.
+The command `haylen engine bench --suite physics` builds `haylen-physics-benchmark` in Release and runs it on the headless platform. It prints the workers of the job system. Then, for each scene, it prints the average time of one step or one operation in milliseconds. These numbers come from an Apple silicon Mac with a Release build. Absolute values vary from machine to machine and from run to run.
 
 | Scene | What it measures | Average ms |
 | --- | --- | --- |

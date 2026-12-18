@@ -31,6 +31,8 @@ namespace haylen::lua {
 // Starts apps in development and saves their files the way an editor does, one batch per save.
 class ModuleReloadTest : public ::testing::Test {
   protected:
+    static constexpr double kFrame = 1.0 / 60.0;
+
     void TearDown() override {
         haylen::core::Log::removeListener(listener);
     }
@@ -41,7 +43,7 @@ class ModuleReloadTest : public ::testing::Test {
         fixture->frames(1);
     }
 
-    // Writes the files, queues their paths in the development session and runs the frame that applies them.
+    // Writes the files, queues their paths in the development session and runs the frame that applies them on the engine itself, so a restart that the batch asks for stays for the test to read instead of the player acting on it.
     void edit(const std::map<std::string, std::string>& files) {
         std::vector<std::string> paths;
         for (const auto& [path, source] : files) {
@@ -50,14 +52,14 @@ class ModuleReloadTest : public ::testing::Test {
         }
 
         fixture->developmentSession().addChanges(paths);
-        fixture->frames(1);
+        fixture->engine().frame(kFrame);
     }
 
     std::string lua(const std::string& source) {
         return fixture->lua(source);
     }
 
-    // Saves the files, removes the removed ones and returns the report of the batch that applied both.
+    // Saves the files, removes the removed ones and returns the report of the batch that applied both, which a frame of the engine itself applies as `edit` does.
     haylen::core::Json applyAndReport(const std::map<std::string, std::string>& files, const std::vector<std::string>& removed = {}) {
         haylen::core::Json report;
         const haylen::core::LifetimeSource reporting;
@@ -74,7 +76,7 @@ class ModuleReloadTest : public ::testing::Test {
         }
 
         fixture->developmentSession().addChanges(paths);
-        fixture->frames(1);
+        fixture->engine().frame(kFrame);
         return report;
     }
 

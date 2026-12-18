@@ -59,7 +59,7 @@ class NavigationTest : public ::testing::Test, public test::LuaUiFixture {
 
     // Makes the window as narrow as a phone in portrait, with one UI unit for each point of the screen.
     void usePhone() {
-        getFixture().host().resize({480.0F, 1000.0F});
+        getFixture().device().resize({480.0F, 1000.0F});
         getUi().setScaling({.mode = haylen::ui::Scaling::Mode::Physical, .factor = 1.0F});
         frames(3);
     }
@@ -676,7 +676,7 @@ TEST_F(NavigationTest, SlidesADrawerFromTheStartEdgeAndOutByADrag) {
 
 // While the system asks for reduced motion, a drawer fades in where it rests instead of sliding.
 TEST_F(NavigationTest, FadesADrawerInPlaceWhileMotionIsReduced) {
-    getFixture().host().setAccessibilitySettings({.reducedMotion = true});
+    getFixture().device().setAccessibilitySettings({.reducedMotion = true});
     frames(2);
     const auto menu = make("menu");
     static_cast<void>(getNavigation().present(menu, {.style = haylen::ui::Presentation::Style::Drawer}));

@@ -59,9 +59,9 @@ class NetRedrawTest : public WebSocketFixture {
 
     // Runs frames and returns how many of them the device committed.
     [[nodiscard]] std::uint64_t drawn(int count) {
-        const std::uint64_t before = app.host().getGpu().getCommittedFrames();
+        const std::uint64_t before = app.device().getGpu().getCommittedFrames();
         app.frames(count);
-        return app.host().getGpu().getCommittedFrames() - before;
+        return app.device().getGpu().getCommittedFrames() - before;
     }
 
     EchoServer server;

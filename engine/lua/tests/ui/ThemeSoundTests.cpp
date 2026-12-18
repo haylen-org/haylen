@@ -13,7 +13,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -191,7 +191,7 @@ TEST_F(ThemeSoundTest, StylesReplaceOrSilenceTheSoundsOfTheirNodes) {
 TEST_F(ThemeSoundTest, KeepsTheSoundsOfTheChosenThemeWhileTheSystemAsksForHigherContrast) {
     useTheme(R"({name = 'sounding', sounds = {press = {sound = 'ui/short.wav', bus = 'press'}}})");
     auto gui = mount(R"({"kind": "button", "id": "play", "text": "Play"})");
-    getFixture().host().setAccessibilitySettings({.highContrast = true});
+    getFixture().device().setAccessibilitySettings({.highContrast = true});
     frames(2);
     ASSERT_EQ(getUi().getTheme().getName(), "darkHighContrast");
 

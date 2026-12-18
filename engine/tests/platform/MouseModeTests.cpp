@@ -20,8 +20,8 @@ class MouseModeTest : public ::testing::Test {
         return states;
     }
 
-    [[nodiscard]] Window& window() noexcept {
-        return fixture.host();
+    [[nodiscard]] Window& window() {
+        return fixture.engine().getWindow();
     }
 
     test::EngineFixture fixture;
@@ -43,7 +43,7 @@ TEST_F(MouseModeTest, TakesEveryModeThatThePlatformGrants) {
 TEST_F(MouseModeTest, KeepsTheModeBeforeARequestThatThePlatformRefuses) {
     ASSERT_EQ(request(Window::MouseMode::Hidden).size(), 1U);
 
-    fixture.host().setWindowAnswer({.state = SystemAnswer::State::Denied, .message = "The browser locks the pointer only during a click or a key of the person."});
+    fixture.device().setWindowAnswer({.state = SystemAnswer::State::Denied, .message = "The browser locks the pointer only during a click or a key of the person."});
     const std::vector<SystemAnswer::State>& states = request(Window::MouseMode::Locked);
     ASSERT_EQ(states.size(), 1U);
     EXPECT_EQ(states.front(), SystemAnswer::State::Denied);
@@ -51,28 +51,28 @@ TEST_F(MouseModeTest, KeepsTheModeBeforeARequestThatThePlatformRefuses) {
 }
 
 TEST_F(MouseModeTest, LeavesTheModeToANewerRequestThatThePlatformGrantedFirst) {
-    fixture.host().holdMouseModeAnswer();
+    fixture.device().holdMouseModeAnswer();
     const std::vector<SystemAnswer::State>& lock = request(Window::MouseMode::Locked);
     EXPECT_TRUE(lock.empty());
 
     ASSERT_EQ(request(Window::MouseMode::Hidden).size(), 1U);
     EXPECT_EQ(window().getMouseMode(), Window::MouseMode::Hidden);
 
-    fixture.host().answerHeldMouseMode({.state = SystemAnswer::State::Granted});
+    fixture.device().answerHeldMouseMode({.state = SystemAnswer::State::Granted});
     ASSERT_EQ(lock.size(), 1U);
     EXPECT_EQ(lock.front(), SystemAnswer::State::Granted);
     EXPECT_EQ(window().getMouseMode(), Window::MouseMode::Hidden);
 }
 
 TEST_F(MouseModeTest, TakesTheModeOfALateGrantWhenTheNewerRequestWasRefused) {
-    fixture.host().holdMouseModeAnswer();
+    fixture.device().holdMouseModeAnswer();
     const std::vector<SystemAnswer::State>& lock = request(Window::MouseMode::Locked);
 
-    fixture.host().setWindowAnswer({.state = SystemAnswer::State::Unsupported, .message = "A browser keeps no pointer inside a page."});
+    fixture.device().setWindowAnswer({.state = SystemAnswer::State::Unsupported, .message = "A browser keeps no pointer inside a page."});
     ASSERT_EQ(request(Window::MouseMode::Confined).size(), 1U);
     EXPECT_EQ(window().getMouseMode(), Window::MouseMode::Normal);
 
-    fixture.host().answerHeldMouseMode({.state = SystemAnswer::State::Granted});
+    fixture.device().answerHeldMouseMode({.state = SystemAnswer::State::Granted});
     ASSERT_EQ(lock.size(), 1U);
     EXPECT_EQ(window().getMouseMode(), Window::MouseMode::Locked);
 }

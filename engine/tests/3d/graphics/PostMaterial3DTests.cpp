@@ -72,7 +72,7 @@ class PostMaterial3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::size_t countPasses() {
-        return fixture.host().getGpu().getLastFrame().passes.size();
+        return fixture.device().getGpu().getLastFrame().passes.size();
     }
 
     test::EngineFixture fixture;

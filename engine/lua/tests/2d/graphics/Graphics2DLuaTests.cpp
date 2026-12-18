@@ -247,7 +247,7 @@ TEST_F(Graphics2DLuaTest, ControlsCameras) {
 
 TEST_F(Graphics2DLuaTest, KeepsCamerasInStepWithTheVisibleArea) {
     lua("camera = graphics2d.newCamera() camera.limits = {0, 0, 4000, 1000}");
-    fixture.host().resize({2400.0F, 1080.0F});
+    fixture.device().resize({2400.0F, 1080.0F});
     fixture.frames(1);
 
     // The default expand scaling widens the visible area, and a camera made before the resize sees it too.
@@ -306,7 +306,7 @@ TEST_F(Graphics2DLuaTest, DrawsParallaxLayers) {
 }
 
 TEST_F(Graphics2DLuaTest, DrawsShapesTextMeshesAndLights) {
-    fixture.host().resize({960.0F, 540.0F});
+    fixture.device().resize({960.0F, 540.0F});
     // clang-format off
     const std::string body = R"(
         local camera = graphics2d.newCamera()
