@@ -15,7 +15,7 @@ class TestDimensionsTest:
     WORLD = re.compile(r"\bworld = true\b")
     STAGE = "harness.stage3d"
     REQUIRE = re.compile(r"""\brequire\(\s*['"]([^'"]+)['"]\s*\)""")
-    SECTION = re.compile(r"\{title = '(?P<title>[^']+)', folders = \{(?P<folders>[^}]*)\}\}")
+    SECTION = re.compile(r"\{id = '[a-z0-9-]+', title = '(?P<title>[^']+)', folders = \{(?P<folders>[^}]*)\}\}")
     MODULE_3D = re.compile(r"haylen\.[a-z0-9]+3d")
     DIMENSIONS: ClassVar[set[str]] = {"2d", "3d", "both"}
     # The modules of 3D that no module name ending in "3d" names: glTF, which is 3D by nature, and the 3D stage of the harness.
@@ -153,6 +153,8 @@ class TestDimensionsTest:
         assert "uses no module of 3D" in TestDimensionsTest.problem("STR-001", "3d", "categories.stress.many-sprites")
         assert "uses a module of 3D" in TestDimensionsTest.problem("STR-008", "2d", "categories.stress.many-bodies-3d")
         assert TestDimensionsTest.problem("STR-008", "3d", "categories.stress.many-bodies-3d") is None
-        catalog = "catalog.sections = {\n    {title = 'Graphics 2D', folders = {'sprites', 'graphics-3d'}},\n    {title = '2D and 3D', folders = {'hybrid'}},\n}\n"
+        catalog = (
+            "catalog.sections = {\n    {id = 'graphics-2d', title = 'Graphics 2D', folders = {'sprites', 'graphics-3d'}},\n    {id = '2d-and-3d', title = '2D and 3D', folders = {'hybrid'}},\n}\n"
+        )
         dimensions = {"sprites": {"2d"}, "graphics-3d": {"3d"}, "hybrid": {"both"}}
         assert TestDimensionsTest.section_problems(catalog, dimensions) == ['The section "Graphics 2D" holds "graphics-3d", whose tests are all of another dimension.']
