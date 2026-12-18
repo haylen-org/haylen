@@ -21,7 +21,7 @@ void AppleLanguages::report() {
         languages.emplace_back(language.UTF8String);
     }
 
-    Process::getSystemState().reportLanguages(languages);
+    Process::getCurrent().getSystemState().reportLanguages(languages);
 }
 
 } // namespace haylen::platform

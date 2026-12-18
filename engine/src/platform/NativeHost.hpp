@@ -23,7 +23,6 @@
 #include "platform/ContractTextInput.hpp"
 #include "platform/Host.hpp"
 #include "platform/KeyboardTranslator.hpp"
-#include "platform/NativeViews.hpp"
 #include "platform/SharedTextInput.hpp"
 
 namespace haylen::core {
@@ -131,9 +130,6 @@ class NativeHost : public Host {
     [[nodiscard]] std::unique_ptr<DevelopmentSession> exchangeDevelopmentSession(std::unique_ptr<DevelopmentSession> value) noexcept {
         return std::exchange(developmentSession, std::move(value));
     }
-
-    // The native views of plugins over the app, which the platform services update from any thread. They belong to the process, so a reservation or a cover outlives the apps that restart under it.
-    [[nodiscard]] static NativeViews& getNativeViews() noexcept;
 
     // Records the options the window opens with, before it exists, so the options the engine applies when the app starts find the window as it already is.
     void prepare(const WindowStyle& openingStyle, bool openingFocusable) noexcept {

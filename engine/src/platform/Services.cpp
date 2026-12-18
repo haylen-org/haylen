@@ -12,8 +12,6 @@
 
 namespace haylen::platform {
 
-port::Services& Services::installed = *new port::Services();
-
 void Services::install(port::Services value) {
     if (value.platform == nullptr) {
         throw std::invalid_argument("The services of a platform need its platform. Register it in \"port::Services\".");
@@ -38,7 +36,7 @@ bool Services::provides(const port::Services& services, std::string_view service
     return std::ranges::any_of(services.provisions, [service](const port::Provision& provision) { return provision.service == service; });
 }
 
-const port::Services& Services::getInstalled() {
+const port::Services& Services::getInstalled() const {
     if (installed.platform == nullptr) {
         throw std::logic_error("The runtime of the platform installed no services. Install them before the player starts.");
     }
