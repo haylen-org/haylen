@@ -88,7 +88,7 @@ class Frame3DTest : public ::testing::Test {
 
     // Plays the scene until every pool grew, and returns what the frames after that allocate on the frame thread.
     std::size_t measure(std::shared_ptr<core::Scene> scene) {
-        fixture.engine().getScenes().replace(std::move(scene));
+        fixture.engine().getService<core::SceneManager>().replace(std::move(scene));
         fixture.frames(kWarmUpFrames);
         const test::AllocationTracker tracker;
         fixture.frames(kMeasuredFrames);

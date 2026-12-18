@@ -101,7 +101,7 @@ class SurfaceShaders3DTest : public ::testing::Test {
 
     void renderWorldEachFrame() {
         // clang-format off
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
             engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         }));
         // clang-format on

@@ -333,7 +333,7 @@ TEST(ComponentTweenTest, AnimatesAPropertyOfANodeByItsName) {
 
     auto tween = std::make_shared<core::PropertyTween>(0.5F);
     tween->addTrack(core::PropertyTrack::forProperty(type, &slider, "value", slider.getLifetime(), core::TweenProperty::to(core::Variant::fromNumber(8.0))));
-    ui.getEngine().getTweens().add(tween);
+    ui.getEngine().getService<core::TweenManager>().add(tween);
     ui.frames(40);
     EXPECT_EQ(form->getProperties("volume")->at("value"), 8.0);
 

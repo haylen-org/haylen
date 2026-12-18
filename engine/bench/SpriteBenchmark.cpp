@@ -33,7 +33,7 @@ class SpriteBenchmark final : public core::Application {
   public:
     void start(core::Engine& engine) override {
         registerNoise(engine);
-        engine.getScenes().push(std::make_shared<Stage>());
+        engine.getService<core::SceneManager>().push(std::make_shared<Stage>());
     }
 
   private:

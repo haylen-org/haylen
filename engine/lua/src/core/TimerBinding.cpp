@@ -64,7 +64,7 @@ int TimerBinding::start(lua_State* L, bool repeating) {
     };
     // clang-format on
 
-    haylen::core::TimerScheduler& timers = lua::Runtime::getEngine(L).getTimers();
+    haylen::core::TimerScheduler& timers = lua::Runtime::getEngine(L).getService<haylen::core::TimerScheduler>();
     haylen::core::Connection connection = repeating ? timers.every(seconds, std::move(callback), count, std::move(options)) : timers.after(seconds, std::move(callback), std::move(options));
 
     if (owner != 0) {

@@ -120,7 +120,7 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
     // Draws the scene into the render target in one frame of the engine and reads the target back into the image.
     void readScene(std::string_view name, Draw draw, std::optional<graphics::Image>& image) {
         // clang-format off
-        fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, draw = std::move(draw)](core::Engine& engine) {
+        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, draw = std::move(draw)](core::Engine& engine) {
             draw(engine, engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), target);
         }));
         // clang-format on
@@ -575,7 +575,7 @@ TEST_P(GpuRenderer2DTest, DrawsGlassOverWhatLiesBehindIt) {
 // Frames that draw the same glass again allocate nothing in the renderer and the device, whose passes over the region of each glass reuse their images and their passes.
 TEST_P(GpuRenderer2DTest, DrawsGlassFramesWithoutAllocating) {
     // clang-format off
-    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginTarget(target, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
         renderer.drawCircle({40.0F, 40.0F}, 18.0F, math::Color::fromHex(0x2A9D8FFFU));

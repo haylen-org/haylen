@@ -66,7 +66,7 @@ class Renderer3DViewsTest : public ::testing::Test {
 
     // Draws the scene in every frame from now on.
     void drawEachFrame(std::function<void(core::Engine&)> draw) {
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
     }
 
     [[nodiscard]] int countDrawingPasses() {

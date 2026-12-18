@@ -11,6 +11,7 @@
 #include "haylen/2d/graphics/TileLayer.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -100,7 +101,7 @@ TEST_F(TileLayerTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
     camera.anchor = haylen::graphics2d::Camera::Anchor::TopLeft;
     std::size_t inside = 0;
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+    fixture.engine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
         const haylen::math::Rect view = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasBounds();
         inside = 0;

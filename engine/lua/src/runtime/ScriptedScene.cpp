@@ -236,7 +236,7 @@ haylen::core::ProcessMode ScriptedScene::resolveOwnerMode(lua_State* L, int owne
         return haylen::core::ProcessMode::Inherit;
     }
 
-    const haylen::core::SceneManager& scenes = Runtime::getEngine(L).getScenes();
+    const haylen::core::SceneManager& scenes = Runtime::getEngine(L).getService<haylen::core::SceneManager>();
     if (const std::shared_ptr<ScriptedScene> scene = find(L, index)) {
         if (const std::optional<std::size_t> level = scenes.find(*scene)) {
             return scenes.getProcessMode(*level);

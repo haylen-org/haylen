@@ -364,7 +364,7 @@ bool OverlayWindow::draw(core::Engine& engine, ui::Backend& backend, plugins::De
     }
 
     if (ImGui::CollapsingHeader("Scenes", ImGuiTreeNodeFlags_DefaultOpen)) {
-        drawScenes(engine.getScenes());
+        drawScenes(engine.getService<core::SceneManager>());
     }
 
     if (ImGui::CollapsingHeader("Drawings", ImGuiTreeNodeFlags_DefaultOpen)) {
