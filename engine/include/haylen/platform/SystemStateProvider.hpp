@@ -1,0 +1,160 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ed20871d655c3a152a7de66c99ea6c22794d522167d034d77ef7a2f8030d54ec`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/platform/SystemStateClient.hpp"
+
+namespace haylen::platform {
+
+// The base of an implementation of `haylen.platform.SystemState`, whose object fills the table of the contract with the functions of the class.
+class SystemStateProvider {
+  public:
+    virtual ~SystemStateProvider() = default;
+
+    SystemStateProvider(const SystemStateProvider&) = delete;
+    SystemStateProvider& operator=(const SystemStateProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] SystemStateClient getClient() noexcept {
+        return SystemStateClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    virtual void setTheme(SystemStateClient::Theme theme) noexcept = 0;
+    virtual void setBattery(const SystemStateClient::Battery& battery) = 0;
+    virtual void setPowerSaving(SystemStateClient::PowerSaving mode) noexcept = 0;
+    virtual void setThermalState(SystemStateClient::ThermalState state) noexcept = 0;
+    virtual void setTimeZone(std::string_view zone) = 0;
+    virtual void setLanguages(const SystemStateClient::Languages& languages) = 0;
+    virtual void setAccessibilitySettings(const SystemStateClient::AccessibilitySettings& settings) = 0;
+    virtual void raiseMemoryWarning(SystemStateClient::MemoryLevel level) noexcept = 0;
+    virtual void receiveLink(std::string_view url) = 0;
+    virtual void performAccessibility(const SystemStateClient::AccessibilityAction& action) = 0;
+    [[nodiscard]] virtual std::uint64_t getRevision() noexcept = 0;
+    [[nodiscard]] virtual SystemStateClient::Theme getTheme() noexcept = 0;
+    [[nodiscard]] virtual SystemStateClient::Battery getBattery() noexcept = 0;
+    [[nodiscard]] virtual SystemStateClient::PowerSaving getPowerSaving() noexcept = 0;
+    [[nodiscard]] virtual SystemStateClient::ThermalState getThermalState() noexcept = 0;
+    [[nodiscard]] virtual std::string_view getTimeZone() = 0;
+    [[nodiscard]] virtual SystemStateClient::Languages getLanguages() = 0;
+    [[nodiscard]] virtual SystemStateClient::AccessibilitySettings getAccessibilitySettings() = 0;
+
+  protected:
+    SystemStateProvider() = default;
+
+  private:
+    static void setThemeEntry(void* self, uint32_t theme) noexcept {
+        core::ContractGuard::call([&]() noexcept { static_cast<SystemStateProvider*>(self)->setTheme(static_cast<SystemStateClient::Theme>(theme)); });
+    }
+
+    static HaylenResult setBatteryEntry(void* self, const HaylenPlatformSystemStateBattery* battery, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, SystemStateClient::kName, "setBattery", {{battery == nullptr ? nullptr : &battery->header, HAYLEN_PLATFORM_SYSTEM_STATE_BATTERY_TYPE, "haylen.platform.SystemState.Battery"}}}, [&] {
+            core::ContractChain::requireKnown(battery->header.next, static_cast<SystemStateProvider*>(self)->getKnownChains(), SystemStateClient::kName, "setBattery");
+            static_cast<SystemStateProvider*>(self)->setBattery(SystemStateClient::Battery::fromC(*battery));
+        });
+        // clang-format on
+    }
+
+    static void setPowerSavingEntry(void* self, uint32_t mode) noexcept {
+        core::ContractGuard::call([&]() noexcept { static_cast<SystemStateProvider*>(self)->setPowerSaving(static_cast<SystemStateClient::PowerSaving>(mode)); });
+    }
+
+    static void setThermalStateEntry(void* self, uint32_t state) noexcept {
+        core::ContractGuard::call([&]() noexcept { static_cast<SystemStateProvider*>(self)->setThermalState(static_cast<SystemStateClient::ThermalState>(state)); });
+    }
+
+    static HaylenResult setTimeZoneEntry(void* self, HaylenString zone, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, [&] { static_cast<SystemStateProvider*>(self)->setTimeZone(core::ContractValues::fromC(zone)); });
+    }
+
+    static HaylenResult setLanguagesEntry(void* self, const HaylenPlatformSystemStateLanguages* languages, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, SystemStateClient::kName, "setLanguages", {{languages == nullptr ? nullptr : &languages->header, HAYLEN_PLATFORM_SYSTEM_STATE_LANGUAGES_TYPE, "haylen.platform.SystemState.Languages"}}}, [&] {
+            core::ContractChain::requireKnown(languages->header.next, static_cast<SystemStateProvider*>(self)->getKnownChains(), SystemStateClient::kName, "setLanguages");
+            static_cast<SystemStateProvider*>(self)->setLanguages(SystemStateClient::Languages::fromC(*languages));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult setAccessibilitySettingsEntry(void* self, const HaylenPlatformSystemStateAccessibilitySettings* settings, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, SystemStateClient::kName, "setAccessibilitySettings", {{settings == nullptr ? nullptr : &settings->header, HAYLEN_PLATFORM_SYSTEM_STATE_ACCESSIBILITY_SETTINGS_TYPE, "haylen.platform.SystemState.AccessibilitySettings"}}}, [&] {
+            core::ContractChain::requireKnown(settings->header.next, static_cast<SystemStateProvider*>(self)->getKnownChains(), SystemStateClient::kName, "setAccessibilitySettings");
+            static_cast<SystemStateProvider*>(self)->setAccessibilitySettings(SystemStateClient::AccessibilitySettings::fromC(*settings));
+        });
+        // clang-format on
+    }
+
+    static void raiseMemoryWarningEntry(void* self, uint32_t level) noexcept {
+        core::ContractGuard::call([&]() noexcept { static_cast<SystemStateProvider*>(self)->raiseMemoryWarning(static_cast<SystemStateClient::MemoryLevel>(level)); });
+    }
+
+    static HaylenResult receiveLinkEntry(void* self, HaylenString url, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, [&] { static_cast<SystemStateProvider*>(self)->receiveLink(core::ContractValues::fromC(url)); });
+    }
+
+    static HaylenResult performAccessibilityEntry(void* self, const HaylenPlatformSystemStateAccessibilityAction* action, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, SystemStateClient::kName, "performAccessibility", {{action == nullptr ? nullptr : &action->header, HAYLEN_PLATFORM_SYSTEM_STATE_ACCESSIBILITY_ACTION_TYPE, "haylen.platform.SystemState.AccessibilityAction"}}}, [&] {
+            core::ContractChain::requireKnown(action->header.next, static_cast<SystemStateProvider*>(self)->getKnownChains(), SystemStateClient::kName, "performAccessibility");
+            static_cast<SystemStateProvider*>(self)->performAccessibility(SystemStateClient::AccessibilityAction::fromC(*action));
+        });
+        // clang-format on
+    }
+
+    static uint64_t getRevisionEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SystemStateClient::kName, "getRevision", {}}, [&]() noexcept { return static_cast<SystemStateProvider*>(self)->getRevision(); });
+    }
+
+    static uint32_t getThemeEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SystemStateClient::kName, "getTheme", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<SystemStateProvider*>(self)->getTheme()); });
+    }
+
+    static void getBatteryEntry(void* self, HaylenPlatformSystemStateBattery* result) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, SystemStateClient::kName, "getBattery", {}}, [&]() noexcept { *result = SystemStateClient::Battery::toC(static_cast<SystemStateProvider*>(self)->getBattery()); });
+    }
+
+    static uint32_t getPowerSavingEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SystemStateClient::kName, "getPowerSaving", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<SystemStateProvider*>(self)->getPowerSaving()); });
+    }
+
+    static uint32_t getThermalStateEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, SystemStateClient::kName, "getThermalState", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<SystemStateProvider*>(self)->getThermalState()); });
+    }
+
+    static HaylenResult getTimeZoneEntry(void* self, HaylenString* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SystemStateClient::kName, "getTimeZone", {}}, [&] { *result = core::ContractValues::toC(static_cast<SystemStateProvider*>(self)->getTimeZone()); });
+    }
+
+    static HaylenResult getLanguagesEntry(void* self, HaylenPlatformSystemStateLanguages* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SystemStateClient::kName, "getLanguages", {}}, [&] { *result = SystemStateClient::Languages::toC(static_cast<SystemStateProvider*>(self)->getLanguages()); });
+    }
+
+    static HaylenResult getAccessibilitySettingsEntry(void* self, HaylenPlatformSystemStateAccessibilitySettings* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SystemStateClient::kName, "getAccessibilitySettings", {}}, [&] { *result = SystemStateClient::AccessibilitySettings::toC(static_cast<SystemStateProvider*>(self)->getAccessibilitySettings()); });
+    }
+
+    [[nodiscard]] static const HaylenPlatformSystemStateTable& getTable() noexcept {
+        static constexpr HaylenPlatformSystemStateTable table{.setTheme = &SystemStateProvider::setThemeEntry, .setBattery = &SystemStateProvider::setBatteryEntry, .setPowerSaving = &SystemStateProvider::setPowerSavingEntry, .setThermalState = &SystemStateProvider::setThermalStateEntry, .setTimeZone = &SystemStateProvider::setTimeZoneEntry, .setLanguages = &SystemStateProvider::setLanguagesEntry, .setAccessibilitySettings = &SystemStateProvider::setAccessibilitySettingsEntry, .raiseMemoryWarning = &SystemStateProvider::raiseMemoryWarningEntry, .receiveLink = &SystemStateProvider::receiveLinkEntry, .performAccessibility = &SystemStateProvider::performAccessibilityEntry, .getRevision = &SystemStateProvider::getRevisionEntry, .getTheme = &SystemStateProvider::getThemeEntry, .getBattery = &SystemStateProvider::getBatteryEntry, .getPowerSaving = &SystemStateProvider::getPowerSavingEntry, .getThermalState = &SystemStateProvider::getThermalStateEntry, .getTimeZone = &SystemStateProvider::getTimeZoneEntry, .getLanguages = &SystemStateProvider::getLanguagesEntry, .getAccessibilitySettings = &SystemStateProvider::getAccessibilitySettingsEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::platform

@@ -33,7 +33,7 @@
 #include "platform/SharedTextInput.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/SystemStateService.hpp"
 #include "platform/headless/HeadlessBackgroundAudio.hpp"
 #include "platform/headless/HeadlessCrashReports.hpp"
 #include "platform/headless/HeadlessNetwork.hpp"
@@ -351,30 +351,6 @@ class HeadlessHost final : public Host {
     void reportError(const core::Json& report) override {
         errorReports.push_back(report);
     }
-    [[nodiscard]] Theme getTheme() const override {
-        return systemState.getTheme();
-    }
-    [[nodiscard]] Battery getBattery() const override {
-        return systemState.getBattery();
-    }
-    [[nodiscard]] std::optional<bool> getPowerSaving() const override {
-        return systemState.getPowerSaving();
-    }
-    [[nodiscard]] ThermalState getThermalState() const override {
-        return systemState.getThermalState();
-    }
-    [[nodiscard]] std::string getTimeZone() const override {
-        return systemState.getTimeZone();
-    }
-    [[nodiscard]] std::vector<std::string> getLanguages() const override {
-        return systemState.getLanguages();
-    }
-    [[nodiscard]] std::uint64_t getLanguagesRevision() const override {
-        return systemState.getLanguagesRevision();
-    }
-    [[nodiscard]] AccessibilitySettings getAccessibilitySettings() const override {
-        return systemState.getAccessibility();
-    }
     // The headless platform has no decoder of video files until a test gives it one.
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override {
         return videoOpener ? videoOpener(std::move(file), path) : nullptr;
@@ -548,25 +524,25 @@ class HeadlessHost final : public Host {
 
     // Change the theme, the battery, the power saving, the time zone, the accessibility settings and the languages from any thread, the way platform services report them. The engine publishes the change at its next frame.
     void setTheme(Theme value) {
-        systemState.setTheme(value);
+        systemState.reportTheme(value);
     }
     void setBattery(const Battery& value) {
-        systemState.setBattery(value);
+        systemState.reportBattery(value);
     }
     void setPowerSaving(std::optional<bool> value) {
-        systemState.setPowerSaving(value);
+        systemState.reportPowerSaving(value);
     }
     void setThermalState(ThermalState value) {
-        systemState.setThermalState(value);
+        systemState.reportThermalState(value);
     }
     void setTimeZone(std::string value) {
-        systemState.setTimeZone(std::move(value));
+        systemState.reportTimeZone(std::move(value));
     }
     void setAccessibilitySettings(const AccessibilitySettings& value) {
-        systemState.setAccessibility(value);
+        systemState.reportAccessibilitySettings(value);
     }
     void setLanguages(std::span<const std::string> value) {
-        systemState.setLanguages(value);
+        systemState.reportLanguages(value);
     }
 
     // Decodes the video files of the apps that open videos from now on, from a worker of the I/O pool, the way the decoder of a platform does.
@@ -757,6 +733,7 @@ class HeadlessHost final : public Host {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(system);
         plugin->provide(userData);
+        plugin->provide(systemState);
         plugin->provide(backgroundAudio);
         plugin->provide(crashReports);
         plugin->provide(network);
@@ -807,6 +784,7 @@ class HeadlessHost final : public Host {
     HeadlessSystem system;
     SystemClient systemClient = system.getClient();
     HeadlessUserData userData;
+    SystemStateService systemState;
     SystemFontsService fonts{[this](char32_t codePoint) { return findSystemFont(codePoint); }, [this](const SystemFont& font) { return readSystemFont(font); }};
     core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;
@@ -825,7 +803,6 @@ class HeadlessHost final : public Host {
     NativeViews nativeViews;
     std::vector<std::string> nativePlugins;
     std::vector<core::Json> errorReports;
-    SystemState systemState;
     std::vector<Rumble> rumbles;
     input::GamepadMotion::Sensors gamepadMotion;
     std::vector<AccessibilityTree> accessibilityTrees;

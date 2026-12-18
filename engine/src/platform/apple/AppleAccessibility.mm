@@ -9,8 +9,7 @@
 #include <cstddef>
 
 #include "platform/BoundaryGuard.hpp"
-#include "platform/NativeHost.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 
 namespace haylen::platform {
 
@@ -26,7 +25,7 @@ void AppleAccessibility::observe() {
 }
 
 void AppleAccessibility::report() {
-    NativeHost::getSystemState().setAccessibility(read());
+    Process::getSystemState().reportAccessibilitySettings(read());
 }
 
 // The text scale is how much larger the system draws body text, and macOS has no setting for the size of text.

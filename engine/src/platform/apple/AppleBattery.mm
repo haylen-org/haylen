@@ -10,14 +10,13 @@
 #endif
 
 #include "platform/BoundaryGuard.hpp"
-#include "platform/NativeHost.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 
 namespace haylen::platform {
 
 #if TARGET_OS_OSX || TARGET_OS_MACCATALYST
 void AppleBattery::observe() {
-    NativeHost::getSystemState().setBattery(readPowerSources());
+    Process::getSystemState().reportBattery(readPowerSources());
 
     // A Mac that reports no power sources gives no source of their changes either, and its battery stays as it was read.
     CFRunLoopSourceRef source = IOPSNotificationCreateRunLoopSource(&powerSourcesChanged, nullptr);
@@ -30,7 +29,7 @@ void AppleBattery::observe() {
 }
 
 void AppleBattery::powerSourcesChanged(void*) {
-    BoundaryGuard::run(__func__, [&] { NativeHost::getSystemState().setBattery(readPowerSources()); });
+    BoundaryGuard::run(__func__, [&] { Process::getSystemState().reportBattery(readPowerSources()); });
 }
 
 // A Mac on mains power that holds its battery below full, as optimized charging does, neither charges nor discharges, which counts as full. IOKit gives no information on a Mac whose power sources it cannot read, which counts as no battery.
@@ -78,10 +77,10 @@ Battery AppleBattery::readPowerSources() {
 // The class `UIDevice` reports the level in steps of 5 percent and posts its notifications about once a minute.
 void AppleBattery::observe() {
     UIDevice.currentDevice.batteryMonitoringEnabled = YES;
-    NativeHost::getSystemState().setBattery(readDevice());
+    Process::getSystemState().reportBattery(readDevice());
     NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
     for (NSNotificationName name in @[ UIDeviceBatteryLevelDidChangeNotification, UIDeviceBatteryStateDidChangeNotification ]) {
-        [center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { NativeHost::getSystemState().setBattery(readDevice()); }); }];
+        [center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { Process::getSystemState().reportBattery(readDevice()); }); }];
     }
 }
 
@@ -112,7 +111,7 @@ Battery AppleBattery::readDevice() {
 }
 #else
 void AppleBattery::observe() {
-    NativeHost::getSystemState().setBattery({.state = Battery::State::None});
+    Process::getSystemState().reportBattery({.state = Battery::State::None});
 }
 #endif
 

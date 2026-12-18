@@ -16,7 +16,7 @@ class PlatformService {
     PlatformService& operator=(const PlatformService&) = delete;
     virtual ~PlatformService() = default;
 
-    // Starts following the system as the first player of the process starts, such as its theme, its battery and its languages, which it reports through `port::SystemReports`, and stops as the player ends.
+    // Starts following the system as the first player of the process starts, such as its theme, its battery and its languages, which it reports through `haylen.platform.SystemState`, and stops as the player ends.
     virtual void initialize() = 0;
     virtual void shutdown() noexcept = 0;
 

@@ -8,7 +8,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Accessibility.hpp"
-#include "platform/AccessibilityRelay.hpp"
+#include "platform/SystemStateService.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -197,7 +197,7 @@ TEST_F(AccessibilityTreeTest, PerformsTheActionsOfScreenReadersAndFollowsTheFocu
     fixture.frames(3);
 
     // A platform thread asks through the relay, and the UI performs the action at its next frame.
-    haylen::platform::AccessibilityRelay::perform({.element = get("Play").id, .action = Element::Activate});
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Play").id, .action = Element::Activate});
     fixture.frames(3);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "play");
     EXPECT_EQ(fixture.lua("return ui.focused().id"), "play");
@@ -205,7 +205,7 @@ TEST_F(AccessibilityTreeTest, PerformsTheActionsOfScreenReadersAndFollowsTheFocu
     EXPECT_EQ(getLastTree().focused, get("Play").id);
 
     fixture.runLua("heard = {}");
-    haylen::platform::AccessibilityRelay::perform({.element = get("Volume").id, .action = Element::Increment});
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Volume").id, .action = Element::Increment});
     fixture.frames(3);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "0.6");
     EXPECT_EQ(get("Volume").value, "0.60");
@@ -222,7 +222,7 @@ TEST_F(AccessibilityTreeTest, PerformsTheActionsOfScreenReadersAndFollowsTheFocu
     EXPECT_EQ(fixture.lua("return tostring(accessibility.focused() ~= nil)"), "true");
 
     // An action for an element that is gone does nothing.
-    haylen::platform::AccessibilityRelay::perform({.element = 12345, .action = Element::Activate});
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = 12345, .action = Element::Activate});
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.lua("accessibility.perform(1, 'shake')").find("The accessibility action \"shake\" is unknown."), std::string::npos);
@@ -265,7 +265,7 @@ TEST_F(AccessibilityTreeTest, CoversOnlyWhatTheScrollAreaShows) {
     EXPECT_EQ(get("Row 1").actions, Element::Focus | Element::Activate);
 
     // A screen reader that moves to the first row focuses it, and the focus scrolls it into view.
-    haylen::platform::AccessibilityRelay::perform({.element = get("Row 1").id, .action = Element::Focus});
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Row 1").id, .action = Element::Focus});
     fixture.frames(30);
     EXPECT_EQ(fixture.lua("return ui.focused().id"), "row1");
     EXPECT_FLOAT_EQ(get("Row 1").bounds.height, third.height);
@@ -297,7 +297,7 @@ TEST_F(AccessibilityTreeTest, BringsTheFocusIntoViewInEveryScrollThatHoldsIt) {
     mountListInPage();
     EXPECT_FLOAT_EQ(get("Row 6").bounds.height, 0.0F);
 
-    haylen::platform::AccessibilityRelay::perform({.element = get("Row 6").id, .action = Element::Focus});
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Row 6").id, .action = Element::Focus});
     fixture.frames(30);
     EXPECT_EQ(fixture.lua("return ui.focused().id"), "row6");
     EXPECT_FLOAT_EQ(get("Row 6").bounds.height, get("Row 5").bounds.height);
@@ -325,11 +325,11 @@ TEST_F(AccessibilityTreeTest, ReachesThePresentationAndTheMessagesButNotWhatAMod
     ASSERT_NE(find("Sheet grabber"), nullptr);
     EXPECT_EQ(get("Sheet grabber").actions, Element::Activate);
 
-    haylen::platform::AccessibilityRelay::perform({.element = get("Sheet grabber").id, .action = Element::Activate});
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Sheet grabber").id, .action = Element::Activate});
     fixture.frames(30);
     EXPECT_EQ(fixture.lua("return sheet.detent"), "2");
 
-    haylen::platform::AccessibilityRelay::perform({.element = get("Undo").id, .action = Element::Activate});
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Undo").id, .action = Element::Activate});
     fixture.frames(30);
     EXPECT_EQ(fixture.lua("return tostring(undone)"), "true");
 
