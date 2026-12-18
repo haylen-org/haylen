@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (426 tasks) | DOING (34 tasks) | BLOCKED (3 tasks) | REVIEW (1 task) | TESTING (19 tasks) | DONE (175 tasks, 30 days) |
+| TODO (427 tasks) | DOING (34 tasks) | BLOCKED (3 tasks) | REVIEW (1 task) | TESTING (19 tasks) | DONE (175 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-669 · O som em streaming às vezes informa duas falhas de leitura quando uma leitura falha](#kb-669)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-431 · A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui](#kb-431)**<br>🔴 critical · `improvement` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 | **[KB-665 · O teste ForgetsTagsThatNoTweenUses estoura o tempo no macOS porque o rastreador de alocações busca o símbolo de cada chamador](#kb-665)**<br>🟠 high · `bug` · 4/10 |
@@ -419,6 +419,7 @@
 | **[KB-646 · Os pipelines do WebGPU compilam em paralelo na primeira vez, sem segurar o quadro](#kb-646)**<br>🟡 medium · `improvement` · 6/10 | — | — | — | — | — |
 | **[KB-647 · Abrir a página do editor web sem a tela de erro da pasta do pacote](#kb-647)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-678 · Verificar as dependências do Gradle por SHA-256 e guardá-las no cache como as fontes do CPM](#kb-678)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | — |
+| **[KB-679 · Tarefas de fundo do sistema acordam o app sem janela e rodam `source/background.lua`](#kb-679)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -9155,7 +9156,7 @@ Os tipos de cada contexto ganham a dimensão na passada do contexto.
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
-- **Progress:** Dez boots sem janela do simulador sob carga de build no Mac da nuvem ficaram prontos em 32 a 61 segundos e nenhum parou, então a parada não se reproduz fora da CI e falta uma CI em que o simulador pare com os logs guardados.
+- **Progress:** Dez boots sem janela do simulador sob carga de build no Mac da nuvem ficaram prontos em 32 a 61 segundos e nenhum parou, então a parada não se reproduz fora da CI e falta uma CI em que o simulador pare com os logs guardados. Os critérios 1 e 2 estão provados pelo commit 73286dd60 com os testes de AppleTargetsTest, e na CI as execuções 46727009715 e 47807398809 nomearam a parada do simulador, não falharam ao desligar e guardaram os logs. O critério 3 está aberto: as duas paradas foram na imagem do GitHub uns 8 minutos depois do boot, e os artefatos expiraram em 3 dias sem leitura. O trem 4 leva a ferramenta que escreve no log do job as linhas do log do serviço e do log unificado em volta da parada, para que a causa fique depois do artefato.
 - **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
 
 #### Description
@@ -14875,7 +14876,7 @@ Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** Os commits do ramo `carplay` estão na main. As duas falhas Android do `carplay-dashboard` não vêm do painel, que não muda nada do que esse job compila: o teste do serviço do motor comparava dois relatórios que o app nem sempre escrevia entre as duas leituras num emulador lento, corrigido com um número de sequência no relatório (630dc3484), e o travamento da interface do sistema no teste de notificações vem do emulador sem CPU na CI e já acontecia antes, agora no KB-658. O ramo rebaseado sobre a main com a correção é `carplay-dashboard-3`, com a matriz 49738598918. As partes gerais entraram na main com o trem 2 (1b25c1a95), cuja matriz completa 50150225963 passou, com os testes de UI do CarPlay e do Android. Falta conferir cada critério na main.
+- **Progress:** Os commits do ramo `carplay` estão na main. As duas falhas Android do `carplay-dashboard` não vêm do painel, que não muda nada do que esse job compila: o teste do serviço do motor comparava dois relatórios que o app nem sempre escrevia entre as duas leituras num emulador lento, corrigido com um número de sequência no relatório (630dc3484), e o travamento da interface do sistema no teste de notificações vem do emulador sem CPU na CI e já acontecia antes, agora no KB-658. O ramo rebaseado sobre a main com a correção é `carplay-dashboard-3`, com a matriz 49738598918. As partes gerais entraram na main com o trem 2 (1b25c1a95), cuja matriz completa 50150225963 passou, com os testes de UI do CarPlay e do Android. Falta conferir cada critério na main. Na main (matriz 50150225963), os critérios 2 a 6 estão provados: o EngineServiceTests no job de testes de UI do Android, o AppleScenesTest no pytest, o GpuNativeSurfaceTest no Metal, no Vulkan e no OpenGL ES, o DisplaysTest.DrawsTheOutputsOfAnEngineWithoutAWindowAndAllocatesNothingInARepeatedFrame no Linux e no macOS, e os guias de ciclo de vida, telas, plugins e arquitetura. O critério 1 está provado no Android. No iOS, o som está provado com um hold antes da cena da janela, e a cena de CarPlay sozinha roda o `main.lua` no teste do Haylen Music, mas ainda nenhum teste confere o som dela, o que vai no trem 4. As tarefas de fundo que a descrição cita seguem no [KB-679](#kb-679).
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-518](#kb-518), [KB-521](#kb-521), [KB-528](#kb-528), [KB-530](#kb-530)
 
@@ -18191,6 +18192,28 @@ Os jobs Android dos ramos baixam todo o classpath do Gradle do Maven Central qua
 
 - None
 
+### KB-679
+
+- **Title:** Tarefas de fundo do sistema acordam o app sem janela e rodam `source/background.lua`
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+
+#### Description
+
+O KB-538 deixou o motor rodar sem janela, mas as tarefas de fundo que o sistema agenda ainda não chegam ao app. Este card faz o motor sem janela atender uma tarefa de fundo do sistema: o `BGTaskScheduler` nas plataformas da Apple e o WorkManager no Android, por um plugin que declara a tarefa e a permissão quando a plataforma pede. O app ouve `backgroundTaskStarted` e roda `source/background.lua` dentro do tempo que o sistema dá, e termina a tarefa antes do limite. Onde a plataforma não tem tarefas de fundo, a chamada responde `unsupported` com o motivo.
+
+#### Acceptance criteria
+
+- [ ] Uma tarefa de fundo agendada acorda o app fechado no simulador do iOS e no emulador do Android, roda `source/background.lua` e termina dentro do limite do sistema, em testes de UI.
+- [ ] O app ouve `backgroundTaskStarted` com o nome da tarefa e o tempo que resta, e uma tarefa que passa do limite termina com o motivo no log.
+- [ ] A API Lua, a referência e o guia descrevem as tarefas de fundo e os limites de cada plataforma.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -18215,7 +18238,7 @@ Os jobs Android dos ramos baixam todo o classpath do Gradle do Maven Central qua
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-679. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-680. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
