@@ -150,6 +150,6 @@ class AndroidPort(EnginePort):
         self.context.terminal.step(f"Publishing the Android libraries of the engine with the players of {names}")
         builds = Repository.ENGINE_BUILDS / f"android-libraries-{request.configuration.value.lower()}"
         tasks = [f":{module}:publishReleasePublicationToArtifactsRepository" for module in AndroidPlatform.LIBRARIES]
-        command: list[object] = [Gradle.path(self.context), "-p", AndroidPlatform.LIBRARY_PROJECT, *tasks, f"--max-workers={self.context.jobs}", "--project-cache-dir", builds / "gradle-cache"]
+        command: list[object] = [Gradle.path(self.context), "-p", Repository.ANDROID_LIBRARIES, *tasks, f"--max-workers={self.context.jobs}", "--project-cache-dir", builds / "gradle-cache"]
         command += [f"-PhaylenNativeLibraries={players}", f"-PhaylenVarnSourceDir={varn}", f"-PhaylenMavenDir={maven}", f"-PhaylenBuildDirectory={builds}"]
         self.context.process.run(command, env=self.context.environment)

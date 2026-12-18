@@ -3,6 +3,7 @@ from typing import ClassVar
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.model.app_manifest import AppManifest
 from haylen.platforms.apple.xcode_target import XcodeTarget
+from haylen.toolchains.apple_simulators import AppleSimulators
 
 
 class IosDevices:
@@ -10,11 +11,9 @@ class IosDevices:
 
     SECTION = "ios"
     KEY = "devices"
-    IPHONE = "iphone"
-    IPAD = "ipad"
-    DEFAULT = (IPHONE, IPAD)
+    DEFAULT = AppleSimulators.KINDS
     # The values of `TARGETED_DEVICE_FAMILY` that name each device.
-    FAMILIES: ClassVar[dict[str, str]] = {IPHONE: "1", IPAD: "2"}
+    FAMILIES: ClassVar[dict[str, str]] = {AppleSimulators.IPHONE: "1", AppleSimulators.IPAD: "2"}
     SCHEMA: ClassVar[dict[str, object]] = {
         "type": "array",
         "items": {"enum": list(DEFAULT)},
@@ -33,7 +32,7 @@ class IosDevices:
     @staticmethod
     def check(app: AppManifest, target: XcodeTarget) -> None:
         """Fails for a target that the devices of the app contradict, which is the Mac Catalyst app of an app without iPads."""
-        if target.name == "catalyst" and IosDevices.IPAD not in IosDevices.of(app):
+        if target.name == "catalyst" and AppleSimulators.IPAD not in IosDevices.of(app):
             raise UnsupportedTargetError(
                 f'The Mac Catalyst app is the iPad app on a Mac, and "platforms.ios.devices" of `{app.origin}` names iPhones alone. Add "ipad" to it to build the app for Mac Catalyst.',
                 origin=app.origin,

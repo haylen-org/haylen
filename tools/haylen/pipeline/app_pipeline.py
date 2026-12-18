@@ -1,4 +1,6 @@
 import dataclasses
+import functools
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,9 +26,12 @@ from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.signing_request import SigningRequest
+from haylen.model.start_check_request import StartCheckRequest
+from haylen.model.ui_test_request import UiTestRequest
 from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.generic_verifier import GenericVerifier
 from haylen.pipeline.product_record import ProductRecord
+from haylen.pipeline.report_printer import ReportPrinter
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_source import PluginSource
@@ -100,16 +105,19 @@ class AppPipeline:
         return tuple(target.architecture for target in ProjectResolver.targets(description, request, app) if selector.lacks(target, request.engine_configuration))
 
     def backend(self, product: ResolvedProduct, operation: Operation) -> PlatformBackend:
-        entry = self.registry.entry(product.target_name)
+        return self.target_backend(product.target_name, operation)
+
+    def target_backend(self, target_name: str, operation: Operation) -> PlatformBackend:
+        entry = self.registry.entry(target_name)
         if operation not in entry.description.operations:
-            raise MissingOperationError(f'The backend "{entry.description.name}" of "{product.target_name}" does not {operation.value} apps.')
+            raise MissingOperationError(f'The backend "{entry.description.name}" of "{target_name}" does not {operation.value} apps.')
         return entry.backend
 
     def require(self, product: ResolvedProduct, operation: Operation) -> None:
         """Fails when the backend of a resolved product lacks an operation that a command ends with, such as running or packaging, before the command prepares or builds anything."""
         self.backend(product, operation)
 
-    def check(self, product: ResolvedProduct) -> None:
+    def check_environment(self, product: ResolvedProduct) -> None:
         """Fails before any native tool runs when this machine lacks a tool that the targets of the product need."""
         backend = self.registry.entry(product.target_name).backend
         for project in product.projects:
@@ -120,7 +128,7 @@ class AppPipeline:
 
     def prepare(self, product: ResolvedProduct) -> PreparedProject:
         backend = self.backend(product, Operation.PREPARE)
-        self.check(product)
+        self.check_environment(product)
         AppShaders(self.context, product.primary.sdk).update(product.app.folder)
         self.shader_packages().write(product)
         self.context.terminal.step(f'Preparing the project of "{product.app.name}" for "{product.target_name}" in the "{product.configuration.value}" configuration')
@@ -163,6 +171,24 @@ class AppPipeline:
 
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
         return self.backend(product.prepared.product, Operation.PACKAGE).package(product, request)
+
+    def test(self, request: UiTestRequest) -> Mapping[str, object]:
+        """Runs the UI tests of an app through the backend of its target, which builds the app for the device that the tests run on."""
+        backend = self.target_backend(request.product.target, Operation.TEST)
+        return backend.test(request, functools.partial(self.build_verified, request.product))
+
+    def check(self, request: StartCheckRequest) -> Mapping[str, object]:
+        """Checks how an app starts and ends through the backend of its target, which builds the app for the device that the check runs on."""
+        backend = self.target_backend(request.product.target, Operation.CHECK)
+        return backend.check(request, functools.partial(self.build_verified, request.product))
+
+    def build_verified(self, request: ProductRequest, architectures: tuple[str, ...] | None) -> BuildProduct:
+        """Resolves, prepares, builds and verifies the product of a request that a backend tests on a device, for the architectures of the request when it names some, otherwise for those that the backend names, such as the one of the device, or the default architectures of the target for None."""
+        if request.architectures is None:
+            request = dataclasses.replace(request, architectures=architectures)
+        product = self.build(self.prepare(self.resolve(request, build_sdk=True)))
+        ReportPrinter.verification(self.verify(product), self.context.terminal, f"`{Repository.shown(product.path)}`")
+        return product
 
     def sign(self, target_name: str, request: SigningRequest) -> tuple[str, ...]:
         """Creates a signing key of an app for a target, which needs no resolved project, through the backend of the target when it declares the operation."""

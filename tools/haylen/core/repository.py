@@ -8,6 +8,8 @@ class Repository:
 
     ROOT = Path(__file__).resolve().parents[3]
     ENGINE = ROOT / "engine"
+    # The Gradle project of the Android libraries of the engine.
+    ANDROID_LIBRARIES = ENGINE / "platform" / "android"
     TEMPLATES = ROOT / "templates"
     BUILD = ROOT / "build"
     TOOLS = ROOT / ".tools"
