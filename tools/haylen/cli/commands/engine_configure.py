@@ -6,12 +6,13 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cmake.engine_tree import EngineTree
 from haylen.core.repository import Repository
+from haylen.engine.commit_hook import CommitHook
 from haylen.model.configuration import Configuration
 
 
 class EngineConfigureCommand(Command):
     PATH = ("engine", "configure")
-    HELP = 'Configure the build tree of the engine of this machine under "build/engine", with its tests, benchmarks, tools and player, for developing the engine. Apps never build against it, since "haylen sdk build" makes their SDKs.'
+    HELP = 'Configure the build tree of the engine of this machine under "build/engine", with its tests, benchmarks, tools and player, for developing the engine, and install the hook "commit-msg" that checks the message of every commit. Apps never build against it, since "haylen sdk build" makes their SDKs.'
 
     @staticmethod
     def add_tree(parser: argparse.ArgumentParser) -> None:
@@ -32,4 +33,5 @@ class EngineConfigureCommand(Command):
         tree.tree.clear_for(EngineTree.compilers_of(command))
         tree.configure(command)
         session.terminal.success(f"Configured the engine in `{Repository.shown(tree.folder)}`.")
-        return {"tree": str(tree.folder)}
+        hook = CommitHook(session.context).install()
+        return {"tree": str(tree.folder), "hook": str(hook) if hook is not None else None}
