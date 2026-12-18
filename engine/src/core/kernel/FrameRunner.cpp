@@ -1,7 +1,6 @@
 #include "core/kernel/FrameRunner.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <exception>
 #include <span>
 #include <utility>
@@ -10,7 +9,6 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/graphics/Viewport.hpp"
-#include "haylen/input/GamepadMotion.hpp"
 #include "platform/EnginePlatform.hpp"
 
 namespace haylen::core {
@@ -19,10 +17,6 @@ FrameRunner::FrameRunner(Engine& owner, EngineState& engineState) : engine(owner
 
 void FrameRunner::beginFrame(bool canDraw) noexcept {
     drawing = canDraw;
-}
-
-void FrameRunner::queueInput(const platform::Event& event) {
-    queuedInput.push_back(event);
 }
 
 // An app that waited for its holds starts first, as a lifecycle step, so it hears the news of its first frame. Window changes, the events of the plugins of the process and the replies of the platform arrive before the app updates, and their callbacks may fail like any app code. The replies of the platform settle their promises before the event loop runs, so a coroutine that awaits a native call resumes in the frame its reply reaches, and whatever arrived asks an app that redraws on change for this frame.
@@ -50,34 +44,10 @@ void FrameRunner::runPlatformStage(float delta) {
     state.plugins->runStage(PluginScope::Stage::Platform, makeStageContext(delta, 0.0F, nullptr));
 }
 
-// The input of the player reaches the listeners of the input in the order it arrived, and every input reaches them also when a listener of an earlier one failed. The gamepads, the action map and the gestures update after it, and the gamepads that connected or disconnected are announced, the ones of the start in the first frame.
-void FrameRunner::runInputStage(float delta, bool halted, bool hidden) {
+// The input plugin takes the input of the player first in its stage, and the plugins hear it after.
+void FrameRunner::runInputStage(float delta) {
     const debug::ProfileScope scope(state.profiler, "input");
-    std::swap(queuedInput, deliveredInput);
-    for (const platform::Event& event : deliveredInput) {
-        try {
-            state.input.dispatch(event);
-        } catch (const std::exception& exception) {
-            engine.reportError(exception);
-        }
-    }
-
-    deliveredInput.clear();
-
     try {
-        state.platform->getGamepadMotion().update(!hidden);
-        state.platform->pollGamepads(gamepads);
-        state.input.updateGamepads(gamepads);
-        if (!std::exchange(gamepadsPolled, true)) {
-            state.input.hideHeldButtons();
-        }
-
-        const SceneManager* scenes = engine.findService<SceneManager>();
-        const bool inputBlocked = scenes != nullptr && scenes->isInputBlocked();
-        state.actions.update(state.input, state.virtualInput, halted || inputBlocked);
-        state.input.updateTouchDurations(static_cast<float>(state.clock.getUnscaledDelta()));
-        state.gestures.update(state.input, static_cast<float>(state.clock.getUnscaledDelta()));
-        publishGamepadChanges();
         state.plugins->runStage(PluginScope::Stage::Input, makeStageContext(delta, 0.0F, nullptr));
     } catch (const std::exception& exception) {
         engine.reportError(exception);
@@ -132,7 +102,7 @@ bool FrameRunner::isRedrawNeeded() const {
         return true;
     }
 
-    if (!frameComplete || state.errorScreen || state.applicationPending || state.input.isActive()) {
+    if (!frameComplete || state.errorScreen || state.applicationPending) {
         return true;
     }
 
@@ -145,7 +115,6 @@ void FrameRunner::updateApp(float delta) {
     const auto step = static_cast<float>(state.clock.getFixedStep());
     while (state.clock.consumeFixedStep()) {
         const debug::ProfileScope scope(profiler, "fixedUpdate");
-        state.actions.beginStep(step);
         state.plugins->runStage(PluginScope::Stage::FixedUpdate, makeStageContext(delta, step, nullptr));
     }
 
@@ -161,28 +130,6 @@ void FrameRunner::runPreUpdateStage(float delta) {
 
 HaylenStageContext FrameRunner::makeStageContext(float delta, float step, const SceneView* view) const noexcept {
     return {.header = {}, .stage = 0, .frame = state.clock.getFrameIndex(), .delta = delta, .step = step, .view = view};
-}
-
-// Gamepads count from one in the event, as haylen.input counts them.
-void FrameRunner::publishGamepadChanges() {
-    for (std::size_t index = 0; index < gamepads.size(); ++index) {
-        const input::GamepadState& gamepad = gamepads[index];
-        std::optional<std::string>& known = gamepadNames[index];
-        if (gamepad.connected == known.has_value()) {
-            continue;
-        }
-
-        const int number = static_cast<int>(index) + 1;
-        if (gamepad.connected) {
-            known = gamepad.name;
-            state.events.emit(Engine::GamepadConnected{.gamepad = number, .name = gamepad.name});
-            continue;
-        }
-
-        const std::string name = std::move(*known);
-        known.reset();
-        state.events.emit(Engine::GamepadDisconnected{.gamepad = number, .name = name});
-    }
 }
 
 void FrameRunner::drawFrame() {

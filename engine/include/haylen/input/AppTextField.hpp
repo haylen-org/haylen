@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/TextInput.hpp"
@@ -11,6 +12,8 @@ namespace haylen::input {
 // A text field that the app draws itself, such as one of a GUI written in Lua, which edits through the native text input of the platform, with its on-screen keyboard and its input methods. One field edits at a time, and a text field of the UI that takes the focus takes the keyboard over.
 class AppTextField final {
   public:
+    static constexpr std::string_view kService = "haylen.input.AppTextField";
+
     // The id of the field in text events, which no field of the UI takes.
     static constexpr std::uint64_t kField = 1ULL << 32U;
 
