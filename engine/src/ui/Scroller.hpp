@@ -48,6 +48,9 @@ class Scroller final {
     // Jumps to an offset within the range and stops.
     void jumpTo(double value) noexcept;
 
+    // Returns how far a view `view` long moves so a span that starts `position` past its start and is `length` long shows whole, as little as it can, or so the span starts at the start of the view when it is longer than the view.
+    [[nodiscard]] static double getNearestShift(double position, double length, double view) noexcept;
+
     // Moves the offset and the target of an animation together without changing the motion, as anchoring does when the content before the view changes.
     void shift(double delta) noexcept;
 

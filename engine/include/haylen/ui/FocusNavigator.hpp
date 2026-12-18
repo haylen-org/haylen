@@ -109,6 +109,9 @@ class FocusNavigator final {
     bool pressTarget(ImGuiID item);
     bool stepTarget(ImGuiID item, FocusDirection direction);
 
+    // Returns the offset that brings the target to show into view in an area that scrolls along an axis and drew the targets from `first` on, out of `maximum` from the offset `current`, as little as it moves, or nothing when the area drew no such target. The area moves the target by the change at once, so the areas around it, which draw after it, scroll it into view where it will show, from the innermost out in one frame.
+    [[nodiscard]] std::optional<double> revealIn(std::size_t first, const math::Rect& view, bool horizontal, double current, double maximum);
+
     // Returns the focused target among the targets registered since `first`, or nothing.
     [[nodiscard]] std::optional<ImGuiID> findFocusedSince(std::size_t first) const;
     [[nodiscard]] bool hasTargetSince(std::size_t first, ImGuiID item) const;
@@ -293,7 +296,7 @@ class FocusNavigator final {
     [[nodiscard]] static std::uint8_t toBit(FocusDirection direction) noexcept;
     [[nodiscard]] static bool wrapsAlong(FocusWrap wrap, FocusDirection direction) noexcept;
     [[nodiscard]] static bool isSameSpace(const Gui* first, const Gui* second) noexcept;
-    static void setFocus(ImGuiID item, ImGuiWindow* window, const math::Rect& bounds);
+    static void setFocus(ImGuiID item, ImGuiWindow* window);
 
     [[nodiscard]] const Target* find(const Frame& frame, ImGuiID item) const noexcept;
     [[nodiscard]] const Target* findNamed(const Gui* gui, std::string_view name) const noexcept;
@@ -340,6 +343,12 @@ class FocusNavigator final {
     std::optional<std::pair<ImGuiID, FocusDirection>> pendingDirection;
     std::optional<std::pair<ImGuiID, Paging>> pendingPaging;
     ImGuiID reveal = 0;
+
+    // The target that the focus moved to once the GUIs drew, which the next frame brings into view.
+    ImGuiID revealNext = 0;
+
+    // How far the areas that scrolled the target to show in this frame moved it, which shows from the next frame on.
+    math::Vec2 revealMoved;
 
     // Whether the navigation of the player moved the focus in this frame, and the node it moved to in the last one.
     bool navigated = false;

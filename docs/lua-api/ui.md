@@ -3014,7 +3014,7 @@ A template is a node tree with two keys that only templates take:
 - The key `part` names a node of the template, unique in it, so that binders, events and `cell:set` can refer to it. A template takes no `id`, since it is built many times. It takes no handlers either, since the events of every part arrive at the collection with the part name.
 - The key `bind` maps properties of the node to fields of the item, such as `bind = {text = 'title', image = 'picture'}`. The pseudo fields `'$index'`, the index of the item from 1, and `'$selected'`, whether it is selected, bind what the item does not hold. When the item lacks a field, the property takes its value in the template. So give templates a value for every property that some items leave out, which keeps reuse cheap.
 
-Templates do not hold a `scroll` or another `collection`, whose child windows and nested items a cell cannot reuse. The cells of a collection never count against the node limit of their GUI.
+Templates do not hold a `scroll` or another `collection`, whose offsets and nested items a cell cannot reuse. The cells of a collection never count against the node limit of their GUI.
 
 ### Bindings
 

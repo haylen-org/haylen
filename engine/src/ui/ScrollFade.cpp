@@ -28,7 +28,7 @@ std::optional<graphics2d::Renderer2D::Fade> ScrollFade::getEdges(Context& contex
     return edges;
 }
 
-// The fade goes around the child windows of the content, so it lies where the transforms of every node around it move the area on the screen.
+// The fade lies where the transforms of every node around the area move it on the screen.
 bool ScrollFade::begin(Context& context, const math::Rect& box, bool horizontal, double before, double after) {
     std::optional<graphics2d::Renderer2D::Fade> edges = getEdges(context, box, horizontal, before, after);
     if (!edges) {
