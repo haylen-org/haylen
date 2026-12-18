@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -34,6 +35,7 @@
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemStateService.hpp"
+#include "platform/VideoDecodersService.hpp"
 #include "platform/headless/HeadlessBackgroundAudio.hpp"
 #include "platform/headless/HeadlessCrashReports.hpp"
 #include "platform/headless/HeadlessNetwork.hpp"
@@ -351,10 +353,6 @@ class HeadlessHost final : public Host {
     void reportError(const core::Json& report) override {
         errorReports.push_back(report);
     }
-    // The headless platform has no decoder of video files until a test gives it one.
-    [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override {
-        return videoOpener ? videoOpener(std::move(file), path) : nullptr;
-    }
     void rumbleGamepad(std::size_t index, float low, float high, float seconds) override {
         rumbles.push_back({.index = index, .low = low, .high = high, .seconds = seconds});
     }
@@ -546,7 +544,7 @@ class HeadlessHost final : public Host {
     }
 
     // Decodes the video files of the apps that open videos from now on, from a worker of the I/O pool, the way the decoder of a platform does.
-    using VideoOpener = std::function<std::unique_ptr<VideoDecoder>(std::shared_ptr<io::PackageReader> file, std::string_view path)>;
+    using VideoOpener = std::function<std::unique_ptr<NativeVideoDecoder>(std::shared_ptr<io::PackageReader> file, std::string_view path)>;
     void setVideoOpener(VideoOpener value) {
         videoOpener = std::move(value);
     }
@@ -728,7 +726,7 @@ class HeadlessHost final : public Host {
     }
 
   private:
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader and the fonts of the system. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system and the decoder of video files. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(system);
@@ -740,7 +738,17 @@ class HeadlessHost final : public Host {
         plugin->provide(turnScreen);
         plugin->provide(screenReader);
         plugin->provide(fonts);
+        plugin->provide(videos);
         return plugin;
+    }
+
+    // The headless platform has no decoder of video files until a test gives it one.
+    [[nodiscard]] std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) const {
+        if (!videoOpener) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(VideoDecodersClient::kAbsent));
+        }
+
+        return videoOpener(std::move(file), path);
     }
 
     void followDrawable();
@@ -786,6 +794,7 @@ class HeadlessHost final : public Host {
     HeadlessUserData userData;
     SystemStateService systemState;
     SystemFontsService fonts{[this](char32_t codePoint) { return findSystemFont(codePoint); }, [this](const SystemFont& font) { return readSystemFont(font); }};
+    VideoDecodersService videos{[this](std::shared_ptr<io::PackageReader> file, std::string_view path) { return openVideo(std::move(file), path); }};
     core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;
     std::function<std::unique_ptr<gpu::Device>()> gpuDeviceMaker;

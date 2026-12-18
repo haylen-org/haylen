@@ -13,13 +13,15 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/port/Services.hpp"
+#include "platform/NativeVideoDecoder.hpp"
 
 namespace haylen::platform {
 
 // The services of Apple platforms: the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `AppleDesktopService`, UIKit adds the audio in the background of `AppleBackgroundAudio`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
-class AppleServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::VideoService {
+class AppleServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService {
   public:
     [[nodiscard]] static port::Services create();
     void initialize() override;
@@ -48,7 +50,7 @@ class AppleServices final : public port::PlatformService, public port::DisplaySe
     void cancelScreen(std::uint64_t id) override;
     void reportError(const core::Json& report) override;
 
-    [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
+    [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
 #if TARGET_OS_OSX

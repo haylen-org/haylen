@@ -110,7 +110,7 @@ void AppleVideoDecoder::failReading() const {
 }
 
 // Samples without a picture, which some files hold, are skipped.
-VideoDecoder::Read AppleVideoDecoder::readFrame(Frame& frame) {
+NativeVideoDecoder::Read AppleVideoDecoder::readFrame(Frame& frame) {
     CMSampleBufferRef sample = nullptr;
     CVImageBufferRef image = nullptr;
     while (image == nullptr) {

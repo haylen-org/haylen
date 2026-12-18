@@ -5,8 +5,8 @@
 
 namespace haylen::platform {
 
-// Decodes one video file for `graphics::Video`, which the platform opens with its own decoder. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video hands it play, pause, seek and rate, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and reports a width of 0 until it knows them, while its reads of frames report its errors.
-class VideoDecoder {
+// Decodes one video file with the decoder of a platform of the engine, which `VideoDecoderService` hands the video through `haylen.platform.VideoDecoder`. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play at a rate, to pause and to seek, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and reports a width of 0 until it knows them, while its reads of frames report its errors.
+class NativeVideoDecoder {
   public:
     struct Info {
         double duration = 0.0;
@@ -33,7 +33,7 @@ class VideoDecoder {
         End,
     };
 
-    virtual ~VideoDecoder() = default;
+    virtual ~NativeVideoDecoder() = default;
 
     [[nodiscard]] virtual const Info& getInfo() const noexcept = 0;
 
@@ -46,14 +46,15 @@ class VideoDecoder {
     // Moves the decoding to the time in seconds, from where the next frame and the next samples come.
     virtual void seek(double seconds) = 0;
 
-    // A decoder with a clock of its own plays or pauses at the rate, and reports the time it shows.
-    virtual void control(bool, double) {}
-    [[nodiscard]] virtual double getTime() const {
+    // A decoder with a clock of its own plays at the rate or pauses, and reports the time it shows.
+    virtual void play(double) noexcept {}
+    virtual void pause() noexcept {}
+    [[nodiscard]] virtual double getTime() const noexcept {
         return 0.0;
     }
 
   protected:
-    VideoDecoder() = default;
+    NativeVideoDecoder() = default;
 };
 
 } // namespace haylen::platform

@@ -16,6 +16,7 @@
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
+#include "platform/VideoDecodersService.hpp"
 #include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidAssetPackage.hpp"
 #include "platform/android/AndroidAssetReader.hpp"
@@ -40,7 +41,14 @@ port::Services AndroidServices::create() {
     const auto system = std::make_shared<SystemService>("android", &AndroidServices::getSystemInfo, [] { return !AndroidActivity::isTelevision(); }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&AndroidServices::getUserDataDirectory, nullptr, nullptr);
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+
+    // Android 8.1 lacks the media data source that the decoder reads the package through, so it decodes no video.
+    if (AndroidVideoDecoder::isAvailable()) {
+        registered.provisions.push_back(port::Provision::of(std::make_shared<VideoDecodersService>(&AndroidServices::openVideo)));
+    }
+
+    return registered;
 }
 
 // Every activity of the process starts the runtime anew, and the first one may have ended before.
@@ -187,12 +195,7 @@ void AndroidServices::announce(std::string_view text, bool interrupt) {
     JavaBridge::announce(text, interrupt);
 }
 
-// Android 8.1 lacks the media data source that the decoder reads the package through, so it plays no video.
-std::unique_ptr<VideoDecoder> AndroidServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
-    if (!AndroidVideoDecoder::isAvailable()) {
-        return nullptr;
-    }
-
+std::unique_ptr<NativeVideoDecoder> AndroidServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return std::make_unique<AndroidVideoDecoder>(std::move(file), path);
 }
 
