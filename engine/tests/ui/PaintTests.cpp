@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -10,9 +11,12 @@
 #include <variant>
 #include <vector>
 
+#include <imgui_internal.h>
+
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -103,6 +107,21 @@ TEST_F(PaintTest, KeepsThePaintListOfANodeUntilAPropertyChanges) {
     frames(5);
     EXPECT_EQ(title.getPaintRecords(), records + 1U);
     EXPECT_EQ(findPaintedText(title.getPaint()), "Lighthouse");
+}
+
+// The GUIs paint into a paint of their own for each window they draw in, which reaches the screen where the window stacks, and the draw list of the window holds nothing of theirs.
+TEST_F(PaintTest, PaintsTheGuisOutsideTheDrawListsOfTheirWindows) {
+    auto gui = mountControls();
+    frames(2);
+
+    Backend& backend = getUi().getBackend();
+    backend.makeCurrent();
+    const ImGuiWindow* window = ImGui::FindWindowByName("##haylen-guis");
+    ASSERT_NE(window, nullptr);
+    EXPECT_FALSE(backend.getPaint(*window->DrawList).empty());
+    EXPECT_EQ(window->DrawList->VtxBuffer.Size, 0);
+    EXPECT_TRUE(std::ranges::none_of(window->DrawList->CmdBuffer, [](const ImDrawCmd& command) { return command.UserCallback != nullptr; }));
+    EXPECT_EQ(findDrawnText(getUi(), "Harbor").content, "Harbor");
 }
 
 // A frame that draws what the frame before it drew records no paint and allocates nothing more than a frame without the GUI.

@@ -31,6 +31,12 @@ void Painter::drawShape(const graphics2d::Shape& shape) {
     recorded.shape.borderColor = applyOpacity(shape.borderColor);
 }
 
+void Painter::drawPolygon(std::span<const math::Vec2> points, math::Color color) {
+    DrawList::Polygon& recorded = list.add<DrawList::Polygon>();
+    recorded.points.assign(points.begin(), points.end());
+    recorded.color = applyOpacity(color);
+}
+
 void Painter::drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass) {
     DrawList::Glass& recorded = list.add<DrawList::Glass>();
     recorded.shape = shape;

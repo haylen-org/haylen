@@ -32,6 +32,7 @@
 #include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/NodeEffect.hpp"
+#include "haylen/ui/paint/WindowPaint.hpp"
 
 struct ImGuiWindow;
 
@@ -243,6 +244,11 @@ class Backend final {
         return fades;
     }
 
+    // The paint that the GUIs recorded into a window in this frame, whose draw list names it, such as for checks of which windows the GUIs drew in.
+    [[nodiscard]] std::span<const WindowPaint::Command> getPaint(const ImDrawList& list) const noexcept {
+        return paint.find(&list);
+    }
+
     // What the draw lists of the frame draw, in UI coordinates, such as for checks of where a component draws.
     [[nodiscard]] DrawListPlayer::Drawn inspect() const {
         return player.inspect();
@@ -306,22 +312,6 @@ class Backend final {
         std::vector<const std::uint8_t*> files{};
     };
 
-    // ImGui copies the data of a callback command into the draw list byte by byte, so a command carries the index of its segment instead of the segment.
-    struct SegmentCall {
-        Backend* owner = nullptr;
-        std::size_t index = 0;
-    };
-
-    struct FadeCall {
-        Backend* owner = nullptr;
-        std::size_t index = 0;
-    };
-
-    struct EffectCall {
-        Backend* owner = nullptr;
-        std::size_t index = 0;
-    };
-
     // App textures shown by the UI get identifiers with the top bit set, so they never collide with the atlas textures ImGui asks for.
     static constexpr ImTextureID kAppTextureBit = ImTextureID{1} << 63U;
     static constexpr float kBaseFontSize = 28.0F;
@@ -352,18 +342,14 @@ class Backend final {
     // Checks every file of a font before any reaches ImGui, so a broken one registers nothing.
     static void checkFiles(const std::string& name, const FontFiles& files);
     [[nodiscard]] static Backend& getOwner(ImGuiContext* context);
-    template <typename Call> [[nodiscard]] static Call readCall(const ImDrawList* list, const ImDrawCmd* command);
     [[nodiscard]] static math::Rect getClip(const ImDrawCmd& command) noexcept;
     [[nodiscard]] static const char* getClipboardText(ImGuiContext* context);
     static void setClipboardText(ImGuiContext* context, const char* text);
     static void resetRenderState(const ImDrawList* list, const ImDrawCmd* command);
-    static void runSegment(const ImDrawList* list, const ImDrawCmd* command);
-    static void runPushFade(const ImDrawList* list, const ImDrawCmd* command);
-    static void runPopFade(const ImDrawList* list, const ImDrawCmd* command);
-    static void runPushGroup(const ImDrawList* list, const ImDrawCmd* command);
-    static void runPopGroup(const ImDrawList* list, const ImDrawCmd* command);
-    static void runPushEffectClip(const ImDrawList* list, const ImDrawCmd* command);
-    static void runPopEffectClip(const ImDrawList* list, const ImDrawCmd* command);
+
+    // Clips what follows by the clip of an effect until the pop, through the rounded clip of the renderer or a mask of its shape.
+    static void pushEffectClip(graphics2d::Renderer2D& renderer, const NodeEffect& effect);
+    static void popEffectClip(graphics2d::Renderer2D& renderer, const NodeEffect& effect);
 
     // Whether every corner of the shape of a clip rounds alike along both axes, which the rounded clip of the renderer draws.
     [[nodiscard]] static bool isRoundClip(const graphics2d::Box2D& shape) noexcept;
@@ -388,9 +374,17 @@ class Backend final {
     void updateAtlas(ImTextureData& texture);
     void updateTextures(ImDrawData& data);
     static void collectLists(const ImGuiWindow& window, std::vector<const ImDrawList*>& lists);
+    void collectFrame(std::vector<const ImDrawList*>& lists) const;
     [[nodiscard]] static bool beganInside(const ImGuiWindow& window, const ImGuiWindow& root) noexcept;
     void drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists);
     void drawList(const ImDrawList& list);
+
+    // Adds a command of the paint of the GUIs to the window being built, with the clip it has at this point and the indices that ImGui drew into the window before it.
+    void record(WindowPaint::Kind kind, std::size_t index);
+    void replay(const WindowPaint::Command& command);
+
+    // Draws the triangles that ImGui drew into a list from the index `first` up to the index `end`, so the paint recorded between them draws in its place.
+    void drawMeshes(const ImDrawList& list, std::size_t first, std::size_t end);
     [[nodiscard]] const graphics::Texture* findTexture(ImTextureID id) const;
 
     graphics::Device& device;
@@ -412,10 +406,12 @@ class Backend final {
     // The app textures the frame shows, few enough to find by a walk, in storage that frames reuse.
     std::vector<graphics::Texture> frameTextures;
     DrawListPlayer player;
+    WindowPaint paint;
     std::vector<Fade> fades;
     std::vector<std::shared_ptr<const NodeEffect>> effects;
     std::vector<const ImDrawList*> renderedLists;
     std::vector<const ImDrawList*> drawnLists;
+    std::vector<const ImDrawList*> frameLists;
     // The lists of the windows that wait for `renderDeferred`, each with its group.
     struct DeferredList {
         const void* group = nullptr;
