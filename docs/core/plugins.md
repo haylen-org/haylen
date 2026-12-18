@@ -283,6 +283,12 @@ Each engine provides these services to the plugins of the engine:
 | `haylen.core.Types` | Registers the types of a plugin with their properties, methods and events, and reads, writes and calls the members of any registered type, as [the types guide](types.md#types-of-plugins) describes. |
 | `haylen.platform.Displays` | Adds, changes and removes the displays that a plugin shows the app on, such as the car display of CarPlay, which last for the whole process, and hands the engine their input, as [displays from plugins](../platform/displays.md#displays-from-plugins) describes. |
 
+The built-in plugins provide these services to the plugins of the engine:
+
+| Service | Plugin | What it offers |
+| --- | --- | --- |
+| `haylen.timers.Timers` | `haylen.timers` | Starts timers that fire once after a delay or at every interval on the frame thread, on scaled or real time and by a process mode, with an owner whose end cancels them, and pauses, resumes and cancels them by their handles. |
+
 ## Owners, callbacks and jobs
 
 Everything that a plugin registers through the contract, a listener, a sink, a hold or a job, names an owner of `haylen.core.Lifetimes`, whose end removes it and releases its callback once, on the frame thread. The owner 0 lasts as long as the engine, and an owner that ended fails a new registration with `stale`. A callback that the engine calls where no caller hears its failure, such as a sink of the log on the thread that writes a line, hands the failure to the frame thread, where it becomes an error of the engine.
