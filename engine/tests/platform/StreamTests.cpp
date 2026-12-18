@@ -40,7 +40,7 @@ class VideoStreamTest : public ::testing::Test {
 
     // The write of the last upload into the image of the texture, or null when the upload wrote nothing there.
     [[nodiscard]] static const gpu::NullDevice::WrittenRegion* findWrite(test::EngineFixture& fixture, const haylen::graphics::Texture& texture) {
-        const std::vector<gpu::NullDevice::WrittenRegion>& writes = fixture.host().getGpu().getLastWrites();
+        const std::vector<gpu::NullDevice::WrittenRegion>& writes = fixture.device().getGpu().getLastWrites();
         const auto found = std::ranges::find(writes, texture.getResource()->getImage(), &gpu::NullDevice::WrittenRegion::image);
         return found != writes.end() ? &*found : nullptr;
     }
@@ -52,7 +52,7 @@ class VideoStreamTest : public ::testing::Test {
 
 TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
     test::EngineFixture fixture;
-    fixture.host().getGpu().setRecordingWrites(true);
+    fixture.device().getGpu().setRecordingWrites(true);
     haylen::graphics::Device& device = fixture.engine().getGraphics();
     VideoStream stream(VideoStream::Format::Bgra8, 2, 1);
     const haylen::graphics::Texture texture = stream.getTexture(device);
@@ -128,11 +128,11 @@ TEST_F(VideoStreamTest, ReachesTheTextureAtTheStartOfTheNextFrame) {
     fixture.frames(1);
     EXPECT_EQ(stream->getFrameCount(), 1U);
     EXPECT_EQ(texture.getSize(), haylen::math::Vec2(2.0F, 2.0F));
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWriteBytes, 16U);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, 16U);
 
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 0);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0);
 }
 
 TEST_F(VideoStreamTest, KeepsWatchedStreamsCurrentWithoutAllocating) {

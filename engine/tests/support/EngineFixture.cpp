@@ -2,15 +2,20 @@
 
 #include <format>
 #include <stdexcept>
+#include <string_view>
+#include <utility>
 
 #include "haylen/3d/graphics/Shaders3D.hpp"
-#include "haylen/core/Kernel.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
-#include "io/OverlayPackage.hpp"
+#include "platform/EmbeddingService.hpp"
+#include "platform/Player.hpp"
 #include "platform/SdkShaders.hpp"
 #include "support/EventLoop.hpp"
 #include "support/TestApplication.hpp"
@@ -24,22 +29,16 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
 // The default application of the core fixture runs no code, so a test drives the engine from C++.
 EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options) : EngineFixture(std::move(files), std::move(application), std::move(options), [] { return std::make_unique<TestApplication>(nullptr); }) {}
 
-EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options, ApplicationMaker maker) : headlessHost(directory.getPath() / "data"), makeApplication(std::move(maker)) {
-    if (options.development || !options.developmentServer.empty()) {
-        headlessHost.enableDevelopment(std::nullopt, options.developmentServer);
-    }
-
-    headlessHost.setAudioOutput(options.audioOutput);
+// The process of the fixture plays the app through the player the way the headless runtime does, with the package as the app that the device ships. The plugins of the process start before the first engine, the plugin of the headless runtime first.
+EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options, ApplicationMaker maker) : headlessDevice(getUserDataDirectory()), firstApplication(std::move(application)), makeApplication(std::move(maker)) {
+    headlessDevice.setAudioOutput(options.audioOutput);
     if (!options.nativeParts) {
-        headlessHost.removeNativeParts();
+        headlessDevice.removeNativeParts();
     }
 
     if (options.gpuDevice) {
-        headlessHost.setGpuDeviceMaker(std::move(options.gpuDevice));
+        headlessDevice.setGpuDeviceMaker(std::move(options.gpuDevice));
     }
-
-    // The plugins of the process start before the first engine, the plugin of the headless runtime first, as they do in the headless player.
-    headlessHost.launchProcess(options.processPlugins);
 
     files.try_emplace("haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests"})");
 
@@ -48,50 +47,75 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
         contents.emplace(path, TestFiles::bytes(text));
     }
 
-    // The package of the fixture comes from its folder, which names an app whose "haylen.json" names no identifier, as a package on disk would.
+    // The package of the fixture comes from its folder, which names an app whose "haylen.json" names no identifier, as a package on disk would. It plays with the shader packages of 3D of the build, as the players of an SDK do, unless a test gives the package its own.
     memoryPackage = std::make_shared<io::MemoryPackage>("test", std::move(contents), (directory.getPath() / "package").generic_string());
-    playedPackage = memoryPackage;
-    if (platform::DevelopmentSession* session = headlessHost.getDevelopmentSession(); session != nullptr && session->isConnected()) {
-        auto overlay = std::make_shared<io::OverlayPackage>(memoryPackage);
-        session->setOverlay(overlay);
-        playedPackage = overlay;
-    }
-
-    // The fixtures play with the shader packages of 3D of the build, as the players of an SDK do, unless a test gives the package its own.
-    playedPackage = platform::SdkShaders::mount(playedPackage, TestShaders::getFolder());
+    std::shared_ptr<io::Package> played = platform::SdkShaders::mount(memoryPackage, TestShaders::getFolder());
     if (options.wrapPackage) {
-        playedPackage = options.wrapPackage(playedPackage);
+        played = options.wrapPackage(played);
     }
 
-    launch(std::move(application));
-}
+    headlessDevice.setPackage(std::move(played));
 
-EngineFixture::~EngineFixture() {
-    stop();
-}
+    // clang-format off
+    std::function<void(core::PluginSet&)> configureProcess = options.processPlugins ? std::move(options.processPlugins) : [](core::PluginSet&) {};
+    // clang-format on
+    process = std::make_unique<platform::Process>(headlessDevice.getRuntime([this] { return createApplication(); }, std::move(configureProcess)));
 
-void EngineFixture::stop() {
-    runningEngine.reset();
-}
-
-void EngineFixture::launch(std::unique_ptr<core::Application> application) {
-    if (!application) {
-        application = makeApplication();
+    platform::EmbeddingService& embedding = process->getEmbedding();
+    if (!embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {
+        throw std::runtime_error("The plugins of the process of the fixture ended the process before its first app.");
     }
 
-    const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*playedPackage);
-    core::PluginSet plugins = core::Engine::createPlugins(headlessHost, *application, enginePlugins);
-    core::AppConfig config = core::AppConfig::fromPackage(*playedPackage, plugins.getConfigSections());
+    const std::vector<std::string> commandLine = getCommandLine(options);
+    std::vector<HaylenString> arguments;
+    arguments.reserve(commandLine.size());
+    for (const std::string& argument : commandLine) {
+        arguments.push_back(core::ContractValues::toC(std::string_view(argument)));
+    }
 
-    application->configure(config);
-    headlessHost.setTransparencySupported(config.window.transparent);
-    headlessHost.setWindowSampleCount(config.window.sampleCount);
-    runningEngine = std::make_unique<core::Engine>(headlessHost, playedPackage, std::move(config), std::move(application), std::move(plugins));
-    runningEngine->start();
+    embedding.create({.arguments = arguments, .keepsWindowAfterFailure = true, .canHaltFrames = options.haltable});
+    embedding.start();
+}
+
+EngineFixture::~EngineFixture() = default;
+
+// The application that the test gave plays first, and the maker of the fixture makes the next ones.
+std::unique_ptr<core::Application> EngineFixture::createApplication() {
+    if (firstApplication) {
+        return std::move(firstApplication);
+    }
+
+    return makeApplication();
+}
+
+std::vector<std::string> EngineFixture::getCommandLine(const Options& options) {
+    std::vector<std::string> commandLine{"haylen-tests"};
+    if (!options.folder.empty()) {
+        commandLine.push_back(options.folder.string());
+    }
+
+    if (!options.developmentServer.empty()) {
+        commandLine.insert(commandLine.end(), {"--dev-server", options.developmentServer});
+    } else if (options.development) {
+        commandLine.emplace_back("--dev");
+    }
+
+    commandLine.emplace_back("--");
+    commandLine.insert(commandLine.end(), options.arguments.begin(), options.arguments.end());
+    return commandLine;
+}
+
+core::Engine& EngineFixture::engine() {
+    core::Engine* playing = platform::Player::getEngine();
+    if (playing == nullptr) {
+        throw std::logic_error("The player of the fixture plays no app, since its app could not start.");
+    }
+
+    return *playing;
 }
 
 platform::DevelopmentSession& EngineFixture::developmentSession() {
-    platform::DevelopmentSession* session = headlessHost.getDevelopmentSession();
+    platform::DevelopmentSession* session = platform::Player::getDevelopmentSession();
     if (session == nullptr) {
         throw std::logic_error("The fixture runs outside development, so it has no development session. Give it the option \"development\".");
     }
@@ -100,14 +124,27 @@ platform::DevelopmentSession& EngineFixture::developmentSession() {
 }
 
 void EngineFixture::restart() {
-    stop();
-    launch(nullptr);
+    platform::Player::restart();
+}
+
+void EngineFixture::launch(const std::map<std::string, std::string>& files) {
+    ++launches;
+    const std::string folder = std::format("launched-{}", launches);
+    for (const auto& [path, content] : files) {
+        directory.write(folder + "/" + path, content);
+    }
+
+    engine().requestLaunch({.package = directory.getPath() / folder});
+    frames(1);
+    if (!engine().isLaunched()) {
+        throw std::runtime_error(std::format("The app of the folder \"{}\" did not launch.", folder));
+    }
 }
 
 void EngineFixture::frames(int count, double seconds) {
     for (int frame = 0; frame < count; ++frame) {
         waitUntilTheGpuTakesAFrame();
-        runningEngine->frame(seconds);
+        play(seconds);
     }
 }
 
@@ -119,7 +156,7 @@ bool EngineFixture::frameUntil(const std::function<bool()>& condition, std::chro
         }
 
         if (canTakeFrame()) {
-            runningEngine->frame(1.0 / 60.0);
+            play(1.0 / 60.0);
         }
 
         EventLoop::yield();
@@ -128,17 +165,38 @@ bool EngineFixture::frameUntil(const std::function<bool()>& condition, std::chro
     return true;
 }
 
+bool EngineFixture::frameEngineUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout) {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (!condition()) {
+        if (std::chrono::steady_clock::now() > deadline) {
+            return false;
+        }
+
+        if (canTakeFrame()) {
+            engine().frame(1.0 / 60.0);
+        }
+
+        EventLoop::yield();
+    }
+
+    return true;
+}
+
+void EngineFixture::play(double seconds) {
+    process->getEmbedding().frame(seconds);
+}
+
 bool EngineFixture::readShaders3D() {
-    const graphics3d::Shaders3D& shaders = runningEngine->getService<plugins::Graphics3DPlugin>().getShaders();
+    const graphics3d::Shaders3D& shaders = engine().getService<plugins::Graphics3DPlugin>().getShaders();
     shaders.preload();
     return frameUntil([&shaders] { return shaders.isLoaded(); });
 }
 
-bool EngineFixture::canTakeFrame() const {
-    return runningEngine->getGraphics().getGpu().canTakeFrame();
+bool EngineFixture::canTakeFrame() {
+    return engine().getGraphics().getGpu().canTakeFrame();
 }
 
-void EngineFixture::waitUntilTheGpuTakesAFrame() const {
+void EngineFixture::waitUntilTheGpuTakesAFrame() {
     const auto deadline = std::chrono::steady_clock::now() + kGpuTimeout;
     while (!canTakeFrame()) {
         if (std::chrono::steady_clock::now() > deadline) {

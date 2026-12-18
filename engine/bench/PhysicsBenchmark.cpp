@@ -27,9 +27,7 @@
 #include "haylen/3d/physics/Senses3D.hpp"
 #include "haylen/3d/physics/Sight3D.hpp"
 #include "haylen/3d/physics/World.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
@@ -41,28 +39,22 @@
 #include "haylen/plugins/Physics3DPlugin.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
 namespace haylen::bench {
 
-// Times the physics of the engine on the CPU: the step of piles, stacks, joints and ragdolls in 2D and of piles and chains in 3D on one thread and on the job system, sleeping and sub-steps, fluids, queries, the bulk sync of transforms, the debug drawing and the events that reach Lua. The frames that draw go through the null device of the headless host or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
+// Times the physics of the engine on the CPU: the step of piles, stacks, joints and ragdolls in 2D and of piles and chains in 3D on one thread and on the job system, sleeping and sub-steps, fluids, queries, the bulk sync of transforms, the debug drawing and the events that reach Lua. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
 class PhysicsBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-physics-benchmark");
-        host.launchProcess();
-        gpu.install(host);
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-physics-benchmark");
+        gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Physics Benchmark", "identifier": "com.haylen.app.physicsbenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("physics-benchmark", std::move(files));
-        auto application = std::make_unique<lua::Application>();
-        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
-        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-        application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-        engine.start();
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
         core::JobSystem& jobs = engine.getJobs();
 
         gpu.printDevice(engine);
@@ -100,7 +92,7 @@ class PhysicsBenchmark final {
         measureEvents3D(physics3d);
         measureQueries();
         measureSync();
-        measureDebugDraw(engine, host, gpu);
+        measureDebugDraw(engine, gpu);
         measureLuaEvents(engine);
         measureLuaHandOver3D(engine);
         engine.stop();
@@ -504,7 +496,7 @@ class PhysicsBenchmark final {
         }
     }
 
-    static void measureDebugDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu) {
+    static void measureDebugDraw(core::Engine& engine, BenchmarkGpu& gpu) {
         physics2d::World world;
         addPit(world, 2400.0F, 3000.0F);
         (void)addBoxes(world, 2000, 2300.0F, 24.0F);
@@ -522,7 +514,7 @@ class PhysicsBenchmark final {
             graphics2d::DebugDraw2D drawing(renderer, {});
             world.debugDraw(drawing);
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            engine.getFrameComposer().endFrame(host.isFrameTransparent());
+            engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 

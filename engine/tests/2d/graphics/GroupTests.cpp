@@ -22,7 +22,7 @@
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
@@ -145,7 +145,7 @@ TEST_F(GroupTest, DrawsTheCanvasOfAMaskOnTheScreen) {
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    const gpu::NullDevice::FrameRecord& frame = fixture.host().getGpu().getLastFrame();
+    const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();
     ASSERT_EQ(frame.passes.size(), 3U);
     EXPECT_FALSE(frame.passes[0].swapchain);
     EXPECT_EQ(frame.passes[0].draws, 1);
@@ -295,7 +295,7 @@ TEST_F(GroupTest, ClearsTheImagesOfItsBlursAroundWhatTheyBlur) {
     (void)renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}, makeShadow({4.0F, 6.0F}, 10.0F)})});
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    const gpu::NullDevice::FrameRecord& frame = fixture.host().getGpu().getLastFrame();
+    const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();
     std::size_t offscreen = 0;
     for (const gpu::NullDevice::PassRecord& pass : frame.passes) {
         if (!pass.swapchain) {

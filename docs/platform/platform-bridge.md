@@ -46,7 +46,7 @@ Every step carries the JSON text of the payload together with its byte buffers, 
 5. Native code answers once, from any thread. The answer goes through `platform::BridgeRelay::resolve` in `engine/src/platform/BridgeRelay.cpp` to the bridge of the running engine, which the platform plugin attaches when the app starts. Native parts of any language, such as those of a port, answer through the service `haylen.platform.NativeReplies`, which reaches the same relay. The bridge parses the answer and queues it.
 6. At the start of every frame, `Engine::frame` calls `Bridge::pump`. The pump runs the queued callbacks, the events and the work that native callbacks posted, on the frame thread. Then it polls the event loop of Varn, before the fixed update and the update.
 
-A method that no handler answers fails with the code `noHandler`. The headless host of the engine tests and of `haylen-headless` has no native side. It records each call that no engine handler answers and leaves it pending, so a test answers it or the call waits, as [testing bridge code](#testing-bridge-code) shows.
+A method that no handler answers fails with the code `noHandler`. The headless platform of the engine tests and of `haylen-headless` has no native side. It records each call that no engine handler answers and leaves it pending, so a test answers it or the call waits, as [testing bridge code](#testing-bridge-code) shows.
 
 ### One frame per round trip
 
@@ -665,11 +665,11 @@ platform.on('accessibility.reducedMotionChanged', applyMotion)
 
 ## Testing bridge code
 
-The headless host of the engine tests records every call that reaches native code, and a test answers it through the bridge:
+The headless platform of the engine tests records every call that reaches native code, and a test answers it through the bridge:
 
 ```cpp
-ASSERT_TRUE(fixture.frameUntil([&] { return fixture.host().getPlatformCalls().size() == 1; }));
-fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[0].id, true, R"({"model": "phone"})");
+ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().size() == 1; }));
+fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, true, R"({"model": "phone"})");
 ```
 
-The function `platform::HeadlessHost::getPlatformCalls()` returns the id, the method, the JSON parameters, the byte buffers and the data views of each call, which it holds the way native code does. The function `getCancelledCalls()` returns the ids of the calls that the bridge gave up through a timeout or a cancel. A test answers with buffers the way native code does, such as `resolve(id, true, R"({"png": {"$bytes": 0}})", {pngBytes})`, and sends batched events with `emit(event, json, {}, {.batched = true})`. Lua code under test can stand in for native methods with `platform.registerHandler`. The native interop tests load the test library of `engine/tests/native/`, whose init function registers handlers through `HaylenNativeApi`. The [testing guide](../tools/testing.md) describes the whole test support.
+The function `platform::HeadlessDevice::getPlatformCalls()` returns the id, the method, the JSON parameters, the byte buffers and the data views of each call, which it holds the way native code does. The function `getCancelledCalls()` returns the ids of the calls that the bridge gave up through a timeout or a cancel. A test answers with buffers the way native code does, such as `resolve(id, true, R"({"png": {"$bytes": 0}})", {pngBytes})`, and sends batched events with `emit(event, json, {}, {.batched = true})`. Lua code under test can stand in for native methods with `platform.registerHandler`. The native interop tests load the test library of `engine/tests/native/`, whose init function registers handlers through `HaylenNativeApi`. The [testing guide](../tools/testing.md) describes the whole test support.

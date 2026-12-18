@@ -59,9 +59,9 @@ TEST_F(SystemTest, ReportsThePlatformWithTheGpuOfTheGraphicsDevice) {
     EXPECT_EQ(info.deviceKind, SystemInfo::DeviceKind::Desktop);
     EXPECT_EQ(info.cpuCores, static_cast<int>(std::thread::hardware_concurrency()));
 
-    // The dummy backend of the headless host names no adapter, and the GPU is always the one of the graphics device.
+    // The dummy backend of the headless platform names no adapter, and the GPU is always the one of the graphics device.
     EXPECT_EQ(fixture.engine().getGraphics().getAdapterName(), "");
-    fixture.host().setSystemInfo(makeTablet());
+    fixture.device().setSystemInfo(makeTablet());
     fixture.restart();
     const SystemInfo& tablet = fixture.engine().getSystem().getInfo();
     EXPECT_EQ(tablet.deviceModel, "iPad14,1");
@@ -121,21 +121,21 @@ TEST_F(SystemTest, PublishesEveryChangeOfThemeAndBatteryOnce) {
     // Platform services report from their own threads, and the engine hears the last report at its next frame.
     // clang-format off
     std::thread([&fixture] {
-        fixture.host().setTheme(Theme::Dark);
-        fixture.host().setBattery({.level = 0.8F, .state = Battery::State::Discharging});
-        fixture.host().setBattery({.level = 0.75F, .state = Battery::State::Discharging});
+        fixture.device().setTheme(Theme::Dark);
+        fixture.device().setBattery({.level = 0.8F, .state = Battery::State::Discharging});
+        fixture.device().setBattery({.level = 0.75F, .state = Battery::State::Discharging});
     }).join();
     // clang-format on
     EXPECT_EQ(system.getTheme(), Theme::Light);
     fixture.frames(1);
-    fixture.host().setTheme(Theme::Dark);
+    fixture.device().setTheme(Theme::Dark);
     fixture.frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{"systemThemeChanged dark", R"(batteryChanged {"charging":false,"level":0.75,"state":"discharging"})"}));
     EXPECT_EQ(system.getTheme(), Theme::Dark);
     EXPECT_EQ(system.getBattery().level, 0.75F);
 
     // A new app starts with what the platform reported last, without an event.
-    fixture.host().setBattery({.charging = true, .state = Battery::State::Charging});
+    fixture.device().setBattery({.charging = true, .state = Battery::State::Charging});
     fixture.restart();
     std::vector<std::string> restarted;
     recordChanges(fixture.engine(), restarted);
@@ -153,11 +153,11 @@ TEST_F(SystemTest, PublishesEveryChangeOfPowerSavingAndTimeZoneOnce) {
     EXPECT_EQ(system.getPowerSaving(), std::nullopt);
     EXPECT_EQ(system.getTimeZone(), "");
 
-    fixture.host().setPowerSaving(true);
-    fixture.host().setTimeZone("Europe/Lisbon");
+    fixture.device().setPowerSaving(true);
+    fixture.device().setTimeZone("Europe/Lisbon");
     fixture.frames(2);
-    fixture.host().setPowerSaving(false);
-    fixture.host().setTimeZone("Europe/Lisbon");
+    fixture.device().setPowerSaving(false);
+    fixture.device().setTimeZone("Europe/Lisbon");
     fixture.frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{R"(powerSavingChanged {"enabled":true})", R"(timeZoneChanged {"timeZone":"Europe/Lisbon"})", R"(powerSavingChanged {"enabled":false})"}));
     EXPECT_EQ(system.getPowerSaving(), false);
@@ -177,12 +177,12 @@ TEST_F(SystemTest, PublishesEveryChangeOfTheThermalStateOnce) {
 
     System& system = fixture.engine().getSystem();
     EXPECT_EQ(system.getThermalState(), ThermalState::Unknown);
-    fixture.host().setThermalState(ThermalState::Nominal);
+    fixture.device().setThermalState(ThermalState::Nominal);
     fixture.frames(1);
-    fixture.host().setThermalState(ThermalState::Serious);
+    fixture.device().setThermalState(ThermalState::Serious);
     fixture.frames(2);
-    fixture.host().setThermalState(ThermalState::Critical);
-    fixture.host().setThermalState(ThermalState::Fair);
+    fixture.device().setThermalState(ThermalState::Critical);
+    fixture.device().setThermalState(ThermalState::Fair);
     fixture.frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{"nominal", "serious", "fair"}));
     EXPECT_EQ(system.getThermalState(), ThermalState::Fair);
@@ -277,7 +277,7 @@ TEST_F(SystemTest, WritesAndReadsTheClipboardWithAnswersOnALaterFrame) {
     EXPECT_EQ(system.getClipboard(), "Island seed: 184467");
 
     // A refused write leaves the clipboard as it was, the way a browser refuses a page without a recent input of the person, and a refused read brings no text.
-    fixture.host().setClipboardAnswer({.state = SystemAnswer::State::Denied, .message = "The person has not allowed the app to read the clipboard."});
+    fixture.device().setClipboardAnswer({.state = SystemAnswer::State::Denied, .message = "The person has not allowed the app to read the clipboard."});
     system.setClipboard("Refused", [&answers](SystemAnswer answer) { answers.emplace_back(SystemAnswer::stateName(answer.state)); });
     system.readClipboard([&answers](SystemAnswer answer, std::string text) { answers.push_back(std::string(SystemAnswer::stateName(answer.state)) + " " + text); });
     EXPECT_TRUE(answers.empty());
@@ -305,7 +305,7 @@ TEST_F(SystemTest, ReadsTheAnswersOfNativeCode) {
 // Platforms report their tags as they write them, and the engine keeps the canonical form of each once, leaves out what is no tag and publishes only a list that changed.
 TEST_F(SystemTest, PublishesTheLanguagesOfTheSystemInTheirCanonicalForm) {
     test::EngineFixture fixture;
-    fixture.host().setLanguages(std::vector<std::string>{"pt_BR", "en-us"});
+    fixture.device().setLanguages(std::vector<std::string>{"pt_BR", "en-us"});
     fixture.restart();
     System& system = fixture.engine().getSystem();
     EXPECT_EQ(system.getLanguages(), (std::vector<std::string>{"pt-BR", "en-US"}));
@@ -316,16 +316,16 @@ TEST_F(SystemTest, PublishesTheLanguagesOfTheSystemInTheirCanonicalForm) {
         log.push_back(haylen::core::Json(std::vector<std::string>(changed.languages.begin(), changed.languages.end())).dump());
     });
     // clang-format on
-    fixture.host().setLanguages(std::vector<std::string>{"es-419", "not a tag", "ES-419", "en-US-u-mu-celsius"});
+    fixture.device().setLanguages(std::vector<std::string>{"es-419", "not a tag", "ES-419", "en-US-u-mu-celsius"});
     fixture.frames(1);
-    fixture.host().setLanguages(std::vector<std::string>{"es_419", "en_US"});
+    fixture.device().setLanguages(std::vector<std::string>{"es_419", "en_US"});
     fixture.frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{R"(["es-419","en-US"])"}));
     EXPECT_EQ(system.getLanguages(), (std::vector<std::string>{"es-419", "en-US"}));
 
     // A list that changes and changes back between two frames publishes nothing.
-    fixture.host().setLanguages(std::vector<std::string>{"fr"});
-    fixture.host().setLanguages(std::vector<std::string>{"es-419", "en-US"});
+    fixture.device().setLanguages(std::vector<std::string>{"fr"});
+    fixture.device().setLanguages(std::vector<std::string>{"es-419", "en-US"});
     fixture.frames(1);
     EXPECT_EQ(log.size(), 1U);
 }

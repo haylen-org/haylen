@@ -25,7 +25,7 @@ TextInput.platforms = {
     {'Mac', 'A hidden [code]NSTextView[/code] with dead keys and emoji'},
     {'Windows, Linux', 'Key and character events, with the input method at the caret'},
 }
-TextInput.platformNames = {web = 'the web', android = 'Android', ios = 'iOS', tvos = 'tvOS', macos = 'macOS', windows = 'Windows', linux = 'Linux', headless = 'the headless host'}
+TextInput.platformNames = {web = 'the web', android = 'Android', ios = 'iOS', tvos = 'tvOS', macos = 'macOS', windows = 'Windows', linux = 'Linux', headless = 'the headless platform'}
 TextInput.devices = {keyboardMouse = 'the keyboard and mouse', gamepad = 'a gamepad', touch = 'a touch screen'}
 
 TextInput.lineCount = 7

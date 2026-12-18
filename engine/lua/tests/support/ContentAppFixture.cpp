@@ -11,25 +11,22 @@
 #include "content/PublicationLayout.hpp"
 #include "content/ReleaseInspector.hpp"
 #include "content/ReleaseStager.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/io/MemoryPackage.hpp"
-#include "haylen/lua/Application.hpp"
 #include "support/LimitedStoreFiles.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::test {
 
 ContentAppFixture::ContentAppFixture() {
-    host.launchProcess();
     game = makeGame();
     release.build(io::MemoryPackage("source", game));
     publish(game);
 }
 
 ContentAppFixture::Files ContentAppFixture::makeGame() const {
-    const std::string app = R"({"name": "Content", "identifier": "com.haylen.app.tests", "content": {"updates": {"baseUrl": ")" + server.getUrl() + R"(", "enabled": false}, "delivery": [{"match": "levels/**", "mode": "onDemand"}, {"match": "music/**", "mode": "prefetch"}]}})";
+    const std::string manifest = R"({"name": "Content", "identifier": "com.haylen.app.tests", "content": {"updates": {"baseUrl": ")" + server.getUrl() + R"(", "enabled": false}, "delivery": [{"match": "levels/**", "mode": "onDemand"}, {"match": "music/**", "mode": "prefetch"}]}})";
     Files files;
-    files.emplace("haylen.json", TestFiles::bytes(app));
+    files.emplace("haylen.json", TestFiles::bytes(manifest));
     files.emplace("source/main.lua", TestFiles::bytes("started = true\nrequire('haylen.events').on('contentRecovered', function(event) recovered = event.reason end)"));
     files.emplace("content/data/config.json", TestFiles::bytes(R"({"level": 1})"));
     files.emplace("content/levels/forest.json", TestFiles::bytes(R"({"trees": 12})"));
@@ -77,8 +74,13 @@ void ContentAppFixture::run(const std::filesystem::path& folder) {
     run(io::Package::openDirectory(folder));
 }
 
+void ContentAppFixture::stop() {
+    engine = nullptr;
+    app.reset();
+}
+
 void ContentAppFixture::run(std::shared_ptr<const io::Package> files) {
-    engine.reset();
+    stop();
     const content::VerifyingKey trusted = release.getSigningKey().getVerifyingKey();
     std::unique_ptr<content::StoreFiles> storeFiles;
     if (storeRoom) {
@@ -89,12 +91,8 @@ void ContentAppFixture::run(std::shared_ptr<const io::Package> files) {
 
     auto store = storeRefused ? nullptr : std::make_shared<content::LocalStore>(std::move(storeFiles), release.getCompatibility().application, ReleaseFixture::kAppBuild);
     package = content::ReleasePackage::open(std::move(files), release.getKeys(), std::span(&trusted, 1), release.getCompatibility(), std::move(store));
-    auto application = std::make_unique<lua::Application>();
-    core::PluginSet plugins = core::Engine::createPlugins(host, *application);
-    core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-    application->configure(config);
-    engine = std::make_unique<core::Engine>(host, package, std::move(config), std::move(application), std::move(plugins));
-    engine->start();
+    app = std::make_unique<LuaFixture>(std::map<std::string, std::string>{}, nullptr, LuaFixture::Options{.wrapPackage = [this](const std::shared_ptr<io::Package>&) { return package; }});
+    engine = &app->engine();
 }
 
 bool ContentAppFixture::frameUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout) {

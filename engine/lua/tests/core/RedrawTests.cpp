@@ -19,7 +19,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaApplication.hpp"
 #include "support/LuaFixture.hpp"
@@ -69,7 +69,7 @@ class RedrawTest : public ::testing::Test {
     }
 
     [[nodiscard]] static std::uint64_t committed(test::LuaFixture& fixture) {
-        return fixture.host().getGpu().getCommittedFrames();
+        return fixture.device().getGpu().getCommittedFrames();
     }
 
     // Runs frames and returns how many of them the device committed.
@@ -168,9 +168,9 @@ TEST_F(RedrawTest, PluginThatAnimatesKeepsDrawing) {
 
 TEST_F(RedrawTest, ResizeDrawsTheNewSize) {
     const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    fixture->host().resize({800.0F, 600.0F});
+    fixture->device().resize({800.0F, 600.0F});
     EXPECT_EQ(drawn(*fixture, 10), 1U + kSettle);
-    EXPECT_EQ(fixture->host().getGpu().getSurfaceSize().width, 800);
+    EXPECT_EQ(fixture->device().getGpu().getSurfaceSize().width, 800);
 }
 
 TEST_F(RedrawTest, ListenerOfTheEventBusDrawsTheNextFrame) {

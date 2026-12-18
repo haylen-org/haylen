@@ -11,31 +11,22 @@
 #include "content/ReleasePackage.hpp"
 #include "core/ErrorScreen.hpp"
 #include "haylen/content/Error.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/ReleaseFixture.hpp"
-#include "support/TemporaryDirectory.hpp"
 
 namespace haylen::lua::content {
 
 class ReleaseLuaTest : public ::testing::Test {
   protected:
-    // Builds the release of the files and starts it on the headless host the way a shipped app starts, then runs one frame.
+    // Builds the release of the files and plays it on the player the way a shipped app starts, then runs one frame.
     void start(const std::map<std::string, std::string>& files) {
-        host.launchProcess();
         release.build(files);
         package = release.open();
-        auto application = std::make_unique<lua::Application>();
-        haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
-        haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-        application->configure(config);
-        engine = std::make_unique<haylen::core::Engine>(host, package, std::move(config), std::move(application), std::move(plugins));
-        engine->start();
+        app = std::make_unique<test::LuaFixture>(std::map<std::string, std::string>{}, nullptr, test::LuaFixture::Options{.wrapPackage = [this](const std::shared_ptr<haylen::io::Package>&) { return package; }});
+        engine = &app->engine();
         engine->frame(1.0 / 60.0);
     }
 
@@ -48,10 +39,9 @@ class ReleaseLuaTest : public ::testing::Test {
     }
 
     test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};
-    test::TemporaryDirectory data;
-    haylen::platform::HeadlessHost host{data.getPath()};
     std::shared_ptr<haylen::io::Package> package;
-    std::unique_ptr<haylen::core::Engine> engine;
+    std::unique_ptr<test::LuaFixture> app;
+    haylen::core::Engine* engine = nullptr;
 };
 
 TEST_F(ReleaseLuaTest, RunsModulesPluginsAndAutoloadsFromBytecode) {

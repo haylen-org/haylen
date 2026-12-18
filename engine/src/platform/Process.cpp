@@ -14,7 +14,7 @@ namespace haylen::platform {
 Process* Process::current = nullptr;
 
 // The capabilities come before the services, so the native parts of plugins that the services load find them, such as the handlers of native crashes that a crash reporter of a plugin hands every crash on to. The services are checked whole before the runtime plugin takes their provisions.
-Process::Process(const Runtime& value) {
+Process::Process(const Runtime& value) : applications(value.createApplication), processPlugins(value.configureProcess) {
     if (current != nullptr) {
         throw std::logic_error("A process of the player runs already. Start one process at a time.");
     }

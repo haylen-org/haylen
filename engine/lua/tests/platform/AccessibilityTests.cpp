@@ -26,7 +26,7 @@ TEST(AccessibilityLuaTest, ReadsTheSettingsAndHearsTheirChanges) {
     // clang-format on
     EXPECT_EQ(fixture.lua("return describe()"), "1.0 false false false false");
 
-    fixture.host().setAccessibilitySettings({.textScale = 2.0F, .reducedMotion = true, .highContrast = true, .reducedTransparency = true, .screenReader = true});
+    fixture.device().setAccessibilitySettings({.textScale = 2.0F, .reducedMotion = true, .highContrast = true, .reducedTransparency = true, .screenReader = true});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return describe()"), "2.0 true true true true");
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "2.0 true");
@@ -41,7 +41,7 @@ TEST(AccessibilityLuaTest, ReadsTheColorsThatTheSystemForces) {
     colors.set(haylen::platform::SystemColors::Role::Canvas, haylen::math::Color::fromRgba8(0, 0, 0));
     colors.set(haylen::platform::SystemColors::Role::CanvasText, haylen::math::Color::fromRgba8(255, 255, 0));
     colors.set(haylen::platform::SystemColors::Role::Highlight, haylen::math::Color::fromRgba8(26, 235, 255));
-    fixture.host().setAccessibilitySettings({.highContrast = true, .forcedColors = colors});
+    fixture.device().setAccessibilitySettings({.highContrast = true, .forcedColors = colors});
     // clang-format off
     fixture.runLua(R"(
         events = require('haylen.events')
@@ -63,7 +63,7 @@ TEST(AccessibilityLuaTest, ScalesTextByTheTextSizeOfTheSystem) {
         curve.setSize(haylen::platform::TextCurve::Family::Display, sample, haylen::platform::TextCurve::kSampleSizes[sample] * 1.25F);
     }
 
-    fixture.host().setAccessibilitySettings({.textScale = curve.getFactor(), .textCurve = curve});
+    fixture.device().setAccessibilitySettings({.textScale = curve.getFactor(), .textCurve = curve});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return accessibility.scaleText(17) .. ' ' .. accessibility.scaleText(17, 'body') .. ' ' .. accessibility.scaleText(40, 'display') .. ' ' .. accessibility.settings().textScale"), "25.5 25.5 50.0 1.5");
     EXPECT_NE(fixture.lua("return accessibility.scaleText(-1)").find("The text size is not a number of points that is 0 or larger."), std::string::npos);
@@ -72,7 +72,7 @@ TEST(AccessibilityLuaTest, ScalesTextByTheTextSizeOfTheSystem) {
 
 TEST(AccessibilityLuaTest, ShortensAndSkipsTheMotionThatOptsIn) {
     test::LuaFixture fixture;
-    fixture.host().setAccessibilitySettings({.reducedMotion = true});
+    fixture.device().setAccessibilitySettings({.reducedMotion = true});
     fixture.frames(1);
     // clang-format off
     fixture.runLua(R"(

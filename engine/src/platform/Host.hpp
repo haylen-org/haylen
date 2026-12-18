@@ -34,7 +34,7 @@ namespace haylen::platform {
 
 class DevelopmentSession;
 
-// Boundary between the portable engine and a platform. The hosts of the platform layers implement it for real devices, the one of SDL and the one of Android, and the headless host implements it for tests.
+// Boundary between the portable engine and a platform. The hosts of the platform layers implement it for real devices, the one of SDL and the one of Android, and the headless platform implements it for tests.
 class Host : public Window {
   public:
     // The reason of an engine that started for the window of the app.

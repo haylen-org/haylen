@@ -14,9 +14,7 @@
 #include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -27,28 +25,22 @@
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
 namespace haylen::bench {
 
-// Times animation on the CPU: an animated batch of many sprites on one thread and on the job system, its draw inside whole frames, and a crowd animated from Lua with one animator per unit and with one animated batch. The frames that draw go through the null device of the headless host or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their row.
+// Times animation on the CPU: an animated batch of many sprites on one thread and on the job system, its draw inside whole frames, and a crowd animated from Lua with one animator per unit and with one animated batch. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their row.
 class AnimationBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-animation-benchmark");
-        host.launchProcess();
-        gpu.install(host);
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-animation-benchmark");
+        gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Animation Benchmark", "identifier": "com.haylen.app.animationbenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("animation-benchmark", std::move(files));
-        auto application = std::make_unique<lua::Application>();
-        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
-        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-        application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-        engine.start();
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
         const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(256, 32, math::Color::white()));
 
         gpu.printDevice(engine);
@@ -56,7 +48,7 @@ class AnimationBenchmark final {
         std::printf("%-62s %12s %8s %10s %10s\n", "Scene", "Average ms", "Frames", "Frame ms", "GPU ms");
         measureBatch(engine, texture, false);
         measureBatch(engine, texture, true);
-        measureDraw(engine, host, gpu, texture);
+        measureDraw(engine, gpu, texture);
         measureLua(engine, "2000 units with one animator each, updated and applied from Lua", R"(
             for index = 1, #benchmarkUnits do
                 local unit = benchmarkUnits[index]
@@ -113,7 +105,7 @@ class AnimationBenchmark final {
     }
 
     // Times the draw of the batch, which advances on the job system every frame, and the whole frames around it, with a camera that shows every sprite.
-    static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture) {
+    static void measureDraw(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture) {
         animation2d::AnimatedBatch batch(texture);
         addWalkers(batch, texture);
         graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
@@ -133,7 +125,7 @@ class AnimationBenchmark final {
             const auto start = std::chrono::steady_clock::now();
             batch.draw(renderer);
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            engine.getFrameComposer().endFrame(host.isFrameTransparent());
+            engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 

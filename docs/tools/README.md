@@ -16,7 +16,7 @@ Tools build, test, debug and ship the engine and its apps. The [reference of the
 | Embedding | The engine as a library of another CMake project through `add_subdirectory`, CPM or `find_package`, the SDK, `haylen_add_app` and apps written in C++. | [`embedding.md`](embedding.md) |
 | Hardware testing | Where to run every test from the command line without continuous integration: the machines you have, simulators, emulators, real devices, and GPUs and phones rented on Amazon Web Services and Microsoft Azure, with their costs and the rules that keep them low. | [`hardware-testing.md`](hardware-testing.md) |
 | Installers in CI | A GitHub Actions workflow that builds an app with signed installers and store packages for every platform, and the secrets it needs. | [`ci-installers.md`](ci-installers.md) |
-| Testing | The engine test suite, the headless host, the engine fixture, Lua binding tests, the test project, the tests of the tooling, sanitizers, fuzzing, coverage, formatting and continuous integration. | [`testing.md`](testing.md) |
+| Testing | The engine test suite, the headless platform, the engine fixture, Lua binding tests, the test project, the tests of the tooling, sanitizers, fuzzing, coverage, formatting and continuous integration. | [`testing.md`](testing.md) |
 
 ## Lua API
 

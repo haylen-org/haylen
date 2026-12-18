@@ -305,9 +305,9 @@ TEST(Renderer3DTurnLuaTest, DrawsAPaneLaidOutBeforeTheWindowTurned) {
     // clang-format on
 
     ASSERT_TRUE(fixture.readShaders3D());
-    fixture.host().resize({2340.0F, 1080.0F});
+    fixture.device().resize({2340.0F, 1080.0F});
     fixture.frames(2);
-    fixture.host().resize({1080.0F, 2340.0F});
+    fixture.device().resize({1080.0F, 2340.0F});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(renderError)"), "nil");
     EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().views, 1U);

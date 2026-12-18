@@ -331,7 +331,7 @@ end)
 
 ## Engine services
 
-The engine offers the native parts of plugins a few services on every platform. Native code reaches them through the plugin context of its platform, from any thread, and the engine applies them on the frame thread at the start of the next frame. The headless host of the tests drives them the same way, as the [testing guide](../tools/testing.md) describes.
+The engine offers the native parts of plugins a few services on every platform. Native code reaches them through the plugin context of its platform, from any thread, and the engine applies them on the frame thread at the start of the next frame. The headless platform of the tests drives them the same way, as the [testing guide](../tools/testing.md) describes.
 
 ### Reserved edges
 
@@ -1850,7 +1850,7 @@ A plugin of a real SDK, such as a store, an ad network, a sign-in service or a m
 
 ### Testing without the native part
 
-The headless host of the engine tests loads no native parts. So `platform.plugins()` reports the plugin with `native` set to `false`, and the Plugins tests that need it show that the native part is missing. That is how a plugin with a Lua API of its own keeps an app running where its native part is missing.
+The headless platform of the engine tests loads no native parts. So `platform.plugins()` reports the plugin with `native` set to `false`, and the Plugins tests that need it show that the native part is missing. That is how a plugin with a Lua API of its own keeps an app running where its native part is missing.
 
 ```lua
 local platform = require('haylen.platform')

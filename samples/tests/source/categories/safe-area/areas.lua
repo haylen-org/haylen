@@ -18,7 +18,7 @@ areas.devices = {
     {id = 'television', text = 'A TV'},
 }
 
--- Desktop windows, browsers and the headless host have no notch.
+-- Desktop windows, browsers and the headless platform have no notch.
 areas.flat = {macos = true, windows = true, linux = true, web = true, headless = true}
 
 -- Simulates a phone with a dynamic island where the screen has no notch, while phones, tablets and TVs keep their own safe area, and returns the simulation to restore when the test exits.

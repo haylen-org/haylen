@@ -10,9 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -23,30 +21,24 @@
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
 namespace haylen::bench {
 
-// Flings collections of a hundred thousand items of three types on the headless host, in a list and in a grid, through its null device or offscreen through the device that `--graphics-api` names, and prints the CPU time of a frame and the time of the GPU where the device measures it, with the items bound, the binder calls and the cells created, then the same counts for frames at rest.
+// Flings collections of a hundred thousand items of three types on the headless platform, in a list and in a grid, through its null device or offscreen through the device that `--graphics-api` names, and prints the CPU time of a frame and the time of the GPU where the device measures it, with the items bound, the binder calls and the cells created, then the same counts for frames at rest.
 class UiBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-ui-benchmark");
-        host.launchProcess();
-        gpu.install(host);
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-ui-benchmark");
+        gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         for (const auto& [path, text] : {std::pair<std::string, std::string_view>{"haylen.json", R"({"name": "UI Benchmark", "identifier": "com.haylen.app.uibenchmark"})"}, {"source/main.lua", ""}}) {
             files.emplace(path, std::vector<std::uint8_t>(text.begin(), text.end()));
         }
 
         const auto package = std::make_shared<io::MemoryPackage>("ui-benchmark", std::move(files));
-        auto application = std::make_unique<lua::Application>();
-        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
-        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-        application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-        engine.start();
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
 
         gpu.printDevice(engine);
         std::printf("%-6s %-6s %7s %9s %9s %9s %8s %10s %8s %7s\n", "layout", "phase", "frames", "frame ms", "worst ms", "gpu ms", "binds", "binder", "created", "alive");

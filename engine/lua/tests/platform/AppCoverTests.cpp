@@ -34,7 +34,7 @@ class AppCoverTest : public ::testing::Test {
 TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
-    haylen::platform::NativeViews& views = fixture.host().getNativeViews();
+    haylen::platform::NativeViews& views = fixture.device().getNativeViews();
     std::vector<std::string> log;
     recordStates(engine, log);
     int ticks = 0;
@@ -84,7 +84,7 @@ TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
 TEST_F(AppCoverTest, DrawsTheCoveredFrameOnce) {
     test::LuaFixture fixture({{"source/main.lua", "renders = 0 require('haylen.scene').push({render = function() renders = renders + 1 end})"}});
     haylen::core::Engine& engine = fixture.engine();
-    haylen::platform::NativeViews& views = fixture.host().getNativeViews();
+    haylen::platform::NativeViews& views = fixture.device().getNativeViews();
     const auto rendered = [&fixture] { return std::stoi(fixture.lua("return renders")); };
     fixture.frames(2);
     int before = rendered();
@@ -114,7 +114,7 @@ TEST_F(AppCoverTest, DrawsTheCoveredFrameOnce) {
 TEST_F(AppCoverTest, KeepsTheAppCoveredThroughTheBackground) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
-    haylen::platform::NativeViews& views = fixture.host().getNativeViews();
+    haylen::platform::NativeViews& views = fixture.device().getNativeViews();
     std::vector<std::string> log;
     recordStates(engine, log);
 
@@ -147,7 +147,7 @@ TEST_F(AppCoverTest, KeepsTheAppCoveredThroughTheBackground) {
 
 TEST_F(AppCoverTest, CoversAnAppThatRestartsUnderNativeUi) {
     test::LuaFixture fixture({{"source/main.lua", "haylen = require('haylen') events = require('haylen.events') states = {} events.on('appInactive', function() states[#states + 1] = haylen.appCovered() end)"}});
-    haylen::platform::NativeViews& views = fixture.host().getNativeViews();
+    haylen::platform::NativeViews& views = fixture.device().getNativeViews();
     views.coverApp();
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat({tostring(haylen.appCovered()), haylen.appState(), tostring(haylen.halted()), tostring(states[1])}, ' ')"), "true inactive true true");

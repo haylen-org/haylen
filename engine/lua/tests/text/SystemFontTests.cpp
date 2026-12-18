@@ -24,7 +24,7 @@ namespace haylen::lua::text {
 class SystemFontTest : public ::testing::Test {
   protected:
     void SetUp() override {
-        fixture.host().addSystemFont(U"日本語", (test::TestPaths::getData() / "fonts" / "mplus-1p-regular.ttf").string());
+        fixture.device().addSystemFont(U"日本語", (test::TestPaths::getData() / "fonts" / "mplus-1p-regular.ttf").string());
     }
 
     [[nodiscard]] haylen::text::SystemFonts& systemFonts() {
@@ -54,8 +54,8 @@ TEST_F(SystemFontTest, DrawsWhatNoFontOfTheFamilyHoldsWithTheFontOfTheSystem) {
 
     settle();
     ASSERT_EQ(systemFonts().getFaces().size(), 1U);
-    EXPECT_EQ(fixture.host().getSystemFontReads(), 1);
-    EXPECT_EQ(fixture.host().getSystemFontLookups(), 3);
+    EXPECT_EQ(fixture.device().getSystemFontReads(), 1);
+    EXPECT_EQ(fixture.device().getSystemFontLookups(), 3);
 
     const std::shared_ptr<const haylen::text::Layout> drawn = family->layout("日本語", style);
     EXPECT_FALSE(drawn->waitingForFonts);
@@ -74,7 +74,7 @@ TEST_F(SystemFontTest, LooksEveryCharacterUpOnce) {
     settle();
     EXPECT_FALSE(family->layout("한한", style)->waitingForFonts);
     fixture.frames(3);
-    EXPECT_EQ(fixture.host().getSystemFontLookups(), 1);
+    EXPECT_EQ(fixture.device().getSystemFontLookups(), 1);
     EXPECT_TRUE(systemFonts().getFaces().empty());
 }
 
@@ -83,7 +83,7 @@ TEST_F(SystemFontTest, LaysRichTextOutAgainAndLeavesFamiliesWithoutSystemFonts) 
     haylen::text::FontFamily alone(haylen::text::FontFamily::Faces{.regular = fixture.engine().getDefaultFont()});
     EXPECT_FALSE(alone.layout("日", {.size = 32.0F})->waitingForFonts);
     fixture.frames(3);
-    EXPECT_EQ(fixture.host().getSystemFontLookups(), 0);
+    EXPECT_EQ(fixture.device().getSystemFontLookups(), 0);
 
     haylen::text::RichText rich("[b]日本[/b]", {.family = defaultFamily(), .size = 32.0F}, fixture.engine().getService<haylen::plugins::TextPlugin>().getRegistry());
     EXPECT_TRUE(rich.getLayout().waitingForFonts);
@@ -114,8 +114,8 @@ TEST_F(SystemFontTest, RefusesFacesTheEngineCannotDrawAndReadsThemOnce) {
     const std::filesystem::path& folder = directory.getPath();
     const std::vector<std::uint8_t> bitmaps = test::FontCollection::addTable(test::FontCollection::read("mplus-1p-regular.ttf"), 0x43424454U);
     test::TestFiles::write(folder / "bitmaps.ttf", bitmaps);
-    fixture.host().addSystemFont(U"한글", folder / "bitmaps.ttf");
-    fixture.host().addSystemFont(U"ก", (test::TestPaths::getData() / "fonts" / "crimson-text-regular.ttf").string());
+    fixture.device().addSystemFont(U"한글", folder / "bitmaps.ttf");
+    fixture.device().addSystemFont(U"ก", (test::TestPaths::getData() / "fonts" / "crimson-text-regular.ttf").string());
 
     const std::shared_ptr<haylen::text::FontFamily> family = defaultFamily();
     EXPECT_TRUE(family->layout("한ก", {.size = 32.0F})->waitingForFonts);
@@ -123,8 +123,8 @@ TEST_F(SystemFontTest, RefusesFacesTheEngineCannotDrawAndReadsThemOnce) {
     EXPECT_TRUE(family->layout("글", {.size = 32.0F})->waitingForFonts);
     settle();
     EXPECT_TRUE(systemFonts().getFaces().empty());
-    EXPECT_EQ(fixture.host().getSystemFontReads(), 2);
-    EXPECT_EQ(fixture.host().getSystemFontLookups(), 3);
+    EXPECT_EQ(fixture.device().getSystemFontReads(), 2);
+    EXPECT_EQ(fixture.device().getSystemFontLookups(), 3);
 }
 
 // Lua loads the face of a collection that the option names.

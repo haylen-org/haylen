@@ -7,12 +7,17 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Kernel.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
+#include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "runtime/Owners.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
@@ -46,7 +51,7 @@ TEST(CoreLuaTest, ExposesEngineInformationAndClock) {
     EXPECT_EQ(fixture.engine().getError()->getFrames()[0].function, "main chunk");
     fixture.runLua("haylen.quit()");
     EXPECT_FALSE(fixture.engine().isRunning());
-    EXPECT_TRUE(fixture.host().isQuitRequested());
+    EXPECT_TRUE(fixture.device().isQuitRequested());
     EXPECT_EQ(fixture.engine().getExitStatus(), 0);
 }
 
@@ -101,15 +106,18 @@ TEST(CoreLuaTest, LaunchesAnotherAppPackageOnceTheFrameEnds) {
     EXPECT_NE(fixture.lua("require('haylen').launch('" + (guest.getPath() / "missing.zip").generic_string() + "')").find("No app package is at"), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {developmentServer = 'http://192.168.0.10:8000/'})").find("The development server \"http://192.168.0.10:8000/\" is not an address that starts with \"ws://\" or \"wss://\"."), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {server = 'ws://192.168.0.10:8000/'})").find("Unknown option \"server\"."), std::string::npos);
-    fixture.host().setLaunched(true);
+    fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})"}, {"source/main.lua", ""}});
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').launched())"), "true");
 }
 
 // The launch arguments reach the app as a new list each time, so a change to one list never reaches the next.
 TEST(CoreLuaTest, ReturnsTheLaunchArgumentsOfTheApp) {
-    test::LuaFixture fixture;
-    EXPECT_EQ(fixture.lua("return #require('haylen').launchArguments()"), "0");
-    fixture.host().setLaunchArguments({"--test", "PLG-011"});
+    {
+        test::LuaFixture plain;
+        EXPECT_EQ(plain.lua("return #require('haylen').launchArguments()"), "0");
+    }
+
+    test::LuaFixture fixture({}, nullptr, {.arguments = {"--test", "PLG-011"}});
     EXPECT_EQ(fixture.lua("local arguments = require('haylen').launchArguments() arguments[3] = 'changed' return table.concat(require('haylen').launchArguments(), ' ')"), "--test PLG-011");
 }
 
@@ -117,7 +125,11 @@ TEST(CoreLuaTest, ReturnsTheLaunchArgumentsOfTheApp) {
 TEST(CoreLuaTest, ReturnsWhyTheEngineStarted) {
     test::LuaFixture fixture;
     EXPECT_EQ(fixture.lua("return require('haylen').launchReason()"), "window");
-    fixture.host().setLaunchReason("car");
+
+    haylen::core::LifetimeSource car;
+    haylen::platform::Process::getCurrent().getKernel().getEngineHolds().hold("car", car.getLifetime());
+    haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowDetached});
+    fixture.restart();
     EXPECT_EQ(fixture.lua("return require('haylen').launchReason()"), "car");
 }
 
@@ -127,13 +139,13 @@ TEST(CoreLuaTest, TellsWhetherTheFrameDraws) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').drawing())"), "true");
 
-    fixture.host().getNativeViews().coverApp();
+    fixture.device().getNativeViews().coverApp();
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').drawing())"), "true");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').drawing())"), "false");
 
-    fixture.host().getNativeViews().uncoverApp();
+    fixture.device().getNativeViews().uncoverApp();
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').drawing())"), "true");
 }
@@ -300,16 +312,16 @@ TEST(CoreLuaTest, ControlsTheWindow) {
     EXPECT_EQ(fixture.lua("return window.dpiScale()"), "1.0");
 
     fixture.runLua("window.setTitle('Haylen Island') window.setFullscreen(true) window.setCursor('pointingHand') window.setMouseMode('locked') window.setKeyboardVisible(true)");
-    EXPECT_EQ(fixture.host().getTitle(), "Haylen Island");
+    EXPECT_EQ(fixture.device().getTitle(), "Haylen Island");
     EXPECT_EQ(fixture.lua("return window.fullscreen()"), "true");
-    EXPECT_EQ(fixture.host().getCursor(), haylen::platform::Window::Cursor::PointingHand);
+    EXPECT_EQ(fixture.device().getCursor(), haylen::platform::Window::Cursor::PointingHand);
     EXPECT_EQ(fixture.lua("return window.mouseMode()"), "locked");
-    EXPECT_TRUE(fixture.host().isKeyboardVisible());
+    EXPECT_TRUE(fixture.device().isKeyboardVisible());
     EXPECT_NE(fixture.lua("window.setCursor('spinning')").find("error: "), std::string::npos);
 
     EXPECT_EQ(fixture.lua("return window.resizable()"), "true");
     fixture.runLua("window.setResizable(false)");
-    EXPECT_FALSE(fixture.host().isResizable());
+    EXPECT_FALSE(fixture.device().isResizable());
     EXPECT_EQ(fixture.lua("return window.resizable()"), "false");
 }
 
@@ -319,8 +331,8 @@ TEST(CoreLuaTest, ReadsAndLocksTheOrientation) {
     EXPECT_EQ(fixture.lua("return window.orientation()"), "landscape");
 
     fixture.runLua("window.lockOrientation('portrait')");
-    EXPECT_EQ(fixture.host().getOrientationLock(), haylen::platform::Orientation::Portrait);
-    fixture.host().resize({1080.0F, 1920.0F});
+    EXPECT_EQ(fixture.device().getOrientationLock(), haylen::platform::Orientation::Portrait);
+    fixture.device().resize({1080.0F, 1920.0F});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return window.orientation() .. ' ' .. table.concat(heard, ',')"), "portrait portrait");
     EXPECT_NE(fixture.lua("window.lockOrientation('sideways')").find("error: "), std::string::npos);
@@ -340,13 +352,13 @@ TEST(CoreLuaTest, HearsTheKeyboardAndTheNetwork) {
 
 TEST(CoreLuaTest, AppliesTheResizableSettingOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"resizable": false}})"}});
-    EXPECT_FALSE(fixture.host().isResizable());
+    EXPECT_FALSE(fixture.device().isResizable());
 }
 
 TEST(CoreLuaTest, ConvertsViewportCoordinates) {
     test::LuaFixture fixture;
-    fixture.host().resize({960.0F, 540.0F});
-    fixture.host().setSafeAreaInsets({.left = 20.0F, .top = 0.0F, .right = 0.0F, .bottom = 0.0F});
+    fixture.device().resize({960.0F, 540.0F});
+    fixture.device().setSafeAreaInsets({.left = 20.0F, .top = 0.0F, .right = 0.0F, .bottom = 0.0F});
     fixture.frames(1);
     fixture.runLua("viewport = require('haylen.viewport')");
 
@@ -362,7 +374,7 @@ TEST(CoreLuaTest, ConvertsViewportCoordinates) {
 
 TEST(CoreLuaTest, PlacesLetterboxedViewportsInPixels) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"scaling": "fit"}})"}});
-    fixture.host().resize({1000.0F, 540.0F});
+    fixture.device().resize({1000.0F, 540.0F});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.viewport').pixelRect())"), "Rect(20.0, 0.0, 960.0, 540.0)");
 }

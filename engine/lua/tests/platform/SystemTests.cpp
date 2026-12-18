@@ -16,7 +16,7 @@ TEST(SystemLuaTest, ReportsTheInfoThemeAndBattery) {
     EXPECT_EQ(fixture.lua("return system.theme()"), "light");
     EXPECT_EQ(fixture.lua("local battery = system.battery() return tostring(battery.level) .. ' ' .. tostring(battery.charging) .. ' ' .. battery.state"), "nil false unknown");
 
-    fixture.host().setSystemInfo({.os = haylen::platform::SystemInfo::Os::Android, .osVersion = "16", .deviceModel = "Phone 9", .manufacturer = "Maker", .deviceKind = haylen::platform::SystemInfo::DeviceKind::Phone, .cpuName = "Chip G4", .cpuCores = 8, .memoryBytes = 12884901888});
+    fixture.device().setSystemInfo({.os = haylen::platform::SystemInfo::Os::Android, .osVersion = "16", .deviceModel = "Phone 9", .manufacturer = "Maker", .deviceKind = haylen::platform::SystemInfo::DeviceKind::Phone, .cpuName = "Chip G4", .cpuCores = 8, .memoryBytes = 12884901888});
     fixture.restart();
     // clang-format off
     fixture.runLua(R"(
@@ -35,9 +35,9 @@ TEST(SystemLuaTest, ReportsTheInfoThemeAndBattery) {
     const std::string bits = std::to_string(sizeof(void*) * 8);
     EXPECT_EQ(fixture.lua("return summary"), "android|16|Phone 9|Maker|phone|Chip G4|8|" + architecture + "|" + bits + "|12884901888");
 
-    fixture.host().setTheme(haylen::platform::Theme::Dark);
-    fixture.host().setBattery({.level = 0.5F, .charging = true, .state = haylen::platform::Battery::State::Charging});
-    fixture.host().setLanguages(std::vector<std::string>{"pt-BR", "en"});
+    fixture.device().setTheme(haylen::platform::Theme::Dark);
+    fixture.device().setBattery({.level = 0.5F, .charging = true, .state = haylen::platform::Battery::State::Charging});
+    fixture.device().setLanguages(std::vector<std::string>{"pt-BR", "en"});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "dark, charging 0.5, pt-BR,en");
     EXPECT_EQ(fixture.lua("return table.concat(system.languages(), ',')"), "pt-BR,en");
@@ -45,8 +45,8 @@ TEST(SystemLuaTest, ReportsTheInfoThemeAndBattery) {
     // The power saving mode and the time zone stay nil until the platform tells them.
     EXPECT_EQ(fixture.lua("return tostring(system.powerSaving()) .. ' ' .. tostring(system.timeZone())"), "nil nil");
     fixture.runLua("events.on('powerSavingChanged', function(data) heard[#heard + 1] = 'saving ' .. tostring(data.enabled) end) events.on('timeZoneChanged', function(data) heard[#heard + 1] = data.timeZone end)");
-    fixture.host().setPowerSaving(true);
-    fixture.host().setTimeZone("Asia/Tokyo");
+    fixture.device().setPowerSaving(true);
+    fixture.device().setTimeZone("Asia/Tokyo");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "dark, charging 0.5, pt-BR,en, saving true, Asia/Tokyo");
     EXPECT_EQ(fixture.lua("return tostring(system.powerSaving()) .. ' ' .. system.timeZone()"), "true Asia/Tokyo");
@@ -55,7 +55,7 @@ TEST(SystemLuaTest, ReportsTheInfoThemeAndBattery) {
     // The thermal state reads unknown until the platform tells it, and every change reaches the app.
     EXPECT_EQ(fixture.lua("return system.thermalState()"), "unknown");
     fixture.runLua("events.on('thermalStateChanged', function(data) heard[#heard + 1] = 'thermal ' .. data.state end)");
-    fixture.host().setThermalState(haylen::platform::ThermalState::Serious);
+    fixture.device().setThermalState(haylen::platform::ThermalState::Serious);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return system.thermalState() .. ' ' .. heard[#heard]"), "serious thermal serious");
 }
@@ -77,7 +77,7 @@ TEST(SystemLuaTest, WritesAndReadsTheClipboardOrSaysWhyNot) {
     // clang-format on
     fixture.runLua("remember(system.setClipboard('Island seed: 184467')) remember(system.clipboard())");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "2"; }));
-    fixture.host().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The person has not allowed the app to read the clipboard."});
+    fixture.device().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The person has not allowed the app to read the clipboard."});
     fixture.runLua("remember(system.setClipboard('Refused')) remember(system.clipboard()) system.setClipboard('Unheard')");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "4"; }));
     EXPECT_EQ(fixture.lua("return answers[1] .. ' | ' .. answers[2]"), "nil | Island seed: 184467");
