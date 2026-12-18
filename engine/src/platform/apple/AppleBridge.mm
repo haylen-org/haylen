@@ -130,7 +130,7 @@ NSMutableDictionary<NSNumber*, id>* AppleBridge::getCalls() {
 
 std::optional<AppleBridge::Encoded> AppleBridge::encode(id value) {
     if (value == nil) {
-        return Encoded{.json = "null"};
+        return Encoded{.json = "null", .buffers = {}, .views = {}};
     }
 
     Encoded encoded;
