@@ -45,13 +45,13 @@ Vehicles.kinds = {
         wheels = {{x = -0.8, z = -1.35, steer = 0.5}, {x = 0.8, z = -1.35, steer = 0.5}, {x = -0.8, z = 1.35, driven = true, lateralFriction = Vehicles.rearTire}, {x = 0.8, z = 1.35, driven = true, lateralFriction = Vehicles.rearTire}},
     },
     motorcycle = {
-        model = 'Motorcycle', wheelModel = 'MotorcycleWheel', start = {-10, 0.8, -5.5},
+        model = 'Motorcycle', wheelModel = 'MotorcycleWheel', start = {-10, 0.8, -6},
         vehicle = {size = m.vec3(0.4, 0.6, 1.6), mass = 300, centerOfMass = m.vec3(0, -0.3, 0), maxTorque = 80, lean = true},
         wheel = {height = 0, radius = 0.32, width = 0.13, suspensionMinLength = 0.2, suspensionMaxLength = 0.45},
         wheels = {{x = 0, z = -0.75, steer = 0.4}, {x = 0, z = 0.75, driven = true}},
     },
     tank = {
-        model = 'Tank', wheelModel = 'TankWheel', start = {-9, 1.2, -2},
+        model = 'Tank', wheelModel = 'TankWheel', start = {-9, 1.2, -3.2},
         vehicle = {size = m.vec3(3.4, 1, 6.4), mass = 12000, centerOfMass = m.vec3(0, -0.3, 0), maxTorque = 1500, drive = 'tracks'},
         wheel = {height = -0.3, radius = 0.4, width = 0.42, suspensionMinLength = 0.2, suspensionMaxLength = 0.4},
         wheels = Vehicles.trackWheels(),
@@ -67,8 +67,20 @@ Vehicles.half = 14
 -- The half size of the box that the camera frames around the vehicle that the person drives and follows it with, the vehicle with the ground it drives over next.
 Vehicles.around = m.vec3(6, 1.5, 6)
 
--- Where the vehicles that drive by themselves turn back, before the walls at each end.
-Vehicles.turn = 7
+-- The deck at the top of the ramp: its middle along the course and its length.
+Vehicles.deck = {x = 7.85, length = 5.9}
+
+-- How a vehicle drives by itself: at a calm speed in meters per second, slowing as a driver does with a deceleration in meters per second squared at full grip, which the grip of the ground scales, so it stops with its ends this many meters short of the end of the deck or of the pond and the walls, and turns back once it stands still.
+Vehicles.cruise = 4
+Vehicles.slowing = 2
+Vehicles.room = 1
+Vehicles.still = 0.1
+
+-- How far in meters a vehicle that drives by itself may stray across the course from where it starts.
+Vehicles.lane = 1
+
+-- How the boat, which the waves push aside, keeps its line when it drives by itself: it points its bow back toward the line by the angle in radians for each meter it strays, up to the largest angle, and turns its rudder by the error of its heading in radians and by its turning rate in radians per second, so its heading settles instead of swinging.
+Vehicles.keepLine = {angle = 0.3, maxAngle = 0.35, heading = 3, turning = 1}
 
 -- The time after which every run checks that each vehicle stands upright on the course and the boat floats upright on the pond.
 Vehicles.checkTime = 1.5
@@ -124,6 +136,9 @@ function Vehicles:build()
     self:setGrip(self.grip)
     self:reach(self.world)
     self.heading = 1
+    self.turns = 0
+    self.strayed = 0
+    self.tripChecked = false
     self.clock = 0
     self.checked = false
 end
@@ -139,7 +154,7 @@ function Vehicles:course()
         self:addStatic(physics3d.newBox({half * 2 + 0.8, 2.8, 0.4}), {0, -0.2, -12.2}, 'scenery'),
         self:addStatic(physics3d.newBox({half * 2 + 0.8, 2.8, 0.4}), {0, -0.2, 12.2}, 'scenery'),
         self:addStatic(physics3d.newBox({4, 0.2, 10}), {3, 0.5, -6}, 'wood', m.fromAxisAngle({0, 0, 1}, math.rad(15))),
-        self:addStatic(physics3d.newBox({5.9, 1, 10}), {7.85, 0.5, -6}, 'wood'),
+        self:addStatic(physics3d.newBox({Vehicles.deck.length, 1, 10}), {Vehicles.deck.x, 0.5, -6}, 'wood'),
     }
     for _, x in ipairs({-4, -2}) do
         statics[#statics + 1] = self:addStatic(physics3d.newCylinder(14, 0.15), {x, -0.05, -5}, 'stone', m.fromAxisAngle({1, 0, 0}, math.pi / 2))
@@ -217,6 +232,9 @@ end
 function Vehicles:pick(name)
     self.picked = name
     self.heading = 1
+    self.turns = 0
+    self.strayed = 0
+    self.tripChecked = false
     self:setCode(self:codeText())
     self:look({bounds = self:pickedBounds()})
 end
@@ -258,6 +276,7 @@ function Vehicles:update(dt)
         self:build()
     end
     self:status(self:describeRide())
+    self:checkRoundTrip()
     if self.clock >= Vehicles.checkTime and not self.checked and not self.touched then
         self.checked = true
         for _, choice in ipairs(Vehicles.choices) do
@@ -269,6 +288,30 @@ function Vehicles:update(dt)
             self:check(choice.id, inside and up > 0.7, string.format('The %s stands upright on its course', name), detail)
         end
     end
+end
+
+-- Checks that the vehicle that drives by itself goes to the far end and back to the near end, turning back at each where it stands still, which the automatic run waits for, and settles once it did.
+function Vehicles:checkRoundTrip()
+    if self.touched or not self.autopilot or self.tripChecked then
+        return
+    end
+    local check = string.format('The %s drives to the far end and back by itself', self.picked)
+    if self.strayed > Vehicles.lane then
+        self.tripChecked = true
+        self:check('roundTrip', false, check, string.format('It strayed %.1f m across the course from the line it starts on, more than %.1f m.', self.strayed, Vehicles.lane))
+        return
+    end
+    if self.turns < 2 then
+        self:wait('roundTrip', check, string.format('It turned back %d of 2 times.', self.turns))
+        return
+    end
+    self.tripChecked = true
+    self:check('roundTrip', true, check, string.format('It stood still and turned back at both ends in %.1f s, within %.1f m of its line.', self.clock, self.strayed))
+end
+
+-- The automatic run waits until the vehicle that drives by itself went to the far end and back.
+function Vehicles:hasPendingSteps()
+    return self.autopilot and not self.touched and self.turns < 2 and self.strayed <= Vehicles.lane
 end
 
 -- The line of the status: the speed of the vehicle that the person drives, with the revolutions and the gear of its engine.
@@ -285,18 +328,65 @@ function Vehicles:describeRide()
     return string.format('%s %.0f RPM, gear %d, %.0f km/h.', self.picked:sub(1, 1):upper() .. self.picked:sub(2), drive.rpm, drive.gear, speed)
 end
 
--- The throttle, the steering and the brake: the input, or without input a drive toward the far end that turns back once it passes the place where it turns, and the same toward the near end.
+-- The throttle, the steering and the brake: the input, or without input a drive at a calm speed toward the far end, the end of the deck for the vehicles on land and the far wall for the boat, that slows down to stand still short of it and then drives back to the near wall the same way. The boat, which has no brake, slows with its propeller turned back.
 function Vehicles:driving()
     local x, y = input.vector('drive')
     if x ~= 0 or y ~= 0 or not self.autopilot then
         return -y, x, input.down('brake') and 1 or 0
     end
     local body = self:chassis(self.picked)
-    local along = body and body.x or 0
-    if (self.heading > 0 and along > Vehicles.turn) or (self.heading < 0 and along < -Vehicles.turn) then
-        self.heading = -self.heading
+    if not body then
+        return 0, 0, 0
     end
-    return self.heading, 0, 0
+    local speed = self.heading * body.linearVelocity.x
+    local left = self.heading * (self:stopAt(self.heading) - body.x)
+    self.strayed = math.max(self.strayed, math.abs(body.z - self:lineZ()))
+    if left <= 0 and math.abs(speed) < Vehicles.still then
+        self.heading = -self.heading
+        self.turns = self.turns + 1
+        return 0, 0, 1
+    end
+    local sailing = self.picked == 'boat'
+    local grip = sailing and 1 or self.grip
+    local wanted = math.sqrt(2 * Vehicles.slowing * grip * math.max(left, 0))
+    if speed < math.min(wanted, Vehicles.cruise) then
+        return self.heading, sailing and self:rudder(body, self.heading) or 0, 0
+    end
+    if speed <= wanted then
+        return 0, 0, 0
+    end
+    if sailing then
+        return -self.heading, self:rudder(body, -self.heading), 0
+    end
+    return 0, 0, 1
+end
+
+-- The rudder that turns the boat back to the line it starts on under a throttle. The boat drives forward and back with its bow toward the far end, so it points its bow toward the line while it heads to the far end and away from it while it heads back, and the propeller turns the bow toward the side of the rudder while it pushes forward and away from it while it pushes back.
+function Vehicles:rudder(body, throttle)
+    local keep = Vehicles.keepLine
+    local bow = body.rotation:rotate(m.vec3(0, 0, -1))
+    local yaw = math.atan(bow.z, bow.x)
+    local toward = math.max(-keep.maxAngle, math.min(keep.maxAngle, (self:lineZ() - body.z) * keep.angle))
+    local wanted = self.heading * toward
+    local turn = (wanted - yaw) * keep.heading + body.angularVelocity.y * keep.turning
+    local push = throttle < 0 and -1 or 1
+    return math.max(-1, math.min(1, push * turn))
+end
+
+-- The line across the course that the vehicle that the person drives starts on, which it keeps while it drives by itself.
+function Vehicles:lineZ()
+    return self.picked == 'boat' and Vehicles.boat.start[3] or Vehicles.kinds[self.picked].start[3]
+end
+
+-- Where the middle of the vehicle that the person drives stands still on its way along the course in the direction of `heading`, with its ends short of the end of the deck or the wall by the room of a turn.
+function Vehicles:stopAt(heading)
+    local length = self.picked == 'boat' and Vehicles.boat.size[3] or Vehicles.kinds[self.picked].vehicle.size.z
+    local reach = length / 2 + Vehicles.room
+    if heading < 0 then
+        return -Vehicles.half + reach
+    end
+    local far = self.picked == 'boat' and Vehicles.half or Vehicles.deck.x + Vehicles.deck.length / 2
+    return far - reach
 end
 
 -- The car and the motorcycle steer their front wheels, the tank runs its tracks against each other to turn, spinning on the spot without throttle, and the boat turns its rudder. The vehicles that the person does not drive keep their brakes on.
