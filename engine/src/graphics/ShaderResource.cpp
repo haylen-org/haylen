@@ -252,13 +252,21 @@ std::optional<ShaderResource::Target> ShaderResource::findTarget(const ProgramIn
     return std::nullopt;
 }
 
-const ShaderResource::LayoutInfo& ShaderResource::getLayout(std::string_view program, const gpu::Device& device) const {
+ShaderResource::Target ShaderResource::getTarget(std::string_view program, const gpu::Device& device) const {
     const std::optional<Target> target = findTarget(getInfo(program), device);
     if (!target) {
         throw std::invalid_argument(std::format("The shader program \"{}/{}\" has no code for the graphics API that this device draws with. Compile it again with \"haylen app shaders\".", name, program));
     }
 
-    return layouts[target->layout];
+    return *target;
+}
+
+const ShaderResource::LayoutInfo& ShaderResource::getLayout(std::string_view program, const gpu::Device& device) const {
+    return layouts[getTarget(program, device).layout];
+}
+
+const std::vector<ShaderResource::LibraryBinding>& ShaderResource::getLibrary(std::string_view program, const gpu::Device& device) const {
+    return layoutLibraries[getTarget(program, device).layout];
 }
 
 bool ShaderResource::isEngineBlock(std::string_view block) noexcept {

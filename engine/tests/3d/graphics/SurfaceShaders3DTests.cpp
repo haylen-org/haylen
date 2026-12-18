@@ -270,7 +270,7 @@ TEST_F(SurfaceShaders3DTest, AnAppSurfaceSharesTheLibraryOfTheStandardSurfaceInE
     for (const Features& features : {Features{}, Features{"uv"}, Features{"color"}, Features{"uv", "color"}}) {
         const std::optional<std::string> variant = glow.findVariant("surface3d", features);
         ASSERT_TRUE(variant.has_value());
-        EXPECT_TRUE(glow.sharesLibraryWith(*variant, standard)) << *variant;
+        EXPECT_TRUE(glow.sharesLibraryWith(fixture.engine().getGraphics(), *variant, standard)) << *variant;
     }
 }
 

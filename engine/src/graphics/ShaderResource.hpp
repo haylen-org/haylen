@@ -217,6 +217,9 @@ struct ShaderResource {
     // The reflection of a program on a device: the one of the code of its language, or for the device of the headless host, which runs no language, the one of a code whose language reads storage buffers exactly when the device does. Throws `std::invalid_argument` when the package has no such code.
     [[nodiscard]] const LayoutInfo& getLayout(std::string_view program, const gpu::Device& device) const;
 
+    // The bindings of the shader library that the reflection of a program on a device declares, by the same choice of code as `getLayout`. Throws `std::invalid_argument` when the package has no such code.
+    [[nodiscard]] const std::vector<LibraryBinding>& getLibrary(std::string_view program, const gpu::Device& device) const;
+
     // Starts decoding the code of a program for the language of the device on the queue of preparations, once, and returns the decode. Throws `std::invalid_argument` for a program the package lacks.
     const Decode& request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
 
@@ -255,6 +258,7 @@ struct ShaderResource {
     [[nodiscard]] static InterfaceInfo readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Device::Language language);
     [[nodiscard]] ProgramInfo readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places);
     [[nodiscard]] std::optional<Target> findTarget(const ProgramInfo& program, const gpu::Device& device) const noexcept;
+    [[nodiscard]] Target getTarget(std::string_view program, const gpu::Device& device) const;
     void readMaterialBlocks(const ShaderPackage::Layout& layout);
     void readUsedUniforms(const ShaderPackage::Layout& layout);
     void readMaterialBindings(const LayoutInfo& layout);
