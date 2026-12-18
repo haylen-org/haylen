@@ -32,6 +32,10 @@ void ImGuiLayer::feed(const PointerEvent& event) {
     backend.handlePointer(event);
 }
 
+void ImGuiLayer::record(const PointerEvent& event) {
+    backend.recordPointer(event);
+}
+
 void ImGuiLayer::feed(const KeyEvent& event) {
     backend.handleKey(event);
 }
@@ -75,7 +79,7 @@ bool ImGuiLayer::isUsingPointer(bool) const {
 }
 
 bool ImGuiLayer::isUsingPress(const PointerEvent& down) const {
-    return backend.isInterfaceAt(down.position);
+    return backend.coversPoint(down.position);
 }
 
 bool ImGuiLayer::isUsingKeyboard(bool) const {

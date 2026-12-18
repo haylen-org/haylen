@@ -127,7 +127,7 @@ void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
 
     edgeAreas.swap(previousEdgeAreas);
     edgeAreas.clear();
-    itemDragged = std::exchange(carrying, false) || ImGui::GetDragDropPayload() != nullptr;
+    itemDragged = std::exchange(carrying, false);
     if (itemDragged && pointer) {
         chooseEdge(*pointer);
     } else {

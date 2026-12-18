@@ -350,6 +350,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     context->setSystemConditions(getSystemConditions(engine) | forcing);
     router.handleActions(navigationInput);
     imguiLayer->beginFrame(delta, viewport, engine.getInput(), navigationInput, router);
+    guiLayer->trackPointer(backend->getPointer().getPosition(), backend->getPointer().isTouch());
     context->noticeScreen(backend->getDensity(), backend->getPointsPerUnit());
     router.setMapping(&viewport, backend->getOrigin(), backend->getScale());
     router.setTime(elapsed);
@@ -629,15 +630,14 @@ void UiPlugin::beginWindow(const char* name, ImGuiWindowFlags flags) {
     const ImGuiWindowFlags common = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse;
     ImGui::Begin(name, nullptr, common | flags);
     ImGui::PopStyleVar(2);
+    drawing.noteGuiWindow(ImGui::GetCurrentWindow()->ID);
 }
 
-// Every GUI moves up together while the on-screen keyboard would cover the focused text field. The GUIs share one window, so the backend gives the pointer to the GUI that drew last over it.
+// Every GUI moves up together while the on-screen keyboard would cover the focused text field.
 void UiPlugin::drawGuis(std::size_t first, std::size_t last, bool inert) {
     for (std::size_t index = first; index < last; ++index) {
         const Mounted& entry = *drawnGuis[index];
-        backend->beginGuiPointer(entry.gui.get());
         drawGui(entry, inert);
-        backend->endGuiPointer();
     }
 }
 
@@ -775,6 +775,7 @@ void UiPlugin::drawPresented(const Mounted& entry, ui::Presentation& presentatio
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
         ImGui::Begin(name.data(), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNavInputs);
         ImGui::PopStyleVar(2);
+        backend->noteGuiWindow(ImGui::GetCurrentWindow()->ID);
     }
 
     presentationView->drawChrome(presentation, layout, look, lifted, !inert);
@@ -924,7 +925,6 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     }
 
     beginWindow("##haylen-guis", ImGuiWindowFlags_NoNavInputs);
-    drawing.setTransparentWindow();
     drawGuis(under, drawnGuis.size(), false);
     messageView->draw(navigation->getMessages(), getMessageArea());
     if (context->getAccessibility().isEnabled()) {
