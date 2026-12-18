@@ -137,6 +137,7 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index) {
 
 haylen::core::Variant VariantConverter::readValue(lua_State* L, int index, int depth) {
     switch (lua_type(L, index)) {
+    case LUA_TNONE:
     case LUA_TNIL:
         return {};
     case LUA_TBOOLEAN:

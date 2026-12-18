@@ -78,7 +78,7 @@ function Overwrite:update(dt)
     self:status(self.overwrite and 'Overwrite is on, so only the newest tween moves the gem.' or 'Overwrite is off, so every tween still alive pulls the gem toward its target.')
 end
 
-function Overwrite:renderUi()
+function Overwrite:ui()
     self.pointer:draw()
 end
 

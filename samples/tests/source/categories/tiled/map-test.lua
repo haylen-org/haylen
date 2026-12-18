@@ -59,7 +59,7 @@ function MapTest:update(dt)
     self.pointer:update(dt, self)
 end
 
-function MapTest:renderUi()
+function MapTest:ui()
     self.pointer:draw()
 end
 

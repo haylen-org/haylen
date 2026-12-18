@@ -1,4 +1,3 @@
-#include <any>
 #include <cmath>
 #include <memory>
 #include <numbers>
@@ -11,6 +10,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Color.hpp"
@@ -32,7 +32,7 @@ class EmbeddingApp final : public haylen::core::Application {
         static constexpr int kDots = 18;
         static constexpr float kOrbit = 250.0F;
 
-        void enter(haylen::core::Engine& engine, const std::any&) override {
+        void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
             symbol = engine.getAssets().vectorImage("symbol.svg");
         }
 
@@ -40,7 +40,7 @@ class EmbeddingApp final : public haylen::core::Application {
             time += deltaSeconds;
         }
 
-        void renderUi(haylen::core::Engine& engine) override {
+        void ui(haylen::core::Engine& engine) override {
             using haylen::math::Color;
             using haylen::math::Vec2;
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();

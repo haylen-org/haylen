@@ -13,7 +13,7 @@ A scene is any Lua table. It may define hooks, which are functions that the engi
 | Field | When the engine calls or reads it | Arguments |
 | --- | --- | --- |
 | `load` | Before the scene enters, as a task that the scene owns, so it may wait on promises with `:await()`. The load ends when the function returns, or when the promise it returns settles, and once every group it preloads loaded. | `self` and the load context, a [`SceneLoad`](#sceneload). |
-| `enter` | When the scene enters the stack through `push` or `replace`. | `self` and the `params` of the change. |
+| `enter` | When the scene enters the stack through `push` or `replace`. | `self` and the `parameters` of the change. |
 | `enterTransitionFinished` | On the top scene, once a change ended and its transition finished. Input reaches the scene again from then on. | `self` |
 | `exitTransitionStarted` | On the top scene, when a change starts to take it off the screen. | `self` |
 | `exit` | When the scene leaves the stack through `pop`, `popTo`, `popToRoot`, `replace` or `clear`. | `self` |
@@ -26,8 +26,9 @@ A scene is any Lua table. It may define hooks, which are functions that the engi
 | `event` | For every input event of the player, on the top scene only. Input events arrive only while its process mode runs and no change holds input back. No event arrives while the error screen shows. | `self` and the event table that [input events](#input-events) describes. |
 | `fixedUpdate` | On the top scene, once for each fixed step of the frame, which may be zero or several times. It runs only while its process mode runs and no scene covers it. | `self` and the length of a fixed step in seconds, which [`haylen.fixedStep()`](haylen.md#haylenfixedstep) returns. |
 | `update` | On the top scene, once per frame, while its process mode runs and no scene covers it. | `self` and the scaled time of the frame in seconds. |
+| `lateUpdate` | On the top scene, once per frame after every scene and plugin updated and before anything draws, such as for a camera that follows what moved. It runs when `update` runs. | `self` and the scaled time of the frame in seconds. |
 | `render` | On every visible scene, from the bottom up. | `self` |
-| `renderUi` | On every visible scene, from the bottom up, after every `render`. | `self` |
+| `ui` | On every visible scene, from the bottom up, after every `render`. | `self` |
 | `transparent` | Read every frame. When it is `true`, the scene below renders too. | Not a function. |
 | `processMode` | Read every frame. It is `'inherit'`, the default, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`, as [process modes](../core/lifecycle.md#pause-and-process-modes) explain. | Not a function. |
 | `name` | Read by the debug overlay, which lists the scenes of the stack by name. Without a name, the overlay shows `Scene`. | Not a function. |
@@ -53,8 +54,8 @@ function Level.new(name)
     return setmetatable({name = name, elapsed = 0}, Level)
 end
 
-function Level:enter(params)
-    print('The level ' .. self.name .. ' starts on ' .. params.difficulty .. '.')
+function Level:enter(parameters)
+    print('The level ' .. self.name .. ' starts on ' .. parameters.difficulty .. '.')
 end
 
 function Level:update(dt)
@@ -70,7 +71,7 @@ function Level:render()
     graphics2d.drawText(nil, string.format('%s %.1f', self.name, self.elapsed), 80, 80, {size = 48, color = '#FFFFFFFF'})
 end
 
-scene.push(Level.new('Forest'), {params = {difficulty = 'hard'}})
+scene.push(Level.new('Forest'), {parameters = {difficulty = 'hard'}})
 ```
 
 ## Changes
@@ -93,7 +94,7 @@ Every change takes an optional table of options. The functions `pop`, `popTo` an
 | `reducedMotion` | string | `'keep'` | What the transition does when it starts while the system asks for [reduced motion](accessibility.md). The value `'keep'` plays it as it is, `'shorten'` plays it in a quarter of its time, and `'skip'` switches at once without its effect. |
 | `blockInput` | boolean | `true` | Holds input back until the change ends, the load included. The `event` hook of the scenes, the action map and the focus navigation of the UI see no key, button or touch. An action whose bindings are still held when the change ends stays up until they are released. |
 | `onComplete` | function | none | Called with `true` once the change ended, or with `false` when it was dropped or failed. |
-| `params` | any | none | A value that reaches the `load` and `enter` hooks of the next scene. A preloaded scene keeps the `params` of its preload. |
+| `parameters` | value | none | A value that reaches the `load` and `enter` hooks of the next scene, as [parameters](#parameters) describes. A preloaded scene keeps the `parameters` of its preload. |
 | `loading` | table | none | A [loading view](#loading-views) to show while the next scene loads. |
 | `loadingDelay` | number | `0` | The seconds the load must take before the loading view appears, so quick loads never flash it. |
 | `minimumLoadingTime` | number | `0` | The seconds the loading view stays once it appeared, even when the load ends earlier. |
@@ -118,11 +119,28 @@ scene.replace(game, {
     color = '#FF1B1E2B',
     ease = 'quadInOut',
     reducedMotion = 'shorten',
-    params = {level = 1},
+    parameters = {level = 1},
     onComplete = function(done)
         print(done and 'The game is on the screen.' or 'The change did not finish.')
     end,
 })
+```
+
+### Parameters
+
+The `parameters` of a change are data: `nil`, a boolean, a number, a string, a vector, a rotation, a color, or a table of them, either a list with the keys `1` to its length or a map with string keys, nested up to 64 levels. The engine keeps them as a value of the [type registry](../core/types.md#lists-and-maps), so a scene of C++ reads the same parameters as a `core::Variant`, and a change from C++ hands a Lua scene its tables. A function, a userdata or a table that mixes list and map keys raises an error at the call, such as `A value holds nil, booleans, numbers, strings, vectors, rotations, colors and tables of them, not a function.`. A scene keeps what is no data, such as a callback or the board of a game, on its own table before the change.
+
+```lua
+local scene = require('haylen.scene')
+
+local shop = {}
+
+function shop:enter(parameters)
+    print('The shop opens with ' .. #parameters.items .. ' items for ' .. parameters.coins .. ' coins.')
+end
+
+shop.onBuy = function(item) print('Bought ' .. item .. '.') end
+scene.push(shop, {parameters = {coins = 120, items = {'sword', 'shield'}}})
 ```
 
 ### scene.push(scene, options)
@@ -149,7 +167,7 @@ local pauseMenu = {
             scene.pop()
         end
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawRect({0, 0, 1920, 1080}, '#99000000')
         graphics2d.drawText(nil, 'Paused', 960, 540, {size = 72, color = '#FFFFFFFF', anchor = {0.5, 0.5}})
@@ -361,11 +379,11 @@ scene.replace({name = 'battle', enter = function() print('The battle begins.') e
 
 Every scene loads before it enters, through its `load` hook and its [`SceneLoad`](#sceneload). A change loads its next scene on its own. These functions load a scene ahead of time, read the progress of a load and show a loading view while a change waits for its load. The [lifecycle guide](../core/lifecycle.md#loading-preloading-and-errors) explains how loads, preloads and failures fit into a change.
 
-### scene.preload(scene, params)
+### scene.preload(scene, parameters)
 
-Starts loading `scene` in the background with its `load` hook, without changing the stack. The optional value `params` reaches the `load` and `enter` hooks of the scene. The function returns a promise that resolves with `true` once the scene loaded, and with `false` when [`scene.cancelPreload`](#scenecancelpreloadscene) or `scene.clear` dropped it. It rejects with the error of a failed load. A failed preload reports its error only through this promise and the event `sceneLoadFailed`, so a promise that nothing waits for never stops the app.
+Starts loading `scene` in the background with its `load` hook, without changing the stack. The optional value `parameters` reaches the `load` and `enter` hooks of the scene. The function returns a promise that resolves with `true` once the scene loaded, and with `false` when [`scene.cancelPreload`](#scenecancelpreloadscene) or `scene.clear` dropped it. It rejects with the error of a failed load. A failed preload reports its error only through this promise and the event `sceneLoadFailed`, so a promise that nothing waits for never stops the app.
 
-A later `push` or `replace` of the scene takes it at once, or waits only for the rest of its load. The scene keeps the `params` of its preload. So a change that brings it with `params` stops the app with `A preloaded scene keeps the "params" of its preload.`. Preloading a scene that is loading, loaded or on the stack raises `The scene is already loaded or on the stack.`.
+A later `push` or `replace` of the scene takes it at once, or waits only for the rest of its load. The scene keeps the `parameters` of its preload. So a change that brings it with `parameters` stops the app with `A preloaded scene keeps the "parameters" of its preload.`. Preloading a scene that is loading, loaded or on the stack raises `The scene is already loaded or on the stack.`.
 
 ```lua
 local async = require('async')
@@ -374,7 +392,7 @@ local scene = require('haylen.scene')
 
 local level = {
     load = function(self, context)
-        self.slot = context.params
+        self.slot = context.parameters
         async.sleep(300):await()
     end,
 }
@@ -437,13 +455,13 @@ A loading view is a table that shows while the next scene of a change loads. Giv
 | `enter` | When the view appears. | `self` |
 | `exit` | When the view goes away. | `self` |
 | `update` | Once per frame while the view shows. | `self`, the real time of the frame in seconds, the progress of the load from `0` to `1` and its message. |
-| `render`, `renderUi` | Every frame while the view shows. | `self`, the progress and the message. |
+| `render`, `ui` | Every frame while the view shows. | `self`, the progress and the message. |
 
 The view appears once the load took longer than `loadingDelay`. With an effect that covers the screen, it shows over the covered frame. Before an effect that shows both scenes, or in a change without an effect, it shows over the current scenes. Once it appeared, it stays at least `minimumLoadingTime`. Over the covered frame, it then fades out over `loadingFadeOut` seconds. The engine fades everything the view draws, its GUIs included, so the view needs no fade of its own. Over the current scenes, it goes away at once. A failed load takes the view away at once too. The view exits right before the next scene enters.
 
 The view draws like the top scene, before the engine plugins draw, such as the GUIs. It runs on real time, so it animates while the game is paused. Everything that it owns ends when it exits.
 
-A scene on the stack can be the loading screen instead. It preloads the next scene with `scene.preload`, draws `scene.loadProgress` and replaces itself once the preload resolved, as the example of [`scene.preload`](#scenepreloadscene-params) shows.
+A scene on the stack can be the loading screen instead. It preloads the next scene with `scene.preload`, draws `scene.loadProgress` and replaces itself once the preload resolved, as the example of [`scene.preload`](#scenepreloadscene-parameters) shows.
 
 ```lua
 local async = require('async')
@@ -502,7 +520,7 @@ scene.replace({load = function() async.sleep(1000):await() end}, {duration = 0.6
 
 ## SceneLoad
 
-The hook `load` receives a `SceneLoad`, the load context, as its second argument. Messages name it `haylen.SceneLoad`. Use it to read the `params` of the change, to report progress and to preload asset groups. The context works until the scene enters or unloads, and using it after that raises `This "haylen.SceneLoad" was already released.`. Reading a member that it does not have raises `The type "haylen.SceneLoad" has no member "<name>".`.
+The hook `load` receives a `SceneLoad`, the load context, as its second argument. Messages name it `haylen.SceneLoad`. Use it to read the `parameters` of the change, to report progress and to preload asset groups. The context works until the scene enters or unloads, and using it after that raises `This "haylen.SceneLoad" was already released.`. Reading a member that it does not have raises `The type "haylen.SceneLoad" has no member "<name>".`.
 
 The progress of the load is the mean of the progress that the scene reports and the progress of each group it preloads. Before the scene reports any progress or preloads a group, the progress is `0`. Once the load is done, it is `1`. Loading views and [`scene.loadProgress`](#sceneloadprogressscene) read it. The asset manager decodes off the frame thread, so a load keeps the frames smooth, as the [lifecycle guide](../core/lifecycle.md#loading-preloading-and-errors) explains.
 
@@ -517,7 +535,7 @@ local forest = {}
 
 function forest:load(context)
     context:progress(0, 'Reading the save')
-    self.save = {day = context.params.day}
+    self.save = {day = context.parameters.day}
     async.sleep(100):await()
     context:progress(0.5, 'Planting trees')
     context:preload('forest'):await()
@@ -532,7 +550,7 @@ function forest:unload()
     self.trees = nil
 end
 
-scene.push(forest, {duration = 0.6, params = {day = 3}})
+scene.push(forest, {duration = 0.6, parameters = {day = 3}})
 ```
 
 A `load` that returns a promise ends when the promise settles. So a load can hand its work to a promise instead of waiting in its own task, and a promise that rejects fails the load.
@@ -548,18 +566,18 @@ scene.push({
 })
 ```
 
-### context.params
+### context.parameters
 
-The property `context.params` holds the `params` of the change that loads the scene, or of its preload. It is read-only, and it is `nil` without them.
+The property `context.parameters` holds the `parameters` of the change that loads the scene, or of its preload. It is read-only, and it is `nil` without them.
 
 ```lua
 local scene = require('haylen.scene')
 
 scene.push({
     load = function(self, context)
-        self.difficulty = context.params and context.params.difficulty or 'normal'
+        self.difficulty = context.parameters and context.parameters.difficulty or 'normal'
     end,
-}, {params = {difficulty = 'hard'}})
+}, {parameters = {difficulty = 'hard'}})
 ```
 
 ### context:progress(value, message)
@@ -929,14 +947,13 @@ These messages come from the functions and methods of the module.
 | `The scene load is over.` | The method `context:preload` ran after the load ended. |
 | `This "haylen.SceneLoad" was already released.` | The code used a load context after its scene entered or unloaded. |
 | `The type "haylen.SceneLoad" has no member "<name>".` | The code read a member that a load context does not have. |
-| `A Lua scene takes the "params" of a change from Lua.` | A change from C++ gave a Lua scene `params` that are not a Lua value. Reading `context.params` raises it, and so does the `enter` of the scene, which stops the app. |
 
 These messages stop the app when a change starts, and the promise of the change rejects with them.
 
 | Message | Cause |
 | --- | --- |
 | `The scene is already on the stack.` | A `push` or `replace` brings a scene that is on the stack or still leaving it. |
-| `A preloaded scene keeps the "params" of its preload.` | A `push` or `replace` gives `params` to a preloaded scene. |
+| `A preloaded scene keeps the "parameters" of its preload.` | A `push` or `replace` gives `parameters` to a preloaded scene. |
 
 These messages fail a load.
 

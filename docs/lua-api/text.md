@@ -51,7 +51,7 @@ local text = require('haylen.text')
 local title = text.layout(nil, 'Haylen Island', {size = 64})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- The title is centered on the screen by its width.
         graphics2d.drawText(title, 960 - title.width / 2, 80, {color = '#FFFFD166'})

@@ -637,7 +637,7 @@ TEST_F(UiLuaTest, DrawsImmediateWindowsInsideScenes) {
         scene = require('haylen.scene')
         results = {}
         scene.push({
-            renderUi = function(self)
+            ui = function(self)
                 local visible, open = imgui.beginWindow('Debug', {x = 10, y = 10, width = 500, height = 700, closable = true})
                 if visible then
                     imgui.text('Frame')
@@ -699,7 +699,7 @@ TEST_F(UiLuaTest, AcceptsOnlyNumberFormatsInSliders) {
     fixture.runLua(R"(
         imgui = require('haylen.imgui')
         results = {}
-        require('haylen.scene').push({renderUi = function()
+        require('haylen.scene').push({ui = function()
             imgui.beginWindow('Formats')
             for _, format in ipairs({'%.0f%%', 'Volume %5.1f dB', '%lf', 'no number', '%s', '%d', '%.1f %.1f', '%*f', '%'}) do
                 results[#results + 1] = tostring(pcall(imgui.sliderFloat, format, 0.5, 0, 1, format))
@@ -718,7 +718,7 @@ TEST_F(UiLuaTest, RefusesAComboItemOutsideItsItems) {
     fixture.runLua(R"(
         imgui = require('haylen.imgui')
         results = {}
-        require('haylen.scene').push({renderUi = function()
+        require('haylen.scene').push({ui = function()
             imgui.beginWindow('Combos')
             for _, current in ipairs({0, 3, 4, math.mininteger}) do
                 local ok, message = pcall(imgui.combo, 'Combo', current, {'a', 'b', 'c'})
@@ -737,7 +737,7 @@ TEST_F(UiLuaTest, TurnsImGuiMisuseIntoScriptErrors) {
     // clang-format off
     fixture.runLua(R"(
         imgui = require('haylen.imgui')
-        require('haylen.scene').push({renderUi = function() imgui.endWindow() end})
+        require('haylen.scene').push({ui = function() imgui.endWindow() end})
     )");
     // clang-format on
     fixture.frames(2);
@@ -751,7 +751,7 @@ TEST_F(UiLuaTest, RaisesMisuseDearImGuiDoesNotCheck) {
     fixture.runLua(R"(
         imgui = require('haylen.imgui')
         results = {}
-        require('haylen.scene').push({renderUi = function()
+        require('haylen.scene').push({ui = function()
             imgui.beginWindow('Misuse')
             results.row = select(2, pcall(imgui.tableNextRow))
             imgui.pushId('scope')
@@ -768,7 +768,7 @@ TEST_F(UiLuaTest, RaisesMisuseDearImGuiDoesNotCheck) {
 }
 
 TEST_F(UiLuaTest, ShowsTheToolWindowsOfDearImGui) {
-    fixture.runLua("imgui = require('haylen.imgui') require('haylen.scene').push({renderUi = function() imgui.showDemoWindow() imgui.showMetricsWindow() end})");
+    fixture.runLua("imgui = require('haylen.imgui') require('haylen.scene').push({ui = function() imgui.showDemoWindow() imgui.showMetricsWindow() end})");
     fixture.frames(2);
     ASSERT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
     getEngine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();

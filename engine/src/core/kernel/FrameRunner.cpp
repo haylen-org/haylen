@@ -228,7 +228,7 @@ bool FrameRunner::isRedrawNeeded(bool halted) const {
     return false;
 }
 
-// The fixed steps the clock owes run first, then the frame update of the timers, the tweens, the plugins and the scenes, and last the late update of the plugins.
+// The fixed steps the clock owes run first, then the frame update of the timers, the tweens, the plugins and the scenes, and last the late update of the scenes and then of the plugins.
 void FrameRunner::updateApp(float delta) {
     debug::Profiler& profiler = state.profiler;
     const auto step = static_cast<float>(state.clock.getFixedStep());
@@ -247,6 +247,7 @@ void FrameRunner::updateApp(float delta) {
 
     state.plugins->runStage(PluginScope::Stage::Update, makeStageContext(delta, 0.0F, nullptr));
     state.scenes->update(state.clock);
+    state.scenes->lateUpdate(state.clock);
     state.plugins->runStage(PluginScope::Stage::LateUpdate, makeStageContext(delta, 0.0F, nullptr));
 }
 
@@ -358,7 +359,7 @@ void FrameRunner::renderScenes() {
             state.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0F, 0.0F, &view));
         }
 
-        scenes.renderUi(view);
+        scenes.ui(view);
         state.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0F, 0.0F, &view));
 
         if (view.target.isValid()) {

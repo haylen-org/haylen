@@ -44,7 +44,7 @@ scene.push({
         graphics2d.drawCircle(0, 0, 40, '#FFD040FF')
         graphics2d.draw(graphics.whiteTexture(), 60, 0, {width = 40, height = 40, color = '#4080FFFF'})
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Port', 40, 40, {size = 32})
     end,

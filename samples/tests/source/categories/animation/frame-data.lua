@@ -190,7 +190,7 @@ function FrameData.outline(rect, color)
 end
 
 -- The legend of the marks sits in the top left corner of the play area, at the size of the interface.
-function FrameData:renderUi()
+function FrameData:ui()
     if not self.stage then
         return
     end

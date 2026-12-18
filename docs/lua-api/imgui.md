@@ -8,7 +8,7 @@ local imgui = require('haylen.imgui')
 
 ## Frames and windows
 
-Every call must happen while a frame runs. That covers the `update`, `fixedUpdate`, `render` and `renderUi` callbacks of scenes, the callbacks of timers and tweens, and the handlers of [`haylen.ui`](ui.md). The `renderUi` callback of a scene is the usual place. A call anywhere else, such as at the top level of `source/main.lua` or in a callback of [`haylen.platform`](platform.md), raises `The module "haylen.imgui" can only be used while a frame is running.`.
+Every call must happen while a frame runs. That covers the `update`, `fixedUpdate`, `render` and `ui` callbacks of scenes, the callbacks of timers and tweens, and the handlers of [`haylen.ui`](ui.md). The `ui` callback of a scene is the usual place. A call anywhere else, such as at the top level of `source/main.lua` or in a callback of [`haylen.platform`](platform.md), raises `The module "haylen.imgui" can only be used while a frame is running.`.
 
 Positions and sizes are design units, with the origin at the top left of the visible area. Windows draw over the app. They use the colors, metrics and body font of the active [`haylen.ui`](ui.md) theme. Their scroll bars keep the [gap](ui.md#scroll-bars) of the theme from their content and draw as the bars of the components do, with a thumb in a groove of the theme color `scrollbarTrack` that never gets shorter than the thumbs of the components. While the pointer is over a window, `ui.usingPointer()` returns `true`.
 
@@ -29,7 +29,7 @@ local scene = require('haylen.scene')
 scene.push({
     speed = 120,
     godMode = false,
-    renderUi = function(self)
+    ui = function(self)
         if imgui.beginWindow('Cheats', {x = 20, y = 20, width = 420, height = 300}) then
             local changed
             changed, self.speed = imgui.sliderFloat('Speed', self.speed, 0, 400)
@@ -67,7 +67,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     showStats = true,
-    renderUi = function(self)
+    ui = function(self)
         if not self.showStats then
             return
         end
@@ -90,7 +90,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Log')
         imgui.text('App started')
         imgui.endWindow()
@@ -107,7 +107,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.setNextWindowPos(20, 900, true)
         imgui.beginWindow('Pinned', {noTitleBar = true, autoResize = true})
         imgui.text('Build 42')
@@ -125,7 +125,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.setNextWindowSize(600, 400)
         imgui.beginWindow('Inventory')
         imgui.text('Empty')
@@ -143,7 +143,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Console')
         if imgui.beginChild('lines', 0, 300, true) then
             for line = 1, 50 do
@@ -165,7 +165,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Notes')
         imgui.beginChild('body')
         imgui.textWrapped('Remember to water the crops before night falls.')
@@ -186,7 +186,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Info')
         imgui.text('Wood 12')
         imgui.endWindow()
@@ -203,7 +203,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Health')
         imgui.textColored('#FFFF4040', 'Low health')
         imgui.textColored({r = 0.4, g = 1, b = 0.4}, 'Shield up')
@@ -221,7 +221,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Help')
         imgui.textWrapped('Press E to open the crafting menu and drag two items together to combine them.')
         imgui.endWindow()
@@ -240,7 +240,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Debug')
         if imgui.button('Spawn enemy', 240, 48) then
             print('spawned')
@@ -260,7 +260,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     wireframe = false,
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Render')
         local changed
         changed, self.wireframe = imgui.checkbox('Show colliders', self.wireframe)
@@ -282,7 +282,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     gravity = 9.8,
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Physics')
         local _
         _, self.gravity = imgui.sliderFloat('Gravity', self.gravity, 0, 30, '%.1f')
@@ -301,7 +301,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     wave = 1,
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Waves')
         local _
         _, self.wave = imgui.sliderInt('Wave', self.wave, 1, 20)
@@ -320,7 +320,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     zoom = 1,
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Camera')
         local _
         _, self.zoom = imgui.dragFloat('Zoom', self.zoom, 0.01, 0.25, 4)
@@ -339,7 +339,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     command = '',
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Console')
         local _
         _, self.command = imgui.inputText('Command', self.command, 'give wood 10')
@@ -361,7 +361,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     damage = 1.5,
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Weapon')
         local _
         _, self.damage = imgui.inputFloat('Damage', self.damage, 0.5)
@@ -380,7 +380,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     gold = 100,
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Wallet')
         local _
         _, self.gold = imgui.inputInt('Gold', self.gold, 10)
@@ -399,7 +399,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     tint = '#FF336699',
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Lighting')
         local changed, color = imgui.colorEdit('Ambient', self.tint)
         if changed then
@@ -422,7 +422,7 @@ local weathers = {'Sun', 'Rain', 'Storm'}
 
 scene.push({
     weather = 1,
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('World')
         local changed
         changed, self.weather = imgui.combo('Weather', self.weather, weathers)
@@ -446,7 +446,7 @@ local levels = {'Beach', 'Forest', 'Cave'}
 
 scene.push({
     level = 'Beach',
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Levels')
         for _, name in ipairs(levels) do
             if imgui.selectable(name, name == self.level) then
@@ -468,7 +468,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     loaded = 0.35,
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Loading')
         imgui.progressBar(self.loaded, -1, 0, 'Textures')
         imgui.progressBar(0.8, 300, 24)
@@ -487,7 +487,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Frames')
         imgui.plotLines('ms', debug.frameHistory(), 'frame time', 0, 50, 400, 120)
         imgui.endWindow()
@@ -504,7 +504,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Loot')
         imgui.plotHistogram('Drops', {4, 9, 2, 7}, 'per chest', 0, 10, 300, 100)
         imgui.endWindow()
@@ -524,7 +524,7 @@ local scene = require('haylen.scene')
 local portrait = assets.texture('ui/portrait.png')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Character')
         imgui.image(portrait, 128, 128)
         imgui.endWindow()
@@ -543,7 +543,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Entities')
         if imgui.treeNode('Player') then
             imgui.text('x 120, y 48')
@@ -563,7 +563,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Scene')
         if imgui.treeNode('Layers') then
             imgui.text('Ground')
@@ -584,7 +584,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Settings')
         if imgui.collapsingHeader('Audio') then
             imgui.text('Music 70%')
@@ -605,7 +605,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Editor')
         if imgui.beginTabBar('sections') then
             if imgui.beginTabItem('Map') then
@@ -632,7 +632,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Tabs')
         if imgui.beginTabBar('only') then
             imgui.endTabBar()
@@ -651,7 +651,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Tabs')
         if imgui.beginTabBar('bar') then
             if imgui.beginTabItem('General') then
@@ -674,7 +674,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Tabs')
         if imgui.beginTabBar('bar') then
             if imgui.beginTabItem('About') then
@@ -701,7 +701,7 @@ local scene = require('haylen.scene')
 local scores = {{'Ana', 1200}, {'Bia', 950}}
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Scores')
         if imgui.beginTable('scores', 2) then
             imgui.tableSetupColumn('Player')
@@ -730,7 +730,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Grid')
         if imgui.beginTable('grid', 3) then
             imgui.tableNextRow()
@@ -752,7 +752,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Items')
         if imgui.beginTable('items', 2) then
             imgui.tableSetupColumn('Item')
@@ -774,7 +774,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Header')
         if imgui.beginTable('header', 1) then
             imgui.tableSetupColumn('Name')
@@ -795,7 +795,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Rows')
         if imgui.beginTable('rows', 1) then
             for row = 1, 3 do
@@ -819,7 +819,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Cells')
         if imgui.beginTable('cells', 2) then
             imgui.tableNextRow()
@@ -847,7 +847,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Save')
         if imgui.button('Delete save') then
             imgui.openPopup('confirm')
@@ -874,7 +874,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Menu')
         if imgui.button('Options') then
             imgui.openPopup('options')
@@ -897,7 +897,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Popup')
         if imgui.button('Info') then
             imgui.openPopup('info')
@@ -920,7 +920,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Pick')
         if imgui.button('Pick a color') then
             imgui.openPopup('colors')
@@ -945,7 +945,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Tools')
         imgui.button('Paint')
         if imgui.isItemHovered() then
@@ -965,7 +965,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Hints')
         imgui.text('Hover me')
         if imgui.isItemHovered() then
@@ -987,7 +987,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Sections')
         imgui.text('Top')
         imgui.separator()
@@ -1006,7 +1006,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Playback')
         imgui.button('Play')
         imgui.sameLine()
@@ -1027,7 +1027,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Spaced')
         imgui.text('First')
         imgui.spacing()
@@ -1046,7 +1046,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Gap')
         imgui.text('Above')
         imgui.dummy(0, 60)
@@ -1066,7 +1066,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     name = 'Ana',
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Player')
         imgui.setNextItemWidth(200)
         local _
@@ -1086,7 +1086,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     slots = {'Axe', 'Rope', 'Lantern'},
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Slots')
         for index, item in ipairs(self.slots) do
             imgui.pushId('slot' .. index)
@@ -1111,7 +1111,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Pair')
         imgui.pushId('left')
         imgui.button('Use')
@@ -1133,7 +1133,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Title')
         imgui.pushFont('default', 48)
         imgui.text('Big text')
@@ -1155,7 +1155,7 @@ local scene = require('haylen.scene')
 ui.addFont('pixel', 'fonts/pixel.ttf')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('Fonts')
         imgui.pushFont('pixel', 32)
         imgui.text('Pixel font')
@@ -1177,7 +1177,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.showDemoWindow()
     end,
 })
@@ -1192,7 +1192,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.showMetricsWindow()
     end,
 })
@@ -1207,7 +1207,7 @@ local imgui = require('haylen.imgui')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         imgui.beginWindow('FPS', {autoResize = true})
         imgui.text(string.format('%.0f FPS', imgui.framerate()))
         imgui.endWindow()

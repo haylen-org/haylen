@@ -263,17 +263,17 @@ The same tree is `haylen::nodes3d::NodeTree3D` in `haylen/3d/nodes/NodeTree3D.hp
 - A component type derives from `ComponentType3D`: it names its phases and the `Property` metadata of its properties, and makes for each tree a `ComponentPool3D`, which keeps the components of the tree in arrays by index and runs them in one call per phase with a `ComponentPool3D::Batch` of their nodes and of whether each node is on. A plugin registers it in `Nodes3DPlugin::getComponentTypes()`, and `Nodes3DPlugin::createTree()` makes a tree that the plugin runs. A clone calls `ComponentPool3D::copy` once every node of the copy is in the tree, parents first. Its default adds the copy from what `save` writes, and a pool overrides it to copy state that the options do not carry. A pool whose components move by themselves, such as animators that play, answers `ComponentPool3D::isAnimating`, so an app that redraws on change keeps drawing while one of them moves. `ComponentStore3D::locate` returns the pool and the index of the component of a node, which is how a typed handle of a type reaches the state of its component. `Node3D::addComponent` returns a `Component3D` handle, and `NodeTree3D::getComponents()` returns the `ComponentStore3D` of the tree.
 
 ```cpp
-#include <any>
 #include <memory>
 
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Quat.hpp"
 
 class Garage final : public haylen::core::Scene {
   public:
-    void enter(haylen::core::Engine&, const std::any&) override {
+    void enter(haylen::core::Engine&, const haylen::core::Variant&) override {
         haylen::nodes3d::Node3D car = tree->add({.name = "car", .position = {0.0F, 0.0F, -10.0F}, .tags = {"vehicle"}});
         wheel = car.add({.name = "wheel", .position = {0.8F, 0.3F, -1.2F}});
     }

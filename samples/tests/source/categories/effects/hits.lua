@@ -131,8 +131,8 @@ function Hits:draw(area)
 end
 
 -- The trauma meter stays still in a corner of the play area while the view shakes: a plate with its name and a pill that fills with the trauma.
-function Hits:renderUi()
-    Hits.super.renderUi(self)
+function Hits:ui()
+    Hits.super.ui(self)
     local stage = self.stage
     if not stage then
         return

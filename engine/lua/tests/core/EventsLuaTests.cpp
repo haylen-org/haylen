@@ -438,6 +438,8 @@ TEST(AutoloadTest, LoadsModulesBeforeMainAndRunsTheirCallbacks) {
             local data = {coins = 0, log = {}}
             function data:start() self.log[#self.log + 1] = 'start' end
             function data:update(dt) self.coins = self.coins + 1 end
+            function data:lateUpdate(dt) self.lateUpdates = (self.lateUpdates or 0) + 1 end
+            function data:ui() self.uis = (self.uis or 0) + 1 end
             function data:event(event) self.log[#self.log + 1] = event.type end
             function data:stop() self.log[#self.log + 1] = 'stop' end
             return data
@@ -451,6 +453,7 @@ TEST(AutoloadTest, LoadsModulesBeforeMainAndRunsTheirCallbacks) {
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("local data = require('state.player-data') return data.coins .. ' ' .. table.concat(data.log, ',')"), "4 start,keyDown");
+    EXPECT_EQ(fixture.lua("local data = require('state.player-data') return data.lateUpdates .. ' ' .. data.uis"), "4 4");
 
     fixture.runLua("haylen = require('haylen') music = haylen.autoload('soundtrack', 'state.menu-music')");
     fixture.frames(1);
