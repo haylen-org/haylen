@@ -26,7 +26,7 @@
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
 
@@ -36,7 +36,7 @@ namespace haylen::lua::ui {
 class MessageTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
     MessageTest() {
-        getFixture().host().setAccessibilityTreeWanted(true);
+        getFixture().device().setAccessibilityTreeWanted(true);
         frames(2);
     }
 
@@ -106,7 +106,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
   private:
     [[nodiscard]] std::vector<haylen::platform::AccessibilityElement> getAlerts() {
         std::vector<haylen::platform::AccessibilityElement> alerts;
-        const std::vector<haylen::platform::HeadlessHost::AccessibilityTree>& trees = getFixture().host().getAccessibilityTrees();
+        const std::vector<haylen::platform::HeadlessDevice::AccessibilityTree>& trees = getFixture().device().getAccessibilityTrees();
         if (trees.empty()) {
             return alerts;
         }
@@ -129,7 +129,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
 
 // A toast is a pill at the bottom middle that fits its text, a snackbar fills the width at the bottom, and a banner fills the width at the top of the safe area, under the status bar.
 TEST_F(MessageTest, GivesEachStyleItsPlaceAndShape) {
-    getFixture().host().setSafeAreaInsets({.top = 60.0F});
+    getFixture().device().setSafeAreaInsets({.top = 60.0F});
     static_cast<void>(show(R"({"text": "Saved", "duration": 0})"));
     static_cast<void>(show(R"({"style": "snackbar", "text": "Photo deleted", "action": "Undo", "duration": 0})"));
     static_cast<void>(show(R"({"style": "banner", "title": "Ana", "text": "See you at six", "duration": 0})"));
@@ -507,7 +507,7 @@ TEST_F(MessageTest, AnnouncesEveryMessageThatComesOnScreen) {
     static_cast<void>(show(R"({"style": "banner", "title": "Ana", "text": "See you at six", "priority": "high", "duration": 0})"));
     frames(getTransitionFrames());
 
-    const std::vector<haylen::platform::HeadlessHost::Announcement>& announcements = getFixture().host().getAnnouncements();
+    const std::vector<haylen::platform::HeadlessDevice::Announcement>& announcements = getFixture().device().getAnnouncements();
     ASSERT_EQ(announcements.size(), 2U);
     EXPECT_EQ(announcements[0].text, "Saved");
     EXPECT_FALSE(announcements[0].interrupt);
@@ -518,7 +518,7 @@ TEST_F(MessageTest, AnnouncesEveryMessageThatComesOnScreen) {
 // A message at the start of an edge lines up with the right side of a right to left interface, and it fades in where it rests while the system asks for reduced motion.
 TEST_F(MessageTest, FollowsTheDirectionAndReducedMotion) {
     getUi().setDirection(haylen::text::Direction::RightToLeft);
-    getFixture().host().setAccessibilitySettings({.reducedMotion = true});
+    getFixture().device().setAccessibilitySettings({.reducedMotion = true});
     frames(2);
     static_cast<void>(show(R"({"text": "Saved", "position": "topStart", "duration": 0})"));
     frames(2);

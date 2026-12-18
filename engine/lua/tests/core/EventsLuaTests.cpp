@@ -166,7 +166,7 @@ TEST(EventsLuaTest, ReceivesTheRegisteredFieldsOfEngineEvents) {
     // clang-format on
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::LowMemory, .memoryLevel = haylen::platform::Event::MemoryLevel::Critical});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 600.0F, 1920.0F, 480.0F}});
-    fixture.host().setPowerSaving(true);
+    fixture.device().setPowerSaving(true);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "memory critical, keyboard 300.0 240.0, saving true");
 }

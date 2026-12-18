@@ -68,7 +68,7 @@ TEST_F(InputLuaTest, ReadsTheInputOfADisplayOfAPluginApartFromTheWindow) {
 
 TEST_F(InputLuaTest, ReadsMouseInDesignCoordinates) {
     haylen::core::Engine& engine = fixture.engine();
-    fixture.host().resize({960.0F, 540.0F});
+    fixture.device().resize({960.0F, 540.0F});
     fixture.frames(1);
 
     // The pointer arrives without moving, and moves from there.
@@ -111,7 +111,7 @@ TEST_F(InputLuaTest, ReadsGamepads) {
     pad.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::South)] = true;
     pad.axes[static_cast<std::size_t>(haylen::input::GamepadAxis::LeftX)] = 1.0F;
     pad.axes[static_cast<std::size_t>(haylen::input::GamepadAxis::RightTrigger)] = 0.05F;
-    fixture.host().setGamepad(1, pad);
+    fixture.device().setGamepad(1, pad);
     fixture.frames(1);
 
     EXPECT_EQ(lua("return input.gamepadConnected(2) and not input.gamepadConnected()"), "true");
@@ -126,7 +126,7 @@ TEST_F(InputLuaTest, ReadsGamepads) {
     EXPECT_EQ(lua("return input.gamepadAxis('rightTrigger', 2) > 0"), "true");
 
     pad.buttons.fill(false);
-    fixture.host().setGamepad(1, pad);
+    fixture.device().setGamepad(1, pad);
     fixture.frames(1);
     EXPECT_EQ(lua("return input.gamepadReleased('south', 2)"), "true");
     EXPECT_NE(lua("return input.gamepadDown('south', 9)").find("gamepad index out of range"), std::string::npos);
@@ -180,7 +180,7 @@ TEST(InputLuaAssetsTest, LoadsActionsFromAssets) {
 }
 
 TEST_F(InputLuaTest, DeliversInputToListenersInDesignCoordinates) {
-    fixture.host().resize({960.0F, 540.0F});
+    fixture.device().resize({960.0F, 540.0F});
     fixture.frames(1);
     lua("events = {} for _, kind in ipairs({'keyDown', 'character', 'mouseDown', 'mouseScroll', 'touchBegan', 'mouseLeave', 'mouseMove'}) do input.on(kind, function(e) events[#events + 1] = e end) end");
     fixture.frames(1);
@@ -265,7 +265,7 @@ TEST_F(InputLuaTest, RefusesAKindThatIsNoInput) {
 
 TEST_F(InputLuaTest, ReadsSingleTouchesAndDeviceSettings) {
     haylen::core::Engine& engine = fixture.engine();
-    fixture.host().resize({960.0F, 540.0F});
+    fixture.device().resize({960.0F, 540.0F});
     fixture.frames(1);
     engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchBegan, {100.0F, 200.0F}));
     engine.handleEvent(makeMouseEvent(haylen::platform::Event::Type::MouseMove, {30.0F, 15.0F}));
@@ -359,13 +359,13 @@ TEST(InputLuaAppTest, TakesThePointerDevicesFromTheAppSettings) {
 }
 
 TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
-    fixture.host().resize({960.0F, 540.0F});
-    fixture.host().getPlatformTextInput().setNative(true);
+    fixture.device().resize({960.0F, 540.0F});
+    fixture.device().getPlatformTextInput().setNative(true);
     lua("events = {} input.on('textEdited', function(e) events[#events + 1] = e end)");
     fixture.frames(1);
 
     lua("input.editText({text = 'Ana', x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done'})");
-    const std::vector<haylen::platform::TextInput::Field>& published = fixture.host().getPlatformTextInput().getPublished();
+    const std::vector<haylen::platform::TextInput::Field>& published = fixture.device().getPlatformTextInput().getPublished();
     ASSERT_EQ(published.size(), 1U);
     EXPECT_EQ(published[0].id, haylen::input::AppTextField::kField);
     EXPECT_EQ(published[0].text, "Ana");
@@ -397,7 +397,7 @@ TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     EXPECT_EQ(published[3].selectionEnd, 2);
 
     lua("input.finishText()");
-    EXPECT_FALSE(fixture.host().getPlatformTextInput().isEditing());
+    EXPECT_FALSE(fixture.device().getPlatformTextInput().isEditing());
     EXPECT_NE(lua("input.editText({text = 'A', selectionStart = 5})").find("The selection of a text field must run from 0 to the length of its text"), std::string::npos);
     EXPECT_NE(lua("input.editText({text = 'A', keyboard = 'emoji'})").find("The option \"keyboard\" of a text field must be \"text\", \"multiline\""), std::string::npos);
     EXPECT_NE(lua("input.editText({})").find("A text field needs its \"text\" as a string."), std::string::npos);
@@ -476,7 +476,7 @@ TEST_F(InputLuaTest, GivesEachPlayerAnActionMapWithItsOwnDevices) {
     haylen::input::GamepadState pad{.connected = true, .name = "Second Pad"};
     pad.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::South)] = true;
     pad.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::West)] = true;
-    fixture.host().setGamepad(1, pad);
+    fixture.device().setGamepad(1, pad);
     fixture.frames(1);
 
     EXPECT_EQ(lua("return input.findGamepadPress('south') .. ' ' .. input.findGamepadPress() .. ' ' .. tostring(input.findGamepadPress('north'))"), "2 2 nil");
@@ -507,12 +507,12 @@ TEST_F(InputLuaTest, GivesEachPlayerAnActionMapWithItsOwnDevices) {
 
 TEST_F(InputLuaTest, RumblesGamepadsAndNamesTheirFaceButtons) {
     haylen::input::GamepadState pad{.connected = true, .name = "Pad", .labels = haylen::input::GamepadLabels::Shapes};
-    fixture.host().setGamepad(1, pad);
+    fixture.device().setGamepad(1, pad);
     fixture.frames(1);
     EXPECT_EQ(lua("return input.gamepadLabels(2) .. ' ' .. input.gamepadLabels(1)"), "shapes unknown");
 
     EXPECT_EQ(lua("input.rumble(2, {low = 0.6, high = 0.3, seconds = 0.5}) input.rumble(3) return 'ok'"), "ok");
-    const auto& rumbles = fixture.host().getRumbles();
+    const auto& rumbles = fixture.device().getRumbles();
     ASSERT_EQ(rumbles.size(), 2U);
     EXPECT_EQ(rumbles[0].index, 1U);
     EXPECT_FLOAT_EQ(rumbles[0].low, 0.6F);

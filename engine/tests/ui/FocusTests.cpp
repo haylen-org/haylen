@@ -16,7 +16,7 @@
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Presentation.hpp"
 #include "platform/NativeViews.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/RecordingScreen.hpp"
 #include "support/UiFixture.hpp"
@@ -39,7 +39,7 @@ TEST_F(FocusTest, KeepsTheFocusWhileNativeUiCoversTheApp) {
     ASSERT_TRUE(isRingVisible());
     ASSERT_TRUE(isFocused(*gui, "open"));
 
-    platform::NativeViews& views = getFixture().host().getNativeViews();
+    platform::NativeViews& views = getFixture().device().getNativeViews();
     views.coverApp();
     frames(4);
     views.uncoverApp();
@@ -115,11 +115,11 @@ TEST_F(FocusTest, RepeatsWithTheStickAsWithTheDirectionalPad) {
     // clang-format off
     const auto heldMoves = [&](const input::GamepadState& held) {
         gui->command(getUi().getContext(), "b0", "focus", core::Json::object());
-        getFixture().host().setGamepad(0, input::GamepadState{.connected = true});
+        getFixture().device().setGamepad(0, input::GamepadState{.connected = true});
         frames(4);
-        getFixture().host().setGamepad(0, held);
+        getFixture().device().setGamepad(0, held);
         frames(90);
-        getFixture().host().setGamepad(0, input::GamepadState{.connected = true});
+        getFixture().device().setGamepad(0, input::GamepadState{.connected = true});
         frames(4);
         for (int index = 0; index < 40; ++index) {
             if (isFocused(*gui, "b" + std::to_string(index))) {
@@ -158,11 +158,11 @@ TEST_F(FocusTest, FollowsTheGamepadThatTheDefaultMapReads) {
     const auto press = [&](std::size_t index, input::GamepadButton pressed) {
         input::GamepadState state{.connected = true};
         state.buttons[static_cast<std::size_t>(pressed)] = true;
-        getFixture().host().setGamepad(index, state);
+        getFixture().device().setGamepad(index, state);
         frames();
     };
     const auto release = [&](std::size_t index) {
-        getFixture().host().setGamepad(index, input::GamepadState{.connected = true});
+        getFixture().device().setGamepad(index, input::GamepadState{.connected = true});
         frames();
     };
     // clang-format on
@@ -414,11 +414,11 @@ TEST_F(FocusTest, NeverOpensTheWindowSwitcherOfImGui) {
 
     input::GamepadState held{.connected = true};
     held.buttons[static_cast<std::size_t>(input::GamepadButton::West)] = true;
-    getFixture().host().setGamepad(0, held);
+    getFixture().device().setGamepad(0, held);
     frames(60);
     getUi().getBackend().makeCurrent();
     EXPECT_EQ(GImGui->NavWindowingTarget, nullptr);
-    getFixture().host().setGamepad(0, input::GamepadState{.connected = true});
+    getFixture().device().setGamepad(0, input::GamepadState{.connected = true});
     frames(2);
 
     platform::Event event;
@@ -507,7 +507,7 @@ TEST_F(FocusTest, TakesAcceptFromTheActionMapWhenTheAppRemapsIt) {
 }
 
 TEST_F(FocusTest, ShowsTheRingFromTheStartWithoutAPointerDevice) {
-    getFixture().host().setPointerDevice(false);
+    getFixture().device().setPointerDevice(false);
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play", "autofocus": true}]})");
     frames();
     EXPECT_TRUE(isFocused(*gui, "play"));
@@ -515,7 +515,7 @@ TEST_F(FocusTest, ShowsTheRingFromTheStartWithoutAPointerDevice) {
 }
 
 TEST_F(FocusTest, DrivesCollectionsAndChoicesWithoutAPointer) {
-    getFixture().host().setPointerDevice(false);
+    getFixture().device().setPointerDevice(false);
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
         {"kind": "tabs", "id": "tabs", "items": [{"id": "one", "text": "One"}, {"id": "two", "text": "Two"}], "children": [{"kind": "label", "text": "1"}, {"kind": "label", "text": "2"}]},

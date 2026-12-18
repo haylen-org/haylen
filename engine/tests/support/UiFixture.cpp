@@ -165,9 +165,9 @@ void UiFixture::key(input::Key code) {
 void UiFixture::button(input::GamepadButton pressed) {
     input::GamepadState state{.connected = true};
     state.buttons[static_cast<std::size_t>(pressed)] = true;
-    fixture->host().setGamepad(0, state);
+    fixture->device().setGamepad(0, state);
     frames();
-    fixture->host().setGamepad(0, input::GamepadState{.connected = true});
+    fixture->device().setGamepad(0, input::GamepadState{.connected = true});
     frames();
 }
 
@@ -175,7 +175,7 @@ void UiFixture::stick(math::Vec2 value) {
     input::GamepadState state{.connected = true};
     state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftX)] = value.x;
     state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftY)] = value.y;
-    fixture->host().setGamepad(0, state);
+    fixture->device().setGamepad(0, state);
     frames();
 }
 

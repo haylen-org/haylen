@@ -27,6 +27,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
+#include "platform/NativeHost.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
@@ -190,8 +191,9 @@ TEST_F(EnginePluginsTest, RunsAPluginOfCThroughTheContract) {
 
 TEST_F(EnginePluginsTest, RefusesTwoProvidersOfAServiceWithoutAChoice) {
     test::EngineFixture fixture;
+    platform::NativeHost host;
     test::TestApplication application(nullptr, [](PluginSet& set) { set.add(std::make_unique<Network>()); });
-    const PluginSet set = Engine::createPlugins(fixture.host(), application);
+    const PluginSet set = Engine::createPlugins(host, application);
 
     try {
         set.check(PluginDefinition::Scope::Engine);
@@ -250,8 +252,9 @@ TEST_F(EnginePluginsTest, RemovesAndChoosesThePluginsThatTheEngineSectionOfHayle
 
     // A removal of a plugin that neither the engine nor the app adds stops the app with the key of "haylen.json".
     test::TestApplication emptyApplication(nullptr, {});
+    platform::NativeHost host;
     try {
-        (void)Engine::createPlugins(fixture.host(), emptyApplication, {.remove = {"test.missing"}, .choose = {}});
+        (void)Engine::createPlugins(host, emptyApplication, {.remove = {"test.missing"}, .choose = {}});
         FAIL() << "The set removed a plugin that it does not hold.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The \"engine.remove\" list of \"haylen.json\" names the plugin \"test.missing\", which the app does not have. Name a plugin of the engine or of the app, such as \"haylen.video\".");

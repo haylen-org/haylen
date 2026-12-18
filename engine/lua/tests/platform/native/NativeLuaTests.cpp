@@ -392,7 +392,7 @@ TEST_F(NativeLuaTest, OpensTheScreensOfLibrariesAndCoversTheApp) {
     // The library opens its screen after the engine covered the app, and ends it from a thread of its own.
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #opened") == "1"; }));
     EXPECT_EQ(fixture.lua("return table.concat({tostring(haylen.appCovered()), opened[1].params.title, opened[1].buffers, tostring(opened[1].params.image == '\\1')}, ' ')"), "true Hello 1 true");
-    EXPECT_TRUE(fixture.host().getScreenRequests().empty());
+    EXPECT_TRUE(fixture.device().getScreenRequests().empty());
     fixture.runLua("lib.native_test_close_screen_later()");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return closed ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return tostring(closed.closed) .. ' ' .. tostring(closed.thread) .. ' ' .. tostring(haylen.appCovered())"), "true true false");

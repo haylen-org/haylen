@@ -42,10 +42,8 @@
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/debug/Counters.hpp"
@@ -72,18 +70,17 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "platform/SdkShaders.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
 namespace haylen::bench {
 
-// Times whole engine frames that draw sprites, shapes, paths, text, rich text and a screen of interface components on the headless host, through its null device or offscreen through the device that `--graphics-api` names, and prints for each scene the CPU time of a frame and the time of the GPU where the device measures it, with the draw calls, instances and uploaded bytes the renderer reports, and the allocations of the frame thread.
+// Times whole engine frames that draw sprites, shapes, paths, text, rich text and a screen of interface components on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, and prints for each scene the CPU time of a frame and the time of the GPU where the device measures it, with the draw calls, instances and uploaded bytes the renderer reports, and the allocations of the frame thread.
 class RenderBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-render-benchmark");
-        host.launchProcess();
-        gpu.install(host);
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-render-benchmark");
+        gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Render Benchmark", "identifier": "com.haylen.app.renderbenchmark", "design": {"width": 1920, "height": 1080}})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
@@ -95,12 +92,7 @@ class RenderBenchmark final {
         }
 
         const std::shared_ptr<io::Package> package = platform::SdkShaders::mount(std::make_shared<io::MemoryPackage>("render-benchmark", std::move(files)), shaders);
-        auto application = std::make_unique<lua::Application>();
-        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
-        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-        application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-        engine.start();
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
 
         gpu.printDevice(engine);
         std::printf("%-44s %9s %9s %7s %9s %11s %9s %11s\n", "Scene", "Frame ms", "GPU ms", "Draws", "Instances", "Upload KB", "Allocs", "Alloc KB");

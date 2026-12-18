@@ -10,7 +10,7 @@ from haylen.core.tooling_context import ToolingContext
 
 
 class Benchmarks:
-    """Builds a benchmark of the engine in Release in the tree of this machine and runs it here: the sprite benchmark in a window of the player, the benchmarks of the core, algorithms, procedural generation, physics, the UI, rendering, particles, content, glTF models, nodes, animation, 3D animation, terrains and text documents on the CPU, and the Lua sprite benchmark. The benchmarks that draw run on the null device of the headless host, on the graphics API that `api` names, or once on every API of the build with `every_api`."""
+    """Builds a benchmark of the engine in Release in the tree of this machine and runs it here: the sprite benchmark in a window of the player, the benchmarks of the core, algorithms, procedural generation, physics, the UI, rendering, particles, content, glTF models, nodes, animation, 3D animation, terrains and text documents on the CPU, and the Lua sprite benchmark. The benchmarks that draw run on the null device of the headless platform, on the graphics API that `api` names, or once on every API of the build with `every_api`."""
 
     CPU: ClassVar[dict[str, str]] = {
         "core": "haylen-core-benchmark",
@@ -38,7 +38,7 @@ class Benchmarks:
     # The bound of one benchmark on one graphics API, which ends far sooner.
     RUN_SECONDS = 3600
     RESULT_COLUMNS = (Terminal.Column("Graphics API"), Terminal.Column("Result"))
-    # What the results name the run without a graphics API: the null device of the headless host, or the first API of the window that starts.
+    # What the results name the run without a graphics API: the null device of the headless platform, or the first API of the window that starts.
     DEFAULT_API = "Default"
 
     def __init__(self, context: ToolingContext) -> None:

@@ -213,7 +213,7 @@ struct ShaderResource {
     [[nodiscard]] const Shader::Program& getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
     [[nodiscard]] const ProgramInfo& getInfo(std::string_view program) const;
 
-    // The reflection of a program on a device: the one of the code of its language, or for the device of the headless host, which runs no language, the one of a code whose language reads storage buffers exactly when the device does. Throws `std::invalid_argument` when the package has no such code.
+    // The reflection of a program on a device: the one of the code of its language, or for the device of the headless platform, which runs no language, the one of a code whose language reads storage buffers exactly when the device does. Throws `std::invalid_argument` when the package has no such code.
     [[nodiscard]] const LayoutInfo& getLayout(std::string_view program, const gpu::Device& device) const;
 
     // The bindings of the shader library that the reflection of a program on a device declares, by the same choice of code as `getLayout`. Throws `std::invalid_argument` when the package has no such code.
@@ -268,7 +268,7 @@ struct ShaderResource {
     static void wait(const Decode& decode);
     [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Device::Language language);
 
-    // Describes a program for a device, or for the device of the headless host, which gives no code.
+    // Describes a program for a device, or for the device of the headless platform, which gives no code.
     void describe(const ProgramInfo& program, const gpu::Device& device, std::string_view label, Described& described) const;
 };
 

@@ -28,7 +28,7 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/Layout.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -48,11 +48,11 @@ class Renderer2DPlacementTest : public ::testing::Test {
         path.lineTo({8.0F, 0.0F});
         path.lineTo({4.0F, 6.0F});
         path.close();
-        fixture.host().getGpu().setRecordingDraws(true);
+        fixture.device().getGpu().setRecordingDraws(true);
     }
 
     ~Renderer2DPlacementTest() override {
-        fixture.host().getGpu().setRecordingDraws(false);
+        fixture.device().getGpu().setRecordingDraws(false);
     }
 
     Renderer2DPlacementTest(const Renderer2DPlacementTest&) = delete;
@@ -72,7 +72,7 @@ class Renderer2DPlacementTest : public ::testing::Test {
         fixture.frames(1);
 
         std::vector<gpu::NullDevice::DrawRecord> drawn;
-        for (const gpu::NullDevice::DrawRecord& record : fixture.host().getGpu().getLastDraws()) {
+        for (const gpu::NullDevice::DrawRecord& record : fixture.device().getGpu().getLastDraws()) {
             if (!findBlock(record, kDrawSlot).empty()) {
                 drawn.push_back(record);
             }
@@ -296,7 +296,7 @@ TEST_F(Renderer2DPlacementTest, RefusesLightsUnderATransform) {
 TEST_F(Renderer2DPlacementTest, DrawsALaidOutTextWithoutAllocating) {
     const text::Style style{.size = 18.0F};
     const std::shared_ptr<const text::Layout> layout = fixture.engine().getDefaultFont()->layout("Laid out once", style);
-    fixture.host().getGpu().setRecordingDraws(false);
+    fixture.device().getGpu().setRecordingDraws(false);
     // clang-format off
     const auto measure = [this](std::function<void(core::Engine&)> draw) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>(std::move(draw)));

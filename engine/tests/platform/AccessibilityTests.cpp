@@ -25,8 +25,8 @@ TEST(AccessibilityTest, PublishesEveryChangeOfTheSettingsOnce) {
     // Platform services report from their own threads, and the engine hears the last report at its next frame.
     // clang-format off
     std::thread([&fixture] {
-        fixture.host().setAccessibilitySettings({.textScale = 1.5F});
-        fixture.host().setAccessibilitySettings({.textScale = 1.25F, .reducedMotion = true});
+        fixture.device().setAccessibilitySettings({.textScale = 1.5F});
+        fixture.device().setAccessibilitySettings({.textScale = 1.25F, .reducedMotion = true});
     }).join();
     // clang-format on
     EXPECT_EQ(accessibility.getSettings(), AccessibilitySettings{});
@@ -35,7 +35,7 @@ TEST(AccessibilityTest, PublishesEveryChangeOfTheSettingsOnce) {
     EXPECT_EQ(accessibility.getSettings(), (AccessibilitySettings{.textScale = 1.25F, .reducedMotion = true}));
 
     // A new app starts with what the platform reported last, without an event.
-    fixture.host().setAccessibilitySettings({.highContrast = true, .reducedTransparency = true, .screenReader = true});
+    fixture.device().setAccessibilitySettings({.highContrast = true, .reducedTransparency = true, .screenReader = true});
     events.reset();
     fixture.restart();
     std::vector<std::string> restarted;

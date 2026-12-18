@@ -340,7 +340,7 @@ bool Player::launchProcess(core::Kernel::Phase phase) {
         if (kernel.getScope() == nullptr) {
             core::PluginSet set(kernel);
             set.addBuiltIn(process.takeRuntime());
-            core::Application::configureProcess(set);
+            process.configureProcess(set);
             kernel.configure(std::move(set));
         }
 
@@ -375,7 +375,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
     App app;
     try {
         app.package = withOverlay(open());
-        app.application = core::Application::create();
+        app.application = Process::getCurrent().createApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
         app.plugins.emplace(core::Engine::createPlugins(*host, *app.application, enginePlugins));
         app.plugins->check(core::PluginDefinition::Scope::Engine);

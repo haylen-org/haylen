@@ -23,10 +23,10 @@ TEST(WindowLuaTest, ChangesTheDesktopOptions) {
     EXPECT_EQ(fixture.lua("return tostring(window.transparent()) .. ' ' .. tostring(window.decorated()) .. ' ' .. tostring(window.alwaysOnTop()) .. ' ' .. tostring(window.showInTaskbar()) .. ' ' .. tostring(window.focusable())"), "false true false true true");
 
     fixture.runLua("window.setDecorated(false) window.setAlwaysOnTop(true) window.setShowInTaskbar(false) window.setFocusable(false)");
-    EXPECT_FALSE(fixture.host().isDecorated());
-    EXPECT_TRUE(fixture.host().isAlwaysOnTop());
-    EXPECT_FALSE(fixture.host().isShownInTaskbar());
-    EXPECT_FALSE(fixture.host().isFocusable());
+    EXPECT_FALSE(fixture.device().isDecorated());
+    EXPECT_TRUE(fixture.device().isAlwaysOnTop());
+    EXPECT_FALSE(fixture.device().isShownInTaskbar());
+    EXPECT_FALSE(fixture.device().isFocusable());
     EXPECT_EQ(fixture.lua("return tostring(window.decorated()) .. ' ' .. tostring(window.alwaysOnTop()) .. ' ' .. tostring(window.showInTaskbar()) .. ' ' .. tostring(window.focusable())"), "false true false false");
 
     EXPECT_EQ(fixture.lua("return window.canBeTransparent()"), "false");
@@ -52,7 +52,7 @@ TEST(WindowLuaTest, ShowsTheStatusBarWithItsContentAndColor) {
     EXPECT_EQ(fixture.lua("return window.statusBar() .. ' ' .. tostring(window.statusBarColor())"), "hidden nil");
 
     fixture.runLua("window.setStatusBar('dark') window.setStatusBarColor('#FFFFFF')");
-    EXPECT_EQ(fixture.host().getStatusBar(), haylen::platform::Window::StatusBar::Dark);
+    EXPECT_EQ(fixture.device().getStatusBar(), haylen::platform::Window::StatusBar::Dark);
     EXPECT_EQ(fixture.engine().getStatusBarColor(), haylen::math::Color::white());
     EXPECT_EQ(fixture.lua("return window.statusBar() .. ' ' .. window.statusBarColor().r"), "dark 1.0");
 
@@ -65,16 +65,16 @@ TEST(WindowLuaTest, ShowsTheStatusBarWithItsContentAndColor) {
 TEST(WindowLuaTest, KeepsTheScreenOnAsTheAppAsks) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"keepScreenOn": true}})"}});
     fixture.runLua("window = require('haylen.window')");
-    EXPECT_TRUE(fixture.host().isScreenKeptOn());
+    EXPECT_TRUE(fixture.device().isScreenKeptOn());
     EXPECT_EQ(fixture.lua("return window.keepScreenOn()"), "true");
 
     fixture.runLua("window.setKeepScreenOn(false)");
-    EXPECT_FALSE(fixture.host().isScreenKeptOn());
+    EXPECT_FALSE(fixture.device().isScreenKeptOn());
     EXPECT_EQ(fixture.lua("return window.keepScreenOn()"), "false");
     EXPECT_NE(fixture.lua("window.setKeepScreenOn('on')").find("error: "), std::string::npos);
 
     fixture.restart();
-    EXPECT_TRUE(fixture.host().isScreenKeptOn());
+    EXPECT_TRUE(fixture.device().isScreenKeptOn());
 }
 
 // Fullscreen, the modes of the mouse and keeping the screen on answer on a later frame, and a refusal, such as a browser without an input of the person, rejects with its code and sentence and changes nothing.
@@ -96,15 +96,15 @@ TEST(WindowLuaTest, AnswersFullscreenThePointerAndTheScreenOrSaysWhyNot) {
     // clang-format on
     EXPECT_EQ(fixture.lua("return #answers"), "0");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "3"; }));
-    EXPECT_TRUE(fixture.host().isFullscreen());
+    EXPECT_TRUE(fixture.device().isFullscreen());
     EXPECT_EQ(fixture.lua("return window.mouseMode()"), "locked");
 
-    fixture.host().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The browser refused fullscreen."});
+    fixture.device().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The browser refused fullscreen."});
     fixture.runLua("remember(window.setFullscreen(false)) window.setMouseMode('normal')");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "4"; }));
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "done | done | done | denied: The browser refused fullscreen.");
-    EXPECT_TRUE(fixture.host().isFullscreen());
+    EXPECT_TRUE(fixture.device().isFullscreen());
     EXPECT_EQ(fixture.lua("return window.mouseMode()"), "locked");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
@@ -127,13 +127,13 @@ TEST(WindowLuaTest, LocksTheOrientationOrSaysWhyNot) {
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "1"; }));
-    EXPECT_EQ(fixture.host().getOrientationLock(), haylen::platform::Orientation::Portrait);
+    EXPECT_EQ(fixture.device().getOrientationLock(), haylen::platform::Orientation::Portrait);
 
-    fixture.host().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Unsupported, .message = "The system keeps the orientation of the window."});
+    fixture.device().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Unsupported, .message = "The system keeps the orientation of the window."});
     fixture.runLua("remember(window.lockOrientation('landscape'))");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "2"; }));
     EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "done | unsupported: The system keeps the orientation of the window.");
-    EXPECT_EQ(fixture.host().getOrientationLock(), haylen::platform::Orientation::Portrait);
+    EXPECT_EQ(fixture.device().getOrientationLock(), haylen::platform::Orientation::Portrait);
     EXPECT_EQ(fixture.engine().getError(), nullptr) << "A refusal that the app does not await never stops it.";
 }
 
@@ -159,7 +159,7 @@ TEST(WindowLuaTest, PutsTheMouseInEachModeOrSaysWhyNot) {
     EXPECT_EQ(fixture.lua("return window.mouseMode()"), "confinedHidden");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "4"; }));
 
-    fixture.host().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Unsupported, .message = "A browser keeps no pointer inside a page."});
+    fixture.device().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Unsupported, .message = "A browser keeps no pointer inside a page."});
     fixture.runLua("remember(window.setMouseMode('confined'))");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "5"; }));
     EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "done confinedHidden | done confinedHidden | done confinedHidden | done confinedHidden | unsupported: A browser keeps no pointer inside a page. confinedHidden");
@@ -171,13 +171,13 @@ TEST(WindowLuaTest, PutsTheMouseInEachModeOrSaysWhyNot) {
 TEST(WindowLuaTest, LetsExternalDisplaysConnectAsHaylenJsonAsks) {
     {
         test::LuaFixture fixture({{"haylen.json", R"({"window": {"externalDisplays": true}})"}});
-        EXPECT_TRUE(fixture.host().hasExternalDisplays());
+        EXPECT_TRUE(fixture.device().hasExternalDisplays());
         fixture.restart();
-        EXPECT_TRUE(fixture.host().hasExternalDisplays());
+        EXPECT_TRUE(fixture.device().hasExternalDisplays());
     }
 
     test::LuaFixture mirrored;
-    EXPECT_FALSE(mirrored.host().hasExternalDisplays());
+    EXPECT_FALSE(mirrored.device().hasExternalDisplays());
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"window": {"externalDisplays": "yes"}})")), std::invalid_argument);
 }
 
@@ -185,73 +185,73 @@ TEST(WindowLuaTest, LetsExternalDisplaysConnectAsHaylenJsonAsks) {
 TEST(WindowLuaTest, AppliesTheSystemGesturesTheAppAsksFor) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"systemGestures": "autoHideIndicator"}})"}});
     fixture.runLua("window = require('haylen.window')");
-    EXPECT_EQ(fixture.host().getSystemGestures(), haylen::platform::Window::SystemGestures::AutoHideIndicator);
+    EXPECT_EQ(fixture.device().getSystemGestures(), haylen::platform::Window::SystemGestures::AutoHideIndicator);
     EXPECT_EQ(fixture.lua("return window.systemGestures()"), "autoHideIndicator");
 
     fixture.runLua("window.setSystemGestures('system')");
-    EXPECT_EQ(fixture.host().getSystemGestures(), haylen::platform::Window::SystemGestures::System);
+    EXPECT_EQ(fixture.device().getSystemGestures(), haylen::platform::Window::SystemGestures::System);
     EXPECT_EQ(fixture.lua("return window.systemGestures()"), "system");
     EXPECT_NE(fixture.lua("window.setSystemGestures('hidden')").find("error: "), std::string::npos);
 
     fixture.restart();
-    EXPECT_EQ(fixture.host().getSystemGestures(), haylen::platform::Window::SystemGestures::AutoHideIndicator);
+    EXPECT_EQ(fixture.device().getSystemGestures(), haylen::platform::Window::SystemGestures::AutoHideIndicator);
 }
 
 // The app plays at the frame rate of haylen.json from the start, a script lowers it for a calm screen or brings back every refresh, and a restarted app starts again with the value of haylen.json.
 TEST(WindowLuaTest, AimsForTheFrameRateTheAppAsks) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"frameRate": 30}})"}});
     fixture.runLua("window = require('haylen.window')");
-    EXPECT_EQ(fixture.host().getFrameRate(), 30);
+    EXPECT_EQ(fixture.device().getFrameRate(), 30);
     EXPECT_EQ(fixture.lua("return window.frameRate()"), "30");
 
     fixture.runLua("window.setFrameRate(0)");
-    EXPECT_EQ(fixture.host().getFrameRate(), 0);
+    EXPECT_EQ(fixture.device().getFrameRate(), 0);
     EXPECT_NE(fixture.lua("window.setFrameRate(-1)").find("The frame rate -1 is out of range. It is 0 for every refresh of the display, or from 1 to 1000 frames per second."), std::string::npos);
     EXPECT_NE(fixture.lua("window.setFrameRate('fast')").find("error: "), std::string::npos);
 
     fixture.restart();
-    EXPECT_EQ(fixture.host().getFrameRate(), 30);
+    EXPECT_EQ(fixture.device().getFrameRate(), 30);
 }
 
 // A dense screen draws a framebuffer of the cap of haylen.json, which a script lowers or lifts, while the window keeps its size, the points of the window stay the same and the GPU device takes the smaller drawable with the size of its window. A restarted app starts again with the cap of haylen.json.
 TEST(WindowLuaTest, CapsThePixelDensityOfTheFramebuffer) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"maxPixelDensity": 2}})"}});
-    fixture.host().setDpiScale(3.0F);
-    fixture.host().resize({2400.0F, 1080.0F});
+    fixture.device().setDpiScale(3.0F);
+    fixture.device().resize({2400.0F, 1080.0F});
     fixture.restart();
     fixture.runLua("window = require('haylen.window')");
     EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width .. ' ' .. height .. ' ' .. window.dpiScale() .. ' ' .. window.maxPixelDensity()"), "1600.0 720.0 2.0 2.0");
-    EXPECT_EQ(fixture.host().getGpu().getSurfaceSize(), (haylen::gpu::Surface::Size{.width = 1600, .height = 720, .windowWidth = 2400, .windowHeight = 1080}));
+    EXPECT_EQ(fixture.device().getGpu().getSurfaceSize(), (haylen::gpu::Surface::Size{.width = 1600, .height = 720, .windowWidth = 2400, .windowHeight = 1080}));
 
     fixture.runLua("window.setMaxPixelDensity(1.5)");
     EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width / window.dpiScale() .. ' ' .. height / window.dpiScale()"), "800.0 360.0");
-    EXPECT_EQ(fixture.host().getGpu().getSurfaceSize(), (haylen::gpu::Surface::Size{.width = 1200, .height = 540, .windowWidth = 2400, .windowHeight = 1080}));
+    EXPECT_EQ(fixture.device().getGpu().getSurfaceSize(), (haylen::gpu::Surface::Size{.width = 1200, .height = 540, .windowWidth = 2400, .windowHeight = 1080}));
 
     // A cap at or above the density of the screen, or none, draws every pixel of the window.
     fixture.runLua("window.setMaxPixelDensity(4)");
-    EXPECT_FALSE(fixture.host().getGpu().getSurfaceSize().isScaled());
+    EXPECT_FALSE(fixture.device().getGpu().getSurfaceSize().isScaled());
     fixture.runLua("window.setMaxPixelDensity(0)");
     EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width .. ' ' .. height .. ' ' .. window.dpiScale()"), "2400.0 1080.0 3.0");
     EXPECT_NE(fixture.lua("window.setMaxPixelDensity(-1)").find("The pixel density cap -1 is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point."), std::string::npos);
     EXPECT_NE(fixture.lua("window.setMaxPixelDensity('sharp')").find("error: "), std::string::npos);
 
     fixture.restart();
-    EXPECT_FLOAT_EQ(fixture.host().getMaxPixelDensity(), 2.0F);
-    EXPECT_EQ(fixture.host().getGpu().getSurfaceSize().width, 1600);
+    EXPECT_FLOAT_EQ(fixture.device().getMaxPixelDensity(), 2.0F);
+    EXPECT_EQ(fixture.device().getGpu().getSurfaceSize().width, 1600);
 }
 
 TEST(WindowLuaTest, GivesARestartedAppTheMouseCursorAndKeyboardOfANewWindow) {
     test::LuaFixture fixture;
     fixture.runLua("window = require('haylen.window') window.setCursor('pointingHand') window.setMouseMode('locked') window.setKeyboardVisible(true)");
     fixture.restart();
-    EXPECT_EQ(fixture.host().getCursor(), haylen::platform::Window::Cursor::Default);
-    EXPECT_EQ(fixture.host().getMouseMode(), haylen::platform::Window::MouseMode::Normal);
-    EXPECT_FALSE(fixture.host().isKeyboardVisible());
+    EXPECT_EQ(fixture.device().getCursor(), haylen::platform::Window::Cursor::Default);
+    EXPECT_EQ(fixture.engine().getWindow().getMouseMode(), haylen::platform::Window::MouseMode::Normal);
+    EXPECT_FALSE(fixture.device().isKeyboardVisible());
 
     // The error screen frees the mouse, so its buttons stay within reach.
     fixture.runLua("window = require('haylen.window') window.setMouseMode('confinedHidden')");
     fixture.engine().reportError("The app failed.");
-    EXPECT_EQ(fixture.host().getMouseMode(), haylen::platform::Window::MouseMode::Normal);
+    EXPECT_EQ(fixture.engine().getWindow().getMouseMode(), haylen::platform::Window::MouseMode::Normal);
 }
 
 TEST(WindowLuaTest, TurnsTransparencyOffAndOn) {
@@ -259,10 +259,10 @@ TEST(WindowLuaTest, TurnsTransparencyOffAndOn) {
     fixture.runLua("window = require('haylen.window')");
     EXPECT_EQ(fixture.lua("return tostring(window.canBeTransparent()) .. ' ' .. tostring(window.transparent())"), "true true");
     fixture.runLua("window.setTransparent(false)");
-    EXPECT_FALSE(fixture.host().isTransparent());
+    EXPECT_FALSE(fixture.device().isTransparent());
     EXPECT_EQ(fixture.lua("return window.transparent()"), "false");
     fixture.runLua("window.setTransparent(true)");
-    EXPECT_TRUE(fixture.host().isTransparent());
+    EXPECT_TRUE(fixture.device().isTransparent());
 }
 
 TEST(WindowLuaTest, MovesAndPlacesTheWindow) {
@@ -271,51 +271,51 @@ TEST(WindowLuaTest, MovesAndPlacesTheWindow) {
     EXPECT_EQ(fixture.lua("return tostring(window.frame())"), "Rect(0.0, 0.0, 1920.0, 1080.0)");
 
     fixture.runLua("window.setFrame(40, 60, 800, 200)");
-    EXPECT_EQ(fixture.host().getFrame(), (haylen::math::Rect{40.0F, 60.0F, 800.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{40.0F, 60.0F, 800.0F, 200.0F}));
     EXPECT_NE(fixture.lua("window.setFrame(0, 0, 0, 200)").find("positive width"), std::string::npos);
     EXPECT_NE(fixture.lua("window.setFrame(0, 0, 800, -1)").find("positive height"), std::string::npos);
 
     // The headless desktop leaves a taskbar of 40 points at the bottom of its display.
     fixture.runLua("window.place({anchor = 'bottom', offset = {0, -8}})");
-    EXPECT_EQ(fixture.host().getFrame(), (haylen::math::Rect{560.0F, 832.0F, 800.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{560.0F, 832.0F, 800.0F, 200.0F}));
     fixture.runLua("window.place({anchor = 'bottom', area = 'full', fill = 'width'})");
-    EXPECT_EQ(fixture.host().getFrame(), (haylen::math::Rect{0.0F, 880.0F, 1920.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{0.0F, 880.0F, 1920.0F, 200.0F}));
     fixture.runLua("window.place({x = 10, y = 20})");
-    EXPECT_EQ(fixture.host().getFrame(), (haylen::math::Rect{10.0F, 20.0F, 1920.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{10.0F, 20.0F, 1920.0F, 200.0F}));
     fixture.runLua("window.place('center')");
-    EXPECT_EQ(fixture.host().getFrame(), (haylen::math::Rect{0.0F, 420.0F, 1920.0F, 200.0F}));
+    EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect{0.0F, 420.0F, 1920.0F, 200.0F}));
     EXPECT_NE(fixture.lua("window.place({anchor = 'middle'})").find("A window position has the unknown \"anchor\" \"middle\"."), std::string::npos);
 }
 
 TEST(WindowLuaTest, LetsClicksThroughOutsideTheRegions) {
     test::LuaFixture fixture;
-    fixture.host().resize({960.0F, 540.0F});
+    fixture.device().resize({960.0F, 540.0F});
     fixture.frames(1);
     fixture.runLua("window = require('haylen.window')");
     EXPECT_EQ(fixture.lua("return window.mousePassthrough()"), "off");
 
     fixture.runLua("window.setMousePassthrough(true)");
-    EXPECT_EQ(fixture.host().getMousePassthrough(), haylen::platform::Window::Passthrough::Whole);
+    EXPECT_EQ(fixture.device().getMousePassthrough(), haylen::platform::Window::Passthrough::Whole);
     EXPECT_EQ(fixture.lua("return window.mousePassthrough()"), "whole");
 
     // Regions in design units follow the viewport, which shows the 1920 by 1080 design at half size here.
     fixture.runLua("window.setMousePassthrough({{x = 100, y = 200, width = 300, height = 100}, {{0, 0}, {400, 0}, {0, 400}}, require('haylen.math').rect(1000, 0, 20, 40)})");
-    EXPECT_EQ(fixture.host().getMousePassthrough(), haylen::platform::Window::Passthrough::Regions);
+    EXPECT_EQ(fixture.device().getMousePassthrough(), haylen::platform::Window::Passthrough::Regions);
     EXPECT_EQ(fixture.lua("return window.mousePassthrough()"), "regions");
     const std::vector<haylen::math::Polygon::Outline> expected{
         {{50.0F, 100.0F}, {200.0F, 100.0F}, {200.0F, 150.0F}, {50.0F, 150.0F}},
         {{0.0F, 0.0F}, {200.0F, 0.0F}, {0.0F, 200.0F}},
         {{500.0F, 0.0F}, {510.0F, 0.0F}, {510.0F, 20.0F}, {500.0F, 20.0F}},
     };
-    EXPECT_EQ(fixture.host().getPassthroughRegions(), expected);
+    EXPECT_EQ(fixture.device().getPassthroughRegions(), expected);
 
     fixture.runLua("window.setMousePassthrough({{8, 16, 32, 64}}, 'pixels')");
-    EXPECT_EQ(fixture.host().getPassthroughRegions(), (std::vector<haylen::math::Polygon::Outline>{{{8.0F, 16.0F}, {40.0F, 16.0F}, {40.0F, 80.0F}, {8.0F, 80.0F}}}));
+    EXPECT_EQ(fixture.device().getPassthroughRegions(), (std::vector<haylen::math::Polygon::Outline>{{{8.0F, 16.0F}, {40.0F, 16.0F}, {40.0F, 80.0F}, {8.0F, 80.0F}}}));
     fixture.runLua("window.setMousePassthrough({})");
-    EXPECT_EQ(fixture.host().getMousePassthrough(), haylen::platform::Window::Passthrough::Regions);
-    EXPECT_TRUE(fixture.host().getPassthroughRegions().empty());
+    EXPECT_EQ(fixture.device().getMousePassthrough(), haylen::platform::Window::Passthrough::Regions);
+    EXPECT_TRUE(fixture.device().getPassthroughRegions().empty());
     fixture.runLua("window.setMousePassthrough(false)");
-    EXPECT_EQ(fixture.host().getMousePassthrough(), haylen::platform::Window::Passthrough::Off);
+    EXPECT_EQ(fixture.device().getMousePassthrough(), haylen::platform::Window::Passthrough::Off);
 
     EXPECT_NE(fixture.lua("window.setMousePassthrough('everywhere')").find("boolean or table of regions expected"), std::string::npos);
     EXPECT_NE(fixture.lua("window.setMousePassthrough({{{0, 0}, {1, 1}}})").find("at least three points"), std::string::npos);
@@ -326,7 +326,7 @@ TEST(WindowLuaTest, LetsClicksThroughOutsideTheRegions) {
 TEST(WindowLuaTest, StartsDragsAndHearsTheDesktop) {
     test::LuaFixture fixture;
     fixture.runLua("window = require('haylen.window') window.startDrag() window.startDrag()");
-    EXPECT_EQ(fixture.host().getDragCount(), 2);
+    EXPECT_EQ(fixture.device().getDragCount(), 2);
 
     // Scripts hear each new position of the window and each display that connects on the event bus.
     // clang-format off
@@ -339,12 +339,12 @@ TEST(WindowLuaTest, StartsDragsAndHearsTheDesktop) {
     // clang-format on
     fixture.frames(1);
 
-    fixture.host().setFrame({40.0F, 60.0F, 640.0F, 480.0F});
+    fixture.device().setFrame({40.0F, 60.0F, 640.0F, 480.0F});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
-    std::vector<haylen::platform::Display> displays = fixture.host().getDisplays();
+    std::vector<haylen::platform::Display> displays = fixture.device().getDisplays();
     displays.push_back({.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .workArea = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .scale = 1.0F, .refreshRate = 60.0F});
-    fixture.host().setDisplays(std::move(displays));
+    fixture.device().setDisplays(std::move(displays));
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "windowMoved 40.0 60.0 displayConnected side-id");

@@ -32,7 +32,7 @@
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DamagedFonts.hpp"
 #include "support/EngineFixture.hpp"
@@ -54,7 +54,7 @@ class BackendTest : public ::testing::Test {
         backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getService<input::Input>(), navigation);
         build();
         backend.render(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
-        getEngine().getFrameComposer().endFrame(fixture.host().isFrameTransparent());
+        getEngine().getFrameComposer().endFrame(fixture.device().isTransparent());
     }
 
     // The viewport of the fixture maps framebuffer pixels onto design units one to one at the scale of 1, so a point is in the units of the UI and of the framebuffer alike.
@@ -209,7 +209,7 @@ TEST_F(BackendTest, TypesTextThroughKeyboardEvents) {
     frame(build);
     EXPECT_EQ(name, "Ana \xC3\xA9");
     EXPECT_TRUE(backend.isUsingKeyboard());
-    EXPECT_TRUE(fixture.host().isKeyboardVisible());
+    EXPECT_TRUE(fixture.device().isKeyboardVisible());
 }
 
 TEST_F(BackendTest, RecoversFromFramesLeftOpenAndReportsMisuse) {
@@ -219,7 +219,7 @@ TEST_F(BackendTest, RecoversFromFramesLeftOpenAndReportsMisuse) {
     backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getService<input::Input>(), navigation);
     beginWindow("broken", {0.0F, 0.0F});
     EXPECT_TRUE(backend.isFrameActive());
-    getEngine().getFrameComposer().endFrame(fixture.host().isFrameTransparent());
+    getEngine().getFrameComposer().endFrame(fixture.device().isTransparent());
 
     bool drawn = false;
     // clang-format off
@@ -262,7 +262,7 @@ TEST_F(BackendTest, UploadsOnlyTheBoxOfTheGlyphsThatTheAtlasAdded) {
         ImGui::End();
     });
     // clang-format on
-    const std::size_t created = fixture.host().getGpu().getLastFrame().imageWriteBytes;
+    const std::size_t created = fixture.device().getGpu().getLastFrame().imageWriteBytes;
     ASSERT_GT(created, 0U);
 
     // clang-format off
@@ -272,9 +272,9 @@ TEST_F(BackendTest, UploadsOnlyTheBoxOfTheGlyphsThatTheAtlasAdded) {
         ImGui::End();
     });
     // clang-format on
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 1);
-    EXPECT_GT(fixture.host().getGpu().getLastFrame().imageWriteBytes, 0U);
-    EXPECT_LT(fixture.host().getGpu().getLastFrame().imageWriteBytes, created);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 1);
+    EXPECT_GT(fixture.device().getGpu().getLastFrame().imageWriteBytes, 0U);
+    EXPECT_LT(fixture.device().getGpu().getLastFrame().imageWriteBytes, created);
 }
 
 // Every face of a font draws the characters it lacks from the fallbacks, whose em squares match the em square of the face, and a style the font has no face for draws with the regular face.

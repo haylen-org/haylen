@@ -16,9 +16,11 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -42,10 +44,13 @@
 #include "haylen/plugins/Physics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "platform/EmbeddingService.hpp"
 #include "platform/LinkRelay.hpp"
+#include "platform/NativeHost.hpp"
 #include "platform/NativeViews.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EventLog.hpp"
@@ -131,6 +136,7 @@ class EngineTest : public ::testing::Test {
         }
         void start(haylen::core::Engine& engine) override {
             ++started;
+            startedIn = engine.getPhase();
             engine.getService<haylen::input::Input>().listen([this](const haylen::platform::Event&) { ++events; }, getLifetime());
         }
         void stop(haylen::core::Engine&) override {
@@ -156,6 +162,7 @@ class EngineTest : public ::testing::Test {
         }
 
         int started = 0;
+        std::optional<haylen::core::Engine::Phase> startedIn;
         int stopped = 0;
         int events = 0;
         int frames = 0;
@@ -251,7 +258,7 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
 
     engine.getService<haylen::input::Input>().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A}, engine.getViewport());
     engine.getService<haylen::input::VirtualInput>().setButton("jump", true);
-    const int persisted = fixture.host().getPersistCount();
+    const int persisted = fixture.device().getPersistCount();
 
     for (const haylen::platform::Event::Type type : {haylen::platform::Event::Type::FocusLost, haylen::platform::Event::Type::FocusGained, haylen::platform::Event::Type::Suspended, haylen::platform::Event::Type::FocusGained, haylen::platform::Event::Type::Resumed, haylen::platform::Event::Type::Resized, haylen::platform::Event::Type::QuitRequested}) {
         engine.handleEvent({.type = type});
@@ -260,7 +267,7 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
     EXPECT_EQ(log, (std::vector<std::string>{"windowFocusLost", "appInactive", "windowFocusGained", "appActive", "appBackground", "windowFocusGained", "appActive", R"(windowResized {"height":1080.0,"width":1920.0})", "appQuitRequested"}));
     EXPECT_FALSE(engine.getService<haylen::input::Input>().isKeyDown(haylen::input::Key::A));
     EXPECT_FALSE(engine.getService<haylen::input::VirtualInput>().isButtonDown("jump"));
-    EXPECT_EQ(fixture.host().getPersistCount(), persisted + 1) << "Going to the background makes the files of the app durable.";
+    EXPECT_EQ(fixture.device().getPersistCount(), persisted + 1) << "Going to the background makes the files of the app durable.";
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
 }
 
@@ -334,20 +341,20 @@ TEST_F(EngineTest, PublishesWindowAndGamepadChanges) {
     std::vector<std::string> log;
     const test::EventLog events(engine, log, {"windowFullscreenChanged", "windowOrientationChanged", "windowSafeAreaChanged", "gamepadConnected", "gamepadDisconnected"});
 
-    fixture.host().setGamepad(1, {.connected = true, .name = "Pad"});
+    fixture.device().setGamepad(1, {.connected = true, .name = "Pad"});
     fixture.frames(2);
     EXPECT_EQ(log, (std::vector<std::string>{R"(gamepadConnected {"gamepad":2,"name":"Pad"})"}));
 
     log.clear();
-    fixture.host().setFullscreen(true, [](const haylen::platform::SystemAnswer&) {});
-    fixture.host().setSafeAreaInsets({.top = 108.0F});
-    fixture.host().setGamepad(1, {});
+    fixture.engine().getWindow().setFullscreen(true, [](const haylen::platform::SystemAnswer&) {});
+    fixture.device().setSafeAreaInsets({.top = 108.0F});
+    fixture.device().setGamepad(1, {});
     fixture.frames(2);
     EXPECT_EQ(log, (std::vector<std::string>{R"(windowFullscreenChanged {"fullscreen":true})", R"(windowSafeAreaChanged {"height":972.0,"width":1920.0,"x":0.0,"y":108.0})", R"(gamepadDisconnected {"gamepad":2,"name":"Pad"})"}));
 
     log.clear();
-    fixture.host().setSafeAreaInsets({});
-    fixture.host().resize({1080.0F, 1920.0F});
+    fixture.device().setSafeAreaInsets({});
+    fixture.device().resize({1080.0F, 1920.0F});
     fixture.frames(1);
     ASSERT_EQ(log.size(), 2U);
     EXPECT_EQ(log[0], R"(windowOrientationChanged {"orientation":"portrait"})");
@@ -359,30 +366,26 @@ TEST_F(EngineTest, DrawsNothingWhileTheWindowHasNoArea) {
     test::LuaFixture fixture({{"source/main.lua", "count = 0 sizes = {} require('haylen.events').on('windowResized', function(event) sizes[#sizes + 1] = string.format('%dx%d', event.width, event.height) end) require('haylen.ui').mount(require('haylen.ui').column{require('haylen.ui').button{text = 'Play'}}) require('haylen.scene').push({update = function() count = count + 1 end})"}});
     haylen::core::Engine& engine = fixture.engine();
     const ImGuiContext& imgui = *engine.getService<haylen::plugins::UiPlugin>().getBackend().getImGuiContext();
-    haylen::platform::Event resized;
-    resized.type = haylen::platform::Event::Type::Resized;
     fixture.frames(2);
     const int drawnFrames = imgui.FrameCount;
     const haylen::math::Rect mapped = engine.getViewport().getPixelRect();
     const std::string before = fixture.lua("return count");
 
-    fixture.host().resize({0.0F, 0.0F});
-    engine.handleEvent(resized);
+    fixture.device().resize({0.0F, 0.0F});
     fixture.frames(3);
     EXPECT_FALSE(engine.isDrawing());
     EXPECT_EQ(imgui.FrameCount, drawnFrames);
     EXPECT_EQ(engine.getViewport().getPixelRect(), mapped);
-    EXPECT_EQ(fixture.host().getGpu().getSurfaceSize().width, 1920);
+    EXPECT_EQ(fixture.device().getGpu().getSurfaceSize().width, 1920);
     EXPECT_EQ(fixture.lua("return #sizes"), "0");
     EXPECT_EQ(fixture.lua("return count - " + before), "3");
 
-    fixture.host().resize({1280.0F, 720.0F});
-    engine.handleEvent(resized);
+    fixture.device().resize({1280.0F, 720.0F});
     fixture.frames(1);
     EXPECT_TRUE(engine.isDrawing());
     EXPECT_EQ(imgui.FrameCount, drawnFrames + 1);
     EXPECT_EQ(engine.getViewport().getPixelRect().getSize(), (haylen::math::Vec2{1280.0F, 720.0F}));
-    EXPECT_EQ(fixture.host().getGpu().getSurfaceSize().width, 1280);
+    EXPECT_EQ(fixture.device().getGpu().getSurfaceSize().width, 1280);
     EXPECT_EQ(fixture.lua("return table.concat(sizes, ',')"), "1280x720");
 }
 
@@ -396,7 +399,7 @@ TEST_F(EngineTest, KeepsHeldTouchesOnTheirScreenPointAcrossAResize) {
     engine.handleEvent(began);
     fixture.frames(1);
 
-    fixture.host().resize({1080.0F, 1920.0F});
+    fixture.device().resize({1080.0F, 1920.0F});
     fixture.frames(1);
     const haylen::math::Vec2 expected = engine.getViewport().toDesign({400.0F, 300.0F});
     ASSERT_EQ(engine.getService<haylen::input::Input>().getTouches().size(), 1U);
@@ -408,12 +411,12 @@ TEST_F(EngineTest, KeepsHeldTouchesOnTheirScreenPointAcrossAResize) {
 TEST_F(EngineTest, TurnsTheDesignOfAnAppOfAnyOrientationWithTheScreen) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "orientation": "any", "design": {"width": 440, "height": 956, "scaling": "expand"}})"}});
     haylen::core::Engine& engine = fixture.engine();
-    fixture.host().resize({1320.0F, 2868.0F});
+    fixture.device().resize({1320.0F, 2868.0F});
     fixture.frames(1);
     EXPECT_EQ(engine.getViewport().getDesignSize(), haylen::math::Vec2(440.0F, 956.0F));
     const haylen::math::Vec2 portrait = engine.getViewport().getPixelsPerUnit();
 
-    fixture.host().resize({2868.0F, 1320.0F});
+    fixture.device().resize({2868.0F, 1320.0F});
     fixture.frames(1);
     EXPECT_EQ(engine.getViewport().getDesignSize(), haylen::math::Vec2(956.0F, 440.0F));
     EXPECT_EQ(engine.getViewport().getPixelsPerUnit(), portrait);
@@ -423,7 +426,7 @@ TEST_F(EngineTest, TurnsTheDesignOfAnAppOfAnyOrientationWithTheScreen) {
 
 TEST_F(EngineTest, KeepsTheDesignOfAnAppOfOneOrientation) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "orientation": "landscape", "design": {"width": 1920, "height": 1080}})"}});
-    fixture.host().resize({1080.0F, 1920.0F});
+    fixture.device().resize({1080.0F, 1920.0F});
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getViewport().getDesignSize(), haylen::math::Vec2(1920.0F, 1080.0F));
 }
@@ -470,9 +473,9 @@ TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
 TEST_F(EngineTest, MakesSavedDataDurableInTheBackgroundEvenWhenAListenerFails) {
     test::LuaFixture fixture;
     fixture.runLua("require('haylen.events').on('appBackground', function() require('haylen.preferences').set('progress', 3) error('the save broke') end)");
-    const int persisted = fixture.host().getPersistCount();
+    const int persisted = fixture.device().getPersistCount();
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
-    EXPECT_EQ(fixture.host().getPersistCount(), persisted + 2);
+    EXPECT_EQ(fixture.device().getPersistCount(), persisted + 2);
     EXPECT_NE(fixture.engine().getStorage().readText("preferences.json").find("\"progress\": 3"), std::string::npos);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("the save broke"), std::string_view::npos);
@@ -540,16 +543,18 @@ TEST_F(EngineTest, PublishesTheLinksThatOpenTheApp) {
 
 // The schemes of the links belong to the app that the process installed, so a link ends a launched app and waits for the app that launched it.
 TEST_F(EngineTest, EndsALaunchedAppForTheLinksOfTheAppThatLaunchedIt) {
-    test::LuaFixture fixture({{"source/main.lua", "links = 0 require('haylen.events').on('linkOpened', function() links = links + 1 end)"}});
-    fixture.host().setLaunched(true);
+    const std::string main = "links = {} require('haylen.events').on('linkOpened', function(event) links[#links + 1] = event.url end)";
+    test::LuaFixture fixture({{"source/main.lua", main}});
+    fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})"}, {"source/main.lua", main}});
     fixture.frames(1);
-    EXPECT_TRUE(fixture.engine().isRunning());
+    EXPECT_EQ(fixture.lua("return #links"), "0");
 
     haylen::platform::SystemStateService::reportLink("island://open?map=cave");
     fixture.frames(1);
-    EXPECT_FALSE(fixture.engine().isRunning());
-    EXPECT_EQ(fixture.lua("return links"), "0");
-    EXPECT_EQ(haylen::platform::LinkRelay::take(), std::vector<std::string>{"island://open?map=cave"});
+    EXPECT_FALSE(fixture.engine().isLaunched());
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #links") == "1"; }));
+    EXPECT_EQ(fixture.lua("return links[1]"), "island://open?map=cave");
+    EXPECT_TRUE(haylen::platform::LinkRelay::take().empty());
 }
 
 // No frame is complete before the engine rendered one, so a splash screen never ends over a window that holds nothing yet.
@@ -627,8 +632,8 @@ TEST_F(EngineTest, RestartsInsteadOfResumingAfterAJobFailed) {
 
 TEST_F(EngineTest, HandsTheErrorThatStoppedTheAppToTheHost) {
     test::LuaFixture fixture({{"source/main.lua", "local function explode()\n    error('the island sank')\nend\nexplode()"}});
-    ASSERT_EQ(fixture.host().getErrorReports().size(), 1U);
-    const haylen::core::Json& report = fixture.host().getErrorReports().front();
+    ASSERT_EQ(fixture.device().getErrorReports().size(), 1U);
+    const haylen::core::Json& report = fixture.device().getErrorReports().front();
     EXPECT_EQ(report.at("message"), "the island sank");
     EXPECT_EQ(report.at("file"), "source/main.lua");
     EXPECT_EQ(report.at("line"), 2);
@@ -641,7 +646,7 @@ TEST_F(EngineTest, HandsTheErrorThatStoppedTheAppToTheHost) {
 
     // Only the error that the error screen shows reaches the host.
     fixture.engine().reportError("a later failure");
-    EXPECT_EQ(fixture.host().getErrorReports().size(), 1U);
+    EXPECT_EQ(fixture.device().getErrorReports().size(), 1U);
 }
 
 TEST_F(EngineTest, TurnsStartupFailuresIntoErrors) {
@@ -675,32 +680,33 @@ TEST_F(EngineTest, ReportsFailuresOfPluginsInEveryHookOfAFrame) {
 }
 
 TEST_F(EngineTest, StartsItsPluginsOnce) {
-    test::TemporaryDirectory directory;
-    haylen::platform::HeadlessHost host(directory.getPath());
-    host.launchProcess();
     std::optional<haylen::core::Engine::Phase> startPhase;
-    auto application = std::make_unique<test::TestApplication>([&startPhase](haylen::core::Engine& running) { startPhase = running.getPhase(); });
-    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
-    auto made = std::make_unique<CountingPlugin>();
-    const CountingPlugin& plugin = *made;
-    plugins.add(std::move(made));
-    haylen::core::Engine engine(host, std::make_shared<haylen::io::MemoryPackage>("app"), haylen::core::AppConfig{}, std::move(application), std::move(plugins));
-    EXPECT_EQ(plugin.started, 0);
+    const CountingPlugin* plugin = nullptr;
+    // clang-format off
+    auto application = std::make_unique<test::TestApplication>([&startPhase](haylen::core::Engine& running) { startPhase = running.getPhase(); }, [&plugin](haylen::core::PluginSet& set) {
+        auto made = std::make_unique<CountingPlugin>();
+        plugin = made.get();
+        set.add(std::move(made));
+    });
+    // clang-format on
+    test::LuaFixture fixture({}, std::move(application));
+    ASSERT_NE(plugin, nullptr);
 
-    // The start of the app runs as a lifecycle step, and a second start changes nothing.
+    // The plugins start in the start of the engine and never as it is made, the start of the app runs as a lifecycle step, and a second start changes nothing.
+    haylen::core::Engine& engine = fixture.engine();
+    EXPECT_EQ(plugin->startedIn, haylen::core::Engine::Phase::Lifecycle);
     engine.start();
-    engine.start();
-    EXPECT_EQ(plugin.started, 1);
+    EXPECT_EQ(plugin->started, 1);
     EXPECT_EQ(startPhase, haylen::core::Engine::Phase::Lifecycle);
     EXPECT_EQ(engine.getPhase(), haylen::core::Engine::Phase::Frame);
     engine.stop();
-    EXPECT_EQ(plugin.stopped, 1);
+    EXPECT_EQ(plugin->stopped, 1);
 }
 
 TEST_F(EngineTest, ReportsFailuresOfListenersWhenNativeUiCoversTheApp) {
     test::LuaFixture fixture;
     fixture.runLua("require('haylen.events').on('appInactive', function() error('the cover broke', 0) end)");
-    fixture.host().getNativeViews().coverApp();
+    fixture.device().getNativeViews().coverApp();
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "the cover broke");
@@ -735,8 +741,8 @@ TEST_F(EngineTest, ShowsErrorsOfAsyncTasksWithTheirStack) {
     EXPECT_EQ(error.getFrames()[1].line, 3);
     EXPECT_EQ(error.getFrames()[1].function, "function <source/scenes/loader.lua:1>");
     EXPECT_EQ(error.getFrames()[1].kind, haylen::core::AppError::Frame::Kind::Script);
-    ASSERT_FALSE(fixture.host().getErrorReports().empty());
-    EXPECT_EQ(fixture.host().getErrorReports().back(), fixture.engine().getErrorRecord());
+    ASSERT_FALSE(fixture.device().getErrorReports().empty());
+    EXPECT_EQ(fixture.device().getErrorReports().back(), fixture.engine().getErrorRecord());
     EXPECT_NE(fixture.lua("require('async').spawn(3)").find("bad argument #1 to 'spawn' (function expected, got number)"), std::string::npos);
 }
 
@@ -815,13 +821,13 @@ TEST_F(EngineTest, StopsTheAppWhenARejectionOfNativeCodeIsNotObserved) {
 
 TEST_F(EngineTest, ReportsRenderSubmissionFailures) {
     test::LuaFixture fixture;
-    fixture.host().resize({20000.0F, 20000.0F});
+    fixture.device().resize({20000.0F, 20000.0F});
     fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) { engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::black()}); }));
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("Texture dimensions exceed the device limit"), std::string::npos);
 
-    fixture.host().resize({1024.0F, 768.0F});
+    fixture.device().resize({1024.0F, 768.0F});
     fixture.frames(1);
     EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 }
@@ -837,7 +843,7 @@ TEST_F(EngineTest, QuitStopsFramesAndAsksTheHost) {
     EXPECT_TRUE(fixture.engine().isRunning());
     fixture.engine().quit();
     EXPECT_FALSE(fixture.engine().isRunning());
-    EXPECT_TRUE(fixture.host().isQuitRequested());
+    EXPECT_TRUE(fixture.device().isQuitRequested());
 
     const std::uint64_t before = fixture.engine().getClock().getFrameIndex();
     fixture.frames(3);
@@ -857,7 +863,7 @@ TEST_F(EngineTest, ExposesServicesAndPlatformName) {
     haylen::core::Engine& engine = fixture.engine();
     EXPECT_EQ(engine.getPlatformName(), "headless");
     EXPECT_EQ(engine.getConfig().identifier, "com.haylen.app.tests");
-    EXPECT_EQ(&engine.getWindow(), &fixture.host());
+    EXPECT_EQ(engine.getWindow().getFramebufferSize(), fixture.device().getFramebufferSize());
     EXPECT_EQ(engine.getPackage().getName(), "test");
     EXPECT_NE(engine.getService<lua::ScriptPlugin>().getState(), nullptr);
     EXPECT_NE(engine.getDefaultFont(), nullptr);
@@ -866,12 +872,18 @@ TEST_F(EngineTest, ExposesServicesAndPlatformName) {
     EXPECT_NE(engine.findService<haylen::plugins::Animation2DPlugin>(), nullptr);
 }
 
+// The engine checks its parts before anything, in a process where no other engine runs.
 TEST_F(EngineTest, ConstructorRejectsMissingParts) {
-    test::TemporaryDirectory directory;
-    haylen::platform::HeadlessHost host(directory.getPath());
-    host.launchProcess();
-    EXPECT_THROW(haylen::core::Engine(host, nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(host.getKernel())), std::invalid_argument);
-    EXPECT_THROW(haylen::core::Engine(host, std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(host.getKernel())), std::invalid_argument);
+    const test::TemporaryDirectory directory;
+    haylen::platform::HeadlessDevice device(directory.getPath());
+    haylen::platform::Process process(device.getRuntime());
+    haylen::platform::EmbeddingService& embedding = process.getEmbedding();
+    ASSERT_TRUE(embedding.launch(haylen::core::EmbeddingClient::Phase::Early));
+    ASSERT_TRUE(embedding.launch(haylen::core::EmbeddingClient::Phase::Platform));
+    haylen::platform::NativeHost host;
+    haylen::core::Kernel& kernel = process.getKernel();
+    EXPECT_THROW(haylen::core::Engine(host, nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(kernel)), std::invalid_argument);
+    EXPECT_THROW(haylen::core::Engine(host, std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(kernel)), std::invalid_argument);
 }
 
 } // namespace haylen::lua::core

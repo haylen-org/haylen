@@ -9,6 +9,7 @@
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "net/WebSocketFixture.hpp"
+#include "platform/Player.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -66,7 +67,7 @@ TEST_F(NetLuaTest, ModuleReloadsEndTheListenersOfTheirTopLevel) {
 
     fixture.package().setFile("source/listener.lua", test::TestFiles::bytes("-- Edited.\n" + listener));
     const std::vector<std::string> paths{"source/listener.lua"};
-    haylen::platform::DevelopmentSession* session = fixture.host().getDevelopmentSession();
+    haylen::platform::DevelopmentSession* session = haylen::platform::Player::getDevelopmentSession();
     ASSERT_NE(session, nullptr);
     session->addChanges(paths);
     fixture.frames(1);
@@ -89,7 +90,7 @@ TEST_F(NetLuaTest, FailuresEndWithWhatTheProjectLacksForTheNetwork) {
     const std::string url = refusedUrl();
     const std::string requirement = "The app does not declare the permission \"android.permission.INTERNET\".";
     test::LuaFixture fixture;
-    fixture.host().setNetworkRequirement(requirement);
+    fixture.device().setNetworkRequirement(requirement);
     fixture.restart();
     fixture.runLua("require('haylen.net').connectWebSocket('" + url + "'):on('error', function(message) failure = message end)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(failure)") != "nil"; }));

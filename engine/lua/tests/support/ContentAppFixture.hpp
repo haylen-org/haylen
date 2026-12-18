@@ -17,14 +17,14 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Application.hpp"
-#include "platform/headless/HeadlessHost.hpp"
 #include "support/ContentServer.hpp"
+#include "support/LuaFixture.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 
 namespace haylen::test {
 
-// An app that runs a protected release with a content server: the required content that the app waits for, the files that download in the background or when the app asks for them, and the updates of its channel, all served by a local server.
+// An app that runs a protected release on the player with a content server: the required content that the app waits for, the files that download in the background or when the app asks for them, and the updates of its channel, all served by a local server.
 class ContentAppFixture : public ::testing::Test {
   protected:
     using Files = std::map<std::string, std::vector<std::uint8_t>>;
@@ -44,6 +44,7 @@ class ContentAppFixture : public ::testing::Test {
     [[nodiscard]] std::filesystem::path ship();
 
     void run(const std::filesystem::path& folder);
+    void stop();
     void run(std::shared_ptr<const io::Package> files);
     bool frameUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(20));
     [[nodiscard]] bool hasStarted() const;
@@ -57,13 +58,14 @@ class ContentAppFixture : public ::testing::Test {
     Files game;
     TemporaryDirectory shipped;
     TemporaryDirectory storeFolder;
-    TemporaryDirectory data;
-    platform::HeadlessHost host{data.getPath()};
     int ships = 0;
     std::optional<std::uint64_t> storeRoom;
     bool storeRefused = false;
     std::shared_ptr<content::ReleasePackage> package;
-    std::unique_ptr<core::Engine> engine;
+
+    // The player of the release that runs, whose engine the frames of the tests run on directly.
+    std::unique_ptr<LuaFixture> app;
+    core::Engine* engine = nullptr;
 };
 
 } // namespace haylen::test

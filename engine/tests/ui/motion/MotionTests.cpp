@@ -316,7 +316,7 @@ TEST_F(MotionTest, FliesASharedElementInAnOverlayAboveBothScreens) {
 
 // Reduced motion ends a decorative transition at once, and blends an essential one briefly while its geometry changes at once.
 TEST_F(MotionTest, FollowsReducedMotion) {
-    getFixture().host().setAccessibilitySettings({.reducedMotion = true});
+    getFixture().device().setAccessibilitySettings({.reducedMotion = true});
     auto decorative = mountButton(std::string(kLinear) + R"(, "hovered": {"opacity": 0})");
     frames(2);
     pointer(platform::Event::Type::MouseMove, getBounds(*decorative, "play").getCenter());

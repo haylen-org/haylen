@@ -77,7 +77,7 @@ TEST(LocalizationPluginTest, FollowsTheSystemAndAnnouncesEveryChangeOfLanguage) 
         {"content/locale/pt-BR.json", R"({"menu": {"play": "Jogar"}})"},
     });
     // clang-format on
-    fixture.host().setLanguages(std::vector<std::string>{"pt_PT", "en"});
+    fixture.device().setLanguages(std::vector<std::string>{"pt_PT", "en"});
     fixture.restart();
     // clang-format off
     fixture.runLua(R"(
@@ -90,12 +90,12 @@ TEST(LocalizationPluginTest, FollowsTheSystemAndAnnouncesEveryChangeOfLanguage) 
     // clang-format on
     EXPECT_EQ(fixture.lua("return localization.language() .. ' ' .. localization.text('menu.play') .. ' ' .. tostring(localization.followingSystem())"), "pt-BR Jogar true");
 
-    fixture.host().setLanguages(std::vector<std::string>{"es-MX"});
+    fixture.device().setLanguages(std::vector<std::string>{"es-MX"});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "system es-MX, pt-BR>es");
 
     fixture.runLua("localization.setLanguage('pt') localization.setLanguage('en_US')");
-    fixture.host().setLanguages(std::vector<std::string>{"pt-BR"});
+    fixture.device().setLanguages(std::vector<std::string>{"pt-BR"});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ') .. ' / ' .. localization.language()"), "system es-MX, pt-BR>es, system pt-BR, es>en / en");
 
@@ -113,7 +113,7 @@ TEST(LocalizationPluginTest, StartsInTheLanguageOfHaylenJson) {
         {"content/locale/es.json", "{}"},
     });
     // clang-format on
-    fixture.host().setLanguages(std::vector<std::string>{"en"});
+    fixture.device().setLanguages(std::vector<std::string>{"en"});
     fixture.restart();
     fixture.runLua("localization = require('haylen.localization')");
     EXPECT_EQ(fixture.lua("return localization.language() .. ' ' .. tostring(localization.followingSystem()) .. ' ' .. localization.fallback()"), "es false en");

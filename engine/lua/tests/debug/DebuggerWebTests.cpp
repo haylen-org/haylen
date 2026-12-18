@@ -7,11 +7,13 @@
 
 namespace haylen::lua::debug {
 
-class DebuggerWebTest : public DebuggerTest {};
+class DebuggerWebTest : public DebuggerTest {
+  protected:
+    DebuggerWebTest() : DebuggerTest(false) {}
+};
 
 // A web page cannot halt, so it keeps the log points and says why the other breakpoints never take effect.
 TEST_F(DebuggerWebTest, KeepsOnlyTheLogPointsOnAPageThatCannotHalt) {
-    fixture.host().setHaltable(false);
     client.connect(fixture.lua());
     EXPECT_TRUE(client.getResponse(1).at("body").at("exceptionBreakpointFilters").empty());
     const int set = client.request("setBreakpoints", breakpoints({{{"line", 14}}, {{"line", 16}, {"logMessage", "sum {sum}"}}}));

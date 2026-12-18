@@ -240,7 +240,7 @@ std::optional<ShaderResource::Target> ShaderResource::findTarget(const ProgramIn
         return program.targets[static_cast<std::size_t>(language)];
     }
 
-    // The device of the headless host draws no code, and its programs take the reflection that a device with its capabilities would read.
+    // The device of the headless platform draws no code, and its programs take the reflection that a device with its capabilities would read.
     const bool storage = device.getCapabilities().hasStorageBuffers();
     for (std::size_t index = 0; index < program.targets.size(); ++index) {
         if (program.targets[index] && gpu::Device::readsStorageBuffers(static_cast<gpu::Device::Language>(index)) == storage) {

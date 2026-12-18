@@ -37,7 +37,7 @@ TEST_F(ViewportServiceTest, MapsTheDesignOfTheAppAndChangesItAtOnce) {
     test::EngineFixture fixture;
     const ViewportClient viewport = findViewport(fixture.engine());
     ASSERT_TRUE(viewport.isPresent());
-    fixture.host().resize({1920.0F, 1200.0F});
+    fixture.device().resize({1920.0F, 1200.0F});
     fixture.frames(1);
     EXPECT_EQ(viewport.getMapping().framebufferSize, (math::Vec2{1920.0F, 1200.0F}));
     EXPECT_EQ(viewport.getMapping().scaling, ScalingPolicy::Expand);

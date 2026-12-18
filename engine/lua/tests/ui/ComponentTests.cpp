@@ -27,7 +27,7 @@
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaComponentFixture.hpp"
 #include "support/LuaFixture.hpp"
@@ -925,14 +925,14 @@ TEST_F(ComponentTest, KeepsPressesTheInterfaceAnswersFromActions) {
     const auto reachesButton = [this](haylen::input::GamepadButton pressed, std::string_view action) {
         haylen::input::GamepadState state{.connected = true};
         state.buttons[static_cast<std::size_t>(pressed)] = true;
-        getLuaFixture().host().setGamepad(0, state);
+        getLuaFixture().device().setGamepad(0, state);
         bool reached = false;
         for (int frame = 0; frame < 3; ++frame) {
             frames();
             reached = reached || getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown(action);
         }
 
-        getLuaFixture().host().setGamepad(0, haylen::input::GamepadState{.connected = true});
+        getLuaFixture().device().setGamepad(0, haylen::input::GamepadState{.connected = true});
         frames();
         return reached;
     };
@@ -1041,9 +1041,9 @@ TEST_F(ComponentTest, ActivatesAScriptedFocusWithTheFirstPress) {
     ASSERT_FALSE(ringVisible());
     haylen::input::GamepadState pressed{.connected = true};
     pressed.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::South)] = true;
-    getLuaFixture().host().setGamepad(0, pressed);
+    getLuaFixture().device().setGamepad(0, pressed);
     frames();
-    getLuaFixture().host().setGamepad(0, haylen::input::GamepadState{.connected = true});
+    getLuaFixture().device().setGamepad(0, haylen::input::GamepadState{.connected = true});
     frames();
     EXPECT_TRUE(ringVisible());
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"first:click", "second:click", "first:click"}));
@@ -1065,9 +1065,9 @@ TEST_F(ComponentTest, ShowsTheFocusRingOfAScriptedFocusOnlyForGamepadPlayers) {
     haylen::input::GamepadState start;
     start.connected = true;
     start.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::Start)] = true;
-    getLuaFixture().host().setGamepad(0, start);
+    getLuaFixture().device().setGamepad(0, start);
     frames();
-    getLuaFixture().host().setGamepad(0, haylen::input::GamepadState{.connected = true});
+    getLuaFixture().device().setGamepad(0, haylen::input::GamepadState{.connected = true});
     frames();
     ASSERT_EQ(getEngine().getService<haylen::input::Input>().getLastDevice(), haylen::input::InputDevice::Gamepad);
     EXPECT_FALSE(getUi().getFocus().isRingVisible());
@@ -1093,7 +1093,7 @@ TEST_F(ComponentTest, ShowsTheTextAreaPlaceholderWhileEmpty) {
 
 // Text measures in whole units, so a window smaller than the design, whose glyphs advance by fractions of a unit, draws a label placed at its measured size whole.
 TEST_F(ComponentTest, DrawsChoiceLabelsWholeAtTheirMeasuredSize) {
-    getLuaFixture().host().resize({1280.0F, 720.0F});
+    getLuaFixture().device().resize({1280.0F, 720.0F});
     // clang-format off
     const auto count = [this](const std::string& node) {
         auto gui = mount(R"({"kind": "column", "children": [)" + node + "]}");

@@ -19,7 +19,7 @@
 
 namespace haylen::lua::input {
 
-// Drives the motion sensors of gamepads through the headless host, which records the sensors that run and takes gamepads with the readings that tests give them.
+// Drives the motion sensors of gamepads through the headless platform, which records the sensors that run and takes gamepads with the readings that tests give them.
 class GamepadMotionTest : public ::testing::Test {
   protected:
     [[nodiscard]] static haylen::input::GamepadMotion::Sensors makeSensors(std::initializer_list<haylen::input::MotionSensor> list) {
@@ -47,23 +47,23 @@ class GamepadMotionTest : public ::testing::Test {
 TEST_F(GamepadMotionTest, RunWhatEveryRequestWantsAndStopWithTheLast) {
     test::LuaFixture fixture;
     fixture.frames(1);
-    EXPECT_TRUE(fixture.host().getGamepadMotion().none());
+    EXPECT_TRUE(fixture.device().getGamepadMotion().none());
 
     haylen::input::GamepadMotion& motion = fixture.engine().getService<haylen::input::GamepadMotion>();
     const std::uint64_t tilt = motion.start(makeSensors({haylen::input::MotionSensor::Accelerometer}));
     const std::uint64_t aim = motion.start(makeSensors({haylen::input::MotionSensor::Gyroscope}));
     EXPECT_TRUE(motion.isRunning(tilt));
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer, haylen::input::MotionSensor::Gyroscope}));
+    EXPECT_EQ(fixture.device().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer, haylen::input::MotionSensor::Gyroscope}));
 
     motion.stop(aim);
     fixture.frames(1);
     EXPECT_FALSE(motion.isRunning(aim));
-    EXPECT_EQ(fixture.host().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer}));
+    EXPECT_EQ(fixture.device().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer}));
 
     motion.stop(tilt);
     fixture.frames(1);
-    EXPECT_TRUE(fixture.host().getGamepadMotion().none());
+    EXPECT_TRUE(fixture.device().getGamepadMotion().none());
     EXPECT_THROW(motion.start({}), std::invalid_argument);
 }
 
@@ -71,25 +71,25 @@ TEST_F(GamepadMotionTest, StopInTheBackgroundAndRunAgainInFront) {
     test::LuaFixture fixture;
     fixture.engine().getService<haylen::input::GamepadMotion>().start(makeSensors({haylen::input::MotionSensor::Accelerometer}));
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer}));
+    EXPECT_EQ(fixture.device().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer}));
 
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
     fixture.frames(1);
-    EXPECT_TRUE(fixture.host().getGamepadMotion().none());
+    EXPECT_TRUE(fixture.device().getGamepadMotion().none());
 
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Resumed});
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer}));
+    EXPECT_EQ(fixture.device().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer}));
 }
 
 TEST_F(GamepadMotionTest, StopWhatRunsWhenTheAppEnds) {
     test::LuaFixture fixture;
     fixture.engine().getService<haylen::input::GamepadMotion>().start(makeSensors({haylen::input::MotionSensor::Gyroscope}));
     fixture.frames(1);
-    EXPECT_TRUE(fixture.host().getGamepadMotion().any());
+    EXPECT_TRUE(fixture.device().getGamepadMotion().any());
 
     fixture.restart();
-    EXPECT_TRUE(fixture.host().getGamepadMotion().none());
+    EXPECT_TRUE(fixture.device().getGamepadMotion().none());
 }
 
 TEST_F(GamepadMotionTest, MeasureTheTiltOfAGamepadAndClearItsTouchpadsWhenItGoes) {
@@ -160,10 +160,10 @@ TEST_F(GamepadMotionTest, StartFromLuaAndStopWithTheOwner) {
     fixture.runLua("input = require('haylen.input') owner = {} request = input.startGamepadMotion({sensors = {'accelerometer', 'gyroscope'}, owner = owner})");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(request.running) .. ' ' .. table.concat(request.sensors, ',')"), "true accelerometer,gyroscope");
-    EXPECT_EQ(fixture.host().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer, haylen::input::MotionSensor::Gyroscope}));
+    EXPECT_EQ(fixture.device().getGamepadMotion(), makeSensors({haylen::input::MotionSensor::Accelerometer, haylen::input::MotionSensor::Gyroscope}));
 
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.host().getGamepadMotion().none(); }));
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getGamepadMotion().none(); }));
     EXPECT_EQ(fixture.lua("return tostring(request.running)"), "false");
 
     fixture.runLua("request = input.startGamepadMotion()");
@@ -171,7 +171,7 @@ TEST_F(GamepadMotionTest, StartFromLuaAndStopWithTheOwner) {
     EXPECT_EQ(fixture.lua("return table.concat(request.sensors, ',')"), "accelerometer");
     fixture.runLua("request:stop()");
     fixture.frames(1);
-    EXPECT_TRUE(fixture.host().getGamepadMotion().none());
+    EXPECT_TRUE(fixture.device().getGamepadMotion().none());
 
     EXPECT_NE(fixture.lua("input.startGamepadMotion({sensors = {'compass'}})").find("compass"), std::string::npos);
     EXPECT_NE(fixture.lua("input.startGamepadMotion({sensors = {}})").find("The motion of gamepads needs at least one sensor, such as \"accelerometer\"."), std::string::npos);
@@ -186,7 +186,7 @@ TEST_F(GamepadMotionTest, ReadTheMotionAndTouchpadsOfGamepadsFromLua) {
     gamepad.motion.sensors.set(static_cast<std::size_t>(haylen::input::MotionSensor::Gyroscope));
     gamepad.motion.rotationRate = {1.0F, 2.0F, 3.0F};
     gamepad.touchpad[1] = {.down = true, .touchpad = 0, .position = {0.25F, 0.5F}, .pressure = 0.75F};
-    fixture.host().setGamepad(1, gamepad);
+    fixture.device().setGamepad(1, gamepad);
     fixture.frames(1);
 
     fixture.runLua("input = require('haylen.input')");
@@ -197,7 +197,7 @@ TEST_F(GamepadMotionTest, ReadTheMotionAndTouchpadsOfGamepadsFromLua) {
     EXPECT_EQ(fixture.lua("local _, _, z = input.gamepadAcceleration(2) return string.format('%.2f', z)"), "8.49");
     EXPECT_EQ(fixture.lua("local list = input.gamepadTouches(2) local finger = list[1] return #list .. ' ' .. finger.finger .. ' ' .. finger.touchpad .. ' ' .. finger.x .. ' ' .. finger.y .. ' ' .. finger.pressure"), "1 2 1 0.25 0.5 0.75");
 
-    fixture.host().setGamepad(1, {});
+    fixture.device().setGamepad(1, {});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return #input.gamepadTouches(2)"), "0");
 }

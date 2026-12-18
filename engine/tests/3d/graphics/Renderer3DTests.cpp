@@ -316,7 +316,7 @@ class Renderer3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] gpu::NullDevice& getGpu() {
-        return fixture.host().getGpu();
+        return fixture.device().getGpu();
     }
 
     [[nodiscard]] static math::Mat4 placedAt(math::Vec3 position) {
@@ -2665,7 +2665,7 @@ TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReduced
     EXPECT_EQ(passesWith({{"radialBlur"}}), plain + 1U);
     EXPECT_EQ(passesWith({{"motionBlur"}}), motion + 1U);
 
-    fixture.host().setAccessibilitySettings({.reducedMotion = true});
+    fixture.device().setAccessibilitySettings({.reducedMotion = true});
     EXPECT_EQ(passesWith({{"motionBlur"}}), motion);
     EXPECT_EQ(passesWith({{"radialBlur"}}), plain);
     EXPECT_EQ(passesWith({{"lens"}}), plain + 1U);

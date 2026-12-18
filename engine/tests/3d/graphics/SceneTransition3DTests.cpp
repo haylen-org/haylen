@@ -111,7 +111,7 @@ TEST_F(SceneTransition3DTest, DrawsEachFrameOfTheTransitionWithOneTriangleOverTh
     for (const auto& [name, kind] : SceneTransition3D::kKindNames) {
         change(std::string(name));
         fixture.frames(3, 0.1);
-        const gpu::NullDevice::FrameRecord& frame = fixture.host().getGpu().getLastFrame();
+        const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();
         const auto screen = std::ranges::find_if(frame.passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain; });
         ASSERT_NE(screen, frame.passes.end()) << name;
         EXPECT_EQ(screen->draws, 1) << name;

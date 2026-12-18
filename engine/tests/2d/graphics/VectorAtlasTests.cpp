@@ -31,15 +31,15 @@ TEST_F(VectorAtlasTest, UploadsOnlyTheRegionOfTheRastersAPageTook) {
     atlas.stage();
     fixture.frames(1);
     const std::size_t pageBytes = std::size_t{VectorAtlas::kPageSize} * VectorAtlas::kPageSize * 4U;
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWriteBytes, pageBytes);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, pageBytes);
 
     const graphics::VectorImage second = parse(R"(<svg xmlns="http://www.w3.org/2000/svg" width="20" height="12"><rect width="20" height="12" fill="blue"/></svg>)");
     const VectorAtlas::Raster raster = atlas.find(second, 1.0F, 2);
     atlas.stage();
     fixture.frames(1);
     const auto rasterBytes = static_cast<std::size_t>(raster.source.width * raster.source.height) * 4U;
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWriteBytes, rasterBytes);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, rasterBytes);
     EXPECT_LT(rasterBytes, pageBytes);
 }
 

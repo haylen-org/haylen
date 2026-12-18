@@ -79,8 +79,8 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
     }
 
     void use(const Display& screen) {
-        getFixture().host().setDpiScale(screen.pixelsPerPoint);
-        getFixture().host().resize(screen.framebuffer);
+        getFixture().device().setDpiScale(screen.pixelsPerPoint);
+        getFixture().device().resize(screen.framebuffer);
         haylen::viewport::ViewportClient(getEngine().findObject(haylen::core::Names::intern(haylen::viewport::ViewportClient::kName))).setScaling(screen.policy);
         getUi().setScaling(screen.scaling);
         frames(3);
@@ -89,7 +89,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
     // The points of the screen one UI unit spans, from the density of the design area, the pixels per point and the scale of the UI.
     [[nodiscard]] float getPointsPerUnit() {
         const haylen::math::Vec2 density = getEngine().getViewport().getPixelsPerUnit() * getUi().getBackend().getScale();
-        return std::min(density.x, density.y) / getFixture().host().getDpiScale();
+        return std::min(density.x, density.y) / getFixture().device().getDpiScale();
     }
 
     // Writes the top of the last text that each frame draws, the lines of a text area in these tests, until the overlay it returns is removed.

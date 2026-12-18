@@ -681,7 +681,7 @@ scene.push({
 
 ### The cost of each way
 
-The command `haylen engine bench --suite lua` runs the Lua sprite benchmark `engine/bench/lua-benchmark` on the headless host. Every sprite falls and bounces off the edges of the screen, and the benchmark times Lua moving and drawing them in five ways.
+The command `haylen engine bench --suite lua` runs the Lua sprite benchmark `engine/bench/lua-benchmark` on the headless platform. Every sprite falls and bounces off the edges of the screen, and the benchmark times Lua moving and drawing them in five ways.
 
 | Mode | How it moves and draws the sprites |
 | --- | --- |

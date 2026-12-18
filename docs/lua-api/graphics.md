@@ -10,7 +10,7 @@ local graphics = require('haylen.graphics')
 
 ### graphics.apiName()
 
-Returns the name of the graphics API that the GPU device draws through: `'metal'`, `'direct3D12'`, `'direct3D11'`, `'vulkan'`, `'openGl'`, `'openGlEs'`, `'webGl2'`, `'webGpu'`, `'port'` on the device of a port to another platform, or `'none'` on the headless host, where nothing draws. It is the value of [`haylen.graphicsApi`](haylen.md#haylengraphicsapi). The [RHI guide](../graphics/rhi.md#choosing-the-graphics-api) lists the APIs of each platform.
+Returns the name of the graphics API that the GPU device draws through: `'metal'`, `'direct3D12'`, `'direct3D11'`, `'vulkan'`, `'openGl'`, `'openGlEs'`, `'webGl2'`, `'webGpu'`, `'port'` on the device of a port to another platform, or `'none'` on the headless platform, where nothing draws. It is the value of [`haylen.graphicsApi`](haylen.md#haylengraphicsapi). The [RHI guide](../graphics/rhi.md#choosing-the-graphics-api) lists the APIs of each platform.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -433,7 +433,7 @@ points:copy(staged, {offset = 512})
 
 ### buffer:readAsync(offset, size)
 
-Returns a promise of a string of the bytes of the buffer from `offset`, 0 by default, for `size` bytes, the rest of the buffer by default, both multiples of 4, as the frame that asks for them leaves the buffer. The GPU copies them after the frame is submitted, so the promise settles a frame or more later. The buffer needs the usage `'copySource'`. The headless host of tests draws nothing and hands over zeros.
+Returns a promise of a string of the bytes of the buffer from `offset`, 0 by default, for `size` bytes, the rest of the buffer by default, both multiples of 4, as the frame that asks for them leaves the buffer. The GPU copies them after the frame is submitted, so the promise settles a frame or more later. The buffer needs the usage `'copySource'`. The headless platform of tests draws nothing and hands over zeros.
 
 ```lua
 local async = require('async')

@@ -42,7 +42,7 @@ class SafeAreaTest : public ::testing::Test {
 };
 
 TEST_F(SafeAreaTest, HandsTheSafeAreaOfTheWindowThroughTheContract) {
-    fixture.host().setSafeAreaInsets({.left = 10.0F, .top = 40.0F, .right = 10.0F, .bottom = 20.0F});
+    fixture.device().setSafeAreaInsets({.left = 10.0F, .top = 40.0F, .right = 10.0F, .bottom = 20.0F});
 
     const EdgeInsets insets = find<SafeAreaClient>(fixture.engine()).getInsets();
 
@@ -62,7 +62,7 @@ TEST_F(SafeAreaTest, PublishesEveryChangeOnce) {
     fixture.frames(2);
     EXPECT_TRUE(listener.heard.empty());
 
-    fixture.host().setSafeAreaInsets({.left = 0.0F, .top = 60.0F, .right = 0.0F, .bottom = 30.0F});
+    fixture.device().setSafeAreaInsets({.left = 0.0F, .top = 60.0F, .right = 0.0F, .bottom = 30.0F});
     fixture.frames(2);
     ASSERT_EQ(listener.heard.size(), 1U);
     EXPECT_EQ(listener.heard.back().top, 60.0F);
