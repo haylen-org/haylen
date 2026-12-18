@@ -9,6 +9,7 @@ from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
+from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.engine.device_farm_ui_tests import DeviceFarmUiTests
@@ -40,6 +41,8 @@ class AndroidUiTests:
     DEVICE_LOG = "logcat.txt"
     # The bound of each command that copies the log or the results of the tests from the device.
     COPY_SECONDS = 300
+    # The bound of each command that gives the device back a setting or a reading of the run.
+    RESTORE_SECONDS = 60
     # The line of the output of "am instrument -r" that starts the status of a test, which the bound of the start of the run waits for.
     STARTED = re.compile(r"INSTRUMENTATION_STATUS: (test|class)=")
     FARM_ABI = "arm64-v8a"
@@ -137,9 +140,11 @@ class AndroidUiTests:
         return None if value == "null" else value
 
     def restore_setting(self, serial: str, name: str, value: str | None) -> None:
-        """Gives a secure setting back the value it had before the run, which deletes one that the device did not have. The command "adb shell" joins its arguments into one command line for the shell of the device, which drops an empty word, so an empty value travels quoted."""
+        """Gives a secure setting back the value it had before the run, which deletes one that the device did not have, and warns with what to do when the device keeps the value of the run. The command "adb shell" joins its arguments into one command line for the shell of the device, which drops an empty word, so an empty value travels quoted."""
         action = ["delete", "secure", name] if value is None else ["put", "secure", name, value or "''"]
-        self.context.process.run(self.bridge.command(serial, "shell", "settings", *action))
+        command = self.bridge.command(serial, "shell", "settings", *action)
+        left = f'The device "{serial}" keeps the value of the run in its secure setting "{name}". Give it back with "{Terminal.command_line([str(part) for part in command])}".'
+        self.context.process.settle(command, seconds=AndroidUiTests.RESTORE_SECONDS, left=left)
 
     def instrument_on(self, serial: str, identifier: str, classes: Sequence[str]) -> None:
         """Runs the instrumentation of the runner of the app of the identifier, prints its report as it comes, answers the tests that turn the device and fails unless it reports that every test passed."""
@@ -179,7 +184,9 @@ class AndroidUiTests:
         if self.kept_acceleration is None:
             return
 
-        self.context.process.run(self.bridge.command(serial, "emu", "sensor", "set", "acceleration", self.kept_acceleration))
+        command = self.bridge.command(serial, "emu", "sensor", "set", "acceleration", self.kept_acceleration)
+        left = f'The accelerometer of the emulator "{serial}" keeps the turn of the run. Give it back with "{Terminal.command_line([str(part) for part in command])}".'
+        self.context.process.settle(command, seconds=AndroidUiTests.RESTORE_SECONDS, left=left)
         self.kept_acceleration = None
 
     @staticmethod
@@ -189,9 +196,13 @@ class AndroidUiTests:
         return AndroidUiTests.PASSED in stripped and AndroidUiTests.FAILED not in stripped
 
     def keep_log(self, serial: str, output: Path) -> None:
-        """Keeps the log of the device after a failed run next to the screenshots, so a run on a machine that nobody watches, such as continuous integration, tells what the app and the system did meanwhile."""
+        """Keeps the log of the device after a failed run next to the screenshots, so a run on a machine that nobody watches, such as continuous integration, tells what the app and the system did meanwhile. A log that cannot be read warns instead of failing, so it never hides the failure of the run."""
         path = output / AndroidUiTests.DEVICE_LOG
-        dumped = self.context.process.attempt(self.bridge.command(serial, "logcat", "-d", "-v", "threadtime"), seconds=AndroidUiTests.COPY_SECONDS)
+        try:
+            dumped = self.context.process.attempt(self.bridge.command(serial, "logcat", "-d", "-v", "threadtime"), seconds=AndroidUiTests.COPY_SECONDS)
+        except HaylenError as error:
+            self.context.terminal.warning(error.message, f'The log of the device "{serial}" during the UI tests was not kept.')
+            return
         path.write_text(dumped.text + dumped.error_text, encoding="utf-8")
         self.context.terminal.info(f"The log of the device during the UI tests is in `{Repository.shown(path)}`.")
 
