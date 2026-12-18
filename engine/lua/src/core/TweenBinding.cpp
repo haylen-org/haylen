@@ -7,9 +7,11 @@
 #include <cstdint>
 #include <random>
 #include <span>
+#include <string>
 #include <utility>
 
 #include "core/ScriptedTrack.hpp"
+#include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/PropertyTrack.hpp"
@@ -40,24 +42,6 @@ template <> struct Type<haylen::core::Timeline> {
 } // namespace haylen::lua
 
 namespace haylen::core {
-
-template <> struct EnumNames<Tween::LoopMode> {
-    static constexpr std::array<std::pair<std::string_view, Tween::LoopMode>, 3> kModes{{{"restart", Tween::LoopMode::Restart}, {"yoyo", Tween::LoopMode::Yoyo}, {"incremental", Tween::LoopMode::Incremental}}};
-
-    static std::optional<Tween::LoopMode> fromName(std::string_view name) {
-        for (const auto& [candidate, mode] : kModes) {
-            if (candidate == name) {
-                return mode;
-            }
-        }
-
-        return std::nullopt;
-    }
-
-    static std::string_view name(Tween::LoopMode value) {
-        return kModes[static_cast<std::size_t>(value)].first;
-    }
-};
 
 template <> struct EnumNames<Timeline::StaggerOrigin> {
     static constexpr std::array<std::pair<std::string_view, Timeline::StaggerOrigin>, 3> kOrigins{{{"start", Timeline::StaggerOrigin::Start}, {"end", Timeline::StaggerOrigin::End}, {"center", Timeline::StaggerOrigin::Center}}};
@@ -179,7 +163,7 @@ void TweenBinding::configure(lua_State* L, int options, int owner, haylen::core:
 
     float delay = tween.getDelay();
     int repeatCount = tween.getRepeatCount();
-    haylen::core::Tween::LoopMode loop = tween.getLoopMode();
+    haylen::tweens::LoopMode loop = tween.getLoopMode();
     float repeatDelay = tween.getRepeatDelay();
     float timeScale = tween.getTimeScale();
     haylen::core::ProcessMode processMode = tween.getProcessMode();
@@ -998,9 +982,32 @@ int TweenBinding::size(lua_State* L) {
     return 1;
 }
 
+// A curve that a function gives is held through the owner of the curve, so the end of the owner removes the curve and lets go of the function.
+int TweenBinding::addEasing(lua_State* L) {
+    const std::string name(lua::Stack::read<std::string_view>(L, 1));
+    luaL_checkany(L, 2);
+    int options = 0;
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {kEasingFields});
+        options = 3;
+    }
+
+    const int owner = readOwner(L, options);
+    haylen::math::EasingCurve curve = lua_isfunction(L, 2) ? lua::Converter<haylen::math::EasingCurve>::readFunction(L, 2, owner) : lua::Stack::read<haylen::math::EasingCurve>(L, 2);
+    const haylen::core::Lifetime lifetime = owner == 0 ? haylen::core::Lifetime() : lua::Owners::getLifetime(L, owner);
+    lua::Runtime::getEngine(L).getService<haylen::core::EasingRegistry>().add(name, std::move(curve), lifetime);
+    return 0;
+}
+
+int TweenBinding::removeEasing(lua_State* L) {
+    lua::Runtime::getEngine(L).getService<haylen::core::EasingRegistry>().remove(lua::Stack::read<std::string_view>(L, 1));
+    return 0;
+}
+
 int TweenBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"killTag", &lua::Binding::native<&killTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"killTarget", &lua::Binding::native<&killTarget>}, {"killAll", &lua::Binding::native<&killAll>}, {"size", &size}, {nullptr, nullptr},
+        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"killTag", &lua::Binding::native<&killTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"killTarget", &lua::Binding::native<&killTarget>}, {"killAll", &lua::Binding::native<&killAll>}, {"size", &size}, {"addEasing", &lua::Binding::native<&addEasing>}, {"removeEasing", &lua::Binding::native<&removeEasing>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

@@ -342,10 +342,10 @@ TEST(TweenManagerTest, RepeatsWithEveryLoopMode) {
     first->getCallbacks().loop = [&](int loop) { loops.push_back(loop); };
     auto second = rig.tweenX(yoyo, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     second->setRepeatCount(1);
-    second->setLoopMode(Tween::LoopMode::Yoyo);
+    second->setLoopMode(tweens::LoopMode::Yoyo);
     auto third = rig.tweenX(incremental, 1.0F, TweenProperty::by(Variant::fromNumber(10.0)));
     third->setRepeatCount(-1);
-    third->setLoopMode(Tween::LoopMode::Incremental);
+    third->setLoopMode(tweens::LoopMode::Incremental);
     EXPECT_TRUE(std::isinf(third->getTotalDuration()));
     EXPECT_FLOAT_EQ(first->getTotalDuration(), 4.0F);
 
@@ -402,7 +402,7 @@ TEST(TweenManagerTest, RepeatsAsOftenAsAnIntHolds) {
     TweenRig::Box box;
     auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     tween->setRepeatCount(std::numeric_limits<int>::max());
-    tween->setLoopMode(Tween::LoopMode::Yoyo);
+    tween->setLoopMode(tweens::LoopMode::Yoyo);
     std::vector<int> loops;
     tween->getCallbacks().loop = [&loops](int loop) { loops.push_back(loop); };
     EXPECT_FLOAT_EQ(tween->getTotalDuration(), 2147483648.0F);
