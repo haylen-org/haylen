@@ -12,7 +12,7 @@ namespace haylen::platform {
 
 DeviceScreenService::DeviceScreenService(Functions value) : functions(std::move(value)) {}
 
-DeviceScreenClient::Insets DeviceScreenService::getSafeAreaInsets() noexcept {
+EdgeInsets DeviceScreenService::getSafeAreaInsets() noexcept {
     return ContractScreen::write(functions.safeArea());
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e07067a1c544c22019838bd7676a7dbcfdba02abc03c40c01b9144e96efa4cbb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `db1fbff3377ff01de2556993e624cad01001e791e2e85a7917302e52dcdd89b5`.
 #pragma once
 
 #include <algorithm>
@@ -17,6 +17,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/platform/EdgeInsets.hpp"
 
 namespace haylen::platform {
 
@@ -55,35 +56,6 @@ class DeviceScreenClient final {
     enum class FoldState : std::uint32_t {
         Flat,
         HalfOpened,
-    };
-
-    // The insets of the screen area that the interface of the app must avoid, in framebuffer pixels.
-    struct Insets {
-        float left{};
-        float top{};
-        float right{};
-        float bottom{};
-        const HaylenStruct* next = nullptr;
-
-        [[nodiscard]] static HaylenPlatformDeviceScreenInsets toC(const Insets& value) noexcept {
-            HaylenPlatformDeviceScreenInsets result{};
-            result.header.type = HAYLEN_PLATFORM_DEVICE_SCREEN_INSETS_TYPE;
-            result.header.next = value.next;
-            result.left = value.left;
-            result.top = value.top;
-            result.right = value.right;
-            result.bottom = value.bottom;
-            return result;
-        }
-        [[nodiscard]] static Insets fromC(const HaylenPlatformDeviceScreenInsets& value) noexcept {
-            Insets result;
-            result.left = value.left;
-            result.top = value.top;
-            result.right = value.right;
-            result.bottom = value.bottom;
-            result.next = value.header.next;
-            return result;
-        }
     };
 
     // The fold of a foldable device, or the hinge between the two screens of a dual-screen device, across the window.
@@ -155,13 +127,13 @@ class DeviceScreenClient final {
         return {table, self};
     }
 
-    [[nodiscard]] DeviceScreenClient::Insets getSafeAreaInsets() const noexcept {
+    [[nodiscard]] EdgeInsets getSafeAreaInsets() const noexcept {
         if (table == nullptr) {
             return {};
         }
-        HaylenPlatformDeviceScreenInsets result{};
+        HaylenPlatformEdgeInsets result{};
         table->getSafeAreaInsets(self, &result);
-        return DeviceScreenClient::Insets::fromC(result);
+        return EdgeInsets::fromC(result);
     }
 
     [[nodiscard]] DeviceScreenClient::Orientation getOrientation() const noexcept {

@@ -31,7 +31,7 @@ class DeviceScreenService final : public DeviceScreenProvider {
 
     explicit DeviceScreenService(Functions value);
 
-    [[nodiscard]] DeviceScreenClient::Insets getSafeAreaInsets() noexcept override;
+    [[nodiscard]] EdgeInsets getSafeAreaInsets() noexcept override;
     [[nodiscard]] DeviceScreenClient::Orientation getOrientation() noexcept override;
     void lockOrientation(DeviceScreenClient::Orientation orientation, HaylenCallback answer) override;
     void setStatusBar(DeviceScreenClient::StatusBar value) noexcept override;
