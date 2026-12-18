@@ -48,6 +48,24 @@ layout(binding=6) uniform water3d_material {
     vec4 water_exclusions[24];
 };
 
+// A value of 0 to 1 that hashes a cell of the plane, the same on every graphics API.
+float water3d_hash(vec2 cell) {
+    vec3 seeded = fract(vec3(cell.xyx) * 0.1031);
+    seeded += dot(seeded, seeded.yzx + 33.33);
+    return fract((seeded.x + seeded.y) * seeded.z);
+}
+
+// Value noise of 0 to 1 that blends the hashes of the corners of its cell smoothly, which fades to its mean of 0.5 where a cell spans less than two pixels, so far foam never breaks into specks.
+float water3d_noise(vec2 place) {
+    vec2 cell = floor(place);
+    vec2 inside = fract(place);
+    vec2 blend = inside * inside * (3.0 - 2.0 * inside);
+    float bottom = mix(water3d_hash(cell), water3d_hash(cell + vec2(1.0, 0.0)), blend.x);
+    float top = mix(water3d_hash(cell + vec2(0.0, 1.0)), water3d_hash(cell + vec2(1.0, 1.0)), blend.x);
+    float shown = 1.0 - smoothstep(0.25, 0.5, max(fwidth(place.x), fwidth(place.y)));
+    return mix(0.5, mix(bottom, top, blend.y), shown);
+}
+
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     // Two sets of ripples that scroll across each other tilt the normal of the waves. Each ripple fades out where its phase turns by more than half a radian from one pixel to the next and is gone at a radian, as a texture takes a smaller level of its mipmap, so the ripples of far water never break into false lines and specks.
     vec2 point = f.custom0.yz / max(water_surface.z, 1e-3);
@@ -70,10 +88,14 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec2 ripple = (first + second * 0.5) * water_surface.y;
     s.normal = normalize(f.face_normal + vec3(ripple.x, 0.0, ripple.y));
 
-    // The foam covers only the crests whose sharpness passes where the foam starts, and the ripples break it into streaks that drift with them, so a swell whose crests stay under that sharpness never foams and a foaming crest never shows as a smooth smear.
-    float crest = smoothstep(water_foam.w, water_foam.w + 0.08, f.custom0.x);
-    float streaks = smoothstep(-0.25, 0.25, first.x * first.y + second.x * second.y);
-    float foam = crest * streaks;
+    // The foam covers only the crests whose sharpness passes where the foam starts, so a swell whose crests stay under that sharpness never foams. Two octaves of noise that drift with the ripples set where the foam of a crest breaks off, and a sharper crest covers more of its noise, so its foam grows from a few flecks to whole whitecaps. The edge of each patch fades over one pixel at any distance, and a finer noise thins the foam inside it into streaks, so it never shows as a smooth smear, a flat sheet or a pattern of straight lines.
+    float coverage = smoothstep(water_foam.w, water_foam.w + 0.12, f.custom0.x);
+    vec2 drift = vec2(travel, -travel * 0.6);
+    float breakup = water3d_noise(point * 2.0 + drift) * 0.65 + water3d_noise(point * 5.3 - drift * 1.7) * 0.35;
+    float edge = coverage * 1.2 - 0.1 - breakup;
+    float patches = clamp(edge / max(fwidth(edge), 1e-4) + 0.5, 0.0, 1.0);
+    float streaks = water3d_noise(point * 11.0 + drift * 2.3);
+    float foam = patches * mix(0.7, 1.0, streaks);
     s.base_color = mix(water_color.rgb, water_foam.rgb, foam);
     s.alpha = mix(water_color.a, 1.0, foam);
     s.roughness = mix(water_surface.x, 0.8, foam);

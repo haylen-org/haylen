@@ -597,6 +597,32 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         EXPECT_EQ(countChangedPixels(kept, next), 0) << what;
     }
 
+    // A square sea of water of the engine, `side` meters wide and `cells` cells along each side, double sided, in the world of the test, and its material.
+    graphics3d::Material3D addSea(int cells, float side) {
+        graphics3d::MeshData3D gridData;
+        for (int row = 0; row <= cells; ++row) {
+            for (int column = 0; column <= cells; ++column) {
+                gridData.positions.push_back({static_cast<float>(column) * side / static_cast<float>(cells) - side / 2.0F, 0.0F, static_cast<float>(row) * side / static_cast<float>(cells) - side / 2.0F});
+                gridData.normals.push_back({0.0F, 1.0F, 0.0F});
+            }
+        }
+
+        const auto count = static_cast<std::uint32_t>(cells);
+        for (std::uint32_t row = 0; row < count; ++row) {
+            for (std::uint32_t column = 0; column < count; ++column) {
+                const std::uint32_t corner = row * (count + 1) + column;
+                const std::uint32_t below = corner + count + 1;
+                gridData.indices.insert(gridData.indices.end(), {corner, below, corner + 1, corner + 1, below, below + 1});
+            }
+        }
+
+        graphics3d::Material3D::Options options{.doubleSided = true};
+        options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
+        graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}}));
+        return sea;
+    }
+
     // A room of a white back wall, a red wall on the left and a green one on the right over a polished floor, with a cube under a spot light with shadows and contact shadows, which the camera sees from the front, as the test of the indirect light of the screen shows it.
     void addRoom() {
         const graphics3d::Mesh3D wall = makeWall(true);
@@ -3682,25 +3708,7 @@ TEST_P(GpuRenderer3DTest, DrawsALitTrailThatAddsItsLightAlongTheCircleOfItsHead)
 TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
     constexpr int kCells = 64;
     constexpr float kSide = 40.0F;
-    graphics3d::MeshData3D gridData;
-    for (int row = 0; row <= kCells; ++row) {
-        for (int column = 0; column <= kCells; ++column) {
-            gridData.positions.push_back({static_cast<float>(column) * kSide / kCells - kSide / 2.0F, 0.0F, static_cast<float>(row) * kSide / kCells - kSide / 2.0F});
-            gridData.normals.push_back({0.0F, 1.0F, 0.0F});
-        }
-    }
-
-    for (std::uint32_t row = 0; row < kCells; ++row) {
-        for (std::uint32_t column = 0; column < kCells; ++column) {
-            const std::uint32_t corner = row * (kCells + 1) + column;
-            const std::uint32_t below = corner + kCells + 1;
-            gridData.indices.insert(gridData.indices.end(), {corner, below, corner + 1, corner + 1, below, below + 1});
-        }
-    }
-
-    graphics3d::Material3D::Options options{.doubleSided = true};
-    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
-    graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+    graphics3d::Material3D sea = addSea(kCells, kSide);
     const std::array color{0.05F, 0.3F, 0.4F, 1.0F};
     const std::array foam{0.9F, 0.95F, 1.0F, 0.6F};
     const std::array waterSurface{0.1F, 0.1F, 2.0F, 0.5F};
@@ -3709,7 +3717,6 @@ TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
     sea.set("water_surface", waterSurface);
     const math::GerstnerWaves3D waves({{.direction = {1.0F, 0.3F}, .wavelength = 6.0F, .amplitude = 0.3F}, {.direction = {-0.4F, 1.0F}, .wavelength = 3.0F, .amplitude = 0.1F}});
     graphics3d::WaterWaves3D::write(sea, waves, 1.0F);
-    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}}));
     static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, -1.0F, -0.2F}.getNormalized()}));
     camera.clearColor = {1.0F, 0.0F, 0.0F, 1.0F};
@@ -3740,25 +3747,7 @@ TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
 TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollow) {
     constexpr int kCells = 20;
     constexpr float kSide = 40.0F;
-    graphics3d::MeshData3D gridData;
-    for (int row = 0; row <= kCells; ++row) {
-        for (int column = 0; column <= kCells; ++column) {
-            gridData.positions.push_back({static_cast<float>(column) * kSide / kCells - kSide / 2.0F, 0.0F, static_cast<float>(row) * kSide / kCells - kSide / 2.0F});
-            gridData.normals.push_back({0.0F, 1.0F, 0.0F});
-        }
-    }
-
-    for (std::uint32_t row = 0; row < kCells; ++row) {
-        for (std::uint32_t column = 0; column < kCells; ++column) {
-            const std::uint32_t corner = row * (kCells + 1) + column;
-            const std::uint32_t below = corner + kCells + 1;
-            gridData.indices.insert(gridData.indices.end(), {corner, below, corner + 1, corner + 1, below, below + 1});
-        }
-    }
-
-    graphics3d::Material3D::Options options{.doubleSided = true};
-    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
-    graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+    graphics3d::Material3D sea = addSea(kCells, kSide);
     const std::array color{0.05F, 0.3F, 0.4F, 1.0F};
     const std::array foam{0.9F, 0.95F, 1.0F, 10.0F};
     const std::array grid{kSide / kCells, 0.0F, 0.0F, 0.0F};
@@ -3768,7 +3757,6 @@ TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollo
     sea.set("water_grid", grid);
     sea.set("water_surface", calm);
     graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 1.0F);
-    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}}));
     static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, -1.0F, -0.2F}.getNormalized()}));
     camera.position = {0.0F, 8.0F, 2.0F};
@@ -3791,29 +3779,11 @@ TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollo
     EXPECT_GT(countChangedPixels(readScene(), flat), kSize * kSize / 4);
 }
 
-// The water foams only on the crests whose lift passes where its foam starts, which the ripples break into streaks, so a swell whose crests stay under it draws the same whatever the color of its foam.
+// The water foams only on the crests whose lift passes where its foam starts, which its noise breaks into patches, so a swell whose crests stay under it draws the same whatever the color of its foam.
 TEST_P(GpuRenderer3DTest, FoamsOnlyTheCrestsThatPassWhereItsFoamStarts) {
     constexpr int kCells = 40;
     constexpr float kSide = 40.0F;
-    graphics3d::MeshData3D gridData;
-    for (int row = 0; row <= kCells; ++row) {
-        for (int column = 0; column <= kCells; ++column) {
-            gridData.positions.push_back({static_cast<float>(column) * kSide / kCells - kSide / 2.0F, 0.0F, static_cast<float>(row) * kSide / kCells - kSide / 2.0F});
-            gridData.normals.push_back({0.0F, 1.0F, 0.0F});
-        }
-    }
-
-    for (std::uint32_t row = 0; row < kCells; ++row) {
-        for (std::uint32_t column = 0; column < kCells; ++column) {
-            const std::uint32_t corner = row * (kCells + 1) + column;
-            const std::uint32_t below = corner + kCells + 1;
-            gridData.indices.insert(gridData.indices.end(), {corner, below, corner + 1, corner + 1, below, below + 1});
-        }
-    }
-
-    graphics3d::Material3D::Options options{.doubleSided = true};
-    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
-    graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+    graphics3d::Material3D sea = addSea(kCells, kSide);
     const std::array color{0.05F, 0.3F, 0.4F, 1.0F};
     const std::array grid{kSide / kCells, 0.0F, 0.0F, 0.0F};
     const std::array ripples{0.1F, 0.5F, 4.0F, 0.0F};
@@ -3821,7 +3791,6 @@ TEST_P(GpuRenderer3DTest, FoamsOnlyTheCrestsThatPassWhereItsFoamStarts) {
     sea.set("water_grid", grid);
     sea.set("water_surface", ripples);
     graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 16.0F, .amplitude = 0.5F, .steepness = 0.3F}}), 1.0F);
-    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}}));
     static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     camera.position = {0.0F, 12.0F, 3.0F};
     camera.lookAt({});
@@ -3838,6 +3807,42 @@ TEST_P(GpuRenderer3DTest, FoamsOnlyTheCrestsThatPassWhereItsFoamStarts) {
     const std::array lower{1.0F, 1.0F, 1.0F, 0.2F};
     sea.set("water_foam", lower);
     EXPECT_GT(countChangedPixels(readScene(), unfoamed), kSize * kSize / 20);
+}
+
+// A crest far sharper than where the foam starts foams whole, as a whitecap, while a crest that barely passes it shows foam only in patches of its noise, so the foam never keeps a fixed pattern of holes whatever the crest.
+TEST_P(GpuRenderer3DTest, FoamsTheSharpestCrestsWholeAndTheMildOnesInPatches) {
+    constexpr int kCells = 16;
+    constexpr float kSide = 40.0F;
+    graphics3d::Material3D sea = addSea(kCells, kSide);
+    const std::array color{0.05F, 0.3F, 0.4F, 1.0F};
+    const std::array ripples{0.1F, 0.5F, 4.0F, 0.0F};
+    const std::array never{1.0F, 1.0F, 1.0F, 10.0F};
+    sea.set("water_color", color);
+    sea.set("water_surface", ripples);
+    sea.set("water_foam", never);
+    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 1.0F);
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+    camera.position = {0.0F, 12.0F, 3.0F};
+    camera.lookAt({});
+    const graphics::Image unfoamed = readScene();
+
+    // A flat sea has a sharpness of 0 everywhere, so a start far under 0 makes every point a sharp crest and a start just under 0 a mild one.
+    const std::array starts{-10.0F, -0.06F};
+    std::array<int, 2> foamPixels{};
+    for (std::size_t index = 0; index < starts.size(); ++index) {
+        const std::array foam{1.0F, 1.0F, 1.0F, starts[index]};
+        sea.set("water_foam", foam);
+        const graphics::Image foamed = readScene();
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                foamPixels[index] += foamed.getPixel(x, y).g - unfoamed.getPixel(x, y).g > 0.1F ? 1 : 0;
+            }
+        }
+    }
+
+    EXPECT_GT(foamPixels[0], kSize * kSize * 9 / 10);
+    EXPECT_GT(foamPixels[1], kSize * kSize / 50);
+    EXPECT_LT(foamPixels[1], kSize * kSize * 9 / 10);
 }
 
 // The water never shows inside a box that keeps it out, such as the dry hold of a boat, so the floor under the box shows through the water around it, and soft water fades by the depth of the water over what lies under it, so a shallow bed shows through it while the deep water keeps its color.
