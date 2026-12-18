@@ -29,7 +29,7 @@ class VideoTest : public ::testing::Test {
     // Opens every video with the fake decoder of the settings, and the file `videos/broken.mp4` with an error.
     void useDecoder(test::FakeVideoDecoder::Settings settings) {
         // clang-format off
-        fixture.host().setVideoOpener([settings, log = log](std::shared_ptr<haylen::io::PackageReader> file, std::string_view path) -> std::unique_ptr<haylen::platform::VideoDecoder> {
+        fixture.host().setVideoOpener([settings, log = log](std::shared_ptr<haylen::io::PackageReader> file, std::string_view path) -> std::unique_ptr<haylen::platform::NativeVideoDecoder> {
             if (path == "videos/broken.mp4") {
                 throw std::runtime_error("The file is no video this platform decodes.");
             }
@@ -332,7 +332,7 @@ TEST_F(VideoTest, FollowsADecoderWithAClockOfItsOwn) {
     fixture.frames(1);
     const std::scoped_lock lock(log->mutex);
     EXPECT_DOUBLE_EQ(log->seeks.back(), 1.25);
-    EXPECT_EQ(log->controls.back(), "pause 1.5");
+    EXPECT_EQ(log->controls.back(), "pause");
 
     // The frame thread alone reads a decoder with a clock of its own.
     EXPECT_EQ(log->readingThreads, std::set{std::this_thread::get_id()});

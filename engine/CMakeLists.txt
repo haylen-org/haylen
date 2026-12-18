@@ -642,8 +642,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/PointerEmulation.cpp
   src/input/VirtualInput.cpp
   src/io/CompositePackage.cpp
+  src/io/ContractPackageReader.cpp
   src/io/DirectoryPackage.cpp
   src/io/FileReader.cpp
+  src/io/LentPackageReader.cpp
   src/io/MemoryPackage.cpp
   src/io/MemoryReader.cpp
   src/io/OverlayPackage.cpp
@@ -755,6 +757,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/SystemColors.cpp
   src/platform/SystemStateService.cpp
   src/platform/TextCurve.cpp
+  src/platform/VideoDecoderService.cpp
+  src/platform/VideoDecodersService.cpp
   src/platform/VideoStream.cpp
   src/platform/Display.cpp
   src/platform/Displays.cpp

@@ -11,14 +11,16 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/port/Services.hpp"
+#include "platform/NativeVideoDecoder.hpp"
 
 namespace haylen::platform {
 
 // The services of Android, which reach the activity through JNI: the platform, its displays, the screen of the activity with its insets, orientation, bars, gestures, fold and cutouts, the Android parts of plugins, why it blocked a connection, the accessibility tree, the video decoder of the media codecs and the fonts of the font matcher. The activity fills its display and hands the links that open the app to the activity that runs.
-class AndroidServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::VideoService {
+class AndroidServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService {
   public:
     [[nodiscard]] static port::Services create();
     void initialize() override;
@@ -47,7 +49,7 @@ class AndroidServices final : public port::PlatformService, public port::Display
     void cancelScreen(std::uint64_t id) override;
     void reportError(const core::Json& report) override;
 
-    [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
+    [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);

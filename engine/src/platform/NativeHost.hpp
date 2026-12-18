@@ -106,7 +106,6 @@ class NativeHost : public Host {
     [[nodiscard]] bool isAppCovered() const override;
     [[nodiscard]] std::vector<std::string> getNativePlugins() const override;
     void reportError(const core::Json& report) override;
-    [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
     void openScreen(const ScreenRequest& request) override;
     void cancelScreen(std::uint64_t id) override;
     [[nodiscard]] core::Kernel& getKernel() noexcept override;

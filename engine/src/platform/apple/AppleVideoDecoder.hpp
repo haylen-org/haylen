@@ -8,13 +8,13 @@
 #include <vector>
 
 #include "haylen/io/PackageReader.hpp"
-#include "haylen/platform/VideoDecoder.hpp"
+#include "platform/NativeVideoDecoder.hpp"
 #import "platform/apple/HaylenVideoLoader.h"
 
 namespace haylen::platform {
 
 // Decodes a video file of the package with AVFoundation: an asset that reads the file through `HaylenVideoLoader`, and an asset reader that decodes its picture as BGRA, which turns into RGBA, and its sound as interleaved floats. A seek starts a new reader at the time.
-class AppleVideoDecoder final : public VideoDecoder {
+class AppleVideoDecoder final : public NativeVideoDecoder {
   public:
     // Opens the file and waits for its tracks and its duration. Throws `std::runtime_error` for a file that AVFoundation cannot play or that holds no picture.
     AppleVideoDecoder(std::shared_ptr<io::PackageReader> file, std::string_view path);

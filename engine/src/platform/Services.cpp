@@ -223,11 +223,6 @@ void Services::cancelScreen(std::uint64_t id) {
     }
 }
 
-std::unique_ptr<VideoDecoder> Services::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
-    const auto& video = getInstalled().video;
-    return video != nullptr ? video->openVideo(std::move(file), path) : nullptr;
-}
-
 std::shared_ptr<port::AudioOutput> Services::getAudioOutput() {
     return getInstalled().audio;
 }
