@@ -13,6 +13,8 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "localization/LocalTime.hpp"
+#include "platform/ContractAnswers.hpp"
+#include "platform/ContractClipboard.hpp"
 #include "platform/Host.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemService.hpp"
@@ -24,7 +26,7 @@ const std::array<std::pair<std::string_view, Theme>, 2> System::kThemeNames{{{"l
 const std::array<std::pair<std::string_view, ThermalState>, 5> System::kThermalStateNames{{{"unknown", ThermalState::Unknown}, {"nominal", ThermalState::Nominal}, {"fair", ThermalState::Fair}, {"serious", ThermalState::Serious}, {"critical", ThermalState::Critical}}};
 
 // The app starts with what the platform reported last, so only what changes while it runs reaches it as an event.
-System::System(Host& owner, core::EventBus& bus, std::string gpuName) : host(owner), events(bus), reports(RuntimeServices::require<SystemStateClient>(owner.getKernel())), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(owner.getKernel()).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
+System::System(Host& owner, core::EventBus& bus, std::string gpuName) : host(owner), events(bus), reports(RuntimeServices::require<SystemStateClient>(owner.getKernel())), clipboard(RuntimeServices::find<ClipboardClient>(owner.getKernel())), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(owner.getKernel()).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
     info.gpuName = std::move(gpuName);
 }
 
@@ -57,15 +59,27 @@ const std::vector<std::string>& System::getLanguages() const noexcept {
 }
 
 std::string System::getClipboard() const {
-    return host.getClipboard();
+    return std::string(clipboard.getText());
 }
 
 void System::readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) {
-    host.readClipboard(awaitReply(std::move(callback)));
+    Callback reply = awaitReply(std::move(callback));
+    if (!clipboard.isPresent()) {
+        reply({.state = SystemAnswer::State::Unsupported, .message = std::string(ClipboardClient::kAbsent)}, {});
+        return;
+    }
+
+    clipboard.readText(ContractClipboard::make(std::move(reply)));
 }
 
 void System::setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback) {
-    host.setClipboard(text, awaitAnswer(std::move(callback)));
+    std::function<void(SystemAnswer)> reply = awaitAnswer(std::move(callback));
+    if (!clipboard.isPresent()) {
+        reply({.state = SystemAnswer::State::Unsupported, .message = std::string(ClipboardClient::kAbsent)});
+        return;
+    }
+
+    clipboard.setText(text, ContractAnswers::make(std::move(reply)));
 }
 
 // The platform may answer during the call, and the answer waits for the next pump like any other. A call without a callback, such as a copy of the UI, keeps none.

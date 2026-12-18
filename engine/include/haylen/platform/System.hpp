@@ -20,6 +20,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Battery.hpp"
+#include "haylen/platform/ClipboardClient.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
@@ -115,7 +116,7 @@ class System final {
     // The text on the clipboard for a paste of the person into a field of the UI, or an empty string when it holds no text.
     [[nodiscard]] std::string getClipboard() const;
 
-    // Reads the text on the clipboard for the app and calls back at a later pump with `Granted` and the text, or with `Denied` or `Unsupported` and the sentence that says why. Some platforms ask the person before an app reads it, such as iOS and browsers.
+    // Reads the text on the clipboard for the app and calls back at a later pump with `Granted` and the text, or with `Denied` or `Unsupported` and the sentence that says why. Some platforms ask the person before an app reads it, such as iOS and browsers, and a platform without a clipboard answers `Unsupported`.
     void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback);
 
     // Puts the text on the clipboard of the system and calls back at a later pump with `Granted` once it got there, or with `Denied` or `Unsupported` and the sentence that says why. A browser refuses a page outside a secure context or without a recent input of the person, such as a click or a key.
@@ -167,6 +168,7 @@ class System final {
     Host& host;
     core::EventBus& events;
     SystemStateClient reports;
+    ClipboardClient clipboard;
     SystemInfo info;
     std::uint64_t revision = 0;
     Theme theme;

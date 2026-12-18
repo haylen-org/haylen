@@ -730,9 +730,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/BridgeRelay.cpp
   src/platform/ContractAnswers.cpp
   src/platform/ContractBuffers.cpp
+  src/platform/ContractClipboard.cpp
   src/platform/ContractDesktop.cpp
   src/platform/ContractDisplays.cpp
   src/platform/ContractScreen.cpp
+  src/platform/ClipboardService.cpp
   src/platform/DesktopService.cpp
   src/platform/DeviceScreenService.cpp
   src/platform/ConsoleRelay.cpp
@@ -1387,6 +1389,10 @@ if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
   endif()
   if(NOT HAYLEN_PLATFORM MATCHES "^(ios|tvos)$")
     list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Gamepads.cpp)
+  endif()
+  # The desktops and Apple platforms keep the clipboard of SDL, while a page keeps the clipboard of the browser.
+  if(NOT EMSCRIPTEN)
+    list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Clipboard.cpp)
   endif()
   if(APPLE)
     set(HAYLEN_SDL_APPLE_SOURCES src/platform/sdl/apple/AppleApplication.mm src/platform/sdl/apple/AppleControllerInput.mm src/platform/sdl/apple/AppleFramePacer.mm src/platform/sdl/apple/HaylenAppDelegate.mm src/platform/sdl/apple/HaylenFramePacer.mm src/platform/sdl/apple/HaylenRootViewController.mm src/platform/sdl/apple/HaylenSceneDelegate.mm)
