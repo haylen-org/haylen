@@ -10,11 +10,13 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AppPlugin.hpp"
+#include "haylen/platform/BackgroundAudioClient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/FoldSimulation.hpp"
@@ -146,6 +148,7 @@ class EnginePlatform final {
     [[nodiscard]] core::Engine::AppState getForegroundState() const noexcept;
     [[nodiscard]] core::Engine::AppState getWindowState() const noexcept;
     [[nodiscard]] core::Engine::AppState getSuspendedState() const noexcept;
+    [[nodiscard]] static BackgroundAudioClient findBackgroundAudio(core::Kernel& kernel);
 
     core::Engine& engine;
     core::EngineState& state;
@@ -196,7 +199,8 @@ class EnginePlatform final {
     // Whether the screen of a plugin that covers the app is opaque, so the app draws nothing under it.
     bool hiddenByScreen = false;
 
-    // Whether the app declared to the system that it plays audio in the background, which the output then does from the start, whether the output keeps playing there now, and whether it stands still there because no voice plays, so the system may suspend the app.
+    // The audio in the background of the platform, whether the app declared to the system that it plays audio there, which the output then does from the start, whether the output keeps playing there now, and whether it stands still there because no voice plays, so the system may suspend the app.
+    BackgroundAudioClient backgroundAudioService;
     const bool backgroundAudioDeclared;
     bool backgroundAudio;
     bool backgroundSilent = false;

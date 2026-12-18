@@ -13,7 +13,7 @@ namespace haylen::platform {
 // The start of every process that plays apps, which the entry file of each platform folder and every port run first, in one order: the check of the instructions of the processor, the plugin of the runtime with the services of the capabilities it has, such as the reports of native crashes, and the services of the platform. The platform runtime then prepares what it needs before the plugins of the process, and runs the launch phases at the points of its platform.
 class Process final {
   public:
-    // What the entry file tells of its runtime: the name of its plugin `haylen.platform.<name>`, the functions that add the services of its capabilities to that plugin, and the function that creates the services of its platform.
+    // What the entry file tells of its runtime: the name of its plugin `haylen.platform.<name>`, the functions that add the services of its capabilities to that plugin before the services of the platform exist, and the function that creates the services of its platform, whose provisions the plugin provides too.
     struct Runtime {
         std::string_view name;
         std::vector<void (*)(RuntimePlugin& runtime)> capabilities;

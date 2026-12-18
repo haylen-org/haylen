@@ -4,8 +4,8 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Plugin.hpp"
+#include "haylen/port/Provision.hpp"
 
 namespace haylen::platform {
 
@@ -16,19 +16,16 @@ class RuntimePlugin final : public core::Plugin {
 
     void define(core::PluginDefinition& definition) override;
 
-    // Provides the service of a provider of the contract, which lives as long as the process.
+    void provide(port::Provision provision);
+
+    // Provides the service of a provider of the contract that lives as long as the process by itself.
     template <typename T> void provide(T& provider) {
-        provisions.push_back({.service = decltype(provider.getClient())::kName, .object = provider.getObject()});
+        provide(port::Provision{.service = decltype(provider.getClient())::kName, .object = provider.getObject(), .provider = nullptr});
     }
 
   private:
-    struct Provision {
-        std::string_view service;
-        HaylenObject object{};
-    };
-
     std::string id;
-    std::vector<Provision> provisions;
+    std::vector<port::Provision> provisions;
 };
 
 } // namespace haylen::platform

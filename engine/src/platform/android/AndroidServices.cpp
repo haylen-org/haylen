@@ -18,6 +18,7 @@
 #include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidAssetPackage.hpp"
 #include "platform/android/AndroidAssetReader.hpp"
+#include "platform/android/AndroidBackgroundAudio.hpp"
 #include "platform/android/AndroidContext.hpp"
 #include "platform/android/AndroidDeviceInfo.hpp"
 #include "platform/android/AndroidDisplays.hpp"
@@ -33,7 +34,7 @@ namespace haylen::platform {
 
 port::Services AndroidServices::create() {
     const auto services = std::make_shared<AndroidServices>();
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .network = services, .backgroundAudio = services, .turnScreen = std::make_shared<AndroidTurnScreen>(), .accessibility = services, .video = services, .fonts = services};
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .network = services, .turnScreen = std::make_shared<AndroidTurnScreen>(), .accessibility = services, .video = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<AndroidBackgroundAudio>())}};
 }
 
 std::string_view AndroidServices::getName() const noexcept {
@@ -201,15 +202,6 @@ std::string AndroidServices::explainBlockedSocket(std::intptr_t socket) {
 // Android is the only platform where the project of an app declares network access, through the permission `INTERNET` of its manifest.
 std::string AndroidServices::getNetworkRequirement() {
     return JavaBridge::getNetworkRequirement();
-}
-
-// The process keeps running in the background with the frames of the runtime while the foreground service of the type `mediaPlayback` that the app declares runs, so Android never freezes it there.
-bool AndroidServices::isDeclared() {
-    return JavaBridge::isBackgroundAudioDeclared();
-}
-
-void AndroidServices::setEnabled(bool value) {
-    JavaBridge::setBackgroundAudio(value);
 }
 
 bool AndroidServices::isTreeWanted() {

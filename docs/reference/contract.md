@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 14 of the contract.
+The engine follows version 15 of the contract.
 
 ## The context core
 
@@ -496,7 +496,18 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the reports of native crashes and the displays that plugins show the app on.
+
+### `haylen.platform.BackgroundAudio`
+
+A singleton service. The audio of an app in the background, on a platform that halts apps in the background unless they declare to the system that they play audio there, such as iOS and Android. The runtime of such a platform runs the frames of an app that plays there, so the mixer keeps its streams full. The C++ layer calls it through `platform::BackgroundAudioClient` and implements it through `platform::BackgroundAudioProvider`.
+
+Without a provider: This platform keeps every app running in the background, so the audio of an app keeps playing there without a declaration.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `isDeclared()` | `bool` | `frame` | None | Answers whether the app declared to the system that it plays audio in the background, as its bundle or its manifest holds it. |
+| `setEnabled(value: bool)` | Nothing | `frame` | None | Keeps the frames of an app that plays audio in the background running there, or lets the system halt them, which the engine asks for only within what the app declared. |
 
 ### `haylen.platform.CrashReports`
 

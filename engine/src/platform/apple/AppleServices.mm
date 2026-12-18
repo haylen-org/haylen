@@ -60,7 +60,7 @@ port::Services AppleServices::create() {
 #if TARGET_OS_OSX
     registered.desktop = std::make_shared<AppleDesktopService>();
 #else
-    registered.backgroundAudio = std::make_shared<AppleBackgroundAudio>();
+    registered.provisions.push_back(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
 #endif
 #if TARGET_OS_VISION
     registered.windowSize = std::make_shared<AppleWindowSize>();
