@@ -6,6 +6,7 @@
 #include "haylen/platform/Event.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/android/AndroidRuntime.hpp"
 #include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
@@ -41,9 +42,10 @@ void AndroidTextInput::receiveAction(jlong field, jint action) {
     Player::postEvent({.type = Event::Type::TextAction, .textEdit = {.field = static_cast<std::uint64_t>(field)}, .textAction = static_cast<Action>(action)});
 }
 
-// The frame arrives in window pixels, which the runtime turns into framebuffer pixels on the frame thread.
+// The frame arrives in pixels of the window.
 void AndroidTextInput::receiveKeyboard(jint x, jint y, jint width, jint height) {
-    Player::postEvent({.type = Event::Type::KeyboardChanged, .keyboardFrame = {static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height)}});
+    const math::Rect frame{static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height)};
+    AndroidRuntime::get().postWindowEvent({.type = Event::Type::KeyboardChanged, .keyboardFrame = frame});
 }
 
 } // namespace haylen::platform

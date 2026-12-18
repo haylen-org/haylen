@@ -23,7 +23,6 @@ jclass JavaBridge::byteArrayClass = nullptr;
 jclass JavaBridge::bridgeClass = nullptr;
 jmethodID JavaBridge::dispatchMethod = nullptr;
 jmethodID JavaBridge::cancelMethod = nullptr;
-jmethodID JavaBridge::setAppRunningMethod = nullptr;
 jclass JavaBridge::pluginsClass = nullptr;
 jmethodID JavaBridge::reportErrorMethod = nullptr;
 jclass JavaBridge::textInputClass = nullptr;
@@ -85,7 +84,6 @@ jint JavaBridge::load(JavaVM* vm) {
 
     dispatchMethod = findMethod(*env, bridgeClass, "dispatch", "(J[B[B[[B[J)V");
     cancelMethod = findMethod(*env, bridgeClass, "cancel", "(J)V");
-    setAppRunningMethod = findMethod(*env, bridgeClass, "setAppRunning", "(Z)V");
     reportErrorMethod = findMethod(*env, pluginsClass, "reportError", "([B)V");
     editMethod = findMethod(*env, textInputClass, "edit", "([B)V");
     finishMethod = findMethod(*env, textInputClass, "finish", "()V");
@@ -113,8 +111,9 @@ jint JavaBridge::load(JavaVM* vm) {
     showTurnScreenMethod = findMethod(*env, turnScreenClass, "show", "(IIIII)V");
     hideTurnScreenMethod = findMethod(*env, turnScreenClass, "hide", "()V");
     const jmethodID idsMethod = findMethod(*env, pluginsClass, "ids", "()[B");
+    const jmethodID attachNativeMethod = findMethod(*env, bridgeClass, "attachNative", "()V");
 
-    for (const jmethodID method : {dispatchMethod, cancelMethod, setAppRunningMethod, reportErrorMethod, editMethod, finishMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, localNetworkAllowedMethod, openOutputMethod, closeOutputMethod, showTurnScreenMethod, hideTurnScreenMethod, idsMethod}) {
+    for (const jmethodID method : {dispatchMethod, cancelMethod, reportErrorMethod, editMethod, finishMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, localNetworkAllowedMethod, openOutputMethod, closeOutputMethod, showTurnScreenMethod, hideTurnScreenMethod, idsMethod, attachNativeMethod}) {
         if (method == nullptr) {
             return JNI_ERR;
         }
@@ -129,6 +128,12 @@ jint JavaBridge::load(JavaVM* vm) {
     varn::http::client::AndroidHttpBridge::publish(vm);
 
     if (!varn::dataview::DataViewJni::publish(env)) {
+        return JNI_ERR;
+    }
+
+    // The events that Java kept until this library loaded reach the bridge relay now, which keeps them for the first app.
+    env->CallStaticVoidMethod(bridgeClass, attachNativeMethod);
+    if (clearException(*env)) {
         return JNI_ERR;
     }
 
@@ -178,12 +183,6 @@ void JavaBridge::dispatch(std::uint64_t id, std::string_view method, std::string
 void JavaBridge::cancel(std::uint64_t id) {
     JNIEnv& env = getEnv();
     env.CallStaticVoidMethod(bridgeClass, cancelMethod, static_cast<jlong>(id));
-    clearException(env);
-}
-
-void JavaBridge::setAppRunning(bool value) {
-    JNIEnv& env = getEnv();
-    env.CallStaticVoidMethod(bridgeClass, setAppRunningMethod, static_cast<jboolean>(value ? JNI_TRUE : JNI_FALSE));
     clearException(env);
 }
 

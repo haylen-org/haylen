@@ -12,6 +12,7 @@
 #include <string>
 #include <thread>
 
+#include "haylen/platform/Event.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/android/AndroidFramePacer.hpp"
 #include "platform/android/AndroidGraphics.hpp"
@@ -62,6 +63,9 @@ class AndroidRuntime final {
 
     // Runs the task on the frame thread in order with the messages of the activity, or at once on this thread while the frame thread does not run, from any thread, and returns the sequence of its message for `waitHandled`, or 0 when it ran at once.
     std::uint64_t runOnFrameThread(std::function<void()> task);
+
+    // Hands the frame thread an event of another thread whose position and keyboard frame are in pixels of the window, which it turns into framebuffer pixels at the scale that the window has as the event arrives, from any thread.
+    void postWindowEvent(Event event);
 
     void waitHandled(std::uint64_t sequence) {
         messages.waitHandled(sequence);
@@ -115,6 +119,7 @@ class AndroidRuntime final {
     void replaceLostDevice();
     [[nodiscard]] int tick();
     void finishFrame();
+    void reportBack();
     void end();
     [[nodiscard]] static double getTime() noexcept;
 
@@ -155,6 +160,9 @@ class AndroidRuntime final {
     bool stopping = false;
     bool quitRequested = false;
     bool quitOrdered = false;
+
+    // Whether the activity last heard that the app takes the back button. Each activity starts with its back callback enabled, and every app that starts holds back until its first frame.
+    bool backReported = true;
 };
 
 } // namespace haylen::platform

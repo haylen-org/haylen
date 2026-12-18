@@ -29,6 +29,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Insets.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/LinksProvider.hpp"
@@ -36,6 +37,9 @@
 #include "haylen/port/Host.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/ContractAnswers.hpp"
+#include "platform/NativeHost.hpp"
+#include "platform/NativeViews.hpp"
+#include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -88,6 +92,8 @@ class PlayerTest : public ::testing::Test {
         BackMisrouted = 8,
         WindowlessStartMissed = 9,
         EventsLost = 10,
+        BackLeftStartingApp = 11,
+        EdgesMisplaced = 12,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -209,6 +215,34 @@ class PlayerTest : public ::testing::Test {
         void setMaxPixelDensity(float) noexcept override {}
     };
 
+    // The native window of a platform whose framebuffer holds a number of pixels in each unit of the window that the test changes.
+    class ScaledWindow final : public NativeWindow {
+      public:
+        void setScale(float value) noexcept {
+            scale = value;
+        }
+
+      protected:
+        [[nodiscard]] bool queryOpen() const noexcept override {
+            return true;
+        }
+        [[nodiscard]] void* queryHandle() const noexcept override {
+            return nullptr;
+        }
+        [[nodiscard]] void* queryDisplay() const noexcept override {
+            return nullptr;
+        }
+        [[nodiscard]] math::Vec2 queryFramebufferSize() const noexcept override {
+            return {64.0F, 64.0F};
+        }
+        [[nodiscard]] float queryScale() const noexcept override {
+            return scale;
+        }
+
+      private:
+        float scale = 1.0F;
+    };
+
     // The links of a platform that starts a process for every link, which cannot be listened for where the platform refuses them, as when the system refuses the channel that the links of later processes come through.
     class Links final : public platform::LinksProvider {
       public:
@@ -292,7 +326,7 @@ class PlayerTest : public ::testing::Test {
         std::array<char*, 1> arguments{program.data()};
         bool refused = false;
         try {
-            Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone)));
+            Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone)), {});
         } catch (const std::runtime_error&) {
             refused = true;
         }
@@ -334,7 +368,7 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [&made] { return std::move(made); })));
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [&made] { return std::move(made); })), {});
         Player::initialize();
 
         for (int frame = 0; frame < kPlayedFrames; ++frame) {
@@ -387,7 +421,7 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })));
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })), {});
         core::LifetimeSource car;
         Player::getKernel().getEngineHolds().hold("car", car.getLifetime());
         Player::handleEvent({.type = Event::Type::WindowDetached});
@@ -421,7 +455,7 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })));
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })), {});
         Player::initialize();
         Player::frame(1.0 / 60.0);
         if (startedEngines.size() != 1) {
@@ -446,7 +480,39 @@ class PlayerTest : public ::testing::Test {
         return heard && refused ? Outcome::Clean : Outcome::EventsLost;
     }
 
-    // Plays an app that launches another, and tells whether back went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
+    // Plays an app on a window whose scale changes while native views reserve edges in the units of the window, and tells whether the engine read the edges in framebuffer pixels at the scale of each frame.
+    [[nodiscard]] static Outcome reserveEdges(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"name": "Banner"})");
+        ScaledWindow window;
+        window.setScale(2.0F);
+        NativeWindow::install(&window);
+        bool deviceGone = false;
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })), {});
+        Player::initialize();
+        NativeHost::getNativeViews().reserveInsets("banner", {.bottom = 50.0F});
+        Player::frame(1.0 / 60.0);
+        const bool doubled = startedEngines.size() == 1 && startedEngines.back()->getReservedInsets() == math::Insets{.bottom = 100.0F};
+
+        window.setScale(3.0F);
+        Player::frame(1.0 / 60.0);
+        const bool tripled = startedEngines.size() == 1 && startedEngines.back()->getReservedInsets() == math::Insets{.bottom = 150.0F};
+
+        NativeHost::getNativeViews().releaseInsets("banner");
+        Player::cleanup();
+        NativeWindow::install(nullptr);
+        return doubled && tripled ? Outcome::Clean : Outcome::EdgesMisplaced;
+    }
+
+    // Plays an app that launches another, and tells whether back stayed with the first app until it played its first frame, went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
         if (!startProcess(platform)) {
@@ -461,8 +527,9 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = launcher.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })));
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })), {});
         Player::initialize();
+        const bool startingKeeps = startedEngines.size() == 1 && !Player::isBackToSystem();
         Player::frame(1.0 / 60.0);
         if (startedEngines.size() != 1) {
             Player::cleanup();
@@ -487,6 +554,10 @@ class PlayerTest : public ::testing::Test {
 
         const bool stillPlaying = startedEngines.size() == 2 && startedEngines.back()->isRunning();
         Player::cleanup();
+        if (!startingKeeps) {
+            return Outcome::BackLeftStartingApp;
+        }
+
         if (!rootLeaves || !rootKeeps || !launchedKeeps) {
             return Outcome::BackMisrouted;
         }
@@ -507,7 +578,13 @@ TEST_F(PlayerTest, LeavesNothingOfAPlayerWhoseCreationFailed) {
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(createOnFailingPlatform))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
-// A single press of back never ends a launched app, which hears it as escape and leaves only through the hold of the player, while back leaves the first app from its root as the platform asks.
+// Native views reserve edges in the units that the system gives the window, which the engine reads in framebuffer pixels at the scale that the window has in each frame.
+TEST_F(PlayerTest, ReadsTheEdgesThatNativeViewsReserveAtTheScaleOfTheWindow) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(reserveEdges))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// A single press of back never ends a launched app, which hears it as escape and leaves only through the hold of the player, while back stays with an app that starts until its first frame decided whether it takes back and leaves the first app from its root as the platform asks.
 TEST_F(PlayerTest, KeepsALaunchedAppThroughEveryPressOfBack) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(routeBacks))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");

@@ -53,11 +53,22 @@ class Player final {
         App,
     };
 
-    explicit Player(std::unique_ptr<NativeHost> nativeHost);
+    // What the runtime that drives the player allows: whether the audio library of the engine plays through the device of the system while the runtime provides no audio output, whether the window stays on the error screen after a failure that no app recovers from, whether every package plays under an overlay that the embedder edits file by file, and whether the Lua debugger may halt the frame thread inside a frame.
+    struct Options {
+        bool audioDevice = false;
+        bool keepsWindowAfterFailure = false;
+        bool overlaysEveryPackage = false;
+        bool canHaltFrames = false;
+    };
 
-    // Creates the player of the process for the command line with the host of the platform layer. A process that a link launched, with `--link`, hands the link to the instance of the app that runs already where the platform starts a process for every link, and then plays nothing, as `isLaunchForwarded` tells.
-    static void create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost);
+    Player(std::unique_ptr<NativeHost> nativeHost, const Options& options);
+
+    // Creates the player of the process for the command line with the host of the platform layer and what its runtime allows. A process that a link launched, with `--link`, hands the link to the instance of the app that runs already where the platform starts a process for every link, and then plays nothing, as `isLaunchForwarded` tells.
+    static void create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options);
     [[nodiscard]] static bool isLaunchForwarded() noexcept;
+
+    // What the runtime of the player that plays allows.
+    [[nodiscard]] static const Options& getOptions() noexcept;
 
     // The kernel of the process, which every app of the process stands on.
     [[nodiscard]] static core::Kernel& getKernel() noexcept;
@@ -150,7 +161,7 @@ class Player final {
     // Queues a press of the back button of the activity from any thread, which the next frame hands to the app.
     static void postBack();
 
-    // Whether the next press of the back button of the platform goes to the system, which leaves the app. It goes there only from an app that nothing launched and that does not take back, as the engine decides from its app and its open popups, so no single press ever ends a launched app. It runs on the frame thread.
+    // Whether the next press of the back button of the platform goes to the system, which leaves the app. It goes there only from an app that nothing launched, that played its first frame and that does not take back, as the engine decides from its app and its open popups, so no single press ever ends a launched app or an app that still starts. It runs on the frame thread.
     [[nodiscard]] static bool isBackToSystem();
 
     // The GPU device of the running app, which the platform layer tells when the surface of its window changes, or null while no app runs. It runs on the frame thread.
@@ -166,7 +177,7 @@ class Player final {
     static void requestRedraw() noexcept;
 
   private:
-    static void prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost);
+    static void prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options);
 
     // Stands in for the app when its package cannot be opened or its `haylen.json` is invalid, so the window explains the problem instead of closing.
     class FailedApplication final : public core::Application {
@@ -244,6 +255,7 @@ class Player final {
     void deliver(const Event& event);
 
     std::unique_ptr<NativeHost> host;
+    Options allowed;
     DesktopClient desktop;
     math::Vec2 openingSize;
     std::vector<gpu::Device::Api> graphicsApis;
@@ -267,6 +279,9 @@ class Player final {
 
     // Whether the app took the last press of the back button, so its release goes to the same place.
     bool backTaken = false;
+
+    // Whether the app that plays played its first frame, which decides whether it takes back, since the scenes it pushed as it started enter only then.
+    bool played = false;
 
     // When the player started, which the duration of the splash counts from, and whether the launch screen ended.
     std::chrono::steady_clock::time_point launched = std::chrono::steady_clock::now();
