@@ -771,6 +771,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/VideoDecodersService.cpp
   src/platform/NativeCallsService.cpp
   src/platform/NativeRepliesService.cpp
+  src/platform/SafeAreaService.cpp
   src/platform/ScreensService.cpp
   src/platform/VideoStream.cpp
   src/platform/Display.cpp

@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "enums": [
     {
       "name": "AnswerState",
@@ -31,6 +31,16 @@
         {"name": "state", "type": "enum<AnswerState>", "documentation": "How the system answered."},
         {"name": "missing", "type": "list<struct<AnswerRequirement>>", "documentation": "What the app lacks, for an answer of `unsupported`."},
         {"name": "message", "type": "string", "documentation": "The sentence that says why the call did not do its work, or an empty text."}
+      ]
+    },
+    {
+      "name": "EdgeInsets",
+      "documentation": "Insets from the edges of the window, in framebuffer pixels.",
+      "fields": [
+        {"name": "left", "type": "f32", "documentation": "The inset from the left edge."},
+        {"name": "top", "type": "f32", "documentation": "The inset from the top edge."},
+        {"name": "right", "type": "f32", "documentation": "The inset from the right edge."},
+        {"name": "bottom", "type": "f32", "documentation": "The inset from the bottom edge."}
       ]
     }
   ],
@@ -1625,16 +1635,6 @@
       ],
       "structs": [
         {
-          "name": "Insets",
-          "documentation": "The insets of the screen area that the interface of the app must avoid, in framebuffer pixels.",
-          "fields": [
-            {"name": "left", "type": "f32", "documentation": "The inset from the left edge."},
-            {"name": "top", "type": "f32", "documentation": "The inset from the top edge."},
-            {"name": "right", "type": "f32", "documentation": "The inset from the right edge."},
-            {"name": "bottom", "type": "f32", "documentation": "The inset from the bottom edge."}
-          ]
-        },
-        {
           "name": "Fold",
           "documentation": "The fold of a foldable device, or the hinge between the two screens of a dual-screen device, across the window.",
           "fields": [
@@ -1661,7 +1661,7 @@
           "thread": "frame",
           "errors": [],
           "parameters": [],
-          "returns": {"type": "struct<Insets>", "documentation": "The insets in framebuffer pixels."}
+          "returns": {"type": "struct<EdgeInsets>", "documentation": "The insets in framebuffer pixels."}
         },
         {
           "name": "getOrientation",
@@ -1880,6 +1880,33 @@
           "parameters": [
             {"name": "contents", "type": "callback<Contents>", "documentation": "The callback that receives what the clipboard holds."}
           ]
+        }
+      ]
+    },
+    {
+      "name": "SafeArea",
+      "kind": "singleton",
+      "documentation": "The safe area of the window, which the interface of the app keeps inside: the safe area of the screen around the app, or of its simulation, widened on each edge by what the native views of plugins reserve there, and the whole window while the app has no window to show. The engine provides it for every platform.",
+      "events": [
+        {
+          "name": "SafeAreaChanged",
+          "documentation": "The insets of the safe area changed, such as when the device turned, the simulation of the safe area changed, the window attached or a native view reserved an edge.",
+          "fields": [
+            {"name": "left", "type": "f32", "documentation": "The inset from the left edge in framebuffer pixels."},
+            {"name": "top", "type": "f32", "documentation": "The inset from the top edge in framebuffer pixels."},
+            {"name": "right", "type": "f32", "documentation": "The inset from the right edge in framebuffer pixels."},
+            {"name": "bottom", "type": "f32", "documentation": "The inset from the bottom edge in framebuffer pixels."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getInsets",
+          "documentation": "Returns the insets of the safe area from the edges of the window.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<EdgeInsets>", "documentation": "The insets in framebuffer pixels."}
         }
       ]
     }

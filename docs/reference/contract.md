@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 31 of the contract.
+The engine follows version 32 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 #### The enum `AnswerState` of platform
 
@@ -529,6 +529,17 @@ The answer of a call that the system may refuse, which the engine hands the app 
 | `state` | `enum<AnswerState>` | How the system answered. |
 | `missing` | `list<struct<AnswerRequirement>>` | What the app lacks, for an answer of `unsupported`. |
 | `message` | `string` | The sentence that says why the call did not do its work, or an empty text. |
+
+#### The struct `EdgeInsets` of platform
+
+Insets from the edges of the window, in framebuffer pixels.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `left` | `f32` | The inset from the left edge. |
+| `top` | `f32` | The inset from the top edge. |
+| `right` | `f32` | The inset from the right edge. |
+| `bottom` | `f32` | The inset from the bottom edge. |
 
 ### `haylen.platform.VideoDecoder`
 
@@ -1459,7 +1470,7 @@ Without a provider: The screen of this platform is a landscape screen whose whol
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getSafeAreaInsets()` | `struct<Insets>` | `frame` | None | Returns the insets of the screen area that the interface of the app must avoid. |
+| `getSafeAreaInsets()` | `struct<EdgeInsets>` | `frame` | None | Returns the insets of the screen area that the interface of the app must avoid. |
 | `getOrientation()` | `enum<Orientation>` | `frame` | None | Returns the shape of the screen now, `landscape` or `portrait`. |
 | `lockOrientation(orientation: enum<Orientation>, answer: callback<Answer>)` | Nothing | `frame` | `unsupported` | Keeps the screen in the orientations of the lock, or frees it for `any`, and answers once on the frame thread with `granted` once the screen keeps them, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself. |
 | `setStatusBar(value: enum<StatusBar>)` | Nothing | `frame` | None | Shows or hides the status bar with its content color. |
@@ -1516,17 +1527,6 @@ How far a fold is opened.
 | --- | --- |
 | `flat` | The fold is opened flat. |
 | `halfOpened` | The fold is half opened, as a book or a laptop. |
-
-#### The struct `DeviceScreen.Insets` of platform
-
-The insets of the screen area that the interface of the app must avoid, in framebuffer pixels.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `left` | `f32` | The inset from the left edge. |
-| `top` | `f32` | The inset from the top edge. |
-| `right` | `f32` | The inset from the right edge. |
-| `bottom` | `f32` | The inset from the bottom edge. |
 
 #### The struct `DeviceScreen.Fold` of platform
 
@@ -1625,6 +1625,25 @@ What a read of the clipboard found.
 | --- | --- | --- |
 | `answer` | `struct<Answer>` | Whether the system let the app read the clipboard. |
 | `text` | `string` | The text of the clipboard, empty unless the answer is `granted`. |
+
+### `haylen.platform.SafeArea`
+
+A singleton service. The safe area of the window, which the interface of the app keeps inside: the safe area of the screen around the app, or of its simulation, widened on each edge by what the native views of plugins reserve there, and the whole window while the app has no window to show. The engine provides it for every platform. The C++ layer calls it through `platform::SafeAreaClient` and implements it through `platform::SafeAreaProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getInsets()` | `struct<EdgeInsets>` | `frame` | None | Returns the insets of the safe area from the edges of the window. |
+
+#### The event `SafeArea.SafeAreaChanged` of platform
+
+The insets of the safe area changed, such as when the device turned, the simulation of the safe area changed, the window attached or a native view reserved an edge.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `left` | `f32` | The inset from the left edge in framebuffer pixels. |
+| `top` | `f32` | The inset from the top edge in framebuffer pixels. |
+| `right` | `f32` | The inset from the right edge in framebuffer pixels. |
+| `bottom` | `f32` | The inset from the bottom edge in framebuffer pixels. |
 
 ## The context scenes
 
