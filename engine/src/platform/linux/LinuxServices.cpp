@@ -32,9 +32,9 @@
 #include "platform/linux/LinuxSettings.hpp"
 #include "platform/linux/LinuxSystem.hpp"
 #include "platform/sdl/Clipboard.hpp"
-#include "platform/sdl/LinuxDisplays.hpp"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WindowService.hpp"
+#include "platform/sdl/linux/LinuxDisplays.hpp"
 
 namespace haylen::platform {
 
