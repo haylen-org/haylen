@@ -420,7 +420,7 @@ Each platform runs the phases at its own points:
 | The Worker mode of the web | When the worker starts its module. | Right after the early phase, since the module of the worker is the application of the platform. |
 | The headless player and the engine tests | Before the first engine. | Before the first engine. |
 
-A phase that a platform reaches late runs every phase before it that has not run, so `haylen.launch.ready` always follows the others, and a port that calls only `port::Player::launchProcess` with the ready phase still runs all three. The plugins of the process stop in reverse order where the platform reports the end of the process, such as a quit on the desktops, while phones end processes without notice and a web page lives until it closes, so a plugin never relies on `stopProcess` to keep its data.
+A phase that a platform reaches late runs every phase before it that has not run, so `haylen.launch.ready` always follows the others, and a port that calls only the `launch` of `haylen.core.Embedding` with the ready phase still runs all three. The plugins of the process stop in reverse order where the platform reports the end of the process, such as a quit on the desktops, while phones end processes without notice and a web page lives until it closes, so a plugin never relies on `stopProcess` to keep its data.
 
 ### The early exit
 
