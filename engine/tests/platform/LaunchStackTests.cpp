@@ -1,0 +1,110 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/io/MemoryPackage.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/ReturnOverlayStyle.hpp"
+#include "platform/LaunchStack.hpp"
+#include "platform/NativeHost.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::platform {
+
+class LaunchStackTest : public ::testing::Test {
+  protected:
+    [[nodiscard]] std::unique_ptr<DevelopmentSession> makeSession() {
+        return std::make_unique<DevelopmentSession>(host, std::nullopt, std::string());
+    }
+
+    [[nodiscard]] static core::Engine::Launch makeLaunch(bool nativeAccess, math::Color panel) {
+        core::Engine::Launch request;
+        request.nativeAccess = nativeAccess;
+        request.returnOverlay.panel = panel;
+        return request;
+    }
+
+    test::EngineFixture fixture;
+    NativeHost host;
+    LaunchStack stack;
+};
+
+TEST_F(LaunchStackTest, KeepsWhatTheLauncherStartedWithForItsReturn) {
+    std::unique_ptr<DevelopmentSession> session = makeSession();
+    const DevelopmentSession* launcherSession = session.get();
+    const auto launcher = std::make_shared<io::MemoryPackage>("launcher");
+    stack.setArguments({"--test", "PLG-011"});
+    stack.setDevelopmentSession(std::move(session));
+    EXPECT_FALSE(stack.isLaunched());
+
+    stack.push(launcher, makeLaunch(true, math::Color::fromHex(0x102030FFU)));
+
+    EXPECT_TRUE(stack.isLaunched());
+    EXPECT_TRUE(stack.getArguments().empty());
+    EXPECT_EQ(stack.getDevelopmentSession(), nullptr);
+    EXPECT_TRUE(stack.hasNativeAccess());
+    EXPECT_EQ(stack.getReturnOverlay().panel, math::Color::fromHex(0x102030FFU));
+
+    const LaunchStack::Return back = stack.pop();
+
+    EXPECT_FALSE(stack.isLaunched());
+    EXPECT_EQ(back.package, launcher);
+    EXPECT_EQ(back.endedSession, nullptr);
+    EXPECT_EQ(std::vector<std::string>(stack.getArguments().begin(), stack.getArguments().end()), (std::vector<std::string>{"--test", "PLG-011"}));
+    EXPECT_EQ(stack.getDevelopmentSession(), launcherSession);
+    EXPECT_EQ(stack.getReturnOverlay().panel, ReturnOverlayStyle().panel);
+}
+
+TEST_F(LaunchStackTest, HandsBackTheSessionOfTheLaunchedAppAsItEnds) {
+    stack.setDevelopmentSession(makeSession());
+    const DevelopmentSession* launcherSession = stack.getDevelopmentSession();
+    stack.push(std::make_shared<io::MemoryPackage>("launcher"), makeLaunch(true, ReturnOverlayStyle().panel));
+    stack.setDevelopmentSession(makeSession());
+    const DevelopmentSession* launchedSession = stack.getDevelopmentSession();
+
+    const LaunchStack::Return back = stack.pop();
+
+    EXPECT_EQ(back.endedSession.get(), launchedSession);
+    EXPECT_EQ(stack.getDevelopmentSession(), launcherSession);
+}
+
+TEST_F(LaunchStackTest, KeepsNativeAccessOnlyWhileEveryLauncherHasIt) {
+    stack.push(std::make_shared<io::MemoryPackage>("first"), makeLaunch(false, ReturnOverlayStyle().panel));
+    EXPECT_FALSE(stack.hasNativeAccess());
+
+    stack.push(std::make_shared<io::MemoryPackage>("second"), makeLaunch(true, ReturnOverlayStyle().panel));
+    EXPECT_FALSE(stack.hasNativeAccess());
+
+    (void)stack.pop();
+    EXPECT_FALSE(stack.hasNativeAccess());
+
+    (void)stack.pop();
+    EXPECT_TRUE(stack.hasNativeAccess());
+}
+
+TEST_F(LaunchStackTest, RestoresTheColorsOfTheHoldOnNestedReturns) {
+    const auto first = std::make_shared<io::MemoryPackage>("first");
+    const auto second = std::make_shared<io::MemoryPackage>("second");
+    stack.push(first, makeLaunch(true, math::Color::fromHex(0x111111FFU)));
+    stack.push(second, makeLaunch(true, math::Color::fromHex(0x222222FFU)));
+    EXPECT_EQ(stack.getReturnOverlay().panel, math::Color::fromHex(0x222222FFU));
+
+    EXPECT_EQ(stack.pop().package, second);
+    EXPECT_TRUE(stack.isLaunched());
+    EXPECT_EQ(stack.getReturnOverlay().panel, math::Color::fromHex(0x111111FFU));
+
+    EXPECT_EQ(stack.pop().package, first);
+    EXPECT_EQ(stack.getReturnOverlay().panel, ReturnOverlayStyle().panel);
+}
+
+TEST_F(LaunchStackTest, RefusesAReturnWhenNoAppLaunchedTheAppThatPlays) {
+    EXPECT_THROW((void)stack.pop(), std::logic_error);
+}
+
+} // namespace haylen::platform
