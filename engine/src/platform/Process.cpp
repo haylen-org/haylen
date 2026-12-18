@@ -3,6 +3,9 @@
 #include <memory>
 #include <utility>
 
+#include "core/kernel/ServiceRegistry.hpp"
+#include "haylen/core/EmbeddingClient.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "platform/Player.hpp"
 #include "platform/ProcessorCheck.hpp"
 #include "platform/Services.hpp"
@@ -30,6 +33,7 @@ std::optional<std::string_view> Process::start(const Runtime& runtime) {
     }
 
     Player::setRuntime(std::move(plugin));
+    Player::getKernel().getServices().set(core::EmbeddingClient::kName, getEmbedding().getObject());
     return std::nullopt;
 }
 
@@ -43,6 +47,12 @@ SystemStateService& Process::getSystemState() noexcept {
 EventQueueService& Process::getEventQueue() noexcept {
     static EventQueueService& queue = *new EventQueueService();
     return queue;
+}
+
+// The kernel holds the embedding until the process ends, so it is never destroyed.
+EmbeddingService& Process::getEmbedding() noexcept {
+    static EmbeddingService& embedding = *new EmbeddingService();
+    return embedding;
 }
 
 // The native parts of plugins may answer until the process ends, so the replies are never destroyed.
