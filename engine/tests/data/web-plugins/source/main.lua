@@ -1,4 +1,4 @@
--- The app of the plugin check of the web: its plugin requires a feature that the permissions policy of the page refuses and one that the policy does not govern, fails a call with an error of the page and one with a result that JSON cannot carry, answers a call through the web module of the plugin it depends on, and sends events before the app starts, while `haylen test --target web` reads what the page answered.
+-- The app of the plugin check of the web: its plugin requires a feature that the permissions policy of the page refuses and one that the policy does not govern, fails a call with an error of the page and one with a result that JSON cannot carry, answers a call through the web module of the plugin it depends on, and sends events before the app starts, while `haylen engine test --target web` reads what the page answered.
 local async = require('async')
 local log = require('haylen.log')
 local plugin = require('page-plugin')

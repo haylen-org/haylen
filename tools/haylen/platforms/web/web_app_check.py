@@ -10,6 +10,7 @@ from haylen.engine.web_start_report import WebStartReport
 from haylen.model.build_product import BuildProduct
 from haylen.model.start_check_request import StartCheckRequest
 from haylen.model.web_site_files import WebSiteFiles
+from haylen.platforms.web.web_platform import WebPlatform
 from haylen.toolchains.emscripten import Emscripten
 
 
@@ -21,8 +22,8 @@ class WebAppCheck:
 
     def run(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
         api = request.graphics_api
-        if api is not None and api not in WebChecks.GRAPHICS_APIS:
-            raise UnsupportedTargetError(f'The pages of the web draw through "{WebChecks.GRAPHICS_APIS[0]}" or "{WebChecks.GRAPHICS_APIS[1]}", not "{api}".')
+        if api is not None and api not in WebPlatform.GRAPHICS_APIS:
+            raise UnsupportedTargetError(f'The pages of the web draw through "{WebPlatform.GRAPHICS_APIS[0]}" or "{WebPlatform.GRAPHICS_APIS[1]}", not "{api}".')
         if request.device is not None:
             raise UnsupportedTargetError('The start check of the web opens its pages in a headless browser of this machine, so it takes no "--device".')
 
@@ -30,7 +31,7 @@ class WebAppCheck:
         configuration = request.product.configuration.value
         name = product.prepared.product.app.name
         config = json.loads((product.path / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))
-        apis = [api] if api else list(WebChecks.GRAPHICS_APIS)
+        apis = [api] if api else list(WebPlatform.GRAPHICS_APIS)
         with ServedSite(product.path) as served:
             for each in apis:
                 self.context.terminal.step(f'Opening the page of "{name}" in the "{configuration}" configuration on "{each}" in a headless browser')

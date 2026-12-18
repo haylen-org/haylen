@@ -12,9 +12,9 @@ class EngineTests:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, configuration: str, sanitizers: str | None, targets: list[str], shard: SuiteShard | None) -> dict[str, object]:
-        tree = EngineTree(self.context, EngineTree.host_name(configuration, sanitizers))
-        tree.ensure(tree.command(configuration, *EngineTree.host_options(sanitizers)))
+    def run(self, configuration: str, sanitizer: str | None, targets: list[str], shard: SuiteShard | None) -> dict[str, object]:
+        tree = EngineTree(self.context, EngineTree.host_name(configuration, sanitizer))
+        tree.ensure(tree.command(configuration, *EngineTree.host_options(sanitizer)))
         tree.build(targets, configuration)
 
         command: list[object] = [BuildTools.CTEST.require(), "--test-dir", tree.folder, "-C", configuration, "--output-on-failure", "--parallel", str(self.context.jobs)]
@@ -25,4 +25,4 @@ class EngineTests:
             command += shard.ctest_arguments()
         self.context.process.run(command, stream=True)
         self.context.terminal.success("The engine tests passed.")
-        return {"tree": str(tree.folder), "configuration": configuration, "sanitizers": sanitizers, "shard": shard.describe() if shard else None}
+        return {"tree": str(tree.folder), "configuration": configuration, "sanitizer": sanitizer, "shard": shard.describe() if shard else None}

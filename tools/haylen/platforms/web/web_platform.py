@@ -1,6 +1,7 @@
 from types import MappingProxyType
 
 from haylen.model.engine_target import EngineTarget
+from haylen.model.graphics_api import GraphicsApi
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
 from haylen.toolchains.emscripten import Emscripten
@@ -18,7 +19,7 @@ class WebPlatform:
     RUNTIME = "libc++"
     # A page runs in any browser that starts WebGPU or WebGL2, which the loader checks, so the web declares no oldest system.
     MINIMUM = "0"
-    GRAPHICS_APIS = ("webGpu", "webGl2")
+    GRAPHICS_APIS = GraphicsApi.WEB
     SHADER_LANGUAGES = ("wgsl", "glsl300es")
     TARGET = Target("web", SYSTEM, TargetEnvironment.DEVICE, ABIS, TOOLCHAIN, MINIMUM)
     ENGINE = EngineTarget(TARGET, RUNTIME, GRAPHICS_APIS, SHADER_LANGUAGES, frozenset())
