@@ -95,7 +95,7 @@ function PixelSnap:render()
 end
 
 -- The divider and the names of the halves stay still over the views.
-function PixelSnap:renderUi()
+function PixelSnap:ui()
     if not self.stage then
         return
     end

@@ -121,8 +121,8 @@ haylen::core::SceneManager::Options SceneBinding::readOptions(lua_State* L, int 
     lua::Table::readField(L, index, "loadingFadeOut", options.loadingFadeOut);
     lua::Table::readField(L, index, "unloadBeforeLoad", options.unloadBeforeLoad);
 
-    if (lua_getfield(L, index, "params") != LUA_TNIL) {
-        options.params = std::make_shared<lua::Reference>(L, -1);
+    if (lua_getfield(L, index, "parameters") != LUA_TNIL) {
+        options.parameters = lua::VariantConverter::read(L, -1);
     }
 
     lua_pop(L, 1);
@@ -266,17 +266,13 @@ int SceneBinding::popToRoot(lua_State* L) {
     return 1;
 }
 
-// Starts loading a scene with `preload(scene, params)` and returns a promise that resolves with `true` once it loaded, or with `false` when the preload was cancelled.
+// Starts loading a scene with `preload(scene, parameters)` and returns a promise that resolves with `true` once it loaded, or with `false` when the preload was cancelled.
 int SceneBinding::preload(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     (void)lua::ScriptedScene::readProcessMode(L, 1);
-    std::any params;
-    if (!lua_isnoneornil(L, 2)) {
-        params = std::make_shared<lua::Reference>(L, 2);
-    }
-
+    haylen::core::Variant parameters = lua::VariantConverter::read(L, 2);
     haylen::core::SceneManager::Completion completion = pushCompletion(L, 0);
-    lua::Runtime::getEngine(L).getScenes().preload(lua::ScriptedScene::get(L, 1), std::move(params), std::move(completion));
+    lua::Runtime::getEngine(L).getScenes().preload(lua::ScriptedScene::get(L, 1), std::move(parameters), std::move(completion));
     return 1;
 }
 
@@ -446,8 +442,8 @@ int SceneBinding::loadPreload(lua_State* L) {
     return 1;
 }
 
-int SceneBinding::loadParams(lua_State* L) {
-    lua::ScriptedScene::pushParams(L, lua::Userdata::check<haylen::core::SceneLoad>(L, 1).getParams());
+int SceneBinding::loadParameters(lua_State* L) {
+    lua::VariantConverter::push(L, lua::Userdata::check<haylen::core::SceneLoad>(L, 1).getParameters());
     return 1;
 }
 
@@ -473,7 +469,7 @@ int SceneBinding::open(lua_State* L) {
 void SceneBinding::install(lua_State* L) {
     lua::VariantConverter::addObject<haylen::core::Scene>(&pushScene);
     EventsBinding::addPayload<haylen::core::SceneManager::SceneLoadFailed>(&pushLoadFailure);
-    lua::ClassBuilder<haylen::core::SceneLoad>(L).function("progress", &lua::Binding::native<&loadProgress>).function("preload", &lua::Binding::native<&loadPreload>).property("params", &lua::Binding::native<&loadParams>).install();
+    lua::ClassBuilder<haylen::core::SceneLoad>(L).function("progress", &lua::Binding::native<&loadProgress>).function("preload", &lua::Binding::native<&loadPreload>).property("parameters", &lua::Binding::native<&loadParameters>).install();
     lua::Binding::preload(L, "haylen.scene", &open);
 }
 

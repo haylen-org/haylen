@@ -126,7 +126,7 @@ function ComponentTest:drawTarget(target, dt)
     graphics2d.drawEllipse(target.x, target.y, target.width * 0.42, 14, '#40000000')
 end
 
-function ComponentTest:renderUi()
+function ComponentTest:ui()
     if self.stage then
         self.pointer:draw()
     end

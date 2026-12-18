@@ -416,7 +416,7 @@ scene.push({
     enter = function(self)
         self.slots = storage.listSlots()
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         for index, info in ipairs(self.slots) do
             graphics2d.drawText(nil, info.slot .. ', day ' .. tostring(info.summary.day), 80, 60 + index * 40)

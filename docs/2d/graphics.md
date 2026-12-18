@@ -9,11 +9,11 @@ The renderer is `graphics2d::Renderer2D` (`engine/include/haylen/2d/graphics/Ren
 A frame goes through these steps:
 
 1. After the app updates, `Engine::frame` begins the frame of the [frame composer](../graphics/rendering.md#frame-composition) with the viewport and the `clearColor` of `haylen.json`, which begins the frame of the renderer, a source of the composer that `plugins::Graphics2DPlugin` owns.
-2. Scenes and plugins record their draws in `render` and then in `renderUi`. The functions `beginWorld`, `beginScreen` and `beginTarget` open a canvas, and each one closes the canvas before it. Every draw turns its data into GPU instances or vertices at once and stores a draw item with its sort key. During a scene transition this step runs twice: once for the scenes before the change and once for the scenes after it. Each run draws inside a capture of its own image, as [scene transitions](#scene-transitions) explains.
+2. Scenes and plugins record their draws in `render` and then in `ui`. The functions `beginWorld`, `beginScreen` and `beginTarget` open a canvas, and each one closes the canvas before it. Every draw turns its data into GPU instances or vertices at once and stores a draw item with its sort key. During a scene transition this step runs twice: once for the scenes before the change and once for the scenes after it. Each run draws inside a capture of its own image, as [scene transitions](#scene-transitions) explains.
 3. The composer submits the frame, which the profiler shows as `submit`. It asks the renderer to prepare: the renderer creates the render targets that lighting, post-processing and metaballs need, casts the shadow maps of the frame on the task pool, sorts each canvas and merges its items into commands. Once the composer uploaded the textures of the frame, the renderer uploads the instance, vertex and index data of the whole frame. Each canvas then renders its offscreen passes in the order the frame recorded them, the captures render, and the world and screen canvases draw into the passes of their destinations by their order before the composer commits.
 4. The method `Device::collectGarbage` destroys the GPU objects whose last handle went away during the frame.
 
-Canvases only exist inside this window, so draws belong in `render` and `renderUi`, never in `update`. A draw without an open canvas raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
+Canvases only exist inside this window, so draws belong in `render` and `ui`, never in `update`. A draw without an open canvas raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -26,7 +26,7 @@ scene.push({
         graphics2d.beginWorld(camera)
         graphics2d.drawCircle(0, 0, 40, '#FFFFD040')
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Score 120', 40, 40, {size = 48})
     end,
@@ -87,7 +87,7 @@ scene.push({
         graphics2d.beginWorld(camera)
         graphics2d.drawRect({-200, -100, 400, 200}, '#FF3A7D44')
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.draw(mirror.texture, 20, 20, {pivotX = 0, pivotY = 0})
     end,
@@ -136,7 +136,7 @@ scene.push({
     update = function(self, dt)
         time = time + dt
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- The card turns around its center and fades in and out.
         graphics2d.pushTransform(m.transform2d({400, 300}, math.sin(time) * 0.2))
@@ -162,7 +162,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.pushClip({100, 100, 300, 80})
         graphics2d.drawText(nil, 'This line stops at the edge of its box', 100, 110, {size = 40})
@@ -189,7 +189,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawRect({100, 100, 400, 300}, '#3050A0')
         graphics2d.pushClip({100, 100, 400, 300})
@@ -223,7 +223,7 @@ local scene = require('haylen.scene')
 local viewport = require('haylen.viewport')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         local safe = viewport.safeRect()
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Lives 3', safe:left() + 24, safe:top() + 24, {size = 40})
@@ -486,7 +486,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawShape({200, 208, 320, 120}, {radius = 16, color = '#80000000', softness = 24})
         graphics2d.drawShape({200, 200, 320, 120}, {radius = 16, color = '#FF232938', borderWidth = 3, borderColor = '#FF8FB0FF'})
@@ -548,7 +548,7 @@ local tab = {
 }
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawBox({200, 200, 320, 180}, card)
         graphics2d.drawBox({600, 200, 200, 64}, tab)
@@ -563,11 +563,12 @@ In C++, `Renderer2D::drawBox` draws a `Box2D` with a draw order. This scene keep
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 
 class CardScene final : public haylen::core::Scene {
   public:
-    void enter(haylen::core::Engine&) override {
+    void enter(haylen::core::Engine&, const haylen::core::Variant&) override {
         card.background.color = haylen::math::Color::white();
         card.setRadius(16.0F);
         card.setBorder(1.0F, haylen::math::Color::fromHex(0xD5DBE5FFU));
@@ -578,7 +579,7 @@ class CardScene final : public haylen::core::Scene {
         card.shadows = {{.offset = {0.0F, 8.0F}, .blur = 24.0F, .color = haylen::math::Color::fromHex(0x00000040U)}};
     }
 
-    void renderUi(haylen::core::Engine& engine) override {
+    void ui(haylen::core::Engine& engine) override {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawBox({200.0F, 200.0F, 320.0F, 180.0F}, card);
@@ -638,7 +639,7 @@ bubble:moveTo(20, 0):lineTo(220, 0):quadraticTo(240, 0, 240, 20):lineTo(240, 100
 bubble:lineTo(80, 120):lineTo(40, 160):lineTo(50, 120):lineTo(20, 120):quadraticTo(0, 120, 0, 100):lineTo(0, 20):quadraticTo(0, 0, 20, 0):close()
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         bubble:fill(100, 100, {color = '#FFF7F1E3'})
         bubble:stroke(100, 100, {width = 3, join = 'round', color = '#FF3B2F2F'})
@@ -653,20 +654,21 @@ In C++, `Renderer2D::fillPath` and `Renderer2D::strokePath` draw a path with a `
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 
 class RingScene final : public haylen::core::Scene {
   public:
-    void enter(haylen::core::Engine&) override {
+    void enter(haylen::core::Engine&, const haylen::core::Variant&) override {
         ring.arc({0.0F, 0.0F}, 60.0F, 0.0F, haylen::math::Math::kTau);
         ring.close();
         ring.arc({0.0F, 0.0F}, 30.0F, 0.0F, haylen::math::Math::kTau);
         ring.close();
     }
 
-    void renderUi(haylen::core::Engine& engine) override {
+    void ui(haylen::core::Engine& engine) override {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const haylen::math::Transform2D place = haylen::math::Transform2D::compose({400.0F, 300.0F}, 0.0F, {1.5F, 1.5F});
         renderer.beginScreen();
@@ -737,7 +739,7 @@ local scene = require('haylen.scene')
 local panel = graphics2d.newNineSlice(assets.texture('ui/panel.png', {filter = 'linear'}), {borders = {24, 24, 24, 24}, fill = 'tile'})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawNineSlice(panel, {660, 200, 600, 400}, '#FFFFFFFF', {borderScale = 0.75})
     end,
@@ -821,7 +823,7 @@ local scene = require('haylen.scene')
 local heart = assets.vectorImage('icons/heart.svg')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawVector(heart, 100, 100, {width = 24, height = 24, color = '#FFFF8080'})
         graphics2d.drawVector(heart, 300, 100, {width = 240, height = 240, color = '#FFFF8080'})
@@ -840,7 +842,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- Both lines use the default font, so they share one draw call.
         graphics2d.drawText(nil, 'Gold 120', 40, 40, {size = 40})
@@ -858,7 +860,7 @@ local text = require('haylen.text')
 local title = text.layout(nil, 'Haylen Island', {size = 64})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(title, 44, 44, {color = '#80000000'})
         graphics2d.drawText(title, 40, 40, {color = '#FFD166'})
@@ -884,7 +886,7 @@ local scene = require('haylen.scene')
 local portrait = assets.texture('ui/portrait.png', {filter = 'linear'})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.pushMask(function()
             graphics2d.drawCircle(120, 120, 64, '#FFFFFFFF')
@@ -1259,7 +1261,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Score 120', 40, 40, {size = 48})
         for _, item in ipairs(graphics2d.drawn()) do
@@ -1370,13 +1372,14 @@ C++ apps and plugins reach the same renderer through `engine.getService<haylen::
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 
 class NightScene final : public haylen::core::Scene {
   public:
-    void enter(haylen::core::Engine& engine) override {
+    void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
         haylen::graphics2d::SpriteBatch row(engine.getGraphics().getWhiteTexture());
         for (int column = 0; column < 64; ++column) {
             row.add({.position = {static_cast<float>(column) * 32.0F, 0.0F}, .size = {30.0F, 30.0F}, .pivot = {0.0F, 0.0F}, .color = haylen::math::Color::fromHex(0x3A7D44FFU)});
@@ -1391,7 +1394,7 @@ class NightScene final : public haylen::core::Scene {
         renderer.drawLight({.position = {400.0F, 16.0F}, .radius = 240.0F, .color = haylen::math::Color::fromHex(0xFFB060FFU)});
     }
 
-    void renderUi(haylen::core::Engine& engine) override {
+    void ui(haylen::core::Engine& engine) override {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(*engine.getDefaultFont(), "Night 3", {48.0F, 48.0F}, {.size = 48.0F});
     }

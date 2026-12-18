@@ -49,7 +49,7 @@ scene.push({
             graphics2d.drawCircle(x, math.sin(haylen.elapsed() * 2 + index) * 220, 90, '#FFE9C46A')
         end
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- Frosted glass: blur, richer colors, a white haze, a rim of light and a bend at the edge.
         graphics2d.drawGlass({160, 80, 1600, 160}, {radius = 80, blur = 24, saturation = 1.6, tint = '#33FFFFFF', rim = 0.6, refraction = 12})
@@ -153,7 +153,7 @@ local scene = require('haylen.scene')
 local mosaic = graphics2d.newMaterial(assets.shader('shaders/mosaic.shader'), {cell = 24, lines = 0.08})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- The mosaic reads up to half a cell past each pixel, which the refraction keeps ready past the edge.
         graphics2d.drawGlass({600, 300, 720, 480}, {radius = 32, blur = 0, refraction = 12, material = mosaic})

@@ -178,7 +178,7 @@ function Resizable:draw(area)
     end
 end
 
-function Resizable:renderUi()
+function Resizable:ui()
     self.pointer:draw()
 end
 

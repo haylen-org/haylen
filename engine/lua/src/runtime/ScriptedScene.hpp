@@ -1,6 +1,5 @@
 #pragma once
 
-#include <any>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -28,11 +27,8 @@ class ScriptedScene final : public haylen::core::Scene {
     // Returns whether the table at index was ever a scene.
     [[nodiscard]] static bool wasScene(lua_State* L, int index);
 
-    // Pushes the Lua value that `params` carry, or `nil` when they are empty.
-    static void pushParams(lua_State* L, const std::any& params);
-
     void load(haylen::core::Engine& engine, haylen::core::SceneLoad& context) override;
-    void enter(haylen::core::Engine& engine, const std::any& params) override;
+    void enter(haylen::core::Engine& engine, const haylen::core::Variant& parameters) override;
     void enterTransitionFinished(haylen::core::Engine& engine) override;
     void exitTransitionStarted(haylen::core::Engine& engine) override;
     void exit(haylen::core::Engine& engine) override;
@@ -44,8 +40,9 @@ class ScriptedScene final : public haylen::core::Scene {
     void event(haylen::core::Engine& engine, const haylen::platform::Event& event) override;
     void fixedUpdate(haylen::core::Engine& engine, float stepSeconds) override;
     void update(haylen::core::Engine& engine, float deltaSeconds) override;
+    void lateUpdate(haylen::core::Engine& engine, float deltaSeconds) override;
     void render(haylen::core::Engine& engine) override;
-    void renderUi(haylen::core::Engine& engine) override;
+    void ui(haylen::core::Engine& engine) override;
     [[nodiscard]] bool isTransparent() const override;
     [[nodiscard]] haylen::core::ProcessMode getProcessMode() const override;
 

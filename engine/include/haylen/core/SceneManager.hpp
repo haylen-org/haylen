@@ -1,6 +1,5 @@
 #pragma once
 
-#include <any>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -26,6 +25,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
@@ -69,7 +69,7 @@ class SceneManager final {
         Transition transition{};
 
         // Reaches the load and enter hooks of the next scene.
-        std::any params{};
+        Variant parameters{};
 
         // Shows while the next scene loads, once the load took longer than `loadingDelay`, and stays for at least `minimumLoadingTime` once it appears. Without a view the covered frame of the transition shows, or the current scenes.
         std::shared_ptr<LoadingView> loading{};
@@ -206,7 +206,7 @@ class SceneManager final {
     SceneManager(const SceneManager&) = delete;
     SceneManager& operator=(const SceneManager&) = delete;
 
-    // Brings a scene that is not on the stack. A preloaded scene keeps the `params` of its preload, and a scene that unloaded may come again.
+    // Brings a scene that is not on the stack. A preloaded scene keeps the `parameters` of its preload, and a scene that unloaded may come again.
     void push(std::shared_ptr<Scene> scene);
     void push(std::shared_ptr<Scene> scene, Options options);
     void replace(std::shared_ptr<Scene> scene);
@@ -221,7 +221,7 @@ class SceneManager final {
     void popToRoot(Transition transition, Completion completion = {});
 
     // Starts loading a scene in the background. A later push or replace of the scene takes it without loading it again, and waits only for the rest of its load.
-    void preload(std::shared_ptr<Scene> scene, std::any params = {}, Completion completion = {});
+    void preload(std::shared_ptr<Scene> scene, Variant parameters = {}, Completion completion = {});
 
     // Unloads a preloaded scene that no change took, stopping its load when it still runs.
     void cancelPreload(const Scene& scene);
@@ -281,8 +281,9 @@ class SceneManager final {
     void event(const platform::Event& event);
     void fixedUpdate(const FrameClock& clock);
     void update(const FrameClock& clock);
+    void lateUpdate(const FrameClock& clock);
     void render(const SceneView& view);
-    void renderUi(const SceneView& view);
+    void ui(const SceneView& view);
 
     using EffectFactory = std::function<std::shared_ptr<TransitionEffect>(const TransitionEffect::Options& options)>;
 
@@ -388,7 +389,7 @@ class SceneManager final {
     void showLoadingView(const std::shared_ptr<Change>& change);
     void hideLoadingView(Change& change);
 
-    void startLoad(const std::shared_ptr<Scene>& scene, std::any params);
+    void startLoad(const std::shared_ptr<Scene>& scene, Variant parameters);
 
     // Turns a finished or failed load into the state and the events of its scene, and settles the preloads that wait for it.
     void settle(const std::shared_ptr<Scene>& scene);

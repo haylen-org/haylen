@@ -433,7 +433,6 @@ The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2
 - `Trail` (`Trail.hpp`) is the ribbon behind one moving point, and `Ribbon` draws the trails of particles as strokes of the renderer.
 
 ```cpp
-#include <any>
 #include <optional>
 #include <utility>
 
@@ -443,11 +442,12 @@ The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 
 class Campfire final : public haylen::core::Scene {
   public:
-    void enter(haylen::core::Engine& engine, const std::any& params) override {
+    void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
         haylen::particles2d::EmitterConfig config;
         config.texture = engine.getAssets().texture("effects/spark.png");
         config.rate = 60.0F;

@@ -1212,7 +1212,7 @@ local atlas = assets.load('ui/hero.json', 'atlas')
 local panel = atlas:slice('panel')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawNineSlice(panel, {100, 100, 400, 240})
     end,
