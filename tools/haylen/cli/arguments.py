@@ -11,7 +11,10 @@ from haylen.model.product_request import ProductRequest
 
 
 class Arguments:
-    """The arguments that several commands share, with the same names and defaults everywhere: the app folder, the target, the configurations, the architectures and the device."""
+    """The arguments that several commands share, with the same names and defaults everywhere: the app folder, the target, the configurations, the architectures and the device. Every command that acts on an app takes its folder as the positional `app`, and every command that builds names its configuration with `add_config`."""
+
+    # The configurations of apps and SDKs.
+    CONFIGURATIONS = Configuration.names()
 
     @staticmethod
     def add_app(parser: argparse.ArgumentParser) -> None:
@@ -25,24 +28,19 @@ class Arguments:
             required=target_required,
             help='The target by its name, such as "ios-simulator", which "haylen doctor" lists. Without it a command takes the default target of the kind of the app on this machine.',
         )
-        parser.add_argument(
-            "--config",
-            default=configuration.value,
-            choices=[value.value for value in Configuration],
-            help=f'The configuration of the app, "{configuration.value}" by default.',
-        )
-        parser.add_argument(
-            "--engine-config",
-            default="Release",
-            choices=[configuration.value for configuration in Configuration],
-            help='The configuration of the engine SDK, "Release" by default.',
-        )
+        Arguments.add_config(parser, "the app", configuration.value)
+        Arguments.add_config(parser, "the engine SDK", Configuration.RELEASE.value, option="--engine-config")
         parser.add_argument(
             "--architecture",
             action="append",
             dest="architectures",
             help="An architecture to build, which repeats. The default architectures of the target otherwise.",
         )
+
+    @staticmethod
+    def add_config(parser: argparse.ArgumentParser, subject: str, default: str, choices: tuple[str, ...] = CONFIGURATIONS, option: str = "--config") -> None:
+        """Adds the configuration of what a command builds, such as an app, an SDK or a tree of the engine, with its choices and its default."""
+        parser.add_argument(option, default=default, choices=choices, help=f'The configuration of {subject}, "{default}" by default.')
 
     @staticmethod
     def add_device(parser: argparse.ArgumentParser) -> None:
@@ -60,7 +58,7 @@ class Arguments:
     def app_folder(arguments: argparse.Namespace) -> Path:
         folder = Path(arguments.app).expanduser().resolve()
         if not AppManifest.is_app(folder):
-            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of an app, or create one with "haylen new <folder>".')
+            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of an app, or create one with "haylen app new <folder>".')
         return folder
 
     @staticmethod

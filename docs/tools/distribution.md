@@ -8,18 +8,18 @@ The guide covers the targets and their backends, the pipeline, the generated pro
 
 ```sh
 haylen sdk build --target player
-haylen new ~/apps/my-game --name "My Game" --identifier com.example.mygame
+haylen app new ~/apps/my-game --name "My Game" --identifier com.example.mygame
 haylen app run ~/apps/my-game
 haylen sdk build --target ios-simulator
 haylen app run ~/apps/my-game --target ios-simulator
 ```
 
-The command `new` writes the starter app. The command `sdk build` builds the engine SDK of a target once, which every app of the machine then shares. The commands that build an app also build a missing SDK themselves, so `sdk build` only builds it ahead of time. The command `app run` prepares, builds, verifies and launches the app: without `--target` a Lua app plays in the desktop player of this machine in development mode, which reloads edited scripts and assets, and with `--target` it builds for that platform and launches the app on a simulator, an emulator, a device, this computer or a local web server.
+The command `app new` writes the starter app. The command `sdk build` builds the engine SDK of a target once, which every app of the machine then shares. The commands that build an app also build a missing SDK themselves, so `sdk build` only builds it ahead of time. The command `app run` prepares, builds, verifies and launches the app: without `--target` a Lua app plays in the desktop player of this machine in development mode, which reloads edited scripts and assets, and with `--target` it builds for that platform and launches the app on a simulator, an emulator, a device, this computer or a local web server.
 
 An app written in C++ starts the same way, with `--kind cpp`, and goes through the same backends:
 
 ```sh
-haylen new ~/apps/my-cpp-game --kind cpp
+haylen app new ~/apps/my-cpp-game --kind cpp
 haylen sdk build --target android
 haylen app run ~/apps/my-cpp-game --target android
 ```
@@ -308,7 +308,7 @@ Google Play refuses an upload whose `versionCode` is not higher than the last on
 
 ## Category
 
-An app can name its `category` in `haylen.json`, such as `"game"` or `"utility"`. The stores and the app menus of the systems show the app among the apps of its kind. The key is optional and has no default, since only the app knows what it is and a default would label it wrong. An app without it prepares, builds and runs on every target, and every generated project leaves the category out. The command `haylen new` writes the category only when `--category` names one.
+An app can name its `category` in `haylen.json`, such as `"game"` or `"utility"`. The stores and the app menus of the systems show the app among the apps of its kind. The key is optional and has no default, since only the app knows what it is and a default would label it wrong. An app without it prepares, builds and runs on every target, and every generated project leaves the category out. The command `haylen app new` writes the category only when `--category` names one.
 
 ```json
 {
@@ -851,10 +851,10 @@ Apps build against the engine SDK of their target, which `haylen sdk build` inst
 
 The tooling keeps two kinds of templates:
 
-- The app templates of `templates/`, which `haylen new` copies once into a new app: `templates/common` with `haylen.json`, the logo, the bridge handlers of every platform under `native/` and the `.gitignore`, `.editorconfig` and `.clang-format` of an app repository, then `templates/lua` with `source/main.lua` or `templates/cpp` with `src/App.cpp`, whose files replace a common file of the same path. The template of plugins, `templates/plugin`, is what `haylen plugin new` copies.
+- The app templates of `templates/`, which `haylen app new` copies once into a new app: `templates/common` with `haylen.json`, the logo, the bridge handlers of every platform under `native/` and the `.gitignore`, `.editorconfig` and `.clang-format` of an app repository, then `templates/lua` with `source/main.lua` or `templates/cpp` with `src/App.cpp`, whose files replace a common file of the same path. The template of plugins, `templates/plugin`, is what `haylen plugin new` copies.
 - The backend templates, which live with their backend under `tools/haylen/platforms/<backend>/template/` and are inputs of every preparation: the Info.plist files, launch screens, asset catalogs, `main.m` and bridging header of the Apple apps, the Gradle project, asset pack module and native CMake project of Android, the page files of the web, and the CMake projects with their resources of Windows and Linux. An app replaces one of their files through `files`, and never edits them.
 
-A new app holds no platform project. The command `new` writes the name, the orientation and, when the command names them, the identifier and the category into `haylen.json`, gives the window the name as its title, puts the application class of Android in the package of the identifier, or in the package `app` without one, and, for `portrait`, turns the window and the design resolution upright. A C++ app also gets `"kind": "cpp"` and `"cpp": {"sources": ["src"]}`.
+A new app holds no platform project. The command `app new` writes the name, the orientation and, when the command names them, the identifier and the category into `haylen.json`, gives the window the name as its title, puts the application class of Android in the package of the identifier, or in the package `app` without one, and, for `portrait`, turns the window and the design resolution upright. A C++ app also gets `"kind": "cpp"` and `"cpp": {"sources": ["src"]}`.
 
 ### The bridge example
 

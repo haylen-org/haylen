@@ -35,7 +35,7 @@ An engine plugin knows nothing of Lua. A C++ project gives its engine plugin a L
 
 ```sh
 haylen plugin new ~/plugins/my-plugin
-haylen plugin add ~/plugins/my-plugin --app ~/apps/my-game
+haylen plugin add ~/plugins/my-plugin ~/apps/my-game
 ```
 
 The command `plugin new` copies `templates/plugin/` into a folder named after the id of the plugin. It puts the id into the names of the files, classes and modules. The new plugin holds these files:
@@ -80,26 +80,26 @@ return plugin
 ### Commands
 
 ```sh
-haylen plugin add ~/plugins/ads --app ~/apps/my-game
-haylen plugin add https://example.com/plugins/ads.git --ref 1.2.0 --app ~/apps/my-game
-haylen plugin add https://example.com/plugins.git --ref main --path share --reference --app ~/apps/my-game
-haylen plugin add ~/plugins/camera --reference --app ~/apps/my-game
-haylen plugin update share --app ~/apps/my-game
-haylen plugin list --app ~/apps/my-game
-haylen plugin remove ads --app ~/apps/my-game
+haylen plugin add ~/plugins/ads ~/apps/my-game
+haylen plugin add https://example.com/plugins/ads.git --ref 1.2.0 ~/apps/my-game
+haylen plugin add https://example.com/plugins.git --ref main --path share --reference ~/apps/my-game
+haylen plugin add ~/plugins/camera --reference ~/apps/my-game
+haylen plugin update share ~/apps/my-game
+haylen plugin list ~/apps/my-game
+haylen plugin remove ads ~/apps/my-game
 haylen project inspect ~/apps/my-game --target ios-simulator
 ```
 
 | Command | What it does |
 | --- | --- |
-| `plugin add <folder\|repository> [--ref] [--path] [--reference] [--app]` | Copies a plugin into `plugins/<id>/` of the app, replacing an earlier copy, without its git history and build outputs. The source is a plugin folder, or a git repository at the branch, tag or commit that `--ref` names, its default branch otherwise. The plugin lies at the root of the repository, or in the folder inside it that `--path` names, such as `share`. The copy keeps the `.gitignore`, `.editorconfig` and `.clang-format` of the plugin, which never reach the package. With `--reference`, it copies nothing and lists the folder as `path`, or the repository as `git`, `ref` and `path`, as [references](#references) describes, deletes an earlier copy and pins a repository to the commit that its ref names now in [`haylen.lock`](#haylenlock). It lists the plugin in `haylen.json` with an empty text for every required parameter, which the developer fills in, and keeps the values that the app already gives under `parameters`. It writes no default, so every other parameter takes the default of `plugin.json`, also after a newer version of the plugin changed it. |
-| `plugin update <id> [--app]` | Fetches the ref of a plugin that the app references in a git repository and pins the commit that it names now in `haylen.lock`, which every later build takes. |
-| `plugin remove <id> [--app]` | Deletes the entry of the plugin in `haylen.json`, its pin in `haylen.lock` and its copy in `plugins/<id>/` of the app, while a folder or a repository that the app references stays as it is. |
-| `plugin list [--app]` | Lists the plugins that `haylen.json` names with their version, their platforms, where each one comes from and what keeps it from building, such as a required parameter without a value or a folder without `plugin.json`. |
+| `plugin add <folder\|repository> [app] [--ref] [--path] [--reference]` | Copies a plugin into `plugins/<id>/` of the app, replacing an earlier copy, without its git history and build outputs. The source is a plugin folder, or a git repository at the branch, tag or commit that `--ref` names, its default branch otherwise. The plugin lies at the root of the repository, or in the folder inside it that `--path` names, such as `share`. The copy keeps the `.gitignore`, `.editorconfig` and `.clang-format` of the plugin, which never reach the package. With `--reference`, it copies nothing and lists the folder as `path`, or the repository as `git`, `ref` and `path`, as [references](#references) describes, deletes an earlier copy and pins a repository to the commit that its ref names now in [`haylen.lock`](#haylenlock). It lists the plugin in `haylen.json` with an empty text for every required parameter, which the developer fills in, and keeps the values that the app already gives under `parameters`. It writes no default, so every other parameter takes the default of `plugin.json`, also after a newer version of the plugin changed it. |
+| `plugin update <id> [app]` | Fetches the ref of a plugin that the app references in a git repository and pins the commit that it names now in `haylen.lock`, which every later build takes. |
+| `plugin remove <id> [app]` | Deletes the entry of the plugin in `haylen.json`, its pin in `haylen.lock` and its copy in `plugins/<id>/` of the app, while a folder or a repository that the app references stays as it is. |
+| `plugin list [app]` | Lists the plugins that `haylen.json` names with their version, their platforms, where each one comes from and what keeps it from building, such as a required parameter without a value or a folder without `plugin.json`. |
 | `plugin new <folder> [--id]` | Makes a plugin, as [create it](#create-it) describes. The option `--id` defaults to the folder name. |
 | `project inspect [app] [--target] [--config]` | Shows what the plugins give one target: the plugins in load order with their parameters, and every merged contribution with its owners. |
 
-The option `--app` takes an app folder and defaults to the current folder. The options `--ref` and `--path` belong to a git repository, so with a plugin folder they fail with a sentence that says to leave them out. A `--path` that leads outside the repository, as an absolute path, through `..` or through a symbolic link, fails too. The [command reference](../reference/commands.md) lists every option and the JSON result of each command.
+The argument `app` after the plugin is the app folder, the current folder by default. The options `--ref` and `--path` belong to a git repository, so with a plugin folder they fail with a sentence that says to leave them out. A `--path` that leads outside the repository, as an absolute path, through `..` or through a symbolic link, fails too. The [command reference](../reference/commands.md) lists every option and the JSON result of each command.
 
 ## plugin.json
 
@@ -1702,8 +1702,8 @@ A plugin lives in a git repository, so many apps share it. The repository holds 
 5. **Name a release.** Apps add the plugin with `haylen plugin add <repository> --ref <tag>`, with `--path <folder>` in a repository of several plugins, or reference the repository at the tag with `--reference`. The command copies the root of the repository at that tag, or the folder of the plugin that `--path` names in a repository of several plugins, without its git history and its build outputs. Running it again with a new tag replaces the copy and keeps the values that the app gives. An app that references the repository moves to a new tag by changing `ref` in `haylen.json` and running `haylen plugin update <id>`.
 
 ```sh
-haylen plugin add https://example.com/plugins/store.git --ref 2.1.0 --app ~/apps/my-game
-haylen plugin add https://example.com/plugins.git --ref main --path store --app ~/apps/my-game
+haylen plugin add https://example.com/plugins/store.git --ref 2.1.0 ~/apps/my-game
+haylen plugin add https://example.com/plugins.git --ref main --path store ~/apps/my-game
 ```
 
 ## Demo plugin
