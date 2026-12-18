@@ -684,7 +684,7 @@ class HaylenPlugins {
     }
 }
 
-// The overlay layer lies over the canvas and lets the pointer through everywhere except on the elements of plugins, which it places by the anchors of their placements. An element with `reserve` set reserves the edge it sits on, in canvas pixels, and the engine widens the safe area of the app by it.
+// The overlay layer lies over the canvas and lets the pointer through everywhere except on the elements of plugins, which it places by the anchors of their placements. An element with `reserve` set reserves the edge it sits on, in page pixels, and the engine widens the safe area of the app by it.
 class HaylenOverlays {
     static kAnchors = {
         top: [0.5, 0],
@@ -769,17 +769,16 @@ class HaylenOverlays {
             return;
         }
 
-        // The element reserves the edge its anchor names, from the edge of the canvas to its far side, in canvas pixels.
-        const scale = box.width > 0 ? this.page.layout.drawableWidth / box.width : 1;
+        // The element reserves the edge its anchor names, from the edge of the canvas to its far side, in page pixels.
         const reserved = { left: 0, top: 0, right: 0, bottom: 0 };
         if (vertical === 0) {
-            reserved.top = (y + height) * scale;
+            reserved.top = y + height;
         } else if (vertical === 1) {
-            reserved.bottom = (box.height - y) * scale;
+            reserved.bottom = box.height - y;
         } else if (horizontal === 0) {
-            reserved.left = (x + width) * scale;
+            reserved.left = x + width;
         } else {
-            reserved.right = (box.width - x) * scale;
+            reserved.right = box.width - x;
         }
 
         this.reserve(item, reserved);

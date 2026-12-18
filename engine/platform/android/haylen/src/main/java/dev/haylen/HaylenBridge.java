@@ -65,7 +65,7 @@ public final class HaylenBridge {
         }
     }
 
-    // Events that native code sends while no app runs wait here, up to this many of each name, until the next app starts.
+    // Events that Java sends before the native library loads wait here, up to this many of each name, and the engine keeps those that come later while no app runs.
     private static final int KEPT_EVENTS_PER_NAME = 32;
 
     private static final Map<String, Registration> handlers = new ConcurrentHashMap<>();
@@ -77,7 +77,7 @@ public final class HaylenBridge {
         return thread;
     });
     private static final List<KeptEvent> keptEvents = new ArrayList<>();
-    private static boolean appRunning;
+    private static boolean nativeAttached;
     private static volatile HaylenActivity activity;
 
     private HaylenBridge() {}
@@ -103,7 +103,7 @@ public final class HaylenBridge {
         emit(event, payload, retain, false);
     }
 
-    // Sends an event to the app. A retained event that arrives while nothing listens waits for the first listener. The batched events of a name that arrive in one frame reach the app once, as one list in order, which suits sensors and progress. An event sent while no app runs, such as before the first activity loads the native library, waits here until an app starts. A payload that is not JSON is logged and dropped.
+    // Sends an event to the app. A retained event that arrives while nothing listens waits for the first listener. The batched events of a name that arrive in one frame reach the app once, as one list in order, which suits sensors and progress. An event sent while no app runs, such as before the first activity loads the native library or while the app restarts, waits for the next app. A payload that is not JSON is logged and dropped.
     public static void emit(String event, Object payload, boolean retain, boolean batched) {
         HaylenPayload encoded;
         try {
@@ -115,7 +115,7 @@ public final class HaylenBridge {
 
         KeptEvent kept = new KeptEvent(event, utf8(event), encoded, retain, batched);
         synchronized (keptEvents) {
-            if (appRunning) {
+            if (nativeAttached) {
                 kept.send();
                 return;
             }
@@ -159,15 +159,10 @@ public final class HaylenBridge {
         }
     }
 
-    // Called from the frame thread of the engine when an app starts and before it stops. The engine takes events only while an app runs, so the events kept meanwhile reach the app that starts, in order.
-    static void setAppRunning(boolean running) {
+    // Called by the native library once it loaded, which keeps the events that come while no app runs from then on, so the events kept here reach it first, in order.
+    static void attachNative() {
         synchronized (keptEvents) {
-            appRunning = running;
-
-            if (!running) {
-                return;
-            }
-
+            nativeAttached = true;
             for (KeptEvent kept : keptEvents) {
                 kept.send();
             }

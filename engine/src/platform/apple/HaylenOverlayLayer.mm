@@ -3,7 +3,6 @@
 #include "haylen/math/Insets.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/NativeHost.hpp"
-#include "platform/NativeWindow.hpp"
 #import "platform/apple/HaylenOverlayItem+Runtime.h"
 
 using haylen::math::Insets;
@@ -182,12 +181,11 @@ using haylen::platform::NativeHost;
     return constraints;
 }
 
-// A visible view reserves the edge its anchor names, from the edge of the app to its far side, like the overlay of the web runtime. A centered view reserves nothing.
+// A visible view reserves the edge its anchor names, from the edge of the app to its far side, in points, like the overlay of the web runtime. A centered view reserves nothing.
 - (void)reserveEdges {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
         const CGSize size = self.bounds.size;
-        const CGFloat scale = haylen::platform::NativeWindow::getScale();
         for (HaylenOverlayItem* item in items) {
             HaylenPlacement* placement = item.placement;
             if (!item.visible || !placement.reserve || placement.anchor == HaylenPlacementAnchorCenter) {
@@ -199,13 +197,13 @@ using haylen::platform::NativeHost;
             const CGPoint alignment = [HaylenOverlayLayer alignmentOf:placement.anchor];
             Insets insets;
             if (alignment.y < 0.5) {
-                insets.top = static_cast<float>(CGRectGetMaxY(frame) * scale);
+                insets.top = static_cast<float>(CGRectGetMaxY(frame));
             } else if (alignment.y > 0.5) {
-                insets.bottom = static_cast<float>((size.height - CGRectGetMinY(frame)) * scale);
+                insets.bottom = static_cast<float>(size.height - CGRectGetMinY(frame));
             } else if (alignment.x < 0.5) {
-                insets.left = static_cast<float>(CGRectGetMaxX(frame) * scale);
+                insets.left = static_cast<float>(CGRectGetMaxX(frame));
             } else {
-                insets.right = static_cast<float>((size.width - CGRectGetMinX(frame)) * scale);
+                insets.right = static_cast<float>(size.width - CGRectGetMinX(frame));
             }
 
             NativeHost::getNativeViews().reserveInsets(item.key.UTF8String, insets);

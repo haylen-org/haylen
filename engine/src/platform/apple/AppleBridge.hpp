@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "haylen/platform/Bridge.hpp"
-#include "platform/KeptEvents.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::platform {
 
@@ -28,11 +28,8 @@ class AppleBridge final {
     // Runs the cancel block that the handler of a pending call returned, and drops the answer that may still come.
     static void cancel(std::uint64_t call);
 
-    // Sends a native event to the engine, where NSData values anywhere inside the payload cross as byte buffers, and drops a payload that JSON cannot hold. Events sent while no app runs, such as while the app launches or restarts, wait for the next app, up to `KeptEvents::kLimitPerName` of each name.
+    // Sends a native event to the engine through `BridgeRelay::emitOrKeep`, where NSData values anywhere inside the payload cross as byte buffers, and drops a payload that JSON cannot hold. Events sent while no app runs, such as while the app launches or restarts, wait for the next app.
     static void emit(NSString* event, id payload, const Bridge::EmitOptions& options);
-
-    // Follows whether an app runs. When one starts, the events that waited reach its bridge in order.
-    static void setAppRunning(bool value);
 
     [[nodiscard]] static id fromJson(std::string_view text);
 
@@ -61,10 +58,6 @@ class AppleBridge final {
 
     static void fail(std::uint64_t call, NSDictionary* failure);
     static void answer(std::uint64_t call, NSString* method, BOOL ok, id result);
-
-    // The events sent while no app runs, such as the link that opened the app, which native plugins send while it launches.
-    static KeptEvents& waiting;
-    static bool running;
 };
 
 } // namespace haylen::platform

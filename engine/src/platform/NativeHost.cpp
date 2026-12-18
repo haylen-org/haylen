@@ -4,12 +4,14 @@
 #include <string>
 #include <utility>
 
+#include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/FullscreenTarget.hpp"
 #include "haylen/platform/WindowSizeClient.hpp"
 #include "platform/ContractAnswers.hpp"
 #include "platform/ContractDisplays.hpp"
 #include "platform/ContractScreen.hpp"
 #include "platform/ContractWindow.hpp"
+#include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/Services.hpp"
@@ -286,8 +288,26 @@ float NativeHost::getStatusBarHeight() const {
     return deviceScreen.getStatusBarHeight();
 }
 
+// Native views reserve edges in the units that the system gives the window, which the engine reads in framebuffer pixels at the scale the window has in this frame.
 math::Insets NativeHost::getReservedInsets() const {
-    return getNativeViews().getReservedInsets();
+    const math::Insets reserved = getNativeViews().getReservedInsets();
+    if (reserved == math::Insets{}) {
+        return reserved;
+    }
+
+    const float scale = NativeWindow::getScale();
+    return {.left = reserved.left * scale, .top = reserved.top * scale, .right = reserved.right * scale, .bottom = reserved.bottom * scale};
+}
+
+// The mix plays through the audio output of the runtime, or else through the device of the system where the audio library of the engine knows it, and the mixer of a runtime with neither keeps time without sound.
+audio::Mixer::Setup NativeHost::getAudioSetup() const {
+    const AudioOutputClient output = RuntimeServices::find<AudioOutputClient>(Player::getKernel());
+    const bool device = output.isPresent() || Player::getOptions().audioDevice;
+    return {.device = device, .keepsTime = !device, .output = output};
+}
+
+bool NativeHost::canHaltFrames() const noexcept {
+    return Player::getOptions().canHaltFrames;
 }
 
 bool NativeHost::isAppCovered() const {
