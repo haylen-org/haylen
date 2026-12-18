@@ -8,10 +8,10 @@
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
-| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
+| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round, and the M2 Mac haylen-batch-mac4, set up as a second Mac runner of the trains | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-18 04:55, when round7 ended by its timer and its key pair and security group were deleted
+Last updated: 2026-12-18 09:10, when the Mac haylen-batch-mac4 was rented on Scaleway
 
 ## 🏃 Running Now
 
@@ -26,6 +26,7 @@ Last updated: 2026-12-18 04:55, when round7 ended by its timer and its key pair 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | Its lease ended on 2026-12-16 13:35, and with the go of the owner on 2026-12-17 it stays on hourly billing as the Mac runner of the trains until the end of January 2027, while the coordinator watches the stock of Scaleway every 10 minutes to rent more Macs, since every zone shows none | The Apple checks of the cards in doing and testing on a Mac without virtualization, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.16 (estimate) | Just started |
+| 🟢 | haylen-batch-mac4 | 🍎 macOS | M2-M Mac mini | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-18 09:03 | Its lease ends on 2026-12-19 09:03, and the owner approved on 2026-12-18 to rent it as soon as Scaleway had stock | Two more GitHub Actions runners with the label haylen-mac once it is set up like haylen-batch-mac3, so two macOS jobs of a train run at once | Read from Scaleway when it is deleted | Just started |
 
 ### 🔷 Azure
 
