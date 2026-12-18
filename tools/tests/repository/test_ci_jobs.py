@@ -91,7 +91,9 @@ class CiJobsTest:
         carplay = [job for job, fields in jobs.items() if fields["runs-on"] == CiJobsTest.CARPLAY_RUNNER]
         assert carplay, f"The workflow of CI holds no job that runs on the runner with the label {CiJobsTest.CARPLAY_RUNNER}."
         unguarded = [job for job in carplay if jobs[job].get("if") != CiJobsTest.MAC_SCOPE]
-        assert not unguarded, f"These jobs of CI run on the runner with the label {CiJobsTest.CARPLAY_RUNNER} without the condition that the variable HAYLEN_MAC_RUNNER names the Mac of the project: {', '.join(unguarded)}."
+        assert not unguarded, (
+            f"These jobs of CI run on the runner with the label {CiJobsTest.CARPLAY_RUNNER} without the condition that the variable HAYLEN_MAC_RUNNER names the Mac of the project: {', '.join(unguarded)}."
+        )
         guarded = [job for job, fields in jobs.items() if fields.get("if") == CiJobsTest.MAC_SCOPE and fields["runs-on"] != CiJobsTest.CARPLAY_RUNNER]
         assert not guarded, f"These jobs of CI wait for the Mac of the project but run elsewhere than on the runner with the label {CiJobsTest.CARPLAY_RUNNER}: {', '.join(guarded)}."
 
