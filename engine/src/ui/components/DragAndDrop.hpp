@@ -14,7 +14,7 @@ namespace haylen::ui {
 class Component;
 class Context;
 
-// Moves items between slot grids and lists, in one GUI or between GUIs. The pointer drags them through ImGui drag and drop once the gesture arena gives the press of an item to the drag of its node, which the mouse and a pen win past the slop and a finger after a long press, and the keyboard, gamepads and remotes carry them: accept picks the focused item up, the focus moves, and accept drops it. Components only report the move, so the app changes its own data.
+// Moves items between slot grids and lists, in one GUI or between GUIs. The pointer drags them through the drag of the UI context once the gesture arena gives the press of an item to the drag of its node, which the mouse and a pen win past the slop and a finger after a long press, and the keyboard, gamepads and remotes carry them: accept picks the focused item up, the focus moves, and accept drops it. Components only report the move, so the app changes its own data.
 class DragAndDrop final {
   public:
     // What a component learns about the item it drew last: whether the player picked it up or drags it, whether something is carried or dragged over it, and the node and entry dropped on it.
@@ -35,7 +35,10 @@ class DragAndDrop final {
     static void dropCarriedFrom(Context& context, const Component& component);
 
   private:
-    static constexpr const char* kPayload = "haylen.item";
+    // The background of the picture of a drag is lighter than that of a tooltip, so the picture reads as something that moves.
+    static constexpr float kPictureBackgroundAlpha = 0.6F;
+
+    static void drawPicture(Context& context, std::string_view image, const math::Rect& bounds);
 };
 
 } // namespace haylen::ui

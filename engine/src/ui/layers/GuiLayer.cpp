@@ -80,20 +80,47 @@ bool GuiLayer::isPressing() const noexcept {
     return std::ranges::any_of(presses, [](const Press& record) { return record.active && (!record.holder.isEmpty() || !record.pressed.isEmpty()); });
 }
 
-// The mouse that Dear ImGui follows answers through its own layer, so this layer uses the mouse while a node or a region holds its press.
-bool GuiLayer::isUsingPointer(bool) const {
-    const auto holds = [](const Press& record) { return record.active && record.device == PointerEvent::Device::Mouse && (record.native || (!record.pressed.isEmpty() && !record.appPress)); };
-    return std::ranges::any_of(presses, holds);
+// The pointer of the frame lies over the targets that the hit test finds under it, which the nodes read while they draw, so a node knows it is under the pointer from what the person saw.
+void GuiLayer::trackPointer(const std::optional<math::Vec2>& position, bool touch) {
+    for (std::size_t index = 0; index < trackedCount; ++index) {
+        setOver(tracked[index], false);
+    }
+
+    trackedCount = position ? findPath(*position, tracked) : 0;
+    trackedTouch = touch;
+    for (std::size_t index = 0; index < trackedCount; ++index) {
+        setOver(tracked[index], true);
+    }
 }
 
-// A press that a node holds is the UI's, and a press that this layer took for Dear ImGui is the UI's unless it landed on a play area.
-bool GuiLayer::isUsingPress(const PointerEvent& down) const {
+// The mouse that hovers what the GUIs drew is the UI's unless it lies on a play area, and so is the mouse whose press a node holds or that this layer handed Dear ImGui, while a press on a surface that no node holds leaves the mouse to the game once it moves off the GUIs.
+bool GuiLayer::isUsingPointer(bool) const {
     // clang-format off
-    const auto holds = [&down](const Press& record) {
-        return record.active && record.device == down.device && record.id == down.id && (record.native || (!record.pressed.isEmpty() && !record.appPress));
+    const auto holds = [](const Press& record) {
+        const bool held = !record.pressed.isEmpty() || !record.holder.isEmpty();
+        return record.active && record.device == PointerEvent::Device::Mouse && (record.native || record.imgui || (held && !record.appPress));
     };
     // clang-format on
+    const bool hovering = !trackedTouch && trackedCount > 0 && !isPlayArea(tracked[0]);
+    return hovering || std::ranges::any_of(presses, holds);
+}
+
+// A press that a node holds, or that this layer handed Dear ImGui, is the UI's, unless a play area holds it, which keeps it the app's.
+bool GuiLayer::isUsingPress(const PointerEvent& down) const {
+    const auto holds = [this, &down](const Press& record) { return record.active && record.device == down.device && record.id == down.id && isUsingPress(record); };
     return std::ranges::any_of(presses, holds) || below.isUsingPress(down);
+}
+
+bool GuiLayer::isUsingPress(const Press& record) const {
+    if (record.native || record.imgui) {
+        return true;
+    }
+
+    return record.taken && !record.appPress;
+}
+
+bool GuiLayer::isPlayArea(const Target& target) const {
+    return getInterest(target, {}).appPress;
 }
 
 bool GuiLayer::isAnimating() const {
@@ -105,6 +132,8 @@ void GuiLayer::reset() noexcept {
     shown.clear();
     presses.fill(Press{});
     hovers.fill(Hover{});
+    tracked.fill(Target{});
+    trackedCount = 0;
     decisions.clear();
 }
 
@@ -118,14 +147,14 @@ bool GuiLayer::handlePointer(const PointerEvent& event) {
     case PointerEvent::Kind::Cancel:
         return end(event);
     case PointerEvent::Kind::Wheel:
-        return passOn(event);
+        return wheel(event);
     case PointerEvent::Kind::Enter:
         return false;
     case PointerEvent::Kind::Leave:
         break;
     }
 
-    // Dear ImGui heard the moves of a pointer that this layer took, so it hears the pointer leave from this layer too.
+    // A pointer that this layer took moved the pointer of the UI, so it leaves from this layer too.
     Hover* record = findHover(event.device, event.id);
     if (record == nullptr) {
         return false;
@@ -306,7 +335,7 @@ bool GuiLayer::press(const PointerEvent& event) {
         const auto pressing = std::ranges::find_if(members.begin(), members.begin() + static_cast<std::ptrdiff_t>(count), [](const GestureArena::Member& member) { return member.gesture == GestureArena::Gesture::Tap || member.gesture == GestureArena::Gesture::LongPress || member.gesture == GestureArena::Gesture::DragSource; });
         if (pressing != members.begin() + static_cast<std::ptrdiff_t>(count)) {
             record.pressed = record.members[static_cast<std::size_t>(pressing - members.begin())];
-            record.appPress = getInterest(record.pressed, event).appPress;
+            record.appPress = isPlayArea(record.pressed);
         }
     }
 
@@ -314,21 +343,34 @@ bool GuiLayer::press(const PointerEvent& event) {
         record.pressed = {};
     }
 
+    // A press on what the GUIs drew reaches the pointer frame of the UI alone, and a press on a window of Dear ImGui that holds no GUI reaches Dear ImGui.
     collectDecisions(event.time);
-    const bool covered = below.hitTest(event.position);
-    record.taken = covered || (!record.pressed.isEmpty() && !record.appPress);
-    if (covered) {
+    if (depth > 0) {
+        record.taken = true;
+        below.record(event);
+        return true;
+    }
+
+    record.imgui = below.hitTest(event.position);
+    record.taken = record.imgui;
+    if (record.imgui) {
         below.feed(event);
     }
 
     return record.taken;
 }
 
+// A pointer that moves over what the GUIs drew reaches the pointer frame of the UI alone, and elsewhere Dear ImGui hears it where it drew.
 bool GuiLayer::move(const PointerEvent& event) {
     Press* record = findPress(event.device, event.id);
     if (record == nullptr) {
-        const bool taken = passOn(event);
-        hover(event, taken);
+        const std::size_t depth = findPath(event.position, path);
+        if (depth > 0) {
+            below.record(event);
+        }
+
+        const bool taken = depth > 0 || passOn(event);
+        hover(event, depth, taken);
         return taken;
     }
 
@@ -350,11 +392,16 @@ bool GuiLayer::move(const PointerEvent& event) {
         record->pressed = {};
     }
 
-    if (record->taken && !record->native) {
-        below.feed(event);
-    }
-
+    forward(*record, event);
     return record->taken;
+}
+
+void GuiLayer::forward(const Press& record, const PointerEvent& event) {
+    if (record.imgui) {
+        below.feed(event);
+    } else if (record.taken && !record.native) {
+        below.record(event);
+    }
 }
 
 // The mouse and a pen that let go hover again from where they went up.
@@ -374,17 +421,26 @@ bool GuiLayer::end(const PointerEvent& event) {
             static_cast<void>(deliver(record->pressed, event, findPart(record->pressed, event.position)));
         }
 
-        if (taken && !record->native) {
-            below.feed(event);
-        }
+        forward(*record, event);
     }
 
     *record = Press{};
     if (event.kind == PointerEvent::Kind::Up && event.device != PointerEvent::Device::Touch) {
-        hover(event, below.hitTest(event.position));
+        const std::size_t depth = findPath(event.position, path);
+        hover(event, depth, depth > 0 || below.hitTest(event.position));
     }
 
     return taken;
+}
+
+// The wheel over what the GUIs drew reaches the areas that scroll through the pointer frame of the UI alone.
+bool GuiLayer::wheel(const PointerEvent& event) {
+    if (findPath(event.position, path) == 0) {
+        return passOn(event);
+    }
+
+    below.record(event);
+    return true;
 }
 
 bool GuiLayer::passOn(const PointerEvent& event) {
@@ -424,10 +480,7 @@ void GuiLayer::slide(Press& record, const PointerEvent& event) {
         record.pressed = {};
     }
 
-    if (record.taken && !record.native) {
-        below.feed(cancel);
-    }
-
+    forward(record, cancel);
     record.native = true;
     PointerEvent down = event;
     down.kind = PointerEvent::Kind::Down;
@@ -480,8 +533,20 @@ void GuiLayer::setHoveredPart(const Target& target, std::uint32_t part) {
     }
 }
 
+void GuiLayer::setOver(const Target& target, bool over) {
+    if (const std::shared_ptr<PointerRegion> region = target.region.lock()) {
+        region->getState().setOver(over);
+        return;
+    }
+
+    const std::shared_ptr<Gui> gui = target.gui.lock();
+    if (Component* node = gui ? gui->findNode(target.node) : nullptr) {
+        node->getPointerState().setOver(over);
+    }
+}
+
 // The targets the pointer was over and is over share their outer targets, which hear nothing, so the targets it left hear it leave from the innermost out and the targets it reached hear it enter from the outermost in.
-void GuiLayer::hover(const PointerEvent& event, bool taken) {
+void GuiLayer::hover(const PointerEvent& event, std::size_t depth, bool taken) {
     if (event.device == PointerEvent::Device::Touch) {
         return;
     }
@@ -498,7 +563,6 @@ void GuiLayer::hover(const PointerEvent& event, bool taken) {
     }
 
     record->taken = taken;
-    const std::size_t depth = findPath(event.position, path);
     std::size_t shared = 0;
     while (shared < depth && shared < record->depth && path[depth - 1 - shared].isSame(record->path[record->depth - 1 - shared])) {
         ++shared;

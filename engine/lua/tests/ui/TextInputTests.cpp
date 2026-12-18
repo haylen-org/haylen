@@ -1016,4 +1016,24 @@ TEST_F(TextInputTest, SelectsTheTextThatAMouseDragsAcross) {
     EXPECT_EQ(finish, 5) << "The selection runs to the end of the digits under the mouse.";
 }
 
+// A press of the mouse on another control ends the editing of the field and presses the control, as a click outside a native field does.
+TEST_F(TextInputTest, EndsEditingWhenTheMousePressesAnotherControl) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name"}, {"kind": "button", "id": "save", "text": "Save"}]})");
+    const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
+    ASSERT_EQ(fields.size(), 1U);
+    focus(*gui, "name");
+    ASSERT_TRUE(getInput().isEditing());
+
+    // The fields of the platform lie in the units of the window, so the button moves there by the place and the scale of the field.
+    const haylen::math::Rect name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const float scale = fields[0].bounds.width / name.width;
+    const haylen::math::Vec2 save = test::LuaUiFixture::getComponent(*gui, "save").getBounds().getCenter();
+    const haylen::math::Vec2 button = fields[0].bounds.getMin() + (save - name.getMin()) * scale;
+    send({.type = haylen::platform::Event::Type::MouseMove, .position = button});
+    send({.type = haylen::platform::Event::Type::MouseDown, .position = button});
+    send({.type = haylen::platform::Event::Type::MouseUp, .position = button});
+    EXPECT_FALSE(getInput().isEditing());
+    EXPECT_NE(std::ranges::find(events, std::string("save:click {}")), events.end());
+}
+
 } // namespace haylen::lua::ui

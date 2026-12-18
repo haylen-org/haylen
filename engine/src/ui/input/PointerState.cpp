@@ -69,6 +69,7 @@ void PointerState::clear() noexcept {
     press.reset();
     hoverCount = 0;
     hoveredPart = 0;
+    over = false;
 }
 
 } // namespace haylen::ui

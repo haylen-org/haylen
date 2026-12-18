@@ -156,6 +156,9 @@ class TextEditor final {
     [[nodiscard]] static text::Style getTextStyle(Context& context, const Geometry& geometry, bool multiline);
     [[nodiscard]] static Input edit(Context& context, std::string& value, const Options& options, const Geometry& geometry, Editing& editing, ImGuiID id, bool focused);
 
+    // Where the press of the field asks it to start editing: a mouse where it went down and a finger where it tapped, or nothing.
+    [[nodiscard]] static std::optional<math::Vec2> findEditingPress(const Context& context, ImGuiID id);
+
     // Returns the scroll of the text in this frame, from the wheel, a finger, the caret of a focused field and the scroll bar.
     [[nodiscard]] static math::Vec2 scrollText(const Editing& editing, const Options& options, const Geometry& geometry, const TextFieldLayout* field, std::optional<std::size_t> caret, ImGuiID id, float overflow, bool barShown);
 

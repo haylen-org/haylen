@@ -1182,7 +1182,6 @@ void Collection::render(Context& context, const math::Rect& bounds) {
     }
 
     drawContent(context, bounds);
-    context.blockPointer(getBounds());
     report(context);
     noticeHiddenCells(context);
     noteContentSize();
@@ -1265,7 +1264,7 @@ void Collection::drawContent(Context& context, const math::Rect& bounds) {
 // The wheel moves the collection along its axis while its gesture belongs to it, and a finger that drags along its axis takes over from the control it pressed, unless that control edits text.
 void Collection::takeInput(Context& context) {
     const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
-    const bool underPointer = ImGui::IsWindowHovered() && pointer && viewport.contains(*pointer);
+    const bool underPointer = getPointerState().isOver() && pointer && viewport.contains(*pointer);
     idle += delta;
     followWheel(context, underPointer);
     followPress(context, underPointer);
@@ -1749,7 +1748,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
     // The item a press starts on is the one a drag lifts, which the press of a control inside its cell does not hide.
     const PointerFrame& pointer = context.getBackend().getPointer();
     const std::optional<math::Vec2> place = pointer.getPosition();
-    const bool pressedHere = pointer.hasBegun() && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && place && rect.contains(*place) && viewport.contains(*place);
+    const bool pressedHere = pointer.hasBegun() && getPointerState().isOver() && place && rect.contains(*place) && viewport.contains(*place);
     if (reorderable && !lift && pressedHere) {
         pressCandidate = cell.item;
     }

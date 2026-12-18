@@ -83,8 +83,9 @@ class MessageView final {
     void paintIndicator(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect& area);
     void followSwipe(Message& message, float width);
 
-    // Whether a press holds the body, the action or the close button of a message, which holds its stack.
+    // Whether a press holds the body, the action or the close button of a message, or the pointer lies over one of them, which holds its stack.
     [[nodiscard]] static bool isPressed(const Message& message) noexcept;
+    [[nodiscard]] static bool isPointerOver(const Message& message) noexcept;
 
     // Writes what screen readers say of a message into storage every frame reuses: its title, its text and its action.
     void describe(const Message& message);

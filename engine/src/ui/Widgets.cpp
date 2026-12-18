@@ -103,7 +103,6 @@ Widgets::Interaction Widgets::drag(Context& context, const math::Rect& bounds, f
 
 Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect& bounds, float radius, std::string_view label, ImGuiButtonFlags flags, bool claims) {
     const ImGuiID id = ImGui::GetID(label.data(), label.data() + label.size());
-    context.takePointer(bounds);
 
     // Parts scrolled out of view still register, so navigation can reach them and scroll them in. Parts that never take the focus, such as the arrows of a stepper, stay out of navigation.
     const bool navigable = (flags & ImGuiButtonFlags_NoNavFocus) == 0;
@@ -556,7 +555,6 @@ void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Re
 
 Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect& bounds, double& value, double minimum, double maximum, double step) {
     const ImGuiID id = ImGui::GetID("##slider");
-    context.takePointer(bounds);
     context.getFocus().addTarget(id, bounds);
 
     SliderInteraction result{.id = id, .bounds = bounds};
