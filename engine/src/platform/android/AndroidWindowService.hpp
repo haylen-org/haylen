@@ -15,6 +15,13 @@ class AndroidWindowService final : public WindowProvider {
     AndroidWindowService(const AndroidWindowService&) = delete;
     AndroidWindowService& operator=(const AndroidWindowService&) = delete;
 
+    void openFor(GpuApi api) override;
+    [[nodiscard]] GpuApi getApi() noexcept override;
+    [[nodiscard]] bool hasArea() noexcept override;
+    [[nodiscard]] GpuSurface getSurface() override;
+    [[nodiscard]] bool isContextLost() noexcept override;
+    void renewContext() override;
+    void closeSurface() noexcept override;
     [[nodiscard]] math::Vec2 getFramebufferSize() noexcept override;
     [[nodiscard]] float getDpiScale() noexcept override;
     [[nodiscard]] bool isFullscreen() noexcept override;

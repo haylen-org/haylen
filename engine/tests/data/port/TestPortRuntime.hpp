@@ -6,7 +6,6 @@
 
 #include "TestPortAudioOutput.hpp"
 #include "TestPortWindow.hpp"
-#include "haylen/gpu/Device.hpp"
 
 namespace haylen::platform {
 
@@ -18,9 +17,6 @@ class TestPortRuntime final {
     static constexpr double kFrameSeconds = 1.0 / 60.0;
 
     [[nodiscard]] static int run(int argc, char* argv[]);
-
-    // Hands the player the device that the window opened with, and a new device of the same API afterwards.
-    [[nodiscard]] std::unique_ptr<gpu::Device> createDevice();
 
     // Asks the app to quit as a request of the platform does, which closes the window once the app heard it.
     void requestClose() noexcept {
@@ -41,13 +37,10 @@ class TestPortRuntime final {
   private:
     explicit TestPortRuntime(std::shared_ptr<TestPortAudioOutput> output) noexcept : audio(std::move(output)) {}
 
-    [[nodiscard]] bool openWindow();
     [[nodiscard]] int play();
 
     std::shared_ptr<TestPortAudioOutput> audio;
     TestPortWindow window;
-    gpu::Device::Api api = gpu::Device::Api::None;
-    std::unique_ptr<gpu::Device> openedDevice;
     bool closeRequested = false;
     bool closing = false;
 };

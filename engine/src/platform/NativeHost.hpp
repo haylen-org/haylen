@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/gpu/Device.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -31,7 +32,7 @@ class Engine;
 
 namespace haylen::platform {
 
-// The host of every platform layer on a real device, which reaches the system and the window through the services of the platform that the runtime provides. A platform layer derives its host from it and adds its GPU device and what it does as the player starts, plays and stops its apps.
+// The host of every platform layer on a real device, which reaches the system and the window through the services of the platform that the runtime provides and hands the engine the GPU device that the player started. A platform layer that does something as the player starts, plays and stops its apps derives its host from it.
 class NativeHost : public Host {
   public:
     NativeHost();
@@ -88,6 +89,7 @@ class NativeHost : public Host {
     [[nodiscard]] math::Insets getSafeAreaInsets() const override;
     [[nodiscard]] float getStatusBarHeight() const override;
     [[nodiscard]] math::Insets getReservedInsets() const override;
+    [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice() override;
     [[nodiscard]] audio::Mixer::Setup getAudioSetup() const override;
     [[nodiscard]] bool isAppCovered() const override;
     [[nodiscard]] core::Kernel& getKernel() noexcept override;
@@ -156,9 +158,6 @@ class NativeHost : public Host {
 
     // Takes the splash screen of the platform away over the seconds, once the app drew its first complete frame, and shows a window that opened hidden until then.
     void endSplashScreen(float fadeOutSeconds);
-
-    // Prepares the GPU device of the next app and returns whether `createGpuDevice` creates it now. A graphics API whose device the platform hands over in a later turn of its event loop, as WebGPU does in browsers, answers false until the device is ready, while the platform layer keeps running its frames.
-    [[nodiscard]] virtual bool prepareGpuDevice() = 0;
 
   protected:
     void applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) override;

@@ -9,6 +9,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "platform/ContractAnswers.hpp"
+#include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -26,6 +27,37 @@ EM_JS(void, haylen_js_set_cursor, (const char* cursor), {
 // clang-format on
 
 namespace haylen::platform::worker {
+
+void WindowService::openFor(GpuApi api) {
+    Runtime::find()->getWindow().open(Player::getOpeningConfig().window, ContractWindow::read(api));
+}
+
+GpuApi WindowService::getApi() noexcept {
+    return ContractWindow::write(Runtime::find()->getWindow().getApi());
+}
+
+bool WindowService::hasArea() noexcept {
+    Window& window = Runtime::find()->getWindow();
+    window.refresh();
+    return window.getSurfaceSize().hasArea();
+}
+
+GpuSurface WindowService::getSurface() {
+    return ContractOutputs::write(Runtime::find()->getWindow().getSurface());
+}
+
+// The device that replaces a lost one waits until the browser restored the WebGL2 context of the canvas.
+bool WindowService::isContextLost() noexcept {
+    return Runtime::find()->getWindow().isGlContextLost();
+}
+
+void WindowService::renewContext() {
+    Runtime::find()->getWindow().renewGlContext();
+}
+
+void WindowService::closeSurface() noexcept {
+    Runtime::find()->getWindow().close();
+}
 
 math::Vec2 WindowService::getFramebufferSize() noexcept {
     return Runtime::find()->getWindow().getPixelSize();

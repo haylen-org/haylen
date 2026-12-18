@@ -1,5 +1,6 @@
 #include "haylen/port/Player.hpp"
 
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -8,9 +9,9 @@
 
 #include "core/kernel/ServiceRegistry.hpp"
 #include "platform/CrashReportsService.hpp"
+#include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
-#include "port/PortHost.hpp"
 
 namespace haylen::port {
 
@@ -30,13 +31,9 @@ void Player::shutdownProcess() noexcept {
     platform::Player::shutdownProcess();
 }
 
-void Player::create(int argc, char* argv[], std::unique_ptr<Host> host) {
+void Player::create(int argc, char* argv[]) {
     // A port plays sound only through the audio output it provides, and the debugger may halt the frames of the port.
-    platform::Player::create(argc, argv, std::make_unique<PortHost>(std::move(host)), {.audioDevice = false, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true});
-}
-
-const std::vector<gpu::Device::Api>& Player::getGraphicsApis() noexcept {
-    return platform::Player::getGraphicsApis();
+    platform::Player::create(argc, argv, std::make_unique<platform::NativeHost>(), {.audioDevice = false, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true});
 }
 
 void Player::initialize() {

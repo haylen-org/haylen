@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 36 of the contract.
+The engine follows version 37 of the contract.
 
 ## The context core
 
@@ -509,6 +509,23 @@ How the system answered a call that it may refuse.
 | `denied` | The person or the system refused the call. |
 | `unsupported` | The platform has no such capability, or the project of the app lacks a requirement. |
 
+#### The enum `GpuApi` of platform
+
+A graphics API that a GPU device draws through, with the names of `gpu::Device::kApiNames`.
+
+| Value | Description |
+| --- | --- |
+| `none` | No graphics API, such as a window that is not open for one. |
+| `metal` | Metal. |
+| `direct3D11` | Direct3D 11. |
+| `direct3D12` | Direct3D 12. |
+| `vulkan` | Vulkan. |
+| `openGl` | OpenGL. |
+| `openGlEs` | OpenGL ES. |
+| `webGl2` | WebGL2. |
+| `webGpu` | WebGPU. |
+| `port` | The graphics API of the device of a port. |
+
 #### The enum `GpuSurfaceKind` of platform
 
 What the handles of a surface that the GPU device draws into are.
@@ -575,6 +592,7 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 | `sampleCount` | `i32` | The samples of each pixel. |
 | `vsync` | `bool` | Whether the surface presents at the refresh of its display. |
 | `transparent` | `bool` | Whether the window shows what lies behind it through the alpha of its pixels. |
+| `detached` | `bool` | Whether the window of the surface is gone for now, such as the window of an Android activity in the background. A device that draws through the context of the window starts on it without a drawable, any other device starts without a surface, and the runtime hands the device the window once it comes back. |
 
 ### `haylen.platform.VideoDecoder`
 
@@ -1865,12 +1883,19 @@ What the platform reports of an output, which stays valid until the next call.
 
 ### `haylen.platform.Window`
 
-A singleton service. The window that the app draws into, as the platform shows it: the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it. The C++ layer calls it through `platform::WindowClient` and implements it through `platform::WindowProvider`.
+A singleton service. The window that the app draws into, as the platform shows it: the surface that the GPU device of each graphics API draws into, the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it. The C++ layer calls it through `platform::WindowClient` and implements it through `platform::WindowProvider`.
 
 Without a provider: This platform shows no window.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `openFor(api: enum<GpuApi>)` | Nothing | `frame` | `failed`, `unsupported` | Opens the window for a graphics API, or opens it again with what that API draws through, such as a context of OpenGL with its pixel format, a Metal layer, a canvas or the window of an Android activity. Fails with `failed` and a sentence when the system cannot make such a window, so the engine tries the next API. |
+| `getApi()` | `enum<GpuApi>` | `frame` | None | Returns the graphics API that the window is open for, or `none` while it is closed for every API. |
+| `hasArea()` | `bool` | `frame` | None | Reads the size of the window again and returns whether its drawable has pixels to draw into, which a window that its system hides or minimizes may lack. The engine starts no device until it has. |
+| `getSurface()` | `struct<GpuSurface>` | `frame` | `failed`, `unsupported` | Returns the surface that the device of the graphics API of the window draws into. Fails with `failed` and a sentence when the window system hands over no surface that the API draws into. |
+| `isContextLost()` | `bool` | `frame` | None | Returns whether the window waits for its context to come back before a device can replace a lost one, which only a page does while the browser holds the WebGL2 context of its canvas lost. |
+| `renewContext()` | Nothing | `frame` | `failed`, `unsupported` | Readies a new context of OpenGL, OpenGL ES or WebGL2 for the device that replaces a lost one, since a lost context takes no more commands: a new context on a desktop and on Android, and on a page the one context of the canvas, which the browser restored. A window of another graphics API keeps what it has. Fails with `failed` and a sentence when the system cannot make the context. |
+| `closeSurface()` | Nothing | `frame` | None | Closes what the window opened for its graphics API, after a device of that API failed to start, so the engine opens it for the next API. |
 | `getFramebufferSize()` | `vec2` | `frame` | None | Returns the size of the framebuffer of the window in pixels. |
 | `getDpiScale()` | `f32` | `frame` | None | Returns the framebuffer pixels in each point of the window. |
 | `isFullscreen()` | `bool` | `frame` | None | Returns whether the window fills its screen. |
