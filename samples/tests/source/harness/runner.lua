@@ -72,9 +72,11 @@ end
 function runner.start(options)
     runner.quits = options ~= nil and options.quit == true
     local only = options and options.test
+    local sections = navigation.launchedSections()
     runner.queue = {}
     for _, test in ipairs(catalog.tests) do
-        if not catalog.unsupported(test) and catalog.shows(test) and (only == nil or test == only) then
+        local inSections = sections == nil or sections[test.category.section.id] == true
+        if not catalog.unsupported(test) and catalog.shows(test) and inSections and (only == nil or test == only) then
             runner.queue[#runner.queue + 1] = test
         end
     end
