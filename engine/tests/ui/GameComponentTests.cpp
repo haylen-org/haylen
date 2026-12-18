@@ -918,4 +918,26 @@ TEST_F(GameComponentTest, WritesTheOpacityOfAColorOnlyWhenTheFieldHasOne) {
     EXPECT_EQ(std::ranges::find(texts, "#FF2E7D32"), texts.end());
 }
 
+// The square of the picker follows the pointer that pressed it wherever it goes, clamped to the square, and keeps the hue while the color passes through black.
+TEST_F(GameComponentTest, PicksAColorWithThePointerThatHoldsTheSquareOfThePicker) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "colorField", "id": "tint", "value": "#FFFF0000"}]})");
+    frames(2);
+    click(*gui, "tint");
+    frames(3);
+
+    // The ring of the picker marks the color, which a full red puts on the top right corner of the square.
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    const auto ring = std::ranges::find_if(painted.shapes, [](const graphics2d::Shape& shape) { return shape.kind == graphics2d::Shape::Kind::Ellipse && shape.borderColor == math::Color::white(); });
+    ASSERT_NE(ring, painted.shapes.end());
+    const math::Vec2 corner = ring->bounds.getCenter();
+
+    drag(corner + math::Vec2{-4.0F, 4.0F}, corner + math::Vec2{-2000.0F, 2000.0F});
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FF000000"}}));
+
+    drag(corner + math::Vec2{-8.0F, 8.0F}, corner + math::Vec2{2000.0F, -2000.0F});
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0000"}}));
+}
+
 } // namespace haylen::ui
