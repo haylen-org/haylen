@@ -133,6 +133,9 @@ class AndroidBackend(PlatformBackend):
     def devices(self) -> tuple[Device, ...]:
         return AndroidLauncher(self.context).devices()
 
+    def run_architectures(self, target: str, device: str | None) -> tuple[str, ...] | None:
+        return AndroidLauncher(self.context).architectures(device)
+
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         AndroidLauncher(self.context).run(product, launch)
 

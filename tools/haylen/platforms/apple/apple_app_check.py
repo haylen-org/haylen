@@ -61,7 +61,7 @@ class AppleAppCheck:
         if request.graphics_api is not None:
             raise UnsupportedTargetError(f'A Mac app draws through Metal, so the start check of "{target}" takes no "--graphics-api".')
 
-        product = build((Host.architecture(),))
+        product = build(None)
         bundle = AppBundle(self.context, product.path, True)
         name = product.prepared.product.app.name
         for way, description in AppleAppCheck.WAYS.items():

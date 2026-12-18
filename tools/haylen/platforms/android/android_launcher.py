@@ -66,6 +66,10 @@ class AndroidLauncher:
         answer = self.context.process.attempt(self.bridge.command(serial, "shell", "pidof", package), seconds=AndroidLauncher.ANSWER_SECONDS)
         return answer.text.strip()
 
+    def architectures(self, requested: str | None) -> tuple[str, ...]:
+        """The ABI of the connected device that a run plays on, the one that `--device` names or the only one connected, which the run builds alone, as a debug build for one device does on Android."""
+        return (self.bridge.abi(self.bridge.device(requested)),)
+
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         resolved = product.prepared.product
         serial = self.bridge.device(launch.device)

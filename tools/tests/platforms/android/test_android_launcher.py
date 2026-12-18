@@ -48,6 +48,12 @@ class AndroidLauncherTest:
             {"identifier": "R58M", "name": "R58M", "kind": "device", "system": "Android", "version": "", "state": "unauthorized", "targets": ["android"]},
         ]
 
+    def test_a_run_builds_for_the_abi_of_the_device_it_plays_on(self, tmp_path, monkeypatch):
+        fixture = AndroidFixture(tmp_path)
+        monkeypatch.setattr(fixture.context.process, "capture", AndroidLauncherTest.adb)
+        assert AndroidLauncher(fixture.context).architectures(None) == ("x86_64",)
+        assert AndroidLauncher(fixture.context).architectures("emulator-5554") == ("x86_64",)
+
     def test_an_app_built_without_the_abi_of_the_device_stops_before_it_installs(self, tmp_path, monkeypatch):
         fixture = AndroidFixture(tmp_path)
         monkeypatch.setattr(fixture.context.process, "capture", AndroidLauncherTest.adb)
