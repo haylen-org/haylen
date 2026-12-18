@@ -1,13 +1,16 @@
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.model.configuration import Configuration
+from haylen.native.prefix_maps import PrefixMaps
 
 
 class AppleBuildSettings:
-    """Joins the build settings of the app target: the settings of the backend, and the `buildSettings` of the `apple` section of `haylen.json` over them. Every setting is the choice of the app, apart from the settings whose values another owner settles, such as the architectures of the command, the oldest system version or the identity of `haylen.json`. Such a setting takes a value of the app that repeats the value of its owner, and a value that contradicts it stops the preparation with both owners named. The flags of `OTHER_CFLAGS` and `OTHER_LDFLAGS` of the app join the flags of the backend and the SDK, and the settings of every configuration hold in the Release configuration too, whose apps ship without symbols."""
+    """Joins the build settings of the app target: the settings of the backend, and the `buildSettings` of the `apple` section of `haylen.json` over them. Every setting is the choice of the app, apart from the settings whose values another owner settles, such as the architectures of the command, the oldest system version or the identity of `haylen.json`. Such a setting takes a value of the app that repeats the value of its owner, and a value that contradicts it stops the preparation with both owners named. The flags of `OTHER_CFLAGS` and `OTHER_LDFLAGS` of the app join the flags of the backend and the SDK, and the settings of every configuration hold in the Release configuration too, whose apps ship without symbols. The settings of the command line of xcodebuild keep the folders of the machine out of every compile."""
 
     @dataclass(frozen=True)
     class Owned:
@@ -59,4 +62,14 @@ class AppleBuildSettings:
             if name in given:
                 flags = given[name] if isinstance(given[name], list) else [given[name]]
                 settings[name] = [*(base.get(name) or ["$(inherited)"]), *flags]
+        return settings
+
+    @staticmethod
+    def machine(maps: PrefixMaps, compile_folder: Path, configuration: Configuration) -> list[str]:
+        """The settings of the command line that keep the folders of the machine out of every compile of Xcode, the targets of the project and the Swift packages of the plugins alike, which only the command line reaches: the maps, after the flags that the targets give themselves through `$(inherited)`, and in Release the settings of the Swift modules that the dSYM carries. Xcode splits a setting at every space that no quotes hold, so each flag keeps its quotes."""
+        clang = " ".join(f'"{flag}"' for flag in maps.clang(compile_folder))
+        swift = " ".join(f'"{flag}"' for flag in maps.swift())
+        settings = [f"OTHER_CFLAGS=$(inherited) {clang}", f"OTHER_SWIFT_FLAGS=$(inherited) {swift}"]
+        if configuration is Configuration.RELEASE:
+            settings += [f"{name}={value}" for name, value in AppleBuildSettings.SWIFT_MODULES.items()]
         return settings

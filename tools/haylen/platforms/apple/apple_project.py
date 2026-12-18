@@ -22,13 +22,13 @@ from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_native_libraries import AppleNativeLibraries
 from haylen.platforms.apple.apple_scenes import AppleScenes
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
-from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.privacy_manifest import PrivacyManifest
 from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.apple.splash_catalog import SplashCatalog
-from haylen.toolchains.xcodegen import XcodeGen
+from haylen.platforms.apple.xcode_target import XcodeTarget
+from haylen.platforms.apple.xcodegen import XcodeGen
 
 
 class AppleProject:
@@ -64,7 +64,7 @@ class AppleProject:
         ]
     )
 
-    def __init__(self, context: ToolingContext, product: ResolvedProduct, target: AppleTarget, folders: ProductFolders) -> None:
+    def __init__(self, context: ToolingContext, product: ResolvedProduct, target: XcodeTarget, folders: ProductFolders) -> None:
         self.context = context
         self.product = product
         self.target = target
@@ -156,9 +156,9 @@ class AppleProject:
 
         releases = ProtectedReleases.of(self.context, self.product)
         source = ReleasePackage.of(self.product)
-        release = releases.build(source, AppleTarget.RELEASE_PROFILE, self.product.request.previous_release)
+        release = releases.build(source, XcodeTarget.RELEASE_PROFILE, self.product.request.previous_release)
         self.tree.copy_folder(AppleProject.PACKAGE, release.shipped)
-        self.tree.write_bytes(AppleProject.BOOTSTRAP, releases.bootstrap_source(source.app, AppleTarget.RELEASE_PROFILE), ProtectedReleases.BOOTSTRAP_MODE)
+        self.tree.write_bytes(AppleProject.BOOTSTRAP, releases.bootstrap_source(source.app, XcodeTarget.RELEASE_PROFILE), ProtectedReleases.BOOTSTRAP_MODE)
 
     @staticmethod
     def origin(contribution: MergedContribution) -> str:

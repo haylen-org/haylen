@@ -10,8 +10,8 @@ from haylen.model.target_environment import TargetEnvironment
 
 
 @dataclass(frozen=True)
-class AppleTarget:
-    """One Apple target with everything the backend and the engine port know of it: the target with the name that commands take, its system, where it runs, its architectures and its oldest system version, the platform name of plugins, the slice of `Haylen.xcframework` that holds its engine with the SDK of Xcode that builds the slice, the capabilities of the system that the engine uses there, the shader languages of its Metal device, the Xcode platform and the target folder of the template that its app target takes, the lists of system frameworks of the engine that it links, the device family of a target whose devices the app does not choose, which the iPhone and iPad targets leave empty for `IosDevices`, the folder suffix of its products, the destination of xcodebuild and the family of its simulators or devices."""
+class XcodeTarget:
+    """How Xcode builds one Apple target, which the backend and the engine port share: the target with the name that commands take, its system, where it runs, its architectures and its oldest system version, the platform name of plugins, the slice of `Haylen.xcframework` that holds its engine with the SDK of Xcode that builds the slice, the capabilities of the system that the engine uses there, the shader languages of its Metal device, the Xcode platform and the target folder of the template that its app target takes, the lists of system frameworks of the engine that it links, the device family of a target whose devices the app does not choose, which the iPhone and iPad targets leave empty for `IosDevices`, the folder suffix of its products, the destination of xcodebuild and the family of its simulators or devices."""
 
     TOOLCHAIN = "xcode"
     RUNTIME = "libc++"
@@ -73,17 +73,17 @@ class AppleTarget:
             hosts=frozenset({"macos"}),
             host_default=frozenset({AppKind.CPP}) if self.name == "macos" else frozenset(),
             requires=frozenset(),
-            release_profile=AppleTarget.RELEASE_PROFILE,
+            release_profile=XcodeTarget.RELEASE_PROFILE,
             description=self.description,
         )
 
     def engine_target(self) -> EngineTarget:
         """The target of the engine port that builds the slice of this target, named after the slice, which matches this target by what it describes."""
         target = replace(self.target, name=self.slice)
-        return EngineTarget(target, AppleTarget.RUNTIME, AppleTarget.GRAPHICS_APIS, self.shader_languages, self.capabilities)
+        return EngineTarget(target, XcodeTarget.RUNTIME, XcodeTarget.GRAPHICS_APIS, self.shader_languages, self.capabilities)
 
     @staticmethod
     def target_of(name: str, system: str, environment: TargetEnvironment, slice_name: str, architectures: tuple[str, ...], minimum_system_version: str) -> Target:
         """The target of an Apple platform, whose architectures share the binary interface of its slice: the system and environment of the slice with the C++ library of the system."""
         abis = MappingProxyType(dict.fromkeys(architectures, f"apple-{slice_name}"))
-        return Target(name, system, environment, abis, AppleTarget.TOOLCHAIN, minimum_system_version)
+        return Target(name, system, environment, abis, XcodeTarget.TOOLCHAIN, minimum_system_version)

@@ -1,59 +1,43 @@
 import dataclasses
 import shutil
-from types import MappingProxyType
 
 from haylen.cmake.engine_sdk_tree import EngineSdkTree
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.extensions.contract import Contract
 from haylen.extensions.engine_port import EnginePort
-from haylen.model.engine_target import EngineTarget
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.port_description import PortDescription
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
-from haylen.model.target import Target
-from haylen.model.target_environment import TargetEnvironment
+from haylen.platforms.web.web_platform import WebPlatform
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.emscripten import Emscripten
 
 
 class WebPort(EnginePort):
-    """The engine port of the web, which compiles the engine with the pinned Emscripten in one build tree into the web SDK: the web player, which runs any package that the page hands it and draws through WebGPU or WebGL2, whichever starts first among the ones the page asks for, next to the processor of its audio output, the worker of its content store and the page side and the worker of the Worker mode, and the Emscripten CMake package that release runtimes and C++ apps link against. Emscripten keeps no ABI between its versions, so the toolchain of the target names the pinned version."""
+    """The engine port of the web, which compiles the engine with the pinned Emscripten in one build tree into the web SDK: the web player, which runs any package that the page hands it and draws through WebGPU or WebGL2, whichever starts first among the ones the page asks for, next to the processor of its audio output, the worker of its content store and the page side and the worker of the Worker mode, and the Emscripten CMake package that release runtimes and C++ apps link against."""
 
     NAME = "web"
     VERSION = Repository.engine_version()
-    SYSTEM = "web"
-    ARCHITECTURE = "wasm32"
-    ABIS = MappingProxyType({"wasm32": "wasm32-emscripten"})
-    TOOLCHAIN = f"emscripten-{Emscripten.VERSION}"
-    RUNTIME = "libc++"
-    # A page runs in any browser that starts WebGPU or WebGL2, which the loader checks, so the web declares no oldest system.
-    MINIMUM = "0"
-    GRAPHICS_APIS = ("webGpu", "webGl2")
-    SHADER_LANGUAGES = ("wgsl", "glsl300es")
-    TARGET = Target("web", SYSTEM, TargetEnvironment.DEVICE, ABIS, TOOLCHAIN, MINIMUM)
-    ENGINE = EngineTarget(TARGET, RUNTIME, GRAPHICS_APIS, SHADER_LANGUAGES, frozenset())
-    # The runtime of a page loads the processor of its audio output and the worker of its content store from next to its script, a page of the Worker mode loads the page side of the runtime and the worker that runs it from there too, and every page shows the splash of the engine.
-    PLAYER_FILES = ("haylen.js", "haylen.wasm", "haylen-audio-worklet.js", "haylen-content-store.js", "haylen-page.js", "haylen-worker.js", "haylen-splash.css", "haylen-splash.js")
     # The page of the default shell of `haylen_add_app` with its logo, which plays the zipped package that its address names, as `haylen.html?package=app.zip`, and which the sites of apps leave out.
     PLAYER_PAGE = ("haylen.html", "haylen-logo.svg")
     SLICE = "web-wasm32"
     TOOLS = ("cmake", "ninja", "Emscripten", "haylen-shaderc")
 
     def describe(self) -> PortDescription:
-        return PortDescription(WebPort.NAME, Contract.ENGINE_PORT, WebPort.VERSION, (WebPort.ENGINE,), WebPort.TOOLS, (), frozenset())
+        return PortDescription(WebPort.NAME, Contract.ENGINE_PORT, WebPort.VERSION, (WebPlatform.ENGINE,), WebPort.TOOLS, (), frozenset())
 
     def check_environment(self, target: str) -> EnvironmentReport:
         """Needs CMake and Ninja on the path. Emscripten installs on the first build, so its absence is no problem here."""
         return EnvironmentReport((BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), ())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
-        architectures = request.architectures or (WebPort.ARCHITECTURE,)
-        if tuple(architectures) != (WebPort.ARCHITECTURE,):
-            raise UnsupportedTargetError(f'The web builds for "{WebPort.ARCHITECTURE}" alone.')
+        architectures = request.architectures or (WebPlatform.ARCHITECTURE,)
+        if tuple(architectures) != (WebPlatform.ARCHITECTURE,):
+            raise UnsupportedTargetError(f'The web builds for "{WebPlatform.ARCHITECTURE}" alone.')
 
         configuration = request.configuration.value
         tree = EngineSdkTree(self.context, f"web-{configuration.lower()}")
@@ -66,7 +50,7 @@ class WebPort(EnginePort):
         tree.tree.install("haylen-sdk", installed, configuration)
         player = installed / "player"
         player.mkdir()
-        for name in (*WebPort.PLAYER_FILES, *WebPort.PLAYER_PAGE):
+        for name in (*WebPlatform.PLAYER_FILES, *WebPort.PLAYER_PAGE):
             shutil.copy2(tree.folder / "bin" / "haylen" / name, player / name)
 
         files = {
@@ -76,8 +60,8 @@ class WebPort(EnginePort):
             SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix(),
         }
         # The slice holds the graphics APIs that the engine tree built.
-        built = dataclasses.replace(WebPort.ENGINE, graphics_apis=tree.graphics_apis())
-        added = SdkSlice.of(built, (WebPort.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files)
+        built = dataclasses.replace(WebPlatform.ENGINE, graphics_apis=tree.graphics_apis())
+        added = SdkSlice.of(built, (WebPlatform.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files)
         return folder.save(added, ())
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:

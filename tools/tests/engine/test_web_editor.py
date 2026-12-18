@@ -7,7 +7,7 @@ import pytest
 from haylen.engine import web_checks
 from haylen.engine.headless_browser import HeadlessBrowser
 from haylen.engine.web_checks import WebChecks
-from haylen.platforms.web.web_port import WebPort
+from haylen.platforms.web.web_platform import WebPlatform
 from tests.support.recorded_commands import RecordedCommands
 
 
@@ -29,7 +29,7 @@ class WebEditorTest:
     def test_the_page_opens_on_its_own_and_in_the_worker_mode_next_to_the_web_player(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, api: str | None, query: str):
         player = tmp_path / "player"
         player.mkdir()
-        for name in WebPort.PLAYER_FILES:
+        for name in WebPlatform.PLAYER_FILES:
             (player / name).write_text(f"// {name}\n", encoding="utf-8")
         monkeypatch.setattr(WebChecks, "web_player", lambda self: player)
 
@@ -42,7 +42,7 @@ class WebEditorTest:
         recorded = RecordedCommands(tmp_path)
         WebChecks(recorded.context, None).editor(api)
 
-        assert sites == [{*WebPort.PLAYER_FILES, "index.html"}]
+        assert sites == [{*WebPlatform.PLAYER_FILES, "index.html"}]
         alone = f"?{query}" if query else ""
         worker = f"?{query}&hosting=worker" if query else "?hosting=worker"
         assert opened == [

@@ -2,7 +2,7 @@ from typing import ClassVar
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.model.app_manifest import AppManifest
-from haylen.platforms.apple.apple_target import AppleTarget
+from haylen.platforms.apple.xcode_target import XcodeTarget
 
 
 class IosDevices:
@@ -31,7 +31,7 @@ class IosDevices:
         return tuple(device for device in IosDevices.DEFAULT if device in named)
 
     @staticmethod
-    def check(app: AppManifest, target: AppleTarget) -> None:
+    def check(app: AppManifest, target: XcodeTarget) -> None:
         """Fails for a target that the devices of the app contradict, which is the Mac Catalyst app of an app without iPads."""
         if target.name == "catalyst" and IosDevices.IPAD not in IosDevices.of(app):
             raise UnsupportedTargetError(
@@ -40,7 +40,7 @@ class IosDevices:
             )
 
     @staticmethod
-    def device_family(app: AppManifest, target: AppleTarget) -> str:
+    def device_family(app: AppManifest, target: XcodeTarget) -> str:
         """The value of `TARGETED_DEVICE_FAMILY` of a target: the devices of the app on iPhones, iPads and Mac Catalyst, and the family of the target elsewhere."""
         if target.folder != "ios":
             return target.device_family

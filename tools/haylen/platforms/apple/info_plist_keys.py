@@ -2,8 +2,8 @@ from typing import ClassVar
 
 from haylen.model.app_category import AppCategory
 from haylen.model.app_manifest import AppManifest
-from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.ios_devices import IosDevices
+from haylen.platforms.apple.xcode_target import XcodeTarget
 
 
 class InfoPlistKeys:
@@ -44,7 +44,7 @@ class InfoPlistKeys:
     }
 
     @staticmethod
-    def of(app: AppManifest, target: AppleTarget) -> dict[str, object]:
+    def of(app: AppManifest, target: XcodeTarget) -> dict[str, object]:
         window = app.section("window")
         keys: dict[str, object] = {}
         if target.runs_on_mac and app.category is not None:

@@ -3,9 +3,6 @@ import hashlib
 import shutil
 from types import MappingProxyType
 
-from haylen.content.protected_release import ProtectedRelease
-from haylen.content.protected_releases import ProtectedReleases
-from haylen.content.release_package import ReleasePackage
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
@@ -32,7 +29,6 @@ from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
-from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
 from haylen.platforms.android.android_bundle_install import AndroidBundleInstall
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
@@ -43,11 +39,11 @@ from haylen.platforms.android.android_project import AndroidProject
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
 from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.platforms.android.android_verifier import AndroidVerifier
+from haylen.platforms.android.bundletool import Bundletool
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.android_sdk import AndroidSdk
 from haylen.toolchains.build_tools import BuildTools
-from haylen.toolchains.bundletool import Bundletool
 from haylen.toolchains.gradle import Gradle
 from haylen.toolchains.java import Java
 
@@ -112,7 +108,7 @@ class AndroidBackend(PlatformBackend):
 
         release = None
         if product.configuration is Configuration.RELEASE:
-            release = self.release(product)
+            release = AndroidProject.release(self.context, product)
         elif preparation.is_current():
             return preparation.unchanged(folders.project)
 
@@ -122,20 +118,6 @@ class AndroidBackend(PlatformBackend):
         extra |= {AndroidGradleBuild.INSTALL_PACKS: ",".join(packs.install_time), AndroidGradleBuild.DELIVERED_PACKS: ",".join(packs.delivered)}
         preparation.state = dataclasses.replace(preparation.state, extra=MappingProxyType(extra))
         return preparation.finish(tree, folders.project)
-
-    def release(self, product: ResolvedProduct) -> AndroidProject.Release:
-        """Builds the protected release of a release build with the bootstrap that its library compiles in. A release too large for the base module of Google Play keeps the files of its app domain there."""
-        releases = ProtectedReleases.of(self.context, product)
-        source = ReleasePackage.of(product)
-        release = releases.build(source, AndroidPlatform.RELEASE_PROFILE, product.request.previous_release)
-        bootstrap = releases.bootstrap_source(product.app, AndroidPlatform.RELEASE_PROFILE)
-        kept: tuple[str, ...] = ()
-        if ProtectedRelease.size(release.shipped) > AndroidAssetPacks.BASE_RELEASE_LIMIT:
-            kept = releases.app_files(source, release)
-            self.context.terminal.info(
-                "The protected release is larger than the share of the base module of Google Play that the app leaves it, so its content shards go into install-time asset packs."
-            )
-        return AndroidProject.Release(release, bootstrap, kept)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
         return AndroidGradleBuild(self.context).run(prepared)
