@@ -889,13 +889,13 @@ return player
 
 ## From C++
 
-C++ code reaches the same input through these classes:
+C++ code reaches the same input through these classes. The plugin `haylen.input` owns them and provides each one as a service, which `engine.getService<T>()` finds, as it provides `haylen::input::GamepadMotion`, `haylen::input::PointerEmulation` and `haylen::input::AppTextField`:
 
-- The class `haylen::input::Input` of `haylen/input/Input.hpp`, which `engine.getInput()` returns, holds the state of the devices. Its `getTouches()` holds the fingers of the app and `getControlTouches()` the fingers that landed on a touch control. The UI plugin hands it the areas of the touch controls of every frame it draws with `setControlAreas`, and a component of a plugin that draws a touch control of its own marks its area with `Context::addTouchControl`, as the built-in ones do.
-- The class `haylen::input::ActionMap` of `haylen/input/ActionMap.hpp`, which `engine.getActions()` returns, loads the same JSON documents. It also defines and removes actions one by one in code, with `ActionMap::Action` and `ActionMap::Binding`.
-- The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getActionMaps()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
+- The class `haylen::input::Input` of `haylen/input/Input.hpp`, which `engine.getService<haylen::input::Input>()` returns, holds the state of the devices. Its `getTouches()` holds the fingers of the app and `getControlTouches()` the fingers that landed on a touch control. The UI plugin hands it the areas of the touch controls of every frame it draws with `setControlAreas`, and a component of a plugin that draws a touch control of its own marks its area with `Context::addTouchControl`, as the built-in ones do.
+- The class `haylen::input::ActionMap` of `haylen/input/ActionMap.hpp`, whose default map `getDefault()` of `ActionMaps` returns, loads the same JSON documents. It also defines and removes actions one by one in code, with `ActionMap::Action` and `ActionMap::Binding`.
+- The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getService<haylen::input::ActionMaps>()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
 - The class `haylen::input::CommandBuffer` of `haylen/input/CommandBuffer.hpp` types commands from the masks of each step.
-- The function `engine.getVirtualInput()` returns the `haylen::input::VirtualInput` that touch controls write, and `engine.getGestures()` returns the `haylen::input::GestureRecognizer`.
+- The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.
 - The class `haylen::input::Controls` of `haylen/input/Controls.hpp` turns keys, mouse buttons, gamepad buttons and gamepad axes into the names that bindings and Lua use, and back.
 
 The [architecture guide](../core/architecture.md) shows where the frame updates them, and the [Lua guide](../core/lua.md) covers the scripting side.
@@ -903,10 +903,11 @@ The [architecture guide](../core/architecture.md) shows where the frame updates 
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/input/ActionMaps.hpp"
 
 // Moves a hero with the action "move" of the default map, from any device.
 void steer(haylen::core::Engine& engine, haylen::math::Vec2& hero, float dt) {
-    const haylen::input::ActionMap& actions = engine.getActions();
+    const haylen::input::ActionMap& actions = *engine.getService<haylen::input::ActionMaps>().getDefault();
     hero += actions.getVector("move") * (200.0F * dt);
 }
 ```

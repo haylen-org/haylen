@@ -17,6 +17,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/platform/Event.hpp"
@@ -560,7 +561,7 @@ TEST_F(ComponentTest, TouchControlsIgnoreFingersWhileDisabled) {
     // clang-format on
     const haylen::math::Rect stick = getBounds(*gui, "stick");
     const haylen::math::Rect attack = getBounds(*gui, "attack");
-    haylen::input::VirtualInput& controls = getEngine().getVirtualInput();
+    haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
     touch(haylen::platform::Event::Type::TouchBegan, 1, stick.getCenter() + haylen::math::Vec2{50.0F, 0.0F});
     touch(haylen::platform::Event::Type::TouchBegan, 2, attack.getCenter());
     frames(2);
@@ -605,7 +606,7 @@ TEST_F(ComponentTest, HoldsTouchControlsWithoutAllocating) {
     touch(haylen::platform::Event::Type::TouchBegan, 2, attack.getCenter());
     EXPECT_EQ(measure(), empty);
 
-    haylen::input::VirtualInput& controls = getEngine().getVirtualInput();
+    haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
     EXPECT_TRUE(controls.isButtonDown("attackTheNearestEnemy"));
     EXPECT_GT(controls.getStick("moveTheCharacterAround").x, 0.0F);
     touch(haylen::platform::Event::Type::TouchEnded, 1, stick.getCenter() + haylen::math::Vec2{50.0F, 0.0F});
@@ -626,7 +627,7 @@ TEST_F(ComponentTest, SlideInButtonsTakeAFingerThatMovesOntoThem) {
     const haylen::math::Rect jump = getBounds(*gui, "jump");
     const haylen::math::Rect attack = getBounds(*gui, "attack");
     const haylen::math::Rect defend = getBounds(*gui, "defend");
-    haylen::input::VirtualInput& controls = getEngine().getVirtualInput();
+    haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
 
     // A thumb that lands on one button and slides onto the next presses the second and lets go of the first.
     touch(haylen::platform::Event::Type::TouchBegan, 1, jump.getCenter());
@@ -663,7 +664,7 @@ TEST_F(ComponentTest, ScriptsNeverSeeTheFingerOfATouchControl) {
     frames();
     EXPECT_EQ(getLuaFixture().lua("return #input.touches() .. ' ' .. input.touches()[1].id .. ' ' .. tostring(input.mouseDown('left'))"), "1 2 true");
     EXPECT_EQ(getLuaFixture().lua("return tostring(ui.usingPointer(1)) .. ' ' .. tostring(ui.usingPointer(input.touches()[1].id)) .. ' ' .. tostring(ui.usingPointer())"), "true false false");
-    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+    EXPECT_GT(getEngine().getService<haylen::input::VirtualInput>().getStick("move").x, 0.9F);
     touch(haylen::platform::Event::Type::TouchEnded, 1, center + haylen::math::Vec2{600.0F, 0.0F});
     touch(haylen::platform::Event::Type::TouchEnded, 2, center + haylen::math::Vec2{900.0F, 200.0F});
     frames();
@@ -678,7 +679,7 @@ TEST_F(ComponentTest, DrivesVirtualControlsWithSeveralFingers) {
     // clang-format on
     const haylen::math::Rect stick = getBounds(*gui, "stick");
     const haylen::math::Rect attack = getBounds(*gui, "attack");
-    haylen::input::VirtualInput& controls = getEngine().getVirtualInput();
+    haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
 
     touch(haylen::platform::Event::Type::TouchBegan, 1, stick.getCenter() + haylen::math::Vec2{50.0F, 0.0F});
     touch(haylen::platform::Event::Type::TouchBegan, 2, attack.getCenter());
@@ -718,7 +719,7 @@ TEST_F(ComponentTest, PlacesTheRingOfAStickByItsMode) {
         {"kind": "touchStick", "id": "following", "action": "look", "mode": "following", "radius": 50, "deadZone": 0, "width": 400, "height": 400}
     ]})");
     // clang-format on
-    haylen::input::VirtualInput& controls = getEngine().getVirtualInput();
+    haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
     const haylen::math::Vec2 start{100.0F, 200.0F};
 
     // Three fingers land at the same spot of each area and move by the same amount, so each mode shows in the vector it reports.
@@ -766,7 +767,7 @@ TEST_F(ComponentTest, TouchControlsLetGoWhenTheyStopDrawing) {
     // clang-format on
     const haylen::math::Rect stick = getBounds(*gui, "stick");
     const haylen::math::Rect attack = getBounds(*gui, "attack");
-    haylen::input::VirtualInput& controls = getEngine().getVirtualInput();
+    haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
 
     touch(haylen::platform::Event::Type::TouchBegan, 1, stick.getCenter() + haylen::math::Vec2{50.0F, 0.0F});
     touch(haylen::platform::Event::Type::TouchBegan, 2, attack.getCenter());
@@ -805,7 +806,7 @@ TEST_F(ComponentTest, TouchControlsLetGoWhenTheUiStops) {
         {"kind": "touchButton", "id": "attack", "action": "attack", "size": 120}
     ]})");
     // clang-format on
-    haylen::input::VirtualInput& controls = getEngine().getVirtualInput();
+    haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
     touch(haylen::platform::Event::Type::TouchBegan, 1, getBounds(*gui, "stick").getCenter() + haylen::math::Vec2{50.0F, 0.0F});
     touch(haylen::platform::Event::Type::TouchBegan, 2, getBounds(*gui, "attack").getCenter());
     frames(2);
@@ -817,7 +818,7 @@ TEST_F(ComponentTest, TouchControlsLetGoWhenTheUiStops) {
 }
 
 TEST_F(ComponentTest, KeepsMouseClicksOnTheInterfaceFromActions) {
-    getEngine().getActions().load(haylen::core::Json::parse(R"({"actions": [{"name": "attack", "type": "button", "bindings": ["mouse:left", "virtual:attack"]}]})"));
+    getEngine().getService<haylen::input::ActionMaps>().getDefault()->load(haylen::core::Json::parse(R"({"actions": [{"name": "attack", "type": "button", "bindings": ["mouse:left", "virtual:attack"]}]})"));
     auto gui = mount(R"({"kind": "stack", "children": [{"kind": "button", "id": "pause", "text": "Pause", "align": "start"}]})");
     const haylen::math::Vec2 button = getBounds(*gui, "pause").getCenter();
 
@@ -825,8 +826,8 @@ TEST_F(ComponentTest, KeepsMouseClicksOnTheInterfaceFromActions) {
     frames(2);
     pointer(haylen::platform::Event::Type::MouseDown, button);
     frames();
-    EXPECT_TRUE(getEngine().getInput().isPointerCaptured());
-    EXPECT_FALSE(getEngine().getActions().isDown("attack"));
+    EXPECT_TRUE(getEngine().getService<haylen::input::Input>().isPointerCaptured());
+    EXPECT_FALSE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown("attack"));
     pointer(haylen::platform::Event::Type::MouseUp, button);
     frames(2);
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"pause:click"}));
@@ -835,22 +836,22 @@ TEST_F(ComponentTest, KeepsMouseClicksOnTheInterfaceFromActions) {
     frames(2);
     pointer(haylen::platform::Event::Type::MouseDown, {1500.0F, 900.0F});
     frames();
-    EXPECT_FALSE(getEngine().getInput().isPointerCaptured());
-    EXPECT_TRUE(getEngine().getActions().isDown("attack"));
+    EXPECT_FALSE(getEngine().getService<haylen::input::Input>().isPointerCaptured());
+    EXPECT_TRUE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown("attack"));
     pointer(haylen::platform::Event::Type::MouseUp, {1500.0F, 900.0F});
     frames();
 
     // Virtual buttons keep driving actions while the interface owns the pointer.
     pointer(haylen::platform::Event::Type::MouseMove, button);
     frames(2);
-    getEngine().getVirtualInput().setButton("attack", true);
+    getEngine().getService<haylen::input::VirtualInput>().setButton("attack", true);
     frames();
-    EXPECT_TRUE(getEngine().getInput().isPointerCaptured());
-    EXPECT_TRUE(getEngine().getActions().isDown("attack"));
+    EXPECT_TRUE(getEngine().getService<haylen::input::Input>().isPointerCaptured());
+    EXPECT_TRUE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown("attack"));
 }
 
 TEST_F(ComponentTest, KeepsAMousePressWithTheSideThatTookItUntilItIsReleased) {
-    getEngine().getActions().load(haylen::core::Json::parse(R"({"actions": [{"name": "attack", "type": "button", "bindings": ["mouse:left"]}]})"));
+    getEngine().getService<haylen::input::ActionMaps>().getDefault()->load(haylen::core::Json::parse(R"({"actions": [{"name": "attack", "type": "button", "bindings": ["mouse:left"]}]})"));
     auto gui = mount(R"({"kind": "stack", "children": [{"kind": "card", "id": "card", "width": 300, "height": 200, "align": "start"}]})");
     const haylen::math::Vec2 card = getBounds(*gui, "card").getCenter();
 
@@ -859,12 +860,12 @@ TEST_F(ComponentTest, KeepsAMousePressWithTheSideThatTookItUntilItIsReleased) {
     frames(2);
     pointer(haylen::platform::Event::Type::MouseDown, {1500.0F, 900.0F});
     frames();
-    ASSERT_TRUE(getEngine().getActions().isDown("attack"));
+    ASSERT_TRUE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown("attack"));
     pointer(haylen::platform::Event::Type::MouseMove, card);
     frames(2);
-    EXPECT_TRUE(getEngine().getInput().isPointerCaptured());
-    EXPECT_TRUE(getEngine().getActions().isDown("attack"));
-    EXPECT_FALSE(getEngine().getActions().isPressed("attack"));
+    EXPECT_TRUE(getEngine().getService<haylen::input::Input>().isPointerCaptured());
+    EXPECT_TRUE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown("attack"));
+    EXPECT_FALSE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isPressed("attack"));
     pointer(haylen::platform::Event::Type::MouseUp, card);
     frames(2);
 
@@ -873,8 +874,8 @@ TEST_F(ComponentTest, KeepsAMousePressWithTheSideThatTookItUntilItIsReleased) {
     frames();
     pointer(haylen::platform::Event::Type::MouseMove, {1500.0F, 900.0F});
     frames(2);
-    EXPECT_FALSE(getEngine().getInput().isPointerCaptured());
-    EXPECT_FALSE(getEngine().getActions().isDown("attack"));
+    EXPECT_FALSE(getEngine().getService<haylen::input::Input>().isPointerCaptured());
+    EXPECT_FALSE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown("attack"));
 }
 
 // The list of a combo opens on the side of its anchor with room above the on-screen keyboard, so none of its items lies under the keyboard.
@@ -895,7 +896,7 @@ TEST_F(ComponentTest, OpensTheListOfAComboAboveTheKeyboard) {
 
 // Presses the interface answers itself never reach the actions bound to the same keys and buttons, even while they stay held after the interface lets go, and they reach the actions again once it answers nothing.
 TEST_F(ComponentTest, KeepsPressesTheInterfaceAnswersFromActions) {
-    getEngine().getActions().load(haylen::core::Json::parse(R"({"actions": [{"name": "back", "type": "button", "bindings": ["key:escape", "button:east"]}, {"name": "jump", "type": "button", "bindings": ["key:space", "key:j"]}]})"));
+    getEngine().getService<haylen::input::ActionMaps>().getDefault()->load(haylen::core::Json::parse(R"({"actions": [{"name": "back", "type": "button", "bindings": ["key:escape", "button:east"]}, {"name": "jump", "type": "button", "bindings": ["key:space", "key:j"]}]})"));
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
         {"kind": "combo", "id": "size", "width": 300, "items": [{"id": "small", "text": "Small"}, {"id": "large", "text": "Large"}]},
@@ -910,7 +911,7 @@ TEST_F(ComponentTest, KeepsPressesTheInterfaceAnswersFromActions) {
         bool reached = false;
         for (int frame = 0; frame < 3; ++frame) {
             frames();
-            reached = reached || getEngine().getActions().isDown(action);
+            reached = reached || getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown(action);
         }
 
         event.type = haylen::platform::Event::Type::KeyUp;
@@ -925,7 +926,7 @@ TEST_F(ComponentTest, KeepsPressesTheInterfaceAnswersFromActions) {
         bool reached = false;
         for (int frame = 0; frame < 3; ++frame) {
             frames();
-            reached = reached || getEngine().getActions().isDown(action);
+            reached = reached || getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown(action);
         }
 
         getLuaFixture().host().setGamepad(0, haylen::input::GamepadState{.connected = true});
@@ -1065,7 +1066,7 @@ TEST_F(ComponentTest, ShowsTheFocusRingOfAScriptedFocusOnlyForGamepadPlayers) {
     frames();
     getLuaFixture().host().setGamepad(0, haylen::input::GamepadState{.connected = true});
     frames();
-    ASSERT_EQ(getEngine().getInput().getLastDevice(), haylen::input::InputDevice::Gamepad);
+    ASSERT_EQ(getEngine().getService<haylen::input::Input>().getLastDevice(), haylen::input::InputDevice::Gamepad);
     EXPECT_FALSE(getUi().getFocus().isRingVisible());
 
     gui->command(getUi().getContext(), "play", "focus", haylen::core::Json::object());

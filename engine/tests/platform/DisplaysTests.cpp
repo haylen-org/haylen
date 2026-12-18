@@ -179,19 +179,19 @@ TEST_F(DisplaysTest, HandsTheInputOfADisplayToTheInputWithTheIdOfTheDisplay) {
     fixture.frames(1);
     std::vector<std::string> heard;
     core::LifetimeSource owner;
-    const core::Connection listening = fixture.engine().getInput().listen([&heard](const Event& event) { heard.push_back(std::string(Event::kTypeNames[static_cast<std::size_t>(event.type)].first) + " " + event.display); }, owner.getLifetime());
+    const core::Connection listening = fixture.engine().getService<input::Input>().listen([&heard](const Event& event) { heard.push_back(std::string(Event::kTypeNames[static_cast<std::size_t>(event.type)].first) + " " + event.display); }, owner.getLifetime());
 
     // A pan of the display adds up apart from the scroll of the window, and its keys join the keyboard of the app, such as the directions of a knob.
     provider->client().postInput("test.car.dash", {.kind = DisplaysClient::InputKind::Scroll, .position = {400.0F, 240.0F}, .scroll = {0.0F, 120.0F}, .precise = true, .phase = DisplaysClient::ScrollPhase::Changed, .key = {}, .next = nullptr});
     provider->client().postInput("test.car.dash", {.kind = DisplaysClient::InputKind::KeyDown, .position = {}, .scroll = {}, .precise = false, .phase = DisplaysClient::ScrollPhase::None, .key = "left", .next = nullptr});
     fixture.engine().frame(1.0 / 60.0);
     EXPECT_EQ(heard, (std::vector<std::string>{"mouseScroll test.car.dash", "keyDown test.car.dash"}));
-    EXPECT_TRUE(fixture.engine().getInput().isKeyDown(input::Key::Left));
+    EXPECT_TRUE(fixture.engine().getService<input::Input>().isKeyDown(input::Key::Left));
 
     // The scroll of the frame adds up for the display alone until the frame ends.
     fixture.engine().handleEvent({.type = Event::Type::MouseScroll, .scroll = {0.0F, 80.0F}, .preciseScroll = true, .display = "test.car.dash"});
-    EXPECT_EQ(fixture.engine().getInput().getMouseScroll("test.car.dash"), (math::Vec2{0.0F, 2.0F}));
-    EXPECT_EQ(fixture.engine().getInput().getMouseScroll(), (math::Vec2{}));
+    EXPECT_EQ(fixture.engine().getService<input::Input>().getMouseScroll("test.car.dash"), (math::Vec2{0.0F, 2.0F}));
+    EXPECT_EQ(fixture.engine().getService<input::Input>().getMouseScroll(), (math::Vec2{}));
 }
 
 // A window that the platform puts in the background leaves the app in the foreground while a display of a plugin shows it, such as a car display while the phone is locked.

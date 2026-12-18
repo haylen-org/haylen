@@ -450,7 +450,7 @@ int Gizmo3DBinding::readInputTable(lua_State* L) {
         throw std::invalid_argument("The option \"gamepad\" of a gizmo counts the gamepads from 1.");
     }
 
-    const Gizmo::Input input = Gizmo::readInput(lua::Runtime::getEngine(L).getInput(), {.gamepad = gamepad - 1});
+    const Gizmo::Input input = Gizmo::readInput(lua::Runtime::getEngine(L).getService<haylen::input::Input>(), {.gamepad = gamepad - 1});
     lua_createtable(L, 0, 10);
     lua::Stack::push(L, input.pointer);
     lua_setfield(L, -2, "pointer");
@@ -478,7 +478,7 @@ int Gizmo3DBinding::update(lua_State* L) {
     Gizmo3D& gizmo = check(L);
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 2);
     const auto deltaTime = static_cast<float>(luaL_checknumber(L, 3));
-    const Gizmo::Input input = lua_isnoneornil(L, 4) ? Gizmo::readInput(lua::Runtime::getEngine(L).getInput(), {}) : readInput(L, 4);
+    const Gizmo::Input input = lua_isnoneornil(L, 4) ? Gizmo::readInput(lua::Runtime::getEngine(L).getService<haylen::input::Input>(), {}) : readInput(L, 4);
     lua::Stack::push(L, gizmo.update(camera, Camera3DBinding::readDestination(L, 5), input, deltaTime));
     return 1;
 }
