@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
-// Haylen Music in CarPlay as an audio app, while the phone shows its Home Screen: the car lists the library in tabs, plays a song of an album from the list of its songs, and its Now Playing screen shows the song, pauses, plays and skips. The app plays while the phone shows its Home Screen, so the song that the car started ends by itself and the next one follows it. The system counts an app whose CarPlay scene shows as an app in the front, so the test checks the Home Screen of the phone instead of the state of the app. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
+// Haylen Music in CarPlay as an audio app. The car lists the library in tabs, plays a song of an album from the list of its songs, and its Now Playing screen shows the song, pauses, plays and skips, while the phone shows its Home Screen. The app plays while the phone shows its Home Screen, so the song that the car started ends by itself and the next one follows it. CarPlay also starts the app for its scene alone, as the car does once the phone connects or the driver opens the app there, and the app lists its library while it does not run on the phone, while it waits in the background and while the phone is locked, each test connecting the car again first as a phone that is plugged in. The system counts an app whose CarPlay scene shows as an app in the front, so the test checks the Home Screen of the phone instead of the state of the app. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
 class CarPlayTests: HaylenUITestCase {
     static let carPlay = "com.apple.CarPlayApp"
     static let templates = "com.apple.CarPlayTemplateUIHost"
@@ -21,9 +21,43 @@ class CarPlayTests: HaylenUITestCase {
     // The longest song of the library lasts less than a minute and a half, so the next song follows within that time.
     static let songTimeout: TimeInterval = 120
 
+    // Each test starts the app as the car or the person would, so the app starts with no process of its own.
+    override var launchesApp: Bool {
+        false
+    }
+
+    // The car connects while the app does not run, CarPlay starts the app for its scene alone, without the phone, and the app lists its library on the car display.
+    func testTheCarStartsTheAppAlone() throws {
+        let carPlay = try attachedCarPlay()
+        XCTAssertEqual(app.state, .notRunning, "The app must not run before the car starts it.")
+        connectCar(carPlay)
+        openApp(in: carPlay)
+        showsLibrary()
+    }
+
+    // The car connects while the app waits in the background on the phone, and the app lists its library once the driver opens it on the car display.
+    func testTheCarOpensTheAppThatWaitsInTheBackground() throws {
+        let carPlay = try attachedCarPlay()
+        app.launch()
+        waitFor(element("Your mixes"))
+        goHome()
+        connectCar(carPlay)
+        openApp(in: carPlay)
+        showsLibrary()
+    }
+
+    // The car connects while the phone stays locked, CarPlay starts the app for its scene, and the app lists its library on the car display.
+    func testTheCarStartsTheAppWhileThePhoneIsLocked() throws {
+        let carPlay = try attachedCarPlay()
+        lockDevice(homeScreenIcon: Self.system.icons[Self.appName])
+        connectCar(carPlay)
+        openApp(in: carPlay)
+        showsLibrary()
+    }
+
     func testTheCarBrowsesAndPlaysTheLibraryWhileThePhoneShowsItsHomeScreen() throws {
-        let carPlay = XCUIApplication(bundleIdentifier: Self.carPlay)
-        try XCTSkipIf(carPlay.state == .notRunning, "The device has no CarPlay display. Attach the one of a simulator with I/O > External Displays > CarPlay of the Simulator app.")
+        let carPlay = try attachedCarPlay()
+        app.launch()
         waitFor(element("Your mixes"))
         goHome()
 
@@ -82,6 +116,37 @@ class CarPlayTests: HaylenUITestCase {
             showHomeScreen(of: carPlay)
         }
         try super.tearDownApp()
+    }
+
+    // The run detaches the car display and attaches it again after the test asked for it, so the icons of CarPlay go away and come back.
+    func connectCar(_ carPlay: XCUIApplication) {
+        connectCarPlay()
+        let icon = labeled(Self.appName, in: carPlay)
+        waitUntil("CarPlay must leave the car display as the car disconnects.") {
+            !icon.exists
+        }
+        waitUntil("CarPlay must come back once the car connects again.") {
+            icon.exists && !icon.frame.isEmpty
+        }
+    }
+
+    func attachedCarPlay() throws -> XCUIApplication {
+        let carPlay = XCUIApplication(bundleIdentifier: Self.carPlay)
+        try XCTSkipIf(carPlay.state == .notRunning, "The device has no CarPlay display. Attach the one of a simulator with I/O > External Displays > CarPlay of the Simulator app.")
+        return carPlay
+    }
+
+    // The app hands the car the tabs of its library and the albums of the albums tab, each an answer of its Lua to the car.
+    func showsLibrary() {
+        let templates = XCUIApplication(bundleIdentifier: Self.templates)
+        for tab in Self.tabs {
+            waitFor(labeled(tab, in: templates))
+        }
+
+        let albums = labeled("Albums", in: templates)
+        XCTAssertTrue(isShowing(albums, timeout: Self.slideTimeout), "CarPlay must show the tabs of the app.")
+        albums.tap()
+        waitFor(rows(subtitled: ".+ · [0-9]{4}", in: templates).firstMatch)
     }
 
     func openApp(in carPlay: XCUIApplication) {
