@@ -2289,15 +2289,14 @@ class HaylenPageVideos {
         return this.describe(this.videos.get(id));
     }
 
-    control(id, playing, rate) {
+    play(id, rate) {
         const video = this.videos.get(id);
         video.element.playbackRate = rate;
-        if (!playing) {
-            video.element.pause();
-            return;
-        }
-
         video.element.play().catch((error) => this.refusedPlay(video, error));
+    }
+
+    pause(id) {
+        this.videos.get(id).element.pause();
     }
 
     // A browser that refuses to play sound before the person interacted with the page plays the video muted, and a video that refuses even that reports its error, while a play that a pause interrupted is no failure.

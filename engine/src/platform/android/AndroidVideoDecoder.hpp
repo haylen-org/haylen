@@ -14,13 +14,13 @@
 #include <vector>
 
 #include "haylen/io/PackageReader.hpp"
-#include "haylen/platform/VideoDecoder.hpp"
+#include "platform/NativeVideoDecoder.hpp"
 #include "platform/android/AndroidYuvImage.hpp"
 
 namespace haylen::platform {
 
 // Decodes a video file of the package with MediaExtractor and MediaCodec of the NDK, which read the file through a media data source over the package by range. The picture and the sound each have an extractor and a codec of their own, so they decode at their own pace. The picture decodes into the surface of an image reader, whose images describe their planes of YUV, which turn into RGBA, whatever layout the decoder of the device writes. The media data source needs Android 9, so earlier versions decode no video.
-class AndroidVideoDecoder final : public VideoDecoder {
+class AndroidVideoDecoder final : public NativeVideoDecoder {
   public:
     // Opens the file and starts its codecs. Throws `std::runtime_error` for a file that Android cannot play or that holds no picture.
     AndroidVideoDecoder(std::shared_ptr<io::PackageReader> file, std::string_view path);

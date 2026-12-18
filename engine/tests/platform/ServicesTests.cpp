@@ -111,7 +111,6 @@ TEST(ServicesTest, AnswersForEveryCapabilityThePlatformLacks) {
     Services::getCutouts(cutouts);
     EXPECT_TRUE(cutouts.empty());
     EXPECT_TRUE(Services::getNativePlugins().empty());
-    EXPECT_EQ(Services::openVideo(nullptr, "intro.mp4"), nullptr);
 }
 
 TEST(ServicesTest, FailsACallThatNoNativePartOfThePlatformHandles) {
