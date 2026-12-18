@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
+from haylen.model.graphics_api import GraphicsApi
 from haylen.model.start_check_request import StartCheckRequest
 
 
@@ -14,7 +15,7 @@ class AppCheckCommand(Command):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser, target_required=True)
         Arguments.add_device(parser)
-        parser.add_argument("--graphics-api", help='The graphics API that the pages of the web draw through alone, "webGpu" or "webGl2". Both by default.')
+        parser.add_argument("--graphics-api", choices=GraphicsApi.NAMES, help='The graphics API that the pages of the web draw through alone, "webGpu" or "webGl2". Both by default.')
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         request = StartCheckRequest(Arguments.request(arguments, session), arguments.device, arguments.graphics_api)

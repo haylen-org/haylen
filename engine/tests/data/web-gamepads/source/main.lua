@@ -1,4 +1,4 @@
--- The app of the gamepads check of the web: it logs what the first two gamepad slots hold whenever that changes, a free slot or the face button that the gamepad in it holds down, while `haylen test --target web` drives the Gamepad API of the browser with gamepads that connect, hold different buttons, disconnect and connect again.
+-- The app of the gamepads check of the web: it logs what the first two gamepad slots hold whenever that changes, a free slot or the face button that the gamepad in it holds down, while `haylen engine test --target web` drives the Gamepad API of the browser with gamepads that connect, hold different buttons, disconnect and connect again.
 local input = require('haylen.input')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
