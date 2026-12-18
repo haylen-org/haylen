@@ -21,6 +21,7 @@ class HeadlessBrowserTest:
     def test_asks_the_browser_alone_to_end_and_removes_the_profile_once_its_helpers_ended(self, tmp_path, monkeypatch):
         # Chrome ends its helpers itself, and a request to end that reaches every helper makes it take seconds to end and dump itself, which can leave it stopped for good.
         # The helper writes the profile until it ends, as the helpers of Chrome do while it exits, and records which request reached it.
+        # The browser and its helper handle their requests to end before the browser names its port, as Chrome does once it listens, so no request reaches a process that would still end by default.
         chrome = tmp_path / "chrome"
         helper = tmp_path / "helper"
         requests = tmp_path / "requests"
@@ -29,12 +30,12 @@ class HeadlessBrowserTest:
             for argument in "$@"; do
                 case "$argument" in --user-data-dir=*) profile="${{argument#--user-data-dir=}}" ;; esac
             done
-            sh -c 'trap "echo TERM >> \\"$2\\"; exit" TERM; trap "echo USR1 >> \\"$2\\"; sleep 0.3; touch \\"$1/late\\"; exit" USR1; while :; do sleep 0.05; done' helper "$profile" "{requests}" &
-            echo $! > "{helper}"
-            printf '9222\\n/devtools/browser/test' > "$profile/DevToolsActivePort"
+            trap 'kill -USR1 $(cat "{helper}"); kill $sleeper; exit 0' TERM
+            sh -c 'trap "echo TERM >> \\"$2\\"; exit" TERM; trap "echo USR1 >> \\"$2\\"; sleep 0.3; touch \\"$1/late\\"; exit" USR1; echo $$ > "$3.new"; mv "$3.new" "$3"; while :; do sleep 0.05; done' helper "$profile" "{requests}" "{helper}" &
+            while [ ! -f "{helper}" ]; do sleep 0.01; done
             sleep 60 &
             sleeper=$!
-            trap 'kill -USR1 $(cat "{helper}"); kill $sleeper; exit 0' TERM
+            printf '9222\\n/devtools/browser/test' > "$profile/DevToolsActivePort"
             wait $sleeper
             """
         chrome.write_text(textwrap.dedent(script), encoding="utf-8")
@@ -46,10 +47,6 @@ class HeadlessBrowserTest:
         context = RecordedCommands(tmp_path, {**os.environ, "HAYLEN_CHROME": str(chrome)}).context
         with HeadlessBrowser(context, [], "the test") as port:
             assert port == 9222
-            deadline = time.monotonic() + 10
-            while not helper.exists() or not helper.read_text(encoding="utf-8").strip():
-                assert time.monotonic() < deadline, "The browser of the test did not start its helper."
-                time.sleep(0.05)
             helper_id = int(helper.read_text(encoding="utf-8"))
         try:
             with pytest.raises(ProcessLookupError):
