@@ -7,7 +7,6 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
-#include "haylen/platform/TextInput.hpp"
 #include "haylen/platform/VideoDecodersClient.hpp"
 #include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
@@ -16,7 +15,7 @@
 
 namespace haylen::platform {
 
-HeadlessDevice::HeadlessDevice(std::filesystem::path directory, math::Vec2 size) : windowSize(size), frame{0.0F, 0.0F, size.x, size.y}, userData(std::move(directory)) {}
+HeadlessDevice::HeadlessDevice(std::filesystem::path directory, math::Vec2 size) : windowSize(size), frame{0.0F, 0.0F, size.x, size.y}, userData(std::move(directory), userDataRefusal) {}
 
 Process::Runtime HeadlessDevice::getRuntime(std::function<std::unique_ptr<core::Application>()> createApplication, std::function<void(core::PluginSet& set)> configureProcess) {
     return {.name = "headless", .capabilities = {}, .createServices = [this] { return createServices(); }, .createApplication = std::move(createApplication), .configureProcess = std::move(configureProcess)};
@@ -91,60 +90,12 @@ void HeadlessDevice::resize(math::Vec2 size) {
     Process::getCurrent().postEvent({.type = Event::Type::Resized});
 }
 
-gpu::NullDevice& HeadlessDevice::getGpu() const {
-    if (gpu == nullptr) {
-        throw std::logic_error("The app of the headless device draws through no null device, either before it started or through the device of a test.");
-    }
-
-    return *gpu;
-}
-
-void HeadlessDevice::answerHeldMouseMode(SystemAnswer value) {
-    std::exchange(heldMouseModeAnswer, {})(std::move(value));
-}
-
-void HeadlessDevice::setTheme(Theme value) {
-    Process::getCurrent().getSystemState().reportTheme(value);
-}
-
-void HeadlessDevice::setBattery(const Battery& value) {
-    Process::getCurrent().getSystemState().reportBattery(value);
-}
-
-void HeadlessDevice::setPowerSaving(std::optional<bool> value) {
-    Process::getCurrent().getSystemState().reportPowerSaving(value);
-}
-
-void HeadlessDevice::setThermalState(ThermalState value) {
-    Process::getCurrent().getSystemState().reportThermalState(value);
-}
-
-void HeadlessDevice::setTimeZone(std::string value) {
-    Process::getCurrent().getSystemState().reportTimeZone(std::move(value));
-}
-
-void HeadlessDevice::setAccessibilitySettings(const AccessibilitySettings& value) {
-    Process::getCurrent().getSystemState().reportAccessibilitySettings(value);
-}
-
-void HeadlessDevice::setLanguages(std::span<const std::string> value) {
-    Process::getCurrent().getSystemState().reportLanguages(value);
-}
-
-void HeadlessDevice::addSystemFont(std::u32string_view codePoints, const std::filesystem::path& file, int face) {
-    systemFonts.push_back({.font = {.name = file.string() + "#" + std::to_string(face), .file = file, .face = face}, .codePoints = {codePoints.begin(), codePoints.end()}});
-}
-
 void HeadlessDevice::setClipboard(std::string_view value, const std::function<void(SystemAnswer answer)>& callback) {
     if (clipboardAnswer.state == SystemAnswer::State::Granted) {
         clipboard = value;
     }
 
     callback(clipboardAnswer);
-}
-
-bool HeadlessDevice::isKeyboardVisible() const noexcept {
-    return platformInput.isEditing() && platformInput.getPublished().back().id == TextInput::kKeyboardField;
 }
 
 // The window fills the screen of the device at the size that the program gives it, with the samples and the transparency of the first app that opens it, which last for the whole run as they do on a desktop.

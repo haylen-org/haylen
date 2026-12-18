@@ -18,13 +18,14 @@ class TextInputServiceTest : public ::testing::Test {
         return {.id = 7, .revision = 3, .text = "ana@example.com", .selectionStart = 4, .selectionEnd = 11, .bounds = {10.0F, 20.0F, 300.0F, 40.0F}, .caret = {120.0F, 22.0F, 2.0F, 36.0F}, .options = options};
     }
 
-    HeadlessTextInput system;
+    bool native = false;
+    HeadlessTextInput system{native};
     TextInputService service{[this]() -> TextInput& { return system; }};
     ContractTextInput input{service.getClient()};
 };
 
 TEST_F(TextInputServiceTest, HandsTheFieldBeingEditedThroughTheContract) {
-    system.setNative(true);
+    native = true;
 
     input.edit(makeField());
     input.finish();
