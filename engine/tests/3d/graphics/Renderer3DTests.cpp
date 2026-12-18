@@ -2294,6 +2294,37 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenWhatTheViewDrawsChanges) {
     EXPECT_EQ(effect->stillFrames, 0U);
 }
 
+// A view holds still while the app sets a light and the options of a material to what they hold in every frame, as a lamp that follows a still object does, and starts its still frames over once a value changes.
+TEST_F(Renderer3DTest, HoldsAViewStillWhileTheAppSetsWhatItAlreadyDraws) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
+    const core::Connection connection = getRenderer().addEffect("recording", effect);
+    Material3D material = Material3D::create({.roughness = 0.4F});
+    static_cast<void>(addAt({}, material));
+    const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 1.0F, 1.0F}});
+    RenderWorld3D::LightOptions lampOptions = world->getLight(lamp);
+    Material3D::Options materialOptions = material.getOptions();
+    camera.effects = {"recording"};
+    // clang-format off
+    drawEachFrame([&](core::Engine& engine) {
+        world->setLight(lamp, lampOptions);
+        material.setOptions(materialOptions);
+        engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+    });
+    // clang-format on
+    fixture.frames(4);
+    EXPECT_EQ(effect->stillFrames, 3U);
+
+    lampOptions.position = {0.0F, 1.5F, 1.0F};
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 1U);
+
+    materialOptions.roughness = 0.6F;
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+}
+
 // A view holds still while the time of its world goes on when no shader of its surfaces reads the time, as the shader of blended particles, and starts its still frames over in every frame while a surface whose shader moves with the time, as the foliage in the wind, shows in it.
 TEST_F(Renderer3DTest, HoldsAViewStillWhileTheTimeGoesOnUnlessAShaderOfItReadsTheTime) {
     ASSERT_TRUE(fixture.readShaders3D());
