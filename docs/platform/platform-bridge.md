@@ -277,7 +277,7 @@ R8 keeps the classes that the engine reaches by name through the `consumer-rules
 
 ### Where Android handlers register
 
-[Plugins](plugins.md#the-android-part) register their handlers through their context, which puts the id of the plugin in front of the name. Apps register theirs once, in `Application.onCreate` of the application class, before the first activity starts. The key `platforms.android.applicationClass` of `haylen.json` names that class, and the Android backend writes it into the `<application>` of the manifest of the generated project. Its source lies in a folder of the app that `platforms.android.sources` names, which the app module compiles where it lies. The command `haylen new` writes it as `App` in `native/android/App.kt`, with the handler of the method `app.greet` and the event `app.greeted`.
+[Plugins](plugins.md#the-android-part) register their handlers through their context, which puts the id of the plugin in front of the name. Apps register theirs once, in `Application.onCreate` of the application class, before the first activity starts. The key `platforms.android.applicationClass` of `haylen.json` names that class, and the Android backend writes it into the `<application>` of the manifest of the generated project. Its source lies in a folder of the app that `platforms.android.sources` names, which the app module compiles where it lies. The command `haylen app new` writes it as `App` in `native/android/App.kt`, with the handler of the method `app.greet` and the event `app.greeted`.
 
 ```java
 import dev.haylen.HaylenBridge;
@@ -420,7 +420,7 @@ Every target of a generated Apple project compiles its Swift in the Swift 6 lang
 
 ### Where Apple handlers register
 
-The Swift, Objective-C, Objective-C++, C and C++ files of an app lie in the folders that `platforms.apple.sources` of `haylen.json` names, such as `native/apple/`, and the app target of every Apple platform compiles them where they lie. They register their handlers before the runtime starts, from `+load` of a class. The command `haylen new` writes `AppBridge.swift`, whose `registerHandlers` registers the handler of `app.greet`, and `AppBridgeLoader.m`, whose `+load` calls it, since a Swift class runs no code when it loads.
+The Swift, Objective-C, Objective-C++, C and C++ files of an app lie in the folders that `platforms.apple.sources` of `haylen.json` names, such as `native/apple/`, and the app target of every Apple platform compiles them where they lie. They register their handlers before the runtime starts, from `+load` of a class. The command `haylen app new` writes `AppBridge.swift`, whose `registerHandlers` registers the handler of `app.greet`, and `AppBridgeLoader.m`, whose `+load` calls it, since a Swift class runs no code when it loads.
 
 C++ apps take the same folders, so their Apple handlers register the same way, while their C++ code calls the bridge through `haylen::platform::Bridge`.
 

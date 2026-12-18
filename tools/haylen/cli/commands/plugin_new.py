@@ -20,5 +20,5 @@ class PluginNewCommand(Command):
         folder = Path(arguments.folder).expanduser().resolve()
         manifest = PluginScaffold.create(folder, arguments.id or folder.name)
         session.terminal.success(f'Created the plugin "{manifest.id}" in `{Repository.shown(folder)}`.')
-        session.terminal.info(f'Add it to an app with "haylen plugin add {Repository.shown(folder)} --app <app folder>".')
+        session.terminal.info(f'Add it to an app with "haylen plugin add {Repository.shown(folder)} <app folder>".')
         return {"id": manifest.id, "folder": str(folder)}

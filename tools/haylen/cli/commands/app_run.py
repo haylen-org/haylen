@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
+from haylen.cli.server_arguments import ServerArguments
 from haylen.core.repository import Repository
-from haylen.development.server_options import ServerOptions
 from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
@@ -20,9 +20,9 @@ class AppRunCommand(Command):
         Arguments.add_product(parser)
         Arguments.add_previous_release(parser)
         Arguments.add_device(parser)
-        ServerOptions.add_address(parser)
-        ServerOptions.add_debugger(parser)
-        ServerOptions.add_page(parser)
+        ServerArguments.add_address(parser)
+        ServerArguments.add_debugger(parser)
+        ServerArguments.add_page(parser)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         pipeline = session.pipeline
@@ -34,7 +34,7 @@ class AppRunCommand(Command):
         ReportPrinter.verification(report, session.terminal, f"`{Repository.shown(product.path)}`")
 
         development = request.configuration is Configuration.DEBUG
-        launch = LaunchRequest(arguments.device, development, arguments.host, arguments.port, arguments.debugger_port, ServerOptions.page_options(arguments))
+        launch = LaunchRequest(arguments.device, development, arguments.host, arguments.port, arguments.debugger_port, ServerArguments.page_options(arguments))
         session.terminal.step(f'Launching "{product.prepared.product.app.name}" on "{request.target}"')
         pipeline.run(product, launch)
         return {"product": product.describe(), "verification": report.describe()}
