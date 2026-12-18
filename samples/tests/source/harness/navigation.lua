@@ -56,6 +56,23 @@ function navigation.launchedFilter()
     return nil
 end
 
+-- The ids of the sections that the launch arguments "--section <id>" name, one pair for each section, such as a machine of the cloud that runs the tests of one graphics API, or nil when they name none. An id of no section stops the project with the id.
+function navigation.launchedSections()
+    local arguments = haylen.launchArguments()
+    local sections = nil
+    for index, argument in ipairs(arguments) do
+        if argument == '--section' then
+            local id = arguments[index + 1]
+            if not catalog.sectionById(id) then
+                error(string.format('The launch argument "--section" names "%s", which is the id of no section.', tostring(id)), 0)
+            end
+            sections = sections or {}
+            sections[id] = true
+        end
+    end
+    return sections
+end
+
 -- Whether the launch argument "--run-all" asks for the automatic run, such as a machine of the cloud that runs every test in a window without a person.
 function navigation.launchedRunAll()
     for _, argument in ipairs(haylen.launchArguments()) do
