@@ -27,6 +27,7 @@
 #include "plugins/ContentPlugin.hpp"
 #include "plugins/ConversationPlugin.hpp"
 #include "plugins/ReturnHoldPlugin.hpp"
+#include "plugins/ScenesPlugin.hpp"
 #include "plugins/TiledPlugin.hpp"
 #include "plugins/TimersPlugin.hpp"
 #include "plugins/TweensPlugin.hpp"
@@ -60,6 +61,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<ReturnHoldPlugin>(host));
     set.addBuiltIn(std::make_unique<NetPlugin>(host.getNetworkRequirement(), host.getBlockedReason()));
     set.addBuiltIn(std::make_unique<PlatformPlugin>());
+    set.addBuiltIn(std::make_unique<ScenesPlugin>());
 }
 
 } // namespace haylen::plugins
