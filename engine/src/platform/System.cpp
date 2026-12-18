@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <ctime>
 #include <format>
 #include <optional>
@@ -26,7 +27,7 @@ const std::array<std::pair<std::string_view, Theme>, 2> System::kThemeNames{{{"l
 const std::array<std::pair<std::string_view, ThermalState>, 5> System::kThermalStateNames{{{"unknown", ThermalState::Unknown}, {"nominal", ThermalState::Nominal}, {"fair", ThermalState::Fair}, {"serious", ThermalState::Serious}, {"critical", ThermalState::Critical}}};
 
 // The app starts with what the platform reported last, so only what changes while it runs reaches it as an event.
-System::System(Host& owner, core::EventBus& bus, std::string gpuName) : host(owner), events(bus), reports(RuntimeServices::require<SystemStateClient>(owner.getKernel())), clipboard(RuntimeServices::find<ClipboardClient>(owner.getKernel())), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(owner.getKernel()).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
+System::System(Host& owner, core::EventBus& bus, std::string gpuName) : events(bus), reports(RuntimeServices::require<SystemStateClient>(owner.getKernel())), clipboard(RuntimeServices::find<ClipboardClient>(owner.getKernel())), gamepads(RuntimeServices::find<GamepadsClient>(owner.getKernel())), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(owner.getKernel()).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
     info.gpuName = std::move(gpuName);
 }
 
@@ -120,13 +121,13 @@ void System::rumbleGamepad(std::size_t index, float low, float high, float secon
     }
 
     rumbling.set(index);
-    host.rumbleGamepad(index, low, high, seconds);
+    gamepads.rumble(static_cast<std::uint32_t>(index), low, high, seconds);
 }
 
 void System::stopRumbles() {
     for (std::size_t index = 0; index < rumbling.size(); ++index) {
         if (rumbling.test(index)) {
-            host.rumbleGamepad(index, 0.0F, 0.0F, 0.0F);
+            gamepads.rumble(static_cast<std::uint32_t>(index), 0.0F, 0.0F, 0.0F);
         }
     }
 

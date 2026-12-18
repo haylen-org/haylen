@@ -99,6 +99,26 @@ void Runtime::scroll(math::Vec2 value, bool precise, int modifiers) {
     running->post({.type = platform::Event::Type::MouseScroll, .modifiers = PageModifiers::read(modifiers), .scroll = value, .preciseScroll = precise});
 }
 
+#if !defined(__APPLE__) || TARGET_OS_OSX
+void Runtime::pollGamepads(std::span<input::GamepadState> states) {
+    if (running != nullptr) {
+        running->gamepads.poll(states);
+    }
+}
+
+void Runtime::rumbleGamepad(std::size_t slot, float low, float high, float seconds) {
+    if (running != nullptr) {
+        running->gamepads.rumble(slot, low, high, seconds);
+    }
+}
+
+void Runtime::setGamepadMotion(input::GamepadMotion::Sensors sensors) {
+    if (running != nullptr) {
+        running->gamepads.setMotion(sensors);
+    }
+}
+#endif
+
 void Runtime::requestQuit() {
     SDL_Event event{};
     event.type = SDL_EVENT_QUIT;

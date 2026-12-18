@@ -22,10 +22,6 @@ EM_JS(void, haylen_js_set_title, (const char* title), {
 EM_JS(void, haylen_js_set_cursor, (const char* cursor), {
     Module.haylenRuntime.page.setCursor(UTF8ToString(cursor));
 });
-
-EM_JS(void, haylen_js_rumble_gamepad, (int index, float low, float high, float seconds), {
-    Module.haylenRuntime.page.rumbleGamepad(index, low, high, seconds);
-});
 // clang-format on
 
 namespace haylen::platform::worker {
@@ -157,20 +153,6 @@ bool Host::canHaltFrames() const noexcept {
 bool Host::pumpHaltedEvents() {
     return false;
 }
-
-void Host::pollGamepads(std::span<input::GamepadState> gamepads) {
-    runtime.getGamepads().poll(gamepads);
-}
-
-void Host::rumbleGamepad(std::size_t index, float low, float high, float seconds) {
-    const std::optional<std::size_t> browserIndex = runtime.getGamepads().getIndex(index);
-    if (browserIndex) {
-        haylen_js_rumble_gamepad(static_cast<int>(*browserIndex), low, high, seconds);
-    }
-}
-
-// The Gamepad API tells pages nothing of the motion sensors of controllers.
-void Host::setGamepadMotion(input::GamepadMotion::Sensors) {}
 
 // The page opens a window of the browser on the screen of the output and hands its canvas to the worker, which the WebGPU device presents into.
 void Host::openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) {

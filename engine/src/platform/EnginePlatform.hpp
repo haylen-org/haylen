@@ -22,6 +22,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/FoldSimulation.hpp"
+#include "haylen/platform/GamepadsClient.hpp"
 #include "haylen/platform/NativeCallsClient.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
@@ -35,7 +36,8 @@ class FrameComposer;
 
 namespace haylen::input {
 class GamepadMotion;
-}
+struct GamepadState;
+} // namespace haylen::input
 
 namespace haylen::core {
 struct EngineState;
@@ -151,6 +153,9 @@ class EnginePlatform final {
     [[nodiscard]] Screens& getScreens() noexcept;
     [[nodiscard]] input::GamepadMotion& getGamepadMotion() noexcept;
 
+    // Reads the gamepads of the platform once for the frame, and reads none where the platform has no gamepads.
+    void pollGamepads(std::span<input::GamepadState> states);
+
   private:
     void applyCover();
     void publishKeyboard(const math::Rect& value);
@@ -171,6 +176,7 @@ class EnginePlatform final {
     core::EngineState& state;
 
     NativeCallsClient nativeCalls;
+    GamepadsClient gamepads;
     std::unique_ptr<Bridge> bridge;
     std::unique_ptr<System> system;
     std::unique_ptr<input::GamepadMotion> gamepadMotion;

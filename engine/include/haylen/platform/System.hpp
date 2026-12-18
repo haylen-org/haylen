@@ -21,6 +21,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/ClipboardClient.hpp"
+#include "haylen/platform/GamepadsClient.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
@@ -165,10 +166,10 @@ class System final {
     bool publishChanges();
     [[nodiscard]] static std::vector<std::string> readLanguages(const SystemStateClient& reports);
 
-    Host& host;
     core::EventBus& events;
     SystemStateClient reports;
     ClipboardClient clipboard;
+    GamepadsClient gamepads;
     SystemInfo info;
     std::uint64_t revision = 0;
     Theme theme;

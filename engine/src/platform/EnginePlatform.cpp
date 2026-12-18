@@ -16,6 +16,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/input/GamepadMotion.hpp"
+#include "haylen/input/GamepadState.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Displays.hpp"
@@ -28,6 +29,7 @@
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ContractBuffers.hpp"
+#include "platform/ContractGamepads.hpp"
 #include "platform/Host.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -35,7 +37,7 @@
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), turnScreen(RuntimeServices::find<TurnScreenClient>(engineState.host.getKernel())), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), gamepads(RuntimeServices::find<GamepadsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), turnScreen(RuntimeServices::find<TurnScreenClient>(engineState.host.getKernel())), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
     Host& host = state.host;
     backgroundAudioService.setEnabled(backgroundAudio);
 
@@ -50,7 +52,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     // clang-format on
 
     system = std::make_unique<System>(host, state.events, state.graphics->getAdapterName());
-    gamepadMotion = std::make_unique<input::GamepadMotion>(host);
+    gamepadMotion = std::make_unique<input::GamepadMotion>(gamepads);
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(host.getKernel()), state.events);
     outputs = std::make_unique<Outputs>(host, *displays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(host.getKernel()), RuntimeServices::require<SystemStateClient>(host.getKernel()));
@@ -780,6 +782,10 @@ Screens& EnginePlatform::getScreens() noexcept {
 
 input::GamepadMotion& EnginePlatform::getGamepadMotion() noexcept {
     return *gamepadMotion;
+}
+
+void EnginePlatform::pollGamepads(std::span<input::GamepadState> states) {
+    ContractGamepads::read(gamepads.poll(), states);
 }
 
 } // namespace haylen::platform

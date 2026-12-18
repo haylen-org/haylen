@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 32 of the contract.
+The engine follows version 33 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 #### The enum `AnswerState` of platform
 
@@ -1644,6 +1644,66 @@ The insets of the safe area changed, such as when the device turned, the simulat
 | `top` | `f32` | The inset from the top edge in framebuffer pixels. |
 | `right` | `f32` | The inset from the right edge in framebuffer pixels. |
 | `bottom` | `f32` | The inset from the bottom edge in framebuffer pixels. |
+
+### `haylen.platform.Gamepads`
+
+A singleton service. The gamepads of the platform in their slots, with their buttons, sticks, triggers, motion sensors and touchpads, and their rumble. The runtime of a platform provides it where the platform reads gamepads. The C++ layer calls it through `platform::GamepadsClient` and implements it through `platform::GamepadsProvider`.
+
+Without a provider: This platform reads no gamepads, so none connects, none rumbles and none runs its motion sensors.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `poll()` | `struct<Pads>` | `frame` | None | Reads the gamepads once for the frame. |
+| `setMotion(sensors: list<bool>)` | Nothing | `frame` | None | Runs the motion sensors whose places are set on every gamepad that has them, also on those that connect later, or stops them all with none set. |
+| `rumble(slot: u32, low: f32, high: f32, seconds: f32)` | Nothing | `frame` | None | Runs the low and the high frequency motors of the gamepad in a slot, each from 0 to 1, for the seconds, where the gamepad rumbles, and stops them with 0. |
+
+#### The enum `Gamepads.Labels` of platform
+
+How a gamepad labels its face buttons, by their layout.
+
+| Value | Description |
+| --- | --- |
+| `unknown` | The layout is unknown. |
+| `letters` | Letters with A at the bottom and B on the right. |
+| `swappedLetters` | Letters with B at the bottom and A on the right. |
+| `shapes` | Shapes. |
+
+#### The struct `Gamepads.Finger` of platform
+
+A finger on a touchpad of a gamepad.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `down` | `bool` | Whether the finger touches the touchpad. |
+| `touchpad` | `u32` | The touchpad that the finger touches, from 0. |
+| `position` | `vec2` | The position of the finger from 0 to 1 across the touchpad from its top left corner. |
+| `pressure` | `f32` | The pressure of the finger from 0 to 1. |
+
+#### The struct `Gamepads.Pad` of platform
+
+What a slot of gamepads holds in a frame. The axes of the motion sensors follow the face of a gamepad that lies flat in the hands, with x to the right, y away from the person and z out of the face.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `connected` | `bool` | Whether a gamepad is in the slot, which none of the other fields describe without one. |
+| `name` | `string` | The name of the gamepad that its system reports. |
+| `labels` | `enum<Labels>` | How the gamepad labels its face buttons. |
+| `buttons` | `list<bool>` | Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad. |
+| `axes` | `list<f32>` | Each axis in the order of `haylen.input`: the left and right sticks from -1 to 1, then the left and right triggers from 0 to 1. |
+| `sensors` | `list<bool>` | Whether the gamepad has each motion sensor, in the order accelerometer, gyroscope and attitude. |
+| `readings` | `list<bool>` | Whether each motion sensor that runs delivered the readings of this frame, in the same order. |
+| `acceleration` | `vec3` | The acceleration with gravity in meters per second squared. |
+| `rotationRate` | `vec3` | The rotation rate counterclockwise around each axis in radians per second. |
+| `attitude` | `quat` | The unit quaternion that turns the axes of the gamepad into a frame whose z points up. |
+| `fingers` | `list<struct<Finger>>` | The fingers on the touchpads of the gamepad. |
+
+#### The struct `Gamepads.Pads` of platform
+
+The slots of gamepads in a frame, which stay valid until the next poll.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slots` | `list<struct<Pad>>` | Each slot by its index, at most as many as `haylen.input` keeps. |
 
 ## The context scenes
 
