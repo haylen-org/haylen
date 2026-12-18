@@ -4,7 +4,9 @@
 #include <string>
 #include <utility>
 
+#include "haylen/platform/WindowSizeClient.hpp"
 #include "platform/Player.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "platform/Services.hpp"
 
 namespace haylen::platform {
@@ -163,8 +165,14 @@ math::Rect NativeHost::getFrame() const {
     return Services::getWindowFrame();
 }
 
+// A window without a desktop to place it on, such as a window of visionOS in the space around the person, takes the size alone where the platform lets the app ask for one.
 void NativeHost::setFrame(const math::Rect& value) {
-    Services::setWindowFrame(value);
+    if (Services::hasDesktop()) {
+        Services::setWindowFrame(value);
+        return;
+    }
+
+    RuntimeServices::find<WindowSizeClient>(getKernel()).requestSize(value.getSize());
 }
 
 Window::Passthrough NativeHost::getMousePassthrough() const noexcept {

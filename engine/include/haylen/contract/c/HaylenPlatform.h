@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f1d02e01de5b99a770ab485d8ae3e4f2f2abdd211a7570baf8f02b3d301133db`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `57934bc08df24ad0482956c763e2a4a6041932dc9d767d6eafb012620fc560a0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the reports of native crashes and the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the reports of native crashes and the displays that plugins show the app on.
 
 // The orientation that the person turns the device to.
 enum HaylenPlatformTurnScreenOrientation { HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_PORTRAIT = 1 };
@@ -107,6 +107,15 @@ typedef struct HaylenPlatformTurnScreenTable {
     // Removes the screen from the window.
     void (*hide)(void* self);
 } HaylenPlatformTurnScreenTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWindowSizeTable`.
+static const char HAYLEN_PLATFORM_WINDOW_SIZE_SERVICE[] = "haylen.platform.WindowSize";
+
+// The size of a window that the app may ask for on a platform without a desktop to place it on, such as a window of visionOS in the space around the person.
+typedef struct HaylenPlatformWindowSizeTable {
+    // Asks the system for the size of the window, which the system may change within its own limits. The window reports the size it took as it resizes.
+    void (*requestSize)(void* self, HaylenVec2 points);
+} HaylenPlatformWindowSizeTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformCrashReportsTable`.
 static const char HAYLEN_PLATFORM_CRASH_REPORTS_SERVICE[] = "haylen.platform.CrashReports";
