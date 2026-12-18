@@ -20,6 +20,7 @@
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
+#include "haylen/platform/Output.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/port/Services.hpp"
@@ -28,7 +29,7 @@
 
 namespace haylen::platform {
 
-// The services of Apple platforms: the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `AppleDesktop`, UIKit adds the audio in the background of `AppleBackgroundAudio`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
+// The services of Apple platforms: the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `AppleDesktop` and the windows of its outputs, iPhones and iPads add the outputs of `AppleOutputs` on their external displays, UIKit adds the audio in the background of `AppleBackgroundAudio`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
 class AppleServices final : public port::PlatformService {
   public:
     [[nodiscard]] static port::Services create();
@@ -64,6 +65,9 @@ class AppleServices final : public port::PlatformService {
     static void showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
     static void announce(std::string_view text, bool interrupt);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+    [[nodiscard]] static std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
+#endif
 };
 
 } // namespace haylen::platform
