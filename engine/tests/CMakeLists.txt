@@ -427,6 +427,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/PhysicsShapeInputs.cpp
   support/ReleaseFixture.cpp
   support/TemporaryDirectory.cpp
+  support/TestDevice.cpp
   support/TestFiles.cpp
   support/TestPaths.cpp
   support/TestProgram.cpp

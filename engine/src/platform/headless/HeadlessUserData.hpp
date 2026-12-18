@@ -10,10 +10,10 @@
 
 namespace haylen::platform {
 
-// The user data of the headless runtime, which keeps the files of each app in a folder of its own under the folder of the run and counts the commits that a platform which saves on request would make.
+// The user data of the headless runtime, which keeps the files of each app in a folder of its own under the folder of the run, refuses it with the sentence that its device keeps, empty unless a test refuses it, as a web page whose user data another tab holds does, and counts the commits that a platform which saves on request would make.
 class HeadlessUserData final : public UserDataProvider {
   public:
-    explicit HeadlessUserData(std::filesystem::path folder) : root(std::move(folder)) {}
+    HeadlessUserData(std::filesystem::path folder, const std::string& sentence) : root(std::move(folder)), refusal(sentence) {}
 
     [[nodiscard]] std::string_view getDirectory(std::string_view identifier) override {
         const std::u8string path = (root / std::string(identifier)).u8string();
@@ -29,11 +29,6 @@ class HeadlessUserData final : public UserDataProvider {
         return refusal;
     }
 
-    // Keeps the user data from the apps that start afterwards with the sentence, as a web page whose user data another tab holds does, or gives it back with an empty text.
-    void setRefusal(std::string value) {
-        refusal = std::move(value);
-    }
-
     [[nodiscard]] int getPersists() const noexcept {
         return persists.load();
     }
@@ -41,7 +36,7 @@ class HeadlessUserData final : public UserDataProvider {
   private:
     std::filesystem::path root;
     std::string directory;
-    std::string refusal;
+    const std::string& refusal;
     std::atomic<int> persists = 0;
 };
 
