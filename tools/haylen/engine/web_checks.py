@@ -18,9 +18,9 @@ from haylen.engine.web_start_report import WebStartReport
 from haylen.model.configuration import Configuration
 from haylen.model.package_layout import PackageLayout
 from haylen.model.product_request import ProductRequest
+from haylen.model.web_site_files import WebSiteFiles
 from haylen.pipeline.app_pipeline import AppPipeline
 from haylen.pipeline.report_printer import ReportPrinter
-from haylen.platforms.web.web_project import WebProject
 from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.emscripten import Emscripten
@@ -347,7 +347,7 @@ class WebChecks:
         each = api or WebChecks.GRAPHICS_APIS[0]
         for app, splash in WebChecks.LOADING_APPS.items():
             site = self.site(WebChecks.DATA / app)
-            config = json.loads((site / WebProject.CONFIG).read_text(encoding="utf-8"))
+            config = json.loads((site / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))
             page = f'The page of the loading check {splash} on "{each}"'
             with ServedSite(site) as served:
                 self.context.terminal.step(f'Running the loading check of the web {splash} on "{each}" in a headless browser')
@@ -383,10 +383,10 @@ class WebChecks:
         with tempfile.TemporaryDirectory() as folder:
             site = Path(folder)
             shutil.copytree(self.web_player(), site, dirs_exist_ok=True)
-            PackageLayout.of(WebChecks.DATA / "web-loading", {}, True).zip(site / WebProject.ARCHIVE)
+            PackageLayout.of(WebChecks.DATA / "web-loading", {}, True).zip(site / WebSiteFiles.ARCHIVE)
             with ServedSite(site) as served:
                 self.context.terminal.step(f'Running the loading check of the web with the default shell of the web player on "{api}" in a headless browser')
-                address = served.page(f"{WebChecks.query(api)}&package={WebProject.ARCHIVE}", WebChecks.SHELL_PAGE)
+                address = served.page(f"{WebChecks.query(api)}&package={WebSiteFiles.ARCHIVE}", WebChecks.SHELL_PAGE)
                 report = self.drive(
                     WebStartReport.DRIVER, HeadlessBrowser.software_gpu(), "the loading check of the web", address, str(WebStartReport.START_SECONDS), seconds=WebStartReport.START_SECONDS
                 )

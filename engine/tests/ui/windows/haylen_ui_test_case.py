@@ -11,7 +11,7 @@ import comtypes.client
 
 
 class HaylenUiTestCase:
-    """The base of the UI tests of a Haylen app on Windows. The command "haylen test --ui <app> --target windows" builds the app and names its executable in `HAYLEN_UI_APP`, and each test starts it again with the launch arguments of its class. The GUIs of the app expose their components through UI Automation, each element named by the text it shows, and the tests press the mouse and the keys through `SendInput`, which reach the window in front as the input of a person does."""
+    """The base of the UI tests of a Haylen app on Windows. The command "haylen app test <app> --target windows" builds the app and names its executable in `HAYLEN_UI_APP`, and each test starts it again with the launch arguments of its class. The GUIs of the app expose their components through UI Automation, each element named by the text it shows, and the tests press the mouse and the keys through `SendInput`, which reach the window in front as the input of a person does."""
 
     TIMEOUT = 60.0
     POLL = 0.25
@@ -85,7 +85,7 @@ class HaylenUiTestCase:
         self.uia = UIAutomationClient
         self.automation = comtypes.client.CreateObject(UIAutomationClient.CUIAutomation, interface=UIAutomationClient.IUIAutomation)
         executable = os.environ.get("HAYLEN_UI_APP")
-        assert executable, 'Run the UI tests with "haylen test --ui <app> --target windows", which names the app they drive.'
+        assert executable, 'Run the UI tests with "haylen app test <app> --target windows", which names the app they drive.'
         arguments = ["--", *self.launch_arguments] if self.launch_arguments else []
         self.process = subprocess.Popen([executable, *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.window = self.wait_for_window()

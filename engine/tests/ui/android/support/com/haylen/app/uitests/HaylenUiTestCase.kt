@@ -32,7 +32,7 @@ import org.junit.Rule
 import org.junit.rules.TestRule
 import org.junit.runners.model.Statement
 
-// The base of the UI tests of a Haylen app on Android. The command "haylen test --ui" installs the app and names it to the instrumentation of the runner, and each test starts it again with the launch arguments of its class. The GUIs of the app expose their components to the tests through the accessibility tree, each as a node whose content description is the text it shows, a text field as a node whose hint is its label and whose text is its value, and native views show their text.
+// The base of the UI tests of a Haylen app on Android. The command "haylen app test" installs the app and names it to the instrumentation of the runner, and each test starts it again with the launch arguments of its class. The GUIs of the app expose their components to the tests through the accessibility tree, each as a node whose content description is the text it shows, a text field as a node whose hint is its label and whose text is its value, and native views show their text.
 abstract class HaylenUiTestCase {
     companion object {
         const val TIMEOUT = 60_000L
@@ -45,7 +45,7 @@ abstract class HaylenUiTestCase {
         const val LOCATION_INTERVAL = 500L
         // The longest that UI Automator waits for the screen to settle before a search or a tap.
         const val IDLE_TIMEOUT = 1_000L
-        // The status of the report of the instrumentation that asks "haylen test --ui" to turn the emulator, with the key of the rotation of the display it asks for. The code differs from the codes of the test runner, which report the start and the end of each test.
+        // The status of the report of the instrumentation that asks "haylen app test" to turn the emulator, with the key of the rotation of the display it asks for. The code differs from the codes of the test runner, which report the start and the end of each test.
         const val TURN_STATUS = 2
         const val TURN_KEY = "haylenTurn"
         // The API levels of Android 16 and 17, whose window manager can leave the keyboard of the system off the screen after the display turns, as "docs/ui/text-input.md" describes.
@@ -63,9 +63,9 @@ abstract class HaylenUiTestCase {
         // UI Automator waits for the screen to settle before each search and each tap, which lets the animation of a dialog of the system end before a tap reaches it. The engine draws every frame and its accessibility tree follows live values, such as a count of camera frames, so the app never settles, and the wait stays short while the tests wait for what they check.
         Configurator.getInstance().waitForIdleTimeout = IDLE_TIMEOUT
     }
-    // The meta-data of the test APK names the app it drives, which "haylen test --ui" writes into it.
+    // The meta-data of the test APK names the app it drives, which "haylen app test" writes into it.
     val identifier: String = instrumentation.context.packageManager.getApplicationInfo(instrumentation.context.packageName, PackageManager.GET_META_DATA).metaData?.getString("haylenUiApp")
-        ?: error("Build the UI tests with \"haylen test --ui\", which names the app they drive.")
+        ?: error("Build the UI tests with \"haylen app test\", which names the app they drive.")
 
     // The launch arguments of the app, which it reads through "haylen.launchArguments". A test class overrides it to start the app somewhere, such as on one screen.
     open val launchArguments: List<String> = emptyList()
@@ -352,7 +352,7 @@ abstract class HaylenUiTestCase {
     // Whether the tests run on the Android emulator, which sets the property "ro.boot.qemu", and which lacks hardware such as a microphone that hears a room.
     fun isEmulator(): Boolean = device.executeShellCommand("getprop ro.boot.qemu").trim() == "1"
 
-    // Turns the device as a person does, until the display takes the rotation, a quarter turn from 0 to 3 from the natural orientation of the device. An app that follows the sensor turns only with the device, never with the rotation that UI Automator sets, so the test asks "haylen test --ui" in a status of its report, and the run sets the accelerometer of the emulator through its console. A physical device turns only in the hands of a person, so the test skips there with that reason.
+    // Turns the device as a person does, until the display takes the rotation, a quarter turn from 0 to 3 from the natural orientation of the device. An app that follows the sensor turns only with the device, never with the rotation that UI Automator sets, so the test asks "haylen app test" in a status of its report, and the run sets the accelerometer of the emulator through its console. A physical device turns only in the hands of a person, so the test skips there with that reason.
     fun turnDevice(rotation: Int) {
         assumeTrue("Turning the device needs the Android emulator, whose accelerometer the run sets from the computer, since nothing turns a physical device but a person.", isEmulator())
         instrumentation.sendStatus(TURN_STATUS, Bundle().apply { putString(TURN_KEY, rotation.toString()) })
@@ -370,7 +370,7 @@ abstract class HaylenUiTestCase {
         assertTrue("The app stays in front after Home.", device.wait(Until.gone(By.pkg(identifier).depth(0)), TIMEOUT))
     }
 
-    // Waits until the keyboard of the system shows its keys on the screen, so the keys that a test types or the back button that it presses reach the keyboard that a person would see. The input method service records the keyboard as shown as soon as it takes the request, while the window of the keyboard is still on its way, and a back button pressed in that moment can leave the system unable to show the keyboard for the next field. Android shows it while a hardware keyboard is attached only with the setting "show_ime_with_hard_keyboard", which "haylen test --ui" turns on for the run.
+    // Waits until the keyboard of the system shows its keys on the screen, so the keys that a test types or the back button that it presses reach the keyboard that a person would see. The input method service records the keyboard as shown as soon as it takes the request, while the window of the keyboard is still on its way, and a back button pressed in that moment can leave the system unable to show the keyboard for the next field. Android shows it while a hardware keyboard is attached only with the setting "show_ime_with_hard_keyboard", which "haylen app test" turns on for the run.
     fun waitForKeyboard() {
         val keys = keyboardKey()
         waitUntil("The keyboard of the system does not show its keys.") { isKeyboardShown() && device.hasObject(keys) }

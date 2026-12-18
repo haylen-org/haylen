@@ -2,9 +2,9 @@ from pathlib import Path
 
 from haylen.cmake.cmake_tree import CMakeTree
 from haylen.cmake.engine_tree import EngineTree
+from haylen.core.repository import Repository
 from haylen.engine.android_library_tests import AndroidLibraryTests
 from haylen.engine.android_test_device import AndroidTestDevice
-from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.toolchains.gradle import Gradle
 from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.support.recorded_commands import RecordedCommands
@@ -45,7 +45,7 @@ class AndroidLibraryTestsTest:
         result = AndroidLibraryTests(recorded.context).run("Debug", None)
         tree = Path(str(result["tree"]))
         command = recorded.commands[-1]
-        assert command[:5] == ["/tools/gradle", "-p", str(AndroidPlatform.LIBRARY_PROJECT), ":haylen:testDebugUnitTest", ":haylen:connectedDebugAndroidTest"]
+        assert command[:5] == ["/tools/gradle", "-p", str(Repository.ANDROID_LIBRARIES), ":haylen:testDebugUnitTest", ":haylen:connectedDebugAndroidTest"]
         assert f"-PhaylenNativeLibraries={tree / 'players'}" in command
         assert "-PhaylenVarnSourceDir=/sources/varn" in command
         assert recorded.options[-1]["env"]["ANDROID_SERIAL"] == "emulator-5554"

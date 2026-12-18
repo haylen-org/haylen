@@ -10,10 +10,10 @@ from haylen.model.app_kind import AppKind
 from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_port import ApplePort
 from haylen.platforms.apple.apple_project import AppleProject
-from haylen.platforms.apple.apple_simulators import AppleSimulators
-from haylen.platforms.apple.simulator_diagnostics import SimulatorDiagnostics
 from haylen.platforms.apple.splash_catalog import SplashCatalog
 from haylen.toolchains.apple_sdk import AppleSdk
+from haylen.toolchains.apple_simulators import AppleSimulators
+from haylen.toolchains.simulator_diagnostics import SimulatorDiagnostics
 from tests.platforms.apple.apple_fixture import AppleFixture
 from tests.support.phone_simulator import PhoneSimulator
 from tests.support.recorded_commands import RecordedCommands

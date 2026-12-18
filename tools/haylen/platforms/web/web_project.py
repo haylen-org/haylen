@@ -13,6 +13,7 @@ from haylen.core.repository import Repository
 from haylen.model.app_kind import AppKind
 from haylen.model.configuration import Configuration
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.web_site_files import WebSiteFiles
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.project_files import ProjectFiles
 from haylen.platforms.web.web_splash import WebSplash
@@ -24,8 +25,6 @@ class WebProject:
 
     TEMPLATE = Path(__file__).parent / "template"
     RUNTIME = "runtime"
-    CONFIG = "config.json"
-    ARCHIVE = "app.zip"
     SCRIPTS = "scripts"
     PLUGINS = "plugins"
     PLACEHOLDER = "{{SCRIPTS}}"
@@ -84,12 +83,12 @@ class WebProject:
         plugins, modules = self.plugins()
         files |= modules
         config = {"name": self.product.app.name, "identifier": self.product.app.identifier, "transparent": splash.transparent, "splash": splash.describe(), "plugins": plugins}
-        files[WebProject.CONFIG] = ((json.dumps(config, indent=4) + "\n").encode(), None)
+        files[WebSiteFiles.CONFIG] = ((json.dumps(config, indent=4) + "\n").encode(), None)
 
         if WebProject.links_runtime(self.product):
             files[f"{WebProject.RUNTIME}/CMakeLists.txt"] = (self.cmake().encode(), None)
         if self.product.configuration is Configuration.DEBUG:
-            files[WebProject.ARCHIVE] = (WebProject.archive(self.product), None)
+            files[WebSiteFiles.ARCHIVE] = (WebProject.archive(self.product), None)
         if self.bootstrap is not None:
             files[f"{WebProject.RUNTIME}/{ReleaseTool.BOOTSTRAP_FILE}"] = (self.bootstrap, ReleaseTool.BOOTSTRAP_MODE)
         for relative, (content, mode) in sorted(files.items()):
@@ -136,6 +135,6 @@ class WebProject:
     def archive(product: ResolvedProduct) -> bytes:
         """The zipped package that the page of a Debug build downloads, which the same files zip into the same bytes."""
         with tempfile.TemporaryDirectory() as folder:
-            archive = Path(folder) / WebProject.ARCHIVE
+            archive = Path(folder) / WebSiteFiles.ARCHIVE
             product.package.zip(archive)
             return archive.read_bytes()

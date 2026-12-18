@@ -4,6 +4,7 @@ from haylen.model.app_category import AppCategory
 from haylen.model.app_manifest import AppManifest
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.xcode_target import XcodeTarget
+from haylen.toolchains.apple_simulators import AppleSimulators
 
 
 class InfoPlistKeys:
@@ -59,9 +60,9 @@ class InfoPlistKeys:
             orientation = str(app.document.get("orientation", "landscape"))
             devices = IosDevices.of(app)
             # The key without a device names the orientations of every device that no key of its own names, so an app for iPads alone lists theirs in it.
-            if IosDevices.IPHONE in devices:
+            if AppleSimulators.IPHONE in devices:
                 keys["UISupportedInterfaceOrientations"] = list(InfoPlistKeys.PHONE_ORIENTATIONS[orientation])
-                if IosDevices.IPAD in devices:
+                if AppleSimulators.IPAD in devices:
                     keys["UISupportedInterfaceOrientations~ipad"] = list(InfoPlistKeys.PAD_ORIENTATIONS)
             else:
                 keys["UISupportedInterfaceOrientations"] = list(InfoPlistKeys.PAD_ORIENTATIONS)
