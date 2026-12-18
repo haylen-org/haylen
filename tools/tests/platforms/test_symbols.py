@@ -8,12 +8,13 @@ import pytest
 
 from haylen.core.errors.build_error import BuildError
 from haylen.model.verification_check import VerificationCheck
-from haylen.native.elf_symbols import ElfSymbols
+from haylen.native.elf_file import ElfFile
 from haylen.native.symbol_files import SymbolFiles
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.android.android_verifier import AndroidVerifier
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
 from haylen.platforms.web.wasm_symbols import WasmSymbols
+from tests.support.native_binaries import NativeBinaries
 from tests.support.recorded_commands import RecordedCommands
 
 
@@ -73,23 +74,6 @@ class SymbolsTest:
         entry = b"\x01" + struct.pack("<IQI", 0, 0x1000, 0x30)
         return struct.pack("<I", len(header) + len(entry)) + header + entry
 
-    def elf(self, sections: list[tuple[str, int, bytes, int]]) -> bytes:
-        """A 64-bit ELF file with these sections, each a name, a type, its content and the index of the section it links, after the empty section and before the table of the names."""
-        names = b"\0"
-        positions = []
-        for name, *_ in [*sections, (".shstrtab", 3, b"", 0)]:
-            positions.append(len(names))
-            names += name.encode() + b"\0"
-        contents = [content for _, _, content, _ in sections] + [names]
-        offset = 64
-        headers = [struct.pack("<IIQQQQIIQQ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)]
-        for (_, kind, _, link), content, position in zip([*sections, (".shstrtab", 3, b"", 0)], contents, positions, strict=True):
-            entry_size = 24 if kind in (2, 11) else 0
-            headers.append(struct.pack("<IIQQQQIIQQ", position, kind, 0, 0, offset, len(content), link, 0, 1, entry_size))
-            offset += len(content)
-        header = b"\x7fELF\x02\x01\x01" + b"\0" * 9 + struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 0, offset, 0, 64, 0, 0, 64, len(headers), len(headers) - 1)
-        return header + b"".join(contents) + b"".join(headers)
-
     def symbols_file(self, folder: Path, version: int, names: list[tuple[str, int]]) -> Path:
         strings = b"\0"
         table = struct.pack("<IBBHQQ", 0, 0, 0, 0, 0, 0)
@@ -99,25 +83,25 @@ class SymbolsTest:
         file = folder / f"app-{version}.debug"
         sections = [(".text", 8, b"", 0), (".symtab", 2, table, 3), (".strtab", 3, strings, 0), (".debug_line", 1, self.line_program(version), 0)]
         sections += [(".debug_abbrev", 1, self.abbreviations(), 0), (".debug_info", 1, self.unit(version), 0)]
-        file.write_bytes(self.elf(sections))
+        file.write_bytes(NativeBinaries.sections(sections))
         return file
 
     def test_an_elf_file_resolves_the_engine_through_its_symbol_table_and_its_line_tables(self, tmp_path: Path):
         names = [("_ZN6haylen4core6Engine5frameEd.cold", 0x1020), ("_ZN6haylen4core6Engine5frameEd", 0x1000), ("main", 0x1028)]
         for version in (4, 5):
             file = self.symbols_file(tmp_path, version, names)
-            found = ElfSymbols().resolve(file)
+            found = ElfFile.read(file).engine_function()
             assert found == SymbolResolution("_ZN6haylen4core6Engine5frameEd", "/work/engine/src/core/Engine.cpp", 412)
             assert SymbolResolution.verify(found, file, "desktop").outcome is VerificationCheck.Outcome.PASSED
 
     def test_symbols_without_the_line_tables_of_the_engine_fail_the_verification(self, tmp_path: Path):
         missing = self.symbols_file(tmp_path, 5, [("main", 0x1000)])
-        check = SymbolResolution.verify(ElfSymbols().resolve(missing), missing, "desktop")
+        check = SymbolResolution.verify(ElfFile.read(missing).engine_function(), missing, "desktop")
         assert check.outcome is VerificationCheck.Outcome.FAILED
         assert 'hold no function "haylen::core::Engine::frame"' in check.detail
 
         outside = self.symbols_file(tmp_path, 4, [("_ZN6haylen4core6Engine5frameEd", 0x2000)])
-        check = SymbolResolution.verify(ElfSymbols().resolve(outside), outside, "desktop")
+        check = SymbolResolution.verify(ElfFile.read(outside).engine_function(), outside, "desktop")
         assert check.outcome is VerificationCheck.Outcome.FAILED
         assert '"src/core/Engine.cpp"' in check.detail
 
@@ -127,8 +111,8 @@ class SymbolsTest:
         start = data.index(self.line_program(5))
         data[start : start + 4] = struct.pack("<I", 0x7FFFFFF0)
         file.write_bytes(bytes(data))
-        with pytest.raises(BuildError, match="are damaged"):
-            ElfSymbols().resolve(file)
+        with pytest.raises(BuildError, match="is damaged or no ELF file"):
+            ElfFile.read(file).engine_function()
 
     def test_a_dsym_resolves_the_engine_for_each_architecture_with_the_tools_of_xcode(self, tmp_path: Path):
         dsym = tmp_path / "Test App.app.dSYM"
@@ -196,10 +180,10 @@ class SymbolsTest:
         assert WasmSymbols(module).unstripped_sections() == ["sourceMappingURL", "name"]
 
     def test_a_stripped_elf_file_holds_neither_its_symbol_table_nor_its_debug_information(self):
-        stripped = self.elf([(".text", 1, b"", 0), (".dynsym", 11, b"", 3), (".dynstr", 3, b"", 0)])
-        assert ElfSymbols.unstripped_sections(stripped, "test") == []
-        unstripped = self.elf([(".text", 1, b"", 0), (".symtab", 2, b"", 4), (".debug_line", 1, b"", 0), (".strtab", 3, b"", 0)])
-        assert ElfSymbols.unstripped_sections(unstripped, "test") == [".symtab", ".debug_line"]
+        stripped = NativeBinaries.sections([(".text", 1, b"", 0), (".dynsym", 11, b"", 3), (".dynstr", 3, b"", 0)])
+        assert ElfFile(stripped, "test").unstripped_sections() == []
+        unstripped = NativeBinaries.sections([(".text", 1, b"", 0), (".symtab", 2, b"", 4), (".debug_line", 1, b"", 0), (".strtab", 3, b"", 0)])
+        assert ElfFile(unstripped, "test").unstripped_sections() == [".symtab", ".debug_line"]
 
     def test_the_bundle_of_a_release_carries_the_debug_information_of_each_abi(self, tmp_path: Path):
         abis = ("arm64-v8a", "x86_64")

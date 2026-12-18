@@ -1,9 +1,11 @@
 import io
 import struct
 from pathlib import Path
+from typing import ClassVar
 
 from elftools.common.exceptions import ELFError, ELFParseError
 from elftools.dwarf.dwarfinfo import DWARFInfo
+from elftools.elf.dynamic import DynamicSection
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
 
@@ -12,47 +14,84 @@ from haylen.core.repository import Repository
 from haylen.native.symbol_resolution import SymbolResolution
 
 
-class ElfSymbols:
-    """Resolves the function of the engine that the verification looks for in an ELF file that keeps its symbol table and its line tables, such as the debug file of a Linux app or the library of an Android app as it links: the symbol table gives its address and the DWARF line program of the unit that covers it its file and line, read with pyelftools, as crash reporting tools of Python read them. The file is hostile input, so a damaged one fails with its name instead of resolving to a wrong line."""
+class ElfFile:
+    """An ELF file, such as the executable of a Linux app, its debug file or a library of an Android app, read with pyelftools: the sections that only an unstripped file holds, the symbols that its dynamic symbol table defines, which the dynamic linker and the `System.loadLibrary` of Java find, the libraries that its dynamic section needs, and the function of the engine that the verification resolves through its symbol table and the DWARF line program of the unit that covers it, as crash reporting tools of Python read them. The file is hostile input, so a damaged one fails with its origin instead of giving a wrong answer.
+
+    ```python
+    library = ElfFile(apk.read("lib/arm64-v8a/libhaylen.so"), '"lib/arm64-v8a/libhaylen.so" of the APK')
+    needed = library.needed_libraries()
+    ```
+    """
 
     # The machine of 32-bit ARM, whose functions in Thumb code mark their addresses with the lowest bit.
     ARM = "EM_ARM"
     # The sections that only an unstripped file holds: its symbol table and its debug information.
     UNSTRIPPED = (".symtab", ".debug_")
+    # What pyelftools raises on bytes that are no ELF file or that point past their end.
+    DAMAGED: ClassVar[tuple[type[Exception], ...]] = (ELFError, ELFParseError, IndexError, KeyError, ValueError, struct.error)
+
+    def __init__(self, data: bytes, origin: str) -> None:
+        """Reads the bytes of an ELF file, with how messages name it, such as a path in backticks or an entry of an archive."""
+        self.origin = origin
+        try:
+            self.elf = ELFFile(io.BytesIO(data))
+        except ElfFile.DAMAGED as error:
+            raise self.damaged() from error
 
     @staticmethod
-    def unstripped_sections(data: bytes, origin: str) -> list[str]:
-        """The sections of a binary that a stripped release no longer holds, its symbol table and its debug information, and fails with its origin when the bytes are no ELF file."""
-        try:
-            return [section.name for section in ELFFile(io.BytesIO(data)).iter_sections() if section.name.startswith(ElfSymbols.UNSTRIPPED)]
-        except (ELFError, ELFParseError, IndexError, KeyError, ValueError, struct.error) as error:
-            raise BuildError(f"The binary {origin} is damaged or no ELF file. Build the app again.") from error
+    def read(path: Path) -> ElfFile:
+        return ElfFile(path.read_bytes(), f"`{Repository.shown(path)}`")
 
-    def resolve(self, file: Path) -> SymbolResolution | None:
+    def damaged(self) -> BuildError:
+        return BuildError(f"The binary {self.origin} is damaged or no ELF file. Build the app again.")
+
+    def unstripped_sections(self) -> list[str]:
+        """The sections that a stripped release no longer holds, its symbol table and its debug information."""
         try:
-            elf = ELFFile(io.BytesIO(file.read_bytes()))
-            found = ElfSymbols.function(elf)
+            return [section.name for section in self.elf.iter_sections() if section.name.startswith(ElfFile.UNSTRIPPED)]
+        except ElfFile.DAMAGED as error:
+            raise self.damaged() from error
+
+    def defined_symbols(self) -> set[str]:
+        """The names of the symbols that the dynamic symbol table defines, which a stripped release library keeps."""
+        try:
+            tables = [section for section in self.elf.iter_sections() if isinstance(section, SymbolTableSection) and section["sh_type"] == "SHT_DYNSYM"]
+            return {symbol.name for table in tables for symbol in table.iter_symbols() if symbol.name and symbol["st_shndx"] != "SHN_UNDEF"}
+        except ElfFile.DAMAGED as error:
+            raise self.damaged() from error
+
+    def needed_libraries(self) -> set[str]:
+        """The libraries that the entries `DT_NEEDED` of the dynamic section name, which the dynamic linker loads with the file."""
+        try:
+            sections = [section for section in self.elf.iter_sections() if isinstance(section, DynamicSection)]
+            return {tag.needed for section in sections for tag in section.iter_tags() if tag.entry.d_tag == "DT_NEEDED"}
+        except ElfFile.DAMAGED as error:
+            raise self.damaged() from error
+
+    def engine_function(self) -> SymbolResolution | None:
+        """The function of the engine that the verification resolves, with its file and line from the line tables, an empty file where no line program covers it, or nothing when the symbol table holds no such function."""
+        try:
+            found = self.function()
             if found is None:
                 return None
             name, address = found
-            location = ElfSymbols.locate(elf.get_dwarf_info(), address) if elf.has_dwarf_info() else None
-        except (ELFError, ELFParseError, IndexError, KeyError, ValueError, struct.error) as error:
-            raise BuildError(f"The symbols `{Repository.shown(file)}` are damaged. Build the app again.") from error
+            location = ElfFile.locate(self.elf.get_dwarf_info(), address) if self.elf.has_dwarf_info() else None
+        except ElfFile.DAMAGED as error:
+            raise self.damaged() from error
         if location is None:
             return SymbolResolution(name, "", 0)
         return SymbolResolution(name, *location)
 
-    @staticmethod
-    def function(elf: ELFFile) -> tuple[str, int] | None:
+    def function(self) -> tuple[str, int] | None:
         """The name and the address of the function of the symbol table that the verification resolves. A part that the compiler splits off a function, such as its cold code, carries the name of the function with a suffix after a dot, and the address of a function in Thumb code drops the bit that marks it."""
-        table = elf.get_section_by_name(".symtab")
+        table = self.elf.get_section_by_name(".symtab")
         if not isinstance(table, SymbolTableSection):
             return None
         for symbol in table.iter_symbols():
             if symbol["st_info"]["type"] != "STT_FUNC" or "." in symbol.name or not SymbolResolution.names_function(symbol.name):
                 continue
             address = symbol["st_value"]
-            return symbol.name, address & ~1 if elf["e_machine"] == ElfSymbols.ARM else address
+            return symbol.name, address & ~1 if self.elf["e_machine"] == ElfFile.ARM else address
         return None
 
     @staticmethod
@@ -82,12 +121,12 @@ class ElfSymbols:
     def locate(dwarf: DWARFInfo, address: int) -> tuple[str, int] | None:
         """The file and the line of the last row at or before the address within the sequence of the line program that holds it."""
         for unit in dwarf.iter_CUs():
-            if not ElfSymbols.covers(dwarf, unit, address):
+            if not ElfFile.covers(dwarf, unit, address):
                 continue
             program = dwarf.line_program_for_CU(unit)
             if program is None:
                 continue
-            found = ElfSymbols.row(program, address)
+            found = ElfFile.row(program, address)
             if found is not None:
                 return found
         return None
@@ -100,7 +139,7 @@ class ElfSymbols:
             if state is None:
                 continue
             if previous is not None and previous.address <= address < state.address:
-                return ElfSymbols.file_name(program, previous.file), previous.line
+                return ElfFile.file_name(program, previous.file), previous.line
             previous = None if state.end_sequence else state
         return None
 
