@@ -54,15 +54,19 @@ int Shader::getComponentCount(UniformType type) noexcept {
     return 1;
 }
 
-Shader Shader::parse(std::span<const std::uint8_t> bytes, std::string_view file) {
+Shader Shader::parse(std::vector<std::uint8_t> bytes, std::string_view file) {
     auto resource = std::make_shared<ShaderResource>();
     try {
-        resource->read(ShaderPackage::read(std::vector<std::uint8_t>(bytes.begin(), bytes.end())));
+        resource->read(ShaderPackage::read(std::move(bytes)));
     } catch (const ShaderPackageError& error) {
         throw ShaderPackageError(error.getProblem(), file);
     }
 
     return Shader(std::move(resource));
+}
+
+Shader Shader::parse(std::span<const std::uint8_t> bytes, std::string_view file) {
+    return parse(std::vector<std::uint8_t>(bytes.begin(), bytes.end()), file);
 }
 
 const ShaderResource& Shader::getChecked() const {

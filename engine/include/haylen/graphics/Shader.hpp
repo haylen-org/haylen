@@ -86,7 +86,9 @@ class Shader final {
     Shader() = default;
     explicit Shader(std::shared_ptr<ShaderResource> value) noexcept : resource(std::move(value)) {}
 
-    // Reads the index of a `.shader` package and checks its programs against themselves and the binding limits of every GPU device, while the code of each program stays compressed until it is asked for. Throws `ShaderPackageError` with the name of the file when the bytes are not a valid shader package.
+    // Reads the index of a `.shader` package and checks its programs against themselves and the binding limits of every GPU device, while the code of each program stays compressed until it is asked for. The shader keeps the bytes it takes, so a package that the caller read reaches it without a copy. Throws `ShaderPackageError` with the name of the file when the bytes are not a valid shader package.
+    [[nodiscard]] static Shader parse(std::vector<std::uint8_t> bytes, std::string_view file = {});
+    // Reads a package whose bytes the caller keeps, such as a file that the engine embeds, from a copy of them.
     [[nodiscard]] static Shader parse(std::span<const std::uint8_t> bytes, std::string_view file = {});
 
     // Resolves the GLSL names `float`, `vec2`, `vec3`, `vec4`, `int`, `ivec2`, `ivec3`, `ivec4` and `mat4`.
