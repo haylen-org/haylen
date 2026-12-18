@@ -31,57 +31,87 @@
 
 namespace haylen::gpu {
 
-const std::vector<Device::Api> Devices::kCompiledApis = listCompiledApis();
+std::vector<Devices::Entry>& Devices::entries = *new std::vector<Entry>();
 
-std::vector<Device::Api> Devices::listCompiledApis() {
-    std::vector<Device::Api> apis;
+bool Devices::isCompiled(Device::Api api) noexcept {
+    switch (api) {
 #if defined(HAYLEN_GPU_PORT)
-    apis.push_back(Device::Api::Port);
+    case Device::Api::Port:
 #endif
 #if defined(HAYLEN_GPU_METAL)
-    apis.push_back(Device::Api::Metal);
+    case Device::Api::Metal:
 #endif
 #if defined(HAYLEN_GPU_DIRECT3D12)
-    apis.push_back(Device::Api::Direct3D12);
+    case Device::Api::Direct3D12:
 #endif
 #if defined(HAYLEN_GPU_DIRECT3D11)
-    apis.push_back(Device::Api::Direct3D11);
+    case Device::Api::Direct3D11:
 #endif
 #if defined(HAYLEN_GPU_VULKAN)
-    apis.push_back(Device::Api::Vulkan);
+    case Device::Api::Vulkan:
 #endif
 #if defined(HAYLEN_GPU_WEBGPU)
-    apis.push_back(Device::Api::WebGpu);
+    case Device::Api::WebGpu:
 #endif
 #if defined(HAYLEN_GPU_OPENGL)
-    apis.push_back(Device::Api::OpenGl);
+    case Device::Api::OpenGl:
 #endif
 #if defined(HAYLEN_GPU_OPENGLES)
-    apis.push_back(Device::Api::OpenGlEs);
+    case Device::Api::OpenGlEs:
 #endif
 #if defined(HAYLEN_GPU_WEBGL2)
-    apis.push_back(Device::Api::WebGl2);
+    case Device::Api::WebGl2:
 #endif
+        return true;
+    default:
+        return false;
+    }
+}
+
+// The entries of owners that ended leave before every lookup.
+Devices::Provider* Devices::findProvider(Device::Api api) {
+    std::erase_if(entries, [](const Entry& entry) { return entry.owner.isEnded(); });
+    const auto found = std::ranges::find(entries, api, &Entry::api);
+    return found == entries.end() ? nullptr : found->provider.get();
+}
+
+std::vector<Device::Api> Devices::getApis() {
+    std::vector<Device::Api> apis;
+    for (const Device::Api api : kDefaultOrder) {
+        if (isCompiled(api) || findProvider(api) != nullptr) {
+            apis.push_back(api);
+        }
+    }
+
     return apis;
 }
 
-std::span<const Device::Api> Devices::getApis() noexcept {
-    return kCompiledApis;
-}
-
 std::vector<Device::Api> Devices::order(std::span<const Device::Api> preferred) {
+    const std::vector<Device::Api> available = getApis();
     std::vector<Device::Api> ordered;
-    ordered.reserve(kCompiledApis.size());
+    ordered.reserve(available.size());
     // clang-format off
-    const auto add = [&ordered](Device::Api api) {
-        if (std::ranges::find(kCompiledApis, api) != kCompiledApis.end() && std::ranges::find(ordered, api) == ordered.end()) {
+    const auto add = [&ordered, &available](Device::Api api) {
+        if (std::ranges::find(available, api) != available.end() && std::ranges::find(ordered, api) == ordered.end()) {
             ordered.push_back(api);
         }
     };
     // clang-format on
     std::ranges::for_each(preferred, add);
-    std::ranges::for_each(kCompiledApis, add);
+    std::ranges::for_each(available, add);
     return ordered;
+}
+
+void Devices::add(Device::Api api, std::unique_ptr<Provider> provider, core::Lifetime owner) {
+    if (api == Device::Api::None) {
+        throw std::runtime_error("The graphics API \"none\" names no device, so no provider can make its devices.");
+    }
+
+    if (findProvider(api) != nullptr) {
+        throw std::runtime_error(std::format("The graphics API \"{}\" already has a provider of its devices. Keep one plugin that provides the devices of that API.", getApiName(api)));
+    }
+
+    entries.push_back({.api = api, .provider = std::move(provider), .owner = std::move(owner)});
 }
 
 bool Devices::usesGlContext(Device::Api api) noexcept {
@@ -102,7 +132,11 @@ std::optional<Device::Api> Devices::findApi(std::string_view name) noexcept {
     return found->second;
 }
 
-bool Devices::prepare([[maybe_unused]] Device::Api api, const DeviceOptions& options) {
+bool Devices::prepare(Device::Api api, const DeviceOptions& options) {
+    if (Provider* provider = findProvider(api)) {
+        return provider->prepare(options);
+    }
+
     GpuPreference::request(options.lowPower);
 #if defined(HAYLEN_GPU_WEBGPU)
     if (api == Device::Api::WebGpu) {
@@ -112,8 +146,11 @@ bool Devices::prepare([[maybe_unused]] Device::Api api, const DeviceOptions& opt
     return true;
 }
 
-// The surface and the options reach only the devices that the build compiled.
-std::unique_ptr<Device> Devices::create(Device::Api api, [[maybe_unused]] const std::optional<Surface>& surface, [[maybe_unused]] const DeviceOptions& options) {
+std::unique_ptr<Device> Devices::create(Device::Api api, const std::optional<Surface>& surface, const DeviceOptions& options) {
+    if (Provider* provider = findProvider(api)) {
+        return provider->create(surface, options);
+    }
+
     switch (api) {
 #if defined(HAYLEN_GPU_PORT)
     case Device::Api::Port:
