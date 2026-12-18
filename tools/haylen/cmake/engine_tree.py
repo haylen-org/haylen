@@ -24,9 +24,9 @@ class EngineTree:
         self.tree = CMakeTree(context, Repository.ENGINE_BUILDS / name)
 
     @staticmethod
-    def host_name(configuration: str, sanitizers: str | None = None, suffix: str = "") -> str:
+    def host_name(configuration: str, sanitizer: str | None = None, suffix: str = "") -> str:
         """The name of the tree of this machine for a configuration, with a tree of its own for each sanitizer and each other generator, so switching never rebuilds the plain tree."""
-        parts = [Host.system(), configuration.lower(), *([sanitizers] if sanitizers else []), *([suffix] if suffix else [])]
+        parts = [Host.system(), configuration.lower(), *([sanitizer] if sanitizer else []), *([suffix] if suffix else [])]
         return "-".join(parts)
 
     @property
@@ -51,10 +51,10 @@ class EngineTree:
         ]
 
     @staticmethod
-    def host_options(sanitizers: str | None = None, xcode: bool = False, compilers: tuple[Path, Path] | None = None) -> list[str]:
+    def host_options(sanitizer: str | None = None, xcode: bool = False, compilers: tuple[Path, Path] | None = None) -> list[str]:
         """The generator and the options of a tree that runs on this machine, which compiles on Linux with the compilers it is given, or with the toolchain of Linux builds."""
         options = ["-G", "Xcode"] if xcode else CMakeTree.generator()
-        options.append(f"-DHAYLEN_SANITIZERS={(sanitizers or 'off').upper()}")
+        options.append(f"-DHAYLEN_SANITIZERS={(sanitizer or 'off').upper()}")
         if Host.system() == "macos":
             options.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
         options += LinuxToolchain.cmake_options(compilers or LinuxToolchain.compilers())

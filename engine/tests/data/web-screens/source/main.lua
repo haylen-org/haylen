@@ -1,4 +1,4 @@
--- The app of the screens check of the web: it asks to see every screen once the space key is pressed, which the browser takes as an input of the person, and logs the answer while `haylen test --target web` sets what the browser answers.
+-- The app of the screens check of the web: it asks to see every screen once the space key is pressed, which the browser takes as an input of the person, and logs the answer while `haylen engine test --target web` sets what the browser answers.
 local display = require('haylen.display')
 local input = require('haylen.input')
 local log = require('haylen.log')

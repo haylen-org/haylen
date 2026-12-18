@@ -17,9 +17,9 @@ class Coverage:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, sanitizers: str | None) -> dict[str, object]:
+    def run(self, sanitizer: str | None) -> dict[str, object]:
         tree = EngineTree(self.context, "coverage")
-        options = [*EngineTree.host_options(sanitizers), "-DHAYLEN_ENABLE_COVERAGE=ON", "-DHAYLEN_BUILD_PLAYER=OFF"]
+        options = [*EngineTree.host_options(sanitizer), "-DHAYLEN_ENABLE_COVERAGE=ON", "-DHAYLEN_BUILD_PLAYER=OFF"]
         tree.ensure(tree.command("Debug", *options))
         tree.build(list(EngineTests.TARGETS), "Debug")
 

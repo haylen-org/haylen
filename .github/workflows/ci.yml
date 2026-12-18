@@ -134,9 +134,9 @@ jobs:
           upload: "true"
       - uses: ./.github/actions/browser
       - name: GPU tests on WebGPU
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --gpu --target web --graphics-api webGpu
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target web --graphics-api webGpu
       - name: GPU tests on WebGL2
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --gpu --target web --graphics-api webGl2
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target web --graphics-api webGl2
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -251,26 +251,26 @@ jobs:
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 }
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
       - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
       - name: GPU tests on Vulkan
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux'
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --gpu --graphics-api vulkan
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api vulkan
       - name: GPU tests on OpenGL
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux'
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --gpu --graphics-api openGl
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api openGl
       - name: GPU tests on Direct3D 12
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
         env:
           HAYLEN_TEST_GPU_SOFTWARE: "1"
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --gpu --graphics-api direct3D12
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api direct3D12
       - name: GPU tests on Direct3D 11
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
         env:
           HAYLEN_TEST_GPU_SOFTWARE: "1"
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --gpu --graphics-api direct3D11
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api direct3D11
       - name: GPU tests on Metal
         if: github.event_name == 'workflow_dispatch' && runner.os == 'macOS'
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --gpu --graphics-api metal
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api metal
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -302,7 +302,7 @@ jobs:
           dependencies: sanitizers-${{ matrix.sanitizer }}
           packages: ${{ env.LINUX_PACKAGES }}
       - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --sanitizers ${{ matrix.sanitizer }} --shard ${{ matrix.shard }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --sanitizer ${{ matrix.sanitizer }} --shard ${{ matrix.shard }}
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -320,7 +320,7 @@ jobs:
           dependencies: gcc
           packages: ${{ env.LINUX_PACKAGES }}
       - name: Compile with GCC
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --compiler gcc
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --compiler gcc
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -385,7 +385,7 @@ jobs:
           HAYLEN_JOBS: ${{ env.JOBS }}
         run: uv run --locked pytest -m port tools/tests/extensions --verbose
       - name: Port under ThreadSanitizer
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --port --sanitizers thread
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --port --sanitizer thread
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -422,9 +422,9 @@ jobs:
       - name: Create the virtual device
         run: mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-gpu-tests --package "system-images;android-37.0;default;x86_64"
       - name: GPU tests on the emulator
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --gpu --target android
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target android
       - name: Tests of the Android libraries
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --libraries --target android
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --libraries --target android
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -589,7 +589,7 @@ jobs:
           name: web-sdk
       - uses: ./.github/actions/browser
       - name: Check the pages
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target web --shard ${{ matrix.shard }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --target web --shard ${{ matrix.shard }}
       - name: Start the protected release of the test project
         if: matrix.shard == '1/2'
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target web --config Release

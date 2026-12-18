@@ -1,4 +1,4 @@
--- The app of the context loss check of the web: it clears the canvas to magenta and draws a green circle into a render target, which it shows in the middle of the screen, so `haylen test --target web` sees the textures, render targets and programs of a new GPU device draw once the browser restored a lost WebGL2 context.
+-- The app of the context loss check of the web: it clears the canvas to magenta and draws a green circle into a render target, which it shows in the middle of the screen, so `haylen engine test --target web` sees the textures, render targets and programs of a new GPU device draw once the browser restored a lost WebGL2 context.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local log = require('haylen.log')

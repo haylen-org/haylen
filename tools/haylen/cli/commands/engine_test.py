@@ -12,20 +12,18 @@ from haylen.engine.apple_device_gpu_tests import AppleDeviceGpuTests
 from haylen.engine.apple_gpu_tests import AppleGpuTests
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.engine_tests import EngineTests
-from haylen.engine.gcc_check import GccCheck
 from haylen.engine.port_test import PortTest
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_checks import WebChecks
 from haylen.engine.web_gpu_tests import WebGpuTests
+from haylen.model.graphics_api import GraphicsApi
 
 
-class TestCommand(Command):
-    PATH = ("test",)
+class EngineTestCommand(Command):
+    PATH = ("engine", "test")
     HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, with "--libraries" the tests of the Android libraries of the engine, and with "--port" the app of the test port.'
 
     DESKTOPS = ("macos", "windows", "linux")
-    # The names of `gpu::Device::kApiNames`, which "--graphics-api" takes.
-    GRAPHICS_APIS = ("metal", "direct3D12", "direct3D11", "vulkan", "openGl", "openGlEs", "webGl2", "webGpu")
     # The targets of the tests, with the names that the app commands and "haylen devices" use.
     TARGETS = (*DESKTOPS, "web", "android", *AppleGpuTests.SLICES, *AppleDeviceGpuTests.SLICES)
 
@@ -33,11 +31,11 @@ class TestCommand(Command):
         parser.add_argument(
             "--target",
             default=Host.system(),
-            choices=TestCommand.TARGETS,
+            choices=EngineTestCommand.TARGETS,
             help="The target that the tests build for and run on, this machine by default. The web, Android, the Apple simulators, Mac Catalyst and Apple devices run the GPU tests, and the web also its checks.",
         )
         parser.add_argument("--config", default="Debug", choices=EngineTree.CONFIGURATIONS, help='The configuration of the build tree, "Debug" by default.')
-        parser.add_argument("--sanitizers", choices=EngineTree.SANITIZERS, help="Build in a tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer.")
+        parser.add_argument("--sanitizer", choices=EngineTree.SANITIZERS, help="Build in a tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer.")
         parser.add_argument(
             "--cmake-target",
             action="append",
@@ -56,7 +54,7 @@ class TestCommand(Command):
         )
         parser.add_argument(
             "--graphics-api",
-            choices=TestCommand.GRAPHICS_APIS,
+            choices=GraphicsApi.NAMES,
             help='A graphics API, such as "vulkan", which runs the GPU tests on that device alone. With "--target web" and without "--gpu", "webGpu" or "webGl2" names the API that the pages of the checks of the web draw through.',
         )
         parser.add_argument(
@@ -69,11 +67,6 @@ class TestCommand(Command):
             help='Run the tests of the Android libraries of the engine with "--target android", those of the Java of this machine and the instrumented ones on the device of "--device" or an emulator that it starts, instead of the GPU tests.',
         )
         parser.add_argument(
-            "--compiler",
-            choices=("gcc",),
-            help="Compile every source of every target of the engine with the GCC of this Linux machine and warnings as errors, without linking, instead of the engine tests.",
-        )
-        parser.add_argument(
             "--port",
             action="store_true",
             help='Build the engine with the test port of "engine/tests/data/port", whose platform and GPU device come from outside the engine, and play its app on it, instead of the engine tests.',
@@ -84,18 +77,13 @@ class TestCommand(Command):
         target = arguments.target
         gpu = arguments.gpu or arguments.graphics_api is not None
         # On the web "--graphics-api" names the API of the pages of the checks, and on a desktop it asks for the GPU tests.
-        shardable = (target == "web" and not arguments.gpu) or (target in TestCommand.DESKTOPS and not gpu)
+        shardable = (target == "web" and not arguments.gpu) or (target in EngineTestCommand.DESKTOPS and not gpu)
         if arguments.shard and (not shardable or arguments.port):
             raise UnsupportedTargetError(
                 'The option "--shard" splits the engine tests of this machine or the checks of the web, so it takes neither the GPU tests, "--port" nor a "--target" other than a desktop or "web".'
             )
-        if arguments.compiler:
-            others = gpu or arguments.port or arguments.sanitizers or arguments.shard or arguments.libraries or arguments.cmake_target
-            if others or target != Host.system():
-                raise UnsupportedTargetError('The option "--compiler" compiles the engine of this machine with another compiler, so it takes "--config" alone, with no option of the other tests.')
-            return GccCheck(context).run(arguments.config)
         if arguments.libraries:
-            others = gpu or arguments.port or arguments.sanitizers
+            others = gpu or arguments.port or arguments.sanitizer
             if target != "android" or others:
                 raise UnsupportedTargetError(
                     'The option "--libraries" runs the tests of the Android libraries of the engine alone, so it takes "--target android" with "--config" and "--device", and no option of the other tests.'
@@ -104,14 +92,14 @@ class TestCommand(Command):
         if arguments.port:
             if gpu or target != Host.system():
                 raise UnsupportedTargetError('The option "--port" builds the test port for this machine, so it takes neither "--gpu", "--graphics-api" nor "--target".')
-            return PortTest(context).run(arguments.config, arguments.sanitizers)
+            return PortTest(context).run(arguments.config, arguments.sanitizer)
 
         # The checks of the web draw too, so on the web "--graphics-api" names the API of their pages unless "--gpu" asks for the GPU tests.
         if target == "web":
             if arguments.gpu:
                 return WebGpuTests(context).run(arguments.config, arguments.graphics_api)
             return WebChecks(context, session.pipeline).run(arguments.graphics_api, arguments.shard)
-        if target not in TestCommand.DESKTOPS and not gpu:
+        if target not in EngineTestCommand.DESKTOPS and not gpu:
             raise UnsupportedTargetError(f'The target "{target}" runs only the GPU tests. Add "--gpu", or name a graphics API such as "vulkan" with "--graphics-api".')
         if target == "android":
             return AndroidGpuTests(context).run(arguments.config, arguments.graphics_api, arguments.device)
@@ -123,5 +111,5 @@ class TestCommand(Command):
         if target != Host.system():
             raise UnsupportedTargetError(f'The tests of "{target}" run on a "{target}" machine, and this one runs "{Host.system()}".')
         if gpu:
-            return DesktopGpuTests(context).run(arguments.config, arguments.sanitizers, arguments.graphics_api)
-        return EngineTests(context).run(arguments.config, arguments.sanitizers, arguments.cmake_target or [], arguments.shard)
+            return DesktopGpuTests(context).run(arguments.config, arguments.sanitizer, arguments.graphics_api)
+        return EngineTests(context).run(arguments.config, arguments.sanitizer, arguments.cmake_target or [], arguments.shard)
