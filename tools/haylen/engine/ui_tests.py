@@ -24,7 +24,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_ui_tests import AndroidUiTests
 from haylen.engine.device_farm_ui_tests import DeviceFarmUiTests
 from haylen.engine.mac_keyboard import MacKeyboard
-from haylen.engine.simulator_car_play import SimulatorCarPlay
+from haylen.engine.simulator_menu import SimulatorMenu
 from haylen.engine.ui_test_results import UiTestResults
 from haylen.engine.ui_test_run import UiTestRun
 from haylen.engine.unified_log import UnifiedLog
@@ -249,11 +249,11 @@ class UiTests:
             raise BuildError(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
 
     def answer_on_simulator(self, results: UiTestResults, udid: str, name: str, identifier: str, line: str) -> None:
-        """Keeps the test that a line of the run ends as failed, samples the app when a line reports a failure as it happens, and connects the CarPlay display again when a test asks for it."""
+        """Keeps the test that a line of the run ends as failed, samples the app when a line reports a failure as it happens, and connects the CarPlay display again or locks the simulator when a test asks for it."""
         results.record(line)
         if UiTestResults.FAILURE.search(line):
             self.sample_app(udid, identifier, results.folder)
-        SimulatorCarPlay.answer(line, name)
+        SimulatorMenu.answer(line, name)
 
     @staticmethod
     def answer_on_mac(results: UiTestResults, keyboard: MacKeyboard, line: str) -> None:

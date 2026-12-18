@@ -277,6 +277,37 @@ class HaylenUITestCase: XCTestCase {
         print("HaylenConnectCarPlay")
         fflush(stdout)
     }
+
+    // Locks the phone from its Home Screen until the test ends, as a person who presses its side button, and a teardown block unlocks it, also after a failure. Only the menu Device > Lock of the Simulator app locks a simulator, which the runner cannot reach, so the test asks "haylen test --ui" in a line of its output, and the run chooses the menu item. The icon, such as the one of the app, takes a tap while the Home Screen shows and none on the lock screen.
+    func lockDevice(homeScreenIcon icon: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        Self.system.activate()
+        waitUntil("The phone does not show its Home Screen before it locks.", file: file, line: line) {
+            icon.exists && icon.isHittable
+        }
+
+        addTeardownBlock { [self] in
+            unlockDevice(homeScreenIcon: icon)
+        }
+        print("HaylenLockDevice")
+        fflush(stdout)
+        waitUntil("The phone does not lock.", file: file, line: line) {
+            !icon.isHittable
+        }
+    }
+
+    // A simulator has no passcode, so the lock screen that the Home button wakes opens onto the Home Screen, at once on an iPhone with a Home button and with a swipe up from the bottom edge on one without it.
+    func unlockDevice(homeScreenIcon icon: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCUIDevice.shared.press(.home)
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: icon)
+        if XCTWaiter.wait(for: [opened], timeout: 5) != .completed {
+            let bottom = Self.system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995))
+            let middle = Self.system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            bottom.press(forDuration: 0.1, thenDragTo: middle)
+        }
+        waitUntil("The phone does not unlock with the Home button.", file: file, line: line) {
+            icon.exists && icon.isHittable
+        }
+    }
 #endif
 
 #if os(macOS)
