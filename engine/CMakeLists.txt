@@ -717,6 +717,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/WebSocket.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElement.cpp
+  src/platform/AccessibilityMirror.cpp
   src/platform/AccessibilityRelay.cpp
   src/platform/AppPlugin.cpp
   src/platform/AudioStream.cpp
@@ -1199,6 +1200,7 @@ haylen_enable_coverage(haylen-content-writer)
 add_library(haylen-platform STATIC
   src/platform/SystemFontReader.cpp
   src/platform/SystemFontsService.cpp
+  src/platform/AccessibilityService.cpp
   src/platform/GamepadSlots.cpp
   src/platform/GamepadVendors.cpp
   src/platform/FrameCallbackGate.cpp

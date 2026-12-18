@@ -248,6 +248,7 @@ set(HAYLEN_TEST_SOURCES
   math/VectorTests.cpp
   net/NetRedrawTests.cpp
   net/WebSocketTests.cpp
+  platform/AccessibilityServiceTests.cpp
   platform/AccessibilityTests.cpp
   platform/AndroidAccessibilityTests.cpp
   platform/AndroidBatteryStatusTests.cpp

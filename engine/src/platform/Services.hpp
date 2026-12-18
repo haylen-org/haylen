@@ -16,7 +16,6 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Polygon.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -88,10 +87,6 @@ class Services final {
     static void cancel(std::uint64_t id);
     static void openScreen(const ScreenRequest& request);
     static void cancelScreen(std::uint64_t id);
-
-    [[nodiscard]] static bool isAccessibilityTreeWanted();
-    static void updateAccessibility(std::span<const AccessibilityElement> elements, std::uint64_t focused);
-    static void announce(std::string_view text, bool interrupt);
 
     [[nodiscard]] static std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 

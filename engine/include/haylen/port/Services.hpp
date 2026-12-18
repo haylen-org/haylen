@@ -3,7 +3,6 @@
 #include <memory>
 #include <vector>
 
-#include "haylen/port/AccessibilityService.hpp"
 #include "haylen/port/AudioOutput.hpp"
 #include "haylen/port/BridgeService.hpp"
 #include "haylen/port/DesktopService.hpp"
@@ -22,7 +21,6 @@ struct Services {
     std::shared_ptr<DesktopService> desktop{};
     std::shared_ptr<ScreenService> screen{};
     std::shared_ptr<BridgeService> bridge{};
-    std::shared_ptr<AccessibilityService> accessibility{};
     std::shared_ptr<VideoService> video{};
     std::shared_ptr<AudioOutput> audio{};
 

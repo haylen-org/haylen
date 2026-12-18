@@ -17,7 +17,6 @@
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/Output.hpp"
@@ -129,17 +128,8 @@ class Host : public Window {
     // The accessibility settings as the platform last reported them, which the engine reads once per frame to publish `accessibilitySettingsChanged`.
     [[nodiscard]] virtual AccessibilitySettings getAccessibilitySettings() const = 0;
 
-    // Whether the platform wants the tree of accessible elements, such as while a screen reader runs or since an assistive technology first asked for the elements of the window, which the engine reads once per frame.
-    [[nodiscard]] virtual bool isAccessibilityTreeWanted() const = 0;
-
-    // Hands the platform the tree of accessible elements whenever it changed, with the id of the element that holds the focus or 0. The platform copies what it keeps and answers the actions of screen readers through `AccessibilityRelay::perform`, from any thread.
-    virtual void updateAccessibility(std::span<const AccessibilityElement> elements, std::uint64_t focused) = 0;
-
     // Opens a decoder of the video file that the reader reads, which the engine calls on a worker of the I/O pool, so several may open at once. Returns null where the platform has no decoder of video files, and throws `std::runtime_error` for a file the platform cannot decode.
     [[nodiscard]] virtual std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) = 0;
-
-    // Asks the screen reader to say a text, after what it says now or interrupting it, where the platform has a screen reader.
-    virtual void announce(std::string_view text, bool interrupt) = 0;
 
     // Runs the low and the high frequency motors of a gamepad, each from 0 to 1, for the seconds, where the gamepad and the platform rumble, and does nothing elsewhere. Zero intensities stop the gamepad.
     virtual void rumbleGamepad(std::size_t index, float low, float high, float seconds) = 0;

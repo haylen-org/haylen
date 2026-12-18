@@ -260,7 +260,7 @@ The class `platform::Accessibility`, which `engine.getAccessibility()` returns, 
 | `perform(request)` | Queues an action of a screen reader, from any thread. |
 | `setTreeEnabled(enabled)` | Turns the building of the tree on or off. |
 
-The platform reports the settings through `NativeHost::getSystemState()` from any thread, and the host hands the engine the last report once per frame through `Host::getAccessibilitySettings()`. The UI builds the tree in `ui::AccessibilityTree`. Components join it through `Component::describe`, and parts of components through `addPart`. The platform receives the tree through `Host::updateAccessibility` and answers through `AccessibilityRelay::perform`.
+The platform reports the settings through `NativeHost::getSystemState()` from any thread, and the host hands the engine the last report once per frame through `Host::getAccessibilitySettings()`. The UI builds the tree in `ui::AccessibilityTree`. Components join it through `Component::describe`, and parts of components through `addPart`. The engine hands the tree to the screen reader of the platform through the service `haylen.platform.Accessibility` of the [plugin contract](../reference/contract.md), whole whenever it changed, and the screen reader answers through `AccessibilityRelay::perform`.
 
 ```cpp
 const haylen::platform::AccessibilitySettings& settings = engine.getAccessibility().getSettings();

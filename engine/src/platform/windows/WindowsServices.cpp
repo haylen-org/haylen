@@ -14,6 +14,7 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/io/Package.hpp"
 #include "io/CompositePackage.hpp"
+#include "platform/AccessibilityService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
@@ -30,7 +31,7 @@ namespace haylen::platform {
 
 port::Services WindowsServices::create() {
     const auto services = std::make_shared<WindowsServices>();
-    return {.platform = services, .displays = services, .desktop = services, .accessibility = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
+    return {.platform = services, .displays = services, .desktop = services, .video = services, .provisions = {port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
 }
 
 std::string_view WindowsServices::getName() const noexcept {
@@ -169,18 +170,6 @@ bool WindowsServices::hasKeyRepeats() const noexcept {
 
 SystemInfo WindowsServices::getSystemInfo() {
     return WindowsSystem::getInfo();
-}
-
-bool WindowsServices::isTreeWanted() {
-    return WindowsAccessibility::isWanted();
-}
-
-void WindowsServices::update(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
-    WindowsAccessibility::update(elements, focused);
-}
-
-void WindowsServices::announce(std::string_view text, bool interrupt) {
-    WindowsAccessibility::announce(text, interrupt);
 }
 
 std::unique_ptr<VideoDecoder> WindowsServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 20 of the contract.
+The engine follows version 21 of the contract.
 
 ## The context core
 
@@ -496,7 +496,126 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+
+### `haylen.platform.Accessibility`
+
+A singleton service. The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine. The C++ layer calls it through `platform::AccessibilityClient` and implements it through `platform::AccessibilityProvider`.
+
+Without a provider: This platform has no screen reader that apps reach, so the engine builds no tree of accessible elements.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `isWanted()` | `bool` | `frame` | None | Answers whether the platform wants the tree now, such as while a screen reader runs, which the engine reads once per frame. |
+| `update(update: struct<Update>)` | Nothing | `frame` | `invalid`, `unsupported` | Hands the platform the elements that changed since the last update, which the engine sends only while the platform wants the tree and only when something changed. It fails with `invalid` for an element without an id or under an element that the tree lacks, and with `unsupported` for what the screen reader of the platform does not take. |
+| `announce(text: string, live: enum<Live>)` | Nothing | `frame` | None | Asks the screen reader to say a text that no element holds, such as a message of the app. |
+
+#### The enum `Accessibility.Role` of platform
+
+What an element is to a screen reader.
+
+| Value | Description |
+| --- | --- |
+| `group` | A group of elements, which a reader may skip or enter. |
+| `text` | A text that the person reads. |
+| `heading` | The heading of a part of the interface. |
+| `image` | A picture with a label that describes it. |
+| `button` | A button that the person presses. |
+| `checkBox` | A box that the person checks and clears. |
+| `switch` | A switch that the person turns on and off. |
+| `radioGroup` | A group of radio buttons, of which one is checked. |
+| `radioButton` | A radio button of a group. |
+| `tabList` | The list of the tabs of a view. |
+| `tab` | A tab of a tab list. |
+| `slider` | A slider, which the person moves by steps. |
+| `textField` | A field that the person types text into. |
+| `comboBox` | A field that opens a list of choices. |
+| `progressBar` | A bar that shows how far some work is. |
+| `list` | A list of items. |
+| `menu` | A list of choices that opens over the interface, such as a context menu or the list of a combo box. |
+| `menuItem` | A choice of a menu. |
+| `scrollArea` | An area whose content scrolls. |
+| `link` | A link in a text, which opens what it names. |
+| `dialog` | A dialog over the rest of the interface. |
+| `alert` | A message that the reader tells the person at once. |
+| `playArea` | The area where the app takes its own input, such as the play area of a game. |
+
+#### The enum `Accessibility.State` of platform
+
+A state of an element, which is the bit `1 << value` of the field `states` of the element.
+
+| Value | Description |
+| --- | --- |
+| `disabled` | The element takes no action now. |
+| `checked` | The box, the switch or the radio button is on. |
+| `selected` | The item or the tab is selected. |
+| `focused` | The element holds the focus of the interface. |
+| `expanded` | The element shows what it holds, such as an open combo box. |
+| `busy` | The element is still changing, so the reader waits before it reads it. |
+| `modal` | The element is a presentation that hides what lies under it from the reader, such as a dialog or a sheet. |
+| `clipsChildren` | The element shows only the part of each element under it that lies inside its bounds, such as a scroll area, the body of a dialog or a popup. |
+
+#### The enum `Accessibility.Action` of platform
+
+An action that a screen reader can take on an element, which is the bit `1 << value` of the field `actions` of the element.
+
+| Value | Description |
+| --- | --- |
+| `focus` | Moves the focus of the interface to the element. |
+| `activate` | Presses the element, as a tap or the accept of a keyboard does. |
+| `increment` | Moves a slider one step up. |
+| `decrement` | Moves a slider one step down. |
+| `setSelection` | Selects a part of the text of a field, or moves its caret. |
+| `replaceText` | Replaces the text of a field. |
+| `scrollIntoView` | Scrolls the areas around the element until it shows. |
+| `scrollForward` | Scrolls the content of an area one page forward. |
+| `scrollBackward` | Scrolls the content of an area one page back. |
+| `dismiss` | Closes the element the way the back of the system does, such as a dialog, a sheet or a message. |
+
+#### The enum `Accessibility.Live` of platform
+
+How a screen reader tells the person a change of an element or an announcement, as the live regions of the platforms do.
+
+| Value | Description |
+| --- | --- |
+| `off` | The reader tells nothing until the person reaches the element. |
+| `polite` | The reader tells it after what it says now. |
+| `assertive` | The reader tells it at once, interrupting what it says now. |
+
+#### The struct `Accessibility.Element` of platform
+
+An element of the interface as a screen reader sees it, which an update hands over whole.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the element, which no other element of the tree shares, stays the same while the element lives and is never 0. |
+| `parent` | `u64` | The id of the parent of the element, or 0 for an element at the root. |
+| `order` | `u32` | The place of the element among the children of its parent, in the order that a reader moves through them. |
+| `bounds` | `rect` | The whole box of the element, in framebuffer pixels from the top left corner of the content of its parent, or of the window for an element at the root, so the platform places it on the screen by the offsets of its ancestors and cuts it to the part that its ancestors that clip their children show, where an element out of sight keeps a line without area on the edge of the clip. |
+| `offset` | `vec2` | How far the content of the element scrolled, in framebuffer pixels that may hold fractions, which moves every element under it on the screen without an update of those elements. |
+| `role` | `enum<Role>` | What the element is. |
+| `label` | `string` | What the reader says for the element. |
+| `value` | `string` | The value of the element, such as the text of a field or the position of a slider, or an empty text. |
+| `hint` | `string` | What the element does, which the reader says after a pause, or an empty text. |
+| `states` | `u32` | The states of the element, as the bits of `State`. |
+| `actions` | `u32` | The actions that the reader can take on the element, as the bits of `Action`. |
+| `live` | `enum<Live>` | How the reader tells the person a change of the label or the value of the element. |
+| `graphemes` | `list<u32>` | The length in bytes of each character of the value, where a character is a letter with its marks, so a reader moves through the text by character, or an empty list for an element without text to move through. |
+| `wordStarts` | `list<u32>` | The characters of the value where words start, by their place in `graphemes`. |
+| `lineStarts` | `list<u32>` | The characters of the value where lines start as they show, by their place in `graphemes`. |
+| `selectionStart` | `u32` | The first character of the selection of a field, or the place of its caret, by its place in `graphemes`. |
+| `selectionEnd` | `u32` | The character after the selection of a field, which equals `selectionStart` for a caret. |
+
+#### The struct `Accessibility.Update` of platform
+
+The elements that changed since the last update.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `elements` | `list<struct<Element>>` | The elements that are new or changed, each one whole. |
+| `removed` | `list<u64>` | The ids of the elements that went away, with every element under them. |
+| `replaces` | `bool` | Whether the update holds every element of the tree, so the platform drops each element that it does not name. |
+| `focused` | `u64` | The id of the element that holds the focus, or 0. |
 
 ### `haylen.platform.BackgroundAudio`
 
