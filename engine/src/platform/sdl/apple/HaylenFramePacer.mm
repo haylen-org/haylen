@@ -22,6 +22,8 @@ using haylen::platform::NativeWindow;
     NSTimer* timer;
 #if TARGET_OS_OSX
     NSScreen* screen;
+#else
+    UIWindowScene* __weak scene;
 #endif
     haylen::gpu::Device* device;
     std::uint32_t wakeType;
@@ -68,6 +70,11 @@ using haylen::platform::NativeWindow;
 - (void)followScreen {
 #if TARGET_OS_OSX
     if ([self currentScreen] != screen) {
+        [self restart];
+    }
+#else
+    UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
+    if (window.windowScene != scene) {
         [self restart];
     }
 #endif
@@ -126,6 +133,13 @@ using haylen::platform::NativeWindow;
         [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
         return;
     }
+#else
+    // A window that lies in no scene, such as the one of an app that a hold of the engine started before the scene of its window, shows on no screen, so the frames of the app come from what runs an app without a window.
+    UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
+    scene = window.windowScene;
+    if (window != nil && scene == nil) {
+        return;
+    }
 #endif
 
     const int maximum = [self maximumRate];
@@ -152,6 +166,8 @@ using haylen::platform::NativeWindow;
     timer = nil;
 #if TARGET_OS_OSX
     screen = nil;
+#else
+    scene = nil;
 #endif
 
     if (devicePaces) {

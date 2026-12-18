@@ -8,6 +8,7 @@
 namespace haylen::platform {
 
 bool AppleBackgroundAudio::enabled = false;
+void (^AppleBackgroundAudio::frame)() = nil;
 NSTimer* AppleBackgroundAudio::timer = nil;
 
 // The bundle stays the same while the process lives, so it is read once.
@@ -28,15 +29,28 @@ bool AppleBackgroundAudio::hasAudioMode() {
 // An app that restarts in the background without background audio stops the frames that the app before it ran there.
 void AppleBackgroundAudio::setEnabled(bool value) {
     enabled = value;
+    follow();
+}
 
-    if (!value) {
-        enterForeground();
-    }
+void AppleBackgroundAudio::enterBackground(void (^value)()) {
+    frame = [value copy];
+    follow();
+}
+
+void AppleBackgroundAudio::enterForeground() noexcept {
+    frame = nil;
+    follow();
 }
 
 // The system keeps only the playback session of the audio running in the background, which the app chooses with the "iosSession" of "haylen.json".
-void AppleBackgroundAudio::enterBackground(void (^frame)()) {
-    if (!enabled || timer != nil) {
+void AppleBackgroundAudio::follow() {
+    if (!enabled || frame == nil) {
+        [timer invalidate];
+        timer = nil;
+        return;
+    }
+
+    if (timer != nil) {
         return;
     }
 
@@ -47,11 +61,6 @@ void AppleBackgroundAudio::enterBackground(void (^frame)()) {
     }
 
     timer = [NSTimer scheduledTimerWithTimeInterval:1.0 / kFramesPerSecond repeats:YES block:^(NSTimer*) { frame(); }];
-}
-
-void AppleBackgroundAudio::enterForeground() noexcept {
-    [timer invalidate];
-    timer = nil;
 }
 
 } // namespace haylen::platform

@@ -8,7 +8,7 @@ class Device;
 
 namespace haylen::platform::sdl {
 
-// Paces the frames of an Apple app from the main run loop, whose thread then waits between the frames as the main thread of every native app does, while the main callbacks of SDL wait for events. While the window shows, a frame comes when the GPU device offers the next drawable of the window through the display link of its layer, or at a refresh of a display link of the pacer where the device has none, at the rate of the app or at every refresh. While a macOS window shows nothing, which no display paces, a frame comes from a timer, and UIKit stops the display links of an app in the background by itself. Each frame wakes the main callbacks with an event, and the iteration after it plays the frame.
+// Paces the frames of an Apple app from the main run loop, whose thread then waits between the frames as the main thread of every native app does, while the main callbacks of SDL wait for events. While the window shows, a frame comes when the GPU device offers the next drawable of the window through the display link of its layer, or at a refresh of a display link of the pacer where the device has none, at the rate of the app or at every refresh. While a macOS window shows nothing, which no display paces, a frame comes from a timer, and UIKit stops the display links of an app in the background by itself. A UIKit window that lies in no scene shows on no screen and takes no frames from the pacer. Each frame wakes the main callbacks with an event, and the iteration after it plays the frame.
 class AppleFramePacer final {
   public:
     // Starts the frames, which wake the main callbacks with events of the type, whose arrival the runtime reports with `receiveWake`.
@@ -20,7 +20,7 @@ class AppleFramePacer final {
     // Paces the window through the device, which the runtime hands every device that draws the window as it makes it, and nothing once that device is gone.
     static void followDevice(gpu::Device* device);
 
-    // Moves the display link onto the screen that the window shows on now.
+    // Moves the display link onto the screen that the window shows on now, and on UIKit follows whether the window lies in a scene.
     static void followScreen();
 
     static void receiveWake();

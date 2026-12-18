@@ -17,7 +17,7 @@ class AppleBackgroundAudio final : public port::BackgroundAudioService {
     // Takes whether the app that starts plays in the background, and turns it on or off while the app runs.
     void setEnabled(bool value) override;
 
-    // Runs the frame from now on at `kFramesPerSecond` while the app plays in the background, until the app comes back.
+    // Runs the frame at `kFramesPerSecond` while the app is in the background and plays there, until the app comes back. The app may turn its background audio on after it went there, such as the app that a hold of the engine starts without a window, whose engine starts once the runtime ran it in the background.
     static void enterBackground(void (^frame)());
     static void enterForeground() noexcept;
 
@@ -25,8 +25,10 @@ class AppleBackgroundAudio final : public port::BackgroundAudioService {
     static constexpr double kFramesPerSecond = 10.0;
 
     [[nodiscard]] static bool hasAudioMode();
+    static void follow();
 
     static bool enabled;
+    static void (^frame)();
     static NSTimer* timer;
 };
 
