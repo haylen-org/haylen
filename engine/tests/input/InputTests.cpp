@@ -92,7 +92,7 @@ TEST_F(InputTest, TextModifiersAndFocusLoss) {
 TEST_F(InputTest, MouseIsReportedInDesignCoordinates) {
     Input input;
     haylen::graphics::Viewport viewport;
-    viewport.update(haylen::math::Vec2(960.0F, 540.0F), haylen::math::Vec2(1920.0F, 1080.0F), haylen::graphics::Viewport::ScalingPolicy::Fit);
+    viewport.update(haylen::math::Vec2(960.0F, 540.0F), haylen::math::Vec2(1920.0F, 1080.0F), haylen::viewport::ScalingPolicy::Fit);
 
     haylen::platform::Event move;
     move.type = haylen::platform::Event::Type::MouseMove;

@@ -74,7 +74,7 @@ TEST_F(AppConfigTest, ReadsEveryField) {
     EXPECT_FALSE(config.window.vsync);
     EXPECT_EQ(config.window.sampleCount, 4);
     EXPECT_EQ(config.designSize, math::Vec2(1280.0F, 720.0F));
-    EXPECT_EQ(config.scaling, graphics::Viewport::ScalingPolicy::Fit);
+    EXPECT_EQ(config.scaling, viewport::ScalingPolicy::Fit);
     EXPECT_EQ(config.orientation, platform::Orientation::Portrait);
     EXPECT_EQ(config.fixedRate, 30.0);
     EXPECT_EQ(config.clearColor, math::Color::fromHex(0x102030FFU));

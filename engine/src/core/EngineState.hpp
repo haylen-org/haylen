@@ -19,7 +19,6 @@
 #include "core/kernel/ServiceRegistry.hpp"
 #include "core/kernel/StartHoldsService.hpp"
 #include "core/kernel/TypesService.hpp"
-#include "graphics/ViewportMapping.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/content/ContentManager.hpp"
@@ -38,7 +37,6 @@
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
-#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
@@ -79,7 +77,6 @@ struct EngineState {
     std::unique_ptr<content::ContentManager> content;
     std::unique_ptr<audio::Mixer> audio;
     std::unique_ptr<storage::UserStorage> storage;
-    graphics::Viewport viewport;
     input::Input input;
     input::GestureRecognizer gestures;
     input::ActionMaps actions;
@@ -128,9 +125,8 @@ struct EngineState {
     bool restartRequested = false;
     std::optional<Engine::Launch> launchRequest;
 
-    // The side of the engine that faces the platform, the mapping of the viewport and the runner of the frames, which reach everything above through this state and go first.
+    // The side of the engine that faces the platform and the runner of the frames, which reach everything above through this state and go first.
     std::unique_ptr<platform::EnginePlatform> platform;
-    std::unique_ptr<graphics::ViewportMapping> viewportMapping;
     std::unique_ptr<FrameRunner> frameRunner;
 };
 

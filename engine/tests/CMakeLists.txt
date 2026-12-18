@@ -393,6 +393,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ThemeTests.cpp
   ui/UiRedrawTests.cpp
   ui/WheelTests.cpp
+  viewport/ViewportTests.cpp
 )
 
 # The helpers that the tests of the core and the tests of the Lua layer share, one object library that both programs link, so each program replaces the global allocation functions for `test::AllocationTracker`.

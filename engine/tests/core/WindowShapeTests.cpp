@@ -38,14 +38,14 @@ TEST_F(WindowShapeTest, FitsTheWholeDesignIntoAWindowOfTheOtherShape) {
     fixture.host().setWindowFillingScreen(false);
 
     frame(kTall);
-    EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Fit);
+    EXPECT_EQ(viewport().getScaling(), viewport::ScalingPolicy::Fit);
     EXPECT_EQ(viewport().getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(viewport().getPixelRect().width, kTall.x);
     EXPECT_LT(viewport().getPixelRect().height, kTall.y);
     EXPECT_FALSE(turnScreen().has_value()) << "A window that the person can resize takes the shape of the app without a turn of the device.";
 
     frame(kWide);
-    EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Expand);
+    EXPECT_EQ(viewport().getScaling(), viewport::ScalingPolicy::Expand);
 }
 
 TEST_F(WindowShapeTest, AsksToTurnTheDeviceWhileAWindowOfTheOtherShapeFillsTheScreen) {
@@ -56,7 +56,7 @@ TEST_F(WindowShapeTest, AsksToTurnTheDeviceWhileAWindowOfTheOtherShapeFillsTheSc
     EXPECT_EQ(turnScreen()->orientation, platform::TurnScreenClient::Orientation::Landscape);
     EXPECT_EQ(turnScreen()->background, math::Color::fromHex(0x203040FFU));
     EXPECT_EQ(turnScreen()->darkBackground, math::Color::fromHex(0x000000FFU));
-    EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Fit) << "The app lays out under the turn screen as it shows once the window turns.";
+    EXPECT_EQ(viewport().getScaling(), viewport::ScalingPolicy::Fit) << "The app lays out under the turn screen as it shows once the window turns.";
 
     frame(kWide);
     EXPECT_FALSE(turnScreen().has_value());
@@ -71,7 +71,7 @@ TEST_F(WindowShapeTest, AsksToTurnTheDeviceWhileAWindowOfTheOtherShapeFillsTheSc
 
 TEST_F(WindowShapeTest, KeepsTheLayoutWhereTheWindowTakesTheOrientationOfTheApp) {
     frame(kTall);
-    EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Expand) << "A window that takes the orientations of the app has the shape of the other one only while it turns.";
+    EXPECT_EQ(viewport().getScaling(), viewport::ScalingPolicy::Expand) << "A window that takes the orientations of the app has the shape of the other one only while it turns.";
     EXPECT_FALSE(turnScreen().has_value());
 }
 
@@ -93,7 +93,7 @@ TEST(WindowShapeAnyTest, LaysAnAppOfAnyOrientationOutInEveryWindow) {
     fixture.host().resize({1080.0F, 1920.0F});
     fixture.frames(1);
 
-    EXPECT_EQ(fixture.engine().getViewport().getScaling(), graphics::Viewport::ScalingPolicy::Expand);
+    EXPECT_EQ(fixture.engine().getViewport().getScaling(), viewport::ScalingPolicy::Expand);
     EXPECT_EQ(fixture.engine().getViewport().getDesignSize(), (math::Vec2{1080.0F, 1920.0F}));
     EXPECT_FALSE(fixture.host().getTurnScreen().has_value());
 }
