@@ -5,11 +5,10 @@
 
 #include <imgui_internal.h>
 
-#include "haylen/core/Json.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 
@@ -20,45 +19,26 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
     const ImGuiContext& state = *GImGui;
     const ImGuiID item = part;
 
-    // A drag carries the node and the entry it left, and shows its picture under the pointer. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
+    // A drag carries the node and the entry it left while the press of the entry holds it, and shows its picture by the pointer. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
     const std::optional<PointerState::Press>& press = component.getPointerState().getPress();
-    const bool held = press && press->isHeld() && press->part == part && press->won == GestureArena::Gesture::DragSource;
-    if (held && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceExtern)) {
-        // The payload stays the same through the drag, so only its first frame writes it, and the others keep it fresh for the targets.
-        if (state.DragDropPayload.DataFrameCount == -1) {
-            const std::string payload = core::Json{{"source", component.getId()}, {"item", entry}}.dump();
-            ImGui::SetDragDropPayload(kPayload, payload.data(), payload.size(), ImGuiCond_Once);
-        } else {
-            ImGui::SetDragDropPayload(kPayload, nullptr, 0, ImGuiCond_Once);
-        }
-
-        // The picture draws in the window of the drag, which keeps its look whatever the transforms of the nodes around the entry.
-        const float side = std::min(bounds.width, bounds.height);
-        const ImVec2 origin = ImGui::GetCursorScreenPos();
-        if (!image.empty()) {
-            DrawList& list = context.getFrameDrawList();
-            Painter painter(list);
-            painter.drawImage(context.getImage(image, {side, side}), {origin.x, origin.y, side, side});
-            context.pushPlainReshape();
-            context.play(list);
-            context.popReshape();
-        }
-
-        ImGui::Dummy({side, side});
-        ImGui::EndDragDropSource();
+    const bool dragging = press && press->part == part && press->won == GestureArena::Gesture::DragSource && !press->cancelled;
+    if (dragging && press->down) {
+        context.holdDrag(component.getId(), entry, press->position);
+        context.carryItem();
+        drawPicture(context, image, bounds);
         result.dragged = true;
+    } else if (dragging) {
+        context.releaseDrag(press->position);
     }
 
-    if (ImGui::BeginDragDropTargetCustom(ImGuiConverter::toImRect(bounds), item)) {
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kPayload, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
-            result.hovering = true;
-            if (payload->IsDelivery()) {
-                const core::Json dropped = core::Json::parse(std::string_view(static_cast<const char*>(payload->Data), static_cast<std::size_t>(payload->DataSize)));
-                result.dropped = std::pair{dropped.at("source").get<std::string>(), dropped.at("item").get<std::string>()};
-            }
+    // A target under the pointer takes the drag that the pointer let go of over it.
+    const Context::PointerDrag* drag = context.getPointerDrag();
+    if (drag != nullptr && component.getPointerState().isOver() && bounds.contains(drag->position)) {
+        result.hovering = true;
+        if (drag->released && !drag->delivered) {
+            result.dropped = std::pair{drag->source, drag->item};
+            context.takeDrop();
         }
-
-        ImGui::EndDragDropTarget();
     }
 
     // Accept picks the focused entry up, and accept on another entry drops it there. Accept on the carried entry puts it back.
@@ -81,6 +61,29 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
 
     focus.dropCarried();
     return result;
+}
+
+// The picture draws in a tooltip window by the pointer, which keeps its look whatever the transforms of the nodes around the entry.
+void DragAndDrop::drawPicture(Context& context, std::string_view image, const math::Rect& bounds) {
+    context.getBackend().placeDragTooltip();
+    ImGui::SetNextWindowBgAlpha(ImGui::GetStyle().Colors[ImGuiCol_PopupBg].w * kPictureBackgroundAlpha);
+    if (!ImGui::BeginTooltipEx(ImGuiTooltipFlags_OverridePrevious, ImGuiWindowFlags_None)) {
+        return;
+    }
+
+    const float side = std::min(bounds.width, bounds.height);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    if (!image.empty()) {
+        DrawList& list = context.getFrameDrawList();
+        Painter painter(list);
+        painter.drawImage(context.getImage(image, {side, side}), {origin.x, origin.y, side, side});
+        context.pushPlainReshape();
+        context.play(list);
+        context.popReshape();
+    }
+
+    ImGui::Dummy({side, side});
+    ImGui::EndTooltip();
 }
 
 void DragAndDrop::drawCarried(Context& context, ImGuiID item, const math::Rect& bounds) {

@@ -194,14 +194,18 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
 }
 
 void RichText::showHint(Context& context, math::Vec2 origin) {
-    if (!ImGui::IsWindowHovered()) {
+    if (!getPointerState().isOver()) {
         return;
     }
 
     for (const text::Layout::Area& area : richText->getLayout().hints) {
         const math::Rect rect = area.rect.translated(origin);
         if (context.getBackend().isPointerIn(rect)) {
-            ImGui::SetTooltip("%s", richText->getDocument().hints[area.index].c_str());
+            const std::string& hint = richText->getDocument().hints[area.index];
+            const ImVec2 textSize = ImGui::CalcTextSize(hint.c_str());
+            const ImVec2 padding = ImGui::GetStyle().WindowPadding;
+            context.getBackend().placeTooltip({textSize.x + padding.x * 2.0F, textSize.y + padding.y * 2.0F});
+            ImGui::SetTooltip("%s", hint.c_str());
             return;
         }
     }

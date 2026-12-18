@@ -608,12 +608,23 @@ void Backend::setKeyboardArea(const math::Rect& designArea) {
 }
 
 void Backend::handlePointer(const PointerEvent& event) {
+    queuePointer(event, true);
+}
+
+void Backend::recordPointer(const PointerEvent& event) {
+    queuePointer(event, false);
+}
+
+void Backend::queuePointer(const PointerEvent& event, bool imgui) {
     makeCurrent();
+    queueingForImGui = imgui;
     if (event.device == PointerEvent::Device::Touch) {
         handleTouch(event);
     } else {
         handleMouse(event);
     }
+
+    queueingForImGui = true;
 }
 
 // A pen moves the pointer of ImGui as the mouse does.
@@ -669,6 +680,7 @@ void Backend::handleTouch(const PointerEvent& event) {
         if (!primaryTouch) {
             primaryTouch = event.id;
             touchShared = false;
+            touchReachesImGui = queueingForImGui;
             pointerPosition = event.framebufferPosition;
             pushPointer(place);
 
@@ -723,17 +735,26 @@ void Backend::handleTouch(const PointerEvent& event) {
 }
 
 void Backend::pushPointer(const PointerFrame::Input& input, bool tap) {
-    pointerQueue->push({.input = input, .tap = tap}, pointer);
+    pointerQueue->push({.input = input, .tap = tap, .imgui = queueingForImGui}, pointer);
 }
 
-// The inputs of the pointer that ImGui reads in this frame, after the keys and the text already in its queue, fill the pointer frame and reach ImGui as one group, which ImGui reads whole in this frame. A finger that lifted in the group keeps whether it taps for the frame.
+// The inputs of the pointer that ImGui reads in this frame, after the keys and the text already in its queue, fill the pointer frame and reach ImGui as one group, which ImGui reads whole in this frame. ImGui sees a pointer that a GUI took away from its windows and hears none of its buttons or wheel. A finger that lifted in the group keeps whether it taps for the frame.
 void Backend::takePointerInputs(float seconds) {
     const PointerQueue::Trickle trickle = PointerQueue::readImGui(*imguiContext);
     ImGuiIO& io = imguiContext->IO;
     liftedTap.reset();
     for (const PointerQueue::Entry& entry : pointerQueue->take(trickle, pointer)) {
         const PointerFrame::Input& input = entry.input;
+        pointer.apply(input);
         io.AddMouseSourceEvent(input.device == PointerEvent::Device::Touch ? ImGuiMouseSource_TouchScreen : ImGuiMouseSource_Mouse);
+        if (!entry.imgui) {
+            if (input.kind == PointerFrame::Input::Kind::Position) {
+                io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+            }
+
+            continue;
+        }
+
         switch (input.kind) {
         case PointerFrame::Input::Kind::Position: {
             const math::Vec2 place = input.position.value_or(math::Vec2{-FLT_MAX, -FLT_MAX});
@@ -751,8 +772,6 @@ void Backend::takePointerInputs(float seconds) {
             io.AddMouseWheelEvent(input.wheel.x, input.wheel.y);
             break;
         }
-
-        pointer.apply(input);
     }
 
     if (trickle.focusLost) {
@@ -894,9 +913,6 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     takePointerInputs(io.DeltaTime);
     feedGamepad(input, navigation, withheld);
 
-    // The two lists trade places, so the areas of every frame reuse the storage of the frame before the last one.
-    std::swap(blockedPrevious, blocked);
-    blocked.clear();
     touchControls.clear();
     requestedCursor.reset();
     frameTextures.clear();
@@ -911,129 +927,8 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     dragKeeper = 0;
     immediateWindows.clear();
     scrollArbiter->beginFrame(deltaSeconds, pointer);
-    findPointerOwner();
     ImGui::ErrorRecoveryStoreState(&recovery->state);
     frameActive = true;
-}
-
-// The areas of the last frame tell which GUI the pointer is over now, since the GUIs share one window, where an item or a child window of a GUI drawn first would otherwise keep the pointer from the GUIs drawn over it. A press stays with the GUI that holds it, and a press of no GUI, such as on empty space, leaves the pointer to ImGui, as does a window above the GUIs, such as a window component.
-void Backend::findPointerOwner() {
-    std::swap(pointerAreasPrevious, pointerAreas);
-    pointerAreas.clear();
-    pressingGuiPrevious = std::exchange(pressingGui, nullptr);
-    pointerOwner.reset();
-
-    const ImGuiContext& state = *imguiContext;
-    if (state.HoveredWindow == nullptr || state.HoveredWindow->RootWindow->ID != transparentWindow) {
-        return;
-    }
-
-    const void* holder = state.ActiveId != 0 ? pressingGuiPrevious : nullptr;
-    if (state.ActiveId != 0 && holder == nullptr) {
-        return;
-    }
-
-    const std::optional<math::Vec2> place = pointer.getPosition();
-    for (const PointerArea& candidate : pointerAreasPrevious | std::views::reverse) {
-        if (holder != nullptr && candidate.gui != holder) {
-            continue;
-        }
-
-        if (place && candidate.area.contains(*place)) {
-            pointerOwner = candidate;
-            return;
-        }
-    }
-
-    // A press that left the areas of its GUI hovers nothing, so its release clicks nothing.
-    if (holder != nullptr) {
-        pointerOwner = PointerArea{.gui = holder};
-    }
-}
-
-void Backend::beginGuiPointer(const void* gui) {
-    drawingGui = gui;
-    ImGuiContext& state = *imguiContext;
-    aliveBefore = state.ActiveIdIsAlive;
-    if (!pointerOwner) {
-        return;
-    }
-
-    hoveredWindow = state.HoveredWindow;
-    state.HoveredWindow = gui == pointerOwner->gui ? ImGui::FindWindowByID(pointerOwner->window) : nullptr;
-}
-
-void Backend::endGuiPointer() {
-    ImGuiContext& state = *imguiContext;
-    if (aliveBefore == 0 && state.ActiveIdIsAlive != 0 && pressingGui == nullptr) {
-        pressingGui = drawingGui;
-    }
-
-    if (pointerOwner) {
-        state.HoveredWindow = hoveredWindow;
-    }
-
-    drawingGui = nullptr;
-}
-
-// The press that an item of a layer starts belongs to the layer, which keeps it, and the GUI around the layer takes the pointer back where it was once the layer ends.
-void Backend::beginPointerLayer(const void* layer) {
-    ImGuiContext& state = *imguiContext;
-    PointerLayer& saved = pointerLayers.emplace_back(PointerLayer{.outer = drawingGui, .hovered = state.HoveredWindow, .aliveBefore = aliveBefore, .active = drawingGui != nullptr});
-    if (!saved.active) {
-        return;
-    }
-
-    drawingGui = layer;
-    aliveBefore = state.ActiveIdIsAlive;
-    if (pointerOwner) {
-        state.HoveredWindow = layer == pointerOwner->gui ? ImGui::FindWindowByID(pointerOwner->window) : nullptr;
-    }
-}
-
-void Backend::endPointerLayer() {
-    if (pointerLayers.empty()) {
-        return;
-    }
-
-    const PointerLayer saved = pointerLayers.back();
-    pointerLayers.pop_back();
-    if (!saved.active) {
-        return;
-    }
-
-    ImGuiContext& state = *imguiContext;
-    if (aliveBefore == 0 && state.ActiveIdIsAlive != 0 && pressingGui == nullptr) {
-        pressingGui = drawingGui;
-    }
-
-    state.HoveredWindow = saved.hovered;
-    drawingGui = saved.outer;
-    aliveBefore = saved.aliveBefore;
-}
-
-void Backend::takePointer(const math::Rect& area) {
-    addPointerArea(area, ImGui::GetCurrentWindow()->ID, false);
-}
-
-void Backend::takePlayPointer(const math::Rect& area) {
-    addPointerArea(area, ImGui::GetCurrentWindow()->ID, true);
-}
-
-// Only the GUIs of the window of app GUIs share their window, and an area counts where its window shows it.
-void Backend::addPointerArea(const math::Rect& area, ImGuiID owner, bool play) {
-    const ImGuiWindow& current = *ImGui::GetCurrentWindow();
-    if (drawingGui == nullptr || current.RootWindow->ID != transparentWindow) {
-        return;
-    }
-
-    const math::Rect clip = math::Rect::fromMinMax({current.ClipRect.Min.x, current.ClipRect.Min.y}, {current.ClipRect.Max.x, current.ClipRect.Max.y});
-    const math::Rect shown = area.intersection(clip);
-    if (shown.isEmpty()) {
-        return;
-    }
-
-    pointerAreas.push_back({.area = shown, .gui = drawingGui, .window = owner, .play = play});
 }
 
 bool Backend::isPointerIn(const math::Rect& area) const {
@@ -1047,13 +942,73 @@ bool Backend::isPointerIn(const math::Rect& area) const {
     return shown.contains(*place);
 }
 
+void Backend::placeTooltip(math::Vec2 size) {
+    const std::optional<ImVec2> pointed = getTooltipReference();
+    if (!pointed) {
+        return;
+    }
+
+    // A tooltip of a hover measures from one point after the pointer, as Dear ImGui measures its own.
+    const ImVec2 reference{pointed->x + kTooltipHoverShift, pointed->y};
+
+    // A tooltip that showed in the frame before tries its side first, so it never flips back and forth by an edge of the display.
+    const int frame = imguiContext->FrameCount;
+    if (tooltipFrame != frame - 1) {
+        tooltipSide = ImGuiDir_None;
+    }
+    tooltipFrame = frame;
+
+    const float cursorScale = imguiContext->Style.MouseCursorScale;
+    const ImRect allowed = ImGui::GetPopupAllowedExtentRect(imguiContext->CurrentWindow);
+    const ImVec2 extent{size.x, size.y};
+    if (pointer.isTouch()) {
+        const ImVec2 above{reference.x - size.x * 0.5F, reference.y - kTooltipFingerGap * cursorScale - size.y};
+        if (allowed.Contains(ImRect(above, above + extent))) {
+            ImGui::SetNextWindowPos(above);
+            return;
+        }
+    }
+
+    const ImVec2 after{reference.x + kTooltipMouseGapX * cursorScale, reference.y + kTooltipMouseGapY * cursorScale};
+    const ImRect clear{reference.x - kTooltipClearBeforeX, reference.y - kTooltipClearBeforeY, reference.x + kTooltipClearAfter * cursorScale, reference.y + kTooltipClearAfter * cursorScale};
+    const ImVec2 position = ImGui::FindBestWindowPosForPopupEx(after, extent, &tooltipSide, allowed, clear, ImGuiPopupPositionPolicy_Tooltip);
+    ImGui::SetNextWindowPos(position);
+}
+
+void Backend::placeDragTooltip() const {
+    const std::optional<ImVec2> reference = getTooltipReference();
+    if (!reference) {
+        return;
+    }
+
+    const float cursorScale = imguiContext->Style.MouseCursorScale;
+    if (pointer.isTouch()) {
+        ImGui::SetNextWindowPos({reference->x, reference->y - kTooltipFingerGap * cursorScale}, ImGuiCond_Always, {0.5F, 1.0F});
+        return;
+    }
+
+    ImGui::SetNextWindowPos({reference->x + kTooltipMouseGapX * cursorScale, reference->y + kTooltipMouseGapY * cursorScale});
+}
+
+// A tooltip measures from the pointer rounded down to a whole point, as Dear ImGui rounds the mouse, so its text stays on whole points.
+std::optional<ImVec2> Backend::getTooltipReference() const {
+    const std::optional<math::Vec2> place = pointer.getPosition();
+    if (!place) {
+        return std::nullopt;
+    }
+
+    return ImFloor(ImVec2{place->x, place->y});
+}
+
 math::Rect Backend::getDisplayRect() const noexcept {
     const ImGuiIO& io = imguiContext->IO;
     return {0.0F, 0.0F, io.DisplaySize.x, io.DisplaySize.y};
 }
 
-void Backend::setTransparentWindow() {
-    transparentWindow = ImGui::GetCurrentWindow()->ID;
+void Backend::noteGuiWindow(ImGuiID id) {
+    if (std::ranges::find(guiWindowsDrawing, id) == guiWindowsDrawing.end()) {
+        guiWindowsDrawing.push_back(id);
+    }
 }
 
 void Backend::markImmediateWindow() {
@@ -1070,9 +1025,9 @@ bool Backend::isFollowingTouch() const {
     return std::ranges::find(immediateWindows, state.ActiveIdWindow->RootWindow->ID) != immediateWindows.end();
 }
 
-// A finger that travels past the slop, that shares the screen or that drags an area, such as one that caught gliding content, is a swipe, a drag or a pinch, never a tap, so the item it pressed lets it go unless the item follows it, the way a touch screen tells taps from gestures. A field being edited keeps editing while the finger scrolls the area around it.
+// A finger that travels past the slop, that shares the screen or that drags an area, such as one that caught gliding content, is a swipe, a drag or a pinch, never a tap, so the item of a window of ImGui that it pressed lets it go unless the item follows it, the way a touch screen tells taps from gestures. A field being edited keeps editing while the finger scrolls the area around it.
 void Backend::releaseTravelledTouch() {
-    if (!primaryTouch || imguiContext->ActiveId == 0 || isFollowingTouch()) {
+    if (!primaryTouch || !touchReachesImGui || imguiContext->ActiveId == 0 || isFollowingTouch()) {
         return;
     }
 
@@ -1109,11 +1064,6 @@ void Backend::yieldFocusToPress() {
     state.NavActivateFlags = ImGuiActivateFlags_None;
 }
 
-void Backend::blockPointer(const math::Rect& area) {
-    blocked.push_back(area);
-    takePointer(area);
-}
-
 void Backend::addTouchControl(const math::Rect& area) {
     touchControls.push_back(math::Rect::fromMinMax(toDesign(area.getMin()), toDesign(area.getMax())));
 }
@@ -1132,54 +1082,30 @@ bool Backend::isSettling() const {
     return textSession->isLifting() || scrollArbiter->isWaitingForPause();
 }
 
+// ImGui answers for the mouse over its own windows and for the items of those windows that it holds, while the GUIs answer for the windows they drew in, which ImGui sees away from them.
 bool Backend::isUsingPointer() const {
     const ImGuiContext& state = *imguiContext;
     if (!state.IO.WantCaptureMouse || pointer.isTouch()) {
         return false;
     }
 
-    if (state.HoveredWindow == nullptr || state.HoveredWindow->ID != transparentWindow) {
-        return true;
-    }
-
-    // Over the transparent GUI window only the ImGui items and the areas that components took or blocked in the last frame keep the pointer from the app, unless the last area under the pointer is a play area. A press on empty space makes ImGui hold the move id of that window, which is no item.
-    const std::optional<math::Vec2> place = pointer.getPosition();
-    const auto covers = [&place](const math::Rect& area) { return place && area.contains(*place); };
-    const auto reversed = pointerAreasPrevious | std::views::reverse;
-    const auto taken = std::ranges::find_if(reversed, covers, &PointerArea::area);
-    const bool activeItem = state.ActiveId != 0 && state.ActiveId != state.HoveredWindow->MoveId;
-    return state.HoveredIdPreviousFrame != 0 || (taken != reversed.end() && !taken->play) || activeItem || std::ranges::any_of(blockedPrevious, covers);
+    const bool overWindow = isImGuiWindow(state.HoveredWindow);
+    const bool holdsItem = state.ActiveId != 0 && isImGuiWindow(state.ActiveIdWindow);
+    return overWindow || holdsItem;
 }
 
-// The router asks between frames of ImGui, where the windows that are active and the areas that the components took are those of the last frame, which is what the person saw.
+bool Backend::isImGuiWindow(const ImGuiWindow* candidate) const {
+    return candidate != nullptr && std::ranges::find(guiWindows, candidate->RootWindow->ID) == guiWindows.end();
+}
+
+// The router asks between frames of ImGui, where the windows that are active and the windows the GUIs drew in are those of the last frame, which is what the person saw.
 bool Backend::coversPoint(math::Vec2 point) const {
     const ImGuiWindow* hovered = findWindowAt(point);
     if (hovered == nullptr) {
         return imguiContext->OpenPopupStack.Size > 0;
     }
 
-    if (hovered->ID != transparentWindow) {
-        return true;
-    }
-
-    const auto covers = [point](const math::Rect& area) { return area.contains(point); };
-    return std::ranges::any_of(pointerAreas, covers, &PointerArea::area) || std::ranges::any_of(blocked, covers);
-}
-
-// The areas over the window of app GUIs lie in the order they were drawn, so the last one under the point is what the person saw there.
-bool Backend::isInterfaceAt(math::Vec2 point) const {
-    const ImGuiWindow* hovered = findWindowAt(point);
-    if (hovered == nullptr || hovered->ID != transparentWindow) {
-        return coversPoint(point);
-    }
-
-    const auto reversed = pointerAreas | std::views::reverse;
-    const auto last = std::ranges::find_if(reversed, [point](const PointerArea& area) { return area.area.contains(point); });
-    if (last != reversed.end()) {
-        return !last->play;
-    }
-
-    return std::ranges::any_of(blocked, [point](const math::Rect& area) { return area.contains(point); });
+    return findPointerWindow(point) == 0 || isImGuiWindow(hovered);
 }
 
 // A popup keeps the pointer from every window that is not an open popup, as Dear ImGui keeps the items under it from the pointer.
@@ -1199,12 +1125,13 @@ std::uint32_t Backend::findPointerWindow(math::Vec2 point) const {
     return root->ID;
 }
 
-// The windows lie in the order ImGui shows them, from the back, and a window that takes no mouse input, such as the one of the GUIs under a presentation, lets the pointer through.
+// The windows lie in the order ImGui shows them, from the back, and a window that takes no mouse input, such as the one of the GUIs under a presentation, lets the pointer through. The windows of the last frame are the active ones between frames and those that were active once a frame of ImGui began, so the layer finds them at the start of a frame too.
 const ImGuiWindow* Backend::findWindowAt(math::Vec2 point) const {
     const ImVec2 place{point.x, point.y};
     for (int index = imguiContext->Windows.Size - 1; index >= 0; --index) {
         const ImGuiWindow* candidate = imguiContext->Windows[index];
-        const bool shown = candidate->Active && !candidate->Hidden && (candidate->Flags & ImGuiWindowFlags_NoMouseInputs) == 0;
+        const bool drawn = frameActive ? candidate->WasActive : candidate->Active;
+        const bool shown = drawn && !candidate->Hidden && (candidate->Flags & ImGuiWindowFlags_NoMouseInputs) == 0;
         if (shown && candidate->OuterRectClipped.Contains(place)) {
             return candidate;
         }
@@ -1231,9 +1158,6 @@ bool Backend::beginChild(const char* id, math::Vec2 size, ImGuiChildFlags childF
     const ImGuiWindowFlags inputs = inertDepth > 0 ? ImGuiWindowFlags_NoMouseInputs : ImGuiWindowFlags_None;
     const bool visible = ImGui::BeginChild(id, {size.x, size.y}, childFlags, windowFlags | inputs);
     const ImGuiWindow& child = *ImGui::GetCurrentWindow();
-    if (inertDepth == 0) {
-        addPointerArea(math::Rect::fromMinMax({child.Pos.x, child.Pos.y}, {child.Pos.x + child.Size.x, child.Pos.y + child.Size.y}), child.ID, false);
-    }
     ChildCall call{.owner = this, .window = &child};
     child.ParentWindow->DrawList->AddCallback(&runChildCall, &call, sizeof(call));
     return visible;
@@ -1364,6 +1288,8 @@ void Backend::render(graphics2d::Renderer2D& renderer) {
     releaseTravelledTouch();
     ImGui::Render();
     frameActive = false;
+    std::swap(guiWindows, guiWindowsDrawing);
+    guiWindowsDrawing.clear();
 
     ImDrawData& data = *ImGui::GetDrawData();
     updateTextures(data);
@@ -1371,8 +1297,8 @@ void Backend::render(graphics2d::Renderer2D& renderer) {
     // Text fields of the UI edit through the text session, while other ImGui text inputs, such as those of `haylen.imgui`, type through the plain keyboard that it holds for them.
     textSession->publish(imguiContext->PlatformImeData.WantTextInput);
 
-    const ImGuiMouseCursor imguiCursor = isUsingPointer() ? ImGui::GetMouseCursor() : ImGuiMouseCursor_Arrow;
-    const platform::Window::Cursor wanted = requestedCursor ? *requestedCursor : toCursor(imguiCursor);
+    // ImGui starts every frame with the arrow, which the items of its windows and the controls of the GUIs under the pointer change.
+    const platform::Window::Cursor wanted = requestedCursor ? *requestedCursor : toCursor(ImGui::GetMouseCursor());
     if (wanted != cursor) {
         cursor = wanted;
         window.setCursor(wanted);

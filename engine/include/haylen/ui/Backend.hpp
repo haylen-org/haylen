@@ -79,14 +79,17 @@ class Backend final {
 
     // Feed ImGui a pointer, a key or text that the input router handed the ImGui layer. The mouse and a pen drive the pointer of the UI, and the first finger down drives it until it lifts. Each frame takes the pointer inputs that ImGui reads in it, which fill the pointer frame too.
     void handlePointer(const PointerEvent& event);
+
+    // Feeds the pointer frame alone with a pointer that a GUI took, while ImGui sees the pointer away, so only the nodes of the GUIs hear its press, its drag and its release.
+    void recordPointer(const PointerEvent& event);
     void handleKey(const KeyEvent& event);
     void handleText(const TextEvent& event);
 
-    // Whether what ImGui drew in the last frame takes the pointer at a point in UI units: a window above the window of app GUIs, a child window, or over the window of app GUIs an item or an area that a component took or blocked, or a touch control that holds the mouse.
+    // Whether a window of ImGui that holds no GUI takes the pointer at a point in UI units, such as a window of `haylen.imgui` or a debug window, or whether an open popup keeps the pointer from the window there, which ImGui then hears so it closes the popup. The GUIs answer for the windows they drew in.
     [[nodiscard]] bool coversPoint(math::Vec2 point) const;
 
-    // Whether a finger that lands at a point in UI units lands on the UI: where ImGui takes the pointer, unless the last area drawn under the point over the window of app GUIs is a play area, which takes presses only to give the game the focus.
-    [[nodiscard]] bool isInterfaceAt(math::Vec2 point) const;
+    // Records that a GUI or an area of the UI drew into the root window of ImGui being built, whose pointer the GUIs then answer for from the next frame.
+    void noteGuiWindow(ImGuiID id);
 
     // Returns the id of the root window that the pointer is over at a point in UI units, where a GUI or a node of its own drew in the last frame, or 0 over no window, or over a window that an open popup keeps the pointer from, which Dear ImGui then hears so it closes the popup.
     [[nodiscard]] std::uint32_t findPointerWindow(math::Vec2 point) const;
@@ -139,6 +142,12 @@ class Backend final {
     // Whether the pointer stands inside an area in UI units and inside the clip of the window being built, which hides what a scroll area scrolled out of sight.
     [[nodiscard]] bool isPointerIn(const math::Rect& area) const;
 
+    // Places the next tooltip, of the size that its window takes, by the pointer of the UI, which Dear ImGui sees away from the GUIs, where Dear ImGui places its own tooltips: above a finger where it fits, otherwise after the pointer on the first side with room, keeping the side of the frame before.
+    void placeTooltip(math::Vec2 size);
+
+    // Places the next tooltip of a drag by the pointer of the UI, after a mouse or a pen and above a finger, where Dear ImGui places the tooltips of its drags, even past the edge of the display.
+    void placeDragTooltip() const;
+
     // The gestures of the wheels, the trackpads and the fingers that scroll the areas of the UI.
     [[nodiscard]] ScrollArbiter& getScrollArbiter() noexcept {
         return *scrollArbiter;
@@ -171,7 +180,7 @@ class Backend final {
         return safeRect;
     }
 
-    // True while the mouse is over an ImGui window, an interactive element or a region a component blocked, or ImGui holds its press, so the app can ignore that input. It is false while a finger drives the pointer of ImGui, as the input router answers for each finger.
+    // True while the mouse is over a window of ImGui that holds no GUI or ImGui holds an item, so the app can ignore that input. It is false while a finger drives the pointer of ImGui, as the input router answers for each finger. The GUIs answer for the mouse over what they drew.
     [[nodiscard]] bool isUsingPointer() const;
     [[nodiscard]] bool isUsingKeyboard() const;
 
@@ -183,36 +192,16 @@ class Backend final {
     // Whether ImGui or the input of the UI has still to settle in the next frames: input that ImGui keeps in its queue for the next frame, a press of the mouse that waits for ImGui to move the pointer to it, a move of the focus whose result ImGui applies in the next frame, a text field that edits and blinks its caret, the UI that glides above the keyboard or a gesture of a wheel that waits for its pause.
     [[nodiscard]] bool isSettling() const;
 
-    // Keeps the pointer from the app over an area of a surface, which also takes the pointer from the GUIs drawn under it.
-    void blockPointer(const math::Rect& area);
-
     // A touch control marks its area in UI coordinates every frame it draws, and the UI plugin hands the areas of the frame to the input, so a finger that lands on one belongs to the touch controls until it lifts and the app never sees it.
     void addTouchControl(const math::Rect& area);
     [[nodiscard]] std::span<const math::Rect> getTouchControls() const noexcept {
         return touchControls;
     }
 
-    // Takes the pointer over an area in UI coordinates of the GUI being drawn, such as an item, from the GUIs drawn under it.
-    void takePointer(const math::Rect& area);
-
-    // Takes the pointer over the area of a play area like `takePointer`, so ImGui hears its presses, while a finger that lands there stays the app's.
-    void takePlayPointer(const math::Rect& area);
-
-    // Each GUI of the window of app GUIs draws between these calls. The pointer belongs to the GUI that drew last over it in the last frame, or to the GUI that holds a press, so the items and the scroll areas of a GUI never take it from a GUI drawn above them.
-    void beginGuiPointer(const void* gui);
-    void endGuiPointer();
-
-    // A node that lies over the nodes of its GUI draws as a layer inside the GUI, which takes the pointer over its areas from what its GUI drew under it, as a GUI drawn over others does. A layer outside the GUIs of the window of app GUIs changes nothing.
-    void beginPointerLayer(const void* layer);
-    void endPointerLayer();
-
     // Shows a cursor shape for this frame while the UI has the pointer, such as the cursor a node asks for, in place of the one ImGui chooses.
     void setCursor(platform::Window::Cursor value) noexcept {
         requestedCursor = value;
     }
-
-    // Marks the window being built as transparent to the pointer outside its items and blocked areas, which suits a window that hosts app GUIs.
-    void setTransparentWindow();
 
     // Tells that the item that holds the pointer follows it while held, such as a slider, so a finger that travels keeps it. Every other item lets go of a finger that travels past the slop or shares the screen with another finger, so a swipe or a pinch never clicks it. The windows of `haylen.imgui` keep every finger.
     void keepDrag(ImGuiID item) noexcept {
@@ -351,6 +340,16 @@ class Backend final {
     // The farthest in pixels of the screen that ImGui lets the segments of a curve stray from the true curve.
     static constexpr float kCurveTolerance = 0.2F;
 
+    // How far a tooltip keeps from a mouse and above a finger, and the area around a mouse that it keeps clear of, which reaches after the mouse in points of the cursor, as Dear ImGui keeps its tooltips.
+    static constexpr float kTooltipMouseGapX = 16.0F;
+    static constexpr float kTooltipMouseGapY = 10.0F;
+    static constexpr float kTooltipFingerGap = 20.0F;
+    static constexpr float kTooltipClearBeforeX = 16.0F;
+    static constexpr float kTooltipClearBeforeY = 8.0F;
+    static constexpr float kTooltipClearAfter = 24.0F;
+    static constexpr float kTooltipHoverShift = 1.0F;
+
+    [[nodiscard]] std::optional<ImVec2> getTooltipReference() const;
     [[nodiscard]] static ImGuiKey toImGuiKey(input::Key key) noexcept;
     [[nodiscard]] static bool isEditKey(ImGuiKey key) noexcept;
     [[nodiscard]] static platform::Window::Cursor toCursor(ImGuiMouseCursor value) noexcept;
@@ -383,6 +382,7 @@ class Backend final {
     void handleMouse(const PointerEvent& event);
     void handleTouch(const PointerEvent& event);
     void pushPointer(const PointerFrame::Input& input, bool tap = false);
+    void queuePointer(const PointerEvent& event, bool imgui);
     void takePointerInputs(float seconds);
     void handleTextAction(const TextEvent& event);
     void feedGamepad(const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld);
@@ -443,49 +443,32 @@ class Backend final {
     float pointsPerUnit = 1.0F;
     math::Vec2 density{1.0F, 1.0F};
     math::Rect safeRect;
-    std::vector<math::Rect> blocked;
-    std::vector<math::Rect> blockedPrevious;
     std::vector<math::Rect> touchControls;
-
-    // An area of a GUI that takes the pointer, in the window that its items hover in.
-    struct PointerArea {
-        math::Rect area{};
-        const void* gui = nullptr;
-        ImGuiID window = 0;
-        bool play = false;
-    };
-    void addPointerArea(const math::Rect& area, ImGuiID owner, bool play);
     [[nodiscard]] const ImGuiWindow* findWindowAt(math::Vec2 point) const;
-    void findPointerOwner();
-    std::vector<PointerArea> pointerAreas;
-    std::vector<PointerArea> pointerAreasPrevious;
-    std::optional<PointerArea> pointerOwner;
-    const void* drawingGui = nullptr;
 
-    // What a pointer layer hides of the GUI or the layer around it until it ends.
-    struct PointerLayer {
-        const void* outer = nullptr;
-        ImGuiWindow* hovered = nullptr;
-        ImGuiID aliveBefore = 0;
-        bool active = false;
-    };
-    std::vector<PointerLayer> pointerLayers;
-    const void* pressingGui = nullptr;
-    const void* pressingGuiPrevious = nullptr;
-    ImGuiWindow* hoveredWindow = nullptr;
-    ImGuiID aliveBefore = 0;
-    ImGuiID transparentWindow = 0;
+    // Whether a window is one of Dear ImGui alone, such as one of `haylen.imgui` or the debug tools, which no GUI drew in.
+    [[nodiscard]] bool isImGuiWindow(const ImGuiWindow* candidate) const;
+
+    // The root windows that GUIs and areas of the UI drew into in the last frame, and in the frame being built.
+    std::vector<ImGuiID> guiWindows;
+    std::vector<ImGuiID> guiWindowsDrawing;
+
+    // Whether the inputs that the queue takes next reach ImGui, which a pointer that a GUI took never does.
+    bool queueingForImGui = true;
     ImGuiID dragKeeper = 0;
     int inertDepth = 0;
     std::vector<ImGuiID> immediateWindows;
     std::optional<std::uint64_t> primaryTouch;
     bool touchShared = false;
+    bool touchReachesImGui = false;
     std::uint64_t pressCount = 0;
     std::optional<math::Vec2> pointerPosition;
     std::string clipboard;
     platform::Window::Cursor cursor = platform::Window::Cursor::Default;
     std::optional<platform::Window::Cursor> requestedCursor;
     bool frameActive = false;
+    ImGuiDir tooltipSide = ImGuiDir_None;
+    int tooltipFrame = -1;
 };
 
 } // namespace haylen::ui

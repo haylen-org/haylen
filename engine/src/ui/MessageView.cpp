@@ -224,7 +224,7 @@ void MessageView::drawMessage(Message& message, const math::Rect& area) {
 
         const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
         const bool inside = stack.isHeld(stacked) && pointer && stack.getArea(stacked).expanded(spacing).contains(*pointer);
-        if (inside || ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) || isPressed(message)) {
+        if (inside || isPointerOver(message) || isPressed(message)) {
             stack.hold(stacked);
         }
     }
@@ -480,6 +480,10 @@ void MessageView::paintIndicator(Painter& painter, const Message::Content& conte
 
     Surfaces::fill(painter, math::Rect::fromCenter({center.x, center.y - radius * 0.44F}, {stroke * 1.2F, stroke * 1.2F}), colors.accentInk, stroke * 0.6F);
     Surfaces::fill(painter, {center.x - stroke * 0.5F, center.y - radius * 0.14F, stroke, radius * 0.62F}, colors.accentInk, stroke * 0.5F);
+}
+
+bool MessageView::isPointerOver(const Message& message) noexcept {
+    return message.bodyRegion->getState().isOver() || message.actionRegion->getState().isOver() || message.closeRegion->getState().isOver();
 }
 
 // A press on the message that the gesture arena gives to the swipe once it moves sideways past the slop drags it along, and the message leaves once it went far enough when the press lets go, flying out the way it went, or springs back to its place.

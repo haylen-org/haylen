@@ -6,6 +6,7 @@
 #include <utility>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
@@ -113,10 +114,16 @@ void Window::render(Context& context, const math::Rect&) {
     ImGui::PopStyleVar(2);
 
     if (shown) {
+        // The window takes the pointer in its own window under its children, and a press on it brings it to the front, as a press on a window of the system does.
+        const math::Rect frame{placed.x, placed.y, size.x, size.y};
+        context.blockPointer(frame);
+        if (getPointerState().isOver() && context.getBackend().getPointer().hasAnyBegun()) {
+            ImGui::FocusWindow(ImGui::GetCurrentWindow());
+        }
+
         // The paint of the window plays inside its own window under its children, and what its painter places after them plays over them.
         context.pushPlainReshape();
         playPaint(context, true);
-        const math::Rect frame{placed.x, placed.y, size.x, size.y};
         drawTitle(context, {frame.x, frame.y, frame.width, header});
 
         // The children lie in the coordinates of the layout, which the translation of the context moves to the screen as they draw.

@@ -162,7 +162,6 @@ float RangeSlider::toPosition(const Context& context, double amount, const math:
 // The pointer grabs the knob nearer to where it presses and drags it up to the other knob, claiming the pointer of its press, while accept switches the knob that the focus moves.
 bool RangeSlider::follow(Context& context, const math::Rect& bounds, const math::Rect& track) {
     const ImGuiID itemId = ImGui::GetID("##range");
-    context.takePointer(bounds);
     context.getFocus().addTarget(itemId, bounds);
     part = itemId;
     partBounds = bounds;

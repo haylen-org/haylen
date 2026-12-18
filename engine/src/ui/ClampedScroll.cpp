@@ -5,6 +5,8 @@
 
 #include <imgui_internal.h>
 
+#include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 
@@ -40,9 +42,12 @@ void ClampedScroll::updateWindow(Context& context) {
         motion.jumpTo(window.Scroll.y);
     }
 
-    // The window moves after its content drew, so a control that the press made active in this frame still leaves the window under the pointer.
+    // The window lies under the pointer where the node that draws it does, or where Dear ImGui finds it for a window whose content ImGui answers, such as a color picker.
     const math::Rect bounds = ImGuiConverter::toRect(window.InnerRect);
-    const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+    const Component* node = context.getDrawingNode();
+    const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
+    const bool overNode = node != nullptr && node->getPointerState().isOver() && pointer && bounds.contains(*pointer);
+    const bool hovered = overNode || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
     const double offset = update(context, window.ID, bounds, window.ScrollMax.y, bounds.height, hovered);
 
     // ImGui keeps the scroll of a window in whole units, and a window that rests keeps a scroll that something else asked for in this frame.

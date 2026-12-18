@@ -80,7 +80,7 @@ void ContextMenu::render(Context& context, const math::Rect&) {
 std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math::Rect& bounds) {
     const PointerFrame& frame = context.getBackend().getPointer();
     const math::Vec2 pointer = frame.getLastPosition();
-    const bool over = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && frame.getPosition() && bounds.contains(pointer);
+    const bool over = getPointerState().isOver() && frame.getPosition() && bounds.contains(pointer);
 
     if (std::exchange(openRequested, false)) {
         return math::Vec2{context.isRightToLeft() ? bounds.getRight() : bounds.x, bounds.getBottom()};
