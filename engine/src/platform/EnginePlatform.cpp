@@ -37,7 +37,7 @@
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), gamepads(RuntimeServices::find<GamepadsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), turnScreen(RuntimeServices::find<TurnScreenClient>(engineState.host.getKernel())), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), gamepads(RuntimeServices::find<GamepadsClient>(engineState.host.getKernel())), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), turnScreen(RuntimeServices::find<TurnScreenClient>(engineState.host.getKernel())), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
     Host& host = state.host;
     backgroundAudioService.setEnabled(backgroundAudio);
 
@@ -54,7 +54,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     system = std::make_unique<System>(host, state.events, state.graphics->getAdapterName());
     gamepadMotion = std::make_unique<input::GamepadMotion>(gamepads);
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(host.getKernel()), state.events);
-    outputs = std::make_unique<Outputs>(host, *displays, *state.graphics, state.events);
+    outputs = std::make_unique<Outputs>(platformOutputs, *displays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(host.getKernel()), RuntimeServices::require<SystemStateClient>(host.getKernel()));
     screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(host.getKernel()), *bridge, [this] { return appState; });
 }
@@ -82,7 +82,7 @@ void EnginePlatform::applyWindowOptions() {
     host.setFocusable(window.focusable);
     host.setStatusBar(window.statusBar);
     host.setSystemGestures(window.systemGestures);
-    host.setExternalDisplays(window.externalDisplays);
+    platformOutputs.setExternalDisplays(window.externalDisplays);
 
     // clang-format off
     host.setKeepScreenOn(window.keepScreenOn, [](const SystemAnswer& answer) {
@@ -156,13 +156,14 @@ bool EnginePlatform::pump() {
 
     displayNews.clear();
 
+    const bool refused = outputs->endRefused();
     const bool replied = bridge->pump();
     const bool answered = system->pump();
     publishLinks();
     const bool accessed = accessibility->pump();
     const bool ended = screens->pump();
     applyCover();
-    return replied || answered || accessed || ended;
+    return refused || replied || answered || accessed || ended;
 }
 
 void EnginePlatform::receive(const Event& event) {

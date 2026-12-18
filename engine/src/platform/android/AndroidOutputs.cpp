@@ -16,6 +16,7 @@ std::mutex& AndroidOutputs::mutex = *new std::mutex();
 std::condition_variable& AndroidOutputs::released = *new std::condition_variable();
 std::unordered_map<std::uint32_t, AndroidOutputs::Entry>& AndroidOutputs::entries = *new std::unordered_map<std::uint32_t, Entry>();
 std::vector<AndroidOutputs::Retired>& AndroidOutputs::retiring = *new std::vector<Retired>();
+std::unordered_map<std::uint32_t, std::unique_ptr<gpu::GlContext>>& AndroidOutputs::providedDrawables = *new std::unordered_map<std::uint32_t, std::unique_ptr<gpu::GlContext>>();
 std::uint64_t AndroidOutputs::retiredSequence = 0;
 std::uint64_t AndroidOutputs::frameSequence = 0;
 std::uint64_t AndroidOutputs::releasedSequence = 0;
@@ -47,7 +48,7 @@ void AndroidOutputs::close(std::uint32_t number) {
 }
 
 // A window shows the output through the device that draws into it directly, or through a drawable of the EGL context that the report keeps while the window lasts.
-Host::OutputReport AndroidOutputs::getReport(std::uint32_t number, const AndroidGraphics& graphics) {
+OutputReport AndroidOutputs::getReport(std::uint32_t number, const AndroidGraphics& graphics) {
     const std::scoped_lock lock(mutex);
     const auto found = entries.find(number);
     if (found == entries.end()) {
@@ -72,6 +73,20 @@ Host::OutputReport AndroidOutputs::getReport(std::uint32_t number, const Android
         entry.reason = error.what();
         return {.ending = entry.ending, .reason = entry.reason};
     }
+}
+
+gpu::Surface AndroidOutputs::prepareProvided(std::uint32_t number, const gpu::Surface& native, const AndroidGraphics& graphics) {
+    std::unique_ptr<gpu::GlContext> drawable;
+    const gpu::Surface surface = graphics.describeOutput(*static_cast<ANativeWindow*>(native.window), native.size.width, native.size.height, drawable);
+    if (drawable != nullptr) {
+        providedDrawables[number] = std::move(drawable);
+    }
+
+    return surface;
+}
+
+void AndroidOutputs::releaseProvided(std::uint32_t number) noexcept {
+    providedDrawables.erase(number);
 }
 
 void AndroidOutputs::beginFrame() noexcept {

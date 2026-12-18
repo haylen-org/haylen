@@ -43,9 +43,9 @@ void WebOutputs::close(std::uint32_t number) {
     }
 }
 
-Host::OutputReport WebOutputs::getReport(std::uint32_t number) {
+OutputReport WebOutputs::getReport(std::uint32_t number) {
     const auto found = entries.find(number);
-    return found != entries.end() ? found->second.report : Host::OutputReport{.ending = Output::Ending::App};
+    return found != entries.end() ? found->second.report : OutputReport{.ending = Output::Ending::App};
 }
 
 // The WebGPU device finds the canvas of the window of the output under a name of its own, since it lives in the document of that window.

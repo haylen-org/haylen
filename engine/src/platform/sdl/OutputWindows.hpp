@@ -11,7 +11,7 @@
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
-#include "platform/Host.hpp"
+#include "platform/OutputReport.hpp"
 #include "platform/sdl/GlContext.hpp"
 #include "platform/sdl/OutputPlacement.hpp"
 
@@ -30,7 +30,7 @@ class OutputWindows final {
     void open(std::uint32_t number, const Display& display, const Output::Options& options, const Window& main);
     void close(std::uint32_t number) noexcept;
     void closeAll() noexcept;
-    [[nodiscard]] Host::OutputReport getReport(std::uint32_t number) const;
+    [[nodiscard]] OutputReport getReport(std::uint32_t number) const;
 
     // Whether a window of an output holds the keyboard, which the window of the app then does not lose to another app.
     [[nodiscard]] bool holdsFocus() const noexcept;
@@ -45,7 +45,7 @@ class OutputWindows final {
         SDL_MetalView view = nullptr;
         std::unique_ptr<GlContext> gl{};
         OutputPlacement placement{false};
-        Host::OutputReport report{};
+        OutputReport report{};
     };
 
     [[nodiscard]] Entry* findWindow(SDL_WindowID id) noexcept;

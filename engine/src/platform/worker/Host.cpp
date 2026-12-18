@@ -10,7 +10,6 @@
 #include "haylen/platform/AudioOutputClient.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
-#include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
 #include "platform/worker/Runtime.hpp"
 
@@ -152,26 +151,6 @@ bool Host::canHaltFrames() const noexcept {
 
 bool Host::pumpHaltedEvents() {
     return false;
-}
-
-// The page opens a window of the browser on the screen of the output and hands its canvas to the worker, which the WebGPU device presents into.
-void Host::openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) {
-    if (runtime.getWindow().getApi() != gpu::Device::Api::WebGpu) {
-        refuseOutput(number, "A WebGL2 context draws only into its own canvas, so the page shows outputs on other screens only through WebGPU.");
-        return;
-    }
-
-    WebOutputs::open(number, display, options, runtime.getWindow().getSampleCount());
-}
-
-void Host::closeOutput(std::uint32_t number) {
-    NativeHost::closeOutput(number);
-    WebOutputs::close(number);
-}
-
-Host::OutputReport Host::getOutputReport(std::uint32_t number) const {
-    const OutputReport refused = NativeHost::getOutputReport(number);
-    return refused.reason.empty() ? WebOutputs::getReport(number) : refused;
 }
 
 // A page closes no window, so a request to close the window tells the app that it should quit and ends the runtime, as the page of the runtime does.

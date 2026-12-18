@@ -214,26 +214,6 @@ void NativeHost::applyFullscreenTarget(const Fullscreen& value, std::function<vo
     setFullscreen(true, std::move(callback));
 }
 
-void NativeHost::openOutput(std::uint32_t number, std::string_view, const Output::Options&) {
-    refuseOutput(number, "This platform shows the app on the display of its window alone.");
-}
-
-void NativeHost::closeOutput(std::uint32_t number) {
-    refusedOutputs.erase(number);
-}
-
-NativeHost::OutputReport NativeHost::getOutputReport(std::uint32_t number) const {
-    const auto found = refusedOutputs.find(number);
-    return found != refusedOutputs.end() ? found->second : OutputReport{.ending = Output::Ending::Unsupported};
-}
-
-void NativeHost::setExternalDisplays(bool) {}
-
-void NativeHost::refuseOutput(std::uint32_t number, std::string reason) {
-    refusedOutputs[number] = {.ending = Output::Ending::Unsupported, .reason = std::move(reason)};
-    Player::postEvent({.type = Event::Type::OutputChanged, .output = number});
-}
-
 // A window without a desktop fills its screen or the place that the system gives it, so it takes no style of its own.
 void NativeHost::applyStyle() {
     if (!isFullscreen() && desktop.isPresent()) {
