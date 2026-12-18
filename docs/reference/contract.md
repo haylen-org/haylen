@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 40 of the contract.
+The engine follows version 41 of the contract.
 
 ## The context core
 
@@ -2179,3 +2179,48 @@ A registry service. The easing curves that plugins add by name, which tweens and
 | --- | --- | --- | --- | --- |
 | `add(name: string, easing: object<Easing>, owner: owner)` | `handle<Easing>` | `frame` | `invalid`, `stale` | Adds an easing curve under an owner, whose end removes it. The name must differ from the standard curves and from every other curve. |
 | `remove(easing: handle<Easing>)` | Nothing | `frame` | `stale` | Removes an easing curve. The tweens that ease with it keep easing with it until they end. |
+
+## The context viewport
+
+The viewport of the engine, which the built-in plugin `haylen.viewport` provides: how the fixed design space of the app maps onto the framebuffer of its window, by the scaling policy and the design size of the app, the shape and orientation of the window and its safe area.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.viewport`.
+
+#### The enum `ScalingPolicy` of viewport
+
+How the design space maps onto the framebuffer.
+
+| Value | Description |
+| --- | --- |
+| `fit` | Shows the whole design area with letterbox bars. |
+| `fill` | Fills the screen and crops the design area. |
+| `stretch` | Fills the screen with non-uniform scaling. |
+| `expand` | Keeps the design area whole and centered, and extends the visible area to fill the screen. |
+| `pixelPerfect` | Fits the design area with integer scale factors only, or integer divisors on framebuffers smaller than the design area. |
+| `fitWidth` | Fits the design width to the screen, and extends or crops the visible area above and below the centered design area. |
+| `none` | Scales nothing: a design unit is a point of the screen, and the visible area starts at the top left of the design area and grows with the window. |
+
+### `haylen.viewport.Viewport`
+
+A singleton service. Maps the design space of the app onto the framebuffer of its window, again at the start of every frame and whenever the scaling, the design size or the safe area changes. The C++ layer calls it through `viewport::ViewportClient` and implements it through `viewport::ViewportProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getMapping()` | `struct<Mapping>` | `frame` | None | Returns how the design space maps onto the framebuffer. |
+| `setScaling(scaling: enum<ScalingPolicy>)` | Nothing | `frame` | None | Maps the design space with another scaling policy, at once. |
+| `setDesignSize(size: vec2)` | Nothing | `frame` | `invalid` | Maps another design size, at once. |
+| `toDesign(point: vec2)` | `vec2` | `frame` | None | Converts a point of the framebuffer into design space. |
+| `toFramebuffer(point: vec2)` | `vec2` | `frame` | None | Converts a point of the design space into the framebuffer. |
+
+#### The struct `Viewport.Mapping` of viewport
+
+How the design space maps onto the framebuffer now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `framebufferSize` | `vec2` | The size of the framebuffer in pixels. |
+| `designSize` | `vec2` | The size of the design area in design units, turned with the screen for an app that takes any orientation. |
+| `scaling` | `enum<ScalingPolicy>` | The policy that maps the design area. |
+| `pixelRect` | `rect` | The region of the framebuffer, in whole pixels, that receives the visible design rectangle. |
+| `visibleRect` | `rect` | The region of the design space that the screen shows, which can exceed the design area. |
+| `safeRect` | `rect` | The visible region of the design space that the safe area leaves free. |

@@ -1,0 +1,75 @@
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `09fce8a8fb2af2deaa885613ed51dcb947451364d99b355b6b645755c256d5c3`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/viewport/ScalingPolicy.hpp"
+#include "haylen/viewport/ViewportClient.hpp"
+
+namespace haylen::viewport {
+
+// The base of an implementation of `haylen.viewport.Viewport`, whose object fills the table of the contract with the functions of the class.
+class ViewportProvider {
+  public:
+    virtual ~ViewportProvider() = default;
+
+    ViewportProvider(const ViewportProvider&) = delete;
+    ViewportProvider& operator=(const ViewportProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] ViewportClient getClient() noexcept {
+        return ViewportClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual ViewportClient::Mapping getMapping() noexcept = 0;
+    virtual void setScaling(ScalingPolicy scaling) noexcept = 0;
+    virtual void setDesignSize(math::Vec2 size) = 0;
+    [[nodiscard]] virtual math::Vec2 toDesign(math::Vec2 point) noexcept = 0;
+    [[nodiscard]] virtual math::Vec2 toFramebuffer(math::Vec2 point) noexcept = 0;
+
+  protected:
+    ViewportProvider() = default;
+
+  private:
+    static void getMappingEntry(void* self, HaylenViewportViewportMapping* result) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, ViewportClient::kName, "getMapping", {}}, [&]() noexcept { *result = ViewportClient::Mapping::toC(static_cast<ViewportProvider*>(self)->getMapping()); });
+    }
+
+    static void setScalingEntry(void* self, uint32_t scaling) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, ViewportClient::kName, "setScaling", {}}, [&]() noexcept { static_cast<ViewportProvider*>(self)->setScaling(static_cast<ScalingPolicy>(scaling)); });
+    }
+
+    static HaylenResult setDesignSizeEntry(void* self, HaylenVec2 size, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ViewportClient::kName, "setDesignSize", {}}, [&] { static_cast<ViewportProvider*>(self)->setDesignSize(core::ContractValues::fromC(size)); });
+    }
+
+    static HaylenVec2 toDesignEntry(void* self, HaylenVec2 point) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ViewportClient::kName, "toDesign", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<ViewportProvider*>(self)->toDesign(core::ContractValues::fromC(point))); });
+    }
+
+    static HaylenVec2 toFramebufferEntry(void* self, HaylenVec2 point) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, ViewportClient::kName, "toFramebuffer", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<ViewportProvider*>(self)->toFramebuffer(core::ContractValues::fromC(point))); });
+    }
+
+    [[nodiscard]] static const HaylenViewportViewportTable& getTable() noexcept {
+        static constexpr HaylenViewportViewportTable table{.getMapping = &ViewportProvider::getMappingEntry, .setScaling = &ViewportProvider::setScalingEntry, .setDesignSize = &ViewportProvider::setDesignSizeEntry, .toDesign = &ViewportProvider::toDesignEntry, .toFramebuffer = &ViewportProvider::toFramebufferEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::viewport

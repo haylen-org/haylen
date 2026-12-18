@@ -611,10 +611,6 @@ class Engine final {
     void setBackgroundAudio(bool value);
     [[nodiscard]] bool isBackgroundAudio() const noexcept;
 
-    // Change how the design space maps onto the screen while the app runs, starting from the design section of haylen.json. The viewport follows at once, and the UI, cameras and pointer input with it.
-    void setScaling(graphics::Viewport::ScalingPolicy value);
-    void setDesignSize(math::Vec2 value);
-
     // A simulated safe area replaces the one the device reports, to test layouts for other screens. The debug.safeArea option of haylen.json sets it at start.
     void setSafeAreaSimulation(std::optional<platform::SafeAreaSimulation> value);
     [[nodiscard]] const std::optional<platform::SafeAreaSimulation>& getSafeAreaSimulation() const noexcept;

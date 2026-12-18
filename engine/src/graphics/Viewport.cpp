@@ -5,25 +5,6 @@
 
 namespace haylen::graphics {
 
-const std::array<std::pair<std::string_view, Viewport::ScalingPolicy>, 7> Viewport::kPolicyNames = {{
-    {"fit", ScalingPolicy::Fit},
-    {"fill", ScalingPolicy::Fill},
-    {"stretch", ScalingPolicy::Stretch},
-    {"expand", ScalingPolicy::Expand},
-    {"pixelPerfect", ScalingPolicy::PixelPerfect},
-    {"fitWidth", ScalingPolicy::FitWidth},
-    {"none", ScalingPolicy::None},
-}};
-
-std::optional<Viewport::ScalingPolicy> Viewport::scalingPolicyFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kPolicyNames, name, &std::pair<std::string_view, ScalingPolicy>::first);
-    return found != kPolicyNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Viewport::scalingPolicyName(ScalingPolicy value) noexcept {
-    return std::ranges::find(kPolicyNames, value, &std::pair<std::string_view, ScalingPolicy>::second)->first;
-}
-
 math::Rect Viewport::centered(math::Vec2 container, math::Vec2 size) noexcept {
     return {(container.x - size.x) * 0.5F, (container.y - size.y) * 0.5F, size.x, size.y};
 }
@@ -34,7 +15,7 @@ math::Vec2 Viewport::getVisibleSize(math::Vec2 ratio, float scale) const noexcep
     return {ratio.x == scale ? designSize.x : spanned.x, ratio.y == scale ? designSize.y : spanned.y};
 }
 
-void Viewport::update(math::Vec2 framebuffer, math::Vec2 design, ScalingPolicy scaling, const math::Insets& safeInsetsPixels, float pixelsPerPoint) noexcept {
+void Viewport::update(math::Vec2 framebuffer, math::Vec2 design, viewport::ScalingPolicy scaling, const math::Insets& safeInsetsPixels, float pixelsPerPoint) noexcept {
     framebufferSize = {std::max(1.0F, framebuffer.x), std::max(1.0F, framebuffer.y)};
     designSize = {std::max(1.0F, design.x), std::max(1.0F, design.y)};
     policy = scaling;
@@ -44,13 +25,13 @@ void Viewport::update(math::Vec2 framebuffer, math::Vec2 design, ScalingPolicy s
     const math::Rect fullFramebuffer{0.0F, 0.0F, framebufferSize.x, framebufferSize.y};
 
     switch (policy) {
-    case ScalingPolicy::Fit: {
+    case viewport::ScalingPolicy::Fit: {
         const float scale = std::min(ratio.x, ratio.y);
         pixelRect = centered(framebufferSize, designSize * scale);
         visibleRect = designRect;
         break;
     }
-    case ScalingPolicy::PixelPerfect: {
+    case viewport::ScalingPolicy::PixelPerfect: {
         // A framebuffer smaller than the design area shrinks it by a whole divisor, so the whole design stays visible at an integer ratio of pixels.
         const float fit = std::min(ratio.x, ratio.y);
         const math::Vec2 scaled = fit >= 1.0F ? designSize * std::floor(fit) : designSize / std::ceil(std::max(designSize.x / framebufferSize.x, designSize.y / framebufferSize.y));
@@ -58,27 +39,27 @@ void Viewport::update(math::Vec2 framebuffer, math::Vec2 design, ScalingPolicy s
         visibleRect = designRect;
         break;
     }
-    case ScalingPolicy::Fill: {
+    case viewport::ScalingPolicy::Fill: {
         const float scale = std::max(ratio.x, ratio.y);
         pixelRect = fullFramebuffer;
         visibleRect = centered(designSize, getVisibleSize(ratio, scale));
         break;
     }
-    case ScalingPolicy::Stretch:
+    case viewport::ScalingPolicy::Stretch:
         pixelRect = fullFramebuffer;
         visibleRect = designRect;
         break;
-    case ScalingPolicy::Expand: {
+    case viewport::ScalingPolicy::Expand: {
         const float scale = std::min(ratio.x, ratio.y);
         pixelRect = fullFramebuffer;
         visibleRect = centered(designSize, getVisibleSize(ratio, scale));
         break;
     }
-    case ScalingPolicy::FitWidth:
+    case viewport::ScalingPolicy::FitWidth:
         pixelRect = fullFramebuffer;
         visibleRect = centered(designSize, getVisibleSize(ratio, ratio.x));
         break;
-    case ScalingPolicy::None:
+    case viewport::ScalingPolicy::None:
         pixelRect = fullFramebuffer;
         visibleRect = {0.0F, 0.0F, framebufferSize.x / std::max(pixelsPerPoint, 0.01F), framebufferSize.y / std::max(pixelsPerPoint, 0.01F)};
         break;

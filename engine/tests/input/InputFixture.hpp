@@ -44,7 +44,7 @@ class InputFixture : public ::testing::Test {
 
     [[nodiscard]] static graphics::Viewport makeIdentityViewport() {
         graphics::Viewport viewport;
-        viewport.update(math::Vec2(1920.0F, 1080.0F), math::Vec2(1920.0F, 1080.0F), graphics::Viewport::ScalingPolicy::Fit);
+        viewport.update(math::Vec2(1920.0F, 1080.0F), math::Vec2(1920.0F, 1080.0F), viewport::ScalingPolicy::Fit);
         return viewport;
     }
 
