@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2e7d7c345ea3aac2b2dfd957ba15ca598dfd8f47df8a813727ef8b0ab2c50df4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bf77fda489f6840adddaac7e0452aa9a0417667bd8c4c5fb9143690c5157b601`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -13,6 +13,9 @@ extern "C" {
 
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
+
+// A graphics API that a GPU device draws through, with the names of `gpu::Device::kApiNames`.
+enum HaylenPlatformGpuApi { HAYLEN_PLATFORM_GPU_API_NONE = 0, HAYLEN_PLATFORM_GPU_API_METAL = 1, HAYLEN_PLATFORM_GPU_API_DIRECT3_D11 = 2, HAYLEN_PLATFORM_GPU_API_DIRECT3_D12 = 3, HAYLEN_PLATFORM_GPU_API_VULKAN = 4, HAYLEN_PLATFORM_GPU_API_OPEN_GL = 5, HAYLEN_PLATFORM_GPU_API_OPEN_GL_ES = 6, HAYLEN_PLATFORM_GPU_API_WEB_GL2 = 7, HAYLEN_PLATFORM_GPU_API_WEB_GPU = 8, HAYLEN_PLATFORM_GPU_API_PORT = 9 };
 
 // What the handles of a surface that the GPU device draws into are.
 enum HaylenPlatformGpuSurfaceKind { HAYLEN_PLATFORM_GPU_SURFACE_KIND_METAL_LAYER = 0, HAYLEN_PLATFORM_GPU_SURFACE_KIND_WIN32 = 1, HAYLEN_PLATFORM_GPU_SURFACE_KIND_XLIB = 2, HAYLEN_PLATFORM_GPU_SURFACE_KIND_WAYLAND = 3, HAYLEN_PLATFORM_GPU_SURFACE_KIND_ANDROID = 4, HAYLEN_PLATFORM_GPU_SURFACE_KIND_WEB_CANVAS = 5, HAYLEN_PLATFORM_GPU_SURFACE_KIND_GL = 6, HAYLEN_PLATFORM_GPU_SURFACE_KIND_PORT = 7 };
@@ -69,6 +72,7 @@ typedef struct HaylenPlatformGpuSurface {
     int32_t sampleCount;
     bool vsync;
     bool transparent;
+    bool detached;
 } HaylenPlatformGpuSurface;
 
 // The id of the type of `HaylenPlatformGpuSurface`, the hash of `haylen.platform.GpuSurface`.
@@ -1201,8 +1205,22 @@ typedef struct HaylenPlatformOutputsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWindowTable`.
 static const char HAYLEN_PLATFORM_WINDOW_SERVICE[] = "haylen.platform.Window";
 
-// The window that the app draws into, as the platform shows it: the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.
+// The window that the app draws into, as the platform shows it: the surface that the GPU device of each graphics API draws into, the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.
 typedef struct HaylenPlatformWindowTable {
+    // Opens the window for a graphics API, or opens it again with what that API draws through, such as a context of OpenGL with its pixel format, a Metal layer, a canvas or the window of an Android activity. Fails with `failed` and a sentence when the system cannot make such a window, so the engine tries the next API.
+    HaylenResult (*openFor)(void* self, uint32_t api, HaylenError* error);
+    // Returns the graphics API that the window is open for, or `none` while it is closed for every API.
+    uint32_t (*getApi)(void* self);
+    // Reads the size of the window again and returns whether its drawable has pixels to draw into, which a window that its system hides or minimizes may lack. The engine starts no device until it has.
+    bool (*hasArea)(void* self);
+    // Returns the surface that the device of the graphics API of the window draws into. Fails with `failed` and a sentence when the window system hands over no surface that the API draws into.
+    HaylenResult (*getSurface)(void* self, HaylenPlatformGpuSurface* result, HaylenError* error);
+    // Returns whether the window waits for its context to come back before a device can replace a lost one, which only a page does while the browser holds the WebGL2 context of its canvas lost.
+    bool (*isContextLost)(void* self);
+    // Readies a new context of OpenGL, OpenGL ES or WebGL2 for the device that replaces a lost one, since a lost context takes no more commands: a new context on a desktop and on Android, and on a page the one context of the canvas, which the browser restored. A window of another graphics API keeps what it has. Fails with `failed` and a sentence when the system cannot make the context.
+    HaylenResult (*renewContext)(void* self, HaylenError* error);
+    // Closes what the window opened for its graphics API, after a device of that API failed to start, so the engine opens it for the next API.
+    void (*closeSurface)(void* self);
     // Returns the size of the framebuffer of the window in pixels.
     HaylenVec2 (*getFramebufferSize)(void* self);
     // Returns the framebuffer pixels in each point of the window.

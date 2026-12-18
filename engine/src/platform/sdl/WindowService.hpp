@@ -38,6 +38,13 @@ class WindowService final : public WindowProvider {
     // Follows the window as SDL reports that it entered or left fullscreen, whoever asked for it, and answers the request of the app that waited for that mode.
     void followFullscreen(bool entered);
 
+    void openFor(GpuApi api) override;
+    [[nodiscard]] GpuApi getApi() noexcept override;
+    [[nodiscard]] bool hasArea() noexcept override;
+    [[nodiscard]] GpuSurface getSurface() override;
+    [[nodiscard]] bool isContextLost() noexcept override;
+    void renewContext() override;
+    void closeSurface() noexcept override;
     [[nodiscard]] math::Vec2 getFramebufferSize() noexcept override;
     [[nodiscard]] float getDpiScale() noexcept override;
     [[nodiscard]] bool isFullscreen() noexcept override;

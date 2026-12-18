@@ -1,17 +1,8 @@
 #include "platform/worker/Host.hpp"
 
 #include "platform/web/WebPage.hpp"
-#include "platform/worker/Runtime.hpp"
 
 namespace haylen::platform::worker {
-
-std::unique_ptr<gpu::Device> Host::createGpuDevice() {
-    return runtime.createDevice();
-}
-
-bool Host::prepareGpuDevice() {
-    return runtime.prepareDevice();
-}
 
 // The page hears when an app starts, fails to start and stops, shows the statistics of each frame, applies the files it edited between frames and hears what every batch of a development server did.
 void Host::appStarted(core::Engine& engine, bool playing) {

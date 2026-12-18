@@ -1,18 +1,15 @@
 #pragma once
 
-#include <memory>
 #include <string_view>
-#include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/gpu/Device.hpp"
-#include "haylen/port/Host.hpp"
 #include "haylen/port/Services.hpp"
 
 namespace haylen::port {
 
-// Plays apps for the runtime of a port, the way the player plays them on every platform: it reads the command line, plays the package it names or the bundled one, replaces the running app whenever a package restarts it and hands the app the events that the runtime posts through `haylen.platform.EventQueue`. The runtime installs the services of its platform once, runs the launch phases of the process, creates the player with its window, opens the window for the graphics APIs of `getGraphicsApis` until a device starts, calls `initialize`, then `frame` once a frame and `cleanup` when the window closes.
+// Plays apps for the runtime of a port, the way the player plays them on every platform: it reads the command line, plays the package it names or the bundled one, replaces the running app whenever a package restarts it and hands the app the events that the runtime posts through `haylen.platform.EventQueue`. The runtime installs the services of its platform once, runs the launch phases of the process, creates the player, calls `initialize`, which opens the window that the port provides as `haylen.platform.Window` for the graphics APIs of the app until a device starts, then `frame` once a frame and `cleanup` when the window closes.
 class Player final {
   public:
     // Starts the process as every platform does, with the check of the processor and the handlers of native crashes, and installs the services of the platform for the rest of the process, before the first player. Throws `std::runtime_error` with the sentence that names the instructions that the processor lacks, and `std::invalid_argument` when the platform or the displays are missing or the services were installed already.
@@ -24,13 +21,10 @@ class Player final {
     // Stops the plugins of the process, where the platform reports the end of the process.
     static void shutdownProcess() noexcept;
 
-    // Creates the player of the process for the command line, with the window of the port.
-    static void create(int argc, char* argv[], std::unique_ptr<Host> host);
+    // Creates the player of the process for the command line.
+    static void create(int argc, char* argv[]);
 
-    // The graphics APIs the window tries in turn until one starts: the one that `--graphics-api` names, or else the ones of `window.graphicsApis` of the app, then the other APIs of the build.
-    [[nodiscard]] static const std::vector<gpu::Device::Api>& getGraphicsApis() noexcept;
-
-    // Starts the app once the window is open, plays one frame of the seconds since the last one, and ends the app as the window closes.
+    // Starts the app on the device of the first graphics API that starts on the window, the one that `--graphics-api` names, or else the ones of `window.graphicsApis` of the app, then the other APIs of the build, plays one frame of the seconds since the last one, and ends the app as the window closes.
     static void initialize();
     static void frame(double seconds);
     static void cleanup();

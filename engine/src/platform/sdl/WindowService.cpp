@@ -7,13 +7,17 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "platform/ContractAnswers.hpp"
 #include "platform/ContractDisplays.hpp"
+#include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -50,6 +54,41 @@ void WindowService::setStyle(const WindowStyle& value) {
     if (!isFullscreen()) {
         styler(value);
     }
+}
+
+// The window opens where `haylen.json` places it on the desktop.
+void WindowService::openFor(GpuApi api) {
+    Runtime::find()->getWindow().open(Player::getOpeningConfig().window, ContractWindow::read(api));
+    if (const std::optional<math::Rect> frame = Player::getOpeningFrame()) {
+        RuntimeServices::find<DesktopClient>(Player::getKernel()).setWindowFrame(*frame);
+    }
+}
+
+GpuApi WindowService::getApi() noexcept {
+    return ContractWindow::write(Runtime::find()->getWindow().getApi());
+}
+
+bool WindowService::hasArea() noexcept {
+    Window& window = Runtime::find()->getWindow();
+    window.refresh();
+    return window.getSurfaceSize().hasArea();
+}
+
+GpuSurface WindowService::getSurface() {
+    return ContractOutputs::write(Runtime::find()->getWindow().getSurface());
+}
+
+// Only a page waits for the browser to restore the WebGL2 context of its canvas.
+bool WindowService::isContextLost() noexcept {
+    return Runtime::find()->getWindow().isGlContextLost();
+}
+
+void WindowService::renewContext() {
+    Runtime::find()->getWindow().renewGlContext();
+}
+
+void WindowService::closeSurface() noexcept {
+    Runtime::find()->getWindow().close();
 }
 
 math::Vec2 WindowService::getFramebufferSize() noexcept {

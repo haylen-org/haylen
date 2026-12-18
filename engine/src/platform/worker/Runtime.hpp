@@ -2,18 +2,14 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "gpu/Devices.hpp"
-#include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
-#include "platform/GraphicsStartup.hpp"
 #include "platform/Player.hpp"
 #include "platform/Touches.hpp"
 #include "platform/worker/Events.hpp"
@@ -52,10 +48,6 @@ class Runtime final {
         return gamepads;
     }
 
-    // Starts the GPU device of the app through the graphics startup of the player, and hands it over once `prepareDevice` reports it started.
-    [[nodiscard]] std::unique_ptr<gpu::Device> createDevice();
-    [[nodiscard]] bool prepareDevice();
-
     // Ends the frames at the next animation frame, which closes the window and ends the player.
     void close() noexcept {
         closing = true;
@@ -78,22 +70,6 @@ class Runtime final {
     static void setPageVisible(bool visible);
 
   private:
-    // The window of the runtime as the graphics startup drives it.
-    class StartupWindow final : public GraphicsStartup::Window {
-      public:
-        explicit StartupWindow(worker::Window& target) noexcept : window(target) {}
-
-        [[nodiscard]] bool prepare(gpu::Device::Api api, bool renewed) override;
-        [[nodiscard]] gpu::Device::Api getApi() const noexcept override;
-        void open(gpu::Device::Api api) override;
-        [[nodiscard]] bool hasArea() override;
-        [[nodiscard]] std::unique_ptr<gpu::Device> createDevice(gpu::Device::Api api, bool renewed) override;
-        void close() noexcept override;
-
-      private:
-        worker::Window& window;
-    };
-
     static constexpr int kHiddenRate = 60;
 
     // The values that the page posts for each controller: its index, its buttons and its axes.
@@ -104,7 +80,6 @@ class Runtime final {
 
     static void onFrame(void* state);
     [[nodiscard]] static bool hasAnimationFrames() noexcept;
-    [[nodiscard]] static gpu::DeviceOptions getDeviceOptions() noexcept;
     [[nodiscard]] static Player::Options getPlayerOptions() noexcept;
 
     [[nodiscard]] int initialize(int argc, char* argv[]);
@@ -123,7 +98,6 @@ class Runtime final {
     Gamepads gamepads;
     FrameTimer timer;
     FrameRateGate frameRate;
-    std::unique_ptr<gpu::Device> openedDevice;
     bool started = false;
     bool closing = false;
     bool hidden = false;

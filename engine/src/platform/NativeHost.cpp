@@ -300,6 +300,10 @@ math::Insets NativeHost::getReservedInsets() const {
 }
 
 // The mix plays through the audio output of the runtime, or else through the device of the system where the audio library of the engine knows it, and the mixer of a runtime with neither keeps time without sound.
+std::unique_ptr<gpu::Device> NativeHost::createGpuDevice() {
+    return Player::takeGpuDevice();
+}
+
 audio::Mixer::Setup NativeHost::getAudioSetup() const {
     const AudioOutputClient output = RuntimeServices::find<AudioOutputClient>(Player::getKernel());
     const bool device = output.isPresent() || Player::getOptions().audioDevice;
