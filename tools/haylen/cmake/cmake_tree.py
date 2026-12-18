@@ -7,6 +7,7 @@ from haylen.cmake.toolchain_identity import ToolchainIdentity
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.product_folders import ProductFolders
 from haylen.toolchains.emscripten import Emscripten
 
 
@@ -22,6 +23,11 @@ class CMakeTree:
     def __init__(self, context: ToolingContext, folder: Path) -> None:
         self.context = context
         self.folder = folder
+
+    @staticmethod
+    def of_product(context: ToolingContext, folders: ProductFolders) -> CMakeTree:
+        """The tree of a product whose backend builds it with CMake, in the build folder of the product."""
+        return CMakeTree(context, folders.build / "cmake")
 
     @staticmethod
     def cpm_cache(environment: Mapping[str, str]) -> str:

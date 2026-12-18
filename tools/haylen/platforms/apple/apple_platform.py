@@ -1,12 +1,12 @@
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.model.capability import Capability
 from haylen.model.target_environment import TargetEnvironment
-from haylen.platforms.apple.apple_target import AppleTarget
+from haylen.platforms.apple.xcode_target import XcodeTarget
 from haylen.toolchains.apple_sdk import AppleSdk
 
 
-class AppleTargets:
-    """The targets of the Apple backend and the engine port, one per slice of `Haylen.xcframework`. The visionOS simulator runs arm64 alone, since the OpenSSL that the engine builds for visionOS takes no architecture and comes out arm64."""
+class ApplePlatform:
+    """What the Apple backend and the engine port both declare, so the registry matches the target of one with the target of the other: the targets, one per slice of `Haylen.xcframework`, each with how Xcode builds it. The visionOS simulator runs arm64 alone, since the OpenSSL that the engine builds for visionOS takes no architecture and comes out arm64."""
 
     # Mac Catalyst counts its versions like iOS, and its first version whose C++ library formats floating point is 16.4, the one of macOS 13.3, which `engine/cmake/haylen-catalyst.toolchain.cmake` names too.
     CATALYST_MINIMUM = "16.4"
@@ -15,8 +15,8 @@ class AppleTargets:
     MOBILE_CAPABILITIES = frozenset({Capability.DYNAMIC_LIBRARIES})
 
     ALL = (
-        AppleTarget(
-            target=AppleTarget.target_of("macos", "macos", TargetEnvironment.HOST, "macos", ("arm64", "x86_64"), AppleSdk.MINIMUM_VERSIONS["macOS"]),
+        XcodeTarget(
+            target=XcodeTarget.target_of("macos", "macos", TargetEnvironment.HOST, "macos", ("arm64", "x86_64"), AppleSdk.MINIMUM_VERSIONS["macOS"]),
             platform="macos",
             slice="macos",
             sdk="macosx",
@@ -33,8 +33,8 @@ class AppleTargets:
             family=None,
             description="A macOS app for this Mac and other Macs.",
         ),
-        AppleTarget(
-            target=AppleTarget.target_of("catalyst", "catalyst", TargetEnvironment.HOST, "ios-maccatalyst", ("arm64", "x86_64"), CATALYST_MINIMUM),
+        XcodeTarget(
+            target=XcodeTarget.target_of("catalyst", "catalyst", TargetEnvironment.HOST, "ios-maccatalyst", ("arm64", "x86_64"), CATALYST_MINIMUM),
             platform="catalyst",
             slice="ios-maccatalyst",
             sdk="macosx",
@@ -51,8 +51,8 @@ class AppleTargets:
             family=None,
             description="The iPad app as a Mac app with Mac Catalyst.",
         ),
-        AppleTarget(
-            target=AppleTarget.target_of("ios", "ios", TargetEnvironment.DEVICE, "ios", ("arm64",), AppleSdk.MINIMUM_VERSIONS["iOS"]),
+        XcodeTarget(
+            target=XcodeTarget.target_of("ios", "ios", TargetEnvironment.DEVICE, "ios", ("arm64",), AppleSdk.MINIMUM_VERSIONS["iOS"]),
             platform="ios",
             slice="ios",
             sdk="iphoneos",
@@ -69,8 +69,8 @@ class AppleTargets:
             family="iOS",
             description="An app for iPhones and iPads.",
         ),
-        AppleTarget(
-            target=AppleTarget.target_of("ios-simulator", "ios", TargetEnvironment.SIMULATOR, "ios-simulator", ("arm64", "x86_64"), AppleSdk.MINIMUM_VERSIONS["iOS"]),
+        XcodeTarget(
+            target=XcodeTarget.target_of("ios-simulator", "ios", TargetEnvironment.SIMULATOR, "ios-simulator", ("arm64", "x86_64"), AppleSdk.MINIMUM_VERSIONS["iOS"]),
             platform="ios",
             slice="ios-simulator",
             sdk="iphonesimulator",
@@ -87,8 +87,8 @@ class AppleTargets:
             family="iOS",
             description="The iPhone and iPad app on the simulators of Xcode.",
         ),
-        AppleTarget(
-            target=AppleTarget.target_of("tvos", "tvos", TargetEnvironment.DEVICE, "tvos", ("arm64",), AppleSdk.MINIMUM_VERSIONS["tvOS"]),
+        XcodeTarget(
+            target=XcodeTarget.target_of("tvos", "tvos", TargetEnvironment.DEVICE, "tvos", ("arm64",), AppleSdk.MINIMUM_VERSIONS["tvOS"]),
             platform="tvos",
             slice="tvos",
             sdk="appletvos",
@@ -105,8 +105,8 @@ class AppleTargets:
             family="tvOS",
             description="An app for the Apple TV.",
         ),
-        AppleTarget(
-            target=AppleTarget.target_of("tvos-simulator", "tvos", TargetEnvironment.SIMULATOR, "tvos-simulator", ("arm64", "x86_64"), AppleSdk.MINIMUM_VERSIONS["tvOS"]),
+        XcodeTarget(
+            target=XcodeTarget.target_of("tvos-simulator", "tvos", TargetEnvironment.SIMULATOR, "tvos-simulator", ("arm64", "x86_64"), AppleSdk.MINIMUM_VERSIONS["tvOS"]),
             platform="tvos",
             slice="tvos-simulator",
             sdk="appletvsimulator",
@@ -123,8 +123,8 @@ class AppleTargets:
             family="tvOS",
             description="The Apple TV app on the simulators of Xcode.",
         ),
-        AppleTarget(
-            target=AppleTarget.target_of("visionos", "visionos", TargetEnvironment.DEVICE, "xros", ("arm64",), AppleSdk.MINIMUM_VERSIONS["visionOS"]),
+        XcodeTarget(
+            target=XcodeTarget.target_of("visionos", "visionos", TargetEnvironment.DEVICE, "xros", ("arm64",), AppleSdk.MINIMUM_VERSIONS["visionOS"]),
             platform="visionos",
             slice="xros",
             sdk="xros",
@@ -141,8 +141,8 @@ class AppleTargets:
             family="visionOS",
             description="An app for the Apple Vision Pro.",
         ),
-        AppleTarget(
-            target=AppleTarget.target_of("visionos-simulator", "visionos", TargetEnvironment.SIMULATOR, "xros-simulator", ("arm64",), AppleSdk.MINIMUM_VERSIONS["visionOS"]),
+        XcodeTarget(
+            target=XcodeTarget.target_of("visionos-simulator", "visionos", TargetEnvironment.SIMULATOR, "xros-simulator", ("arm64",), AppleSdk.MINIMUM_VERSIONS["visionOS"]),
             platform="visionos",
             slice="xros-simulator",
             sdk="xrsimulator",
@@ -162,23 +162,23 @@ class AppleTargets:
     )
 
     @staticmethod
-    def named(name: str) -> AppleTarget:
-        for target in AppleTargets.ALL:
+    def named(name: str) -> XcodeTarget:
+        for target in ApplePlatform.ALL:
             if target.name == name:
                 return target
         raise UnsupportedTargetError(f'The Apple backend has no target "{name}".')
 
     @staticmethod
-    def of_slice(slice_name: str) -> AppleTarget:
-        for target in AppleTargets.ALL:
+    def of_slice(slice_name: str) -> XcodeTarget:
+        for target in ApplePlatform.ALL:
             if target.slice == slice_name:
                 return target
         raise UnsupportedTargetError(f'The Apple engine port has no slice "{slice_name}".')
 
     @staticmethod
-    def of_system(system: str, environment: TargetEnvironment) -> AppleTarget:
+    def of_system(system: str, environment: TargetEnvironment) -> XcodeTarget:
         """The target of the system and environment of a resolved target, which name exactly one Apple target."""
-        for target in AppleTargets.ALL:
+        for target in ApplePlatform.ALL:
             if (target.target.system, target.target.environment) == (system, environment):
                 return target
         raise UnsupportedTargetError(f'The Apple backend has no target for "{system}" on "{environment.value}".')

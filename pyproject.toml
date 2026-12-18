@@ -18,7 +18,7 @@ web = "haylen.platforms.web.web_backend:WebBackend"
 
 [project.entry-points."haylen.engine_ports"]
 android = "haylen.platforms.android.android_port:AndroidPort"
-apple = "haylen.platforms.apple.apple_engine_port:AppleEnginePort"
+apple = "haylen.platforms.apple.apple_port:ApplePort"
 desktop = "haylen.platforms.desktop.desktop_port:DesktopPort"
 web = "haylen.platforms.web.web_port:WebPort"
 

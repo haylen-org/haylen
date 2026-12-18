@@ -15,6 +15,7 @@ from haylen.native.desktop_system import DesktopSystem
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.player.player_backend import PlayerBackend
 from haylen.platforms.web.web_backend import WebBackend
+from haylen.platforms.web.web_platform import WebPlatform
 from haylen.platforms.web.web_port import WebPort
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
@@ -72,7 +73,7 @@ class DesktopFixture:
         folder = self.folder / "sdk" / "web"
         player = folder / WebPort.SLICE / "player"
         player.mkdir(parents=True)
-        for name in WebPort.PLAYER_FILES:
+        for name in WebPlatform.PLAYER_FILES:
             (player / name).write_text(f"// {name}\n", encoding="utf-8")
         platform = folder / WebPort.SLICE / "share" / "haylen" / "platform" / "web"
         platform.mkdir(parents=True)
@@ -80,14 +81,14 @@ class DesktopFixture:
         (folder / WebPort.SLICE / "lib" / "cmake" / "haylen").mkdir(parents=True)
         slices = [
             {
-                "system": WebPort.SYSTEM,
+                "system": WebPlatform.SYSTEM,
                 "environment": "device",
-                "architectures": [WebPort.ARCHITECTURE],
-                "abi": WebPort.ABIS[WebPort.ARCHITECTURE],
-                "toolchain": WebPort.TOOLCHAIN,
-                "runtime": WebPort.RUNTIME,
-                "minimumSystemVersion": WebPort.MINIMUM,
-                "graphicsApis": list(WebPort.GRAPHICS_APIS),
+                "architectures": [WebPlatform.ARCHITECTURE],
+                "abi": WebPlatform.ABIS[WebPlatform.ARCHITECTURE],
+                "toolchain": WebPlatform.TOOLCHAIN,
+                "runtime": WebPlatform.RUNTIME,
+                "minimumSystemVersion": WebPlatform.MINIMUM,
+                "graphicsApis": list(WebPlatform.GRAPHICS_APIS),
                 "capabilities": [],
                 "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},
                 "files": {

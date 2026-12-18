@@ -80,7 +80,7 @@ The package `tools/haylen` holds layers that depend on each other in one directi
 | --- | --- |
 | `core/` | What every part uses and that knows no platform: the terminal that prints every command, the processes of the tools it runs, the clock that bounds its waits, which the tests replace, the context that every part shares, the typed errors, the folders of the checkout and the JSON Schema checks. |
 | `model/` | The values that the layers and the extensions exchange: `haylen.json`, `plugin.json` and their parts, the one `Target` that the `AppTarget` of a backend and the `EngineTarget` of an engine port both hold, the `Capability` values of what a system lets apps do, the `Operation` values of what a backend or a port does, the descriptions of the extensions, the SDK manifest with its slices, the contribution types and values, the requests and the products of each operation, and the reports. |
-| `contract/`, `toolchains/` | The generator of the plugin contract, and each tool that a build needs, how to find it and how to download it when the tooling brings it. |
+| `contract/`, `toolchains/` | The generator of the plugin contract, and each tool that more than one backend or the checks of the engine run, how to find it and how to download it when the tooling brings it. A tool that one backend alone runs, such as XcodeGen or bundletool, lies in the folder of that backend. |
 | `cmake/` | The CMake trees of apps and of the engine, and the toolchain that configured each tree. |
 | `extensions/` | The contracts `PlatformBackend` and `EnginePort`, their versions and the registry that finds them. |
 | `native/` | The native libraries of the desktops, xcframeworks, ELF files, symbol maps and the maps of the folders of the machine that the compiles of apps write. |
@@ -89,7 +89,7 @@ The package `tools/haylen` holds layers that depend on each other in one directi
 | `content/` | Protected releases, their keys and the content tool, which also bakes collision hulls and fractures. |
 | `pipeline/` | The one pipeline of prepare, build, verify, run, package and sign, with the preparation of generated projects and the generic verification. |
 | `development/` | The development server of runs. |
-| `platforms/` | One folder per backend with its engine port and its template: `apple`, `android`, `desktop`, `player` and `web`. |
+| `platforms/` | One folder per backend, `apple`, `android`, `desktop`, `player` and `web`, each in the shape that [the shape of a backend](#the-shape-of-a-backend) describes. |
 | `engine/`, `scaffold/` | The trees, tests, benchmarks, fuzzers, coverage and format of the engine itself, and the app and plugin that `new` and `plugin new` create. |
 | `cli/` | The command line: the tree of commands, their options and the printing of results. |
 
@@ -104,6 +104,32 @@ log.stop(10)
 The package `schemas/` holds the JSON Schemas of `haylen.json`, `plugin.json` and `haylen-sdk.json` and no code. Only the command line discovers the installed backends and engine ports, and every other part receives the registry or what it found, such as the content tool of this machine, which the pipeline locates once it resolved a product and hands the backend in the product.
 
 No layer below `platforms/` imports a backend. Backends and engine ports register through the entry point groups `haylen.backends` and `haylen.engine_ports` of `pyproject.toml`, the ones of the repository like any other, and the registry matches them by what they describe, as the [guide to ports](../platform/ports.md) explains. The rules of the code of the package, and the tests that check them, are in the [testing guide](testing.md#the-tests-of-the-tooling).
+
+### The shape of a backend
+
+Every backend of `tools/haylen/platforms/<name>/` has the same shape, so a reader finds each part of any platform in the same place. The class of the backend holds only the methods of `PlatformBackend`, and each method hands its work to the module of its part. A part that a platform lacks, such as the engine port of the player, has no module.
+
+| Module | What it holds |
+| --- | --- |
+| `<name>_backend.py` | `<Name>Backend`, which the entry point `<name>` of `haylen.backends` names. |
+| `<name>_port.py` | `<Name>Port`, the engine port, which the entry point `<name>` of `haylen.engine_ports` names. |
+| `<name>_platform.py` | `<Name>Platform`, what the backend and the engine port both declare, such as the targets, the binary interfaces, the toolchain and the graphics APIs. The backend and the port never import each other. |
+| `<name>_contributions.py` | `<Name>Contributions`, the contribution types and the sections of `haylen.json` that the backend declares, with their JSON Schemas. |
+| `<name>_project.py` | `<Name>Project`, which writes the generated project from the template in `template/`. |
+| `<name>_verifier.py` | `<Name>Verifier`, the checks of a built app. |
+| `<name>_launcher.py` | `<Name>Launcher`, which installs and runs a built app. |
+| One module for each package format | Such as `desktop_installer.py` and `desktop_steam.py`, each with the `FORMAT` that `app package --format` takes. |
+
+The other modules of a folder hold the pieces that those parts share, such as the bundle of an Apple app, the tools that only this backend runs and the readers of the files of its platform. The tests `BackendShapeTest` of `tools/tests/test_backend_shape.py` check the names, the entry points, the methods of each backend and that a backend and its port never import each other.
+
+```python
+class WebBackend(PlatformBackend):
+    def verify(self, product: BuildProduct) -> VerificationReport:
+        return WebVerifier(self.context).verify(product)
+
+    def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
+        WebLauncher(self.context).run(product, launch)
+```
 
 ## Requirements
 
@@ -129,7 +155,7 @@ A backend builds only on the hosts it declares, so the targets of macOS, Windows
 
 ### Tools that the tooling brings
 
-The tooling downloads, or builds, the other tools the first time a command needs them, through the classes of `tools/haylen/toolchains` and, for the tools of the installers, of the desktop backend in `tools/haylen/platforms/desktop`. It keeps them in `.tools/` at the root of the repository. Each tool is pinned to one version in its class, and a new pin downloads its own copy. The downloads of the shader compiler, Gradle, XcodeGen, bundletool, Inno Setup and the AppImage tools are also pinned by their SHA-256 hashes. A download whose hash differs is deleted and stops the command. A zip unpacks into a folder next to its own, which moves into place only once it is complete, so a command that stops while it unpacks leaves no tool that looks installed.
+The tooling downloads, or builds, the other tools the first time a command needs them, through the classes of `tools/haylen/toolchains` and of the backends that run them alone, such as XcodeGen in `tools/haylen/platforms/apple`, bundletool in `tools/haylen/platforms/android` and the tools of the installers in `tools/haylen/platforms/desktop`. It keeps them in `.tools/` at the root of the repository. Each tool is pinned to one version in its class, and a new pin downloads its own copy. The downloads of the shader compiler, Gradle, XcodeGen, bundletool, Inno Setup and the AppImage tools are also pinned by their SHA-256 hashes. A download whose hash differs is deleted and stops the command. A zip unpacks into a folder next to its own, which moves into place only once it is complete, so a command that stops while it unpacks leaves no tool that looks installed.
 
 | Tool | Version | Folder | Used by |
 | --- | --- | --- | --- |

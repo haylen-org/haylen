@@ -13,30 +13,30 @@ from haylen.model.configuration import Configuration
 from haylen.model.sdk_join_request import SdkJoinRequest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
-from haylen.platforms.apple.apple_engine_port import AppleEnginePort
 from haylen.platforms.apple.apple_framework_check import AppleFrameworkCheck
+from haylen.platforms.apple.apple_platform import ApplePlatform
+from haylen.platforms.apple.apple_port import ApplePort
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_symbol_check import AppleSymbolCheck
-from haylen.platforms.apple.apple_targets import AppleTargets
 from tests.support.recorded_commands import RecordedCommands
 from tests.support.tooling_fixture import ToolingFixture
 
 
-class AppleEnginePortTest:
+class ApplePortTest:
     """The SDK that the Apple engine port installs: two frameworks with a library per slice, the shared files, and a manifest with one slice per system and environment, where a slice built later joins the slices of the same sources and configuration."""
 
     # The slice of a library that `xcodebuild -create-xcframework` takes, from the folder that the port built or kept it in, or from the framework of an SDK that joins others.
     SLICE = re.compile(r"apple-(?P<built>[a-z-]+?)-(arm64|x86_64|release|debug)|\.slices/(?P<kept>[a-z-]+)/|xcframework/[a-z]+-(?P<joined>[a-z-]+)/")
 
     @pytest.fixture
-    def port(self, tmp_path, monkeypatch) -> tuple[AppleEnginePort, RecordedCommands]:
+    def port(self, tmp_path, monkeypatch) -> tuple[ApplePort, RecordedCommands]:
         monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
         monkeypatch.setattr(EngineSdkTree, "is_current", lambda tree: True)
         recorded = RecordedCommands(tmp_path)
         recorded.context.process.run = lambda command, **options: self.run(recorded, [str(part) for part in command])
         monkeypatch.setattr(AppleFrameworkCheck, "check", lambda check, library, sdk, frameworks: recorded.commands.append(["check", sdk, *frameworks]))
         monkeypatch.setattr(AppleSymbolCheck, "check", lambda check, library, sdk: recorded.commands.append(["symbols", sdk, library.name]))
-        return AppleEnginePort(recorded.context), recorded
+        return ApplePort(recorded.context), recorded
 
     def run(self, recorded: RecordedCommands, command: list[str]) -> None:
         """Records a command and writes what the tool would, so the port finds the files of each step."""
@@ -62,8 +62,8 @@ class AppleEnginePortTest:
                 if part != "-library":
                     continue
                 library = Path(command[index + 1])
-                match = AppleEnginePortTest.SLICE.search(library.as_posix())
-                target = AppleTargets.of_slice(match["built"] or match["kept"] or match["joined"])
+                match = ApplePortTest.SLICE.search(library.as_posix())
+                target = ApplePlatform.of_slice(match["built"] or match["kept"] or match["joined"])
                 identifier = f"{target.xcframework_platform}-{target.slice}"
                 (output / identifier).mkdir(parents=True)
                 (output / identifier / library.name).write_text(target.slice, encoding="utf-8")

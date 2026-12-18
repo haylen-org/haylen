@@ -22,10 +22,10 @@ from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_scenes import AppleScenes
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
-from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.property_lists import PropertyLists
+from haylen.platforms.apple.xcode_target import XcodeTarget
 
 
 class AppleVerifier:
@@ -50,7 +50,7 @@ class AppleVerifier:
             return {key: AppleVerifier.expand(item, settings) for key, item in value.items()}
         return value
 
-    def verify(self, product: BuildProduct, target: AppleTarget) -> VerificationReport:
+    def verify(self, product: BuildProduct, target: XcodeTarget) -> VerificationReport:
         resolved = product.prepared.product
         project = resolved.primary
         app = resolved.app

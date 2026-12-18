@@ -17,16 +17,16 @@ from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_slice import SdkSlice
 from haylen.platforms.apple.apple_backend import AppleBackend
-from haylen.platforms.apple.apple_engine_port import AppleEnginePort
+from haylen.platforms.apple.apple_platform import ApplePlatform
+from haylen.platforms.apple.apple_port import ApplePort
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
-from haylen.platforms.apple.apple_targets import AppleTargets
+from haylen.platforms.apple.xcodegen import XcodeGen
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_source import PluginSource
 from haylen.resolution.project_resolver import ProjectResolver
 from haylen.sdk.sdk_selector import SdkSelector
-from haylen.toolchains.xcodegen import XcodeGen
 from tests.support.recorded_commands import RecordedCommands
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -53,7 +53,7 @@ class AppleFixture:
         self.recorded = RecordedCommands(folder, environment)
         self.context = self.recorded.context
         self.context.process.run = self.run
-        self.registry = BackendRegistry(self.context, [("apple", lambda: AppleBackend)], [("apple", lambda: AppleEnginePort)])
+        self.registry = BackendRegistry(self.context, [("apple", lambda: AppleBackend)], [("apple", lambda: ApplePort)])
         self.backend = AppleBackend(self.context)
         self.sdk = self.apple_sdk()
 
@@ -76,7 +76,7 @@ class AppleFixture:
         settings = {"frameworks": AppleFixture.FRAMEWORKS, "definitions": AppleFixture.DEFINITIONS, "compileOptions": AppleFixture.COMPILE_OPTIONS}
         (folder / AppleSdkFiles.SETTINGS_NAME).write_text(json.dumps(settings), encoding="utf-8")
         slices = []
-        for target in AppleTargets.ALL:
+        for target in ApplePlatform.ALL:
             libraries = {
                 SdkSlice.ENGINE: f"{AppleSdkFiles.FRAMEWORK_NAME}/{target.slice}/{AppleSdkFiles.LIBRARY_NAME}",
                 SdkSlice.LUA: f"{AppleSdkFiles.LUA_NAME}/{target.slice}/{AppleSdkFiles.LUA_LIBRARY_NAME}",
