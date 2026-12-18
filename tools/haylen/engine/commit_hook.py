@@ -8,7 +8,7 @@ class CommitHook:
     """The hook `commit-msg` of the checkout, which checks every new commit message with "haylen engine commits" before git records the commit. Git runs a hook from the root of the worktree of the commit, so one hook serves every worktree of the checkout."""
 
     NAME = "commit-msg"
-    SCRIPT = '#!/bin/sh\n# Checks the message of every commit with the rule of the repository, as "haylen engine configure" installs it.\nexec ./haylen engine commits --message "$1"\n'
+    SCRIPT = '#!/bin/sh\n# Checks the message of every commit with the rule of the repository, as "haylen engine commits --install-hook" installs it.\nexec ./haylen engine commits --message "$1"\n'
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -21,7 +21,7 @@ class CommitHook:
             return hook
         if hook.exists():
             self.context.terminal.warning(
-                f'The checkout already has the hook `{hook}`, so the commit messages are not checked. Run "haylen engine commits --message <file>" from it, or delete it and configure again.'
+                f'The checkout already has the hook `{hook}`, so the commit messages are not checked. Run "haylen engine commits --message <file>" from it, or delete it and install the hook again.'
             )
             return None
         folder.mkdir(parents=True, exist_ok=True)

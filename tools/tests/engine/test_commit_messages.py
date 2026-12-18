@@ -53,7 +53,7 @@ class CommitMessagesTest:
         assert "abc1234" not in raised.value.message
         assert recorded.commands[0][-2:] == ["origin/main..HEAD", "--"]
 
-    def test_configure_installs_the_hook_once_and_keeps_a_hook_of_the_checkout(self, tmp_path: Path):
+    def test_the_hook_installs_once_and_keeps_a_different_hook_of_the_checkout(self, tmp_path: Path):
         hooks = tmp_path / "hooks"
         recorded = RecordedCommands(tmp_path, answer=lambda command: f"{hooks}\n")
         hook = CommitHook(recorded.context)
