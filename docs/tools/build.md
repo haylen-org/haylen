@@ -91,7 +91,7 @@ The package `tools/haylen` holds layers that depend on each other in one directi
 | `development/` | The development server of runs. |
 | `engine/` | The trees, tests, benchmarks, fuzzers, coverage and format of the engine itself, with what its checks share with the backends, such as the headless browser of the web and the Android device of a test run. No module of it imports a backend. |
 | `platforms/` | One folder per backend, `apple`, `android`, `desktop`, `player` and `web`, each in the shape that [the shape of a backend](#the-shape-of-a-backend) describes. |
-| `scaffold/` | The app and the plugin that `new` and `plugin new` create. |
+| `scaffold/` | The app and the plugin that `app new` and `plugin new` create. |
 | `cli/` | The command line: the tree of commands, their options and the printing of results. |
 
 Every native tool runs through the `Process` of the context, and every wait takes its time from its `Clock`. A tool whose output the developer reads streams it, any other tool writes into the log of the command, and a check reads what a tool answers through `attempt`, which returns its exit status with its output. A long-running child, such as an app, a log stream, an emulator or a browser, starts through `spawn`, which returns a `Child` whose waits all have a bound, and a command that cleans up as a run ends, such as the uninstall of the app that the run installed, runs through `settle`, which never raises, so it never hides how the run ended, and warns with the reason and the sentence that names what stays and how to remove it. A tool or a child that passes its bound is stopped with a sentence that names it.
