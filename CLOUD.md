@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round, and the M2 Mac haylen-batch-mac4, set up as a second Mac runner of the trains | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-18 09:10, when the Mac haylen-batch-mac4 was rented on Scaleway
+Last updated: 2026-12-18 12:15, when the runners of haylen-batch-mac4 came online
 
 ## 🏃 Running Now
 
@@ -26,7 +26,7 @@ Last updated: 2026-12-18 09:10, when the Mac haylen-batch-mac4 was rented on Sca
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | Its lease ended on 2026-12-16 13:35, and with the go of the owner on 2026-12-17 it stays on hourly billing as the Mac runner of the trains until the end of January 2027, while the coordinator watches the stock of Scaleway every 10 minutes to rent more Macs, since every zone shows none | The Apple checks of the cards in doing and testing on a Mac without virtualization, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.16 (estimate) | Just started |
-| 🟢 | haylen-batch-mac4 | 🍎 macOS | M2-M Mac mini | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-18 09:03 | Its lease ends on 2026-12-19 09:03, and the owner approved on 2026-12-18 to rent it as soon as Scaleway had stock | Two more GitHub Actions runners with the label haylen-mac once it is set up like haylen-batch-mac3, so two macOS jobs of a train run at once | Read from Scaleway when it is deleted | Just started |
+| 🟢 | haylen-batch-mac4 | 🍎 macOS | M2-M Mac mini | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-18 09:03 | Its lease ends on 2026-12-19 09:03, and the owner approved on 2026-12-18 to rent it as soon as Scaleway had stock | Two more GitHub Actions runners, haylen-mac4-a and haylen-mac4-b with the label haylen-mac, online since 2026-12-18 11:52, with Xcode 27.2 copied from haylen-batch-mac3 and the sudo and GUI login that the owner allowed for this machine only | Read from Scaleway when it is deleted | Just started |
 
 ### 🔷 Azure
 
@@ -57,7 +57,7 @@ Last updated: 2026-12-18 09:10, when the Mac haylen-batch-mac4 was rented on Sca
 
 | Status | Found on | Service | What is left | Why | Removed on |
 | --- | --- | --- | --- | --- | --- |
-| 🟡 | 2026-12-15 | 🟣 Scaleway and ⚙️ CI | The repository variable HAYLEN_MAC_RUNNER and the runners haylen-mac3-a and haylen-mac3-b | The variable names the runners again since 2026-12-16 06:38 UTC, so the macOS jobs of the queued matrices run on the Mac. The coordinator removes the variable and then the runners before it deletes the Mac haylen-batch-mac3, and runs again on the image of GitHub any job left waiting for them | |
+| 🟡 | 2026-12-15 | 🟣 Scaleway and ⚙️ CI | The repository variable HAYLEN_MAC_RUNNER and the runners haylen-mac3-a, haylen-mac3-b, haylen-mac4-a and haylen-mac4-b | The variable names the runners again since 2026-12-16 06:38 UTC, so the macOS jobs of the queued matrices run on the Mac. The coordinator removes the variable and then the runners before it deletes the Macs haylen-batch-mac3 and haylen-batch-mac4, and runs again on the image of GitHub any job left waiting for them | |
 
 ## 💰 Budget
 
