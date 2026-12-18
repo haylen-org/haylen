@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
-// Haylen Music in CarPlay as an audio app. The car lists the library in tabs, plays a song of an album from the list of its songs, and its Now Playing screen shows the song, pauses, plays and skips, while the phone shows its Home Screen. The app plays while the phone shows its Home Screen, so the song that the car started ends by itself and the next one follows it. CarPlay also starts the app for its scene alone, as the car does once the phone connects or the driver opens the app there, and the app lists its library while it does not run on the phone, while it waits in the background and while the phone is locked, each test connecting the car again first as a phone that is plugged in. The system counts an app whose CarPlay scene shows as an app in the front, so the test checks the Home Screen of the phone instead of the state of the app. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
+// Haylen Music in CarPlay as an audio app. The car lists the library in tabs, plays a song of an album from the list of its songs, and its Now Playing screen shows the song, pauses, plays and skips, while the phone shows its Home Screen. The app plays while the phone shows its Home Screen, so the song that the car started ends by itself and the next one follows it. CarPlay also starts the app for its scene alone, as the car does once the phone connects or the driver opens the app there, and the app lists its library and plays while it does not run on the phone, lists it while it waits in the background and while the phone is locked, each test connecting the car again first as a phone that is plugged in. The system counts an app whose CarPlay scene shows as an app in the front, so the test checks the Home Screen of the phone instead of the state of the app. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
 class CarPlayTests: HaylenUITestCase {
     static let carPlay = "com.apple.CarPlayApp"
     static let templates = "com.apple.CarPlayTemplateUIHost"
@@ -26,13 +26,14 @@ class CarPlayTests: HaylenUITestCase {
         false
     }
 
-    // The car connects while the app does not run, CarPlay starts the app for its scene alone, without the phone, and the app lists its library on the car display.
+    // The car connects while the app does not run, CarPlay starts the app for its scene alone, without the phone, and the app lists its library on the car display and plays the song that the car picks.
     func testTheCarStartsTheAppAlone() throws {
         let carPlay = try attachedCarPlay()
         XCTAssertEqual(app.state, .notRunning, "The app must not run before the car starts it.")
         connectCar(carPlay)
         openApp(in: carPlay)
         showsLibrary()
+        try playAlbum()
     }
 
     // The car connects while the app waits in the background on the phone, and the app lists its library once the driver opens it on the car display.
@@ -62,31 +63,9 @@ class CarPlayTests: HaylenUITestCase {
         goHome()
 
         openApp(in: carPlay)
+        showsLibrary()
         let templates = XCUIApplication(bundleIdentifier: Self.templates)
-        for tab in Self.tabs {
-            waitFor(labeled(tab, in: templates))
-        }
-
-        // The albums tab lists the newest albums with their covers, and an album lists its songs, each with its artist and its length.
-        let albums = labeled("Albums", in: templates)
-        XCTAssertTrue(isShowing(albums, timeout: Self.slideTimeout), "CarPlay must show the tabs of the app.")
-        albums.tap()
-        waitUntil("CarPlay must show the albums tab after a tap on it.") {
-            albums.isSelected
-        }
-        let album = waitFor(rows(subtitled: ".+ · [0-9]{4}", in: templates).firstMatch)
-        let albumTitle = title(of: album, in: templates)
-        album.tap()
-        waitFor(templates.navigationBars[albumTitle])
-        let songs = rows(subtitled: ".+ · [0-9]+:[0-9]{2}", in: templates)
-        waitUntil("The album \"\(albumTitle)\" must list its songs.") {
-            songs.count >= Self.songCount
-        }
-        let titles = templates.staticTexts.matching(identifier: "CPListItemTitle").allElementsBoundByIndex.map(\.label)
-
-        // The song that the car plays shows on its Now Playing screen. CarPlay animates the time of a song that plays, so a tap there returns only once the tap of XCUITest gave up waiting for the screen to settle, while the songs go on, and the test follows the song that shows. The album plays from its first song, so the songs after it last through those waits.
-        songs.element(boundBy: 0).tap()
-        let first = try playingIndex(of: titles, in: templates, from: 0)
+        let (titles, first) = try playAlbum()
 
         // The buttons of the Now Playing screen reach the player of the app: pause holds the song, next and previous move along the album while it holds, and play goes on.
         control("Pause", in: templates).tap()
@@ -147,6 +126,26 @@ class CarPlayTests: HaylenUITestCase {
         XCTAssertTrue(isShowing(albums, timeout: Self.slideTimeout), "CarPlay must show the tabs of the app.")
         albums.tap()
         waitFor(rows(subtitled: ".+ · [0-9]{4}", in: templates).firstMatch)
+    }
+
+    // The albums tab lists the newest albums with their covers, and an album lists its songs, each with its artist and its length. The car plays the first album from its first song, whose title shows on the Now Playing screen with the pause button of a song that plays. CarPlay animates the time of a song that plays, so a tap there returns only once the tap of XCUITest gave up waiting for the screen to settle, while the songs go on, and the test follows the song that shows. The album plays from its first song, so the songs after it last through those waits. Returns the titles of the songs of the album and the place of the song that shows.
+    @discardableResult
+    func playAlbum() throws -> (titles: [String], playing: Int) {
+        let templates = XCUIApplication(bundleIdentifier: Self.templates)
+        let album = waitFor(rows(subtitled: ".+ · [0-9]{4}", in: templates).firstMatch)
+        let albumTitle = title(of: album, in: templates)
+        album.tap()
+        waitFor(templates.navigationBars[albumTitle])
+        let songs = rows(subtitled: ".+ · [0-9]+:[0-9]{2}", in: templates)
+        waitUntil("The album \"\(albumTitle)\" must list its songs.") {
+            songs.count >= Self.songCount
+        }
+        let titles = templates.staticTexts.matching(identifier: "CPListItemTitle").allElementsBoundByIndex.map(\.label)
+
+        songs.element(boundBy: 0).tap()
+        let playing = try playingIndex(of: titles, in: templates, from: 0)
+        waitFor(control("Pause", in: templates))
+        return (titles, playing)
     }
 
     func openApp(in carPlay: XCUIApplication) {
