@@ -24,23 +24,11 @@
 #include "platform/TextHelper.hpp"
 #include "platform/sdl/Runtime.hpp"
 
-#if defined(__APPLE__)
-#include <TargetConditionals.h>
-#endif
-#if defined(__APPLE__) && TARGET_OS_IOS
-#include "platform/apple/ApplePointer.hpp"
-#endif
-#if defined(__APPLE__) && !TARGET_OS_OSX
-#include "platform/apple/AppleSplash.hpp"
-#elif defined(__EMSCRIPTEN__)
-#include "platform/web/WebPage.hpp"
-#endif
-
 namespace haylen::platform::sdl {
 
 WindowService* WindowService::current = nullptr;
 
-WindowService::WindowService(std::function<void(const WindowStyle& value)> applyStyle) : styler(std::move(applyStyle)) {
+WindowService::WindowService(Parts value) : parts(std::move(value)) {
     current = this;
 }
 
@@ -52,7 +40,7 @@ WindowService::~WindowService() {
 void WindowService::setStyle(const WindowStyle& value) {
     style = value;
     if (!isFullscreen()) {
-        styler(value);
+        parts.applyStyle(value);
     }
 }
 
@@ -101,21 +89,23 @@ float WindowService::getDpiScale() noexcept {
 }
 
 bool WindowService::isFullscreen() noexcept {
-#if defined(__EMSCRIPTEN__)
-    return WebPage::isFullscreen();
-#else
+    if (parts.isFullscreen) {
+        return parts.isFullscreen();
+    }
+
     return (SDL_GetWindowFlags(Runtime::find()->getWindow().get()) & SDL_WINDOW_FULLSCREEN) != 0U;
-#endif
 }
 
 // The page puts the element that holds the canvas and its overlay in fullscreen, so the fields and the views of plugins stay over the app, on the screen that the Fullscreen API takes. Desktops move the window, and the other platforms keep it on its display, in the mode that the system picks.
 void WindowService::enterFullscreen(const WindowClient::FullscreenTarget& target, HaylenCallback answer) {
     Answer reply = ContractAnswers::hold(answer);
-#if defined(__EMSCRIPTEN__)
-    WebPage::setFullscreen(true, target.display, std::move(reply));
-#else
+    if (parts.setFullscreen) {
+        parts.setFullscreen(true, target.display, std::move(reply));
+        return;
+    }
+
     const std::optional<Display::Mode> mode = ContractWindow::readMode(target);
-    if (styler) {
+    if (parts.applyStyle) {
         enterDesktopFullscreen(target.display, mode, std::move(reply));
         return;
     }
@@ -127,17 +117,17 @@ void WindowService::enterFullscreen(const WindowClient::FullscreenTarget& target
     }
 
     applyFullscreen(true, std::move(reply));
-#endif
 }
 
 void WindowService::leaveFullscreen(HaylenCallback answer) noexcept {
     Answer reply = ContractAnswers::hold(answer);
-#if defined(__EMSCRIPTEN__)
-    const SystemDisplaysClient displays = RuntimeServices::require<SystemDisplaysClient>(Player::getKernel());
-    WebPage::setFullscreen(false, displays.getWindowDisplayId(), std::move(reply));
-#else
+    if (parts.setFullscreen) {
+        const SystemDisplaysClient displays = RuntimeServices::require<SystemDisplaysClient>(Player::getKernel());
+        parts.setFullscreen(false, displays.getWindowDisplayId(), std::move(reply));
+        return;
+    }
+
     applyFullscreen(false, std::move(reply));
-#endif
 }
 
 // The window of SDL answers once SDL reports the mode it asked for: during the call where SDL changes the mode at once, as on Windows or for a hidden window, and at the end of the animation where the system animates the window into it, as on macOS. SDL never reports a change that the system reverts before it ends, such as one that a newer change replaces on macOS, so the mode that SDL reports right after the call is the one the window keeps.
@@ -167,7 +157,7 @@ void WindowService::followFullscreen(bool entered) {
     if (!entered && !fullscreenRequest.isEntering()) {
         SDL_SetWindowFullscreenMode(Runtime::find()->getWindow().get(), nullptr);
         if (style) {
-            styler(*style);
+            parts.applyStyle(*style);
         }
     }
 
@@ -297,29 +287,13 @@ void WindowService::applyMouseMode(platform::Window::MouseMode value, Answer ans
     // clang-format on
 }
 
-// Browsers keep no pointer inside a page, iPads and Macs keep none inside the window of an iPad app, and iPhones, TVs and headsets show no pointer that an app controls.
-std::optional<std::string> WindowService::refuseMouseMode([[maybe_unused]] platform::Window::MouseMode value) {
-#if defined(__EMSCRIPTEN__)
-    return WebPage::refuseMouseMode(value);
-#elif defined(__APPLE__) && TARGET_OS_IOS
-    if (value != platform::Window::MouseMode::Normal && !ApplePointer::isControllable()) {
-        return std::format("An iPhone has no pointer that an app controls, so the mouse cannot take the mode \"{}\".", platform::Window::mouseModeName(value));
+// A platform that keeps no pointer for the app, such as a page, an iPad app or a TV, tells why through its part.
+std::optional<std::string> WindowService::refuseMouseMode(platform::Window::MouseMode value) const {
+    if (!parts.refuseMouseMode) {
+        return std::nullopt;
     }
 
-    if (value == platform::Window::MouseMode::Confined || value == platform::Window::MouseMode::ConfinedHidden) {
-        return std::format("An iPad or a Mac keeps no pointer inside the window of an iPad app, so the mouse cannot take the mode \"{}\".", platform::Window::mouseModeName(value));
-    }
-
-    return std::nullopt;
-#elif defined(__APPLE__) && !TARGET_OS_OSX
-    if (value != platform::Window::MouseMode::Normal) {
-        return std::format("An Apple TV and an Apple Vision Pro have no pointer that an app controls, so the mouse cannot take the mode \"{}\".", platform::Window::mouseModeName(value));
-    }
-
-    return std::nullopt;
-#else
-    return std::nullopt;
-#endif
+    return parts.refuseMouseMode(value);
 }
 
 // SDL holds the pointer of a locked or confined window only while the window has the focus, and holds it again once the window gets the focus back.
@@ -331,23 +305,23 @@ bool WindowService::applySdlMouseMode(platform::Window::MouseMode value) {
     if (!SDL_SetWindowRelativeMouseMode(window, locked) || !SDL_SetWindowMouseGrab(window, confined) || !(visible ? SDL_ShowCursor() : SDL_HideCursor())) {
         return false;
     }
-#if defined(__APPLE__) && TARGET_OS_IOS
-    ApplePointer::refreshStyle();
-#endif
+    if (parts.refreshPointer) {
+        parts.refreshPointer();
+    }
+
     appliedMouseMode = value;
     ++mouseModeChange;
     return true;
 }
 
 // A desktop locks the pointer at once, while a browser locks it during an input of the person and UIKit where it lets the scene of the app keep it, which they answer.
-void WindowService::awaitMouseLock(Answer answer) {
-#if defined(__EMSCRIPTEN__)
-    WebPage::awaitPointerLock(true, std::move(answer));
-#elif defined(__APPLE__) && TARGET_OS_IOS
-    ApplePointer::awaitLock(std::move(answer));
-#else
+void WindowService::awaitMouseLock(Answer answer) const {
+    if (parts.awaitMouseLock) {
+        parts.awaitMouseLock(std::move(answer));
+        return;
+    }
+
     answer({.state = SystemAnswer::State::Granted});
-#endif
 }
 
 // The window composes premultiplied alpha with the desktop when it opened transparent, and while it is opaque the frames keep alpha 1.
@@ -367,23 +341,16 @@ void WindowService::close() noexcept {
     Runtime::find()->close();
 }
 
-// The apps of iPhones, iPads, TVs and pages never end themselves.
 bool WindowService::canQuit() noexcept {
-#if defined(__EMSCRIPTEN__) || (defined(__APPLE__) && !TARGET_OS_OSX)
-    return false;
-#else
-    return true;
-#endif
+    return parts.canQuit;
 }
 
-// A Mac, Windows and Linux open their window at once, without a launch screen, while the other Apple platforms keep theirs over the window and a page shows its own splash.
-void WindowService::endSplashScreen([[maybe_unused]] float fadeOutSeconds) noexcept {
+// A Mac, Windows and Linux open their window at once, without a launch screen, while the platforms that show a launch screen or a splash over the window take it away through their part.
+void WindowService::endSplashScreen(float fadeOutSeconds) noexcept {
     Runtime::find()->showWhenComplete();
-#if defined(__APPLE__) && !TARGET_OS_OSX
-    AppleSplash::end(fadeOutSeconds);
-#elif defined(__EMSCRIPTEN__)
-    WebPage::endSplashScreen(fadeOutSeconds);
-#endif
+    if (parts.endSplashScreen) {
+        parts.endSplashScreen(fadeOutSeconds);
+    }
 }
 
 bool WindowService::pumpHaltedEvents() noexcept {
@@ -402,18 +369,19 @@ void WindowService::resumeScreenSaver(HaylenCallback answer) noexcept {
     applyScreenSaver(false, ContractAnswers::hold(answer));
 }
 
-// SDL keeps the screen on through the idle timer of UIKit, the power assertions of macOS, the execution state of Windows and the inhibitors of Linux desktops, and the page asks the browser for a wake lock.
+// SDL keeps the screen on through the idle timer of UIKit, the power assertions of macOS, the execution state of Windows and the inhibitors of Linux desktops, and a page keeps it on through its part.
 void WindowService::applyScreenSaver(bool suspended, Answer answer) {
-#if defined(__EMSCRIPTEN__)
-    WebPage::setScreenKeptOn(suspended, std::move(answer));
-#else
+    if (parts.keepScreenOn) {
+        parts.keepScreenOn(suspended, std::move(answer));
+        return;
+    }
+
     if (!(suspended ? SDL_DisableScreenSaver() : SDL_EnableScreenSaver())) {
         answer({.state = SystemAnswer::State::Unsupported, .message = std::format("The screen saver could not be {}, since the system refused it.", suspended ? "kept away" : "let back")});
         return;
     }
 
     answer({.state = SystemAnswer::State::Granted});
-#endif
 }
 
 void WindowService::setFrameRate(std::int32_t framesPerSecond) noexcept {
