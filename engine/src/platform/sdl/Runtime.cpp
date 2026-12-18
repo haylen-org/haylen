@@ -35,7 +35,6 @@
 #include "platform/RuntimeServices.hpp"
 #include "platform/sdl/Hints.hpp"
 #include "platform/sdl/Host.hpp"
-#include "platform/sdl/WaylandDisplays.hpp"
 #include "platform/sdl/WindowService.hpp"
 
 namespace haylen::platform::sdl {
@@ -301,9 +300,13 @@ void Runtime::showWhenComplete() {
     }
 }
 
-// A desktop window, which no launch screen covers, stays hidden until the app drew its first complete frame, so it never shows empty. The windows of phones, televisions and pages show at once under the splash screen of their platform. A Wayland window shows at once too, since Wayland takes the frames of a window only once it shows and maps it with the first frame it takes, so it shows nothing before.
+// A desktop window, which no launch screen covers, stays hidden until the app drew its first complete frame, so it never shows empty. The windows of phones, televisions and pages show at once under the splash screen of their platform.
 bool Runtime::isHiddenUntilComplete() noexcept {
-    return RuntimeServices::find<DesktopClient>(Player::getKernel()).isPresent() && !WaylandDisplays::isSession();
+    return RuntimeServices::find<DesktopClient>(Player::getKernel()).isPresent() && !(parts->showsWindowAtOnce && parts->showsWindowAtOnce());
+}
+
+SDL_DisplayID Runtime::findDisplay(const Display& display) {
+    return parts->findDisplay ? parts->findDisplay(display) : Window::findDisplay(display);
 }
 
 // The graphics startup opens the window and starts the device of the first graphics API of the app that starts. The services of the platform place the window where `haylen.json` puts it on the desktop, since they know the desktop points of each monitor. A window without area, such as a canvas that its page hides, holds the start until it has one, so no device starts on a drawable without pixels.

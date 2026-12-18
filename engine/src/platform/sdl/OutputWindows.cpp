@@ -13,6 +13,7 @@
 #include "platform/Player.hpp"
 #include "platform/sdl/Events.hpp"
 #include "platform/sdl/Host.hpp"
+#include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/Window.hpp"
 
 namespace haylen::platform::sdl {
@@ -23,7 +24,7 @@ OutputWindows::~OutputWindows() {
 
 // A window that SDL or the graphics API cannot open on the display ends the output with the reason. A window of the size of `options` in points comes as large on the desktops whose window coordinates are pixels.
 void OutputWindows::open(std::uint32_t number, const Display& display, const Output::Options& options, const Window& main) {
-    const SDL_DisplayID target = Window::findDisplay(display);
+    const SDL_DisplayID target = Runtime::findDisplay(display);
     Entry& entry = entries.emplace_back(Entry{.number = number});
     SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (!options.fullscreen) {
