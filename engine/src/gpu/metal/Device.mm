@@ -792,7 +792,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
 }
 
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
-    Native::ImageEntry entry{.description = ImageRules::check(desc, native->capabilities)};
+    Native::ImageEntry entry{.texture = nil, .description = ImageRules::check(desc, native->capabilities), .views = {}};
     @autoreleasepool {
         entry.texture = [native->device newTextureWithDescriptor:native->describeImage(desc)];
     }
@@ -847,7 +847,7 @@ void Device::uploadLevels(Image image, std::span<const std::span<const std::byte
 // A view is a texture view of Metal of the same pixel format, which changes the type of a cube or a cube array to a 2D array of its faces without a usage of its own. Metal counts the faces of cubes as slices, as the contract counts layers, and a volume as one slice.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     Native::ImageEntry& image = native->requireImage(desc.image);
-    Native::ImageEntry entry{.description = ImageRules::checkView(image.description, desc, native->capabilities)};
+    Native::ImageEntry entry{.texture = nil, .description = ImageRules::checkView(image.description, desc, native->capabilities), .views = {}};
     const NSRange levels = NSMakeRange(static_cast<NSUInteger>(desc.baseMipLevel), static_cast<NSUInteger>(desc.mipLevels));
     const NSRange slices = desc.type == TextureType::Volume ? NSMakeRange(0, 1) : NSMakeRange(static_cast<NSUInteger>(desc.baseLayer), static_cast<NSUInteger>(desc.layers));
     @autoreleasepool {
