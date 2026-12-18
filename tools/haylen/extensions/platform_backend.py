@@ -53,6 +53,10 @@ class PlatformBackend(ABC):
     def devices(self) -> tuple[Device, ...]:
         raise MissingOperationError(f'The backend "{self.describe().name}" lists no devices.')
 
+    def run_architectures(self, target: str, device: str | None) -> tuple[str, ...] | None:
+        """The architectures that `app run` builds for the device that it plays on, by the identifier that `haylen devices` lists or the default device of the target, such as the ABI of an Android device, or None for the default architectures of the target, which already hold only what the devices of most targets run. An `--architecture` of the command wins over them."""
+        return None
+
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         raise MissingOperationError(f'The backend "{self.describe().name}" does not run apps.')
 
