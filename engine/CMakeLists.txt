@@ -513,6 +513,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Application.cpp
   src/core/ConnectionScope.cpp
   src/core/ContractChain.cpp
+  src/core/EasingRegistry.cpp
   src/core/Engine.cpp
   src/core/EngineHolds.cpp
   src/core/ErrorScreen.cpp
@@ -767,6 +768,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/ContentPlugin.cpp
   src/plugins/ConversationPlugin.cpp
   src/plugins/DebugPlugin.cpp
+  src/plugins/EasingsService.cpp
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp
   src/plugins/HotReloadPlugin.cpp
@@ -785,6 +787,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/TiledPlugin.cpp
   src/plugins/TimersPlugin.cpp
   src/plugins/TimersService.cpp
+  src/plugins/TweensPlugin.cpp
+  src/plugins/TweensService.cpp
   src/plugins/UiPlugin.cpp
   src/plugins/VideoPlugin.cpp
   src/storage/Preferences.cpp

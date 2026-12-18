@@ -2,12 +2,15 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/core/EasingRegistry.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -360,13 +363,28 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::readFunction(lua
     // clang-format on
 }
 
+// A name is a standard curve or a curve that an app or a plugin added to the easings of the engine.
+haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::readName(lua_State* L, int index) {
+    const char* name = lua_tostring(L, index);
+    if (const std::optional<haylen::math::Easing::Type> standard = haylen::math::Easing::parse(name)) {
+        return haylen::math::EasingCurve(*standard);
+    }
+
+    if (const haylen::math::EasingCurve* added = Runtime::getEngine(L).getService<haylen::core::EasingRegistry>().find(name)) {
+        return *added;
+    }
+
+    luaL_error(L, "There is no easing curve named \"%s\". Use a standard curve, such as \"quadOut\", or add the curve with \"tween.addEasing\" first.", name);
+    return {};
+}
+
 haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* L, int index) {
     if (const haylen::math::EasingCurve* curve = Userdata::test<haylen::math::EasingCurve>(L, index)) {
         return *curve;
     }
 
     if (lua_type(L, index) == LUA_TSTRING) {
-        return haylen::math::EasingCurve(Stack::read<haylen::math::Easing::Type>(L, index));
+        return readName(L, index);
     }
 
     if (lua_isfunction(L, index)) {
