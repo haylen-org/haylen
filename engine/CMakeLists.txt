@@ -1237,6 +1237,7 @@ haylen_enable_coverage(haylen-content-writer)
 add_library(haylen-platform STATIC
   src/platform/EmbeddingService.cpp
   src/platform/EventQueueService.cpp
+  src/platform/LaunchStack.cpp
   src/platform/NativeHost.cpp
   src/platform/Player.cpp
   src/platform/Process.cpp

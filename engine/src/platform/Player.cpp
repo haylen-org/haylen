@@ -41,6 +41,7 @@
 #include "platform/EnginePlatform.hpp"
 #include "platform/GraphicsApiOrder.hpp"
 #include "platform/LaunchOptions.hpp"
+#include "platform/LaunchStack.hpp"
 #include "platform/MemoryWarning.hpp"
 #include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -93,7 +94,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
         NativeLibraries::addSearchFolder(folder);
     }
 
-    runtime.host->setLaunchArguments(std::move(launchOptions.arguments));
+    runtime.host->getLaunches().setArguments(std::move(launchOptions.arguments));
 
     if (launchOptions.development) {
         // A player that a development server feeds takes the saved files from the server alone, so a save never reloads twice.
@@ -461,7 +462,7 @@ void Player::frame(double seconds) {
 
     runtime.play(std::exchange(runtime.heldSeconds, 0.0) + seconds);
     if (!runtime.engine->isRunning()) {
-        if (!runtime.launchers.empty()) {
+        if (runtime.host->isLaunched()) {
             runtime.returnToLauncher();
             return;
         }
@@ -511,14 +512,9 @@ void Player::enableDevelopment(std::optional<std::filesystem::path> folder, std:
     host->developmentEnabled(*host->getDevelopmentSession());
 }
 
-// The app that launches keeps its package, its development session and its native access for its return, and the launched app opens like any package, in development with a session of its own when it names a development server, with native access only when both apps have it, and with the error screen when it cannot open.
+// The app that launches keeps its package and what it started with for its return, and the launched app opens like any package, in development with a session of its own when it names a development server, and with the error screen when it cannot open.
 void Player::launchPackage(const core::Engine::Launch& request) {
-    const std::span<const std::string> arguments = host->getLaunchArguments();
-    launchers.push_back({.package = package, .development = host->exchangeDevelopmentSession(nullptr), .nativeAccess = host->hasNativeAccess(), .arguments = {arguments.begin(), arguments.end()}, .returnOverlay = host->getReturnOverlayStyle()});
-    host->setLaunched(true);
-    host->setReturnOverlayStyle(request.returnOverlay);
-    host->setLaunchArguments({});
-    host->setNativeAccess(host->hasNativeAccess() && request.nativeAccess);
+    host->getLaunches().push(package, request);
 
     if (!request.developmentServer.empty()) {
         enableDevelopment(std::nullopt, request.developmentServer);
@@ -530,13 +526,7 @@ void Player::launchPackage(const core::Engine::Launch& request) {
 
 // The session of the launched app lasts until its engine closed, since the plugins of that engine hold it.
 void Player::returnToLauncher() {
-    Launcher launcher = std::move(launchers.back());
-    launchers.pop_back();
-    host->setLaunched(!launchers.empty());
-    host->setReturnOverlayStyle(launcher.returnOverlay);
-    host->setNativeAccess(launcher.nativeAccess);
-    host->setLaunchArguments(std::move(launcher.arguments));
-    const std::unique_ptr<DevelopmentSession> ended = host->exchangeDevelopmentSession(std::move(launcher.development));
+    LaunchStack::Return launcher = host->getLaunches().pop();
     replace(load([&launcher] { return std::move(launcher.package); }));
 }
 
@@ -664,7 +654,7 @@ void Player::launch() {
 
 // An app whose engine could not start returns to the app that launched it. The app that runs first closes its desktop window, while the web runtime waits for the next package.
 void Player::leaveFailedStart() {
-    if (!launchers.empty()) {
+    if (host->isLaunched()) {
         returnToLauncher();
         return;
     }
