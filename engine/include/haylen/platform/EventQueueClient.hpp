@@ -1,0 +1,292 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `81297ca1c00d8fcd57f4a74f9b50b1c374113ee973df67257e1ca007b999ac55`.
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/DisplaysClient.hpp"
+#include "haylen/platform/SystemStateClient.hpp"
+
+namespace haylen::platform {
+
+// The client of the service `haylen.platform.EventQueue`, which calls the table of its provider. The events of the window and of the player that the runtime of every platform hands the engine: keys, text, the mouse, touches, the edits of native text fields and what happens to the window and the app. Positions are in the pixels of the framebuffer. The engine provides it, and the runtime of every platform posts the events it receives from any thread.
+class EventQueueClient final {
+  public:
+    // What happened.
+    enum class Type : std::uint32_t {
+        KeyDown,
+        KeyUp,
+        Character,
+        MouseDown,
+        MouseUp,
+        MouseMove,
+        MouseScroll,
+        MouseEnter,
+        MouseLeave,
+        TouchBegan,
+        TouchMoved,
+        TouchEnded,
+        TouchCancelled,
+        Resized,
+        Suspended,
+        Resumed,
+        FocusGained,
+        FocusLost,
+        QuitRequested,
+        LowMemory,
+        TextEdited,
+        TextAction,
+        KeyboardChanged,
+        NetworkChanged,
+        InterruptionBegan,
+        InterruptionEnded,
+        WindowMoved,
+        DisplaysChanged,
+        OutputChanged,
+        AudioServicesReset,
+        WindowAttached,
+        WindowDetached,
+    };
+
+    // A button of the mouse.
+    enum class MouseButton : std::uint32_t {
+        Left,
+        Right,
+        Middle,
+    };
+
+    // How a native text field ended its editing.
+    enum class TextAction : std::uint32_t {
+        Submit,
+        Next,
+        Cancel,
+        Dismissed,
+    };
+
+    // A finger on the screen.
+    struct TouchPoint {
+        std::uint64_t id{};
+        math::Vec2 position{};
+        bool changed{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformEventQueueTouchPoint toC(const TouchPoint& value) noexcept {
+            HaylenPlatformEventQueueTouchPoint result{};
+            result.header.type = HAYLEN_PLATFORM_EVENT_QUEUE_TOUCH_POINT_TYPE;
+            result.header.next = value.next;
+            result.id = value.id;
+            result.position = core::ContractValues::toC(value.position);
+            result.changed = value.changed;
+            return result;
+        }
+        [[nodiscard]] static TouchPoint fromC(const HaylenPlatformEventQueueTouchPoint& value) noexcept {
+            TouchPoint result;
+            result.id = value.id;
+            result.position = core::ContractValues::fromC(value.position);
+            result.changed = value.changed;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // An event, whose fields beyond `type` carry what its type tells.
+    struct Event {
+        EventQueueClient::Type type{};
+        std::string_view key{};
+        bool repeat{};
+        bool typedOnScreen{};
+        bool fromBackButton{};
+        bool shift{};
+        bool control{};
+        bool alt{};
+        bool super{};
+        std::uint32_t character{};
+        EventQueueClient::MouseButton mouseButton{};
+        bool fromTouch{};
+        math::Vec2 position{};
+        math::Vec2 delta{};
+        math::Vec2 scroll{};
+        bool preciseScroll{};
+        DisplaysClient::ScrollPhase scrollPhase{};
+        std::span<const HaylenPlatformEventQueueTouchPoint> touches{};
+        std::uint64_t field{};
+        std::uint64_t revision{};
+        std::string_view text{};
+        std::int32_t selectionStart{};
+        std::int32_t selectionEnd{};
+        std::int32_t compositionStart{};
+        std::int32_t compositionEnd{};
+        EventQueueClient::TextAction textAction{};
+        math::Rect keyboardFrame{};
+        bool online{};
+        SystemStateClient::MemoryLevel memoryLevel{};
+        std::uint32_t output{};
+        std::string_view display{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformEventQueueEvent toC(const Event& value) noexcept {
+            HaylenPlatformEventQueueEvent result{};
+            result.header.type = HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE;
+            result.header.next = value.next;
+            result.type = static_cast<std::uint32_t>(value.type);
+            result.key = core::ContractValues::toC(value.key);
+            result.repeat = value.repeat;
+            result.typedOnScreen = value.typedOnScreen;
+            result.fromBackButton = value.fromBackButton;
+            result.shift = value.shift;
+            result.control = value.control;
+            result.alt = value.alt;
+            result.super = value.super;
+            result.character = value.character;
+            result.mouseButton = static_cast<std::uint32_t>(value.mouseButton);
+            result.fromTouch = value.fromTouch;
+            result.position = core::ContractValues::toC(value.position);
+            result.delta = core::ContractValues::toC(value.delta);
+            result.scroll = core::ContractValues::toC(value.scroll);
+            result.preciseScroll = value.preciseScroll;
+            result.scrollPhase = static_cast<std::uint32_t>(value.scrollPhase);
+            result.touches = value.touches.data();
+            result.touchesCount = value.touches.size();
+            result.field = value.field;
+            result.revision = value.revision;
+            result.text = core::ContractValues::toC(value.text);
+            result.selectionStart = value.selectionStart;
+            result.selectionEnd = value.selectionEnd;
+            result.compositionStart = value.compositionStart;
+            result.compositionEnd = value.compositionEnd;
+            result.textAction = static_cast<std::uint32_t>(value.textAction);
+            result.keyboardFrame = core::ContractValues::toC(value.keyboardFrame);
+            result.online = value.online;
+            result.memoryLevel = static_cast<std::uint32_t>(value.memoryLevel);
+            result.output = value.output;
+            result.display = core::ContractValues::toC(value.display);
+            return result;
+        }
+        [[nodiscard]] static Event fromC(const HaylenPlatformEventQueueEvent& value) noexcept {
+            Event result;
+            result.type = static_cast<EventQueueClient::Type>(value.type);
+            result.key = core::ContractValues::fromC(value.key);
+            result.repeat = value.repeat;
+            result.typedOnScreen = value.typedOnScreen;
+            result.fromBackButton = value.fromBackButton;
+            result.shift = value.shift;
+            result.control = value.control;
+            result.alt = value.alt;
+            result.super = value.super;
+            result.character = value.character;
+            result.mouseButton = static_cast<EventQueueClient::MouseButton>(value.mouseButton);
+            result.fromTouch = value.fromTouch;
+            result.position = core::ContractValues::fromC(value.position);
+            result.delta = core::ContractValues::fromC(value.delta);
+            result.scroll = core::ContractValues::fromC(value.scroll);
+            result.preciseScroll = value.preciseScroll;
+            result.scrollPhase = static_cast<DisplaysClient::ScrollPhase>(value.scrollPhase);
+            result.touches = value.touchesCount == 0 ? std::span<const HaylenPlatformEventQueueTouchPoint>() : std::span<const HaylenPlatformEventQueueTouchPoint>(value.touches, value.touchesCount);
+            result.field = value.field;
+            result.revision = value.revision;
+            result.text = core::ContractValues::fromC(value.text);
+            result.selectionStart = value.selectionStart;
+            result.selectionEnd = value.selectionEnd;
+            result.compositionStart = value.compositionStart;
+            result.compositionEnd = value.compositionEnd;
+            result.textAction = static_cast<EventQueueClient::TextAction>(value.textAction);
+            result.keyboardFrame = core::ContractValues::fromC(value.keyboardFrame);
+            result.online = value.online;
+            result.memoryLevel = static_cast<SystemStateClient::MemoryLevel>(value.memoryLevel);
+            result.output = value.output;
+            result.display = core::ContractValues::fromC(value.display);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.platform.EventQueue";
+
+    EventQueueClient() = default;
+    explicit EventQueueClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformEventQueueTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    void post(const EventQueueClient::Event& event) const {
+        const HaylenPlatformEventQueueEvent eventValue = EventQueueClient::Event::toC(event);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->post(self, &eventValue, failure.getError());
+        failure.check(code, kName, "post");
+    }
+
+    void handle(const EventQueueClient::Event& event) const {
+        const HaylenPlatformEventQueueEvent eventValue = EventQueueClient::Event::toC(event);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->handle(self, &eventValue, failure.getError());
+        failure.check(code, kName, "handle");
+    }
+
+  private:
+    const HaylenPlatformEventQueueTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::EventQueueClient::Type> {
+    using Value = haylen::platform::EventQueueClient::Type;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 32> kNames{{{"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}, {"resized", Value::Resized}, {"suspended", Value::Suspended}, {"resumed", Value::Resumed}, {"focusGained", Value::FocusGained}, {"focusLost", Value::FocusLost}, {"quitRequested", Value::QuitRequested}, {"lowMemory", Value::LowMemory}, {"textEdited", Value::TextEdited}, {"textAction", Value::TextAction}, {"keyboardChanged", Value::KeyboardChanged}, {"networkChanged", Value::NetworkChanged}, {"interruptionBegan", Value::InterruptionBegan}, {"interruptionEnded", Value::InterruptionEnded}, {"windowMoved", Value::WindowMoved}, {"displaysChanged", Value::DisplaysChanged}, {"outputChanged", Value::OutputChanged}, {"audioServicesReset", Value::AudioServicesReset}, {"windowAttached", Value::WindowAttached}, {"windowDetached", Value::WindowDetached}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::platform::EventQueueClient::MouseButton> {
+    using Value = haylen::platform::EventQueueClient::MouseButton;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"left", Value::Left}, {"right", Value::Right}, {"middle", Value::Middle}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::platform::EventQueueClient::TextAction> {
+    using Value = haylen::platform::EventQueueClient::TextAction;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+} // namespace haylen::core

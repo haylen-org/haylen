@@ -6,6 +6,7 @@
 #include "TestPortHost.hpp"
 #include "TestPortServices.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/port/GpuDevices.hpp"
 #include "haylen/port/Player.hpp"
 
@@ -68,7 +69,7 @@ int TestPortRuntime::play() {
     int frames = 0;
     while (!closing && frames < kMaxFrames) {
         if (closeRequested) {
-            port::Player::handleEvent({.type = Event::Type::QuitRequested});
+            port::Player::findService<EventQueueClient>().handle({.type = EventQueueClient::Type::QuitRequested});
             closing = true;
             break;
         }
