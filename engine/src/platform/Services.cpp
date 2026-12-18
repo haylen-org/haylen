@@ -288,17 +288,6 @@ void Services::listenForLinks(std::string_view identifier) {
 }
 
 // A platform that keeps every app running in the background lets every app play there.
-bool Services::isBackgroundAudioDeclared() {
-    const auto& backgroundAudio = getInstalled().backgroundAudio;
-    return backgroundAudio == nullptr || backgroundAudio->isDeclared();
-}
-
-void Services::setBackgroundAudio(bool value) {
-    if (const auto& backgroundAudio = getInstalled().backgroundAudio) {
-        backgroundAudio->setEnabled(value);
-    }
-}
-
 bool Services::isAccessibilityTreeWanted() {
     const auto& accessibility = getInstalled().accessibility;
     return accessibility != nullptr && accessibility->isTreeWanted();

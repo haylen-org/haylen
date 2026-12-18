@@ -12,7 +12,7 @@ void (^AppleBackgroundAudio::frame)() = nil;
 NSTimer* AppleBackgroundAudio::timer = nil;
 
 // The bundle stays the same while the process lives, so it is read once.
-bool AppleBackgroundAudio::isDeclared() {
+bool AppleBackgroundAudio::isDeclared() noexcept {
 #if TARGET_OS_MACCATALYST
     return true;
 #else
@@ -27,7 +27,7 @@ bool AppleBackgroundAudio::hasAudioMode() {
 }
 
 // An app that restarts in the background without background audio stops the frames that the app before it ran there.
-void AppleBackgroundAudio::setEnabled(bool value) {
+void AppleBackgroundAudio::setEnabled(bool value) noexcept {
     enabled = value;
     follow();
 }

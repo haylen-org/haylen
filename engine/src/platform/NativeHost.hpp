@@ -119,8 +119,6 @@ class NativeHost : public Host {
     [[nodiscard]] Battery getBattery() const override;
     [[nodiscard]] std::optional<bool> getPowerSaving() const override;
     [[nodiscard]] ThermalState getThermalState() const override;
-    [[nodiscard]] bool isBackgroundAudioDeclared() const override;
-    void setBackgroundAudio(bool value) override;
     [[nodiscard]] std::string getTimeZone() const override;
     [[nodiscard]] std::vector<std::string> getLanguages() const override;
     [[nodiscard]] std::uint64_t getLanguagesRevision() const override;
