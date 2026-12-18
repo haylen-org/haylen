@@ -11,6 +11,9 @@ class CiJobsTest:
     FIELD = re.compile(r"^    (?P<field>if|runs-on|timeout-minutes): (?P<value>.+)$")
     SYSTEMS = re.compile(r"^        system: (?P<value>.+)$")
     FULL_SCOPE = "github.event_name == 'workflow_dispatch' && inputs.scope == 'full'"
+    # The jobs that only a Mac of the project runs, such as the CarPlay UI tests, which run only while the repository variable names its runner.
+    MAC_SCOPE = FULL_SCOPE + " && vars.HAYLEN_MAC_RUNNER != ''"
+    MAC_RUNNER = "${{ vars.HAYLEN_MAC_RUNNER }}"
     LINUX_RUNNER = "ubuntu-latest"
 
     @staticmethod
@@ -48,7 +51,7 @@ class CiJobsTest:
         jobs = CiJobsTest.read_jobs()
 
         outside_linux = [job for job, fields in jobs.items() if "system" not in fields and fields["runs-on"] != CiJobsTest.LINUX_RUNNER]
-        unscoped = [job for job in outside_linux if jobs[job].get("if") != CiJobsTest.FULL_SCOPE]
+        unscoped = [job for job in outside_linux if jobs[job].get("if") not in (CiJobsTest.FULL_SCOPE, CiJobsTest.MAC_SCOPE)]
         assert not unscoped, f"These jobs of CI run on macOS or Windows in a run of the Linux scope: {', '.join(unscoped)}."
 
         linux = [job for job, fields in jobs.items() if fields["runs-on"] == CiJobsTest.LINUX_RUNNER]
@@ -59,3 +62,13 @@ class CiJobsTest:
         assert by_system, "The workflow of CI holds no job that runs on each system."
         for systems in by_system:
             assert "inputs.scope == 'linux' && '[\"Linux\"]'" in systems, f"The systems {systems} of a job of CI run more than Linux in a run of the Linux scope."
+
+    def test_a_job_of_the_mac_of_the_project_alone_runs_only_while_the_variable_names_its_runner(self):
+        jobs = CiJobsTest.read_jobs()
+
+        mac_only = [job for job, fields in jobs.items() if fields["runs-on"] == CiJobsTest.MAC_RUNNER]
+        assert mac_only, "The workflow of CI holds no job that runs only on the Mac of the project."
+        unguarded = [job for job in mac_only if jobs[job].get("if") != CiJobsTest.MAC_SCOPE]
+        assert not unguarded, f"These jobs of CI run on the Mac of the project alone without the condition that the variable HAYLEN_MAC_RUNNER names a runner: {', '.join(unguarded)}."
+        guarded = [job for job, fields in jobs.items() if fields.get("if") == CiJobsTest.MAC_SCOPE and fields["runs-on"] != CiJobsTest.MAC_RUNNER]
+        assert not guarded, f"These jobs of CI wait for the Mac of the project but run elsewhere: {', '.join(guarded)}."
