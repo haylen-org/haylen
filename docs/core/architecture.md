@@ -93,7 +93,7 @@ The folder `engine/src/platform/` holds the boundary with the operating system. 
 | Class | What it does |
 | --- | --- |
 | `Host` | The interface between the engine and a platform, which [the host boundary](#the-host-boundary) describes. |
-| `NativeHost` | The host of real devices, which keeps what the engine holds of every host and from which every platform layer of the engine derives its host, while the window of a port reaches it through `port::Host`. |
+| `NativeHost` | The host of real devices, which keeps what the engine holds of every host, reaches the window through `haylen.platform.Window` and from which every platform layer of the engine derives its host, while the GPU device of a port reaches it through `port::Host`. |
 | `NativeWindow` | The native handles of the window of the platform layer. |
 | `Player` | Plays packages for the platform layer, with `ReportedState`, what the platform reported last, and `MemoryWarning`. |
 | `Services` | The services of the platform as the player reaches them. Every platform runtime installs the services of its platform by capability once, as a `port::Services` of the [public API of ports](../platform/ports.md#the-public-api-of-ports), whose provisions must hold the system, the folders of user data and the displays, and each capability that a platform does not provide answers through the absent client of its service of the contract. |

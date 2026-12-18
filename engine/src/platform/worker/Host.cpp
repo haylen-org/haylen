@@ -1,93 +1,12 @@
 #include "platform/worker/Host.hpp"
 
-#include <emscripten/emscripten.h>
-
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
-
 #include "haylen/platform/AudioOutputClient.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/web/WebPage.hpp"
 #include "platform/worker/Runtime.hpp"
 
-// clang-format off
-EM_JS(void, haylen_js_set_title, (const char* title), {
-    Module.haylenRuntime.page.setTitle(UTF8ToString(title));
-});
-
-EM_JS(void, haylen_js_set_cursor, (const char* cursor), {
-    Module.haylenRuntime.page.setCursor(UTF8ToString(cursor));
-});
-// clang-format on
-
 namespace haylen::platform::worker {
-
-math::Vec2 Host::getFramebufferSize() const noexcept {
-    return runtime.getWindow().getPixelSize();
-}
-
-float Host::getDpiScale() const noexcept {
-    return runtime.getWindow().getPixelDensity();
-}
-
-bool Host::isFullscreen() const noexcept {
-    return WebPage::isFullscreen();
-}
-
-// The page puts the element that holds the canvas and its overlay in fullscreen, as it does for the runtime on the page.
-void Host::applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) {
-    WebPage::setFullscreen(value, getSystemDisplays().getWindowDisplayId(), std::move(callback));
-}
-
-void Host::applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {
-    const FullscreenTarget target = resolveFullscreen(value);
-    WebPage::setFullscreen(true, target.display.id, std::move(callback));
-}
-
-void Host::setTitle(std::string_view value) {
-    haylen_js_set_title(std::string(value).c_str());
-}
-
-void Host::setCursor(Cursor value) {
-    cursor = value;
-    showCursor();
-}
-
-// The page shows the cursor over the canvas only in the mode `Normal`, since a locked pointer hides anyway.
-void Host::showCursor() {
-    haylen_js_set_cursor(appliedMouseMode == MouseMode::Normal ? std::string(toCssCursor(cursor)).c_str() : "none");
-}
-
-// The page locks the pointer to the canvas, which browsers allow only during an input of the person, and answers once the browser settled it. A lock that the browser refuses gives the page the mode before it again, so the next press never locks the pointer for a mode that the app no longer has.
-void Host::applyMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) {
-    if (const std::optional<std::string> refusal = WebPage::refuseMouseMode(value)) {
-        callback({.state = SystemAnswer::State::Unsupported, .message = *refusal});
-        return;
-    }
-
-    const MouseMode previous = std::exchange(appliedMouseMode, value);
-    const std::uint64_t change = ++mouseModeChange;
-    showCursor();
-
-    // clang-format off
-    WebPage::lockPointer(value == MouseMode::Locked, [this, previous, change, callback = std::move(callback)](SystemAnswer answer) {
-        if (answer.state != SystemAnswer::State::Granted && change == mouseModeChange) {
-            appliedMouseMode = previous;
-            showCursor();
-            WebPage::lockPointer(previous == MouseMode::Locked, [](const SystemAnswer&) {});
-        }
-
-        callback(std::move(answer));
-    });
-    // clang-format on
-}
-
-bool Host::canBeTransparent() const noexcept {
-    return runtime.getWindow().isTransparent();
-}
 
 std::unique_ptr<gpu::Device> Host::createGpuDevice() {
     return runtime.createDevice();
@@ -131,14 +50,6 @@ bool Host::overlaysEveryPackage() const noexcept {
     return true;
 }
 
-void Host::closeWindow() {
-    runtime.close();
-}
-
-void Host::endSplashScreen(float fadeOutSeconds) {
-    WebPage::endSplashScreen(fadeOutSeconds);
-}
-
 // The page plays the mixed audio through its own output, which the web platform provides.
 audio::Mixer::Setup Host::getAudioSetup() const {
     return {.device = true, .output = RuntimeServices::find<AudioOutputClient>(Player::getKernel())};
@@ -147,56 +58,6 @@ audio::Mixer::Setup Host::getAudioSetup() const {
 // The worker delivers every message of the page only once the frame returns, so a halt would never end.
 bool Host::canHaltFrames() const noexcept {
     return false;
-}
-
-bool Host::pumpHaltedEvents() {
-    return false;
-}
-
-// A page closes no window, so a request to close the window tells the app that it should quit and ends the runtime, as the page of the runtime does.
-void Host::requestWindowClose() {
-    Player::handleEvent({.type = Event::Type::QuitRequested});
-    runtime.close();
-}
-
-// The page decides where the focus goes.
-void Host::setWindowFocusable(bool) {}
-
-void Host::setScreenSaverSuspended(bool value, std::function<void(SystemAnswer answer)> callback) {
-    WebPage::setScreenKeptOn(value, std::move(callback));
-}
-
-void Host::applyFrameRate(int framesPerSecond) {
-    runtime.setFrameRate(framesPerSecond);
-}
-
-void Host::applyMaxPixelDensity(float cap) {
-    runtime.setMaxPixelDensity(cap);
-}
-
-std::string_view Host::toCssCursor(Cursor value) noexcept {
-    switch (value) {
-    case Cursor::IBeam:
-        return "text";
-    case Cursor::Crosshair:
-        return "crosshair";
-    case Cursor::PointingHand:
-        return "pointer";
-    case Cursor::ResizeHorizontal:
-        return "ew-resize";
-    case Cursor::ResizeVertical:
-        return "ns-resize";
-    case Cursor::ResizeDiagonalDown:
-        return "nwse-resize";
-    case Cursor::ResizeDiagonalUp:
-        return "nesw-resize";
-    case Cursor::ResizeAll:
-        return "move";
-    case Cursor::NotAllowed:
-        return "not-allowed";
-    default:
-        return "default";
-    }
 }
 
 } // namespace haylen::platform::worker
