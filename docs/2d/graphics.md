@@ -1013,8 +1013,8 @@ class BandTransition final : public haylen::core::TransitionEffect {
 
 void openLevel(haylen::core::Engine& engine, std::shared_ptr<haylen::core::Scene> level, std::shared_ptr<haylen::core::Scene> map) {
     using haylen::graphics2d::SceneTransition;
-    engine.getScenes().replace(std::move(level), {.transition = {.duration = 0.6F, .effect = std::make_shared<SceneTransition>(SceneTransition::Kind::PageTurn, SceneTransition::Options{.direction = SceneTransition::Direction::Left})}});
-    engine.getScenes().push(std::move(map), {.transition = {.duration = 0.4F, .effect = std::make_shared<BandTransition>()}});
+    engine.getService<haylen::core::SceneManager>().replace(std::move(level), {.transition = {.duration = 0.6F, .effect = std::make_shared<SceneTransition>(SceneTransition::Kind::PageTurn, SceneTransition::Options{.direction = SceneTransition::Direction::Left})}});
+    engine.getService<haylen::core::SceneManager>().push(std::move(map), {.transition = {.duration = 0.4F, .effect = std::make_shared<BandTransition>()}});
 }
 ```
 
@@ -1405,4 +1405,4 @@ class NightScene final : public haylen::core::Scene {
 };
 ```
 
-The call `engine.getScenes().push(std::make_shared<NightScene>())` shows it. The [embedding guide](../tools/embedding.md) explains how a C++ app is built.
+The call `engine.getService<haylen::core::SceneManager>().push(std::make_shared<NightScene>())` shows it. The [embedding guide](../tools/embedding.md) explains how a C++ app is built.

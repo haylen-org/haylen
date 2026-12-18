@@ -16,6 +16,7 @@
 #include "haylen/2d/graphics/SpriteData.hpp"
 #include "haylen/2d/graphics/SpriteLayout.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -158,7 +159,7 @@ TEST_F(SpriteDataTest, DrawsFramesWithoutAllocating) {
     }
 
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&batch](haylen::core::Engine& engine) {
+    fixture.engine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&batch](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
         batch.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
     }));

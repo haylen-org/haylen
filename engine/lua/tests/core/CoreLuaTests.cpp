@@ -442,14 +442,14 @@ TEST(CoreLuaTest, EverySceneLeavesEvenWhenAnExitFails) {
     fixture.runLua(failingScenes);
     fixture.frames(1);
     EXPECT_NE(fixture.lua("scene.clear()").find("upper exit failed"), std::string::npos);
-    EXPECT_TRUE(fixture.engine().getScenes().empty());
+    EXPECT_TRUE(fixture.engine().getService<haylen::core::SceneManager>().empty());
 
     // Stopping the engine, which a restart or quitting does, reports the failure instead of throwing out of it.
     fixture.runLua(failingScenes);
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getScenes().size(), 2U);
+    EXPECT_EQ(fixture.engine().getService<haylen::core::SceneManager>().size(), 2U);
     fixture.engine().stop();
-    EXPECT_TRUE(fixture.engine().getScenes().empty());
+    EXPECT_TRUE(fixture.engine().getService<haylen::core::SceneManager>().empty());
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("upper exit failed"), std::string::npos);
 }

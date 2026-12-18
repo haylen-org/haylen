@@ -174,7 +174,7 @@ TEST_F(EngineTest, DrivesPluginsScenesAndTimers) {
 
     // clang-format off
     test::LuaFixture fixture({}, std::make_unique<test::TestApplication>([&scene](haylen::core::Engine& engine) {
-        engine.getScenes().push(scene);
+        engine.getService<haylen::core::SceneManager>().push(scene);
     }, [&plugin](haylen::core::PluginSet& set) {
         auto made = std::make_unique<CountingPlugin>();
         plugin = made.get();
@@ -183,7 +183,7 @@ TEST_F(EngineTest, DrivesPluginsScenesAndTimers) {
     // clang-format on
 
     int timerCalls = 0;
-    fixture.engine().getTimers().after(0.05F, [&] { ++timerCalls; });
+    fixture.engine().getService<haylen::core::TimerScheduler>().after(0.05F, [&] { ++timerCalls; });
     fixture.frames(6, 1.0 / 60.0);
 
     EXPECT_EQ(log, (std::vector<std::string>{"main:load", "main:enter", "main:enterTransitionFinished"}));
@@ -434,7 +434,7 @@ TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
     EXPECT_TRUE(engine.getLifecycle().pauseOnBackground);
     EXPECT_TRUE(engine.getLifecycle().pauseOnFocusLoss);
     int ticks = 0;
-    engine.getTimers().every(0.05F, [&] { ++ticks; });
+    engine.getService<haylen::core::TimerScheduler>().every(0.05F, [&] { ++ticks; });
 
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
     EXPECT_TRUE(engine.isHalted());
@@ -485,7 +485,7 @@ TEST_F(EngineTest, PausesTheGame) {
     engine.getEvents().on<haylen::core::Engine::Paused>([&](const haylen::core::Engine::Paused&, haylen::core::EventBus::Event&) { log.emplace_back("event paused"); });
     engine.getEvents().on<haylen::core::Engine::Unpaused>([&](const haylen::core::Engine::Unpaused&, haylen::core::EventBus::Event&) { log.emplace_back("event unpaused"); });
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    engine.getScenes().push(game);
+    engine.getService<haylen::core::SceneManager>().push(game);
     fixture.frames(1);
 
     engine.setPaused(true);
@@ -566,7 +566,7 @@ TEST_F(EngineTest, ReportsErrorsAndKeepsRendering) {
     auto scene = std::make_shared<test::RecordingScene>("main", log);
     // clang-format off
     test::LuaFixture fixture({}, std::make_unique<test::TestApplication>([&](haylen::core::Engine& engine) {
-        engine.getScenes().push(scene);
+        engine.getService<haylen::core::SceneManager>().push(scene);
     }));
     // clang-format on
 
@@ -817,7 +817,7 @@ TEST_F(EngineTest, StopsTheAppWhenARejectionOfNativeCodeIsNotObserved) {
 TEST_F(EngineTest, ReportsRenderSubmissionFailures) {
     test::LuaFixture fixture;
     fixture.host().resize({20000.0F, 20000.0F});
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) { engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::black()}); }));
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) { engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::black()}); }));
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("Texture dimensions exceed the device limit"), std::string::npos);

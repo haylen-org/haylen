@@ -420,7 +420,7 @@ TEST(MapRendererTest, LoadsDrawsAndAnimatesMaps) {
     MapRenderer map(*data, fixture.engine().getDefaultFont());
     // clang-format off
     const auto render = [&](const MapRenderer::View& view) {
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
             engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
             map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), view);
         }));
@@ -447,7 +447,7 @@ TEST(MapRendererTest, LoadsDrawsAndAnimatesMaps) {
     EXPECT_LT(culled.sprites, all.sprites);
 
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
         map.drawLayer(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "inner", {});
         map.drawLayer(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "things", {});
@@ -469,7 +469,7 @@ TEST(MapRendererTest, DrawsTheSameMapAgainWithoutAllocating) {
     MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
     const MapRenderer::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
         map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), view);
     }));
@@ -496,7 +496,7 @@ TEST(MapRendererTest, BakesTheRegionsOfChangedCellsAgain) {
     MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")));
     // clang-format off
     const auto sprites = [&](const MapRenderer::View& view, bool ysort) {
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
             engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
             map.drawLayer(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "ground", view, {.ysort = ysort});
         }));
@@ -527,7 +527,7 @@ TEST(MapRendererTest, PlacesMapsAtAWorldOffset) {
     MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
     // clang-format off
     const auto render = [&](const MapRenderer::View& view, haylen::math::Vec2 offset) {
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
             engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
             map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), view, {.offset = offset});
         }));
@@ -552,7 +552,7 @@ TEST(MapRendererTest, SortsRowsAndObjectsByTheYTheyStandOn) {
 
     // clang-format off
     const auto switches = [&](haylen::graphics2d::Renderer2D::SortMode mode, bool ysort, float standing) {
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&, mode, ysort, standing](haylen::core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&, mode, ysort, standing](haylen::core::Engine& engine) {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(haylen::graphics2d::Camera{}, {.sort = mode});
             map.drawLayer(renderer, "ground", {}, {.ysort = ysort});
@@ -572,7 +572,7 @@ TEST(MapRendererTest, SortsRowsAndObjectsByTheYTheyStandOn) {
 
     // Tile objects and text stand on their bottom edge.
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
         map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}}, {.ysort = true});
     }));
@@ -589,7 +589,7 @@ TEST(MapRendererTest, DrawsObliqueMapsWithLayerBlendModes) {
     MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
 
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
         map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {});
     }));
@@ -614,7 +614,7 @@ TEST(MapRendererTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
     MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
 
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
         map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {});
     }));
@@ -641,7 +641,7 @@ TEST(MapRendererTest, RejectsDrawingWhatItCannotPlace) {
     MapRenderer textless(*data);
     std::string error;
     // clang-format off
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
 
         try {

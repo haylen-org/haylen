@@ -39,7 +39,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     const std::optional<gpu::Device::PixelFormat> depth = engine.getGraphics().getGpu().getCapabilities().getFormat(format).sample ? std::optional(format) : std::nullopt;
     for (const auto& [name, kind] : graphics3d::SceneTransition3D::kKindNames) {
         // clang-format off
-        transitions.push_back(engine.getScenes().addEffect(std::string(name), [kind, depth](const core::TransitionEffect::Options& options) {
+        transitions.push_back(engine.getService<core::SceneManager>().addEffect(std::string(name), [kind, depth](const core::TransitionEffect::Options& options) {
             return std::make_shared<graphics3d::SceneTransition3D>(kind, options, depth);
         }));
         // clang-format on

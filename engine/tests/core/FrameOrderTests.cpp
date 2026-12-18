@@ -52,7 +52,7 @@ class FrameOrderTest : public ::testing::Test {
     std::shared_ptr<test::RecordingScene> scene = std::make_shared<test::RecordingScene>("main", sceneLog);
     // clang-format off
     test::EngineFixture app{{}, std::make_unique<test::TestApplication>([this](Engine& engine) {
-        engine.getScenes().push(scene);
+        engine.getService<SceneManager>().push(scene);
     }, [this](PluginSet& set) {
         set.add(std::make_unique<Watcher>(*scene, log));
     })};

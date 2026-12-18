@@ -17,7 +17,7 @@ namespace haylen::test {
 class FrameRenderer final {
   public:
     static graphics2d::Renderer2D::Stats renderOnce(EngineFixture& fixture, std::function<void(core::Engine&)> draw) {
-        fixture.engine().getScenes().replace(std::make_shared<DrawingScene>(std::move(draw)));
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<DrawingScene>(std::move(draw)));
         fixture.frames(1);
         return fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
     }
