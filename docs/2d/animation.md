@@ -399,8 +399,6 @@ The command `haylen engine bench --suite animation` measures this on the headles
 The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `Animation`, `SpriteFrame`, `Animator`, `AnimatedBatch`, `StateGraph`, `StateGraphPlayer`, `SkeletonData`, `Skeleton`, `SkeletonAnimation`, `SpriteAtlas`, `AtlasBuilder` and `Chain`.
 
 ```cpp
-#include <any>
-
 #include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/Animator.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
@@ -409,11 +407,12 @@ The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animatio
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 
 class Runner final : public haylen::core::Scene {
   public:
-    void enter(haylen::core::Engine& engine, const std::any& params) override {
+    void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
         const haylen::graphics::Texture sheet = engine.getAssets().texture("sprites/knight/run.png");
         animator.add("run", haylen::animation2d::Animation::fromGrid(sheet, {.frameSize = {192.0F, 192.0F}, .framesPerSecond = 12.0F}));
         animator.play("run");

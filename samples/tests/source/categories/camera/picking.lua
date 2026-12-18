@@ -175,7 +175,7 @@ function Picking:draw(area)
     end
 end
 
-function Picking:renderUi()
+function Picking:ui()
     if not self.cursorX then
         return
     end

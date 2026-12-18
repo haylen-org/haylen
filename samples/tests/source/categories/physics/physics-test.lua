@@ -67,7 +67,7 @@ function PhysicsTest:update(dt)
     self.pointer:update(dt, self)
 end
 
-function PhysicsTest:renderUi()
+function PhysicsTest:ui()
     self.pointer:draw()
 end
 

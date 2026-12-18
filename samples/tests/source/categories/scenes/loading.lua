@@ -30,7 +30,7 @@ function LoadingView:update(dt, progress, message)
     self.shown = math.min(1, self.shown + dt * 4)
 end
 
-function LoadingView:renderUi(progress, message)
+function LoadingView:ui(progress, message)
     graphics2d.beginScreen()
     local area = graphics2d.canvasBounds()
     local width = math.min(960, area.width - 96)
@@ -93,7 +93,7 @@ end
 -- The loading view appears when the load takes longer than the delay and stays at least its minimum time.
 function Loading:withView()
     if not scene.transitioning() then
-        scene.push(self:card('With a view'), {effect = 'iris', duration = 0.8, loading = LoadingView(), loadingDelay = 0.2, minimumLoadingTime = 0.6, params = 'A custom loading view'})
+        scene.push(self:card('With a view'), {effect = 'iris', duration = 0.8, loading = LoadingView(), loadingDelay = 0.2, minimumLoadingTime = 0.6, parameters = 'A custom loading view'})
         self:report('The loading view shows the progress the card reports')
     end
 end

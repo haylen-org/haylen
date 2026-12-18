@@ -126,11 +126,11 @@ function Masks.cell(column, row)
     return (column - 2) * Masks.spacing.x + Masks.center[1], (row - 2) * Masks.spacing.y + Masks.center[2]
 end
 
-function Masks:renderUi()
+function Masks:ui()
     if not self.stage then
         return
     end
-    Masks.super.renderUi(self)
+    Masks.super.ui(self)
     for column, kind in ipairs(Masks.kinds) do
         local x, y = Masks.cell(column, 1)
         x, y = self.camera:worldToScreen(x, y - Masks.size * 0.6)

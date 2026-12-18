@@ -134,7 +134,7 @@ function Skeletons:draw(area)
     end
 end
 
-function Skeletons:renderUi()
+function Skeletons:ui()
     self.pointer:draw()
 end
 

@@ -91,7 +91,7 @@ function SplitScreen:render()
 end
 
 -- The divider between the halves and the name of the player of each half stay still while the views move.
-function SplitScreen:renderUi()
+function SplitScreen:ui()
     if not self.stage then
         return
     end

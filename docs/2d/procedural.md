@@ -420,16 +420,16 @@ local world = {}
 
 function world:load(context)
     context:progress(0, 'Carving the caves')
-    self.caves = procedural2d.cellularAutomatonAsync({width = 1024, height = 1024, seed = context.params.seed}):await()
+    self.caves = procedural2d.cellularAutomatonAsync({width = 1024, height = 1024, seed = context.parameters.seed}):await()
     context:progress(0.5, 'Laying out the dungeon')
-    self.dungeon = procedural2d.dungeonAsync({width = 400, height = 300, seed = context.params.seed + 1}):await()
+    self.dungeon = procedural2d.dungeonAsync({width = 400, height = 300, seed = context.parameters.seed + 1}):await()
 end
 
 function world:enter()
     print('The caves are ' .. self.caves.width .. ' cells wide.')
 end
 
-scene.push(world, {params = {seed = 99}})
+scene.push(world, {parameters = {seed = 99}})
 ```
 
 The asynchronous scatter takes noise tables for its maps and refuses Lua functions, because Lua never runs on a worker thread. Generation written in Lua, such as a custom placement pass over every cell, runs as a job of [`haylen.jobs`](../lua-api/jobs.md) instead. A job shares a time budget with the frame and pauses at `jobs.checkpoint()`.

@@ -459,10 +459,10 @@ The worker layer in `engine/src/platform/worker/` runs the web runtime in the Wo
     - Unless the app is in the background, the hooks of the plugins run. There the platform plugin uploads the newest frame of every video stream that the app draws into its texture.
 4. **`haylen.stage.fixedUpdate`.** For each step the clock owes, the scenes run `fixedUpdate`, fixed-step tweens advance, and then the hooks of the plugins run with the step.
 5. **`haylen.stage.update`.** App timers and tweens advance, and the hooks of the plugins run.
-6. **The scenes.** Loads that finished or failed settle, the pending scene change moves through its phases, the loading view updates and the top scene runs `update`.
+6. **The scenes.** Loads that finished or failed settle, the pending scene change moves through its phases, the loading view updates and the top scene runs `update` and then `lateUpdate`.
 7. **`haylen.stage.lateUpdate`.** The hooks of the plugins work on what the scenes changed before anything draws. The audio mixer then updates with the real frame time, also while the app is halted.
 8. **`haylen.stage.prepareRender`.** The renderer begins the frame, and `SceneManager::prepareViews` works out the views of the frame, the `core::SceneView` values that plugins read through `getViews`. Then the hooks of the plugins run, before any view draws.
-9. **`haylen.stage.render` and `haylen.stage.ui`, once for each view.** The scenes and the loading view draw the world, the hooks of `haylen.stage.render` run in the current view, the scenes and the loading view draw their UI, and the hooks of `haylen.stage.ui` run with the view.
+9. **`haylen.stage.render` and `haylen.stage.ui`, once for each view.** The scenes and the loading view draw the world in `render`, the hooks of `haylen.stage.render` run in the current view, the scenes and the loading view draw their UI in `ui`, and the hooks of `haylen.stage.ui` run with the view.
     - During a scene transition, the scenes before and after the change do this inside a capture of their own image. The plugins draw with the current scenes, the UI draws the GUIs of each scene into its image, and the view of the effect draws the effect on the screen.
     - While the transition holds the covered screen for a load, no scene draws, and the loading view and the plugins draw over the effect.
     - The error screen draws instead of the scenes while it shows, and then neither `haylen.stage.prepareRender` nor the stages of the views run.
