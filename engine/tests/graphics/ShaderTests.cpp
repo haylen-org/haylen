@@ -32,6 +32,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
+#include "haylen/io/MemoryPackage.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -720,6 +721,31 @@ TEST_F(ShaderTest, ReadsTheCodeOfAPortAndItsBindings) {
     EXPECT_EQ(record.textures.front().binding, 5);
     ASSERT_EQ(record.samplers.size(), 1U);
     EXPECT_EQ(record.samplers.front().binding, 6);
+}
+
+// The shader keeps the bytes of the package that the engine read, so no package of any size, such as a package of 3D shaders, is ever copied a second time. Parsing them allocates a small part of the size of the package, while a copy of the bytes would allocate at least the whole package.
+TEST_F(ShaderTest, KeepsTheBytesOfAPackageThatItReadsWithoutCopyingThem) {
+    // Code that does not compress makes the package as large as its code.
+    std::vector<std::byte> code(std::size_t{4} << 20);
+    std::uint32_t noise = 1;
+    for (std::byte& value : code) {
+        noise = noise * 1664525U + 1013904223U;
+        value = static_cast<std::byte>(noise >> 24U);
+    }
+
+    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 0, .binding = 2}, {.slot = 1, .set = 0, .binding = 3}};
+    std::vector<std::uint8_t> written = test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kPort, std::move(code), bindings));
+    const std::size_t size = written.size();
+    ASSERT_GT(size, std::size_t{4} << 20);
+    io::MemoryPackage package("shaders", {{"haylen-shaders/large.shader", std::move(written)}});
+
+    std::vector<std::uint8_t> bytes = package.read("haylen-shaders/large.shader");
+    ASSERT_EQ(bytes.size(), size);
+
+    const test::AllocationTracker tracker;
+    const graphics::Shader shader = graphics::Shader::parse(std::move(bytes), "haylen-shaders/large.shader");
+    EXPECT_LT(tracker.getTotal(), size / 16);
+    EXPECT_TRUE(shader.hasProgram("sprite"));
 }
 
 TEST_F(ShaderTest, ReportsAFullShaderPool) {
