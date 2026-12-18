@@ -2923,7 +2923,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** A linha 3d-render-4 tem o desenho aprovado: Camera3D::Post como a única cadeia de pós, PostSettings3D como ponto de extensão das opções por câmera, os estágios Display e Output com PostMaterial3D, máscaras por camada e stencil e as transições 3D por SceneManager::addEffect.
+- **Progress:** A linha 3d-render-4 tem o desenho aprovado: Camera3D::Post como a única cadeia de pós, PostSettings3D como ponto de extensão das opções por câmera, os estágios Display e Output com PostMaterial3D, máscaras por camada e stencil e as transições 3D por SceneManager::addEffect. Grupo 2 (efeitos de pós das câmeras 3D, os materiais e a cadeia) pronto no ramo 3d-render-7 (939b97958): a run de push e os testes na round7 (Vulkan, OpenGL, WebGPU, WebGL2, sem janela, GCC e web) passam. As capturas antes e depois estão em haylen-review/captures/3d-render-4.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
