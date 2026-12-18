@@ -16,7 +16,7 @@
 namespace haylen::platform {
 
 // The services of Android, which reach the activity through JNI: the platform, its displays, the screen of the activity with its insets, orientation, bars, gestures, fold and cutouts, the Android parts of plugins, why it blocked a connection, the accessibility tree, the video decoder of the media codecs and the fonts of the font matcher. The activity fills its display and hands the links that open the app to the activity that runs.
-class AndroidServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::AccessibilityService, public port::VideoService, public port::FontService {
+class AndroidServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::AccessibilityService, public port::VideoService {
   public:
     [[nodiscard]] static port::Services create();
 
@@ -58,9 +58,6 @@ class AndroidServices final : public port::PlatformService, public port::Display
     void announce(std::string_view text, bool interrupt) override;
 
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
-
-    [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint) override;
-    [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font) override;
 
   private:
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);

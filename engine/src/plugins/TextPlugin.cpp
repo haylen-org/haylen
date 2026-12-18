@@ -1,8 +1,10 @@
 #include "haylen/plugins/TextPlugin.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -28,7 +30,6 @@
 #include "haylen/io/Path.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
-#include "platform/Host.hpp"
 #include "text/FontFile.hpp"
 
 namespace haylen::plugins {
@@ -37,6 +38,7 @@ void TextPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.text");
     definition.setName("Text");
     definition.provide(*this);
+    definition.require(platform::SystemFontsClient::kName, systemFontsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&TextPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&TextPlugin::beginFrame>(core::Stages::kPreUpdate);
     definition.hook<&TextPlugin::endFrame>(core::Stages::kEndFrame);
@@ -105,6 +107,7 @@ void TextPlugin::start(core::Engine& engine) {
     const std::span<const std::uint8_t> monospace = core::EmbeddedFiles::getMonospaceFont();
     std::shared_ptr<text::Font> mono = std::make_shared<text::TrueTypeFont>(engine.getGraphics(), std::vector<std::uint8_t>(monospace.begin(), monospace.end()));
     systemFonts = std::make_shared<text::SystemFonts>();
+    systemFontsService = platform::SystemFontsClient(systemFontsObject);
     running.restart();
     registry = std::make_shared<text::RichTextRegistry>(std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getDefaultFont(), .mono = std::move(mono), .systemFonts = systemFonts}));
     assets::Manager& manager = engine.getAssets();
@@ -190,8 +193,8 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
     lookingUp = true;
     // clang-format off
     engine.getJobs().run(
-        [&target = host, codePoints = requested, known = std::move(known)]() mutable {
-            return findSystemFaces(target, codePoints, std::move(known));
+        [fonts = systemFontsService, codePoints = requested, known = std::move(known)]() mutable {
+            return findSystemFaces(fonts, codePoints, std::move(known));
         },
         [this, &engine](core::JobSystem::Result<SystemLookup> lookup) {
             addSystemFonts(engine, std::move(lookup));
@@ -200,33 +203,37 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
 }
 
 // Each face is read once, so a run of Chinese reads its font once. A face counts only when HarfBuzz reads it, the engine draws its tables and it holds the character, so the bitmaps of an emoji face and a face that the platform names for a character it lacks are refused.
-TextPlugin::SystemLookup TextPlugin::findSystemFaces(platform::Host& target, std::span<const char32_t> codePoints, std::vector<std::string> known) {
+TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFontsClient& fonts, std::span<const char32_t> codePoints, std::vector<std::string> known) {
     SystemLookup lookup;
     for (const char32_t codePoint : codePoints) {
-        const std::optional<platform::SystemFont> font = target.findSystemFont(codePoint);
-        if (!font || std::ranges::find(known, font->name) != known.end()) {
+        const platform::SystemFontsClient::Face face = fonts.find(static_cast<std::uint32_t>(codePoint));
+        if (face.name.empty() || std::ranges::find(known, face.name) != known.end()) {
             continue;
         }
 
-        known.push_back(font->name);
+        const std::string name(face.name);
+        known.push_back(name);
 
         std::vector<std::uint8_t> bytes;
         try {
-            bytes = target.readSystemFont(*font);
+            const std::span<const std::byte> read = fonts.read(face);
+            bytes.reserve(read.size());
+            std::ranges::transform(read, std::back_inserter(bytes), [](std::byte value) { return std::to_integer<std::uint8_t>(value); });
         } catch (const std::runtime_error& error) {
             lookup.failures.emplace_back(error.what());
-            lookup.refused.push_back(font->name);
+            lookup.refused.push_back(name);
             continue;
         }
 
-        const std::optional<text::FontFile> file = text::FontFile::read(std::span<const std::uint8_t>(bytes), static_cast<unsigned int>(font->face));
+        const int index = static_cast<int>(face.index);
+        const std::optional<text::FontFile> file = text::FontFile::read(std::span<const std::uint8_t>(bytes), static_cast<unsigned int>(index));
         const bool drawn = file && file->isDrawable() && file->findGlyph(codePoint) != 0;
         if (!drawn) {
-            lookup.refused.push_back(font->name);
+            lookup.refused.push_back(name);
             continue;
         }
 
-        lookup.faces.push_back({.name = font->name, .face = font->face, .bytes = std::move(bytes)});
+        lookup.faces.push_back({.name = name, .face = index, .bytes = std::move(bytes)});
     }
 
     return lookup;

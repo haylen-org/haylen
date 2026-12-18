@@ -12,6 +12,7 @@
 #include "haylen/io/Package.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemFontReader.hpp"
+#include "platform/SystemFontsService.hpp"
 #include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidAssetPackage.hpp"
 #include "platform/android/AndroidAssetReader.hpp"
@@ -32,7 +33,7 @@ namespace haylen::platform {
 
 port::Services AndroidServices::create() {
     const auto services = std::make_shared<AndroidServices>();
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .accessibility = services, .video = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .accessibility = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 }
 
 std::string_view AndroidServices::getName() const noexcept {
@@ -199,14 +200,6 @@ void AndroidServices::announce(std::string_view text, bool interrupt) {
 }
 
 // Android 8.1 lacks the media data source that the decoder reads the package through, so it plays no video.
-std::optional<SystemFont> AndroidServices::findSystemFont(char32_t codePoint) {
-    return AndroidFonts::find(codePoint);
-}
-
-std::vector<std::uint8_t> AndroidServices::readSystemFont(const SystemFont& font) {
-    return SystemFontReader::read(font.file);
-}
-
 std::unique_ptr<VideoDecoder> AndroidServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     if (!AndroidVideoDecoder::isAvailable()) {
         return nullptr;

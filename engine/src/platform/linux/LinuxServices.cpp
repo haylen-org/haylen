@@ -12,6 +12,7 @@
 #include "io/CompositePackage.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemFontReader.hpp"
+#include "platform/SystemFontsService.hpp"
 #include "platform/linux/LinuxAccessibility.hpp"
 #include "platform/linux/LinuxDesktop.hpp"
 #include "platform/linux/LinuxFonts.hpp"
@@ -25,7 +26,7 @@ namespace haylen::platform {
 
 port::Services LinuxServices::create() {
     const auto services = std::make_shared<LinuxServices>();
-    return {.platform = services, .displays = services, .desktop = services, .accessibility = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<LinuxLinks>())}};
+    return {.platform = services, .displays = services, .desktop = services, .accessibility = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
 }
 
 std::string_view LinuxServices::getName() const noexcept {
@@ -172,14 +173,6 @@ void LinuxServices::update(std::span<const AccessibilityElement> elements, std::
 
 void LinuxServices::announce(std::string_view text, bool interrupt) {
     LinuxAccessibility::announce(text, interrupt);
-}
-
-std::optional<SystemFont> LinuxServices::findSystemFont(char32_t codePoint) {
-    return LinuxFonts::find(codePoint);
-}
-
-std::vector<std::uint8_t> LinuxServices::readSystemFont(const SystemFont& font) {
-    return SystemFontReader::read(font.file);
 }
 
 } // namespace haylen::platform

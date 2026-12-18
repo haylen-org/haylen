@@ -3,13 +3,11 @@
 #include <stdexcept>
 
 #include "haylen/plugins/TextPlugin.hpp"
-#include "support/EngineFixture.hpp"
 
 namespace haylen::text {
 
 TEST(TextPluginTest, RequiresAStartedEngine) {
-    test::EngineFixture fixture;
-    haylen::plugins::TextPlugin plugin(fixture.host());
+    haylen::plugins::TextPlugin plugin;
     EXPECT_THROW((void)plugin.getRegistry(), std::logic_error);
 }
 
