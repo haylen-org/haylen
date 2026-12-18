@@ -24,7 +24,8 @@ class SharedTextInputTest : public ::testing::Test {
         return platformInput.getPublished().back();
     }
 
-    HeadlessTextInput platformInput;
+    bool native = false;
+    HeadlessTextInput platformInput{native};
     SharedTextInput input{platformInput};
 };
 

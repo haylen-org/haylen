@@ -1,7 +1,6 @@
 #pragma once
 
 #include <thread>
-#include <utility>
 
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/SystemProvider.hpp"
@@ -9,10 +8,37 @@
 
 namespace haylen::platform {
 
-// The system of the headless runtime, which reports a desktop of the operating system the tests run on until a test tells another device, and which the apps that start afterwards read.
+// The system of the headless runtime, which reports the state that its device keeps, a desktop of the operating system the run happens on until a test tells another device, and which the apps that start afterwards read.
 class HeadlessSystem final : public SystemProvider {
   public:
-    HeadlessSystem() {
+    // What the system reports: the device, whether a pointer device is connected and whether held keys repeat.
+    struct State {
+        SystemInfo info = HeadlessSystem::describeMachine();
+        bool pointerDevice = true;
+        bool keyRepeats = true;
+    };
+
+    explicit HeadlessSystem(const State& value) noexcept : state(value) {}
+
+    [[nodiscard]] std::string_view getName() noexcept override {
+        return "headless";
+    }
+
+    [[nodiscard]] SystemClient::Info getInfo() override {
+        return SystemService::toContract(state.info);
+    }
+
+    [[nodiscard]] bool hasPointerDevice() noexcept override {
+        return state.pointerDevice;
+    }
+
+    [[nodiscard]] bool hasKeyRepeats() noexcept override {
+        return state.keyRepeats;
+    }
+
+    // A desktop of the operating system that the run happens on, with the cores of the machine.
+    [[nodiscard]] static SystemInfo describeMachine() {
+        SystemInfo info;
 #if defined(__APPLE__)
         info.os = SystemInfo::Os::MacOs;
 #elif defined(_WIN32)
@@ -22,40 +48,11 @@ class HeadlessSystem final : public SystemProvider {
 #endif
         info.deviceKind = SystemInfo::DeviceKind::Desktop;
         info.cpuCores = static_cast<int>(std::thread::hardware_concurrency());
-    }
-
-    [[nodiscard]] std::string_view getName() noexcept override {
-        return "headless";
-    }
-
-    [[nodiscard]] SystemClient::Info getInfo() override {
-        return SystemService::toContract(info);
-    }
-
-    [[nodiscard]] bool hasPointerDevice() noexcept override {
-        return pointerDevice;
-    }
-
-    [[nodiscard]] bool hasKeyRepeats() noexcept override {
-        return keyRepeats;
-    }
-
-    void setInfo(SystemInfo value) {
-        info = std::move(value);
-    }
-
-    void setPointerDevice(bool value) noexcept {
-        pointerDevice = value;
-    }
-
-    void setKeyRepeats(bool value) noexcept {
-        keyRepeats = value;
+        return info;
     }
 
   private:
-    SystemInfo info;
-    bool pointerDevice = true;
-    bool keyRepeats = true;
+    const State& state;
 };
 
 } // namespace haylen::platform

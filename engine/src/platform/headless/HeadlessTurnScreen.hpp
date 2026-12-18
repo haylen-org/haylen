@@ -6,14 +6,22 @@
 
 namespace haylen::platform {
 
-// The turn screen of the headless runtime, whose window takes the orientations of the app, as the window of a phone does, until a test gives it the free shape of an iPad window, which fills its screen until the test says otherwise. It keeps what the engine shows, for the tests to read.
+// The turn screen of the headless runtime, whose window takes the orientations of the app, as the window of a phone does, until a test gives it the free shape of an iPad window, which fills its screen until the test says otherwise, through what its device keeps. It keeps what the engine shows, for the tests to read.
 class HeadlessTurnScreen final : public TurnScreenProvider {
   public:
+    // The shape of the window: whether it takes any shape, as an iPad window does, and whether it fills its screen.
+    struct Shape {
+        bool free = false;
+        bool fillingScreen = true;
+    };
+
+    explicit HeadlessTurnScreen(const Shape& value) noexcept : shape(value) {}
+
     [[nodiscard]] bool isWindowShapeFree() noexcept override {
-        return shapeFree;
+        return shape.free;
     }
     [[nodiscard]] bool isWindowFillingScreen() noexcept override {
-        return fillingScreen;
+        return shape.fillingScreen;
     }
     void show(const TurnScreenClient::Request& value) override {
         shown = value;
@@ -22,19 +30,12 @@ class HeadlessTurnScreen final : public TurnScreenProvider {
         shown.reset();
     }
 
-    void setWindowShapeFree(bool value) noexcept {
-        shapeFree = value;
-    }
-    void setWindowFillingScreen(bool value) noexcept {
-        fillingScreen = value;
-    }
     [[nodiscard]] const std::optional<TurnScreenClient::Request>& getShown() const noexcept {
         return shown;
     }
 
   private:
-    bool shapeFree = false;
-    bool fillingScreen = true;
+    const Shape& shape;
     std::optional<TurnScreenClient::Request> shown;
 };
 

@@ -40,7 +40,7 @@ class TextInputTest : public ::testing::Test {
     using TextInput = haylen::platform::TextInput;
 
     TextInputTest() {
-        getInput().setNative(true);
+        fixture.device().setNativeTextInput(true);
         // clang-format off
         connection = getUi().events.connect([this](haylen::ui::Gui&, const haylen::ui::NodeEvent& event) {
             const haylen::test::RecordedEvent recorded = haylen::test::RecordedEvent::record(event);
@@ -321,7 +321,7 @@ TEST_F(TextInputTest, LeavesTheTextInputOfThePlatformOffInPlay) {
 
 // A platform that reports the repeats of a held key, as Windows and Linux do, deletes once for every repeat, also when several repeats arrive in one frame of a slow app, and the UI makes no repeats of its own.
 TEST_F(TextInputTest, DeletesOnceForEveryRepeatThatTheSystemReports) {
-    getInput().setNative(false);
+    fixture.device().setNativeTextInput(false);
     auto gui = mount(R"({"kind": "textField", "id": "name", "value": "abcdefgh"})");
     focus(*gui, "name");
     press(haylen::input::Key::End, 0);
@@ -414,7 +414,7 @@ TEST_F(TextInputTest, KeepsTypingAfterSuggestionsAndCompositions) {
 
 // Where the UI edits the text itself, Space and Enter type into the field even though they also press the focused control.
 TEST_F(TextInputTest, TypesTheKeysThatPressControls) {
-    getInput().setNative(false);
+    fixture.device().setNativeTextInput(false);
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name"}, {"kind": "textArea", "id": "notes"}]})");
 
     focus(*gui, "name");
@@ -438,7 +438,7 @@ TEST_F(TextInputTest, TypesTheKeysThatPressControls) {
 
 // Where the UI edits the text itself, the shortcuts of copying and pasting go through the clipboard of the system.
 TEST_F(TextInputTest, CopiesAndPastesThroughTheClipboardOfTheSystem) {
-    getInput().setNative(false);
+    fixture.device().setNativeTextInput(false);
     auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Copy me"})");
     focus(*gui, "name");
     fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
@@ -457,7 +457,7 @@ TEST_F(TextInputTest, CopiesAndPastesThroughTheClipboardOfTheSystem) {
 
 // Where the UI edits the text itself, the shortcuts of cutting, undoing, redoing and moving by words work as each system has them.
 TEST_F(TextInputTest, CutsUndoesRedoesAndMovesByWordsThroughTheShortcuts) {
-    getInput().setNative(false);
+    fixture.device().setNativeTextInput(false);
     auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Red fox"})");
     focus(*gui, "name");
     fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
@@ -481,7 +481,7 @@ TEST_F(TextInputTest, CutsUndoesRedoesAndMovesByWordsThroughTheShortcuts) {
 
 // A shift press selects from the caret where it stands, also after typing moved it.
 TEST_F(TextInputTest, SelectsFromTheCaretAfterTyping) {
-    getInput().setNative(false);
+    fixture.device().setNativeTextInput(false);
     auto gui = mount(R"({"kind": "textField", "id": "name"})");
     focus(*gui, "name");
     press(haylen::input::Key::A, U'a');
@@ -992,7 +992,7 @@ TEST_F(TextInputTest, LiftsAnchoredFieldsWithTheRestOfTheInterface) {
 
 // A mouse that drags across a field selects by the text the field draws, also in a field whose text stands in its middle, so the selection runs from where the press landed to where the mouse is.
 TEST_F(TextInputTest, SelectsTheTextThatAMouseDragsAcross) {
-    getInput().setNative(false);
+    fixture.device().setNativeTextInput(false);
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "numberField", "id": "count", "value": 12345, "max": 100000, "width": 600}]})");
     const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
     ASSERT_EQ(fields.size(), 1U);
