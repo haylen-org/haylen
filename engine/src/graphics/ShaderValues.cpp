@@ -35,7 +35,7 @@ std::size_t ShaderValues::getCount(const Shader::Uniform& uniform) noexcept {
     return static_cast<std::size_t>(uniform.count * Shader::getComponentCount(uniform.type));
 }
 
-void ShaderValues::set(const Shader& shader, std::string_view name, std::span<const float> numbers) {
+bool ShaderValues::set(const Shader& shader, std::string_view name, std::span<const float> numbers) {
     const Shader::Uniform& uniform = findUniform(shader, name);
     const std::size_t expected = getCount(uniform);
     if (numbers.size() != expected) {
@@ -49,25 +49,29 @@ void ShaderValues::set(const Shader& shader, std::string_view name, std::span<co
 
     // A value set every frame, such as a time, reuses the storage of the last one.
     if (const auto found = values.find(name); found != values.end()) {
+        if (std::ranges::equal(found->second, numbers)) {
+            return false;
+        }
+
         found->second.assign(numbers.begin(), numbers.end());
-        return;
+        return true;
     }
 
     values.emplace(std::string(name), std::vector<float>(numbers.begin(), numbers.end()));
+    return true;
 }
 
-void ShaderValues::set(const Shader& shader, std::string_view name, math::Color value) {
+bool ShaderValues::set(const Shader& shader, std::string_view name, math::Color value) {
     if (findUniform(shader, name).type == Shader::UniformType::Vec3) {
         const std::array<float, 3> numbers{value.r, value.g, value.b};
-        set(shader, name, numbers);
-        return;
+        return set(shader, name, numbers);
     }
 
     const std::array<float, 4> numbers{value.r, value.g, value.b, value.a};
-    set(shader, name, numbers);
+    return set(shader, name, numbers);
 }
 
-void ShaderValues::setTexture(const Shader& shader, std::string_view name, Texture texture) {
+bool ShaderValues::setTexture(const Shader& shader, std::string_view name, Texture texture) {
     const Shader::TextureSlot& slot = findTexture(shader, name);
     if (texture.isValid() && texture.getType() != slot.type) {
         throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" takes a texture of the kind \"{}\", not one of \"{}\".", name, shader.getName(), Texture::typeName(slot.type), Texture::typeName(texture.getType())));
@@ -81,18 +85,25 @@ void ShaderValues::setTexture(const Shader& shader, std::string_view name, Textu
     // A texture set every frame, such as the images that a terrain surface keeps, takes the place of the last one without allocating.
     const auto found = textures.find(name);
     if (!texture.isValid()) {
-        if (found != textures.end()) {
-            textures.erase(found);
+        if (found == textures.end()) {
+            return false;
         }
-        return;
+
+        textures.erase(found);
+        return true;
     }
 
     if (found != textures.end()) {
+        if (found->second == texture) {
+            return false;
+        }
+
         found->second = std::move(texture);
-        return;
+        return true;
     }
 
     textures.emplace(std::string(name), std::move(texture));
+    return true;
 }
 
 std::vector<float> ShaderValues::get(const Shader& shader, std::string_view name) const {

@@ -11,7 +11,10 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/MaterialShaders.hpp"
 #include "support/ShaderPackages.hpp"
 
 namespace haylen::graphics3d {
@@ -32,6 +35,26 @@ TEST_F(Material3DTest, SharesItsOptionsBetweenHandlesAndCountsItsChanges) {
     EXPECT_FLOAT_EQ(first.getOptions().alphaCutoff, 0.25F);
     EXPECT_TRUE(first.getOptions().doubleSided);
     EXPECT_EQ(first.getVersion(), 2U);
+}
+
+// Options, values and textures that the material already holds keep its version, so a view where the app sets them in every frame holds still.
+TEST_F(Material3DTest, KeepsItsVersionForWhatItAlreadyHolds) {
+    Material3D::Options options{.model = Material3D::Model::Unlit};
+    options.shader = graphics::Shader::parse(test::MaterialShaders::rawPattern(), "pattern.shader");
+    Material3D material = Material3D::create(options);
+    material.setOptions(options);
+    EXPECT_EQ(material.getVersion(), 1U);
+
+    const math::Color tint{.r = 0.2F, .g = 0.4F, .b = 0.6F, .a = 1.0F};
+    material.set("test_tint", tint);
+    material.set("test_tint", tint);
+    EXPECT_EQ(material.getVersion(), 2U);
+    material.setTexture("test_texture", graphics::Texture{});
+    EXPECT_EQ(material.getVersion(), 2U);
+
+    options.doubleSided = true;
+    material.setOptions(options);
+    EXPECT_EQ(material.getVersion(), 3U);
 }
 
 TEST_F(Material3DTest, RefusesSharesOutsideTheirRangeAndAColorThatIsNotFinite) {

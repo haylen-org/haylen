@@ -17,14 +17,14 @@ namespace haylen::graphics {
 // The values that a draw gives the uniforms and textures of a shader of an app or a plugin, kept by name, as a material of 2D, a material of 3D and a post material of 3D keep them. A value stays by its name when the shader takes new contents, so a reloaded shader takes the values that still fit its uniforms. Every method that names a uniform or a texture checks it against the shader it takes.
 class ShaderValues final {
   public:
-    // Sets a uniform by name: the numbers of the whole uniform at once, an array or a matrix in column order. Throws `std::invalid_argument` when the shader has no such uniform, the count does not fit its type or a number is not finite.
-    void set(const Shader& shader, std::string_view name, std::span<const float> values);
+    // Sets a uniform by name: the numbers of the whole uniform at once, an array or a matrix in column order, and returns whether its numbers changed. Throws `std::invalid_argument` when the shader has no such uniform, the count does not fit its type or a number is not finite.
+    bool set(const Shader& shader, std::string_view name, std::span<const float> values);
 
-    // Sets a uniform of a `vec3` with the red, green and blue of a color, or of a `vec4` with all four.
-    void set(const Shader& shader, std::string_view name, math::Color value);
+    // Sets a uniform of a `vec3` with the red, green and blue of a color, or of a `vec4` with all four, and returns whether its numbers changed.
+    bool set(const Shader& shader, std::string_view name, math::Color value);
 
-    // Sets a texture by name, or takes it away with an empty texture. Throws `std::invalid_argument` when the shader has no such texture, the texture is of another kind than the shader declares, or a depth texture goes where the shader samples colors or the other way around.
-    void setTexture(const Shader& shader, std::string_view name, Texture texture);
+    // Sets a texture by name, or takes it away with an empty texture, and returns whether the texture of the name changed. Throws `std::invalid_argument` when the shader has no such texture, the texture is of another kind than the shader declares, or a depth texture goes where the shader samples colors or the other way around.
+    bool setTexture(const Shader& shader, std::string_view name, Texture texture);
 
     // The numbers of a uniform, zero until a value that fits it is set. Throws as `set` does for a name that the shader lacks.
     [[nodiscard]] std::vector<float> get(const Shader& shader, std::string_view name) const;
