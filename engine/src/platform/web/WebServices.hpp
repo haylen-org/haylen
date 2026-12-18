@@ -22,25 +22,24 @@
 namespace haylen::platform {
 
 // The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the web parts of plugins, the mirror of the UI for screen readers and the video decoder of the browser. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
-class WebServices final : public port::PlatformService, public port::ScreenService {
+class WebServices final : public port::PlatformService {
   public:
     [[nodiscard]] static port::Services create();
     void initialize() override;
     void shutdown() noexcept override;
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
 
-    [[nodiscard]] math::Insets getSafeAreaInsets() override;
-    [[nodiscard]] Orientation getOrientation() override;
-    void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) override;
-    void setStatusBar(Window::StatusBar value) override;
-    [[nodiscard]] float getStatusBarHeight() override;
-    void setSystemGestures(Window::SystemGestures value) override;
-    [[nodiscard]] std::optional<Fold> getFold() override;
-    void getCutouts(std::vector<math::Rect>& cutouts) override;
-
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
+    [[nodiscard]] static math::Insets getSafeAreaInsets();
+    [[nodiscard]] static Orientation getOrientation();
+    static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
+    static void setStatusBar(Window::StatusBar value);
+    [[nodiscard]] static float getStatusBarHeight();
+    static void setSystemGestures(Window::SystemGestures value);
+    [[nodiscard]] static std::optional<Fold> getFold();
+    static void getCutouts(std::vector<math::Rect>& cutouts);
     [[nodiscard]] static math::Rect getWindowFrame();
     [[nodiscard]] static std::vector<std::string> getNativePlugins();
     static void dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);

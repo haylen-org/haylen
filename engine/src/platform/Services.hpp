@@ -1,20 +1,12 @@
 #pragma once
 
-#include <functional>
 #include <memory>
-#include <optional>
 #include <span>
-#include <string>
 #include <string_view>
-#include <vector>
 
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Insets.hpp"
 #include "haylen/math/Polygon.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/platform/Fold.hpp"
-#include "haylen/platform/Orientation.hpp"
-#include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "haylen/platform/native/HaylenNative.h"
@@ -48,16 +40,6 @@ class Services final {
     static void watchWindow();
     static void updateWindow();
     [[nodiscard]] static HaylenNativeWindow getNativeWindow();
-
-    [[nodiscard]] static math::Insets getSafeAreaInsets();
-    [[nodiscard]] static Orientation getOrientation();
-    static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
-
-    static void setStatusBar(Window::StatusBar value);
-    [[nodiscard]] static float getStatusBarHeight();
-    static void setSystemGestures(Window::SystemGestures value);
-    [[nodiscard]] static std::optional<Fold> getFold();
-    static void getCutouts(std::vector<math::Rect>& cutouts);
 
   private:
     // Throws `std::logic_error` before the runtime installed the services, which no runtime of the engine or of a port reaches.

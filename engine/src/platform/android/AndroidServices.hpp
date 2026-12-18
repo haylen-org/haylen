@@ -20,25 +20,24 @@
 namespace haylen::platform {
 
 // The services of Android, which reach the activity through JNI: the platform, its displays, the screen of the activity with its insets, orientation, bars, gestures, fold and cutouts, the Android parts of plugins, why it blocked a connection, the accessibility tree, the video decoder of the media codecs and the fonts of the font matcher. The activity fills its display and hands the links that open the app to the activity that runs.
-class AndroidServices final : public port::PlatformService, public port::ScreenService {
+class AndroidServices final : public port::PlatformService {
   public:
     [[nodiscard]] static port::Services create();
     void initialize() override;
     void shutdown() noexcept override;
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
 
-    [[nodiscard]] math::Insets getSafeAreaInsets() override;
-    [[nodiscard]] Orientation getOrientation() override;
-    void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) override;
-    void setStatusBar(Window::StatusBar value) override;
-    [[nodiscard]] float getStatusBarHeight() override;
-    void setSystemGestures(Window::SystemGestures value) override;
-    [[nodiscard]] std::optional<Fold> getFold() override;
-    void getCutouts(std::vector<math::Rect>& cutouts) override;
-
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
+    [[nodiscard]] static math::Insets getSafeAreaInsets();
+    [[nodiscard]] static Orientation getOrientation();
+    static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
+    static void setStatusBar(Window::StatusBar value);
+    [[nodiscard]] static float getStatusBarHeight();
+    static void setSystemGestures(Window::SystemGestures value);
+    [[nodiscard]] static std::optional<Fold> getFold();
+    static void getCutouts(std::vector<math::Rect>& cutouts);
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
     [[nodiscard]] static SystemInfo getSystemInfo();
     [[nodiscard]] static math::Rect getWindowFrame();

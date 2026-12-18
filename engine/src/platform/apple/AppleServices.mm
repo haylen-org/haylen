@@ -20,6 +20,7 @@
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/DeviceScreenService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
@@ -72,7 +73,8 @@ port::Services AppleServices::create() {
     const auto screens = std::make_shared<ScreensService>(&AppleScreens::open, &AppleScreens::cancel);
     // UIKit tells nothing of an external display whose scene it does not connect, so an iPhone or an iPad without `window.externalDisplays` of `haylen.json` cannot tell that one is there, and lists every display that it knows.
     const auto displays = std::make_shared<SystemDisplaysService>(&AppleServices::getDisplays, &AppleServices::getWindowDisplayId, &AppleServices::getWindowFrame);
-    port::Services registered{.platform = services, .screen = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
+    const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &AppleServices::getSafeAreaInsets, .orientation = &AppleServices::getOrientation, .lockOrientation = &AppleServices::lockOrientation, .statusBar = &AppleServices::setStatusBar, .statusBarHeight = &AppleServices::getStatusBarHeight, .systemGestures = &AppleServices::setSystemGestures, .fold = &AppleServices::getFold, .cutouts = &AppleServices::getCutouts});
+    port::Services registered{.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
 #if TARGET_OS_OSX
     registered.desktop = std::make_shared<AppleDesktopService>();
 #else
