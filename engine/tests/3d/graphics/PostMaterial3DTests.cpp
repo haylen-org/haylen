@@ -61,7 +61,7 @@ class PostMaterial3DTest : public ::testing::Test {
     // Draws the world through the camera every frame and keeps the sentence of a camera that cannot draw.
     void renderWorldEachFrame() {
         // clang-format off
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
             try {
                 engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
             } catch (const std::invalid_argument& error) {

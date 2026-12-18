@@ -40,7 +40,7 @@ class ParticlesTest : public ::testing::Test {
     // Draws the emitters in a world canvas, lit when an ambient light is given, and returns the statistics of the frame.
     graphics2d::Renderer2D::Stats drawFrame(const std::vector<const Emitter*>& emitters, std::optional<math::Color> ambient = std::nullopt) {
         // clang-format off
-        fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&emitters, ambient](core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&emitters, ambient](core::Engine& engine) {
             engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(graphics2d::Camera{}, {.ambientLight = ambient});
 
             for (const Emitter* emitter : emitters) {
@@ -50,7 +50,7 @@ class ParticlesTest : public ::testing::Test {
         // clang-format on
         fixture.frames(1);
         const graphics2d::Renderer2D::Stats stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
-        fixture.engine().getScenes().pop();
+        fixture.engine().getService<core::SceneManager>().pop();
         fixture.frames(1);
         return stats;
     }
@@ -852,13 +852,13 @@ TEST_F(ParticlesTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     Ribbon ribbon;
     // clang-format off
     const auto drawn = [this](const std::function<void(graphics2d::Renderer2D&)>& paint) {
-        fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&paint](core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&paint](core::Engine& engine) {
             engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(graphics2d::Camera{});
             paint(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
         }));
         fixture.frames(1);
         const graphics2d::Renderer2D::Stats stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
-        fixture.engine().getScenes().pop();
+        fixture.engine().getService<core::SceneManager>().pop();
         fixture.frames(1);
         return stats.vertices;
     };

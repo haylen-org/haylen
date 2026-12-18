@@ -23,7 +23,7 @@ namespace embedding {
 class EmbeddingApp final : public haylen::core::Application {
   public:
     void start(haylen::core::Engine& engine) override {
-        engine.getScenes().push(std::make_shared<OrbitScene>());
+        engine.getService<haylen::core::SceneManager>().push(std::make_shared<OrbitScene>());
     }
 
   private:

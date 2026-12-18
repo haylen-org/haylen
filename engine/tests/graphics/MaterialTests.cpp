@@ -142,7 +142,7 @@ TEST_F(MaterialTest, DrawsEveryKindOfDrawAndPostProcessesCanvases) {
     const graphics::RenderTarget target = device.createRenderTarget(64, 64);
 
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const graphics2d::DrawOrder order{.material = material};
         for (const bool lit : {false, true}) {
@@ -188,7 +188,7 @@ TEST_F(MaterialTest, DrawsWithAShaderThatNeverSamplesItsTexture) {
 
     // Every program that a material replaces binds the sampler of the sprite texture, which the shader declares and never pairs.
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const graphics2d::DrawOrder order{.material = material};
         for (const bool lit : {false, true}) {
@@ -238,7 +238,7 @@ TEST_F(MaterialTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
     // The first frame samples the white cube of the device, and the second the cube that the material takes.
     int frame = 0;
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         if (++frame == 2) {
             material.setTexture("sky_texture", cube);
         }
@@ -253,7 +253,7 @@ TEST_F(MaterialTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
     EXPECT_EQ(device.getWhiteTexture(gpu::Device::TextureType::Cube).getLayers(), 6);
 
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.draw({.texture = cube});

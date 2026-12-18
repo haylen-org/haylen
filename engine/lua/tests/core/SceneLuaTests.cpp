@@ -264,7 +264,7 @@ TEST(SceneLuaTest, ShowsScenesPushedFromCppAsFalse) {
     std::vector<std::string> log;
     test::LuaFixture fixture;
     fixture.runLua("scene = require('haylen.scene') require('haylen.events').on('sceneEntered', function(event) heard = event.scene end)");
-    fixture.engine().getScenes().push(std::make_shared<test::RecordingScene>("native", log));
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::RecordingScene>("native", log));
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(heard) .. ' ' .. tostring(scene.list()[1]) .. ' ' .. tostring(scene.at(1)) .. ' ' .. tostring(scene.top())"), "false false false nil");
 }
@@ -570,7 +570,7 @@ TEST(SceneLuaTest, TakesTheParametersOfAChangeAsValues) {
 
     const haylen::core::Variant waves = haylen::core::Variant::fromList({haylen::core::Variant::fromInteger(3), haylen::core::Variant::fromInteger(5)});
     const haylen::core::Variant parameters = haylen::core::Variant::fromMap({{"difficulty", haylen::core::Variant::fromString("hard")}, {"waves", waves}});
-    fixture.engine().getScenes().push(level, {.parameters = parameters});
+    fixture.engine().getService<haylen::core::SceneManager>().push(level, {.parameters = parameters});
     fixture.frames(1);
     ASSERT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(fixture.lua("return entered.difficulty .. ' ' .. entered.waves[1] .. ' ' .. entered.waves[2] .. ' ' .. #entered.waves"), "hard 3 5 2");

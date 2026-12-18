@@ -31,7 +31,7 @@ class SceneTransition3DTest : public ::testing::Test {
         ASSERT_TRUE(fixture.readShaders3D());
         camera.position = {0.0F, 1.0F, 6.0F};
         static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({})), .materials = {Material3D::create()}}));
-        fixture.engine().getScenes().replace(makeScene());
+        fixture.engine().getService<core::SceneManager>().replace(makeScene());
         fixture.frames(1);
     }
 
@@ -50,13 +50,13 @@ class SceneTransition3DTest : public ::testing::Test {
 
     // Replaces the scene with another one through the effect of the name over a second.
     void change(const std::string& effect) {
-        core::SceneManager& scenes = fixture.engine().getScenes();
+        core::SceneManager& scenes = fixture.engine().getService<core::SceneManager>();
         scenes.replace(makeScene(), {.transition = {.duration = 1.0F, .effect = scenes.makeEffect(effect, {})}});
     }
 
     // The image of the incoming scenes of the change that runs.
     [[nodiscard]] graphics::RenderTarget getIncomingImage() {
-        for (const core::SceneView& view : fixture.engine().getScenes().getViews()) {
+        for (const core::SceneView& view : fixture.engine().getService<core::SceneManager>().getViews()) {
             if (view.current && view.target.isValid()) {
                 return view.target;
             }
@@ -75,7 +75,7 @@ TEST_F(SceneTransition3DTest, OffersEveryKindToTheSceneManagerByItsName) {
     std::set<SceneTransition3D::Kind> kinds;
     for (const auto& [name, kind] : SceneTransition3D::kKindNames) {
         kinds.insert(kind);
-        const std::shared_ptr<core::TransitionEffect> effect = fixture.engine().getScenes().makeEffect(name, {});
+        const std::shared_ptr<core::TransitionEffect> effect = fixture.engine().getService<core::SceneManager>().makeEffect(name, {});
         ASSERT_NE(effect, nullptr) << name;
         const auto* transition = dynamic_cast<const SceneTransition3D*>(effect.get());
         ASSERT_NE(transition, nullptr) << name;
@@ -135,7 +135,7 @@ TEST(SceneTransition3DDeviceTest, RefusesToDrawOnADeviceThatSamplesNoDepth) {
     // clang-format on
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
     ASSERT_TRUE(fixture.readShaders3D());
-    core::SceneManager& scenes = fixture.engine().getScenes();
+    core::SceneManager& scenes = fixture.engine().getService<core::SceneManager>();
     const std::shared_ptr<core::TransitionEffect> effect = scenes.makeEffect("depthBlend", {});
     ASSERT_NE(effect, nullptr);
     EXPECT_FALSE(effect->getDepthFormat().has_value());

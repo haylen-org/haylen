@@ -38,7 +38,7 @@ TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
     std::vector<std::string> log;
     recordStates(engine, log);
     int ticks = 0;
-    engine.getTimers().every(0.05F, [&ticks] { ++ticks; });
+    engine.getService<haylen::core::TimerScheduler>().every(0.05F, [&ticks] { ++ticks; });
 
     // Covers nest, and the app stays covered until the last one ends, whatever the lifecycle options say.
     views.coverApp();
