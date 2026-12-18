@@ -11,7 +11,7 @@
 
 namespace haylen::platform {
 class DevelopmentSession;
-class Host;
+class NativeHost;
 } // namespace haylen::platform
 
 namespace haylen::test {
@@ -21,8 +21,8 @@ class DebugClient final {
   public:
     using Step = std::function<void(DebugClient& client)>;
 
-    // The client keeps a development session of its own on the host, which tells the debugger whether the frames of the host may halt.
-    explicit DebugClient(platform::Host& host);
+    // The client keeps a development session of its own on a host of the player that plays now, which tells the debugger whether the frames of the player may halt.
+    DebugClient();
     ~DebugClient();
 
     DebugClient(const DebugClient&) = delete;
@@ -55,6 +55,7 @@ class DebugClient final {
   private:
     void pump();
 
+    std::unique_ptr<platform::NativeHost> host;
     std::unique_ptr<platform::DevelopmentSession> session;
     std::unique_ptr<lua::debug::Debugger> debugger;
     std::vector<core::Json> received;

@@ -28,7 +28,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/Typography.hpp"

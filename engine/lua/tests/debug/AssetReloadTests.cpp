@@ -8,6 +8,7 @@
 #include "debug/PackageEditTest.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/platform/DevelopmentSession.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 

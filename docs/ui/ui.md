@@ -1075,7 +1075,7 @@ The keyboard, gamepads and TV remotes move the focus between items with the dire
 
 ### What a long list costs
 
-The command `haylen engine bench --suite ui` runs the UI benchmark, `engine/bench/UiBenchmark.cpp`, on the headless host. A list and a grid of a hundred thousand items take a fling every 45 frames for 900 frames, and then rest for 300 frames. The items have three types: a sticky header, a plain type and a type with a binder. For each phase, the benchmark prints the average and the worst CPU time of a frame, the items bound, the binder calls and the cells created. At its end, it prints the cells alive. These are the numbers of an Apple M5 Pro in Release:
+The command `haylen engine bench --suite ui` runs the UI benchmark, `engine/bench/UiBenchmark.cpp`, on the headless platform. A list and a grid of a hundred thousand items take a fling every 45 frames for 900 frames, and then rest for 300 frames. The items have three types: a sticky header, a plain type and a type with a binder. For each phase, the benchmark prints the average and the worst CPU time of a frame, the items bound, the binder calls and the cells created. At its end, it prints the cells alive. These are the numbers of an Apple M5 Pro in Release:
 
 | Layout | Phase | Frame ms | Worst ms | Binds | Binder calls | Cells created | Cells alive |
 | --- | --- | --- | --- | --- | --- | --- | --- |

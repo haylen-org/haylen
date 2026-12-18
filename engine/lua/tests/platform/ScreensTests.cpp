@@ -20,7 +20,7 @@
 #include "haylen/platform/native/HaylenNative.h"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/ScreenRelay.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {
@@ -78,15 +78,15 @@ TEST_F(ScreensTest, OpensTheScreenOnceTheCoverHoldsAndAnswersWithItsResult) {
     EXPECT_EQ(screens.getPendingCount(), 1U);
 
     // The platform receives the screen at the start of the next frame, when the app is covered already.
-    EXPECT_TRUE(fixture.host().getScreenRequests().empty());
+    EXPECT_TRUE(fixture.device().getScreenRequests().empty());
     EXPECT_FALSE(engine.isAppCovered());
     fixture.frames(1);
     EXPECT_TRUE(engine.isAppCovered());
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Inactive);
     EXPECT_TRUE(engine.isHalted());
     EXPECT_TRUE(engine.getAudio().isOutputMuted());
-    ASSERT_EQ(fixture.host().getScreenRequests().size(), 1U);
-    const haylen::platform::ScreenRequest& request = fixture.host().getScreenRequests()[0];
+    ASSERT_EQ(fixture.device().getScreenRequests().size(), 1U);
+    const haylen::platform::ScreenRequest& request = fixture.device().getScreenRequests()[0];
     EXPECT_EQ(request.id, id);
     EXPECT_EQ(request.plugin, "shop");
     EXPECT_EQ(request.screen, "paywall");
@@ -169,7 +169,7 @@ TEST_F(ScreensTest, OpensOneScreenAtATime) {
     screens.open("shop", "offer", {}, {}, record);
     fixture.frames(1);
     EXPECT_EQ(codes, (std::vector<std::string>{"busy", "busy"}));
-    EXPECT_EQ(fixture.host().getScreenRequests().size(), 1U);
+    EXPECT_EQ(fixture.device().getScreenRequests().size(), 1U);
     haylen::platform::ScreenRelay::finish(first, true, "null");
     fixture.frames(1);
     EXPECT_EQ(codes, (std::vector<std::string>{"busy", "busy", "ok"}));
@@ -187,7 +187,7 @@ TEST_F(ScreensTest, WaitsUntilTheInactiveAppIsActiveAndThenOpens) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     haylen::platform::Screens& screens = engine.getScreens();
-    const std::vector<haylen::platform::ScreenRequest>& requests = fixture.host().getScreenRequests();
+    const std::vector<haylen::platform::ScreenRequest>& requests = fixture.device().getScreenRequests();
     std::vector<std::string> codes;
     const auto record = [&codes](const haylen::platform::Bridge::Result& result) { codes.push_back(result.ok ? "ok" : result.error.code.get<std::string>()); };
 
@@ -218,12 +218,12 @@ TEST_F(ScreensTest, WaitsUntilTheInactiveAppIsActiveAndThenOpens) {
     EXPECT_EQ(codes, (std::vector<std::string>{"busy", "ok"}));
 
     // Native UI that covers the app holds a screen back the same way until it ends.
-    fixture.host().getNativeViews().coverApp();
+    fixture.device().getNativeViews().coverApp();
     fixture.frames(1);
     const std::uint64_t held = screens.open("shop", "paywall", {}, {}, record);
     fixture.frames(2);
     EXPECT_EQ(requests.size(), 1U);
-    fixture.host().getNativeViews().uncoverApp();
+    fixture.device().getNativeViews().uncoverApp();
     fixture.frames(2);
     ASSERT_EQ(requests.size(), 2U);
     EXPECT_EQ(requests[1].id, held);
@@ -252,8 +252,8 @@ TEST_F(ScreensTest, GivesUpAScreenThatWaitsBeforeItReachesThePlatform) {
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusGained});
     fixture.frames(3);
     EXPECT_EQ(codes, (std::vector<std::string>{"timeout", "cancelled"}));
-    EXPECT_TRUE(fixture.host().getScreenRequests().empty());
-    EXPECT_TRUE(fixture.host().getCancelledScreens().empty());
+    EXPECT_TRUE(fixture.device().getScreenRequests().empty());
+    EXPECT_TRUE(fixture.device().getCancelledScreens().empty());
     EXPECT_FALSE(screens.isShowing());
     EXPECT_FALSE(engine.isAppCovered());
     EXPECT_EQ(screens.getPendingCount(), 0U);
@@ -286,7 +286,7 @@ TEST_F(ScreensTest, FailsInTheBackground) {
     EXPECT_EQ(answers[0].error.message, "The screen \"paywall\" of \"shop\" cannot open while the app is in the background.");
     EXPECT_EQ(answers[1].error.code, "notActive");
     EXPECT_EQ(answers[1].error.message, "The screen \"offer\" of \"shop\" cannot open while the app is in the background.");
-    EXPECT_TRUE(fixture.host().getScreenRequests().empty());
+    EXPECT_TRUE(fixture.device().getScreenRequests().empty());
     EXPECT_FALSE(screens.isShowing());
     EXPECT_EQ(screens.getPendingCount(), 0U);
 }
@@ -303,7 +303,7 @@ TEST_F(ScreensTest, KeepsTheAppCoveredUntilACancelledScreenIsGone) {
     fixture.frames(1);
     EXPECT_TRUE(screens.cancel(id));
     EXPECT_FALSE(screens.cancel(id));
-    EXPECT_EQ(fixture.host().getCancelledScreens(), (std::vector<std::uint64_t>{id}));
+    EXPECT_EQ(fixture.device().getCancelledScreens(), (std::vector<std::uint64_t>{id}));
     fixture.frames(1);
     EXPECT_EQ(codes, (std::vector<std::string>{"cancelled"}));
     EXPECT_TRUE(engine.isAppCovered());
@@ -319,7 +319,7 @@ TEST_F(ScreensTest, KeepsTheAppCoveredUntilACancelledScreenIsGone) {
     EXPECT_TRUE(screens.cancel(early));
     EXPECT_FALSE(screens.isShowing());
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getScreenRequests().size(), 1U);
+    EXPECT_EQ(fixture.device().getScreenRequests().size(), 1U);
     EXPECT_FALSE(engine.isAppCovered());
     EXPECT_EQ(codes, (std::vector<std::string>{"cancelled", "cancelled"}));
 }
@@ -332,7 +332,7 @@ TEST_F(ScreensTest, GivesUpAScreenWhoseTimeoutPassed) {
     ASSERT_TRUE(fixture.frameUntil([&answer] { return answer.has_value(); }));
     EXPECT_EQ(answer->error.code, "timeout");
     EXPECT_EQ(answer->error.message, "The screen \"paywall\" of \"shop\" timed out.");
-    EXPECT_EQ(fixture.host().getCancelledScreens(), (std::vector<std::uint64_t>{id}));
+    EXPECT_EQ(fixture.device().getCancelledScreens(), (std::vector<std::uint64_t>{id}));
     EXPECT_TRUE(screens.isShowing());
     haylen::platform::ScreenRelay::finish(id, false, R"({"message": "Dismissed.", "code": "cancelled"})");
     fixture.frames(1);
@@ -343,8 +343,8 @@ TEST_F(ScreensTest, HandsTheEndToTheNextAppWithTheStateAfterARestart) {
     test::LuaFixture fixture(shopFiles());
     fixture.runLua("open({offer = 'gold'}, {state = {level = 3, deck = {'a', 'b'}}})");
     fixture.frames(1);
-    ASSERT_EQ(fixture.host().getScreenRequests().size(), 1U);
-    const std::uint64_t id = fixture.host().getScreenRequests()[0].id;
+    ASSERT_EQ(fixture.device().getScreenRequests().size(), 1U);
+    const std::uint64_t id = fixture.device().getScreenRequests()[0].id;
 
     // The screen outlives the app, so the restarted app is covered from its first frame and opens no other screen.
     fixture.restart();
@@ -375,8 +375,8 @@ TEST_F(ScreensTest, OpensScreensFromLuaWithOptions) {
     fixture.runLua("first = open({offer = 'gold', image = platform.bytes('\\1\\2')}, {state = {level = 3}, opaque = false, timeout = 30})");
     EXPECT_EQ(fixture.lua("return tostring(platform.screenShowing()) .. ' ' .. tostring(first.done) .. ' ' .. tostring(first.id > 0)"), "true false true");
     fixture.frames(1);
-    ASSERT_EQ(fixture.host().getScreenRequests().size(), 1U);
-    const haylen::platform::ScreenRequest& request = fixture.host().getScreenRequests()[0];
+    ASSERT_EQ(fixture.device().getScreenRequests().size(), 1U);
+    const haylen::platform::ScreenRequest& request = fixture.device().getScreenRequests()[0];
     EXPECT_EQ(request.params.json.dump(), R"({"image":{"$bytes":0},"offer":"gold"})");
     EXPECT_EQ(request.params.buffers, (std::vector<std::vector<std::byte>>{{std::byte{1}, std::byte{2}}}));
     EXPECT_EQ(request.state.dump(), R"({"level":3})");
@@ -391,7 +391,7 @@ TEST_F(ScreensTest, OpensScreensFromLuaWithOptions) {
     fixture.runLua("second = open() cancelled = second:cancel()");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return failure ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return table.concat({tostring(cancelled), tostring(second:cancel()), failure.code, failure.message}, ' ')"), "true false cancelled The screen \"paywall\" of \"shop\" was cancelled.");
-    EXPECT_TRUE(fixture.host().getCancelledScreens().empty()) << "The screen never reached the platform.";
+    EXPECT_TRUE(fixture.device().getCancelledScreens().empty()) << "The screen never reached the platform.";
 
     // Options are checked like the options of every call.
     EXPECT_NE(fixture.lua("return shop:openScreen('')").find("A screen of the plugin \"shop\" needs a name."), std::string::npos);
@@ -414,7 +414,7 @@ TEST_F(ScreensTest, OpensTheScreensThatNativeLibrariesRegister) {
     const std::uint64_t id = screens.open("shop", "paywall", {.json = {{"offer", "gold"}}}, {}, [&answer](haylen::platform::Bridge::Result result) { answer = std::move(result); });
     fixture.frames(1);
     EXPECT_EQ(library.opened, (std::vector<std::string>{R"({"offer":"gold"})"}));
-    EXPECT_TRUE(fixture.host().getScreenRequests().empty());
+    EXPECT_TRUE(fixture.device().getScreenRequests().empty());
     EXPECT_TRUE(screens.cancel(id));
     fixture.frames(1);
     EXPECT_TRUE(screens.isShowing());
@@ -429,7 +429,7 @@ TEST_F(ScreensTest, OpensTheScreensThatNativeLibrariesRegister) {
     const std::uint64_t platformScreen = screens.open("shop", "paywall", {}, {}, nullptr);
     fixture.frames(1);
     EXPECT_EQ(library.opened.size(), 1U);
-    ASSERT_EQ(fixture.host().getScreenRequests().size(), 1U);
+    ASSERT_EQ(fixture.device().getScreenRequests().size(), 1U);
     haylen::platform::ScreenRelay::finish(platformScreen, true, "null");
 
     // Covers of libraries nest, an uncover without a cover changes nothing, and a window reaches no null target.

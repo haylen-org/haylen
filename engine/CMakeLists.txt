@@ -1235,8 +1235,13 @@ target_link_libraries(haylen-content-writer PUBLIC haylen-engine PRIVATE haylen-
 haylen_enable_warnings(haylen-content-writer)
 haylen_enable_coverage(haylen-content-writer)
 
-# Portable pieces of the runtime, which the tests link without an app entry point. The readers of the platform folders compile everywhere, so every host tests them.
+# Portable pieces of the runtime, which the tests link without an app entry point: the process, the player and its native host, which every runtime plays apps through, the headless runtime of the tests included, and the services of the platform. The readers of the platform folders compile everywhere, so every host tests them.
 add_library(haylen-platform STATIC
+  src/platform/EmbeddingService.cpp
+  src/platform/EventQueueService.cpp
+  src/platform/NativeHost.cpp
+  src/platform/Player.cpp
+  src/platform/Process.cpp
   src/platform/SystemFontReader.cpp
   src/platform/SystemFontsService.cpp
   src/platform/AccessibilityService.cpp
@@ -1293,14 +1298,8 @@ target_link_libraries(haylen-platform PUBLIC haylen-engine haylen-gpu)
 haylen_enable_warnings(haylen-platform)
 haylen_enable_coverage(haylen-platform)
 
-# The runtime turns the engine into an app: the player, the native host, the services of the platform and the platform layer that opens the window, runs the frames, reads the input and holds the entry point, while the GPU devices of `haylen-gpu` draw the frames. It is an object library so entry points always reach the final binary.
-set(HAYLEN_RUNTIME_SOURCES
-  src/platform/EmbeddingService.cpp
-  src/platform/EventQueueService.cpp
-  src/platform/NativeHost.cpp
-  src/platform/Player.cpp
-  src/platform/Process.cpp
-)
+# The runtime turns the engine into an app: the services of the platform and the platform layer that opens the window, runs the frames, reads the input and holds the entry point, which play apps through the player of `haylen-platform`, while the GPU devices of `haylen-gpu` draw the frames. It is an object library so entry points always reach the final binary.
+set(HAYLEN_RUNTIME_SOURCES)
 # A port brings the platform layer and the services of its platform, which reach the engine through the public API of `haylen/port`.
 if(HAYLEN_PORT_PLATFORM)
   list(APPEND HAYLEN_RUNTIME_SOURCES src/port/CheckingDevice.cpp src/port/Process.cpp ${HAYLEN_PORT_RUNTIME_SOURCES})
@@ -1453,15 +1452,16 @@ elseif(HAYLEN_BUILD_SDK)
   include(haylen-install)
 endif()
 
-# The headless host draws through the null GPU device, which checks every call of the engine against the contract of the device and draws nothing, and the GPU tests of the platforms that build them alone run the engine on it with a real device.
+# The headless runtime plays apps through the player on a device without a screen, whose window draws through the null GPU device, which checks every call of the engine against the contract of the device and draws nothing, and the GPU tests of the platforms that build them alone run the engine on it with a real device.
 if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS))
-  add_library(haylen-headless-host OBJECT
-    src/platform/headless/HeadlessHost.cpp
+  add_library(haylen-headless-runtime OBJECT
+    src/platform/headless/HeadlessDevice.cpp
+    src/platform/headless/HeadlessWindowService.cpp
   )
-  add_library(haylen::headless ALIAS haylen-headless-host)
-  target_include_directories(haylen-headless-host PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-headless-host PUBLIC haylen-platform)
-  haylen_enable_warnings(haylen-headless-host)
+  add_library(haylen::headless ALIAS haylen-headless-runtime)
+  target_include_directories(haylen-headless-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
+  target_link_libraries(haylen-headless-runtime PUBLIC haylen-platform)
+  haylen_enable_warnings(haylen-headless-runtime)
 endif()
 
 # The player runs any package: a folder or zip from the command line on desktop, or what the page loads through Module.haylen on the web.
@@ -1501,7 +1501,7 @@ elseif(HAYLEN_BUILD_PLAYER AND ANDROID)
   file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/haylen-android.json" CONTENT "{\"libraries\": ${libraries_json}}\n" @ONLY)
 endif()
 
-# The headless player runs a package without a window, GPU or audio device on the host of the engine tests, with the application that `core::Application::create` of the program makes, which suits automatic runs of apps in continuous integration. The `haylen-headless` program runs any package with the app of the Lua player, such as the test project, and a C++ app that adds the engine from its sources links the headless player next to its own sources. The player is a static library with the headless host, whose `main` the link of a program takes from it, as the program defines none of its own.
+# The headless player runs a package without a window, GPU or audio device on the headless platform that the engine tests play on, with the application that `core::Application::create` of the program makes, which suits automatic runs of apps in continuous integration. The `haylen-headless` program runs any package with the app of the Lua player, such as the test project, and a C++ app that adds the engine from its sources links the headless player next to its own sources. The player is a static library with the headless platform, whose `main` the link of a program takes from it, as the program defines none of its own.
 if(HAYLEN_DESKTOP)
   add_library(haylen-headless-player STATIC src/platform/headless/HeadlessMain.cpp src/platform/headless/HeadlessPlayer.cpp)
   add_library(haylen::headless-player ALIAS haylen-headless-player)
@@ -1528,7 +1528,13 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
     CONTENT "${CMAKE_CURRENT_LIST_DIR}/bench/sprite-benchmark"
   )
 
-  # The benchmarks of the renderer take `--graphics-api` to draw their frames offscreen through a device of the build instead of the null device of the headless host, with the offscreen contexts of OpenGL that the GPU tests draw through.
+  # The benchmarks that run an engine play their app through the player of a process of their own on the headless device, as the headless player does.
+  add_library(haylen-benchmark-app STATIC bench/support/BenchmarkApp.cpp)
+  target_include_directories(haylen-benchmark-app PUBLIC "${CMAKE_CURRENT_LIST_DIR}/bench" "${CMAKE_CURRENT_LIST_DIR}/src")
+  target_link_libraries(haylen-benchmark-app PUBLIC haylen::engine haylen-platform)
+  haylen_enable_warnings(haylen-benchmark-app)
+
+  # The benchmarks of the renderer take `--graphics-api` to draw their frames offscreen through a device of the build instead of the null GPU device of the headless platform, with the offscreen contexts of OpenGL that the GPU tests draw through.
   add_library(haylen-benchmark-gpu STATIC
     bench/support/BenchmarkGpu.cpp
     bench/support/OffscreenSwapchain.cpp
@@ -1539,7 +1545,7 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   target_link_libraries(haylen-benchmark-gpu PUBLIC haylen::engine haylen::gpu ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
   haylen_enable_warnings(haylen-benchmark-gpu)
 
-  # The procedural benchmark times the heavy generation, geometry and destruction algorithms on the CPU, so it is a plain executable on the headless host.
+  # The procedural benchmark times the heavy generation, geometry and destruction algorithms on the CPU, so it is a plain executable on the headless platform.
   add_executable(haylen-procedural-benchmark bench/ProceduralBenchmark.cpp)
   target_link_libraries(haylen-procedural-benchmark PRIVATE haylen::headless)
   set_target_properties(haylen-procedural-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -1569,65 +1575,65 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   set_target_properties(haylen-text-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-text-benchmark)
 
-  # The algorithm benchmark times path finding, crowds, spatial queries, ray casts and batch math on the CPU, so it is a plain executable too. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless host satisfies.
+  # The algorithm benchmark times path finding, crowds, spatial queries, ray casts and batch math on the CPU, so it is a plain executable too. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
   add_executable(haylen-algorithm-benchmark bench/AlgorithmBenchmark.cpp)
   target_link_libraries(haylen-algorithm-benchmark PRIVATE haylen::engine haylen::headless)
   set_target_properties(haylen-algorithm-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-algorithm-benchmark)
 
-  # The physics benchmark times the steps, fluids, queries, transform sync, debug drawing and Lua events of physics worlds on the CPU, inside an engine on the headless host.
+  # The physics benchmark times the steps, fluids, queries, transform sync, debug drawing and Lua events of physics worlds on the CPU, inside an engine on the headless platform.
   add_executable(haylen-physics-benchmark bench/PhysicsBenchmark.cpp)
   target_include_directories(haylen-physics-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-physics-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-gpu)
+  target_link_libraries(haylen-physics-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-physics-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-physics-benchmark)
 
-  # The UI benchmark flings collections of a hundred thousand items on the headless host, which times what the frame thread spends on long lists and counts their binds and cells.
+  # The UI benchmark flings collections of a hundred thousand items on the headless platform, which times what the frame thread spends on long lists and counts their binds and cells.
   add_executable(haylen-ui-benchmark bench/UiBenchmark.cpp)
   target_include_directories(haylen-ui-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-ui-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-gpu)
+  target_link_libraries(haylen-ui-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-ui-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-ui-benchmark)
 
-  # The render benchmark times whole frames of sprites, shapes, text, rich text and interface components on the headless host, with the draw calls, uploads and allocations of each frame.
+  # The render benchmark times whole frames of sprites, shapes, text, rich text and interface components on the headless platform, with the draw calls, uploads and allocations of each frame.
   add_executable(haylen-render-benchmark bench/RenderBenchmark.cpp)
   target_include_directories(haylen-render-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-render-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-gpu)
+  target_link_libraries(haylen-render-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-render-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-render-benchmark)
 
-  # The particle benchmark times the simulation and the drawing of emitters on the CPU, inside an engine on the headless host.
+  # The particle benchmark times the simulation and the drawing of emitters on the CPU, inside an engine on the headless platform.
   add_executable(haylen-particle-benchmark bench/ParticleBenchmark.cpp)
   target_include_directories(haylen-particle-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-particle-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-gpu)
+  target_link_libraries(haylen-particle-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-particle-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-particle-benchmark)
 
-  # The node benchmark times the update and the draw of large node trees on the CPU, inside an engine on the headless host.
+  # The node benchmark times the update and the draw of large node trees on the CPU, inside an engine on the headless platform.
   add_executable(haylen-node-benchmark bench/NodeBenchmark.cpp)
   target_include_directories(haylen-node-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-node-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-gpu)
+  target_link_libraries(haylen-node-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-node-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-node-benchmark)
 
-  # The animation benchmark times animated batches and crowds animated from Lua on the CPU, inside an engine on the headless host.
+  # The animation benchmark times animated batches and crowds animated from Lua on the CPU, inside an engine on the headless platform.
   add_executable(haylen-animation-benchmark bench/AnimationBenchmark.cpp)
   target_include_directories(haylen-animation-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-animation-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-gpu)
+  target_link_libraries(haylen-animation-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
   set_target_properties(haylen-animation-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-animation-benchmark)
 
-  # The Lua benchmark runs the sprite package in bench/lua-benchmark on the headless host, which times what Lua costs to update and draw many sprites through tables and through float buffers.
+  # The Lua benchmark runs the sprite package in bench/lua-benchmark on the headless platform, which times what Lua costs to update and draw many sprites through tables and through float buffers.
   add_executable(haylen-lua-benchmark bench/LuaBenchmark.cpp)
   target_include_directories(haylen-lua-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-lua-benchmark PRIVATE haylen::lua haylen::headless)
+  target_link_libraries(haylen-lua-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app)
   set_target_properties(haylen-lua-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-lua-benchmark)
 
-  # The core benchmark times the frame loop, events, owners, timers, tweens, jobs and asset loading on the headless host.
+  # The core benchmark times the frame loop, events, owners, timers, tweens, jobs and asset loading on the headless platform.
   add_executable(haylen-core-benchmark bench/CoreBenchmark.cpp)
   target_include_directories(haylen-core-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
-  target_link_libraries(haylen-core-benchmark PRIVATE haylen::lua haylen::headless)
+  target_link_libraries(haylen-core-benchmark PRIVATE haylen::lua haylen::headless haylen-benchmark-app)
   set_target_properties(haylen-core-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-core-benchmark)
 

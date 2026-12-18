@@ -34,7 +34,7 @@
 
 namespace haylen::lua::ui {
 
-// Drives text fields as a native field of the platform would, through the recording text input of the headless host.
+// Drives text fields as a native field of the platform would, through the recording text input of the headless platform.
 class TextInputTest : public ::testing::Test {
   protected:
     using TextInput = haylen::platform::TextInput;
@@ -58,7 +58,7 @@ class TextInputTest : public ::testing::Test {
         return getEngine().getService<haylen::plugins::UiPlugin>();
     }
     haylen::platform::HeadlessTextInput& getInput() {
-        return fixture.host().getPlatformTextInput();
+        return fixture.device().getPlatformTextInput();
     }
     // The last event that a field reported, which throws before any field reported one.
     const std::string& getLastEvent() const {
@@ -162,7 +162,7 @@ TEST_F(TextInputTest, PublishesTheFocusedFieldWithItsKeyboard) {
     EXPECT_EQ(field.bounds, visible[0].bounds);
     EXPECT_FALSE(field.caret.isEmpty());
     EXPECT_TRUE(field.bounds.contains(field.caret.getCenter()));
-    EXPECT_FALSE(fixture.host().isKeyboardVisible()) << "Fields of the UI never open the plain keyboard.";
+    EXPECT_FALSE(fixture.device().isKeyboardVisible()) << "Fields of the UI never open the plain keyboard.";
 
     getUi().getContext().getBackend().makeCurrent();
     ImGui::ClearActiveID();
@@ -227,12 +227,12 @@ TEST_F(TextInputTest, TakesTheKeyboardFromTheFieldOfTheAppAndGivesItBack) {
 TEST_F(TextInputTest, SharesTheNativeInputWithThePlainKeyboardOfTheApp) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Ana"}, {"kind": "textField", "id": "town"}]})");
     fixture.runLua("window = require('haylen.window') window.setKeyboardVisible(true)");
-    ASSERT_TRUE(fixture.host().isKeyboardVisible());
+    ASSERT_TRUE(fixture.device().isKeyboardVisible());
 
     focus(*gui, "name");
     EXPECT_NE(getPublished().id, TextInput::kKeyboardField);
     act(TextInput::Action::Submit);
-    EXPECT_TRUE(fixture.host().isKeyboardVisible()) << "A field that the player submits leaves the keyboard of the app open.";
+    EXPECT_TRUE(fixture.device().isKeyboardVisible()) << "A field that the player submits leaves the keyboard of the app open.";
 
     focus(*gui, "town");
     fixture.runLua("window.setKeyboardVisible(false)");
@@ -316,7 +316,7 @@ TEST_F(TextInputTest, LeavesTheTextInputOfThePlatformOffInPlay) {
     fixture.frames(1);
     EXPECT_FALSE(getInput().isEditing());
     EXPECT_TRUE(getInput().getPublished().empty());
-    EXPECT_FALSE(fixture.host().isKeyboardVisible());
+    EXPECT_FALSE(fixture.device().isKeyboardVisible());
 }
 
 // A platform that reports the repeats of a held key, as Windows and Linux do, deletes once for every repeat, also when several repeats arrive in one frame of a slow app, and the UI makes no repeats of its own.
@@ -446,9 +446,9 @@ TEST_F(TextInputTest, CopiesAndPastesThroughTheClipboardOfTheSystem) {
 
     press(haylen::input::Key::A, 0, shortcut);
     press(haylen::input::Key::C, 0, shortcut);
-    EXPECT_EQ(fixture.host().getClipboard(), "Copy me");
+    EXPECT_EQ(fixture.device().getClipboard(), "Copy me");
 
-    fixture.host().setClipboard("Pasted", [](haylen::platform::SystemAnswer) {});
+    fixture.device().setClipboard("Pasted", [](haylen::platform::SystemAnswer) {});
     events.clear();
     press(haylen::input::Key::V, 0, shortcut);
     ASSERT_FALSE(events.empty());
@@ -470,7 +470,7 @@ TEST_F(TextInputTest, CutsUndoesRedoesAndMovesByWordsThroughTheShortcuts) {
     EXPECT_EQ(getPublished().selectionStart, 4);
     press(haylen::input::Key::End, 0, {.shift = true});
     press(haylen::input::Key::X, 0, shortcut);
-    EXPECT_EQ(fixture.host().getClipboard(), "fox");
+    EXPECT_EQ(fixture.device().getClipboard(), "fox");
     EXPECT_EQ(getPublished().text, "Red ");
 
     press(haylen::input::Key::Z, 0, shortcut);
@@ -568,8 +568,8 @@ TEST_F(TextInputTest, HoldsTheLiftedFieldStillOverAKeyboardBetweenTwoUnits) {
 
 // On a dense screen a pixel spans a fraction of a unit, and the layout places nodes on whole units and their edges on whole pixels, so a layout moved by the lift would not move the field by the lift. The lift moves what the GUIs draw instead, so a field that the keyboard covers settles at 30 frames per second wherever the top of the keyboard lies, and then holds still, as the form of a page on a phone in landscape shows it.
 TEST_F(TextInputTest, HoldsTheLiftedFieldStillOnADenseScreen) {
-    fixture.host().setDpiScale(3.0F);
-    fixture.host().resize({874.0F, 402.0F});
+    fixture.device().setDpiScale(3.0F);
+    fixture.device().resize({874.0F, 402.0F});
     fixture.frames(2);
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 24, "gap": 12, "children": [
@@ -852,7 +852,7 @@ TEST_F(TextInputTest, KeepsEditingWhenTheScreenTurns) {
     const haylen::math::Rect wide = getPublished().bounds;
 
     // The field edits in every frame of the turn, so the keyboard never closes.
-    fixture.host().resize({1080.0F, 1920.0F});
+    fixture.device().resize({1080.0F, 1920.0F});
 
     for (int frame = 0; frame < 3; ++frame) {
         fixture.frames(1);

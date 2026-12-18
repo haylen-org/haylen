@@ -469,7 +469,7 @@ A frame capture records every command of the device during some frames into a fi
 
 ## The rules of the null device
 
-`gpu::NullDevice` in `engine/src/gpu/NullDevice.hpp` is the device of the headless host. It draws nothing, and it throws `gpu::ContractError` of `haylen/gpu/ContractError.hpp` on every call that breaks the contract, in every build, so the engine tests fail on a renderer that a real device would reject. Every device of the engine throws the same error for a call that breaks the contract. Only a bug of the engine or of a port makes such a call, so the message of the error says `Haylen hit an internal error in its graphics device. Report it with the steps that led to it.`, and the rule that the call breaks, such as `Rule::PassOrder` or `Rule::MissingObject`, is a value of the error that tests check with `getRule`, never part of its message. In short, the null device checks that:
+`gpu::NullDevice` in `engine/src/gpu/NullDevice.hpp` is the device of the headless platform. It draws nothing, and it throws `gpu::ContractError` of `haylen/gpu/ContractError.hpp` on every call that breaks the contract, in every build, so the engine tests fail on a renderer that a real device would reject. Every device of the engine throws the same error for a call that breaks the contract. Only a bug of the engine or of a port makes such a call, so the message of the error says `Haylen hit an internal error in its graphics device. Report it with the steps that led to it.`, and the rule that the call breaks, such as `Rule::PassOrder` or `Rule::MissingObject`, is a value of the error that tests check with `getRule`, never part of its message. In short, the null device checks that:
 
 - Objects exist when they are used, and images fit their type, size, layers, mip levels, sample count, format and kind, with cube arrays only on a device that has them and no depth volume.
 - A view takes a type that its image has a view of and a range of mip levels and layers that the image holds, on a device with views, and goes with its image.
@@ -491,7 +491,7 @@ A frame capture records every command of the device during some frames into a fi
 - The wait for the display comes outside a pass.
 - A trim comes outside a pass. The device holds the memory of the buffers and images it destroyed as spare bytes until a trim gives it back, the way a device keeps its empty memory blocks, and `getTrimCount` tells how often the engine trimmed it.
 
-The [testing guide](../tools/testing.md#the-headless-host) lists every check and how tests read what a frame did.
+The [testing guide](../tools/testing.md#the-headless-platform) lists every check and how tests read what a frame did.
 
 ## The devices and their graphics APIs
 

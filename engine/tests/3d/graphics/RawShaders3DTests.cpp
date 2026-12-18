@@ -34,7 +34,7 @@ class RawShaders3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] gpu::NullDevice& getGpu() {
-        return fixture.host().getGpu();
+        return fixture.device().getGpu();
     }
 
     // The raw shader of a source, which the app compiles as it compiles its other shaders.

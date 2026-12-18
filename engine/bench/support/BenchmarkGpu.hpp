@@ -14,12 +14,12 @@ class Engine;
 }
 
 namespace haylen::platform {
-class HeadlessHost;
+class HeadlessDevice;
 }
 
 namespace haylen::bench {
 
-// The GPU device that a benchmark of the renderer draws through: the null device of the headless host, which measures what the frame thread records without a GPU, or the device of the graphics API that the option `--graphics-api` names, which draws every frame offscreen on the GPU of this machine at the size of the framebuffer of the host.
+// The GPU device that a benchmark of the renderer draws through: the null GPU device of the headless platform, which measures what the frame thread records without a GPU, or the device of the graphics API that the option `--graphics-api` names, which draws every frame offscreen on the GPU of this machine at the size of the framebuffer of the headless device.
 class BenchmarkGpu final {
   public:
     // The exit status of a benchmark whose arguments it does not take, of one whose device cannot start on this machine, and of one whose device the GPU lost while it measured.
@@ -48,8 +48,8 @@ class BenchmarkGpu final {
     // Runs a benchmark with the device that its arguments name and returns its exit status, or `kInvalidArguments`, `kUnavailable` or `kLost` with the reason on the standard error.
     static int run(int argc, char** argv, const std::function<int(BenchmarkGpu&)>& benchmark);
 
-    // Makes the engines that the host runs draw through the device of the API, when the arguments named one, and keeps the null device otherwise.
-    void install(platform::HeadlessHost& host);
+    // Makes the apps that the headless device plays draw through the device of the API, when the arguments named one, and keeps the null device otherwise.
+    void install(platform::HeadlessDevice& headless);
 
     // Prints the line that names the graphics API and the GPU that the frames of the engine draw through.
     void printDevice(core::Engine& engine) const;

@@ -16,6 +16,7 @@
 #include "haylen/platform/NativeRepliesClient.hpp"
 #include "haylen/platform/Screens.hpp"
 #include "platform/EnginePlatform.hpp"
+#include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "support/EngineFixture.hpp"
 #include "varn/dataview/DataView.h"
@@ -52,15 +53,15 @@ TEST_F(NativeCallsTest, AnswersTheCallsAndScreensOfAPlatformWithoutNativeParts) 
 // A call crosses the contract with its bytes copied and its data views shared, so the native part reads the same memory that the app gave.
 TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
     test::EngineFixture fixture;
-    fixture.host().setNativePlugins({"camera"});
+    fixture.device().setNativePlugins({"camera"});
     const varn::dataview::DataView frame = varn::dataview::DataView::allocate(16);
     const std::vector<std::byte> header{std::byte{1}, std::byte{2}};
     const core::Json params{{"frame", varn::dataview::DataViewJson::write(frame)}, {"header", {{"$bytes", 0}}}};
 
     (void)fixture.engine().getPlatform().call("camera.show", {.json = params, .buffers = {header}}, {});
 
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
-    const HeadlessHost::PlatformCall& received = fixture.host().getPlatformCalls().front();
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
+    const HeadlessDevice::PlatformCall& received = fixture.device().getPlatformCalls().front();
     EXPECT_EQ(received.method, "camera.show");
     EXPECT_EQ(core::Json::parse(received.paramsJson), params);
     ASSERT_EQ(received.buffers.size(), 1U);
@@ -73,17 +74,17 @@ TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
 // A script error may quote bytes that are not UTF-8, which reach the native parts replaced instead of failing the report.
 TEST_F(NativeCallsTest, ReportsAFailureWithTextThatIsNotUtf8Replaced) {
     test::EngineFixture fixture;
-    const NativeCallsClient calls = RuntimeServices::find<NativeCallsClient>(fixture.host().getKernel());
+    const NativeCallsClient calls = RuntimeServices::find<NativeCallsClient>(Process::getCurrent().getKernel());
 
     EnginePlatform::reportToNativeParts(calls, core::Json{{"message", std::string("Broken \xff text.")}});
 
-    ASSERT_FALSE(fixture.host().getErrorReports().empty());
-    EXPECT_EQ(fixture.host().getErrorReports().back().at("message"), "Broken \xEF\xBF\xBD text.");
+    ASSERT_FALSE(fixture.device().getErrorReports().empty());
+    EXPECT_EQ(fixture.device().getErrorReports().back().at("message"), "Broken \xEF\xBF\xBD text.");
 }
 
 TEST_F(NativeCallsTest, CarriesTheAnswersOfNativePartsOfAnyLanguage) {
     test::EngineFixture fixture;
-    const NativeRepliesClient replies = RuntimeServices::require<NativeRepliesClient>(fixture.host().getKernel());
+    const NativeRepliesClient replies = RuntimeServices::require<NativeRepliesClient>(Process::getCurrent().getKernel());
     std::optional<Bridge::Result> result;
     std::vector<core::Json> events;
     const core::Connection connection = fixture.engine().getPlatform().on("camera.ready", [&events](const Bridge::Payload& payload) { events.push_back(payload.json); });

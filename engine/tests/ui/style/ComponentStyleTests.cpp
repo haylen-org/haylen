@@ -104,22 +104,22 @@ TEST_F(ComponentStyleTest, AppliesABlockWhileEveryStateOfItsKeyHolds) {
 
 TEST_F(ComponentStyleTest, SwitchesConditionsWithTheWidthOfTheGui) {
     auto gui = mount(R"({"kind": "button", "id": "wide", "text": "Wide", "style": {"compact": {"background": "#FFC80000"}, "regular": {"background": "#FF00C800"}}})");
-    getFixture().host().resize({1600.0F, 900.0F});
+    getFixture().device().resize({1600.0F, 900.0F});
     frames(2);
     EXPECT_EQ(getBackground(*gui, "wide"), kOwn.toRgba8());
 
-    getFixture().host().resize({360.0F, 780.0F});
+    getFixture().device().resize({360.0F, 780.0F});
     frames(2);
     EXPECT_EQ(getBackground(*gui, "wide"), kTheme.toRgba8());
 }
 
 TEST_F(ComponentStyleTest, FollowsTheColorsOfTheSystem) {
     auto gui = mount(R"({"kind": "button", "id": "mode", "text": "Mode", "style": {"light": {"background": "#FFC8C800"}, "dark": {"background": "#FF0000C8"}}})");
-    getFixture().host().setTheme(platform::Theme::Light);
+    getFixture().device().setTheme(platform::Theme::Light);
     frames(2);
     EXPECT_EQ(getBackground(*gui, "mode"), kOther.toRgba8());
 
-    getFixture().host().setTheme(platform::Theme::Dark);
+    getFixture().device().setTheme(platform::Theme::Dark);
     frames(2);
     EXPECT_EQ(getBackground(*gui, "mode"), kClass.toRgba8());
 }

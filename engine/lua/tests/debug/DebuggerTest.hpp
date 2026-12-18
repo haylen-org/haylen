@@ -19,6 +19,11 @@ namespace haylen::lua::debug {
 // Drives the debugger with the requests of the protocol, as an editor does, over a headless engine whose code runs through the protected calls of the engine, as its callbacks do.
 class DebuggerTest : public ::testing::Test {
   protected:
+    DebuggerTest() : DebuggerTest(true) {}
+
+    // A fixture whose frames cannot halt plays the way a web page does.
+    explicit DebuggerTest(bool haltable) : fixture({{"source/mod.lua", kModule}, {"source/task.lua", kTask}, {"source/generator.lua", kGenerator}}, nullptr, {.haltable = haltable}) {}
+
     // clang-format off
     static constexpr const char* kModule = R"(local M = {}
 function M.add(a, b)
@@ -91,8 +96,8 @@ end
         return {{"source", {{"path", "source/mod.lua"}}}, {"breakpoints", std::move(list)}};
     }
 
-    test::LuaFixture fixture{{{"source/mod.lua", kModule}, {"source/task.lua", kTask}, {"source/generator.lua", kGenerator}}};
-    test::DebugClient client{fixture.host()};
+    test::LuaFixture fixture;
+    test::DebugClient client;
 };
 
 } // namespace haylen::lua::debug

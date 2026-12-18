@@ -25,7 +25,7 @@ class MemoryTrimTest : public ::testing::Test {
     }
 
     [[nodiscard]] gpu::NullDevice& gpu() noexcept {
-        return app.host().getGpu();
+        return app.device().getGpu();
     }
 
     // Loads textures and lets them go, so the device holds their memory for later.

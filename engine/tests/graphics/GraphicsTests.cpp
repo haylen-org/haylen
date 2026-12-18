@@ -538,7 +538,7 @@ TEST(DeviceTest, CreatesReplacesAndReleasesResources) {
     EXPECT_EQ(device.getApiName(), "none");
     EXPECT_EQ(device.getMaxTextureSize(), 16384);
 
-    // The headless host takes the limits of desktop GPUs, so strips wider than 1024 pixels, like the foam of Haylen Island, load in tests.
+    // The headless platform takes the limits of desktop GPUs, so strips wider than 1024 pixels, like the foam of Haylen Island, load in tests.
     EXPECT_EQ(device.createTexture(graphics::Image(3072, 4)).getWidth(), 3072);
     EXPECT_EQ(device.createRenderTarget(4096, 2048).getWidth(), 4096);
 
@@ -576,7 +576,7 @@ TEST(DeviceTest, CreatesReplacesAndReleasesResources) {
 TEST(DeviceTest, FiltersLinearTexturesWithMipmapsAnisotropically) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
-    const gpu::NullDevice& gpu = fixture.host().getGpu();
+    const gpu::NullDevice& gpu = fixture.device().getGpu();
     const graphics::Image image(8, 8, math::Color::white());
 
     const graphics::Texture painted = device.createTexture(image, {.filter = graphics::Texture::Filter::Linear});
@@ -591,7 +591,7 @@ TEST(DeviceTest, FiltersLinearTexturesWithMipmapsAnisotropically) {
 TEST(DeviceTest, UploadsEachChangedDynamicTextureOncePerFrame) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
-    const gpu::NullDevice& gpu = fixture.host().getGpu();
+    const gpu::NullDevice& gpu = fixture.device().getGpu();
 
     // The first frame sends the atlases of the default font and of the UI.
     fixture.frames(1);
@@ -644,7 +644,7 @@ TEST(DeviceTest, UploadsEachChangedDynamicTextureOncePerFrame) {
 TEST(DeviceTest, UploadsOnlyTheRegionOfADynamicTextureThatChanged) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
-    gpu::NullDevice& gpu = fixture.host().getGpu();
+    gpu::NullDevice& gpu = fixture.device().getGpu();
     gpu.setRecordingWrites(true);
     const graphics::Texture texture = device.createDynamicTexture(4, 4, math::Color::white());
     fixture.frames(1);

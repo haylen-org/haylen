@@ -1,4 +1,4 @@
--- The function `platform.plugins()` lists the plugins of `haylen.json` with their version and whether their native part runs on this platform, which the headless host and any platform without the native part report as false.
+-- The function `platform.plugins()` lists the plugins of `haylen.json` with their version and whether their native part runs on this platform, which the headless platform and any platform without the native part report as false.
 local haylen = require('haylen')
 local platform = require('haylen.platform')
 local ui = require('haylen.ui')

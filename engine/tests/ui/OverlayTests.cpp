@@ -11,7 +11,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -20,7 +20,7 @@ class OverlayTest : public ::testing::Test, public test::UiFixture {
   protected:
     // The bounds of the element with the label in the last accessibility tree the platform received, which throws when the tree has no such element.
     [[nodiscard]] math::Rect findElement(std::string_view label) {
-        const auto& trees = getFixture().host().getAccessibilityTrees();
+        const auto& trees = getFixture().device().getAccessibilityTrees();
         if (trees.empty()) {
             throw std::runtime_error("The platform received no accessibility tree.");
         }
@@ -37,7 +37,7 @@ class OverlayTest : public ::testing::Test, public test::UiFixture {
 
 // Answers that fit line up in one row at the end of the dialog, and answers that do not fit stack across its width with the main answer on top, so none passes the edges of the dialog.
 TEST_F(OverlayTest, StacksTheAnswersOfADialogThatDoNotFitInOneRow) {
-    getFixture().host().setAccessibilityTreeWanted(true);
+    getFixture().device().setAccessibilityTreeWanted(true);
     getUi().setScaling({.mode = Scaling::Mode::Physical, .factor = 1.0F});
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "dialog", "id": "safety", "title": "Safety", "buttons": [{"id": "close", "text": "Close"}, {"id": "share", "text": "Share my trip"}, {"id": "help", "text": "Call for help", "variant": "destructive"}]}]})");
     frames(getTransitionFrames());
@@ -45,7 +45,7 @@ TEST_F(OverlayTest, StacksTheAnswersOfADialogThatDoNotFitInOneRow) {
     EXPECT_LT(findElement("Close").getRight(), findElement("Share my trip").x);
 
     // A phone in portrait leaves the dialog too narrow for the row.
-    getFixture().host().resize({480.0F, 1000.0F});
+    getFixture().device().resize({480.0F, 1000.0F});
     frames(3);
     const math::Rect help = findElement("Call for help");
     const math::Rect share = findElement("Share my trip");

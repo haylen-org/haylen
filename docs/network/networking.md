@@ -518,7 +518,7 @@ A socket of `haylen.net` runs on a thread of its own, so the budget of the poll 
 
 ## The network state
 
-The function `haylen.networkState()` returns `'online'`, `'offline'` or `'unknown'`, and the events `networkOnline` and `networkOffline` report each change. Use them to show an offline badge, or to wait for the network before a retry. Windows, Linux and the headless host never report the network, so the state stays `'unknown'` there. The [reference](../lua-api/haylen.md#haylennetworkstate) lists the platforms and their permissions.
+The function `haylen.networkState()` returns `'online'`, `'offline'` or `'unknown'`, and the events `networkOnline` and `networkOffline` report each change. Use them to show an offline badge, or to wait for the network before a retry. Windows, Linux and the headless platform never report the network, so the state stays `'unknown'` there. The [reference](../lua-api/haylen.md#haylennetworkstate) lists the platforms and their permissions.
 
 ```lua
 local events = require('haylen.events')

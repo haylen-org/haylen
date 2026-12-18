@@ -157,7 +157,7 @@ TEST_F(SceneGuiTest, DrawsAGuiWithoutASceneOnTheScreenAboveATransition) {
 
     // The effect of the test draws nothing, so whatever the swapchain draws is the GUI above it.
     int screenDraws = 0;
-    for (const haylen::gpu::NullDevice::PassRecord& pass : getFixture().host().getGpu().getLastFrame().passes) {
+    for (const haylen::gpu::NullDevice::PassRecord& pass : getFixture().device().getGpu().getLastFrame().passes) {
         if (pass.swapchain) {
             screenDraws += pass.draws;
         }

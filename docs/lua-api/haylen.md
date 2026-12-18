@@ -20,7 +20,7 @@ print('Running on Haylen ' .. haylen.version .. '.')
 
 ### haylen.platform
 
-The platform that the app runs on, as a string. It is `'windows'`, `'macos'`, `'linux'`, `'ios'`, `'tvos'`, `'android'` or `'web'`. iPhones, iPads, Mac Catalyst apps and visionOS apps report `'ios'`. The headless host that the engine tests use reports `'headless'`, and a [port](../platform/ports.md) to another platform reports the name of its platform. The module [`haylen.system`](system.md) tells more about the device.
+The platform that the app runs on, as a string. It is `'windows'`, `'macos'`, `'linux'`, `'ios'`, `'tvos'`, `'android'` or `'web'`. iPhones, iPads, Mac Catalyst apps and visionOS apps report `'ios'`. The headless platform that the engine tests use reports `'headless'`, and a [port](../platform/ports.md) to another platform reports the name of its platform. The module [`haylen.system`](system.md) tells more about the device.
 
 ```lua
 local haylen = require('haylen')
@@ -358,7 +358,7 @@ haylen.setLifecycle({pauseOnFocusLoss = false, muteOnFocusLoss = false})
 
 Returns whether the device reaches the network, as the platform last reported it: `'online'`, `'offline'`, or `'unknown'` until a report arrives. Browsers, Android, Apple platforms, Windows and Linux report the network from the start, usually by the first frame. Then they publish every change as the events `networkOnline` and `networkOffline` of [`haylen.events`](events.md#engine-events). The [lifecycle guide](../core/lifecycle.md#events-by-platform) lists where each platform reads it.
 
-On the headless host nothing reports the network, so the state stays `'unknown'`. It also stays `'unknown'` on a Linux desktop without GIO, and in an Android app without the permission `android.permission.ACCESS_NETWORK_STATE`, as [Android permissions](system.md#android-permissions) describes.
+On the headless platform nothing reports the network, so the state stays `'unknown'`. It also stays `'unknown'` on a Linux desktop without GIO, and in an Android app without the permission `android.permission.ACCESS_NETWORK_STATE`, as [Android permissions](system.md#android-permissions) describes.
 
 ```lua
 local events = require('haylen.events')

@@ -18,7 +18,7 @@
 #include "platform/ContractOutputs.hpp"
 #include "platform/OutputReport.hpp"
 #include "platform/OutputsService.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::platform {
@@ -118,9 +118,9 @@ TEST_F(OutputsServiceTest, PreparesTheSurfaceOfADisplayOfAPluginThroughThePlatfo
 // The output that the platform refuses ends in the next frame with the reason, as an output that the platform ends, so the app hears of it after the call that opened it.
 TEST_F(OutputsServiceTest, EndsAnOutputThatThePlatformRefusesInTheNextFrame) {
     test::EngineFixture fixture;
-    fixture.host().setDisplays(twoDisplays());
+    fixture.device().setDisplays(twoDisplays());
     fixture.engine().handleEvent({.type = Event::Type::DisplaysChanged});
-    fixture.host().setOutputRefusal("No outputs here.");
+    fixture.device().setOutputRefusal("No outputs here.");
     std::vector<std::string> heard;
     core::LifetimeSource owner;
     fixture.engine().getEvents().on<Outputs::OutputClosed>([&heard](const Outputs::OutputClosed& event, core::EventBus::Event&) { heard.push_back(std::string(event.reason.value_or(""))); }, {.owner = owner.getLifetime()});
@@ -132,7 +132,7 @@ TEST_F(OutputsServiceTest, EndsAnOutputThatThePlatformRefusesInTheNextFrame) {
     EXPECT_EQ(output->getState(), Output::State::Closed);
     EXPECT_EQ(output->getEnding(), Output::Ending::Unsupported);
     EXPECT_EQ(heard, (std::vector<std::string>{"No outputs here."}));
-    EXPECT_EQ(fixture.host().getClosedOutputs(), (std::vector<std::uint32_t>{output->getId()}));
+    EXPECT_EQ(fixture.device().getClosedOutputs(), (std::vector<std::uint32_t>{output->getId()}));
 }
 
 } // namespace haylen::platform

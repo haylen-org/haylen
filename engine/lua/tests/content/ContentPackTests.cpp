@@ -32,12 +32,12 @@ class ContentPackTest : public test::ContentAppFixture {
   protected:
     ContentPackTest() {
         game.erase("content/levels/forest.json");
-        const std::string app = R"({"name": "Packs", "identifier": "com.haylen.app.tests", "content": {"delivery": [{"match": "expansion/**", "pack": "expansion"}]}})";
-        game["haylen.json"] = test::TestFiles::bytes(app);
+        const std::string manifest = R"({"name": "Packs", "identifier": "com.haylen.app.tests", "content": {"delivery": [{"match": "expansion/**", "pack": "expansion"}]}})";
+        game["haylen.json"] = test::TestFiles::bytes(manifest);
         game.emplace("content/expansion/island.json", test::TestFiles::bytes(R"({"palms": 7})"));
         release.build(haylen::io::MemoryPackage("source", game));
         const haylen::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
-        const haylen::core::AppConfig config = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(app));
+        const haylen::core::AppConfig config = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(manifest));
         (void)haylen::content::ReleaseStager(inspector, config.content).stage(release.getFolder(), shipped.getPath() / "app", std::nullopt, shipped.getPath() / "packs", haylen::content::ReleaseStager::Content::All);
     }
 

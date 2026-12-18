@@ -11,7 +11,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {
@@ -21,7 +21,7 @@ class WindowEngineTest : public ::testing::Test {
     // The passes of the last frame that reached the swapchain, with the alpha they cleared to and the channels their pipelines wrote.
     [[nodiscard]] static std::vector<haylen::gpu::NullDevice::PassRecord> getSwapchainPasses(test::LuaFixture& fixture) {
         std::vector<haylen::gpu::NullDevice::PassRecord> passes;
-        for (const haylen::gpu::NullDevice::PassRecord& pass : fixture.host().getGpu().getLastFrame().passes) {
+        for (const haylen::gpu::NullDevice::PassRecord& pass : fixture.device().getGpu().getLastFrame().passes) {
             if (pass.swapchain) {
                 passes.push_back(pass);
             }
@@ -42,7 +42,7 @@ class WindowEngineTest : public ::testing::Test {
 
 TEST_F(WindowEngineTest, AppliesTheWindowOptionsOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"decorated": false, "alwaysOnTop": true, "showInTaskbar": false, "focusable": false, "mousePassthrough": true, "resizable": false}})"}});
-    const haylen::platform::HeadlessHost& host = fixture.host();
+    const haylen::platform::HeadlessDevice& host = fixture.device();
     EXPECT_FALSE(host.isDecorated());
     EXPECT_TRUE(host.isAlwaysOnTop());
     EXPECT_FALSE(host.isShownInTaskbar());
@@ -54,12 +54,12 @@ TEST_F(WindowEngineTest, AppliesTheWindowOptionsOfHaylenJson) {
 
 TEST_F(WindowEngineTest, TakesCallsWhoseAnswerNobodyWants) {
     test::LuaFixture fixture;
-    haylen::platform::HeadlessHost& host = fixture.host();
-    haylen::platform::Window& window = host;
+    haylen::platform::HeadlessDevice& host = fixture.device();
+    haylen::platform::Window& window = fixture.engine().getWindow();
     window.setMouseMode(haylen::platform::Window::MouseMode::Locked, {});
     window.setKeepScreenOn(true, {});
     window.enterFullscreen({}, {});
-    EXPECT_EQ(host.getMouseMode(), haylen::platform::Window::MouseMode::Locked);
+    EXPECT_EQ(window.getMouseMode(), haylen::platform::Window::MouseMode::Locked);
     EXPECT_TRUE(host.isScreenKeptOn());
     EXPECT_TRUE(host.isFullscreen());
 
@@ -69,7 +69,7 @@ TEST_F(WindowEngineTest, TakesCallsWhoseAnswerNobodyWants) {
 
 TEST_F(WindowEngineTest, OpensAnOrdinaryWindowByDefault) {
     test::LuaFixture fixture;
-    const haylen::platform::HeadlessHost& host = fixture.host();
+    const haylen::platform::HeadlessDevice& host = fixture.device();
     EXPECT_TRUE(host.isDecorated());
     EXPECT_FALSE(host.isAlwaysOnTop());
     EXPECT_TRUE(host.isShownInTaskbar());
@@ -80,7 +80,7 @@ TEST_F(WindowEngineTest, OpensAnOrdinaryWindowByDefault) {
 // The engine paints the color behind the status bar on a canvas of its own, only while the status bar shows over the visible area.
 TEST_F(WindowEngineTest, ShowsTheStatusBarAndPaintsItsColor) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"statusBar": "light", "statusBarColor": "#102030"}})"}});
-    haylen::platform::HeadlessHost& host = fixture.host();
+    haylen::platform::HeadlessDevice& host = fixture.device();
     EXPECT_EQ(host.getStatusBar(), haylen::platform::Window::StatusBar::Light);
     EXPECT_EQ(fixture.engine().getStatusBarColor(), haylen::math::Color::fromHex(0x102030FFU));
     fixture.frames(1);
@@ -90,11 +90,11 @@ TEST_F(WindowEngineTest, ShowsTheStatusBarAndPaintsItsColor) {
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().canvases, canvases + 1);
 
-    host.setStatusBar(haylen::platform::Window::StatusBar::Hidden);
+    fixture.engine().getWindow().setStatusBar(haylen::platform::Window::StatusBar::Hidden);
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().canvases, canvases);
 
-    host.setStatusBar(haylen::platform::Window::StatusBar::Dark);
+    fixture.engine().getWindow().setStatusBar(haylen::platform::Window::StatusBar::Dark);
     fixture.engine().setStatusBarColor(std::nullopt);
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().canvases, canvases);
@@ -102,23 +102,23 @@ TEST_F(WindowEngineTest, ShowsTheStatusBarAndPaintsItsColor) {
 
 TEST_F(WindowEngineTest, TurnsTransparencyOffAndOnAgain) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"transparent": true}})"}});
-    EXPECT_TRUE(fixture.host().canBeTransparent());
-    EXPECT_TRUE(fixture.host().isTransparent());
-    EXPECT_TRUE(fixture.host().isFrameTransparent());
+    EXPECT_TRUE(fixture.device().canBeTransparent());
+    EXPECT_TRUE(fixture.device().isTransparent());
+    EXPECT_TRUE(fixture.device().isTransparent());
 
-    fixture.host().setTransparent(false);
-    EXPECT_FALSE(fixture.host().isTransparent());
-    EXPECT_FALSE(fixture.host().isFrameTransparent());
-    fixture.host().setTransparent(true);
-    EXPECT_TRUE(fixture.host().isFrameTransparent());
+    fixture.engine().getWindow().setTransparent(false);
+    EXPECT_FALSE(fixture.device().isTransparent());
+    EXPECT_FALSE(fixture.device().isTransparent());
+    fixture.engine().getWindow().setTransparent(true);
+    EXPECT_TRUE(fixture.device().isTransparent());
 }
 
 TEST_F(WindowEngineTest, KeepsAWindowThatOpenedOpaqueOpaque) {
     test::LuaFixture fixture;
-    EXPECT_FALSE(fixture.host().canBeTransparent());
-    EXPECT_FALSE(fixture.host().isTransparent());
-    EXPECT_THROW(fixture.host().setTransparent(true), std::logic_error);
-    EXPECT_NO_THROW(fixture.host().setTransparent(false));
+    EXPECT_FALSE(fixture.device().canBeTransparent());
+    EXPECT_FALSE(fixture.device().isTransparent());
+    EXPECT_THROW(fixture.engine().getWindow().setTransparent(true), std::logic_error);
+    EXPECT_NO_THROW(fixture.engine().getWindow().setTransparent(false));
 }
 
 // Whatever the clear color and the blends, an opaque window clears to alpha 1 and draws no alpha, while a transparent one clears to the clear color and blends its alpha.
@@ -141,7 +141,7 @@ TEST_F(WindowEngineTest, KeepsTheAlphaOfOpaqueWindowsAtOne) {
         EXPECT_EQ(mask, haylen::gpu::Device::ColorMask::All);
     }
 
-    fixture.host().setTransparent(false);
+    fixture.engine().getWindow().setTransparent(false);
     fixture.frames(2);
     passes = getSwapchainPasses(fixture);
     ASSERT_FALSE(passes.empty());
@@ -160,10 +160,10 @@ TEST_F(WindowEngineTest, PublishesMoves) {
                    "events.on('windowMoved', function(info) heard[#heard + 1] = 'moved ' .. info.x .. ' ' .. info.y end)");
 
     // Platforms report every step of a move, and the app hears each new position once.
-    fixture.host().setFrame({120.0F, 80.0F, 1920.0F, 1080.0F});
+    fixture.device().setFrame({120.0F, 80.0F, 1920.0F, 1080.0F});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
-    fixture.host().setFrame({120.0F, 80.0F, 640.0F, 480.0F});
+    fixture.device().setFrame({120.0F, 80.0F, 640.0F, 480.0F});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "moved 120.0 80.0");

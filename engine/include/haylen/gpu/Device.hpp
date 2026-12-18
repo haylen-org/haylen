@@ -28,7 +28,7 @@ namespace haylen::gpu {
 // The graphics device of the RHI of Haylen: the buffers, images, samplers, programs and pipelines that the renderers of the engine create, and the passes and draws they record, with no type of the graphics API behind it. Each graphics API has its device, which draws into the surface of the window the platform opened, and the renderers of every dimension share it. Every method runs on the frame thread. Methods that create an object throw `std::runtime_error` with a clear sentence when the device has no room for it or rejects it.
 class Device {
   public:
-    // The shader language that the device runs, which picks the code of a program in a shader package. The device of the headless host runs none, and `Port` is the language of the device of a port, whose shader tool writes its code into the packages. Every language but `Glsl300es` reads storage buffers, so its programs compile with `HAYLEN_STORAGE_BUFFERS`.
+    // The shader language that the device runs, which picks the code of a program in a shader package. The device of the headless platform runs none, and `Port` is the language of the device of a port, whose shader tool writes its code into the packages. Every language but `Glsl300es` reads storage buffers, so its programs compile with `HAYLEN_STORAGE_BUFFERS`.
     enum class Language : std::uint8_t {
         None,
         MetalMacos,
@@ -48,7 +48,7 @@ class Device {
         return language != Language::Glsl300es && language != Language::None;
     }
 
-    // The graphics API that the device draws through, which every device names the same way. The device of the headless host draws through none, and `Port` is the API of the device that a port of the engine to another platform adds, since a build holds at most one port.
+    // The graphics API that the device draws through, which every device names the same way. The device of the headless platform draws through none, and `Port` is the API of the device that a port of the engine to another platform adds, since a build holds at most one port.
     enum class Api : std::uint8_t {
         None,
         Metal,

@@ -13,7 +13,7 @@ namespace haylen::platform {
 class TakingFramesTest : public ::testing::Test {
   protected:
     [[nodiscard]] std::uint64_t committed() {
-        return app.host().getGpu().getCommittedFrames();
+        return app.device().getGpu().getCommittedFrames();
     }
 
     test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}}};
@@ -24,7 +24,7 @@ TEST_F(TakingFramesTest, RunsTimersWithoutDrawingWhileTheWindowTakesNoFrame) {
     int ticks = 0;
     (void)app.engine().getService<core::TimerScheduler>().every(0.1F, [&ticks] { ++ticks; });
 
-    app.host().setTakingFrames(false);
+    app.device().setTakingFrames(false);
     const std::uint64_t before = committed();
     app.frames(60);
     EXPECT_GE(ticks, 9);
@@ -34,12 +34,12 @@ TEST_F(TakingFramesTest, RunsTimersWithoutDrawingWhileTheWindowTakesNoFrame) {
 
 TEST_F(TakingFramesTest, DrawsAtOnceWhenTheWindowTakesFramesAgain) {
     app.frames(10);
-    app.host().setTakingFrames(false);
+    app.device().setTakingFrames(false);
     app.engine().requestRedraw();
     app.frames(30);
     const std::uint64_t before = committed();
 
-    app.host().setTakingFrames(true);
+    app.device().setTakingFrames(true);
     app.frames(1);
     EXPECT_EQ(committed(), before + 1);
     EXPECT_TRUE(app.engine().isDrawing());

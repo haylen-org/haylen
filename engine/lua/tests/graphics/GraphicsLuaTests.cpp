@@ -151,9 +151,9 @@ TEST(GraphicsLuaTest, TrimsTheMemoryThatTheDeviceHoldsForLater) {
     fixture.frames(1);
 
     EXPECT_EQ(fixture.lua("return tostring(debugging.stats().memory.gpuSpare > 0)"), "true");
-    const int trims = fixture.host().getGpu().getTrimCount();
+    const int trims = fixture.device().getGpu().getTrimCount();
     EXPECT_EQ(fixture.lua("graphics.trim() return debugging.stats().memory.gpuSpare"), "0");
-    EXPECT_EQ(fixture.host().getGpu().getTrimCount(), trims + 1);
+    EXPECT_EQ(fixture.device().getGpu().getTrimCount(), trims + 1);
 }
 
 // The bytes of an image file, such as a PNG that a plugin returns, become a texture.
@@ -188,8 +188,8 @@ TEST(GraphicsLuaTest, UpdatesDynamicTextures) {
 
     fixture.runLua("minimap:update(string.rep(string.char(0, 0, 0, 255), 2)) minimap:update(string.rep(string.char(255, 255, 255, 255), 2))");
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWriteBytes, 8U);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, 8U);
     EXPECT_EQ(fixture.lua("return require('haylen.debug').stats().rendering.uploadedBytes"), "8");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(1, 1, {dynamic = true, pixels = string.char(1, 2, 3, 4)}) return t.width"), "1");
     EXPECT_NE(fixture.lua("minimap:update('short')").find("The pixels do not match the size of the dynamic texture."), std::string::npos);
@@ -199,7 +199,7 @@ TEST(GraphicsLuaTest, UpdatesDynamicTextures) {
     fixture.frames(1);
     fixture.runLua("minimap:update(string.rep(string.char(0, 0, 255, 255), 2), {region = {1, 0, 1, 1}})");
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWriteBytes, 4U);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, 4U);
     EXPECT_EQ(fixture.lua("minimap:update(string.rep('\\0', 8), {region = {x = 0, y = 0, width = 2, height = 1}}) return 'ok'"), "ok");
     EXPECT_NE(fixture.lua("minimap:update(string.rep('\\0', 8), {region = {1, 0, 2, 1}})").find("The region of a texture update must lie inside the dynamic texture and hold at least one pixel."), std::string::npos);
     EXPECT_NE(fixture.lua("minimap:update(string.rep('\\0', 8), {region = {0.5, 0, 1, 1}})").find("The region of \"texture:update\" must hold whole pixels."), std::string::npos);
@@ -218,7 +218,7 @@ TEST(GraphicsLuaTest, CreatesTexturesOfEveryKind) {
     EXPECT_EQ(fixture.lua("keptVolume = graphics.newTexture(4, 4, {kind = 'volume', depth = 8, filter = 'linear'}) local t = keptVolume return t.kind .. ' ' .. t.layers .. ' ' .. t.depth .. ' ' .. t.mipLevels"), "volume 1 8 4");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(2, 2, {kind = 'array', layers = 2, pixels = string.rep(string.char(9, 8, 7, 255), 8)}) return t.layers"), "2");
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().mipmapGenerations, 2);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().mipmapGenerations, 2);
 
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {kind = 'cube', layers = 5})").find("A texture of the kind \"cube\" has 6 layers, one for each face, not 5."), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 2, {kind = 'cube'})").find("A texture of the kind \"cube\" has square faces, which 4 by 2 pixels are not."), std::string::npos);
@@ -255,14 +255,14 @@ TEST(GraphicsLuaTest, UpdatesTheLayersOfDynamicTextures) {
     fixture.frames(1);
     fixture.runLua("faces = graphics.newTexture(2, 2, {kind = 'cube', dynamic = true, mipmaps = true})");
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 6);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().mipmapGenerations, 1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 6);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().mipmapGenerations, 1);
 
     fixture.runLua("faces:update(string.rep(string.char(255, 0, 0, 255), 4), {layer = 4})");
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 1);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWriteBytes, 16U);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().mipmapGenerations, 1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, 16U);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().mipmapGenerations, 1);
     EXPECT_EQ(fixture.lua("return faces.mipLevels"), "2");
     EXPECT_NE(fixture.lua("faces:update(string.rep('\\0', 16), {layer = 6})").find("The dynamic texture has 6 layers from 0, so it has no layer 6."), std::string::npos);
 }

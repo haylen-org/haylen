@@ -28,14 +28,11 @@
 #include "content/format/ShardHeader.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/core/AppConfig.hpp"
-#include "haylen/core/Engine.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
-#include "haylen/lua/ScriptPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/CountingPackage.hpp"
+#include "support/LuaFixture.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
@@ -470,18 +467,10 @@ TEST_F(HpakPackageTest, AppliesUpdatesOverTheBase) {
 TEST_F(HpakPackageTest, RunsAnAppFromItsRelease) {
     build(makeFiles());
     const std::shared_ptr<haylen::io::Package> package = open();
-    test::TemporaryDirectory data;
-    haylen::platform::HeadlessHost host(data.getPath());
-    host.launchProcess();
-    auto application = std::make_unique<lua::Application>();
-    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
-    haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-    application->configure(config);
-    haylen::core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-    engine.start();
-    engine.frame(1.0 / 60.0);
+    test::LuaFixture fixture({}, nullptr, {.wrapPackage = [&package](const std::shared_ptr<haylen::io::Package>&) { return package; }});
+    fixture.frames(1);
 
-    lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
+    lua_State* L = fixture.lua();
     lua_getglobal(L, "loaded");
     EXPECT_STREQ(lua_tostring(L, -1), "menu 3 9437184");
     lua_pop(L, 1);

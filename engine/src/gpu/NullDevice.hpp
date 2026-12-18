@@ -22,7 +22,7 @@
 
 namespace haylen::gpu {
 
-// The device of the headless host, which draws nothing and checks every call against the contract of `Device`: objects exist when they are used, images fit their type, mip levels, layers, sample count and format, views take ranges their images hold, passes open and close in turn with attachments that match each other and the pipelines drawn with them, multisampled attachments resolve into images of one sample, transient images keep nothing past their pass, draws happen inside a pass with a pipeline, its bindings and every uniform block of its program, debug groups balance, and the surface comes and goes in turn. A broken call throws `std::logic_error`, so the tests of the engine fail on it. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
+// The device of the headless platform, which draws nothing and checks every call against the contract of `Device`: objects exist when they are used, images fit their type, mip levels, layers, sample count and format, views take ranges their images hold, passes open and close in turn with attachments that match each other and the pipelines drawn with them, multisampled attachments resolve into images of one sample, transient images keep nothing past their pass, draws happen inside a pass with a pipeline, its bindings and every uniform block of its program, debug groups balance, and the surface comes and goes in turn. A broken call throws `std::logic_error`, so the tests of the engine fail on it. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
 class NullDevice final : public Device {
   public:
     static constexpr int kMaxImageSize = 16 * 1024;
@@ -78,7 +78,7 @@ class NullDevice final : public Device {
         int mipmapGenerations = 0;
     };
 
-    static constexpr std::string_view kMissingCaptureTool = "The headless host draws nothing, so no capture tool records its frames. Capture on a platform whose graphics API has one, such as Metal on macOS or Vulkan and Direct3D under RenderDoc.";
+    static constexpr std::string_view kMissingCaptureTool = "The headless platform draws nothing, so no capture tool records its frames. Capture on a platform whose graphics API has one, such as Metal on macOS or Vulkan and Direct3D under RenderDoc.";
 
     // A device that runs a shader language asks every program for code in it, which tests use to see what a package lacks, the capabilities say what the engine may use, and the API is the one it reports, such as the API of a port that runs the engine on it before its own device draws. A device with a capture tool records when captures begin and end, and returns the path a capture would have with the extension `.capture`, without writing it.
     explicit NullDevice(Language runs = Language::None, const Capabilities& capabilities = getDefaultCapabilities(), Api reported = Api::None, CaptureTool capture = CaptureTool::None) noexcept : language(runs), api(reported), features(capabilities), captureTool(capture) {}
@@ -92,7 +92,7 @@ class NullDevice final : public Device {
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
 
-    // The age of the input that a test sets, since the headless host shows no frame.
+    // The age of the input that a test sets, since the headless platform shows no frame.
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override {
         return inputAge;
     }
@@ -148,7 +148,7 @@ class NullDevice final : public Device {
     void waitForDisplay() override;
     [[nodiscard]] bool canTakeFrame() const noexcept override;
 
-    // The headless host plays its frames itself, so the device paces nothing.
+    // The headless platform plays its frames itself, so the device paces nothing.
     [[nodiscard]] bool paceWindow(int framesPerSecond, std::function<void()> due) override;
     void trim() override;
 

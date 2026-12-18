@@ -31,7 +31,7 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ComponentFixture.hpp"
 #include "support/EngineFixture.hpp"
@@ -222,7 +222,7 @@ TEST_F(ComponentAssetTest, DrawsFramesWithoutAllocating) {
     EXPECT_EQ(measure(), empty);
 
     // The elements that screen readers read build every frame without allocating once they settled.
-    fixture->host().setAccessibilityTreeWanted(true);
+    fixture->device().setAccessibilityTreeWanted(true);
     EXPECT_EQ(measure(), empty);
     EXPECT_GT(getEngine().getAccessibility().getElements().size(), 30U);
 }
@@ -410,11 +410,11 @@ TEST_F(ComponentAssetTest, CapsWindowsWithTheTitleBarAndTheirCloseButtonOfTheThe
 
 // A theme that paints messages with an image keeps their text inside the padding of the image, which screen readers find as the frame of the alert.
 TEST_F(ComponentAssetTest, KeepsTheTextOfMessagesInsideThePaddingOfTheirSurface) {
-    fixture->host().setAccessibilityTreeWanted(true);
+    fixture->device().setAccessibilityTreeWanted(true);
     static_cast<void>(getUi().getNavigation().showMessage({{"text", "Saved"}, {"duration", 0}}));
     // clang-format off
     const auto measure = [this] {
-        const auto& trees = fixture->host().getAccessibilityTrees();
+        const auto& trees = fixture->device().getAccessibilityTrees();
         if (trees.empty()) {
             throw std::runtime_error("The platform received no accessibility tree.");
         }

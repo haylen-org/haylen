@@ -15,7 +15,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
@@ -32,7 +32,7 @@ class UiRedrawTest : public ::testing::Test, public test::UiFixture {
 
     // Runs frames and returns how many of them the device committed.
     [[nodiscard]] std::uint64_t drawn(int count) {
-        const gpu::NullDevice& device = getFixture().host().getGpu();
+        const gpu::NullDevice& device = getFixture().device().getGpu();
         const std::uint64_t before = device.getCommittedFrames();
         frames(count);
         return device.getCommittedFrames() - before;

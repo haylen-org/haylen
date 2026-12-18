@@ -15,9 +15,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -28,28 +26,22 @@
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
 namespace haylen::bench {
 
-// Times particle emitters on the CPU: the simulation of one large emitter on one thread and on the job system, many small emitters, spawning, turbulence, attractors and collision, sub-emitters, the instances and trails that drawing builds, and emitters driven from Lua. The frames that draw go through the null device of the headless host or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
+// Times particle emitters on the CPU: the simulation of one large emitter on one thread and on the job system, many small emitters, spawning, turbulence, attractors and collision, sub-emitters, the instances and trails that drawing builds, and emitters driven from Lua. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
 class ParticleBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-particle-benchmark");
-        host.launchProcess();
-        gpu.install(host);
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-particle-benchmark");
+        gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Particle Benchmark", "identifier": "com.haylen.app.particlebenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("particle-benchmark", std::move(files));
-        auto application = std::make_unique<lua::Application>();
-        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
-        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-        application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-        engine.start();
+        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
         const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(16, 16, math::Color::white()));
 
         gpu.printDevice(engine);
@@ -61,8 +53,8 @@ class ParticleBenchmark final {
         measureSpawning(engine, texture);
         measureForces(engine, texture);
         measureSubEmitters(engine, texture);
-        measureDraw(engine, host, gpu, texture);
-        measureTrails(engine, host, gpu, texture);
+        measureDraw(engine, gpu, texture);
+        measureTrails(engine, gpu, texture);
         measureEmitter3D(engine);
         measureLua(engine);
         engine.stop();
@@ -175,7 +167,7 @@ class ParticleBenchmark final {
     }
 
     // Every particle draws a ribbon through its last eight positions, which the emitter builds as one mesh.
-    static void measureTrails(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture) {
+    static void measureTrails(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture) {
         particles2d::EmitterConfig config = fountain(texture, 100);
         config.trail = {.length = 8, .lifetime = 0.3F};
         std::vector<particles2d::Emitter> emitters;
@@ -205,7 +197,7 @@ class ParticleBenchmark final {
             }
 
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            engine.getFrameComposer().endFrame(host.isFrameTransparent());
+            engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 
@@ -213,7 +205,7 @@ class ParticleBenchmark final {
     }
 
     // Times the draw calls of the emitters alone, which build the instances of every particle, inside real frames.
-    static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture) {
+    static void measureDraw(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         for (const auto& [count, size] : {std::pair<std::size_t, std::size_t>{1, 100000}, std::pair<std::size_t, std::size_t>{1000, 100}}) {
@@ -237,7 +229,7 @@ class ParticleBenchmark final {
                 }
 
                 total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-                engine.getFrameComposer().endFrame(host.isFrameTransparent());
+                engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
                 gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
             }
 
