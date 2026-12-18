@@ -31,7 +31,7 @@ class FrameRunner final {
     void runEventLoop(double frameSeconds);
 
     // Decides whether the frame updates, and draws only then, and returns whether it updates.
-    [[nodiscard]] bool takeUpdate(bool taking, bool halted);
+    [[nodiscard]] bool takeUpdate(bool taking);
     void runPreUpdateStage(float delta);
     void updateApp(float delta);
 
@@ -56,8 +56,8 @@ class FrameRunner final {
 
     [[nodiscard]] static std::chrono::nanoseconds getPollBudget(double frameSeconds) noexcept;
     [[nodiscard]] HaylenStageContext makeStageContext(float delta, float step, const SceneView* view) const noexcept;
-    [[nodiscard]] bool takeRedraw(bool halted);
-    [[nodiscard]] bool isRedrawNeeded(bool halted) const;
+    [[nodiscard]] bool takeRedraw();
+    [[nodiscard]] bool isRedrawNeeded() const;
     void publishGamepadChanges();
     void render();
     void renderScenes();

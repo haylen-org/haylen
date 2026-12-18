@@ -44,7 +44,6 @@ void FrameRunner::runPlatformStage(float delta) {
         requestRedraw();
     }
 
-    state.tweens.setReducedMotion(platform.getAccessibility().getSettings().reducedMotion);
     state.plugins->runStage(PluginScope::Stage::Platform, makeStageContext(delta, 0.0F, nullptr));
 }
 
@@ -91,25 +90,25 @@ void FrameRunner::runEventLoop(double frameSeconds) {
 }
 
 // A frame that an app that redraws on change skips draws nothing and updates nothing, so the picture of the frame before stays on the screen, and it keeps its time out of the fixed steps, while the timers count it in the stage of the platform, so the frame after it neither jumps nor catches up. A change that a frame updated while the window system took no frame draws once it takes frames again.
-bool FrameRunner::takeUpdate(bool taking, bool halted) {
+bool FrameRunner::takeUpdate(bool taking) {
     if (taking && std::exchange(drawMissed, false)) {
         requestRedraw();
     }
 
-    const bool updating = takeRedraw(halted);
+    const bool updating = takeRedraw();
     drawMissed = drawMissed || (updating && !taking);
     drawing = drawing && updating;
     return updating;
 }
 
 // An app that redraws always needs every frame. The frame that a change or a request of a plugin needs starts the settle of the frames after it, and a frame without a change still draws while the settle lasts. The requests of the plugins are taken in every frame, so none of them outlasts the frame after it.
-bool FrameRunner::takeRedraw(bool halted) {
+bool FrameRunner::takeRedraw() {
     const bool requested = state.frames.takeRequests();
     if (redraw == platform::Window::Redraw::Always) {
         return true;
     }
 
-    const bool needed = requested || isRedrawNeeded(halted);
+    const bool needed = requested || isRedrawNeeded();
     redrawRequested = false;
     heardEvents = state.events.getHeardCount();
     if (needed) {
@@ -126,7 +125,7 @@ bool FrameRunner::takeRedraw(bool halted) {
 }
 
 // The checks run from the cheapest.
-bool FrameRunner::isRedrawNeeded(bool halted) const {
+bool FrameRunner::isRedrawNeeded() const {
     if (redrawRequested || loopPoll.ran || state.events.getHeardCount() != heardEvents) {
         return true;
     }
@@ -135,18 +134,10 @@ bool FrameRunner::isRedrawNeeded(bool halted) const {
         return true;
     }
 
-    if (state.composer->isReadingScreen() || state.graphics->isCapturing() || state.graphics->getPendingReadCount() > 0) {
-        return true;
-    }
-
-    if (!halted && state.tweens.isAnimating(state.clock)) {
-        return true;
-    }
-
-    return false;
+    return state.composer->isReadingScreen() || state.graphics->isCapturing() || state.graphics->getPendingReadCount() > 0;
 }
 
-// The fixed steps the clock owes run first, then the frame update of the tweens, the plugins, where the timers fire first, and the scenes, and last the late update of the scenes and then of the plugins.
+// The fixed steps the clock owes run first, then the frame update of the plugins, where the timers fire and the tweens advance first, and of the scenes, and last the late update of the scenes and then of the plugins.
 void FrameRunner::updateApp(float delta) {
     debug::Profiler& profiler = state.profiler;
     const auto step = static_cast<float>(state.clock.getFixedStep());
@@ -154,13 +145,11 @@ void FrameRunner::updateApp(float delta) {
         const debug::ProfileScope scope(profiler, "fixedUpdate");
         state.actions.beginStep(step);
         state.scenes->fixedUpdate(state.clock);
-        state.tweens.fixedUpdate(state.clock);
 
         state.plugins->runStage(PluginScope::Stage::FixedUpdate, makeStageContext(delta, step, nullptr));
     }
 
     const debug::ProfileScope scope(profiler, "update");
-    state.tweens.update(state.clock);
 
     state.plugins->runStage(PluginScope::Stage::Update, makeStageContext(delta, 0.0F, nullptr));
     state.scenes->update(state.clock);

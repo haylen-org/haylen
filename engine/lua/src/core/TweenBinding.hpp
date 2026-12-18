@@ -38,6 +38,7 @@ class TweenBinding final {
     static constexpr std::array<std::string_view, 18> kCommonFields{"delay", "repeatCount", "loopMode", "repeatDelay", "timeScale", "tag", "owner", "processMode", "reducedMotion", "unscaled", "fixedStep", "autoKill", "paused", "onStart", "onUpdate", "onLoop", "onComplete", "onKill"};
     static constexpr std::array<std::string_view, 6> kTweenFields{"ease", "overwrite", "speedBased", "angles", "integers", "colorSpace"};
     static constexpr std::array<std::string_view, 1> kTimelineFields{"onStep"};
+    static constexpr std::array<std::string_view, 1> kEasingFields{"owner"};
     static constexpr std::array<std::string_view, 1> kStaggerFields{"origin"};
     static constexpr std::array<std::string_view, 1> kFieldFields{"field"};
     static constexpr std::array<std::string_view, 2> kJumpFields{"power", "jumps"};
@@ -138,6 +139,8 @@ class TweenBinding final {
     static int killTarget(lua_State* L);
     static int killAll(lua_State* L);
     static int size(lua_State* L);
+    static int addEasing(lua_State* L);
+    static int removeEasing(lua_State* L);
     static int open(lua_State* L);
 
     static int handlePlay(lua_State* L);

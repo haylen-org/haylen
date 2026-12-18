@@ -13,16 +13,18 @@ namespace haylen::core {
 
 class PropertyTween;
 
-// Plays root tweens on the frame clock. Each tween runs by its process mode on scaled or unscaled time, frame tweens advance in `update` and fixed-step tweens in `fixedUpdate`, and tweens with a tag share the time scale of their group. Updating allocates nothing, so thousands of tweens can run at once.
+// Plays root tweens on the frame clock. Each tween runs by its process mode on scaled or unscaled time, frame tweens advance in `update` and fixed-step tweens in `fixedUpdate`, and tweens with a tag share the time scale of their group. Updating allocates nothing, so thousands of tweens can run at once. The built-in plugin `haylen.tweens` owns the manager of an engine and provides it as this service.
 class TweenManager final {
   public:
+    static constexpr std::string_view kService = "haylen.core.TweenManager";
+
     TweenManager() = default;
     ~TweenManager();
 
     TweenManager(const TweenManager&) = delete;
     TweenManager& operator=(const TweenManager&) = delete;
 
-    // Starts playing the tween on the next update. A tween plays in one manager or timeline at a time.
+    // Starts playing the tween on the next update. A tween plays in one manager or timeline at a time. Throws `std::logic_error` once the manager closed.
     void add(std::shared_ptr<Tween> tween);
 
     void update(const FrameClock& clock);
@@ -58,6 +60,9 @@ class TweenManager final {
 
     // Drops every tween without running any callback, which is what shutdown needs.
     void clear() noexcept;
+
+    // Drops every tween without running any callback and plays no tween from then on, which the stop of the app needs.
+    void close() noexcept;
 
     // Whether a tween plays that the clock advances, by its process mode and the pause, which keeps an app that redraws on change drawing until the tween ends.
     [[nodiscard]] bool isAnimating(const FrameClock& clock) const;
@@ -95,6 +100,7 @@ class TweenManager final {
     std::vector<Group> groups{Group{}};
     bool updating = false;
     bool reducedMotion = false;
+    bool closed = false;
 };
 
 } // namespace haylen::core
