@@ -23,6 +23,7 @@
 #include "platform/TextInputService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/linux/LinuxAccessibility.hpp"
+#include "platform/linux/LinuxBattery.hpp"
 #include "platform/linux/LinuxDesktop.hpp"
 #include "platform/linux/LinuxFonts.hpp"
 #include "platform/linux/LinuxGlib.hpp"
@@ -55,7 +56,7 @@ port::Services LinuxServices::create() {
 
 void LinuxServices::initialize() {
     LinuxSystem::reportLanguages();
-    LinuxSystem::watchBattery();
+    LinuxBattery::observe();
     LinuxSettings::observe();
     LinuxMonitors::observe();
     LinuxAccessibility::start();

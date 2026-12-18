@@ -7,7 +7,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <system_error>
-#include <thread>
 
 #include "platform/Process.hpp"
 #include "platform/linux/LinuxSystemReader.hpp"
@@ -40,18 +39,6 @@ void LinuxSystem::reportTimeZone() {
 
 void LinuxSystem::reportLanguages() {
     Process::getCurrent().getSystemState().reportLanguages(LinuxSystemReader::readLanguages(getVariable("LANGUAGE"), getVariable("LC_ALL"), getVariable("LC_MESSAGES"), getVariable("LANG")));
-}
-
-void LinuxSystem::watchBattery() {
-    Process::getCurrent().getSystemState().reportBattery(LinuxSystemReader::readBattery(kPowerSupplies));
-    // clang-format off
-    std::thread([] {
-        for (;;) {
-            std::this_thread::sleep_for(kBatteryInterval);
-            Process::getCurrent().getSystemState().reportBattery(LinuxSystemReader::readBattery(kPowerSupplies));
-        }
-    }).detach();
-    // clang-format on
 }
 
 // The distribution names itself in `os-release`, which `/usr/lib` holds where `/etc` has none, and every distribution shares the release of the kernel.
