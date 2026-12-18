@@ -2,10 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
-#include <charconv>
 #include <fstream>
 #include <iterator>
-#include <system_error>
 #include <utility>
 
 namespace haylen::platform {
@@ -58,23 +56,27 @@ std::string LinuxSystemReader::readCpuName(std::string_view cpuInfo) {
     return {};
 }
 
-// The supplies are links named after their devices, sorted so the first battery is always the same one.
-Battery LinuxSystemReader::readBattery(const std::filesystem::path& powerSupplies) {
-    std::vector<std::filesystem::path> supplies;
-    std::error_code error;
-    for (std::filesystem::directory_iterator entry(powerSupplies, error); !error && entry != std::filesystem::directory_iterator(); entry.increment(error)) {
-        supplies.push_back(entry->path());
+// A battery on mains power that holds its charge below full, as charge thresholds do, waits to charge, which counts as full, as on the other desktops.
+Battery LinuxSystemReader::readBattery(const Device& device) {
+    if (!device.present || device.type != kBatteryType) {
+        return {.state = Battery::State::None};
     }
 
-    std::ranges::sort(supplies);
-
-    for (const std::filesystem::path& supply : supplies) {
-        if (readValue(supply / "type") == "Battery" && readValue(supply / "scope") != "Device" && readValue(supply / "present") != "0") {
-            return readSupply(supply);
-        }
+    Battery battery;
+    if (device.percentage >= 0.0 && device.percentage <= 100.0) {
+        battery.level = static_cast<float>(device.percentage / 100.0);
     }
 
-    return {.state = Battery::State::None};
+    if (device.state == kCharging) {
+        battery.charging = true;
+        battery.state = Battery::State::Charging;
+    } else if (device.state == kDischarging || device.state == kEmpty || device.state == kPendingDischarge) {
+        battery.state = Battery::State::Discharging;
+    } else if (device.state == kFullyCharged || device.state == kPendingCharge) {
+        battery.state = Battery::State::Full;
+    }
+
+    return battery;
 }
 
 std::string LinuxSystemReader::toLanguageTag(std::string_view locale) {
@@ -165,29 +167,6 @@ std::string LinuxSystemReader::unquote(std::string_view value) {
     }
 
     return text;
-}
-
-// A battery on mains power that holds its charge below full, as charge thresholds do, reports that it does not charge, which counts as full, as on the other desktops.
-Battery LinuxSystemReader::readSupply(const std::filesystem::path& supply) {
-    Battery battery;
-    const std::string capacity = readValue(supply / "capacity");
-    int percent = 0;
-    const auto [end, parsed] = std::from_chars(capacity.data(), capacity.data() + capacity.size(), percent);
-    if (parsed == std::errc() && end == capacity.data() + capacity.size() && percent >= 0 && percent <= 100) {
-        battery.level = static_cast<float>(percent) / 100.0F;
-    }
-
-    const std::string status = readValue(supply / "status");
-    if (status == "Charging") {
-        battery.charging = true;
-        battery.state = Battery::State::Charging;
-    } else if (status == "Discharging") {
-        battery.state = Battery::State::Discharging;
-    } else if (status == "Full" || status == "Not charging") {
-        battery.state = Battery::State::Full;
-    }
-
-    return battery;
 }
 
 void LinuxSystemReader::addLanguage(std::vector<std::string>& tags, std::string_view locale) {
