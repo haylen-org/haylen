@@ -12,7 +12,7 @@ from haylen.model.app_manifest import AppManifest
 
 
 class AppScaffold:
-    """Creates a new app from the layers of `templates`: `common` with `haylen.json`, the logo, the bridge handlers of every platform under `native/` and the settings files of a repository, then `lua` or `cpp` with the code of its kind. The app holds no platform project, which every build generates from its backend."""
+    """Creates a new app from the layers of `templates`: `common` with `haylen.json`, the logo, the bridge handlers of every platform under `native/` and the settings files of a repository, then `lua` or `cpp` with the code of its kind and the keys of `haylen.json` that its kind adds, in the fragment of its layer. The app holds no platform project, which every build generates from its backend."""
 
     COMMON = Repository.TEMPLATES / "common"
     KINDS: ClassVar[dict[AppKind, Path]] = {AppKind.LUA: Repository.TEMPLATES / "lua", AppKind.CPP: Repository.TEMPLATES / "cpp"}
@@ -21,7 +21,9 @@ class AppScaffold:
     IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
     # The Kotlin package of the application class of an app without an identifier, which the identifier of the app names otherwise.
     PACKAGE = "app"
-    IGNORED = frozenset({".DS_Store"})
+    # The keys of "haylen.json" that a layer of a kind adds, which join the document of the common layer and never reach the app as a file.
+    FRAGMENT = "haylen.fragment.json"
+    IGNORED = frozenset({".DS_Store", FRAGMENT})
 
     @staticmethod
     def files(kind: AppKind) -> dict[str, Path]:
@@ -63,14 +65,21 @@ class AppScaffold:
             document = AppScaffold.insert(document, "build", "category", category.value)
         document["window"]["title"] = title
         document["platforms"]["android"]["applicationClass"] = f"{package}.App"
-        if kind is AppKind.CPP:
-            document = {**{key: value for key, value in document.items() if key != "platforms"}, "kind": kind.value, "cpp": {"sources": ["src"]}, "platforms": document["platforms"]}
+        document = AppScaffold.join(document, AppScaffold.KINDS[kind] / AppScaffold.FRAGMENT)
         # The starter app is laid out for landscape, so a portrait app turns its window and design resolution upright.
         if orientation == "portrait":
             for section in (document["window"], document["design"]):
                 section["width"], section["height"] = section["height"], section["width"]
-        manifest_path.write_text(json.dumps(document, indent=4) + "\n", encoding="utf-8")
+        AppManifest.write(folder, document)
         return AppManifest.load(folder)
+
+    @staticmethod
+    def join(document: dict, fragment: Path) -> dict:
+        """The document with the keys of the fragment of a kind before `platforms`, the section that closes the manifest of every app, or the document as it is for a kind whose layer has no fragment."""
+        if not fragment.is_file():
+            return document
+        keys = json.loads(fragment.read_text(encoding="utf-8"))
+        return {**{key: value for key, value in document.items() if key != "platforms"}, **keys, "platforms": document["platforms"]}
 
     @staticmethod
     def insert(document: dict, after: str, key: str, value: object) -> dict:
