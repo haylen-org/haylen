@@ -2,16 +2,16 @@
 
 #include <stdexcept>
 
+#include "TestPortDisplays.hpp"
 #include "TestPortSystem.hpp"
 #include "TestPortUserData.hpp"
-#include "TestPortWindow.hpp"
 #include "haylen/io/Package.hpp"
 
 namespace haylen::platform {
 
 port::Services TestPortServices::create(std::filesystem::path executableFolder, std::shared_ptr<TestPortAudioOutput> audio) {
     const auto services = std::make_shared<TestPortServices>(std::move(executableFolder));
-    return {.platform = services, .displays = services, .provisions = {port::Provision::of(std::make_shared<TestPortSystem>()), port::Provision::of(std::make_shared<TestPortUserData>()), port::Provision::of(std::move(audio))}};
+    return {.platform = services, .provisions = {port::Provision::of(std::make_shared<TestPortSystem>()), port::Provision::of(std::make_shared<TestPortUserData>()), port::Provision::of(std::make_shared<TestPortDisplays>()), port::Provision::of(std::move(audio))}};
 }
 
 // The test port follows no theme, battery or languages of a system, so every app hears the defaults of the engine.
@@ -27,26 +27,6 @@ std::shared_ptr<io::Package> TestPortServices::openBundledPackage() {
     }
 
     return io::Package::openDirectory(folder);
-}
-
-std::vector<Display> TestPortServices::getDisplays() {
-    return {Display{.id = "test-port", .name = "Test port", .bounds = getWindowFrame(), .workArea = getWindowFrame(), .scale = 1.0F, .primary = true}};
-}
-
-std::string TestPortServices::getWindowDisplayId() {
-    return "test-port";
-}
-
-bool TestPortServices::hasUnlistedDisplays() {
-    return false;
-}
-
-void TestPortServices::requestEveryScreen(std::function<void(platform::SystemAnswer answer)> callback) {
-    callback({.state = platform::SystemAnswer::State::Granted});
-}
-
-math::Rect TestPortServices::getWindowFrame() {
-    return {0.0F, 0.0F, TestPortWindow::kSize.x, TestPortWindow::kSize.y};
 }
 
 } // namespace haylen::platform

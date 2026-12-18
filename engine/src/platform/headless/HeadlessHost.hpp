@@ -35,6 +35,7 @@
 #include "platform/RuntimePlugin.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SharedTextInput.hpp"
+#include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemStateService.hpp"
@@ -249,26 +250,9 @@ class HeadlessHost final : public Host {
     void startDrag() override {
         ++dragCount;
     }
-    [[nodiscard]] std::vector<Display> getDisplays() const override {
+    // The displays of the headless desktop, which `setDisplays` changes.
+    [[nodiscard]] const std::vector<Display>& getDisplays() const noexcept {
         return displays;
-    }
-
-    // The window is on the display that holds most of its frame, like a desktop window.
-    [[nodiscard]] std::string getDisplayId() const override {
-        return Display::findHolding(displays, frame).id;
-    }
-
-    [[nodiscard]] bool hasUnlistedDisplays() const override {
-        return unlistedDisplays;
-    }
-
-    // Answers with the answer that `setEveryScreenAnswer` gave, and a granted answer lists every display.
-    void requestEveryScreen(std::function<void(SystemAnswer answer)> callback) override {
-        if (everyScreenAnswer.state == SystemAnswer::State::Granted) {
-            unlistedDisplays = false;
-        }
-
-        callback(everyScreenAnswer);
     }
 
     // Outputs open on the headless platform as the requests record them, and tests report them with `setOutputReport` and the event `OutputChanged`.
@@ -718,7 +702,16 @@ class HeadlessHost final : public Host {
     }
 
   private:
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system, the decoder of video files, the native parts of plugins with their screens and answers, and the audio output of a test. The plugins of the process of the host take it first.
+    // Answers with the answer that `setEveryScreenAnswer` gave, and a granted answer lists every display.
+    void answerEveryScreen(const std::function<void(SystemAnswer answer)>& callback) {
+        if (everyScreenAnswer.state == SystemAnswer::State::Granted) {
+            unlistedDisplays = false;
+        }
+
+        callback(everyScreenAnswer);
+    }
+
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system, the decoder of video files, the native parts of plugins with their screens and answers, the displays of its desktop, and the audio output of a test. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(system);
@@ -732,6 +725,7 @@ class HeadlessHost final : public Host {
         plugin->provide(fonts);
         plugin->provide(videos);
         plugin->provide(nativeReplies);
+        plugin->provide(systemDisplays);
         if (nativeParts) {
             plugin->provide(nativeCalls);
             plugin->provide(screens);
@@ -860,6 +854,16 @@ class HeadlessHost final : public Host {
     std::vector<Display> displays{{.id = "headless", .name = "headless", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1040.0F}, .scale = 1.0F, .refreshRate = 60.0F, .primary = true, .modes = {{.width = 1920, .height = 1080, .refreshRate = 60.0F, .scale = 1.0F}, {.width = 1280, .height = 720, .refreshRate = 60.0F, .scale = 1.0F}}}};
     bool unlistedDisplays = false;
     SystemAnswer everyScreenAnswer{.state = SystemAnswer::State::Granted};
+
+    // The window is on the display that holds most of its frame, like a desktop window.
+    // clang-format off
+    SystemDisplaysService systemDisplays{
+        [this] { return displays; },
+        [this] { return Display::findHolding(displays, frame).id; },
+        [this] { return unlistedDisplays; },
+        [this](const std::function<void(SystemAnswer answer)>& callback) { answerEveryScreen(callback); },
+        [this] { return frame; }};
+    // clang-format on
     bool externalDisplays = false;
     SystemAnswer windowAnswer{.state = SystemAnswer::State::Granted};
     std::vector<math::Rect> screenCutouts;

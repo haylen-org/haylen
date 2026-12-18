@@ -11,16 +11,18 @@
 
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/SystemClient.hpp"
+#include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/Services.hpp"
+#include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
 
 namespace haylen::platform {
 
 // A platform with nothing but what every port must give: what it is, the folders of the user data of its apps and one screen.
-class MinimalServices final : public port::PlatformService, public port::DisplayService {
+class MinimalServices final : public port::PlatformService {
   public:
     void initialize() override {}
 
@@ -30,31 +32,12 @@ class MinimalServices final : public port::PlatformService, public port::Display
         throw std::runtime_error("The minimal platform ships no package.");
     }
 
-    [[nodiscard]] std::vector<Display> getDisplays() override {
-        return {Display{.id = "screen", .bounds = getWindowFrame(), .workArea = getWindowFrame(), .scale = 1.0F, .primary = true}};
-    }
-
-    [[nodiscard]] std::string getWindowDisplayId() override {
-        return "screen";
-    }
-
-    [[nodiscard]] bool hasUnlistedDisplays() override {
-        return false;
-    }
-
-    void requestEveryScreen(std::function<void(SystemAnswer answer)> callback) override {
-        callback({.state = SystemAnswer::State::Granted});
-    }
-
-    [[nodiscard]] math::Rect getWindowFrame() override {
-        return {0.0F, 0.0F, 1920.0F, 1080.0F};
-    }
-
     [[nodiscard]] static port::Services create() {
         const auto services = std::make_shared<MinimalServices>();
         const auto system = std::make_shared<SystemService>("minimal", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
         const auto userData = std::make_shared<UserDataService>([](std::string_view identifier) { return std::filesystem::path("data") / std::string(identifier); }, nullptr, nullptr);
-        return {.platform = services, .displays = services, .provisions = {port::Provision::of(system), port::Provision::of(userData)}};
+        const auto displays = std::make_shared<SystemDisplaysService>([] { return std::vector<Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
+        return {.platform = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays)}};
     }
 
     // The services belong to the process, so the tests that run in one process install them once.
@@ -66,17 +49,13 @@ class MinimalServices final : public port::PlatformService, public port::Display
     static void install() {
         Services::install(create());
     }
+
+  private:
+    static constexpr math::Rect kScreen{0.0F, 0.0F, 1920.0F, 1080.0F};
 };
 
-TEST(ServicesTest, RefusesAPlatformWithoutItsDisplays) {
-    port::Services services = MinimalServices::create();
-    services.displays = nullptr;
-
-    EXPECT_THROW(Services::install(std::move(services)), std::invalid_argument);
-}
-
-TEST(ServicesTest, RefusesAPlatformWithoutItsSystemOrTheFoldersOfItsUserData) {
-    for (const std::string_view service : {SystemClient::kName, UserDataClient::kName}) {
+TEST(ServicesTest, RefusesAPlatformWithoutItsSystemTheFoldersOfItsUserDataOrItsDisplays) {
+    for (const std::string_view service : {SystemClient::kName, UserDataClient::kName, SystemDisplaysClient::kName}) {
         port::Services services = MinimalServices::create();
         std::erase_if(services.provisions, [service](const port::Provision& provision) { return provision.service == service; });
 
@@ -87,7 +66,7 @@ TEST(ServicesTest, RefusesAPlatformWithoutItsSystemOrTheFoldersOfItsUserData) {
 TEST(ServicesTest, InstallsTheServicesOfAProcessOnce) {
     MinimalServices::installOnce();
 
-    EXPECT_EQ(Services::getWindowFrame().width, 1920.0F);
+    EXPECT_EQ(Services::getNativeWindow().handle, nullptr);
     EXPECT_THROW(Services::install(MinimalServices::create()), std::invalid_argument);
 }
 
@@ -97,7 +76,6 @@ TEST(ServicesTest, AnswersForEveryCapabilityThePlatformLacks) {
 
     EXPECT_FALSE(Services::hasDesktop());
     EXPECT_EQ(Services::getNativeWindow().handle, nullptr);
-    EXPECT_EQ(Services::getWindowFrame().width, 1920.0F);
     EXPECT_EQ(Services::getSafeAreaInsets().top, 0.0F);
     EXPECT_EQ(Services::getOrientation(), Orientation::Landscape);
     EXPECT_EQ(Services::getStatusBarHeight(), 0.0F);

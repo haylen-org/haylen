@@ -12,6 +12,7 @@
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
@@ -24,6 +25,7 @@
 #include "platform/linux/LinuxMonitors.hpp"
 #include "platform/linux/LinuxSettings.hpp"
 #include "platform/linux/LinuxSystem.hpp"
+#include "platform/sdl/LinuxDisplays.hpp"
 
 namespace haylen::platform {
 
@@ -33,7 +35,8 @@ port::Services LinuxServices::create() {
     const auto system = std::make_shared<SystemService>("linux", &LinuxSystem::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&LinuxServices::getUserDataDirectory, nullptr, nullptr);
-    return {.platform = services, .displays = services, .desktop = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
+    const auto displays = std::make_shared<SystemDisplaysService>(&sdl::LinuxDisplays::read, &sdl::LinuxDisplays::getWindowDisplayId, &LinuxDesktop::getFrame);
+    return {.platform = services, .desktop = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
 }
 
 void LinuxServices::initialize() {
@@ -101,29 +104,8 @@ void LinuxServices::setWindowBackground(const math::Color& value) {
     LinuxDesktop::setBackground(value);
 }
 
-math::Rect LinuxServices::getWindowFrame() {
-    return LinuxDesktop::getFrame();
-}
-
 void LinuxServices::setWindowFrame(const math::Rect& value) {
     LinuxDesktop::setFrame(value);
-}
-
-std::vector<Display> LinuxServices::getDisplays() {
-    return LinuxDesktop::getDisplays();
-}
-
-std::string LinuxServices::getWindowDisplayId() {
-    return LinuxDesktop::getWindowDisplayId();
-}
-
-// Every display of the device is in the list, so a request for every screen has nothing to ask for.
-bool LinuxServices::hasUnlistedDisplays() {
-    return false;
-}
-
-void LinuxServices::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {
-    callback({.state = SystemAnswer::State::Granted});
 }
 
 void LinuxServices::setMousePassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) {

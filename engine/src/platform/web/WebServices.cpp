@@ -21,6 +21,7 @@
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/ScreensService.hpp"
+#include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/VideoDecodersService.hpp"
@@ -132,7 +133,8 @@ port::Services WebServices::create() {
     const auto userData = std::make_shared<UserDataService>(&WebServices::getUserDataDirectory, &WebServices::persistUserData, &WebServices::getUserDataRefusal);
     const auto nativeCalls = std::make_shared<NativeCallsService>(&WebServices::getNativePlugins, &WebServices::dispatch, &WebServices::cancel, &WebServices::reportError);
     const auto screens = std::make_shared<ScreensService>(&WebServices::openScreen, &WebServices::cancelScreen);
-    return {.platform = services, .displays = services, .screen = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
+    const auto displays = std::make_shared<SystemDisplaysService>(&WebDisplays::getDisplays, &WebDisplays::getWindowDisplayId, &WebDisplays::hasUnlistedDisplays, &WebPage::requestEveryScreen, &WebServices::getWindowFrame);
+    return {.platform = services, .screen = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
 }
 
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.
@@ -197,22 +199,6 @@ std::string WebServices::getUserDataRefusal() {
 // The canvas is the window, and the page gives it no desktop.
 math::Rect WebServices::getWindowFrame() {
     return {0.0F, 0.0F, NativeWindow::getFramebufferSize().x / NativeWindow::getScale(), NativeWindow::getFramebufferSize().y / NativeWindow::getScale()};
-}
-
-std::vector<Display> WebServices::getDisplays() {
-    return WebDisplays::getDisplays();
-}
-
-std::string WebServices::getWindowDisplayId() {
-    return WebDisplays::getWindowDisplayId();
-}
-
-bool WebServices::hasUnlistedDisplays() {
-    return WebDisplays::hasUnlistedDisplays();
-}
-
-void WebServices::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {
-    WebPage::requestEveryScreen(std::move(callback));
 }
 
 math::Insets WebServices::getSafeAreaInsets() {

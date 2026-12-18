@@ -16,6 +16,7 @@ haylen_port(
   VARN_DRIVER_SOURCES "PROCESS=${CMAKE_CURRENT_LIST_DIR}/TestPortProcessRunner.cpp"
   RUNTIME_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/TestPortAudioOutput.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/TestPortDisplays.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortHost.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortRuntime.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortServices.cpp"
