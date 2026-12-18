@@ -17,6 +17,7 @@ class LuaBenchmark final {
   public:
     static int run(const std::filesystem::path& folder) {
         platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-lua-benchmark");
+        host.launchProcess();
         const std::shared_ptr<io::Package> package = io::Package::open(folder);
         auto application = std::make_unique<lua::Application>();
         core::PluginSet plugins = core::Engine::createPlugins(host, *application);

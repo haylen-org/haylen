@@ -19,10 +19,12 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
+#include "haylen/platform/SystemClient.hpp"
 #include "haylen/port/AudioOutput.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/Host.hpp"
@@ -35,8 +37,10 @@
 #include "platform/headless/HeadlessBackgroundAudio.hpp"
 #include "platform/headless/HeadlessCrashReports.hpp"
 #include "platform/headless/HeadlessNetwork.hpp"
+#include "platform/headless/HeadlessSystem.hpp"
 #include "platform/headless/HeadlessTextInput.hpp"
 #include "platform/headless/HeadlessTurnScreen.hpp"
+#include "platform/headless/HeadlessUserData.hpp"
 
 namespace haylen::platform {
 
@@ -178,10 +182,10 @@ class HeadlessHost final : public Host {
         return textInput;
     }
     [[nodiscard]] bool hasPointerDevice() const noexcept override {
-        return pointerDevice;
+        return systemClient.hasPointerDevice();
     }
     [[nodiscard]] bool hasKeyRepeats() const noexcept override {
-        return keyRepeats;
+        return systemClient.hasKeyRepeats();
     }
     [[nodiscard]] bool isScreenKeptOn() const noexcept override {
         return screenKeptOn;
@@ -286,9 +290,6 @@ class HeadlessHost final : public Host {
         return externalDisplays;
     }
 
-    [[nodiscard]] std::string_view getPlatformName() const noexcept override {
-        return "headless";
-    }
     [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice() override;
 
     // The null device of the app that runs, which tests read what the frames did from, while the host draws through it.
@@ -319,17 +320,9 @@ class HeadlessHost final : public Host {
     void setTakingFrames(bool value) noexcept {
         takingFrames = value;
     }
-    [[nodiscard]] std::filesystem::path getUserDataDirectory(std::string_view identifier) override;
-    void persistUserData() override {
-        ++persistCount;
-    }
-    [[nodiscard]] std::string getUserDataRefusal() override {
-        return userDataRefusal;
-    }
-
     // Keeps the user data from the apps that start afterwards with the sentence, as a web page whose user data another tab holds does, or gives it back with an empty text.
     void setUserDataRefusal(std::string value) {
-        userDataRefusal = std::move(value);
+        userData.setRefusal(std::move(value));
     }
     [[nodiscard]] math::Insets getSafeAreaInsets() const override {
         return safeAreaInsets;
@@ -357,9 +350,6 @@ class HeadlessHost final : public Host {
     }
     void reportError(const core::Json& report) override {
         errorReports.push_back(report);
-    }
-    [[nodiscard]] SystemInfo getSystemInfo() const override {
-        return systemInfo;
     }
     [[nodiscard]] Theme getTheme() const override {
         return systemState.getTheme();
@@ -479,12 +469,12 @@ class HeadlessHost final : public Host {
         gamepads.at(index) = std::move(state);
     }
     void setPointerDevice(bool value) noexcept {
-        pointerDevice = value;
+        system.setPointerDevice(value);
     }
 
     // Makes the keyboard of the headless platform report presses and releases alone, as the hardware keyboards of iPhones and iPads do, for the UIs that the engine creates afterwards.
     void setKeyRepeats(bool value) noexcept {
-        keyRepeats = value;
+        system.setKeyRepeats(value);
     }
 
     // Opens the headless window with the samples of `window.sampleCount` of `haylen.json`, which the null device then draws the window with.
@@ -553,7 +543,7 @@ class HeadlessHost final : public Host {
 
     // What the headless system reports to the apps that start after the change. It starts as a desktop of the operating system the tests run on.
     void setSystemInfo(SystemInfo value) {
-        systemInfo = std::move(value);
+        system.setInfo(std::move(value));
     }
 
     // Change the theme, the battery, the power saving, the time zone, the accessibility settings and the languages from any thread, the way platform services report them. The engine publishes the change at its next frame.
@@ -674,7 +664,7 @@ class HeadlessHost final : public Host {
         return turnScreen.getShown();
     }
     [[nodiscard]] int getPersistCount() const noexcept {
-        return persistCount;
+        return userData.getPersists();
     }
     [[nodiscard]] const std::vector<PlatformCall>& getPlatformCalls() const noexcept {
         return platformCalls;
@@ -706,16 +696,16 @@ class HeadlessHost final : public Host {
         return cancelledScreens;
     }
 
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader and the fonts of the system. The plugins of the process of the host take it first.
-    [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
-        auto plugin = std::make_unique<RuntimePlugin>("headless");
-        plugin->provide(backgroundAudio);
-        plugin->provide(crashReports);
-        plugin->provide(network);
-        plugin->provide(turnScreen);
-        plugin->provide(screenReader);
-        plugin->provide(fonts);
-        return plugin;
+    // Starts the plugins of the process before the first engine, the plugin of the headless runtime first and then the plugins that the function adds, as the process of a platform does.
+    void launchProcess(const std::function<void(core::PluginSet& process)>& configure = {}) {
+        core::PluginSet process(kernel);
+        process.addBuiltIn(createRuntimePlugin());
+        if (configure) {
+            configure(process);
+        }
+
+        kernel.configure(std::move(process));
+        kernel.launch(core::Kernel::Phase::Ready);
     }
 
     // The report file and the context that the engine handed the reports of native crashes.
@@ -762,6 +752,20 @@ class HeadlessHost final : public Host {
     }
 
   private:
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader and the fonts of the system. The plugins of the process of the host take it first.
+    [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
+        auto plugin = std::make_unique<RuntimePlugin>("headless");
+        plugin->provide(system);
+        plugin->provide(userData);
+        plugin->provide(backgroundAudio);
+        plugin->provide(crashReports);
+        plugin->provide(network);
+        plugin->provide(turnScreen);
+        plugin->provide(screenReader);
+        plugin->provide(fonts);
+        return plugin;
+    }
+
     void followDrawable();
 
     // The headless platform has no font of the system until a test gives it one, which draws the code points the test names from a font file.
@@ -800,11 +804,13 @@ class HeadlessHost final : public Host {
         [this](std::string_view text, bool interrupt) { announce(text, interrupt); }
     };
     // clang-format on
+    HeadlessSystem system;
+    SystemClient systemClient = system.getClient();
+    HeadlessUserData userData;
     SystemFontsService fonts{[this](char32_t codePoint) { return findSystemFont(codePoint); }, [this](const SystemFont& font) { return readSystemFont(font); }};
     core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;
     std::function<std::unique_ptr<gpu::Device>()> gpuDeviceMaker;
-    std::filesystem::path dataDirectory;
     math::Vec2 windowSize;
     float dpiScale = 1.0F;
     float maxPixelDensity = 0.0F;
@@ -819,7 +825,6 @@ class HeadlessHost final : public Host {
     NativeViews nativeViews;
     std::vector<std::string> nativePlugins;
     std::vector<core::Json> errorReports;
-    SystemInfo systemInfo;
     SystemState systemState;
     std::vector<Rumble> rumbles;
     input::GamepadMotion::Sensors gamepadMotion;
@@ -872,15 +877,11 @@ class HeadlessHost final : public Host {
     std::string clipboard;
     Cursor cursor = Cursor::Default;
     Orientation orientationLock = Orientation::Any;
-    int persistCount = 0;
-    std::string userDataRefusal;
     bool fullscreen = false;
     bool resizable = true;
     bool holdingMouseModeAnswer = false;
     std::function<void(SystemAnswer answer)> heldMouseModeAnswer;
     bool quitRequested = false;
-    bool pointerDevice = true;
-    bool keyRepeats = true;
     bool screenKeptOn = false;
     int frameRate = 0;
     bool transparencySupported = false;

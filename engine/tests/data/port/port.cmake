@@ -19,6 +19,8 @@ haylen_port(
     "${CMAKE_CURRENT_LIST_DIR}/TestPortHost.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortRuntime.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortServices.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/TestPortSystem.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/TestPortUserData.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortWindow.cpp"
   DEVICE_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/PortDevice.cpp"

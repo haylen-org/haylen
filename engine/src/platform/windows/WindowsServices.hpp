@@ -17,17 +17,9 @@ namespace haylen::platform {
 class WindowsServices final : public port::PlatformService, public port::DisplayService, public port::DesktopService, public port::VideoService {
   public:
     [[nodiscard]] static port::Services create();
-
-    [[nodiscard]] std::string_view getName() const noexcept override;
     void initialize() override;
     void shutdown() noexcept override;
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
-    [[nodiscard]] std::filesystem::path getUserDataDirectory(std::string_view identifier) override;
-    void persistUserData() override;
-    [[nodiscard]] std::string getUserDataRefusal() override;
-    [[nodiscard]] SystemInfo getSystemInfo() override;
-    [[nodiscard]] bool hasPointerDevice() const noexcept override;
-    [[nodiscard]] bool hasKeyRepeats() const noexcept override;
 
     [[nodiscard]] std::vector<Display> getDisplays() override;
     [[nodiscard]] std::string getWindowDisplayId() override;
@@ -47,6 +39,7 @@ class WindowsServices final : public port::PlatformService, public port::Display
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
 
   private:
+    [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
 };
 

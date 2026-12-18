@@ -35,15 +35,7 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
     }
 
     // The plugins of the process start before the first engine, the plugin of the headless runtime first, as they do in the headless player.
-    core::Kernel& kernel = headlessHost.getKernel();
-    core::PluginSet process(kernel);
-    process.addBuiltIn(headlessHost.createRuntimePlugin());
-    if (options.processPlugins) {
-        options.processPlugins(process);
-    }
-
-    kernel.configure(std::move(process));
-    kernel.launch(core::Kernel::Phase::Ready);
+    headlessHost.launchProcess(options.processPlugins);
 
     files.try_emplace("haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests"})");
 

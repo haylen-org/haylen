@@ -718,6 +718,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElement.cpp
   src/platform/AccessibilityMirror.cpp
+  src/platform/SystemService.cpp
   src/platform/AccessibilityRelay.cpp
   src/platform/AppPlugin.cpp
   src/platform/AudioStream.cpp
@@ -1201,6 +1202,7 @@ add_library(haylen-platform STATIC
   src/platform/SystemFontReader.cpp
   src/platform/SystemFontsService.cpp
   src/platform/AccessibilityService.cpp
+  src/platform/UserDataService.cpp
   src/platform/GamepadSlots.cpp
   src/platform/GamepadVendors.cpp
   src/platform/FrameCallbackGate.cpp
