@@ -11,7 +11,7 @@ void AndroidGraphics::attachWindow(gpu::Device* device) {
     }
 
     if (device != nullptr) {
-        device->attachSurface(*describeSurface(device->getApi()));
+        device->attachSurface(describeSurface(device->getApi()));
     }
 }
 
@@ -39,30 +39,36 @@ void AndroidGraphics::detachWindow(gpu::Device* device) noexcept {
     }
 }
 
-// A window takes the frames of one graphics API at a time, so a device that draws into it directly first ends the context of OpenGL ES that an earlier app drew through. A device of OpenGL ES draws through a new context once the GPU lost the one before, which its device or EGL reported, and one made while the activity has no window waits for one, like a device whose window went.
-std::unique_ptr<gpu::Device> AndroidGraphics::createDevice(gpu::Device::Api value, bool renewed) {
-    const gpu::DeviceOptions options{.validation = kValidation};
+void AndroidGraphics::open(gpu::Device::Api value) {
+    api = value;
     if (!gpu::Devices::usesGlContext(value)) {
         egl.reset();
-        return gpu::Devices::create(value, describeSurface(value), options);
+        return;
     }
 
-    if (renewed || egl == nullptr || egl->isLost()) {
-        egl.reset();
-        egl = std::make_unique<AndroidEglContext>(settings.sampleCount, kValidation);
+    if (egl == nullptr || egl->isLost()) {
+        makeContext();
     }
+}
 
-    ANativeWindow* native = window.getNative();
-    if (native != nullptr) {
+void AndroidGraphics::renewContext() {
+    if (gpu::Devices::usesGlContext(api)) {
+        makeContext();
+    }
+}
+
+gpu::Surface AndroidGraphics::describeWindow(bool& detached) const {
+    detached = window.getNative() == nullptr;
+    return describeSurface(api);
+}
+
+// A context made while the activity has no window takes the window once it comes, as `attachWindow` hands it.
+void AndroidGraphics::makeContext() {
+    egl.reset();
+    egl = std::make_unique<AndroidEglContext>(settings.sampleCount, kValidation);
+    if (ANativeWindow* native = window.getNative()) {
         egl->attachWindow(*native);
     }
-
-    std::unique_ptr<gpu::Device> device = gpu::Devices::create(value, describeSurface(value), options);
-    if (native == nullptr) {
-        device->detachSurface();
-    }
-
-    return device;
 }
 
 gpu::Surface AndroidGraphics::describeOutput(ANativeWindow& native, int width, int height, std::unique_ptr<gpu::GlContext>& drawable) const {
@@ -74,19 +80,14 @@ gpu::Surface AndroidGraphics::describeOutput(ANativeWindow& native, int width, i
     return {.kind = gpu::Surface::Kind::Android, .window = &native, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
 }
 
-// A device that draws into the window directly has no surface while the activity has no window, and one of OpenGL ES always draws through the context.
-std::optional<gpu::Surface> AndroidGraphics::describeSurface(gpu::Device::Api value) const {
+// A device of OpenGL ES always draws through the context, and any other device draws into the window, which is missing while the activity has none.
+gpu::Surface AndroidGraphics::describeSurface(gpu::Device::Api value) const {
     const gpu::Surface::Size size = window.getSurfaceSize();
     if (gpu::Devices::usesGlContext(value)) {
-        return gpu::Surface{.kind = gpu::Surface::Kind::Gl, .gl = egl.get(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
+        return {.kind = gpu::Surface::Kind::Gl, .gl = egl.get(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
     }
 
-    ANativeWindow* native = window.getNative();
-    if (native == nullptr) {
-        return std::nullopt;
-    }
-
-    return gpu::Surface{.kind = gpu::Surface::Kind::Android, .window = native, .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
+    return {.kind = gpu::Surface::Kind::Android, .window = window.getNative(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
 }
 
 } // namespace haylen::platform

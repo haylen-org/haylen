@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <exception>
 #include <format>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -21,9 +22,9 @@
 #include <SDL3/SDL_touch.h>
 #include <SDL3/SDL_video.h>
 
-#include "gpu/Devices.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -70,25 +71,6 @@ int Runtime::run(int argc, char* argv[]) {
     Player::shutdownProcess();
 #endif
     return status != 0 ? status : Player::getExitStatus();
-}
-
-// The device starts in `prepareDevice`, and on Apple platforms every device that draws the window paces its frames where it can, through the display link of its layer.
-std::unique_ptr<gpu::Device> Runtime::createDevice() {
-    std::unique_ptr<gpu::Device> device = std::move(openedDevice);
-#if defined(__APPLE__)
-    AppleFramePacer::followDevice(device.get());
-#endif
-    return device;
-}
-
-// The device of every app after the first, and the one that replaces a lost device, start through the graphics startup of the player too.
-bool Runtime::prepareDevice() {
-    if (openedDevice == nullptr) {
-        StartupWindow target(window);
-        openedDevice = Player::openGpuDevice(target);
-    }
-
-    return openedDevice != nullptr;
 }
 
 void Runtime::post(const platform::Event& event) {
@@ -252,15 +234,6 @@ Player::Options Runtime::getPlayerOptions() noexcept {
 }
 
 // Debug builds validate every call of the graphics API, and the app picks the GPU of a machine that has two.
-gpu::DeviceOptions Runtime::getDeviceOptions() noexcept {
-#if defined(NDEBUG)
-    constexpr bool validation = false;
-#else
-    constexpr bool validation = true;
-#endif
-    return {.validation = validation, .lowPower = Player::getOpeningConfig().window.lowPowerGpu};
-}
-
 SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     running = this;
 #if defined(_WIN32)
@@ -268,7 +241,7 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 #endif
     try {
-        Player::create(argc, argv, std::make_unique<Host>(*this), getPlayerOptions());
+        Player::create(argc, argv, std::make_unique<Host>(), getPlayerOptions());
         playerCreated = true;
     } catch (const std::exception& error) {
         return failStart(std::format("The player could not start: {}", error.what()));
@@ -367,47 +340,7 @@ bool Runtime::openWindow() {
 #if defined(__APPLE__)
     AppleApplication::prepareWindow(Player::getOpeningConfig());
 #endif
-    StartupWindow target(window);
-    openedDevice = Player::openGpuDevice(target);
-    return openedDevice != nullptr;
-}
-
-// A page makes the device that replaces a lost one only once the browser restored the WebGL2 context of its canvas.
-bool Runtime::StartupWindow::prepare(gpu::Device::Api api, bool renewed) {
-    if (renewed && window.isGlContextLost()) {
-        return false;
-    }
-
-    return gpu::Devices::prepare(api, getDeviceOptions());
-}
-
-gpu::Device::Api Runtime::StartupWindow::getApi() const noexcept {
-    return window.getApi();
-}
-
-void Runtime::StartupWindow::open(gpu::Device::Api api) {
-    window.open(Player::getOpeningConfig().window, api);
-    if (const std::optional<math::Rect> frame = Player::getOpeningFrame()) {
-        RuntimeServices::find<DesktopClient>(Player::getKernel()).setWindowFrame(*frame);
-    }
-}
-
-bool Runtime::StartupWindow::hasArea() {
-    window.refresh();
-    return window.getSurfaceSize().hasArea();
-}
-
-// A context of OpenGL that the GPU lost takes no more commands, so the device that replaces a lost one draws through a new context.
-std::unique_ptr<gpu::Device> Runtime::StartupWindow::createDevice(gpu::Device::Api api, bool renewed) {
-    if (renewed) {
-        window.renewGlContext();
-    }
-
-    return gpu::Devices::create(api, window.getSurface(), getDeviceOptions());
-}
-
-void Runtime::StartupWindow::close() noexcept {
-    window.close();
+    return Player::openGpuDevice();
 }
 
 // A runtime that closes never starts again, such as one that the system stopped at once from outside the frames, which AppKit does as it handles the quit of the Dock and of logging out.
@@ -587,7 +520,6 @@ void Runtime::quit() noexcept {
     }
 
     platform::NativeWindow::install(nullptr);
-    openedDevice.reset();
     outputs.closeAll();
     window.close();
     running = nullptr;

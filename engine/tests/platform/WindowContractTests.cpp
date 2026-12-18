@@ -5,8 +5,11 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/gpu/Device.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/FullscreenTarget.hpp"
+#include "haylen/platform/GpuApi.hpp"
+#include "haylen/platform/GpuSurface.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowClient.hpp"
@@ -21,6 +24,34 @@ class WindowContractTest : public ::testing::Test {
     // A window that records what the engine asks of it and answers every request with the answer that the test gives it.
     class Recorder final : public WindowProvider {
       public:
+        void openFor(GpuApi value) override {
+            api = value;
+        }
+
+        [[nodiscard]] GpuApi getApi() noexcept override {
+            return api;
+        }
+
+        [[nodiscard]] bool hasArea() noexcept override {
+            return true;
+        }
+
+        [[nodiscard]] GpuSurface getSurface() override {
+            return {.kind = GpuSurfaceKind::Gl, .width = 1280, .height = 720, .windowWidth = 1280, .windowHeight = 720, .sampleCount = 4, .vsync = true, .detached = true};
+        }
+
+        [[nodiscard]] bool isContextLost() noexcept override {
+            return false;
+        }
+
+        void renewContext() override {
+            ++renewals;
+        }
+
+        void closeSurface() noexcept override {
+            api = GpuApi::None;
+        }
+
         [[nodiscard]] math::Vec2 getFramebufferSize() noexcept override {
             return {1280.0F, 720.0F};
         }
@@ -101,6 +132,8 @@ class WindowContractTest : public ::testing::Test {
         Window::Cursor cursor = Window::Cursor::Default;
         Window::MouseMode mouseMode = Window::MouseMode::Normal;
         std::int32_t frameRate = 0;
+        GpuApi api = GpuApi::None;
+        int renewals = 0;
     };
 
     Recorder window;
@@ -156,6 +189,30 @@ TEST_F(WindowContractTest, HandsTheWindowItselfThroughTheContract) {
     EXPECT_EQ(client.getFramebufferSize(), (math::Vec2{1280.0F, 720.0F}));
     EXPECT_FLOAT_EQ(client.getDpiScale(), 2.0F);
     EXPECT_TRUE(client.canBeTransparent());
+}
+
+TEST_F(WindowContractTest, OpensTheSurfaceOfEveryGraphicsApiThroughTheContract) {
+    for (const auto& [name, api] : gpu::Device::kApiNames) {
+        client.openFor(ContractWindow::write(api));
+
+        EXPECT_EQ(ContractWindow::read(client.getApi()), api) << name;
+    }
+
+    client.closeSurface();
+
+    EXPECT_EQ(window.api, GpuApi::None);
+}
+
+TEST_F(WindowContractTest, HandsTheSurfaceOfTheWindowWithoutItsDrawableThroughTheContract) {
+    client.openFor(ContractWindow::write(gpu::Device::Api::OpenGlEs));
+    client.renewContext();
+
+    const GpuSurface surface = client.getSurface();
+
+    EXPECT_EQ(window.renewals, 1);
+    EXPECT_EQ(surface.kind, GpuSurfaceKind::Gl);
+    EXPECT_EQ(surface.sampleCount, 4);
+    EXPECT_TRUE(surface.detached);
 }
 
 } // namespace haylen::platform

@@ -3,9 +3,11 @@
 #include <format>
 #include <functional>
 
+#include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "platform/ContractAnswers.hpp"
+#include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
@@ -15,6 +17,40 @@
 #include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
+
+void AndroidWindowService::openFor(GpuApi api) {
+    AndroidRuntime::get().getGraphics().open(ContractWindow::read(api));
+}
+
+GpuApi AndroidWindowService::getApi() noexcept {
+    return ContractWindow::write(AndroidRuntime::get().getGraphics().getApi());
+}
+
+// A device starts while the activity has no window, detached until the window comes, as it does when the window goes.
+bool AndroidWindowService::hasArea() noexcept {
+    return true;
+}
+
+GpuSurface AndroidWindowService::getSurface() {
+    bool detached = false;
+    const gpu::Surface surface = AndroidRuntime::get().getGraphics().describeWindow(detached);
+    GpuSurface described = ContractOutputs::write(surface);
+    described.detached = detached;
+    return described;
+}
+
+// The context of the activity is ready for a new device whenever it lost the one before.
+bool AndroidWindowService::isContextLost() noexcept {
+    return false;
+}
+
+void AndroidWindowService::renewContext() {
+    AndroidRuntime::get().getGraphics().renewContext();
+}
+
+void AndroidWindowService::closeSurface() noexcept {
+    AndroidRuntime::get().getGraphics().close();
+}
 
 math::Vec2 AndroidWindowService::getFramebufferSize() noexcept {
     return NativeWindow::getFramebufferSize();

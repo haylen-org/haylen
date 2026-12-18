@@ -14,14 +14,11 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_mouse.h>
 
-#include "gpu/Devices.hpp"
 #include "haylen/core/AppConfig.hpp"
-#include "haylen/gpu/Device.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
-#include "platform/GraphicsStartup.hpp"
 #include "platform/Player.hpp"
 #include "platform/sdl/Events.hpp"
 #include "platform/sdl/OutputWindows.hpp"
@@ -98,10 +95,6 @@ class Runtime final {
     }
 #endif
 
-    // Hands over the GPU device that started with the window, or creates another one for the window, as an app that replaces the last one asks for it. Another one needs its graphics API prepared first, which `prepareDevice` reports.
-    [[nodiscard]] std::unique_ptr<gpu::Device> createDevice();
-    [[nodiscard]] bool prepareDevice();
-
     // Shows a window that opened hidden until the app drew its first complete frame.
     void showWhenComplete();
 
@@ -140,22 +133,6 @@ class Runtime final {
 #endif
 
   private:
-    // The window of the runtime as the graphics startup drives it, which places the window where `haylen.json` puts it on the desktop once it opens.
-    class StartupWindow final : public GraphicsStartup::Window {
-      public:
-        explicit StartupWindow(sdl::Window& target) noexcept : window(target) {}
-
-        [[nodiscard]] bool prepare(gpu::Device::Api api, bool renewed) override;
-        [[nodiscard]] gpu::Device::Api getApi() const noexcept override;
-        void open(gpu::Device::Api api) override;
-        [[nodiscard]] bool hasArea() override;
-        [[nodiscard]] std::unique_ptr<gpu::Device> createDevice(gpu::Device::Api api, bool renewed) override;
-        void close() noexcept override;
-
-      private:
-        sdl::Window& window;
-    };
-
     // The highest number of iterations per second while the window shows nothing, minimized or hidden, which the display no longer paces, so the app keeps running timers and network callbacks without spending a core.
     static constexpr int kHiddenRate = 60;
 
@@ -179,7 +156,6 @@ class Runtime final {
     static bool SDLCALL onFilter(void* state, SDL_Event* event);
     static SDL_AppResult onEvent(void* state, SDL_Event* event);
     static void onQuit(void* state, SDL_AppResult result);
-    [[nodiscard]] static gpu::DeviceOptions getDeviceOptions() noexcept;
     [[nodiscard]] static Player::Options getPlayerOptions() noexcept;
     [[nodiscard]] static bool isHiddenUntilComplete() noexcept;
     [[nodiscard]] static SDL_AppResult failStart(const std::string& reason);
@@ -214,7 +190,6 @@ class Runtime final {
     FrameTimer timer;
     FrameRateGate frameRate;
     std::vector<platform::Event> translated;
-    std::unique_ptr<gpu::Device> openedDevice;
     bool transparent = false;
     bool started = false;
     bool closing = false;
