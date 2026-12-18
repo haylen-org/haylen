@@ -133,11 +133,10 @@ class ComponentFixture {
         return events.back();
     }
 
-    // Runs a frame and counts the vertices the GUI window drew, where every glyph adds four.
-    // Counts what the GUIs draw: the ImGui vertices of their window and the glyphs their text draws through the renderer.
+    // Runs a frame and counts what the GUIs draw through the renderer, where every glyph and shape adds one.
     [[nodiscard]] int countDrawn() {
         frames();
-        return UiFixture::getGuiDrawList(getUi()).VtxBuffer.Size + static_cast<int>(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances);
+        return static_cast<int>(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances);
     }
 
     std::unique_ptr<test::EngineFixture> fixture;

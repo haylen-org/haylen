@@ -212,16 +212,6 @@ const ImDrawData& UiFixture::getDrawData(plugins::UiPlugin& ui) {
     return *data;
 }
 
-const ImDrawList& UiFixture::getGuiDrawList(plugins::UiPlugin& ui) {
-    ui.getBackend().makeCurrent();
-    const ImGuiWindow* window = ImGui::FindWindowByName("##haylen-guis");
-    if (window == nullptr || window->DrawList == nullptr) {
-        throw std::logic_error("The UI has no window of the GUIs.");
-    }
-
-    return *window->DrawList;
-}
-
 bool UiFixture::isFocused(const ui::Gui& gui, std::string_view id) {
     const ui::FocusNavigator& focus = getUi().getFocus();
     return focus.getFocusedGui() == &gui && focus.getFocusedName() == id;
