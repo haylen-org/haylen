@@ -1,6 +1,39 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "enums": [
+    {
+      "name": "AnswerState",
+      "documentation": "How the system answered a call that it may refuse.",
+      "values": [
+        {"name": "granted", "documentation": "The call did its work."},
+        {"name": "prompt", "documentation": "The system did not show the prompt that the call needs, such as a browser without a recent input of the person."},
+        {"name": "denied", "documentation": "The person or the system refused the call."},
+        {"name": "unsupported", "documentation": "The platform has no such capability, or the project of the app lacks a requirement."}
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "name": "AnswerRequirement",
+      "documentation": "What the app lacks for a call, such as a feature of the permissions policy of a page.",
+      "fields": [
+        {"name": "kind", "type": "string", "documentation": "The kind of the requirement, such as `permissionsPolicy`."},
+        {"name": "name", "type": "string", "documentation": "The name of what is missing."},
+        {"name": "file", "type": "string", "documentation": "The file of the app that adds it."},
+        {"name": "snippet", "type": "string", "documentation": "What the file takes."}
+      ]
+    },
+    {
+      "name": "Answer",
+      "documentation": "The answer of a call that the system may refuse, which the engine hands the app as a state of one vocabulary on every platform.",
+      "fields": [
+        {"name": "state", "type": "enum<AnswerState>", "documentation": "How the system answered."},
+        {"name": "missing", "type": "list<struct<AnswerRequirement>>", "documentation": "What the app lacks, for an answer of `unsupported`."},
+        {"name": "message", "type": "string", "documentation": "The sentence that says why the call did not do its work, or an empty text."}
+      ]
+    }
+  ],
   "interfaces": [
     {
       "name": "VideoDecoder",
@@ -1455,6 +1488,87 @@
           "parameters": [
             {"name": "restored", "type": "struct<Restored>", "documentation": "The end of the screen."}
           ]
+        }
+      ]
+    },
+    {
+      "name": "SystemDisplays",
+      "kind": "singleton",
+      "documentation": "The displays of the device and where the window of the app shows among them, which the runtime of every platform provides, since every platform has at least the display that shows the app. The engine lists them with the displays that plugins add through `haylen.platform.Displays`.",
+      "structs": [
+        {
+          "name": "Mode",
+          "documentation": "A mode that a display can run in for exclusive fullscreen, in pixels.",
+          "fields": [
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "refreshRate", "type": "f32", "documentation": "The refreshes per second, or 0 where the system does not tell."},
+            {"name": "scale", "type": "f32", "documentation": "The pixels in each point."}
+          ]
+        },
+        {
+          "name": "Display",
+          "documentation": "A display of the device.",
+          "fields": [
+            {"name": "id", "type": "string", "documentation": "The id of the display, which stays the same while the display stays connected."},
+            {"name": "name", "type": "string", "documentation": "The name that the system gives the display."},
+            {"name": "bounds", "type": "rect", "documentation": "The area of the display in points, with y down from the top left corner of the primary display."},
+            {"name": "workArea", "type": "rect", "documentation": "The part of the bounds that the bars and docks of the system leave free."},
+            {"name": "scale", "type": "f32", "documentation": "The pixels in each point."},
+            {"name": "refreshRate", "type": "f32", "documentation": "The refreshes per second, or 0 where the system does not tell."},
+            {"name": "primary", "type": "bool", "documentation": "Whether the system calls it the primary display."},
+            {"name": "modes", "type": "list<struct<Mode>>", "documentation": "The modes for exclusive fullscreen, or none where the platform has no such fullscreen."}
+          ]
+        },
+        {
+          "name": "List",
+          "documentation": "The displays of the device.",
+          "fields": [
+            {"name": "displays", "type": "list<struct<Display>>", "documentation": "Every display, at least one."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDisplays",
+          "documentation": "Returns every display of the device, at least one, which stay valid until the next call. A device whose system hides some displays until the person lets the app see every screen, as a browser does, lists only the ones it shows.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<List>", "documentation": "The displays."}
+        },
+        {
+          "name": "getWindowDisplayId",
+          "documentation": "Returns the id of the display that shows the window of the app.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The id of the display."}
+        },
+        {
+          "name": "hasUnlistedDisplays",
+          "documentation": "Returns whether the device has displays that `getDisplays` leaves out until the person lets the app see every screen.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether displays are left out."}
+        },
+        {
+          "name": "requestEveryScreen",
+          "documentation": "Asks the system to list every display of the device, and answers once on the frame thread with `granted` once `getDisplays` holds them, or with `denied` or `unsupported` and the sentence that says why. A platform that lists every display already answers `granted` at once.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "getWindowFrame",
+          "documentation": "Returns the content area of the window in points, with y down from the top left corner of the primary display, which is the whole display where the window fills it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "rect", "documentation": "The frame of the window."}
         }
       ]
     }

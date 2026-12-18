@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "haylen/platform/WindowSizeClient.hpp"
+#include "platform/ContractDisplays.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/Services.hpp"
@@ -71,7 +72,7 @@ void NativeHost::setSystemGestures(SystemGestures value) {
 }
 
 // The services of the runtime exist once the plugins of the process started, before the player of the first app makes its host.
-NativeHost::NativeHost(TextInput& platformInput) : system(RuntimeServices::require<SystemClient>(Player::getKernel())), textInput(platformInput) {}
+NativeHost::NativeHost(TextInput& platformInput) : system(RuntimeServices::require<SystemClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), textInput(platformInput) {}
 
 bool NativeHost::hasPointerDevice() const noexcept {
     return system.hasPointerDevice();
@@ -165,7 +166,7 @@ void NativeHost::setFocusable(bool value) {
 }
 
 math::Rect NativeHost::getFrame() const {
-    return Services::getWindowFrame();
+    return systemDisplays.getWindowFrame();
 }
 
 // A window without a desktop to place it on, such as a window of visionOS in the space around the person, takes the size alone where the platform lets the app ask for one.
@@ -191,29 +192,13 @@ void NativeHost::startDrag() {
     Services::startWindowDrag();
 }
 
-std::vector<Display> NativeHost::getDisplays() const {
-    return Services::getDisplays();
-}
-
-std::string NativeHost::getDisplayId() const {
-    return Services::getWindowDisplayId();
-}
-
-bool NativeHost::hasUnlistedDisplays() const {
-    return Services::hasUnlistedDisplays();
-}
-
-void NativeHost::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {
-    Services::requestEveryScreen(std::move(callback));
-}
-
 FullscreenTarget NativeHost::resolveFullscreen(const Fullscreen& value) const {
-    return FullscreenTarget::resolve(getDisplays(), getDisplayId(), value);
+    return FullscreenTarget::resolve(ContractDisplays::read(systemDisplays), systemDisplays.getWindowDisplayId(), value);
 }
 
 void NativeHost::applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {
     const FullscreenTarget target = resolveFullscreen(value);
-    if (target.display.id != getDisplayId() || target.mode) {
+    if (target.display.id != systemDisplays.getWindowDisplayId() || target.mode) {
         callback({.state = SystemAnswer::State::Unsupported, .message = "The window of this platform stays on the display that shows it, in the mode that the system picks."});
         return;
     }

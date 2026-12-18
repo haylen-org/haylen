@@ -16,18 +16,12 @@
 namespace haylen::platform {
 
 // The services of Windows: the platform, its displays, its windows among other windows, the links that start a new process of the app, UI Automation, the fonts of DirectWrite and the video decoder of Media Foundation. Windows has no handler registry in the language of the platform, so native libraries and C++ plugins answer the methods of apps, and it gates none of the permissions of the engine for a desktop app.
-class WindowsServices final : public port::PlatformService, public port::DisplayService, public port::DesktopService {
+class WindowsServices final : public port::PlatformService, public port::DesktopService {
   public:
     [[nodiscard]] static port::Services create();
     void initialize() override;
     void shutdown() noexcept override;
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
-
-    [[nodiscard]] std::vector<Display> getDisplays() override;
-    [[nodiscard]] std::string getWindowDisplayId() override;
-    [[nodiscard]] bool hasUnlistedDisplays() override;
-    void requestEveryScreen(std::function<void(SystemAnswer answer)> callback) override;
-    [[nodiscard]] math::Rect getWindowFrame() override;
 
     void setWindowStyle(const WindowStyle& value) override;
     void setWindowBackground(const math::Color& value) override;

@@ -237,7 +237,7 @@ haylen app package ~/apps/strip --target linux --format installer
 
 ## C++
 
-C++ apps reach the same options through `platform::Window`, which `core::Engine::getWindow()` returns. It has `setDecorated`, `setAlwaysOnTop`, `setShowInTaskbar`, `setFocusable`, `getFrame` and `setFrame`, `setMousePassthrough` with regions in framebuffer pixels, `startDrag`, `getDisplays` and `getDisplayId`, and `canBeTransparent`, `isTransparent` and `setTransparent`. The class `platform::WindowPlacement` reads and resolves the positions of `haylen.json` against the displays of `core::Engine::getDisplays()`, and `core::AppConfig::Window` holds the options of `haylen.json`.
+C++ apps reach the same options through `platform::Window`, which `core::Engine::getWindow()` returns. It has `setDecorated`, `setAlwaysOnTop`, `setShowInTaskbar`, `setFocusable`, `getFrame` and `setFrame`, `setMousePassthrough` with regions in framebuffer pixels, `startDrag`, `canBeTransparent`, `isTransparent` and `setTransparent`. The displays and the one that shows the window come from `core::Engine::getDisplays()`, the class `platform::WindowPlacement` reads and resolves the positions of `haylen.json` against them, and `core::AppConfig::Window` holds the options of `haylen.json`.
 
 ```cpp
 #include "haylen/core/Application.hpp"

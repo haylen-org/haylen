@@ -16,6 +16,7 @@
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
@@ -38,7 +39,8 @@ port::Services WindowsServices::create() {
     const auto system = std::make_shared<SystemService>("windows", &WindowsSystem::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&WindowsServices::getUserDataDirectory, nullptr, nullptr);
-    return {.platform = services, .displays = services, .desktop = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
+    const auto displays = std::make_shared<SystemDisplaysService>(&WindowsDesktop::getDisplays, &WindowsDesktop::getWindowDisplayId, &WindowsDesktop::getFrame);
+    return {.platform = services, .desktop = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
 }
 
 void WindowsServices::initialize() {
@@ -114,29 +116,8 @@ void WindowsServices::setWindowStyle(const WindowStyle& value) {
 // Windows shows the frames that the app drew, so the window needs no color of its own.
 void WindowsServices::setWindowBackground(const math::Color&) {}
 
-math::Rect WindowsServices::getWindowFrame() {
-    return WindowsDesktop::getFrame();
-}
-
 void WindowsServices::setWindowFrame(const math::Rect& value) {
     WindowsDesktop::setFrame(value);
-}
-
-std::vector<Display> WindowsServices::getDisplays() {
-    return WindowsDesktop::getDisplays();
-}
-
-std::string WindowsServices::getWindowDisplayId() {
-    return WindowsDesktop::getWindowDisplayId();
-}
-
-// Every display of the device is in the list, so a request for every screen has nothing to ask for.
-bool WindowsServices::hasUnlistedDisplays() {
-    return false;
-}
-
-void WindowsServices::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {
-    callback({.state = SystemAnswer::State::Granted});
 }
 
 void WindowsServices::setMousePassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) {

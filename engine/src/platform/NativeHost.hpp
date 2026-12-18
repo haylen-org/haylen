@@ -15,6 +15,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/FullscreenTarget.hpp"
 #include "haylen/platform/SystemClient.hpp"
+#include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "platform/Host.hpp"
 #include "platform/KeyboardTranslator.hpp"
@@ -69,9 +70,6 @@ class NativeHost : public Host {
     [[nodiscard]] Passthrough getMousePassthrough() const noexcept override;
     void setMousePassthrough(Passthrough mode, std::span<const math::Polygon::Outline> regions) override;
     void startDrag() override;
-    [[nodiscard]] std::vector<Display> getDisplays() const override;
-    [[nodiscard]] bool hasUnlistedDisplays() const override;
-    void requestEveryScreen(std::function<void(SystemAnswer answer)> callback) override;
 
     // Platforms without outputs end every output they are asked for, with the reason.
     void openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) override;
@@ -86,7 +84,6 @@ class NativeHost : public Host {
 
     // Platforms that connect external displays to every app need nothing.
     void setExternalDisplays(bool value) override;
-    [[nodiscard]] std::string getDisplayId() const override;
 
     [[nodiscard]] bool isFrameTransparent() const noexcept override;
 
@@ -195,6 +192,10 @@ class NativeHost : public Host {
     // Finds what a fullscreen asks for among the displays of the platform. Throws `std::invalid_argument` as `enterFullscreen` describes.
     [[nodiscard]] FullscreenTarget resolveFullscreen(const Fullscreen& value) const;
 
+    [[nodiscard]] const SystemDisplaysClient& getSystemDisplays() const noexcept {
+        return systemDisplays;
+    }
+
     // Ends the output with `Output::Ending::Unsupported` and the reason, which the frame thread reads after the announcement.
     void refuseOutput(std::uint32_t number, std::string reason);
 
@@ -217,6 +218,7 @@ class NativeHost : public Host {
 
   private:
     SystemClient system;
+    SystemDisplaysClient systemDisplays;
     SharedTextInput textInput;
     KeyboardTranslator keyboard;
     std::unordered_map<std::uint32_t, OutputReport> refusedOutputs;

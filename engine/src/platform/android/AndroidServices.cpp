@@ -13,6 +13,7 @@
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/ScreensService.hpp"
+#include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
@@ -44,7 +45,8 @@ port::Services AndroidServices::create() {
     const auto userData = std::make_shared<UserDataService>(&AndroidServices::getUserDataDirectory, nullptr, nullptr);
     const auto nativeCalls = std::make_shared<NativeCallsService>(&JavaBridge::getPlugins, &JavaBridge::dispatch, &JavaBridge::cancel, &JavaBridge::reportError);
     const auto screens = std::make_shared<ScreensService>(&JavaBridge::openScreen, &JavaBridge::cancelScreen);
-    port::Services registered{.platform = services, .displays = services, .screen = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    const auto displays = std::make_shared<SystemDisplaysService>(&AndroidDisplays::getDisplays, &AndroidDisplays::getWindowDisplayId, &AndroidServices::getWindowFrame);
+    port::Services registered{.platform = services, .screen = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 
     // Android 8.1 lacks the media data source that the decoder reads the package through, so it decodes no video.
     if (AndroidVideoDecoder::isAvailable()) {
@@ -93,23 +95,6 @@ std::filesystem::path AndroidServices::getContentStoreDirectory(std::string_view
 // The window of the activity fills its display.
 math::Rect AndroidServices::getWindowFrame() {
     return {0.0F, 0.0F, NativeWindow::getFramebufferSize().x / NativeWindow::getScale(), NativeWindow::getFramebufferSize().y / NativeWindow::getScale()};
-}
-
-std::vector<Display> AndroidServices::getDisplays() {
-    return AndroidDisplays::getDisplays();
-}
-
-std::string AndroidServices::getWindowDisplayId() {
-    return AndroidDisplays::getWindowDisplayId();
-}
-
-// Every display of the device is in the list, so a request for every screen has nothing to ask for.
-bool AndroidServices::hasUnlistedDisplays() {
-    return false;
-}
-
-void AndroidServices::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {
-    callback({.state = SystemAnswer::State::Granted});
 }
 
 math::Insets AndroidServices::getSafeAreaInsets() {

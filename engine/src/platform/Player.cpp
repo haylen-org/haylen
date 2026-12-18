@@ -11,6 +11,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "content/ReleasePackage.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -26,9 +27,11 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/LinksClient.hpp"
 #include "haylen/platform/NativeCallsClient.hpp"
+#include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "io/OverlayPackage.hpp"
+#include "platform/ContractDisplays.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/GraphicsApiOrder.hpp"
 #include "platform/LaunchOptions.hpp"
@@ -140,7 +143,8 @@ std::optional<math::Rect> Player::getOpeningFrame() {
         return std::nullopt;
     }
 
-    return window.position->resolve(getCurrent().host->getDisplays(), {static_cast<float>(window.width), static_cast<float>(window.height)});
+    const std::vector<Display> displays = ContractDisplays::read(RuntimeServices::require<SystemDisplaysClient>(getCurrent().host->getKernel()));
+    return window.position->resolve(displays, {static_cast<float>(window.width), static_cast<float>(window.height)});
 }
 
 void Player::restart(std::shared_ptr<io::Package> source) {
