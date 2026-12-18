@@ -104,7 +104,7 @@ void WindowsVideoDecoder::readPictureFormat() {
 }
 
 // A stride below zero means the rows come from the bottom up, and 32-bit RGB holds blue, green and red with an unused byte.
-VideoDecoder::Read WindowsVideoDecoder::readFrame(Frame& frame) {
+NativeVideoDecoder::Read WindowsVideoDecoder::readFrame(Frame& frame) {
     enterThread();
 
     while (true) {

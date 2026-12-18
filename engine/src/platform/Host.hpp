@@ -27,16 +27,11 @@
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "haylen/platform/ThermalState.hpp"
-#include "haylen/platform/VideoDecoder.hpp"
 #include "haylen/platform/Window.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::core {
 class Kernel;
-}
-
-namespace haylen::io {
-class PackageReader;
 }
 
 namespace haylen::platform {
@@ -101,9 +96,6 @@ class Host : public Window {
 
     // Hands the error that stopped the app to native code as the JSON report of `core::AppError::toJson`, with its `message`, `file`, `line`, `traceback` and `frames`.
     virtual void reportError(const core::Json& report) = 0;
-
-    // Opens a decoder of the video file that the reader reads, which the engine calls on a worker of the I/O pool, so several may open at once. Returns null where the platform has no decoder of video files, and throws `std::runtime_error` for a file the platform cannot decode.
-    [[nodiscard]] virtual std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) = 0;
 
     // Runs the low and the high frequency motors of a gamepad, each from 0 to 1, for the seconds, where the gamepad and the platform rumble, and does nothing elsewhere. Zero intensities stop the gamepad.
     virtual void rumbleGamepad(std::size_t index, float low, float high, float seconds) = 0;

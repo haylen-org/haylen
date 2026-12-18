@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 24 of the contract.
+The engine follows version 25 of the contract.
 
 ## The context core
 
@@ -496,7 +496,66 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+
+### `haylen.platform.VideoDecoder`
+
+An interface. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoDecoderClient` and implements it through `platform::VideoDecoderProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getInfo()` | `struct<Info>` | `any` | None | Answers what the decoder knows of its video. |
+| `readFrame()` | `struct<Frame>` | `any` | `failed` | Decodes the next frame. A decoder with a clock of its own hands its newest frame once, and `waiting` until it shows another one. |
+| `readAudio(until: f64)` | `struct<Audio>` | `any` | `failed` | Decodes the audio up to a time. A decoder with a clock of its own hands what played since the last call. |
+| `seek(seconds: f64)` | Nothing | `any` | `failed` | Moves the decoding to a time, from where the next frame and the next samples come. |
+| `play(rate: f64)` | Nothing | `frame` | None | Plays a decoder with a clock of its own at a rate, while other decoders ignore it. |
+| `pause()` | Nothing | `frame` | None | Pauses a decoder with a clock of its own, while other decoders ignore it. |
+| `getTime()` | `f64` | `frame` | None | Answers the time that a decoder with a clock of its own shows, or 0 for other decoders. |
+| `release()` | Nothing | `any` | None | Lets the decoder go, with the reader of its file. |
+
+#### The enum `VideoDecoder.Read` of platform
+
+What a read of a frame found.
+
+| Value | Description |
+| --- | --- |
+| `frame` | A frame, which the read hands over. |
+| `waiting` | No frame yet, as a decoder with a clock of its own answers until it shows another frame. |
+| `end` | The end of the video. |
+
+#### The struct `VideoDecoder.Info` of platform
+
+What the decoder knows of its video.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `duration` | `f64` | The length of the video in seconds. |
+| `width` | `i32` | The width of the frames in pixels, or 0 while a decoder with a clock of its own does not know it yet. |
+| `height` | `i32` | The height of the frames in pixels. |
+| `sampleRate` | `u32` | The samples per second of the audio of the video. |
+| `channels` | `u32` | The channels of the audio, or 0 for a video without sound. |
+| `clocked` | `bool` | Whether the decoder plays by itself on a clock of its own. |
+
+#### The struct `VideoDecoder.Frame` of platform
+
+What a read of a frame found.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `read` | `enum<Read>` | What the read found. |
+| `pixels` | `bytes` | The picture of a frame as RGBA8 rows without padding, which stays valid until the next read of a frame. |
+| `width` | `i32` | The width of the picture in pixels. |
+| `height` | `i32` | The height of the picture in pixels. |
+| `time` | `f64` | The time of the frame from the start of the video in seconds. |
+
+#### The struct `VideoDecoder.Audio` of platform
+
+The audio that a read of audio decoded.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `samples` | `list<f32>` | The interleaved samples, which stay valid until the next read of audio. |
+| `ended` | `bool` | Whether the audio ended. |
 
 ### `haylen.platform.Accessibility`
 
@@ -1134,6 +1193,16 @@ An event, whose fields beyond `type` carry what its type tells.
 | `memoryLevel` | `enum<SystemState.MemoryLevel>` | How short of memory the device runs, as `lowMemory` reports it. |
 | `output` | `u32` | The output that the event is about or that the pointer is over, or 0 for the window of the app. |
 | `display` | `string` | The display that a plugin provides and that took the input, or an empty text for the window of the app. |
+
+### `haylen.platform.VideoDecoders`
+
+A singleton service. The decoder of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which the video of the engine opens the files of the package with. The C++ layer calls it through `platform::VideoDecodersClient` and implements it through `platform::VideoDecodersProvider`.
+
+Without a provider: This platform has no decoder of video files.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(file: object<io.PackageReader>, path: string)` | `object<VideoDecoder>` | `any` | `failed`, `unsupported` | Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once. |
 
 ## The context scenes
 

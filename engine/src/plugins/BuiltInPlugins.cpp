@@ -44,7 +44,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<Animation2DPlugin>());
     set.addBuiltIn(std::make_unique<Particles2DPlugin>());
     set.addBuiltIn(std::make_unique<AudioPlugin>());
-    set.addBuiltIn(std::make_unique<VideoPlugin>(host));
+    set.addBuiltIn(std::make_unique<VideoPlugin>());
     set.addBuiltIn(std::make_unique<TiledPlugin>());
     set.addBuiltIn(std::make_unique<Nodes2DPlugin>());
     set.addBuiltIn(std::make_unique<Nodes3DPlugin>());
