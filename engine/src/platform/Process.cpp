@@ -17,6 +17,7 @@ std::optional<std::string_view> Process::start(const Runtime& runtime) {
 
     auto plugin = std::make_unique<RuntimePlugin>(runtime.name);
     plugin->provide(getSystemState());
+    plugin->provide(getEventQueue());
     for (void (*add)(RuntimePlugin&) : runtime.capabilities) {
         add(*plugin);
     }
@@ -35,6 +36,12 @@ std::optional<std::string_view> Process::start(const Runtime& runtime) {
 SystemStateService& Process::getSystemState() noexcept {
     static SystemStateService& state = *new SystemStateService();
     return state;
+}
+
+// Other threads may post events until the process ends, so the queue is never destroyed.
+EventQueueService& Process::getEventQueue() noexcept {
+    static EventQueueService& queue = *new EventQueueService();
+    return queue;
 }
 
 } // namespace haylen::platform
