@@ -7,7 +7,7 @@ from haylen.core.tooling_context import ToolingContext
 
 
 class CommitMessages:
-    """Checks commit messages against the rule of the repository: one short lowercase sentence after a type prefix, such as "feature: add scene loading lifecycle", with no body and no trailer. The hook `commit-msg` that `engine configure` installs checks each new message, and continuous integration checks the commits of a push."""
+    """Checks commit messages against the rule of the repository: one short lowercase sentence after a type prefix, such as "feature: add scene loading lifecycle", with no body and no trailer. The hook `commit-msg` that `engine commits --install-hook` installs checks each new message, and continuous integration checks the commits of a push."""
 
     TYPES = ("feature", "fix", "refactor", "perf", "test", "docs", "build", "chore")
     SUBJECT = re.compile(rf"(?:{'|'.join(TYPES)}): [a-z0-9]")
