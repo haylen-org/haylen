@@ -1,6 +1,6 @@
 #include "platform/android/AndroidGraphics.hpp"
 
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 
 namespace haylen::platform {
 
@@ -16,7 +16,7 @@ void AndroidGraphics::attachWindow(gpu::Device* device) {
 }
 
 bool AndroidGraphics::isLost(const gpu::Device& device) const noexcept {
-    const bool contextLost = gpu::DeviceFactory::usesGlContext(device.getApi()) && egl != nullptr && egl->isLost();
+    const bool contextLost = gpu::Devices::usesGlContext(device.getApi()) && egl != nullptr && egl->isLost();
     return device.isLost() || contextLost;
 }
 
@@ -42,9 +42,9 @@ void AndroidGraphics::detachWindow(gpu::Device* device) noexcept {
 // A window takes the frames of one graphics API at a time, so a device that draws into it directly first ends the context of OpenGL ES that an earlier app drew through. A device of OpenGL ES draws through a new context once the GPU lost the one before, which its device or EGL reported, and one made while the activity has no window waits for one, like a device whose window went.
 std::unique_ptr<gpu::Device> AndroidGraphics::createDevice(gpu::Device::Api value, bool renewed) {
     const gpu::DeviceOptions options{.validation = kValidation};
-    if (!gpu::DeviceFactory::usesGlContext(value)) {
+    if (!gpu::Devices::usesGlContext(value)) {
         egl.reset();
-        return gpu::DeviceFactory::create(value, describeSurface(value), options);
+        return gpu::Devices::create(value, describeSurface(value), options);
     }
 
     if (renewed || egl == nullptr || egl->isLost()) {
@@ -57,7 +57,7 @@ std::unique_ptr<gpu::Device> AndroidGraphics::createDevice(gpu::Device::Api valu
         egl->attachWindow(*native);
     }
 
-    std::unique_ptr<gpu::Device> device = gpu::DeviceFactory::create(value, describeSurface(value), options);
+    std::unique_ptr<gpu::Device> device = gpu::Devices::create(value, describeSurface(value), options);
     if (native == nullptr) {
         device->detachSurface();
     }
@@ -77,7 +77,7 @@ gpu::Surface AndroidGraphics::describeOutput(ANativeWindow& native, int width, i
 // A device that draws into the window directly has no surface while the activity has no window, and one of OpenGL ES always draws through the context.
 std::optional<gpu::Surface> AndroidGraphics::describeSurface(gpu::Device::Api value) const {
     const gpu::Surface::Size size = window.getSurfaceSize();
-    if (gpu::DeviceFactory::usesGlContext(value)) {
+    if (gpu::Devices::usesGlContext(value)) {
         return gpu::Surface{.kind = gpu::Surface::Kind::Gl, .gl = egl.get(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
     }
 

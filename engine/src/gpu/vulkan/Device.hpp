@@ -17,7 +17,7 @@
 #include <vk_mem_alloc.h>
 
 #include "gpu/BufferRules.hpp"
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"

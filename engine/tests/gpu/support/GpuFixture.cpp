@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "core/EmbeddedFiles.hpp"
-#include "gpu/DeviceFactory.hpp"
+#include "gpu/Devices.hpp"
 #include "support/Environment.hpp"
 #include "support/EventLoop.hpp"
 
@@ -24,15 +24,15 @@ math::Color GpuFixture::Pixels::at(int x, int y) const {
 std::vector<gpu::Device::Api> GpuFixture::getTestedApis() {
     const std::string requested = Environment::get("HAYLEN_TEST_GRAPHICS_API");
     if (requested.empty()) {
-        const std::span<const gpu::Device::Api> compiled = gpu::DeviceFactory::getCompiledApis();
+        const std::span<const gpu::Device::Api> compiled = gpu::Devices::getApis();
         return {compiled.begin(), compiled.end()};
     }
 
-    return {gpu::DeviceFactory::findApi(requested).value_or(gpu::Device::Api::None)};
+    return {gpu::Devices::findApi(requested).value_or(gpu::Device::Api::None)};
 }
 
 std::string GpuFixture::nameApi(const ::testing::TestParamInfo<gpu::Device::Api>& info) {
-    return std::string(gpu::DeviceFactory::getApiName(info.param));
+    return std::string(gpu::Devices::getApiName(info.param));
 }
 
 bool GpuFixture::isApiRequired() {
@@ -62,7 +62,7 @@ bool GpuFixture::isEnabled(const char* variable) {
 // The tests wait for an API whose device arrives in a later turn of the event loop, such as WebGPU, before they make its device.
 std::unique_ptr<gpu::Device> GpuFixture::makeDevice(gpu::Device::Api api, std::unique_ptr<OffscreenSurface>& surface) {
     const auto deadline = std::chrono::steady_clock::now() + kPrepareTimeout;
-    while (!gpu::DeviceFactory::prepare(api, getDeviceOptions())) {
+    while (!gpu::Devices::prepare(api, getDeviceOptions())) {
         if (std::chrono::steady_clock::now() > deadline) {
             throw std::runtime_error(std::format("The device was not ready within {} seconds.", kPrepareTimeout.count()));
         }
@@ -71,7 +71,7 @@ std::unique_ptr<gpu::Device> GpuFixture::makeDevice(gpu::Device::Api api, std::u
     }
 
     surface = std::make_unique<OffscreenSurface>(api);
-    return gpu::DeviceFactory::create(api, surface->getSurface(), getDeviceOptions());
+    return gpu::Devices::create(api, surface->getSurface(), getDeviceOptions());
 }
 
 void GpuFixture::SetUp() {
@@ -85,10 +85,10 @@ void GpuFixture::SetUp() {
         made = makeDevice(GetParam(), surface);
     } catch (const std::runtime_error& error) {
         if (isApiRequired()) {
-            FAIL() << "The device of \"" << gpu::DeviceFactory::getApiName(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+            FAIL() << "The device of \"" << gpu::Devices::getApiName(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
         }
 
-        GTEST_SKIP() << "The device of \"" << gpu::DeviceFactory::getApiName(GetParam()) << "\" cannot start on this machine: " << error.what();
+        GTEST_SKIP() << "The device of \"" << gpu::Devices::getApiName(GetParam()) << "\" cannot start on this machine: " << error.what();
     }
 
     shaders = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());
