@@ -85,6 +85,11 @@ class ContractType:
             return ContractType(kind, argument=argument)
         return None
 
+    @staticmethod
+    def constant(c_type: str) -> str:
+        """The C type of the items of a list that a call only reads, which keeps a pointer item, such as a data view, a pointer the receiver may take a reference through."""
+        return f"{c_type} const" if c_type.endswith("*") else f"const {c_type}"
+
     def text(self) -> str:
         if self.item is not None:
             return f"list<{self.item.text()}>"
