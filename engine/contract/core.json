@@ -2,6 +2,34 @@
   "context": "core",
   "documentation": "The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler and the holds of the start of the app.",
   "luaModules": ["haylen.events", "haylen.types"],
+  "enums": [
+    {
+      "name": "ProcessMode",
+      "documentation": "How something behaves while the engine is paused. Scenes, autoloads, timers, tweens and sounds each have one. The mode `inherit` takes the mode of the parent, such as the scene below on the stack or the scene that owns a tween, and resolves to `pausable` at the root.",
+      "values": [
+        {
+          "name": "inherit",
+          "documentation": "Takes the mode of the parent."
+        },
+        {
+          "name": "pausable",
+          "documentation": "Runs while the game runs and stops while it is paused."
+        },
+        {
+          "name": "whenPaused",
+          "documentation": "Runs only while the game is paused, such as a pause menu."
+        },
+        {
+          "name": "always",
+          "documentation": "Runs whether the game is paused or not."
+        },
+        {
+          "name": "disabled",
+          "documentation": "Never runs."
+        }
+      ]
+    }
+  ],
   "stages": [
     {
       "name": "platform",

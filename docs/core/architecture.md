@@ -144,7 +144,8 @@ The class `plugins::BuiltInPlugins` in `engine/src/plugins/BuiltInPlugins.cpp` a
 
 | Plugin | Duties |
 | --- | --- |
-| `graphics2d` | Owns the 2D renderer, `graphics2d::Renderer2D`, which `Graphics2DPlugin::getRenderer` returns, adds it to the frame composer as a source of every frame and gives the composer the canvas of the screen. It starts first, so every plugin after it draws in 2D. |
+| `timers` | Owns the timers, `core::TimerScheduler`, which it provides as that source-only service and as `haylen.timers.Timers` of the contract. It counts the time of every frame in `haylen.stage.platform` and fires the timers first in `haylen.stage.update`, so it starts first. |
+| `graphics2d` | Owns the 2D renderer, `graphics2d::Renderer2D`, which `Graphics2DPlugin::getRenderer` returns, adds it to the frame composer as a source of every frame and gives the composer the canvas of the screen. It starts right after the timers, so every plugin after it draws in 2D. |
 | `graphics3d` | Owns the 3D renderer, `graphics3d::Renderer3D`, which `Graphics3DPlugin::getRenderer` returns, and adds it to the frame composer as a source of every frame, so the views of 3D take their places among the canvases of 2D. |
 | `content` | Starts the content manager, which holds the start of the app while its required content downloads, drives its downloads every frame, and draws the update screen while the app waits. |
 | `text` | Owns the registry of the effects and icons that rich text markup names, and registers the asset types `bitmapFont` and `gridFont`. |
@@ -519,7 +520,7 @@ The platform layer keeps playing a frame at every refresh of the display, so inp
 - An asset arrived, the viewport changed, the app has not drawn a complete frame yet, the error screen shows, or a capture of the screen or of the GPU, or a read of the GPU, waits.
 - The app asked for it with `window.requestRedraw`, `Engine::requestRedraw` in C++, or a plugin asked for it with `Frames::requestFrame`.
 
-A frame that a change needed is followed by `Engine::kSettleFrames` frames that draw too, because state that follows input a frame behind, such as the hover and the focus of the UI, settles only then. A frame that the decision skips draws nothing, so the picture of the frame before stays on the screen, and `Engine::isDrawing` answers `false`. It still runs the hooks of `haylen.stage.preUpdate`, the audio and the end of the frame, lets the time of the timers pass with `TimerScheduler::advance` and keeps its time out of the fixed steps with `FrameClock::skipFixedSteps`. So a timer fires on time, and the frame after a long idle neither makes a tween jump nor runs the fixed steps of the idle time.
+A frame that a change needed is followed by `Engine::kSettleFrames` frames that draw too, because state that follows input a frame behind, such as the hover and the focus of the UI, settles only then. A frame that the decision skips draws nothing, so the picture of the frame before stays on the screen, and `Engine::isDrawing` answers `false`. It still runs the hooks of `haylen.stage.platform` and `haylen.stage.preUpdate`, the audio and the end of the frame, and keeps its time out of the fixed steps with `FrameClock::skipFixedSteps`. The timers plugin counts the time of every frame in `haylen.stage.platform` and asks for the frame that fires a timer, so a timer fires on time, and the frame after a long idle neither makes a tween jump nor runs the fixed steps of the idle time.
 
 A plugin whose drawing moves by itself asks for the next frame with `engine.getFrames().requestFrame(owner)` in every frame while it moves, with its own lifetime, `Plugin::getLifetime`, as the owner, so the request lapses once the plugin stops. A request made in `haylen.stage.platform` counts for the frame it runs in, and a request of a later stage for the next frame. The engine asks no plugin whether it moves, so a frame that nothing requested costs nothing. The built-in plugins that change what they draw by themselves ask for frames in `haylen.stage.platform`:
 
@@ -540,6 +541,7 @@ A plugin whose drawing moves by itself asks for the next frame with `engine.getF
 | `platform` | A video stream received a frame. |
 | `returnHold` | A hold that leaves a launched app lasts. |
 | `text` | Rich text that the last frame drew has an effect or a reveal that runs. |
+| `timers` | A timer is due, so it fires in the update of the frame. |
 | `ui` | Something of the UI still moves or waits for time to pass, a transition or a presentation of the navigation moves, ImGui settles, or events of the GUIs wait for the next update. |
 | `video` | A video loads or plays. |
 

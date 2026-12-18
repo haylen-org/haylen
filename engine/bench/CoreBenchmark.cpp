@@ -210,7 +210,8 @@ class CoreBenchmark final {
 
         measure("update 10000 waiting timers", 200, [&clock, &timers] {
             clock.advance(kFrameSeconds);
-            timers.update(clock);
+            timers.count(clock);
+            timers.fire(clock);
         });
 
         core::TimerScheduler due;
@@ -220,7 +221,8 @@ class CoreBenchmark final {
 
         measure("update 10000 timers that fire every frame", 20, [&clock, &due] {
             clock.advance(kFrameSeconds);
-            due.update(clock);
+            due.count(clock);
+            due.fire(clock);
         });
     }
 

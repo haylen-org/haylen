@@ -34,6 +34,10 @@ ProcessMode TimerScheduler::resolveMode(const Options& options) {
 }
 
 Connection TimerScheduler::add(float interval, float delay, int count, std::function<void()> callback, Options options) {
+    if (closed) {
+        throw std::logic_error("The app stopped, so it starts no more timers.");
+    }
+
     if (!callback) {
         throw std::invalid_argument("A timer needs a callback.");
     }
@@ -55,6 +59,11 @@ Connection TimerScheduler::add(float interval, float delay, int count, std::func
     return Connection(std::weak_ptr<Connection::Link>(timer));
 }
 
+void TimerScheduler::close() noexcept {
+    clear();
+    closed = true;
+}
+
 void TimerScheduler::clear() noexcept {
     for (const std::shared_ptr<Timer>& timer : pending) {
         timer->cancelled = true;
@@ -72,7 +81,21 @@ void TimerScheduler::clear() noexcept {
     }
 }
 
-void TimerScheduler::update(const FrameClock& clock) {
+bool TimerScheduler::count(const FrameClock& clock) {
+    bool firing = false;
+    for (const std::shared_ptr<Timer>& timer : timers) {
+        if (!isRunning(*timer, clock)) {
+            continue;
+        }
+
+        timer->remaining -= getStep(*timer, clock);
+        firing = firing || (timer->remaining <= 0.0F && timer->repeatsLeft != 0);
+    }
+
+    return firing;
+}
+
+void TimerScheduler::fire(const FrameClock& clock) {
     updating = true;
     due.clear();
 
@@ -82,13 +105,7 @@ void TimerScheduler::update(const FrameClock& clock) {
         const bool running = isRunning(timer, clock);
         timer.firedThisUpdate = !running;
         timer.callsThisUpdate = 0;
-
-        if (!running) {
-            continue;
-        }
-
-        timer.remaining -= getStep(timer, clock);
-        if (timer.remaining <= 0.0F && timer.repeatsLeft != 0) {
+        if (running && timer.remaining <= 0.0F && timer.repeatsLeft != 0) {
             due.emplace_back(timer.remaining, index);
         }
     }
@@ -132,28 +149,6 @@ void TimerScheduler::update(const FrameClock& clock) {
     }
 
     finishUpdate();
-}
-
-bool TimerScheduler::isDue(const FrameClock& clock) const {
-    if (!pending.empty()) {
-        return true;
-    }
-
-    for (const std::shared_ptr<Timer>& timer : timers) {
-        if (timer->repeatsLeft != 0 && isRunning(*timer, clock) && timer->remaining - getStep(*timer, clock) <= 0.0F) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-void TimerScheduler::advance(const FrameClock& clock) {
-    for (const std::shared_ptr<Timer>& timer : timers) {
-        if (isRunning(*timer, clock)) {
-            timer->remaining -= getStep(*timer, clock);
-        }
-    }
 }
 
 bool TimerScheduler::isRunning(const Timer& timer, const FrameClock& clock) {

@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <lua.hpp>
 
 #include <cstdint>
 #include <string>
@@ -12,6 +13,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
+#include "runtime/Owners.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -257,6 +259,38 @@ TEST(CoreLuaTest, ATimerHandlePausesAndResumesItsTimer) {
     EXPECT_EQ(fixture.lua("return ticks > 0 and ticker.active and not ticker.paused"), "true");
     fixture.runLua("ticker:cancel()");
     EXPECT_EQ(fixture.lua("return ticker.active"), "false");
+}
+
+// A cancelled timer never runs again and lets go of its function, and once the owner of a timer ends, nothing but the owner holds its function, even before any update follows.
+TEST(CoreLuaTest, ACancelledTimerNeverRunsAndLetsGoOfItsFunction) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        timer = require('haylen.timer')
+        tracker = setmetatable({}, {__mode = 'k'})
+        owner, runs, ticks = {}, 0, 0
+        do
+            local owned = function() runs = runs + 1 end
+            local free = function() runs = runs + 1 end
+            local kept = function() ticks = ticks + 1 end
+            tracker[owned], tracker[free], tracker[kept] = 'owned', 'free', 'kept'
+            ownedTimer = timer.every(0.1, owned, {owner = owner})
+            freeTimer = timer.every(0.1, free)
+            keptTimer = timer.every(0.1, kept, {owner = owner})
+        end
+        ownedTimer:cancel()
+        freeTimer:cancel()
+    )");
+    // clang-format on
+    fixture.frames(4, 0.1);
+    EXPECT_EQ(fixture.lua("return runs .. ' ' .. tostring(ticks > 0)"), "0 true");
+    EXPECT_EQ(fixture.lua("collectgarbage() collectgarbage() local left = {} for _, kind in pairs(tracker) do left[#left + 1] = kind end return table.concat(left, ' ')"), "kept");
+
+    lua_State* L = fixture.lua();
+    lua_getglobal(L, "owner");
+    lua::Owners::release(L, -1);
+    lua_pop(L, 1);
+    EXPECT_EQ(fixture.lua("owner = nil collectgarbage() collectgarbage() return tostring(next(tracker)) .. ' ' .. tostring(keptTimer.active)"), "nil false");
 }
 
 TEST(CoreLuaTest, ControlsTheWindow) {

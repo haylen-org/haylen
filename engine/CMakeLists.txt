@@ -783,6 +783,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/StoragePlugin.cpp
   src/plugins/TextPlugin.cpp
   src/plugins/TiledPlugin.cpp
+  src/plugins/TimersPlugin.cpp
+  src/plugins/TimersService.cpp
   src/plugins/UiPlugin.cpp
   src/plugins/VideoPlugin.cpp
   src/storage/Preferences.cpp

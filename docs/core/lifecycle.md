@@ -929,7 +929,7 @@ C++ code sees the same lifecycle through the engine.
 | `Engine::setBackgroundAudio`, `Engine::isBackgroundAudio` | Turn the sound that plays in the background off and on within what the app declared to the system, as `audio.setBackground` does. |
 | The event `Engine::AppLowMemory` | Follows the memory warnings with their `platform::Event::MemoryLevel`. |
 | `platform::System::getPowerSaving()`, `getThermalState()`, `getTimeZone()` | The power saving mode, the thermal state and the time zone, as `haylen.system` reads them. |
-| `TimerScheduler::after`, `every` and their `Options` | Start a timer with a process mode, `unscaled` and an `owner`, and return the `core::Connection` that cancels it and that pauses it while it is blocked. |
+| `TimerScheduler::after`, `every` and their `Options` | Start a timer with a process mode, `unscaled` and an `owner`, and return the `core::Connection` that cancels it and that pauses it while it is blocked. The built-in plugin `haylen.timers` owns the scheduler, which C++ finds with `engine.getService<haylen::core::TimerScheduler>()`, and plugins of every language start timers through the service `haylen.timers.Timers` of the [contract](../reference/contract.md). |
 | `setProcessMode`, `setUnscaled`, `setFixedStep` and `setOwner` of a tween | Give a tween its process mode, its clock, its step and the owner whose end kills it. |
 | `PropertyTrack` | Animates a native value of a target that the `Lifetime` of the target names, so a tween stops before it writes into a target that ended. |
 | `Engine::getEvents()` | The event bus, whose engine events are the registered types that the [events reference](../lua-api/events.md#c) lists, such as `Engine::AppBackground`. |

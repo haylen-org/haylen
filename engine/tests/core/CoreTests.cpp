@@ -113,7 +113,8 @@ class TimerSchedulerTest : public ::testing::Test {
   protected:
     void step(double seconds) {
         clock.advance(seconds);
-        timers.update(clock);
+        timers.count(clock);
+        timers.fire(clock);
     }
 
     TimerScheduler timers;
@@ -140,6 +141,26 @@ TEST_F(TimerSchedulerTest, FiresDelayedAndRepeatingTimers) {
     EXPECT_EQ(timers.size(), 0U);
     EXPECT_THROW((void)timers.every(0.25F, [] {}, 0), std::invalid_argument);
     EXPECT_THROW((void)timers.after(0.25F, {}), std::invalid_argument);
+}
+
+// The time of every frame counts, also of a frame that fires nothing, and the count says when a timer is due, so an app that redraws on change updates the frame that fires it.
+TEST_F(TimerSchedulerTest, CountsTheTimeOfEveryFrameAndSaysWhenATimerIsDue) {
+    int fired = 0;
+    timers.after(0.5F, [&fired] { ++fired; });
+
+    clock.advance(0.3);
+    EXPECT_FALSE(timers.count(clock));
+    clock.advance(0.3);
+    EXPECT_TRUE(timers.count(clock));
+    EXPECT_EQ(fired, 0);
+    timers.fire(clock);
+    EXPECT_EQ(fired, 1);
+
+    // A closed scheduler ends its timers and starts no more, as the app stops.
+    const Connection waiting = timers.every(1.0F, [] {});
+    timers.close();
+    EXPECT_FALSE(waiting.isConnected());
+    EXPECT_THROW((void)timers.after(0.1F, [] {}), std::logic_error);
 }
 
 TEST_F(TimerSchedulerTest, RefusesSecondsThatAreNotFinite) {

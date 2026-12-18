@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a19ea750b22a78d2a38fd582c66780f075786f755a14af6bb212121b65b02b32`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `0906d08ee85efb36b65f5db3a79db1e26e887622d3e874f14b533ccbdc29cb96`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -42,6 +42,9 @@ static const char HAYLEN_STAGE_OVERLAY[] = "haylen.stage.overlay";
 
 // Runs once in each frame that draws, after the frame was submitted to the GPU.
 static const char HAYLEN_STAGE_END_FRAME[] = "haylen.stage.endFrame";
+
+// How something behaves while the engine is paused. Scenes, autoloads, timers, tweens and sounds each have one. The mode `inherit` takes the mode of the parent, such as the scene below on the stack or the scene that owns a tween, and resolves to `pausable` at the root.
+enum HaylenCoreProcessMode { HAYLEN_CORE_PROCESS_MODE_INHERIT = 0, HAYLEN_CORE_PROCESS_MODE_PAUSABLE = 1, HAYLEN_CORE_PROCESS_MODE_WHEN_PAUSED = 2, HAYLEN_CORE_PROCESS_MODE_ALWAYS = 3, HAYLEN_CORE_PROCESS_MODE_DISABLED = 4 };
 
 // Whether a plugin starts with each engine or once for the process.
 enum HaylenCorePluginsScope { HAYLEN_CORE_PLUGINS_SCOPE_ENGINE = 0, HAYLEN_CORE_PLUGINS_SCOPE_PROCESS = 1 };
