@@ -1,0 +1,87 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1c056978ae144a25cc14405e4f1955a494aa3d2a494cc8acfb20de6e758827c4`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/platform/DeviceScreenClient.hpp"
+
+namespace haylen::platform {
+
+// The base of an implementation of `haylen.platform.DeviceScreen`, whose object fills the table of the contract with the functions of the class.
+class DeviceScreenProvider {
+  public:
+    virtual ~DeviceScreenProvider() = default;
+
+    DeviceScreenProvider(const DeviceScreenProvider&) = delete;
+    DeviceScreenProvider& operator=(const DeviceScreenProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] DeviceScreenClient getClient() noexcept {
+        return DeviceScreenClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual DeviceScreenClient::Insets getSafeAreaInsets() noexcept = 0;
+    [[nodiscard]] virtual DeviceScreenClient::Orientation getOrientation() noexcept = 0;
+    virtual void lockOrientation(DeviceScreenClient::Orientation orientation, HaylenCallback answer) = 0;
+    virtual void setStatusBar(DeviceScreenClient::StatusBar value) noexcept = 0;
+    [[nodiscard]] virtual float getStatusBarHeight() noexcept = 0;
+    virtual void setSystemGestures(DeviceScreenClient::SystemGestures value) noexcept = 0;
+    [[nodiscard]] virtual DeviceScreenClient::Fold getFold() noexcept = 0;
+    [[nodiscard]] virtual DeviceScreenClient::Cutouts getCutouts() noexcept = 0;
+
+  protected:
+    DeviceScreenProvider() = default;
+
+  private:
+    static void getSafeAreaInsetsEntry(void* self, HaylenPlatformDeviceScreenInsets* result) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getSafeAreaInsets", {}}, [&]() noexcept { *result = DeviceScreenClient::Insets::toC(static_cast<DeviceScreenProvider*>(self)->getSafeAreaInsets()); });
+    }
+
+    static uint32_t getOrientationEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getOrientation", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<DeviceScreenProvider*>(self)->getOrientation()); });
+    }
+
+    static HaylenResult lockOrientationEntry(void* self, uint32_t orientation, HaylenCallback answer, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "lockOrientation", {}}, [&] { static_cast<DeviceScreenProvider*>(self)->lockOrientation(static_cast<DeviceScreenClient::Orientation>(orientation), answer); });
+    }
+
+    static void setStatusBarEntry(void* self, uint32_t value) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "setStatusBar", {}}, [&]() noexcept { static_cast<DeviceScreenProvider*>(self)->setStatusBar(static_cast<DeviceScreenClient::StatusBar>(value)); });
+    }
+
+    static float getStatusBarHeightEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getStatusBarHeight", {}}, [&]() noexcept { return static_cast<DeviceScreenProvider*>(self)->getStatusBarHeight(); });
+    }
+
+    static void setSystemGesturesEntry(void* self, uint32_t value) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "setSystemGestures", {}}, [&]() noexcept { static_cast<DeviceScreenProvider*>(self)->setSystemGestures(static_cast<DeviceScreenClient::SystemGestures>(value)); });
+    }
+
+    static void getFoldEntry(void* self, HaylenPlatformDeviceScreenFold* result) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getFold", {}}, [&]() noexcept { *result = DeviceScreenClient::Fold::toC(static_cast<DeviceScreenProvider*>(self)->getFold()); });
+    }
+
+    static void getCutoutsEntry(void* self, HaylenPlatformDeviceScreenCutouts* result) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getCutouts", {}}, [&]() noexcept { *result = DeviceScreenClient::Cutouts::toC(static_cast<DeviceScreenProvider*>(self)->getCutouts()); });
+    }
+
+    [[nodiscard]] static const HaylenPlatformDeviceScreenTable& getTable() noexcept {
+        static constexpr HaylenPlatformDeviceScreenTable table{.getSafeAreaInsets = &DeviceScreenProvider::getSafeAreaInsetsEntry, .getOrientation = &DeviceScreenProvider::getOrientationEntry, .lockOrientation = &DeviceScreenProvider::lockOrientationEntry, .setStatusBar = &DeviceScreenProvider::setStatusBarEntry, .getStatusBarHeight = &DeviceScreenProvider::getStatusBarHeightEntry, .setSystemGestures = &DeviceScreenProvider::setSystemGesturesEntry, .getFold = &DeviceScreenProvider::getFoldEntry, .getCutouts = &DeviceScreenProvider::getCutoutsEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::platform

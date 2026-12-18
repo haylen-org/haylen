@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a7f74774315c655e50dab9a742b98e306b18e67983204a211fa21bbb6200a0c8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c42ddfbca161c732d4b02e45ee618cbfdbe78694cbc64ec48f0b40656357f6ad`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
@@ -508,6 +508,57 @@ typedef struct HaylenPlatformSystemDisplaysList {
 // The id of the type of `HaylenPlatformSystemDisplaysList`, the hash of `haylen.platform.SystemDisplays.List`.
 static const uint64_t HAYLEN_PLATFORM_SYSTEM_DISPLAYS_LIST_TYPE = 0x099C6EA69822DE5FULL;
 
+// The shape of the screen as the person holds the device.
+enum HaylenPlatformDeviceScreenOrientation { HAYLEN_PLATFORM_DEVICE_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_DEVICE_SCREEN_ORIENTATION_PORTRAIT = 1, HAYLEN_PLATFORM_DEVICE_SCREEN_ORIENTATION_ANY = 2 };
+
+// How the status bar shows over the app.
+enum HaylenPlatformDeviceScreenStatusBar { HAYLEN_PLATFORM_DEVICE_SCREEN_STATUS_BAR_HIDDEN = 0, HAYLEN_PLATFORM_DEVICE_SCREEN_STATUS_BAR_AUTO = 1, HAYLEN_PLATFORM_DEVICE_SCREEN_STATUS_BAR_LIGHT = 2, HAYLEN_PLATFORM_DEVICE_SCREEN_STATUS_BAR_DARK = 3 };
+
+// How the gestures of the system at the edges of the screen answer a swipe.
+enum HaylenPlatformDeviceScreenSystemGestures { HAYLEN_PLATFORM_DEVICE_SCREEN_SYSTEM_GESTURES_SYSTEM = 0, HAYLEN_PLATFORM_DEVICE_SCREEN_SYSTEM_GESTURES_DEFERRED = 1, HAYLEN_PLATFORM_DEVICE_SCREEN_SYSTEM_GESTURES_AUTO_HIDE_INDICATOR = 2 };
+
+// The direction that a fold runs across the window.
+enum HaylenPlatformDeviceScreenFoldAxis { HAYLEN_PLATFORM_DEVICE_SCREEN_FOLD_AXIS_VERTICAL = 0, HAYLEN_PLATFORM_DEVICE_SCREEN_FOLD_AXIS_HORIZONTAL = 1 };
+
+// How far a fold is opened.
+enum HaylenPlatformDeviceScreenFoldState { HAYLEN_PLATFORM_DEVICE_SCREEN_FOLD_STATE_FLAT = 0, HAYLEN_PLATFORM_DEVICE_SCREEN_FOLD_STATE_HALF_OPENED = 1 };
+
+// The insets of the screen area that the interface of the app must avoid, in framebuffer pixels.
+typedef struct HaylenPlatformDeviceScreenInsets {
+    HaylenStruct header;
+    float left;
+    float top;
+    float right;
+    float bottom;
+} HaylenPlatformDeviceScreenInsets;
+
+// The id of the type of `HaylenPlatformDeviceScreenInsets`, the hash of `haylen.platform.DeviceScreen.Insets`.
+static const uint64_t HAYLEN_PLATFORM_DEVICE_SCREEN_INSETS_TYPE = 0x50BA0B97B2D58199ULL;
+
+// The fold of a foldable device, or the hinge between the two screens of a dual-screen device, across the window.
+typedef struct HaylenPlatformDeviceScreenFold {
+    HaylenStruct header;
+    bool present;
+    HaylenRect bounds;
+    uint32_t axis;
+    uint32_t state;
+    bool separating;
+    bool occluding;
+} HaylenPlatformDeviceScreenFold;
+
+// The id of the type of `HaylenPlatformDeviceScreenFold`, the hash of `haylen.platform.DeviceScreen.Fold`.
+static const uint64_t HAYLEN_PLATFORM_DEVICE_SCREEN_FOLD_TYPE = 0xE5DD650D74C1B1E0ULL;
+
+// The parts of the screen over the window that show no content, such as a notch or the hole of a camera.
+typedef struct HaylenPlatformDeviceScreenCutouts {
+    HaylenStruct header;
+    const HaylenRect* areas;
+    size_t areasCount;
+} HaylenPlatformDeviceScreenCutouts;
+
+// The id of the type of `HaylenPlatformDeviceScreenCutouts`, the hash of `haylen.platform.DeviceScreen.Cutouts`.
+static const uint64_t HAYLEN_PLATFORM_DEVICE_SCREEN_CUTOUTS_TYPE = 0x45A71E42136B38A8ULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -818,6 +869,29 @@ typedef struct HaylenPlatformSystemDisplaysTable {
     // Returns the content area of the window in points, with y down from the top left corner of the primary display, which is the whole display where the window fills it.
     HaylenResult (*getWindowFrame)(void* self, HaylenRect* result, HaylenError* error);
 } HaylenPlatformSystemDisplaysTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDeviceScreenTable`.
+static const char HAYLEN_PLATFORM_DEVICE_SCREEN_SERVICE[] = "haylen.platform.DeviceScreen";
+
+// What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them.
+typedef struct HaylenPlatformDeviceScreenTable {
+    // Returns the insets of the screen area that the interface of the app must avoid.
+    void (*getSafeAreaInsets)(void* self, HaylenPlatformDeviceScreenInsets* result);
+    // Returns the shape of the screen now, `landscape` or `portrait`.
+    uint32_t (*getOrientation)(void* self);
+    // Keeps the screen in the orientations of the lock, or frees it for `any`, and answers once on the frame thread with `granted` once the screen keeps them, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself.
+    HaylenResult (*lockOrientation)(void* self, uint32_t orientation, HaylenCallback answer, HaylenError* error);
+    // Shows or hides the status bar with its content color.
+    void (*setStatusBar)(void* self, uint32_t value);
+    // Returns the height of the status bar, or 0 while none shows.
+    float (*getStatusBarHeight)(void* self);
+    // Applies how the gestures of the system at the edges of the screen answer a swipe.
+    void (*setSystemGestures)(void* self, uint32_t value);
+    // Returns the fold across the window, or a fold that is not present.
+    void (*getFold)(void* self, HaylenPlatformDeviceScreenFold* result);
+    // Returns the cutouts of the screen over the window, which stay valid until the next call.
+    void (*getCutouts)(void* self, HaylenPlatformDeviceScreenCutouts* result);
+} HaylenPlatformDeviceScreenTable;
 
 #ifdef __cplusplus
 }
