@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5f8193e58f870177396d5b128e8b646eacba754b7309598b9c31682dc2db423d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d99366ba85baef878d6795e9bdd1af71f8040f6aa36d389bfb7af09686820c39`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the reports of native crashes and the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
 
 // The orientation that the person turns the device to.
 enum HaylenPlatformTurnScreenOrientation { HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_PORTRAIT = 1 };
@@ -23,6 +23,17 @@ typedef struct HaylenPlatformTurnScreenRequest {
 
 // The id of the type of `HaylenPlatformTurnScreenRequest`, the hash of `haylen.platform.TurnScreen.Request`.
 static const uint64_t HAYLEN_PLATFORM_TURN_SCREEN_REQUEST_TYPE = 0x14697359E56452A9ULL;
+
+// A face of a font of the system.
+typedef struct HaylenPlatformSystemFontsFace {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenString file;
+    uint32_t index;
+} HaylenPlatformSystemFontsFace;
+
+// The id of the type of `HaylenPlatformSystemFontsFace`, the hash of `haylen.platform.SystemFonts.Face`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_FONTS_FACE_TYPE = 0xC5AFCC93430EFFE1ULL;
 
 // Whether a display shows light or dark colors.
 enum HaylenPlatformDisplaysAppearance { HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_UNSPECIFIED = 0, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_LIGHT = 1, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_DARK = 2 };
@@ -127,6 +138,17 @@ typedef struct HaylenPlatformLinksTable {
     // Takes the links that later processes of the app forward, for as long as the process runs, and hands each one to the app that runs.
     HaylenResult (*listen)(void* self, HaylenString identifier, HaylenError* error);
 } HaylenPlatformLinksTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformSystemFontsTable`.
+static const char HAYLEN_PLATFORM_SYSTEM_FONTS_SERVICE[] = "haylen.platform.SystemFonts";
+
+// The fonts of the system, which draw the characters that no font of the app holds, as the platform hands them to apps.
+typedef struct HaylenPlatformSystemFontsTable {
+    // Finds the face of the system that draws a character, which needs no face that holds bitmaps alone.
+    void (*find)(void* self, uint32_t codePoint, HaylenPlatformSystemFontsFace* result);
+    // Reads the font file of a face that `find` found.
+    HaylenResult (*read)(void* self, const HaylenPlatformSystemFontsFace* face, HaylenBytes* result, HaylenError* error);
+} HaylenPlatformSystemFontsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformCrashReportsTable`.
 static const char HAYLEN_PLATFORM_CRASH_REPORTS_SERVICE[] = "haylen.platform.CrashReports";

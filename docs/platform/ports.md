@@ -201,7 +201,6 @@ Every platform, of the engine or of a port, registers the services of the capabi
 | `BridgeService` | The native parts of plugins in the language of the platform, their calls, their screens and the failures that stopped the app. | Calls and screens that fail with the code `noHandler`. |
 | `AccessibilityService` | The screen reader. | A tree that nobody wants. |
 | `VideoService` | The decoder of video files. | No decoder, so a video fails with the sentence of the video system. |
-| `FontService` | The fonts of the system. | No font of the system. |
 | `AudioOutput` | The output that plays the mix of each app, as [the audio output of a port](#the-audio-output-of-a-port) describes. | A mixer that keeps time without sound, as a device that nobody hears would play. |
 
 The platforms of the engine register their services the same way, so the table is also the map of what each platform offers.
@@ -213,6 +212,7 @@ The capabilities that the [plugin contract](../reference/contract.md) describes 
 | `haylen.platform.BackgroundAudio` | Whether the app declared to the system that it plays audio in the background, and running its frames there while it plays, through a `platform::BackgroundAudioProvider`. | Every app plays in the background, with frames that keep running there. |
 | `haylen.platform.Links` | The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance that runs, through a `platform::LinksProvider`. | No process forwards a link, since the platform hands the links to the app that runs. |
 | `haylen.platform.Network` | Why the platform blocked a connection and what the project lacks for network access, through a `platform::NetworkProvider`, which the sockets of the engine tell the person when they fail. | Nothing to explain. |
+| `haylen.platform.SystemFonts` | The fonts of the system, which draw the characters that no font of the app holds, through a `platform::SystemFontsProvider`. | No font of the system. |
 | `haylen.platform.TurnScreen` | A platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS and the large screens of Android do: whether the system leaves the shape of the window free now, whether the window fills its screen, and the screen that asks the person to turn the device, which the engine shows while such a window fills its screen in the shape of the other orientation than the one of the app, through a `platform::TurnScreenProvider`. | Windows that take the orientations of the app, as the windows of phones do. |
 | `haylen.platform.WindowSize` | The size that the app asks for a window without a desktop to place it on, such as a window of visionOS in the space around the person, through a `platform::WindowSizeProvider`. | A window that fills its screen and keeps its size, unless a `DesktopService` places it. |
 

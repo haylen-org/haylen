@@ -95,9 +95,6 @@ class Services final {
 
     [[nodiscard]] static std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
-    [[nodiscard]] static std::optional<SystemFont> findSystemFont(char32_t codePoint);
-    [[nodiscard]] static std::vector<std::uint8_t> readSystemFont(const SystemFont& font);
-
     // The audio output that the platform registered, or null where it registered none.
     [[nodiscard]] static std::shared_ptr<port::AudioOutput> getAudioOutput();
 

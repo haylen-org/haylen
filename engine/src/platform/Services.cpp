@@ -257,21 +257,6 @@ std::unique_ptr<VideoDecoder> Services::openVideo(std::shared_ptr<io::PackageRea
     return video != nullptr ? video->openVideo(std::move(file), path) : nullptr;
 }
 
-std::optional<SystemFont> Services::findSystemFont(char32_t codePoint) {
-    const auto& fonts = getInstalled().fonts;
-    return fonts != nullptr ? fonts->findSystemFont(codePoint) : std::nullopt;
-}
-
-// Only a face that `findSystemFont` found is ever read, which a platform without fonts of the system never finds.
-std::vector<std::uint8_t> Services::readSystemFont(const SystemFont& font) {
-    const auto& fonts = getInstalled().fonts;
-    if (fonts == nullptr) {
-        throw std::logic_error("The platform has no fonts of the system, so it reads no face such as \"" + font.name + "\".");
-    }
-
-    return fonts->readSystemFont(font);
-}
-
 std::shared_ptr<port::AudioOutput> Services::getAudioOutput() {
     return getInstalled().audio;
 }
