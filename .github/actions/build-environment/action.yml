@@ -23,6 +23,12 @@ inputs:
   ndk:
     description: Whether the prebuilt packages of the job build with the Android NDK, whose pin and options they depend on.
     default: "false"
+  android:
+    description: Whether the job builds for Android, which sets up the JDK of the input "java" and the Android SDK and installs the packages of the SDK that the tooling pins, the NDK and the platform that the builds compile against.
+    default: "false"
+  java:
+    description: The version of the JDK that Gradle runs on.
+    default: "25"
   sccache-version:
     description: The release of sccache that compiles every source of the job, its newest one.
     default: "v0.20.0"
@@ -41,6 +47,25 @@ runs:
 
     # The tooling is a package that uv runs from the lock of the repository, with the Python that ".python-version" pins, and its locked development group brings CMake, Ninja and clang-format to every command that runs through it.
     - uses: astral-sh/setup-uv@v10.3.3
+
+    - name: Set up the JDK
+      if: inputs.android == 'true'
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java }}
+
+    - name: Set up the Android SDK
+      if: inputs.android == 'true'
+      uses: android-actions/setup-android@v4.0.4
+
+    # The command "doctor" lists the package of the SDK Manager of every part of the Android SDK that the tooling pins, so the job installs exactly those.
+    - name: Install the Android packages of the tooling
+      if: inputs.android == 'true'
+      shell: bash
+      run: |
+        packages=$(uv run --locked haylen --json doctor --target android | jq -r '.result.targets[].tools[].package // empty')
+        sdkmanager $packages
 
     # The jobs of macOS build with the Xcode of the input alone, so no job takes an older Xcode that the image makes its default, and a job stops when its image lacks that Xcode.
     - name: Select Xcode

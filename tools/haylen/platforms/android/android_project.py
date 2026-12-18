@@ -197,6 +197,7 @@ class AndroidProject:
             "IDENTIFIER": kotlin(app.identifier),
             "MINIMUM_SDK": str(self.minimum_sdk),
             "COMPILE_SDK": str(AndroidContributions.COMPILE_SDK),
+            "COMPILE_SDK_MINOR": str(AndroidContributions.COMPILE_SDK_MINOR),
             "TARGET_SDK": str(self.target_sdk),
             "MINIFY": "true" if self.product.primary.setting(AndroidContributions.SECTION, "minify", True) else "false",
             "PROPERTIES": self.gradle_properties(),
