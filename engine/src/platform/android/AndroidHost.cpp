@@ -1,8 +1,5 @@
 #include "platform/android/AndroidHost.hpp"
 
-#include <format>
-#include <utility>
-
 #include "haylen/core/Engine.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
@@ -12,15 +9,6 @@
 #include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
-
-math::Vec2 AndroidHost::getFramebufferSize() const noexcept {
-    return NativeWindow::getFramebufferSize();
-}
-
-// The activity reports the window pixels per point, the density of the display, and the window the framebuffer pixels per window pixel.
-float AndroidHost::getDpiScale() const noexcept {
-    return AndroidActivity::getDensity() * NativeWindow::getScale();
-}
 
 // The devices of Vulkan and OpenGL ES start during the call that creates them.
 bool AndroidHost::prepareGpuDevice() {
@@ -66,14 +54,6 @@ void AndroidHost::preparePostedEvent(Event& event) const {
     }
 }
 
-void AndroidHost::closeWindow() {
-    runtime.quit();
-}
-
-void AndroidHost::endSplashScreen(float fadeOutSeconds) {
-    AndroidActivity::endSplashScreen(fadeOutSeconds);
-}
-
 audio::Mixer::Setup AndroidHost::getAudioSetup() const {
     return {.device = true};
 }
@@ -81,47 +61,6 @@ audio::Mixer::Setup AndroidHost::getAudioSetup() const {
 // The views of Android plugins reserve edges in window pixels.
 math::Insets AndroidHost::getReservedInsets() const {
     return AndroidActivity::toFramebuffer(getNativeViews().getReservedInsets());
-}
-
-// The UI thread hands the frame thread its lifecycle and input through a queue that waits for the halt to end, and only the end of the window or the activity holds the UI thread until the frame thread handles it.
-bool AndroidHost::pumpHaltedEvents() {
-    return runtime.isEnding();
-}
-
-void AndroidHost::requestWindowClose() {
-    runtime.requestQuit();
-}
-
-void AndroidHost::setScreenSaverSuspended(bool value, std::function<void(SystemAnswer answer)> callback) {
-    JavaBridge::keepScreenOn(value);
-    callback({.state = SystemAnswer::State::Granted});
-}
-
-// The window of an Android app always covers its screen.
-void AndroidHost::applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) {
-    if (!value) {
-        callback({.state = SystemAnswer::State::Unsupported, .message = "An Android app always covers its screen, so it never leaves fullscreen."});
-        return;
-    }
-
-    callback({.state = SystemAnswer::State::Granted});
-}
-
-void AndroidHost::applyMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) {
-    if (value != MouseMode::Normal) {
-        callback({.state = SystemAnswer::State::Unsupported, .message = std::format("Android apps of the engine read the pointer as it moves on the screen, so the mouse keeps the mode \"normal\" instead of \"{}\".", mouseModeName(value))});
-        return;
-    }
-
-    callback({.state = SystemAnswer::State::Granted});
-}
-
-void AndroidHost::applyFrameRate(int framesPerSecond) {
-    runtime.setFrameRate(framesPerSecond);
-}
-
-void AndroidHost::applyMaxPixelDensity(float cap) {
-    runtime.setMaxPixelDensity(cap);
 }
 
 } // namespace haylen::platform

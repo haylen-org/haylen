@@ -32,8 +32,10 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/LinksProvider.hpp"
+#include "haylen/platform/WindowProvider.hpp"
 #include "haylen/port/Host.hpp"
 #include "haylen/port/Services.hpp"
+#include "platform/ContractAnswers.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -109,48 +111,20 @@ class PlayerTest : public ::testing::Test {
     // The frames that the player plays in the test of its waits for the display.
     static constexpr int kPlayedFrames = 5;
 
-    // A window of a port that has no pixels, input or sound, which tells the test when the player let go of it.
-    class Window final : public port::Host {
+    // The GPU device of a port, which tells the test when the player let go of it.
+    class Device final : public port::Host {
       public:
-        explicit Window(bool& gone) noexcept : destroyed(gone) {}
+        explicit Device(bool& gone) noexcept : destroyed(gone) {}
 
-        // A window that makes the GPU device of each app that the player starts with the function.
-        Window(bool& gone, std::function<std::unique_ptr<gpu::Device>()> make) noexcept : destroyed(gone), makeDevice(std::move(make)) {}
+        // A port that makes the GPU device of each app that the player starts with the function.
+        Device(bool& gone, std::function<std::unique_ptr<gpu::Device>()> make) noexcept : destroyed(gone), makeDevice(std::move(make)) {}
 
-        ~Window() override {
+        ~Device() override {
             destroyed = true;
         }
 
-        Window(const Window&) = delete;
-        Window& operator=(const Window&) = delete;
-
-        [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override {
-            return {64.0F, 64.0F};
-        }
-
-        [[nodiscard]] float getDpiScale() const noexcept override {
-            return 1.0F;
-        }
-
-        [[nodiscard]] bool isFullscreen() const noexcept override {
-            return false;
-        }
-
-        void setFullscreen(bool, std::function<void(SystemAnswer answer)> callback) override {
-            callback({.state = SystemAnswer::State::Unsupported});
-        }
-
-        void setTitle(std::string_view) override {}
-
-        void setCursor(platform::Window::Cursor) override {}
-
-        void setMouseMode(platform::Window::MouseMode, std::function<void(SystemAnswer answer)> callback) override {
-            callback({.state = SystemAnswer::State::Unsupported});
-        }
-
-        [[nodiscard]] bool canBeTransparent() const noexcept override {
-            return false;
-        }
+        Device(const Device&) = delete;
+        Device& operator=(const Device&) = delete;
 
         [[nodiscard]] bool prepareGpuDevice() override {
             return true;
@@ -160,33 +134,79 @@ class PlayerTest : public ::testing::Test {
             return makeDevice != nullptr ? makeDevice() : nullptr;
         }
 
-        void requestClose() override {}
-
-        void close() override {}
-
-        [[nodiscard]] bool canQuit() const noexcept override {
-            return true;
-        }
-
-        void endSplashScreen(float) override {}
-
-        [[nodiscard]] bool pumpHaltedEvents() override {
-            return false;
-        }
-
-        void setFocusable(bool) override {}
-
-        void setScreenSaverSuspended(bool, std::function<void(SystemAnswer answer)> callback) override {
-            callback({.state = SystemAnswer::State::Unsupported});
-        }
-
-        void applyFrameRate(int) override {}
-
-        void applyMaxPixelDensity(float) override {}
-
       private:
         bool& destroyed;
         std::function<std::unique_ptr<gpu::Device>()> makeDevice;
+    };
+
+    // A window of a port that has no pixels, input or sound.
+    class Window final : public WindowProvider {
+      public:
+        Window() = default;
+
+        [[nodiscard]] math::Vec2 getFramebufferSize() noexcept override {
+            return {64.0F, 64.0F};
+        }
+
+        [[nodiscard]] float getDpiScale() noexcept override {
+            return 1.0F;
+        }
+
+        [[nodiscard]] bool isFullscreen() noexcept override {
+            return false;
+        }
+
+        void enterFullscreen(const WindowClient::FullscreenTarget&, HaylenCallback answer) override {
+            ContractAnswers::hold(answer)({.state = SystemAnswer::State::Unsupported});
+        }
+
+        void leaveFullscreen(HaylenCallback answer) noexcept override {
+            ContractAnswers::hold(answer)({.state = SystemAnswer::State::Granted});
+        }
+
+        void setTitle(std::string_view) noexcept override {}
+
+        void setCursor(WindowClient::Cursor) noexcept override {}
+
+        void setMouseMode(WindowClient::MouseMode, HaylenCallback answer) noexcept override {
+            ContractAnswers::hold(answer)({.state = SystemAnswer::State::Unsupported});
+        }
+
+        [[nodiscard]] bool canBeTransparent() noexcept override {
+            return false;
+        }
+
+        [[nodiscard]] bool isTakingFrames() noexcept override {
+            return true;
+        }
+
+        void requestClose() noexcept override {}
+
+        void close() noexcept override {}
+
+        [[nodiscard]] bool canQuit() noexcept override {
+            return true;
+        }
+
+        void endSplashScreen(float) noexcept override {}
+
+        [[nodiscard]] bool pumpHaltedEvents() noexcept override {
+            return false;
+        }
+
+        void setFocusable(bool) noexcept override {}
+
+        void suspendScreenSaver(HaylenCallback answer) noexcept override {
+            ContractAnswers::hold(answer)({.state = SystemAnswer::State::Unsupported});
+        }
+
+        void resumeScreenSaver(HaylenCallback answer) noexcept override {
+            ContractAnswers::hold(answer)({.state = SystemAnswer::State::Granted});
+        }
+
+        void setFrameRate(std::int32_t) noexcept override {}
+
+        void setMaxPixelDensity(float) noexcept override {}
     };
 
     // The links of a platform that starts a process for every link, which cannot be listened for where the platform refuses them, as when the system refuses the channel that the links of later processes come through.
@@ -225,13 +245,13 @@ class PlayerTest : public ::testing::Test {
             throw std::runtime_error("The platform of the player tests ships no package.");
         }
 
-        // The system, the user data and the one screen of the platform, which keeps the files of each app in a folder of its own under the folder of the test.
+        // The system, the user data, the one screen and the window of the platform, which keeps the files of each app in a folder of its own under the folder of the test.
         [[nodiscard]] std::vector<port::Provision> createProvisions() const {
             const std::filesystem::path folder = userData;
             const auto system = std::make_shared<SystemService>("player-test", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
             const auto data = std::make_shared<UserDataService>([folder](std::string_view identifier) { return folder / std::string(identifier); }, nullptr, nullptr);
             const auto displays = std::make_shared<SystemDisplaysService>([] { return std::vector<Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
-            return {port::Provision::of(system), port::Provision::of(data), port::Provision::of(displays)};
+            return {port::Provision::of(system), port::Provision::of(data), port::Provision::of(displays), port::Provision::of(std::make_shared<Window>())};
         }
 
         int initialized = 0;
@@ -267,12 +287,12 @@ class PlayerTest : public ::testing::Test {
             return Outcome::TestFailed;
         }
 
-        bool windowGone = false;
+        bool deviceGone = false;
         std::string program = "haylen";
         std::array<char*, 1> arguments{program.data()};
         bool refused = false;
         try {
-            Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone)));
+            Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone)));
         } catch (const std::runtime_error&) {
             refused = true;
         }
@@ -281,7 +301,7 @@ class PlayerTest : public ::testing::Test {
             return Outcome::Created;
         }
 
-        if (!windowGone) {
+        if (!deviceGone) {
             return Outcome::HostKept;
         }
 
@@ -310,11 +330,11 @@ class PlayerTest : public ::testing::Test {
         folder.write("haylen.json", R"({"name": "Display Waits"})");
         auto made = std::make_unique<gpu::NullDevice>();
         const gpu::NullDevice& device = *made;
-        bool windowGone = false;
+        bool deviceGone = false;
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone, [&made] { return std::move(made); })));
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [&made] { return std::move(made); })));
         Player::initialize();
 
         for (int frame = 0; frame < kPlayedFrames; ++frame) {
@@ -363,11 +383,11 @@ class PlayerTest : public ::testing::Test {
 
         const test::TemporaryDirectory folder;
         folder.write("haylen.json", R"({"name": "Car Map"})");
-        bool windowGone = false;
+        bool deviceGone = false;
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone, [] { return std::make_unique<gpu::NullDevice>(); })));
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })));
         core::LifetimeSource car;
         Player::getKernel().getEngineHolds().hold("car", car.getLifetime());
         Player::handleEvent({.type = Event::Type::WindowDetached});
@@ -397,11 +417,11 @@ class PlayerTest : public ::testing::Test {
 
         const test::TemporaryDirectory folder;
         folder.write("haylen.json", R"({"name": "Keys"})");
-        bool windowGone = false;
+        bool deviceGone = false;
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone, [] { return std::make_unique<gpu::NullDevice>(); })));
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })));
         Player::initialize();
         Player::frame(1.0 / 60.0);
         if (startedEngines.size() != 1) {
@@ -437,11 +457,11 @@ class PlayerTest : public ::testing::Test {
         launcher.write("haylen.json", R"({"name": "Launcher"})");
         const test::TemporaryDirectory launched;
         launched.write("haylen.json", R"({"name": "Launched"})");
-        bool windowGone = false;
+        bool deviceGone = false;
         std::string program = "haylen";
         std::string package = launcher.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone, [] { return std::make_unique<gpu::NullDevice>(); })));
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Device>(deviceGone, [] { return std::make_unique<gpu::NullDevice>(); })));
         Player::initialize();
         Player::frame(1.0 / 60.0);
         if (startedEngines.size() != 1) {

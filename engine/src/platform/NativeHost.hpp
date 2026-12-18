@@ -14,9 +14,9 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/platform/FullscreenTarget.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
+#include "haylen/platform/WindowClient.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "platform/ContractDesktop.hpp"
 #include "platform/ContractTextInput.hpp"
@@ -31,10 +31,18 @@ class Engine;
 
 namespace haylen::platform {
 
-// The host of every platform layer on a real device, which reaches the system through the services of the platform folder compiled into the runtime. A platform layer derives its host from it and adds what its window does: its size, scale, fullscreen, title, cursor, closing, focus, transparency and GPU device.
+// The host of every platform layer on a real device, which reaches the system and the window through the services of the platform that the runtime provides. A platform layer derives its host from it and adds its GPU device, its audio and what it does as the player starts, plays and stops its apps.
 class NativeHost : public Host {
   public:
     NativeHost();
+
+    [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override;
+    [[nodiscard]] float getDpiScale() const noexcept override;
+    [[nodiscard]] bool isFullscreen() const noexcept override;
+    void setTitle(std::string_view value) override;
+    void setCursor(Cursor value) override;
+    [[nodiscard]] bool canBeTransparent() const noexcept override;
+    [[nodiscard]] bool pumpHaltedEvents() override;
 
     [[nodiscard]] bool isResizable() const noexcept override;
     void setResizable(bool value) override;
@@ -76,14 +84,7 @@ class NativeHost : public Host {
 
     [[nodiscard]] bool isFrameTransparent() const noexcept override;
 
-    [[nodiscard]] bool isTakingFrames() const noexcept override {
-        return takingFrames;
-    }
-
-    // Tells whether the window system takes the frame that plays next, which only the platform layer of a Wayland session turns off.
-    void setTakingFrames(bool value) noexcept {
-        takingFrames = value;
-    }
+    [[nodiscard]] bool isTakingFrames() const noexcept override;
     [[nodiscard]] math::Insets getSafeAreaInsets() const override;
     [[nodiscard]] float getStatusBarHeight() const override;
     [[nodiscard]] math::Insets getReservedInsets() const override;
@@ -165,49 +166,27 @@ class NativeHost : public Host {
     }
 
     // Closes the window at once, without asking the app, which ends the process of desktop apps.
-    virtual void closeWindow() = 0;
+    void closeWindow();
 
     // Takes the splash screen of the platform away over the seconds, once the app drew its first complete frame, and shows a window that opened hidden until then.
-    virtual void endSplashScreen(float fadeOutSeconds) = 0;
+    void endSplashScreen(float fadeOutSeconds);
 
     // Prepares the GPU device of the next app and returns whether `createGpuDevice` creates it now. A graphics API whose device the platform hands over in a later turn of its event loop, as WebGPU does in browsers, answers false until the device is ready, while the platform layer keeps running its frames.
     [[nodiscard]] virtual bool prepareGpuDevice() = 0;
 
   protected:
+    void applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) override;
+    void applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) override;
+    void applyMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) override;
     void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) override;
     void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) override;
-    // Platforms whose window stays on its display go fullscreen only on that display, in the mode that the system picks.
-    void applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) override;
-    // Finds what a fullscreen asks for among the displays of the platform. Throws `std::invalid_argument` as `enterFullscreen` describes.
-    [[nodiscard]] FullscreenTarget resolveFullscreen(const Fullscreen& value) const;
-
-    [[nodiscard]] const SystemDisplaysClient& getSystemDisplays() const noexcept {
-        return systemDisplays;
-    }
-
-    [[nodiscard]] const DesktopClient& getDesktop() const noexcept {
-        return desktop;
-    }
-
-    // Whether an app may end itself on the platform, which the apps of phones, TVs and web pages may not.
-    [[nodiscard]] virtual bool allowsQuit() const noexcept = 0;
-
-    // Asks the window to close as its close button does, which the app hears before it closes.
-    virtual void requestWindowClose() = 0;
-    virtual void setWindowFocusable(bool value) = 0;
-    virtual void setScreenSaverSuspended(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
-
-    // Paces the frames of the platform at the frames per second, or at every refresh of the display for 0.
-    virtual void applyFrameRate(int framesPerSecond) = 0;
-
-    // Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, and the GPU device after it.
-    virtual void applyMaxPixelDensity(float cap) = 0;
-
-    // Fullscreen windows keep the style of the platform, and leaving fullscreen brings this one back.
-    void applyStyle();
 
   private:
+    // The desktop keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.
+    void applyStyle();
+
     SystemClient system;
+    WindowClient window;
     SystemDisplaysClient systemDisplays;
     DeviceScreenClient deviceScreen;
     DesktopClient desktop;
@@ -225,7 +204,6 @@ class NativeHost : public Host {
     StatusBar statusBar = StatusBar::Hidden;
     SystemGestures systemGestures = SystemGestures::System;
     bool focusable = true;
-    bool takingFrames = true;
     bool screenKeptOn = false;
     int frameRate = 0;
     float maxPixelDensity = 0.0F;

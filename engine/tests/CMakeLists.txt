@@ -285,6 +285,7 @@ set(HAYLEN_TEST_SOURCES
   platform/GamepadsServiceTests.cpp
   platform/OutputsServiceTests.cpp
   platform/TextInputServiceTests.cpp
+  platform/WindowContractTests.cpp
   platform/DeviceScreenTests.cpp
   platform/NativeLibrariesTests.cpp
   platform/NativeSignatureTests.cpp

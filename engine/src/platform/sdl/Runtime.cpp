@@ -33,6 +33,7 @@
 #include "platform/sdl/Hints.hpp"
 #include "platform/sdl/Host.hpp"
 #include "platform/sdl/WaylandDisplays.hpp"
+#include "platform/sdl/WindowService.hpp"
 #include "platform/web/PageModifiers.hpp"
 
 #if defined(__APPLE__)
@@ -258,9 +259,7 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 #endif
     try {
-        auto created = std::make_unique<Host>(*this);
-        host = created.get();
-        Player::create(argc, argv, std::move(created));
+        Player::create(argc, argv, std::make_unique<Host>(*this));
         playerCreated = true;
     } catch (const std::exception& error) {
         return failStart(std::format("The player could not start: {}", error.what()));
@@ -442,7 +441,7 @@ SDL_AppResult Runtime::iterate() {
 #if defined(__linux__)
     // A frame of a Wayland session draws only while the compositor takes frames, so the swapchain never waits for a compositor that holds its callbacks.
     const bool presentable = waylandPacer == nullptr || waylandPacer->beginFrame();
-    host->setTakingFrames(presentable);
+    takingFrames = presentable;
 #endif
     Player::frame(timer.next(now));
 #if defined(__linux__)
@@ -572,7 +571,12 @@ void Runtime::quit() noexcept {
 #if defined(__linux__)
     waylandPacer.reset();
 #endif
-    host = nullptr;
+    for (SDL_Cursor*& cursor : cursors) {
+        if (cursor != nullptr) {
+            SDL_DestroyCursor(std::exchange(cursor, nullptr));
+        }
+    }
+
     platform::NativeWindow::install(nullptr);
     openedDevice.reset();
     outputs.closeAll();
@@ -639,7 +643,7 @@ void Runtime::followWindow(const SDL_Event& event) {
     }
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-        host->followFullscreen(event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
+        WindowService::find()->followFullscreen(event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
         return;
 #if defined(__APPLE__) && TARGET_OS_OSX
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
@@ -683,6 +687,46 @@ void Runtime::followDrawable() {
     gpu::Device* device = Player::getGpuDevice();
     if (device != nullptr && size.hasArea()) {
         device->resizeSurface(size);
+    }
+}
+
+void Runtime::showCursor(platform::Window::Cursor value) {
+    if (value == platform::Window::Cursor::Default) {
+        SDL_SetCursor(SDL_GetDefaultCursor());
+        return;
+    }
+
+    SDL_Cursor*& cursor = cursors[static_cast<std::size_t>(value)];
+    if (cursor == nullptr) {
+        cursor = SDL_CreateSystemCursor(toSystemCursor(value));
+    }
+
+    SDL_SetCursor(cursor);
+}
+
+SDL_SystemCursor Runtime::toSystemCursor(platform::Window::Cursor cursor) noexcept {
+    using Cursor = platform::Window::Cursor;
+    switch (cursor) {
+    case Cursor::IBeam:
+        return SDL_SYSTEM_CURSOR_TEXT;
+    case Cursor::Crosshair:
+        return SDL_SYSTEM_CURSOR_CROSSHAIR;
+    case Cursor::PointingHand:
+        return SDL_SYSTEM_CURSOR_POINTER;
+    case Cursor::ResizeHorizontal:
+        return SDL_SYSTEM_CURSOR_EW_RESIZE;
+    case Cursor::ResizeVertical:
+        return SDL_SYSTEM_CURSOR_NS_RESIZE;
+    case Cursor::ResizeDiagonalDown:
+        return SDL_SYSTEM_CURSOR_NWSE_RESIZE;
+    case Cursor::ResizeDiagonalUp:
+        return SDL_SYSTEM_CURSOR_NESW_RESIZE;
+    case Cursor::ResizeAll:
+        return SDL_SYSTEM_CURSOR_MOVE;
+    case Cursor::NotAllowed:
+        return SDL_SYSTEM_CURSOR_NOT_ALLOWED;
+    default:
+        return SDL_SYSTEM_CURSOR_DEFAULT;
     }
 }
 

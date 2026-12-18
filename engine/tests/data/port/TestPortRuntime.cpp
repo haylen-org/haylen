@@ -5,6 +5,7 @@
 
 #include "TestPortHost.hpp"
 #include "TestPortServices.hpp"
+#include "TestPortWindowService.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/port/GpuDevices.hpp"
@@ -14,12 +15,12 @@ namespace haylen::platform {
 
 int TestPortRuntime::run(int argc, char* argv[]) {
     const auto audio = std::make_shared<TestPortAudioOutput>();
-    port::Player::installServices(TestPortServices::create(std::filesystem::absolute(argv[0]).parent_path(), audio));
+    TestPortRuntime runtime(audio);
+    port::Player::installServices(TestPortServices::create(std::filesystem::absolute(argv[0]).parent_path(), audio, std::make_shared<TestPortWindowService>(runtime)));
     if (!port::Player::launchProcess(core::Kernel::Phase::Platform)) {
         return port::Player::getExitStatus();
     }
 
-    TestPortRuntime runtime(audio);
     port::Player::create(argc, argv, std::make_unique<TestPortHost>(runtime));
     const int status = runtime.play();
     port::Player::shutdownProcess();

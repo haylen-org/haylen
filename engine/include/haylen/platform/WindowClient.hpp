@@ -1,0 +1,277 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f2d3cfff03b0568edce33834a165bd50f58d91865f7f3bf07f15c5e7209bbfd2`.
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::platform {
+
+// The client of the service `haylen.platform.Window`, which calls the table of its provider. The window that the app draws into, as the platform shows it: the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.
+class WindowClient final {
+  public:
+    // The cursor of the system that the pointer shows over the window.
+    enum class Cursor : std::uint32_t {
+        Default,
+        Arrow,
+        IBeam,
+        Crosshair,
+        PointingHand,
+        ResizeHorizontal,
+        ResizeVertical,
+        ResizeDiagonalDown,
+        ResizeDiagonalUp,
+        ResizeAll,
+        NotAllowed,
+    };
+
+    // How the mouse behaves over the window.
+    enum class MouseMode : std::uint32_t {
+        Normal,
+        Hidden,
+        Locked,
+        Confined,
+        ConfinedHidden,
+    };
+
+    // The display that a fullscreen covers and the exact mode that it runs it in, which the engine found among the displays of `haylen.platform.SystemDisplays`.
+    struct FullscreenTarget {
+        std::string_view display{};
+        bool exclusive{};
+        std::int32_t width{};
+        std::int32_t height{};
+        float refreshRate{};
+        float scale{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformWindowFullscreenTarget toC(const FullscreenTarget& value) noexcept {
+            HaylenPlatformWindowFullscreenTarget result{};
+            result.header.type = HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE;
+            result.header.next = value.next;
+            result.display = core::ContractValues::toC(value.display);
+            result.exclusive = value.exclusive;
+            result.width = value.width;
+            result.height = value.height;
+            result.refreshRate = value.refreshRate;
+            result.scale = value.scale;
+            return result;
+        }
+        [[nodiscard]] static FullscreenTarget fromC(const HaylenPlatformWindowFullscreenTarget& value) noexcept {
+            FullscreenTarget result;
+            result.display = core::ContractValues::fromC(value.display);
+            result.exclusive = value.exclusive;
+            result.width = value.width;
+            result.height = value.height;
+            result.refreshRate = value.refreshRate;
+            result.scale = value.scale;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.platform.Window";
+    static constexpr std::string_view kAbsent = "This platform shows no window.";
+
+    WindowClient() = default;
+    explicit WindowClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformWindowTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return core::ContractValues::fromC(table->getFramebufferSize(self));
+    }
+
+    [[nodiscard]] float getDpiScale() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->getDpiScale(self);
+    }
+
+    [[nodiscard]] bool isFullscreen() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->isFullscreen(self);
+    }
+
+    void enterFullscreen(const WindowClient::FullscreenTarget& target, HaylenCallback answer) const {
+        if (table == nullptr) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        const HaylenPlatformWindowFullscreenTarget targetValue = WindowClient::FullscreenTarget::toC(target);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->enterFullscreen(self, &targetValue, answer, failure.getError());
+        failure.check(code, kName, "enterFullscreen");
+    }
+
+    void leaveFullscreen(HaylenCallback answer) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->leaveFullscreen(self, answer);
+    }
+
+    void setTitle(std::string_view value) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setTitle(self, core::ContractValues::toC(value));
+    }
+
+    void setCursor(WindowClient::Cursor value) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setCursor(self, static_cast<std::uint32_t>(value));
+    }
+
+    void setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setMouseMode(self, static_cast<std::uint32_t>(mode), answer);
+    }
+
+    [[nodiscard]] bool canBeTransparent() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->canBeTransparent(self);
+    }
+
+    [[nodiscard]] bool isTakingFrames() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->isTakingFrames(self);
+    }
+
+    void requestClose() const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->requestClose(self);
+    }
+
+    void close() const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->close(self);
+    }
+
+    [[nodiscard]] bool canQuit() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->canQuit(self);
+    }
+
+    void endSplashScreen(float fadeOutSeconds) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->endSplashScreen(self, fadeOutSeconds);
+    }
+
+    [[nodiscard]] bool pumpHaltedEvents() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->pumpHaltedEvents(self);
+    }
+
+    void setFocusable(bool value) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setFocusable(self, value);
+    }
+
+    void suspendScreenSaver(HaylenCallback answer) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->suspendScreenSaver(self, answer);
+    }
+
+    void resumeScreenSaver(HaylenCallback answer) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->resumeScreenSaver(self, answer);
+    }
+
+    void setFrameRate(std::int32_t framesPerSecond) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setFrameRate(self, framesPerSecond);
+    }
+
+    void setMaxPixelDensity(float cap) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setMaxPixelDensity(self, cap);
+    }
+
+  private:
+    const HaylenPlatformWindowTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::WindowClient::Cursor> {
+    using Value = haylen::platform::WindowClient::Cursor;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 11> kNames{{{"default", Value::Default}, {"arrow", Value::Arrow}, {"iBeam", Value::IBeam}, {"crosshair", Value::Crosshair}, {"pointingHand", Value::PointingHand}, {"resizeHorizontal", Value::ResizeHorizontal}, {"resizeVertical", Value::ResizeVertical}, {"resizeDiagonalDown", Value::ResizeDiagonalDown}, {"resizeDiagonalUp", Value::ResizeDiagonalUp}, {"resizeAll", Value::ResizeAll}, {"notAllowed", Value::NotAllowed}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::platform::WindowClient::MouseMode> {
+    using Value = haylen::platform::WindowClient::MouseMode;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"normal", Value::Normal}, {"hidden", Value::Hidden}, {"locked", Value::Locked}, {"confined", Value::Confined}, {"confinedHidden", Value::ConfinedHidden}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+} // namespace haylen::core

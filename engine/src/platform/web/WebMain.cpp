@@ -23,13 +23,14 @@ EM_JS(int, haylen_js_hosted_in_worker, (), {
 namespace haylen::platform {
 
 int WebMain::run(int argc, char* argv[]) {
-    if (const std::optional<std::string_view> missing = Process::start({.name = haylen_js_hosted_in_worker() != 0 ? "worker" : "sdl", .capabilities = {}, .createServices = &WebServices::create})) {
+    const bool hostedInWorker = haylen_js_hosted_in_worker() != 0;
+    if (const std::optional<std::string_view> missing = Process::start({.name = hostedInWorker ? "worker" : "sdl", .capabilities = {}, .createServices = hostedInWorker ? &WebServices::createInWorker : &WebServices::createOnPage})) {
         core::Log::error("{}", *missing);
         return EXIT_FAILURE;
     }
 
     Player::getKernel().refuseExit("A web page ends only when the person closes it.");
-    if (haylen_js_hosted_in_worker() != 0) {
+    if (hostedInWorker) {
         return worker::Runtime::run(argc, argv);
     }
 
