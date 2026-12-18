@@ -19,7 +19,7 @@ DevelopmentSession::DevelopmentSession(Host& owner, std::optional<std::filesyste
     }
 
     if (!server.empty()) {
-        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this, host.getBlockedReason());
+        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this, host.getKernel());
         addReporter([target = connection.get()](const core::Json& value) { target->report(value); });
     }
 }

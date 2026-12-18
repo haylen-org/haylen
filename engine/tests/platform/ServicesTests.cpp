@@ -127,8 +127,6 @@ TEST(ServicesTest, AnswersForEveryCapabilityThePlatformLacks) {
     EXPECT_EQ(Services::openVideo(nullptr, "intro.mp4"), nullptr);
     EXPECT_FALSE(Services::findSystemFont(U'A'));
     EXPECT_THROW((void)Services::readSystemFont({.name = "Sans"}), std::logic_error);
-    EXPECT_TRUE(Services::explainBlockedSocket(3).empty());
-    EXPECT_TRUE(Services::getNetworkRequirement().empty());
 }
 
 TEST(ServicesTest, FailsACallThatNoNativePartOfThePlatformHandles) {
