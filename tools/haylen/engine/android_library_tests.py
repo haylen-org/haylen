@@ -5,7 +5,6 @@ from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_test_device import AndroidTestDevice
-from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.android_sdk import AndroidSdk
 from haylen.toolchains.gradle import Gradle
@@ -46,7 +45,7 @@ class AndroidLibraryTests:
         outputs = tree.folder / "gradle"
         with device as serial:
             self.context.terminal.step(f'Running the tests of the Android libraries on this machine and on "{serial}"')
-            command: list[object] = [Gradle.path(self.context), "-p", AndroidPlatform.LIBRARY_PROJECT, *AndroidLibraryTests.TASKS, f"--max-workers={self.context.jobs}"]
+            command: list[object] = [Gradle.path(self.context), "-p", Repository.ANDROID_LIBRARIES, *AndroidLibraryTests.TASKS, f"--max-workers={self.context.jobs}"]
             command += ["--project-cache-dir", outputs / "cache", f"-PhaylenNativeLibraries={players}", f"-PhaylenVarnSourceDir={varn}"]
             command += [f"-PhaylenMavenDir={outputs / 'maven'}", f"-PhaylenBuildDirectory={outputs}"]
             self.context.process.run(command, env={**self.context.environment, "ANDROID_SERIAL": serial})

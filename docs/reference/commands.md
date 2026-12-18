@@ -11,7 +11,7 @@ haylen devices
 haylen plugin add|update|remove|list|new
 haylen project inspect
 haylen sdk build|join|list
-haylen app prepare|build|verify|run|package|sign|zip|shaders|serve|capture
+haylen app prepare|build|verify|run|test|check|package|sign|zip|shaders|serve|capture
 haylen app bake collision|fracture
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
@@ -107,6 +107,50 @@ Checks that the backend of the target runs apps, then builds the SDK that the ta
 The keys that act on a running app are listed in [while the app runs](../tools/distribution.md#while-the-app-runs).
 
 Result, once the app ends: `product` and `verification`, as for `app build`.
+
+### app test
+
+```sh
+haylen app test [app] --target <name> [--config] [--engine-config] [--architecture] [--device <identifier>] [--ui-test <class>] [--device-farm <devices>]
+```
+
+Checks that the backend of the target runs UI tests, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that the tests run on, unless `--architecture` names the architectures, and runs the UI tests of the app through the backend of the target. The [testing guide](../tools/testing.md#the-ui-tests) explains each runner.
+
+| Target | Tests |
+| --- | --- |
+| `ios-simulator`, `tvos-simulator`, `visionos-simulator`, `ios`, `tvos`, `visionos` | The Swift tests of `ui-tests/apple` on the simulator or device of `--device`. |
+| `macos`, `catalyst` | The Swift tests of `ui-tests/apple` on this Mac, which takes no `--device`. |
+| `android` | The Kotlin tests of `ui-tests/android` on the device of `--device`, the only one connected or an emulator that the command starts. |
+| `windows` | The Python tests of `ui-tests/windows` on this Windows machine, which takes no `--device`. |
+
+| Option | Meaning |
+| --- | --- |
+| `--device` | The simulator, emulator or device, by an identifier that `haylen devices` lists. The default device of the target otherwise. |
+| `--ui-test` | A class of the UI tests to run alone, such as `CameraTests`, which repeats, so a device runs only the tests that need its hardware. Every class runs by default. |
+| `--device-farm` | Runs the UI tests on the phones of AWS Device Farm that this list names, separated by commas, with `--target android` or `ios`, instead of a device of this machine. It takes neither `--device` nor `--ui-test`. |
+
+Result: `app`, `target`, `device` and `screenshots`, the folder of the screenshots of the tests.
+
+### app check
+
+```sh
+haylen app check [app] --target <name> [--config] [--engine-config] [--architecture] [--device <identifier>] [--graphics-api <api>]
+```
+
+Checks that the backend of the target checks the start of apps, then builds and verifies the app as `app test` does and checks through the backend of the target that it starts and ends as it should. The [testing guide](../tools/testing.md#the-start-check-of-an-app-on-the-web) explains each check.
+
+| Target | Check |
+| --- | --- |
+| `web` | Opens the page of the app in a headless browser on WebGPU and WebGL2, or on the API of `--graphics-api`, and checks its start and the order its splash loads in. |
+| `android` | Starts the app on the device of `--device`, the only one connected or an emulator that the command starts, and checks that it draws and keeps running without an error. |
+| `macos`, `catalyst` | Starts the app on this Mac and checks that it ends with the status 0 when its window closes and when the Dock quits it. |
+
+| Option | Meaning |
+| --- | --- |
+| `--device` | The emulator or device of Android, by an identifier that `haylen devices` lists. |
+| `--graphics-api` | The API that the pages of the web draw through alone, `webGpu` or `webGl2`. |
+
+Result: on the web `app`, `configuration`, `graphicsApis` and `site`, on Android `app`, `target`, `configuration`, `device` and `graphicsApi`, and on a Mac `app`, `target`, `configuration` and `ways`.
 
 ### app package
 
@@ -526,7 +570,7 @@ Result: `folder`, the key folder, and `report`.
 ### test
 
 ```sh
-haylen test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizers address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--graphics-api <api>] [--device <identifier>] [--ui <app>] [--ui-test <class>] [--device-farm <devices>] [--app <folder>] [--libraries] [--compiler gcc] [--port]
+haylen test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizers address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--graphics-api <api>] [--device <identifier>] [--libraries] [--compiler gcc] [--port]
 ```
 
 Builds and runs the engine tests of this machine by default. The [testing guide](../tools/testing.md#running-the-tests) explains each mode.
@@ -534,17 +578,13 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 | Option | Meaning |
 | --- | --- |
 | `--target` | The target that the tests build for and run on, with the names of the app commands and `haylen devices`: `macos`, `windows`, `linux`, `web`, `android`, `ios-simulator`, `tvos-simulator`, `visionos-simulator`, `catalyst`, `ios`, `tvos` or `visionos`, this machine by default. |
-| `--config` | The configuration of the build tree, or of the app of `--ui` or `--app`, `Debug` by default. |
+| `--config` | The configuration of the build tree, `Debug` by default. |
 | `--sanitizers` | A tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer. |
 | `--cmake-target` | A CMake target that builds before CTest runs, which repeats, every target of the tree by default. |
 | `--shard` | Runs one of the equal parts of the engine tests of this machine, or of the checks of the web with `--target web`, such as `2/4`, so several machines run them side by side and together run each test once. |
 | `--gpu` | Runs the GPU tests instead of the engine tests. |
 | `--graphics-api` | A name of `gpu::Device::kApiNames` that the GPU tests, or the pages of the checks of the web, use alone. |
 | `--device` | The device, simulator or emulator of the target, which `haylen devices` lists. |
-| `--ui` | Runs the UI tests of the app of this folder instead: the Swift tests of `ui-tests/apple` on the simulator or device of `--target` and `--device`, `ios-simulator`, `tvos-simulator`, `visionos-simulator`, `ios`, `tvos` or `visionos`, or on this Mac as a macOS or a Mac Catalyst app with `--target macos` or `catalyst`, the Kotlin tests of `ui-tests/android` on the device or emulator of `--target android`, or the Python tests of `ui-tests/windows` on this Windows machine with `--target windows`. |
-| `--ui-test` | A class of the UI tests of `--ui` to run alone, such as `CameraTests`, which repeats, so a device runs only the tests that need its hardware. Every class runs by default. |
-| `--device-farm` | Runs the UI tests of `--ui` on the phones of AWS Device Farm that this list names, separated by commas, with `--target android` or `ios`. |
-| `--app` | Builds the app of this folder in the configuration of `--config` and checks instead that it starts: with `--target web` in a page on WebGPU and WebGL2 or on the API of `--graphics-api`, and with `--target android` on the device of `--device` or on an emulator that it starts. With `--target macos` or `--target catalyst` it checks that the app ends with the status 0 on this Mac when its window closes and when the Dock quits it. |
 | `--libraries` | With `--target android`, runs the tests of the Android libraries of the engine instead: the tests of `src/test` on the Java of this machine and the instrumented tests of `src/androidTest` on the device of `--device` or on an emulator that it starts. Gradle installs the test app, runs it and uninstalls it. |
 | `--compiler` | Compiles every source of every target of the engine with the GCC of this Linux machine and warnings as errors instead, without linking, as [the check of GCC](../tools/testing.md#the-check-of-gcc) describes. It takes `--config` alone and runs on Linux alone. |
 | `--port` | Builds the engine with the test port and plays its app instead. |
@@ -554,10 +594,6 @@ Result: the build tree with what ran, which depends on what the command ran:
 - The engine tests: `tree`, `configuration`, `sanitizers` and `shard`.
 - The GPU tests: `tree`, `graphicsApi` and the `output` folder of their images, with the `target` or the `abi` and the `device` where they ran on the web, Android and the Apple platforms.
 - The checks of the web: `graphicsApi`, `memory` and `shard`.
-- The start check of an app on the web: `app`, `configuration`, `graphicsApis` and `site`.
-- The start check of an app on Android: `app`, `target`, `configuration`, `device` and `graphicsApi`.
-- The quit check of an app on a Mac: `app`, `target`, `configuration` and `ways`.
-- The UI tests: `app`, `target`, `device` and `screenshots`.
 - The tests of the Android libraries: `tree`, `abi` and `reports`.
 - The check of GCC: `tree`, `compiler` and `configuration`.
 - The test port: `tree` and `app`.

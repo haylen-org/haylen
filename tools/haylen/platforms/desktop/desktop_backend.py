@@ -1,3 +1,5 @@
+from collections.abc import Callable, Mapping
+
 from haylen.cmake.cmake_tree import CMakeTree
 from haylen.content.release_package import ReleasePackage
 from haylen.content.release_tool import ReleaseTool
@@ -24,6 +26,7 @@ from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.target import Target
+from haylen.model.ui_test_request import UiTestRequest
 from haylen.model.verification_report import VerificationReport
 from haylen.native.desktop_system import DesktopSystem
 from haylen.native.host_native_libraries import HostNativeLibraries
@@ -38,6 +41,7 @@ from haylen.platforms.desktop.desktop_launcher import DesktopLauncher
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.desktop_project import DesktopProject
 from haylen.platforms.desktop.desktop_steam import DesktopSteam
+from haylen.platforms.desktop.desktop_ui_tests import DesktopUiTests
 from haylen.platforms.desktop.desktop_verifier import DesktopVerifier
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.linux_toolchain import LinuxToolchain
@@ -67,7 +71,7 @@ class DesktopBackend(PlatformBackend):
                 description=f"A {system.name.capitalize()} app built with CMake against the desktop SDK, with its installer.",
             )
             targets.append(target)
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.PACKAGE})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.PACKAGE, Operation.TEST})
         return PlatformDescription(
             DesktopBackend.NAME, Contract.BACKEND, DesktopBackend.VERSION, tuple(targets), operations, ("cmake", "ninja"), DesktopContributions.types(), DesktopContributions.sections()
         )
@@ -170,3 +174,6 @@ class DesktopBackend(PlatformBackend):
         if request.format == DesktopSteam.FORMAT:
             return DesktopSteam(self.context).package(product, request)
         raise InvalidOptionError(f'The backend "{DesktopBackend.NAME}" packages apps as "{DesktopInstaller.FORMAT}" or "{DesktopSteam.FORMAT}", not as "{request.format}".')
+
+    def test(self, request: UiTestRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        return DesktopUiTests(self.context).run(request, build)

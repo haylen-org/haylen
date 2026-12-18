@@ -1,6 +1,6 @@
 from haylen.core.clock import Clock
-from haylen.engine import mac_keyboard
-from haylen.engine.mac_keyboard import MacKeyboard
+from haylen.platforms.apple import mac_keyboard
+from haylen.platforms.apple.mac_keyboard import MacKeyboard
 
 
 class MacKeyboardTest:
