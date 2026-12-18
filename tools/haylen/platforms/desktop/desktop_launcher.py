@@ -1,8 +1,8 @@
 from typing import ClassVar
 
 from haylen.core.tooling_context import ToolingContext
-from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
+from haylen.development.running_app import RunningApp
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.desktop.desktop_app import DesktopApp
@@ -28,6 +28,6 @@ class DesktopLauncher:
             links.register_windows(app, schemes, layout.executable)
         else:
             links.register_linux(app, schemes, layout.folder)
-        with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, layout.folder / layout.package) as run:
+        with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, layout.folder / layout.package) as run:
             run.show(DesktopLauncher.DEVICES[resolved.platform])
             run.follow([layout.executable, *run.arguments], cwd=layout.executable.parent)

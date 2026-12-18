@@ -5,9 +5,9 @@ from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 
-from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -106,7 +106,7 @@ class AppleVerifier:
         checks.append(self.check("resources", not absent_resources, "The app holds the resources of its plugins.", f"The app lacks the resources {', '.join(absent_resources)} of its plugins."))
 
         if resolved.configuration is Configuration.RELEASE:
-            releases = ProtectedReleases.of(self.context, resolved)
+            releases = ReleaseTool.of(self.context, resolved)
             folder = bundle.package.relative_to(product.path).as_posix()
             checks += releases.inspection(ReleasePackage.of(resolved)).checks(ReleaseEntry.of_folder(product.path), folder)
             dsym = product.prepared.folders.symbols / f"{product.path.name}.dSYM"

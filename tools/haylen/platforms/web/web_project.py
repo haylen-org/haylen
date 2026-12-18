@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from haylen.cmake.cmake_app import CMakeApp
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
@@ -91,7 +91,7 @@ class WebProject:
         if self.product.configuration is Configuration.DEBUG:
             files[WebProject.ARCHIVE] = (WebProject.archive(self.product), None)
         if self.bootstrap is not None:
-            files[f"{WebProject.RUNTIME}/{ProtectedReleases.BOOTSTRAP_FILE}"] = (self.bootstrap, ProtectedReleases.BOOTSTRAP_MODE)
+            files[f"{WebProject.RUNTIME}/{ReleaseTool.BOOTSTRAP_FILE}"] = (self.bootstrap, ReleaseTool.BOOTSTRAP_MODE)
         for relative, (content, mode) in sorted(files.items()):
             tree.write_bytes(relative, content, mode)
 
@@ -120,7 +120,7 @@ class WebProject:
     def cmake(self) -> str:
         """Writes the CMake project of the runtime of the page, the target `haylen` that `haylen_add_app` builds against the web SDK."""
         sdk = self.product.primary.sdk.file("cmake")
-        bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ProtectedReleases.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
+        bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
         lines = [
             "# The runtime of the page of the app, which the tooling generates from haylen.json and builds against the web SDK with Emscripten.",
             "cmake_minimum_required(VERSION 3.28...4.4)",

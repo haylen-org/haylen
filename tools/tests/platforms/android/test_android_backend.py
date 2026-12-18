@@ -1,6 +1,6 @@
 import json
 
-from haylen.content.protected_releases import ProtectedReleases
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.repository import Repository
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.configuration import Configuration
@@ -46,7 +46,7 @@ class AndroidBackendTest:
         monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
         monkeypatch.setenv("HOME", str(tmp_path / "home"))
         tool = RecordingContentTool(fixture.context)
-        monkeypatch.setattr(ProtectedReleases, "of", staticmethod(lambda context, product: ProtectedReleases(context, tool)))
+        monkeypatch.setattr(ReleaseTool, "of", staticmethod(lambda context, product: ReleaseTool(context, tool)))
         app = fixture.app({})
 
         prepared = fixture.prepare(fixture.resolve(app, "Release"))

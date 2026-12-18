@@ -1,6 +1,6 @@
 from haylen.cmake.cmake_tree import CMakeTree
-from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_package import ReleasePackage
+from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.folders import Folders
@@ -102,7 +102,7 @@ class DesktopBackend(PlatformBackend):
 
         bootstrap = None
         if release:
-            releases = ProtectedReleases.of(self.context, product)
+            releases = ReleaseTool.of(self.context, product)
             built = releases.build(ReleasePackage.of(product), platform, product.request.previous_release)
             content = built.shipped
             bootstrap = releases.bootstrap_source(product.app, platform)
