@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 21 of the contract.
+The engine follows version 22 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
 
 ### `haylen.platform.Accessibility`
 
@@ -712,6 +712,70 @@ A face of a font of the system.
 | `name` | `string` | The name of the face, which tells one face from another. |
 | `file` | `string` | The path of the font file, or an empty text where the system reads the face by its name. |
 | `index` | `u32` | The index of the face in its font file. |
+
+### `haylen.platform.System`
+
+A singleton service. What the platform is and what the device and its operating system are, which the runtime of every platform provides. The C++ layer calls it through `platform::SystemClient` and implements it through `platform::SystemProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getName()` | `string` | `any` | None | Answers the name of the platform, which `haylen.platform` reports, such as `macos` or the platform of a port. |
+| `getInfo()` | `struct<Info>` | `any` | `failed` | Answers what the device and its operating system are, which the platform reads once in the process. The engine adds the processor architecture of its build and the name of the GPU of its graphics device. |
+| `hasPointerDevice()` | `bool` | `frame` | None | Answers whether the device has a mouse or a touch screen, which TVs and consoles lack. |
+| `hasKeyRepeats()` | `bool` | `frame` | None | Answers whether the keyboard of the platform repeats a held key as presses that are repeats, at the delay and the rate of the settings of the system. |
+
+#### The enum `System.Os` of platform
+
+The operating system, where `port` is the system of the platform of a port of the engine, which the name of the platform tells apart.
+
+| Value | Description |
+| --- | --- |
+| `macOs` | The system of Macs. |
+| `windows` | The system of Windows computers. |
+| `linux` | A Linux system. |
+| `ios` | The system of iPhones, which the apps of iPhones and iPads also report on Macs and on visionOS. |
+| `ipadOs` | The system of iPads. |
+| `tvOs` | The system of Apple TVs. |
+| `android` | The system of Android devices. |
+| `web` | A web browser. |
+| `port` | The system of a port of the engine. |
+
+#### The enum `System.DeviceKind` of platform
+
+What kind of device runs the app.
+
+| Value | Description |
+| --- | --- |
+| `desktop` | A desktop or a laptop computer. |
+| `phone` | A phone. |
+| `tablet` | A tablet. |
+| `tv` | A TV or a console on a TV. |
+| `browser` | A web browser, whose device the page does not know. |
+
+#### The struct `System.Info` of platform
+
+What the device and its operating system are. A text that the platform does not know stays empty and a number stays 0, so nothing is guessed.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `os` | `enum<Os>` | The operating system. |
+| `osVersion` | `string` | The version of the operating system. |
+| `deviceModel` | `string` | The model of the device. |
+| `manufacturer` | `string` | The maker of the device. |
+| `deviceKind` | `enum<DeviceKind>` | What kind of device it is. |
+| `cpuName` | `string` | The name of the processor. |
+| `cpuCores` | `u32` | The cores of the processor. |
+| `memoryBytes` | `u64` | The total memory of the device. |
+
+### `haylen.platform.UserData`
+
+A singleton service. The folders where the platform keeps the files of each app, which the runtime of every platform provides and the storage of the engine reads and writes. The C++ layer calls it through `platform::UserDataClient` and implements it through `platform::UserDataProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDirectory(identifier: string)` | `string` | `frame` | `failed` | Answers the folder of the user data of an app. |
+| `persist()` | Nothing | `any` | `failed` | Commits the user data where the platform saves it only on request, such as the database of a browser, and does nothing where every write is saved. |
+| `getRefusal()` | `string` | `frame` | `failed` | Answers why the apps cannot use their user data now, such as a web page whose user data another tab of the site holds. The storage of an app that starts then refuses every call with it. |
 
 ### `haylen.platform.CrashReports`
 

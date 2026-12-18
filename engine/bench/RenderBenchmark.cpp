@@ -82,6 +82,7 @@ class RenderBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
         platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-render-benchmark");
+        host.launchProcess();
         gpu.install(host);
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Render Benchmark", "identifier": "com.haylen.app.renderbenchmark", "design": {"width": 1920, "height": 1080}})"));

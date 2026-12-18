@@ -50,6 +50,7 @@ class HotReloadPluginTest : public PackageEditTest {
       public:
         explicit WatchedEngine(const std::filesystem::path& folder, std::unique_ptr<haylen::core::Application> application = std::make_unique<test::TestApplication>(nullptr)) : host(folder.parent_path() / "data") {
             host.enableDevelopment(folder);
+            host.launchProcess();
             const std::shared_ptr<haylen::io::Package> package = haylen::io::Package::openDirectory(folder);
             haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
             haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
@@ -251,6 +252,7 @@ TEST_F(HotReloadPluginTest, RestartsFromAFailedAppWhenHaylenJsonChanges) {
 
     // The runtime plays an app whose configuration fails with defaults and an application that shows the reason, and the app still restarts once the file is fixed.
     haylen::platform::HeadlessHost host(directory.getPath() / "data");
+    host.launchProcess();
     host.enableDevelopment(directory.getPath() / "broken");
     // clang-format off
     auto application = std::make_unique<test::TestApplication>([](haylen::core::Engine&) {

@@ -1,5 +1,9 @@
 #pragma once
 
+#include <format>
+#include <optional>
+#include <stdexcept>
+
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Kernel.hpp"
@@ -11,6 +15,16 @@ class RuntimeServices final {
   public:
     template <typename Client> [[nodiscard]] static Client find(core::Kernel& kernel) {
         return Client(kernel.getServices().find(Client::kName).value_or(HaylenObject{}));
+    }
+
+    // Finds a service that the runtime of every platform provides, such as `haylen.platform.System`. Throws `std::logic_error` when the plugins of the process have not started or the runtime provides none, which no runtime of the engine or of a port reaches.
+    template <typename Client> [[nodiscard]] static Client require(core::Kernel& kernel) {
+        const std::optional<HaylenObject> object = kernel.getServices().find(Client::kName);
+        if (!object) {
+            throw std::logic_error(std::format("The platform provides no \"{}\". Start the plugins of the process, with the plugin of the runtime of the platform, before the first app.", Client::kName));
+        }
+
+        return Client(*object);
     }
 };
 
