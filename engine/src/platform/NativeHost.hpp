@@ -12,6 +12,7 @@
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/FullscreenTarget.hpp"
 #include "haylen/platform/SystemClient.hpp"
@@ -219,6 +220,7 @@ class NativeHost : public Host {
   private:
     SystemClient system;
     SystemDisplaysClient systemDisplays;
+    DeviceScreenClient deviceScreen;
     SharedTextInput textInput;
     KeyboardTranslator keyboard;
     std::unordered_map<std::uint32_t, OutputReport> refusedOutputs;
