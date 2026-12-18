@@ -9,7 +9,8 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: ./.github/actions/build-environment
+    - name: Set up the build
+      uses: ./.github/actions/build-environment
       with:
         dependencies: apple-slice-${{ inputs.slice }}
 
@@ -17,13 +18,16 @@ runs:
       shell: bash
       run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target ${{ inputs.slice }} --output build/slices/${{ inputs.slice }}
 
-    - uses: ./.github/actions/sdk
+    - name: Hand over the slice
+      uses: ./.github/actions/sdk
       with:
         name: apple-slice-${{ inputs.slice }}
         folder: build/slices/${{ inputs.slice }}
         upload: "true"
 
-    - uses: ./.github/actions/compiler-cache
+    - name: Report the compiler cache
+      uses: ./.github/actions/compiler-cache
       if: always()
 
-    - uses: ./.github/actions/caches
+    - name: Save the caches
+      uses: ./.github/actions/caches
