@@ -1,0 +1,60 @@
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `922916d916b1ce11b930516307656ad85b86664b9f5f7108c8b12cc98e368773`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/tweens/EasingClient.hpp"
+#include "haylen/tweens/EasingsClient.hpp"
+
+namespace haylen::tweens {
+
+// The base of an implementation of `haylen.tweens.Easings`, whose object fills the table of the contract with the functions of the class.
+class EasingsProvider {
+  public:
+    virtual ~EasingsProvider() = default;
+
+    EasingsProvider(const EasingsProvider&) = delete;
+    EasingsProvider& operator=(const EasingsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] EasingsClient getClient() noexcept {
+        return EasingsClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(std::string_view name, EasingClient easing, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle easing) = 0;
+
+  protected:
+    EasingsProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenString name, HaylenObject easing, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EasingsClient::kName, "add", {}}, [&] { *result = static_cast<EasingsProvider*>(self)->add(core::ContractValues::fromC(name), EasingClient(easing), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle easing, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EasingsClient::kName, "remove", {}}, [&] { static_cast<EasingsProvider*>(self)->remove(easing); });
+    }
+
+    [[nodiscard]] static const HaylenTweensEasingsTable& getTable() noexcept {
+        static constexpr HaylenTweensEasingsTable table{.add = &EasingsProvider::addEntry, .remove = &EasingsProvider::removeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::tweens

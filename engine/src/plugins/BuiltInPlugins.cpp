@@ -29,11 +29,13 @@
 #include "plugins/ReturnHoldPlugin.hpp"
 #include "plugins/TiledPlugin.hpp"
 #include "plugins/TimersPlugin.hpp"
+#include "plugins/TweensPlugin.hpp"
 
 namespace haylen::plugins {
 
 void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<TimersPlugin>());
+    set.addBuiltIn(std::make_unique<TweensPlugin>());
     set.addBuiltIn(std::make_unique<Graphics2DPlugin>());
     set.addBuiltIn(std::make_unique<Graphics3DPlugin>());
     set.addBuiltIn(std::make_unique<ContentPlugin>());

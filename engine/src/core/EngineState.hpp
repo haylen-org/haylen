@@ -35,7 +35,6 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/StartHolds.hpp"
-#include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -91,7 +90,6 @@ struct EngineState {
     TypeRegistry types;
     FrameQueue frameQueue;
     EventBus events;
-    TweenManager tweens;
     debug::Profiler profiler;
     std::unique_ptr<graphics::FrameComposer> composer;
 

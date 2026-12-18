@@ -532,6 +532,38 @@ TEST(TweenLuaTest, EasesWithEveryKindOfCurve) {
     EXPECT_EQ(fixture.lua("return box.x"), "5.0");
 }
 
+// A curve that the app adds by name eases tweens and the math of easing like a standard curve, and leaves with its owner or once it is removed.
+TEST(TweenLuaTest, EasesWithTheCurvesThatTheAppAdds) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        m = require('haylen.math')
+        tween = require('haylen.tween')
+        tween.addEasing('game.square', function(t) return t * t end)
+        owner = {}
+        tween.addEasing('game.steps', {steps = 2}, {owner = owner})
+        box = {x = 0}
+        tween.to(box, 1, {x = 8}, {ease = 'game.square'})
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return m.ease('game.square', 0.5) .. ' ' .. m.ease('game.steps', 0.6)"), "0.25 0.5");
+    fixture.frames(2, 0.25);
+    EXPECT_EQ(fixture.lua("return box.x"), "2.0");
+
+    EXPECT_NE(fixture.lua("tween.addEasing('game.square', function(t) return t end)").find("An easing curve named \"game.square\" was already added."), std::string::npos);
+    EXPECT_NE(fixture.lua("tween.addEasing('quadOut', function(t) return t end)").find("The easing curve \"quadOut\" is a standard curve."), std::string::npos);
+    EXPECT_NE(fixture.lua("tween.addEasing('game.other', function(t) return t end, {after = 1})").find("Unknown option \"after\""), std::string::npos);
+
+    fixture.runLua("tween.removeEasing('game.square')");
+    lua_State* L = fixture.lua();
+    lua_getglobal(L, "owner");
+    lua::Owners::release(L, -1);
+    lua_pop(L, 1);
+    EXPECT_NE(fixture.lua("m.ease('game.square', 0.5)").find("There is no easing curve named \"game.square\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("m.ease('game.steps', 0.5)").find("There is no easing curve named \"game.steps\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("tween.removeEasing('game.square')").find("No easing curve named \"game.square\" was added."), std::string::npos);
+}
+
 TEST(TweenLuaTest, ReportsMistakes) {
     test::LuaFixture fixture;
     fixture.runLua("tween = require('haylen.tween') box = {x = 0, name = {}}");

@@ -154,8 +154,9 @@ The `ease` option takes a curve in one of these forms, the same forms that [`m.e
 | Points | `{points = {0, 1.2, 1}}` | Straight lines through numbers spread evenly over the progress, or through `{x, y}` points whose x grows from one point to the next. |
 | Function | `function(t) return t * t end` | Any function that takes the progress from `0` to `1` and returns the eased progress. |
 | `EasingCurve` | `emitter.config.sizeCurve` | A curve that a function of the engine returned. |
+| Added name | `'game.soft'` | A curve that [`tween.addEasing`](#tweenaddeasingname-curve-options) added, or that a plugin added through the service `haylen.tweens.Easings`. |
 
-A curve that is wrong raises `The option "ease" of "<function>" is invalid: <reason>.`, with one of the reasons that `m.ease` lists, such as `The option "ease" of "to" is invalid: unknown value 'bouncy'.`. An easing function that returns anything but a number stops the app with `An easing function must return a number.` when the tween plays.
+A curve that is wrong raises `The option "ease" of "<function>" is invalid: <reason>.`, with one of the reasons that `m.ease` lists, such as `The option "ease" of "to" is invalid: There is no easing curve named "bouncy". Use a standard curve, such as "quadOut", or add the curve with "tween.addEasing" first.`. An easing function that returns anything but a number stops the app with `An easing function must return a number.` when the tween plays.
 
 ```lua
 local tween = require('haylen.tween')
@@ -165,6 +166,36 @@ local card = {x = 0, y = 0, scale = 1}
 tween.to(card, 0.6, {x = 400}, {ease = {curve = 'backOut', overshoot = 3}})
 tween.to(card, 0.6, {y = 200}, {ease = {cubicBezier = {0.68, -0.6, 0.32, 1.6}}})
 tween.to(card, 0.6, {scale = 2}, {ease = function(t) return math.sin(t * math.pi / 2) end})
+```
+
+### tween.addEasing(name, curve, options)
+
+Adds an easing curve under a name, so tweens, [`m.ease`](math.md#measecurve-t) and the transitions of scenes take it by its name like a standard curve. The `curve` takes any form of the table above, and the curve stays until its owner ends or [`tween.removeEasing`](#tweenremoveeasingname) removes it. A tween that already eases with the curve keeps it until the tween ends. Give the curves of an app names with a prefix of their own, such as `game.`, since a plugin adds its curves under its id.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](../core/lifecycle.md#subscription-scopes) | An object whose end removes the curve and lets go of its function. |
+
+An empty name raises `An easing curve needs a name.`, the name of a standard curve raises `The easing curve "<name>" is a standard curve. Give the curve another name.`, and a name that a curve already has raises `An easing curve named "<name>" was already added. Give the curve another name.`.
+
+```lua
+local tween = require('haylen.tween')
+
+tween.addEasing('game.soft', function(t) return t * t * (3 - 2 * t) end)
+
+local panel = {y = 0}
+tween.to(panel, 0.4, {y = 120}, {ease = 'game.soft'})
+```
+
+### tween.removeEasing(name)
+
+Removes a curve that `tween.addEasing` added. A name that no added curve has raises `No easing curve named "<name>" was added.`.
+
+```lua
+local tween = require('haylen.tween')
+
+tween.addEasing('game.snap', {steps = 4})
+tween.removeEasing('game.snap')
 ```
 
 ## Functions
