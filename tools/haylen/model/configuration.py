@@ -10,6 +10,10 @@ class Configuration(StrEnum):
     RELEASE = "Release"
 
     @staticmethod
+    def names() -> tuple[str, ...]:
+        return tuple(configuration.value for configuration in Configuration)
+
+    @staticmethod
     def parse(text: str) -> Configuration:
         for configuration in Configuration:
             if configuration.value == text:

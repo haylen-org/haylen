@@ -5,13 +5,12 @@ This page is the reference of the command `haylen`: every command with its argum
 ## The command tree
 
 ```text
-haylen new <folder> [--kind lua|cpp] [--category] [--name] [--identifier] [--orientation]
 haylen doctor [--target]
 haylen devices
 haylen plugin add|update|remove|list|new
 haylen project inspect
 haylen sdk build|join|list
-haylen app prepare|build|verify|run|test|check|package|sign|zip|shaders|serve|capture
+haylen app new|prepare|build|verify|run|test|check|package|sign|zip|shaders|serve|capture
 haylen app bake collision|fracture
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
@@ -22,7 +21,7 @@ Every command also takes `--verbose`, `--json` and `--jobs`, and `haylen` alone 
 
 ## Shared arguments
 
-Most commands work on one app. They take the app folder, which holds `haylen.json`, as an optional first argument, and the current folder is the app otherwise. The commands of the `plugin` group that work on an app take it with `--app` instead, since their first argument is the plugin.
+Most commands work on one app. They take the app folder, which holds `haylen.json`, as an optional first argument, and the current folder is the app otherwise. The commands of the `plugin` group that work on an app take it as their last argument, after the plugin.
 
 The commands that resolve an app for a target share these options:
 
@@ -37,10 +36,10 @@ The targets of each backend, with their architectures and the systems they build
 
 ## Apps
 
-### new
+### app new
 
 ```sh
-haylen new <folder> [--kind lua|cpp] [--category <category>] [--name <name>] [--identifier <identifier>] [--orientation landscape|portrait|any]
+haylen app new <folder> [--kind lua|cpp] [--category <category>] [--name <name>] [--identifier <identifier>] [--orientation landscape|portrait|any]
 ```
 
 Creates an app in a folder that does not exist or is empty: `haylen.json`, the logo under `content/`, the starter code, the bridge handlers of every platform under `native/` and the `.gitignore`, `.editorconfig` and `.clang-format` of an app. A Lua app starts with `source/main.lua`, and a C++ app with `src/App.cpp`, which `cpp.sources` names. The app holds no platform project.
@@ -261,7 +260,7 @@ Result: `folder` and `url`.
 ### plugin add
 
 ```sh
-haylen plugin add <plugin> [--ref <ref>] [--path <folder>] [--reference] [--app <app>]
+haylen plugin add <plugin> [app] [--ref <ref>] [--path <folder>] [--reference]
 ```
 
 Adds a plugin to an app and lists it in `haylen.json`. The plugin is a folder, or a git repository with the plugin at its root or in the folder that `--path` names, at the branch, tag or commit of `--ref`. Without `--reference` the command copies the plugin into `plugins/<id>/` of the app. With it, `haylen.json` names the folder or the repository as where the plugin comes from, and a repository is pinned to its current commit in `haylen.lock`.
@@ -271,7 +270,7 @@ Result: `id` and `version`.
 ### plugin update
 
 ```sh
-haylen plugin update <id> [--app <app>]
+haylen plugin update <id> [app]
 ```
 
 Pins a plugin that comes from a git repository to the commit that its branch or tag names now, in `haylen.lock`.
@@ -281,7 +280,7 @@ Result: `id` and `commit`.
 ### plugin remove
 
 ```sh
-haylen plugin remove <id> [--app <app>]
+haylen plugin remove <id> [app]
 ```
 
 Removes a plugin from `haylen.json` and `haylen.lock`, and deletes its copy under `plugins/`. A folder or repository that the app referenced stays as it is.
@@ -291,7 +290,7 @@ Result: `id`.
 ### plugin list
 
 ```sh
-haylen plugin list [--app <app>]
+haylen plugin list [app]
 ```
 
 Lists the plugins of an app in a table with their versions, the platforms they support, where they come from and their state, and then the problems that keep each one from building. A folder under `plugins/` of the app that `haylen.json` does not list shows as not listed, since no build carries it.
@@ -399,7 +398,7 @@ Result: `host` (`system`, `architecture`), `problems` (the backends and engine p
 haylen devices
 ```
 
-Lists the simulators, emulators and devices that the backends of this machine launch apps on, in a group for each platform: Android, iOS and iPadOS, tvOS, visionOS, the desktops and the web, and then each system that a backend from outside the repository reports. Each group holds a table of its devices with their name, their kind, their system with its version, their state and the identifier that `--device` takes. The devices come first, then the ones ready for a run, then the newest system. A filled dot marks a device that is ready, booted or connected, a hollow dot a simulator that is shut down and a cross a device out of reach, such as one that is disconnected or waits for its authorization.
+Lists the simulators, emulators and devices that the backends of this machine launch apps on, in the groups that the backends declare in their descriptions, Android, iOS and iPadOS, tvOS and visionOS for the backends of the repository, and then a group for each system that no backend groups. Each group holds a table of its devices with their name, their kind, their system with its version, their state and the identifier that `--device` takes. The devices come first, then the ones ready for a run, then the newest system. A filled dot marks a device that is ready, booted or connected, a hollow dot a simulator that is shut down and a cross a device out of reach, such as one that is disconnected or waits for its authorization.
 
 ```text
 Android  2

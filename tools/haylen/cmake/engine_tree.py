@@ -5,6 +5,7 @@ from haylen.cmake.cmake_tree import CMakeTree
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.configuration import Configuration
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.linux_toolchain import LinuxToolchain
@@ -14,7 +15,8 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 class EngineTree:
     """A build tree of the root project under `build/engine/`, which builds the engine with its tests, benchmarks, fuzzers or the test port, for developing the engine itself. Apps never build against it, since they take the engine from an SDK. A tree that the shader compiler of another pin or another uv configured configures again, so its shaders and its tests never use an old tool, and a tree of other compilers or of a toolchain that changed since it was configured starts again from nothing, since CMake cannot switch them."""
 
-    CONFIGURATIONS = ("Debug", "Release", "RelWithDebInfo")
+    # The configurations of a tree, those of apps and SDKs and the optimized one with debug information that the debuggers of the engine take.
+    CONFIGURATIONS = (*Configuration.names(), "RelWithDebInfo")
     SANITIZERS = ("address", "thread")
     # The options that leave out what a tree for one purpose does not build.
     ONLY_TESTS = ("-DHAYLEN_BUILD_TESTS=ON", "-DHAYLEN_BUILD_PLAYER=OFF", "-DHAYLEN_BUILD_SDK=OFF", "-DHAYLEN_BUILD_TOOLS=OFF", "-DHAYLEN_BUILD_BENCHMARKS=OFF")

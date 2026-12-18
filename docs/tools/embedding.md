@@ -199,7 +199,7 @@ A build with a `BOOTSTRAP` also builds without symbols, which stay in `symbols/<
 
 ## An app written in C++
 
-A C++ app is an app like any other, whose `haylen.json` names its kind and its sources. The command `haylen new <folder> --kind cpp` creates one with `src/App.cpp` and the bridge handlers of every platform under `native/`, and with no CMake project or platform project of its own. Every backend generates the project of its target and compiles the sources of the app against the SDK of that target, so a C++ app goes through the same backends, plugins and checks as a Lua app, and its builds never compile the engine.
+A C++ app is an app like any other, whose `haylen.json` names its kind and its sources. The command `haylen app new <folder> --kind cpp` creates one with `src/App.cpp` and the bridge handlers of every platform under `native/`, and with no CMake project or platform project of its own. Every backend generates the project of its target and compiles the sources of the app against the SDK of that target, so a C++ app goes through the same backends, plugins and checks as a Lua app, and its builds never compile the engine.
 
 ```json
 {
@@ -217,7 +217,7 @@ A C++ app is an app like any other, whose `haylen.json` names its kind and its s
 The key `sources` lists the folders and files of C, C++, Objective-C and Objective-C++ sources, relative to the app folder, which define `haylen::core::Application::create()` and `haylen::core::Application::configureProcess`. The keys `includeDirectories` and `definitions` are optional. Without `--target`, `haylen app run <folder>` builds a C++ app for this machine, with the target `macos`, `windows` or `linux`, and `--target` builds it for any other target, as the [distribution guide](distribution.md) describes.
 
 ```sh
-haylen new ~/apps/my-game --kind cpp
+haylen app new ~/apps/my-game --kind cpp
 haylen app run ~/apps/my-game
 haylen app run ~/apps/my-game --target ios-simulator
 ```
