@@ -235,23 +235,6 @@ void Services::cancelScreen(std::uint64_t id) {
     }
 }
 
-bool Services::isAccessibilityTreeWanted() {
-    const auto& accessibility = getInstalled().accessibility;
-    return accessibility != nullptr && accessibility->isTreeWanted();
-}
-
-void Services::updateAccessibility(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
-    if (const auto& accessibility = getInstalled().accessibility) {
-        accessibility->update(elements, focused);
-    }
-}
-
-void Services::announce(std::string_view text, bool interrupt) {
-    if (const auto& accessibility = getInstalled().accessibility) {
-        accessibility->announce(text, interrupt);
-    }
-}
-
 std::unique_ptr<VideoDecoder> Services::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     const auto& video = getInstalled().video;
     return video != nullptr ? video->openVideo(std::move(file), path) : nullptr;

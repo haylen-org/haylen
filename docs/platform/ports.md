@@ -199,7 +199,6 @@ Every platform, of the engine or of a port, registers the services of the capabi
 | `DesktopService` | A desktop of windows: the style, background, frame, passthrough and drag of the window, following it and its native handles for native libraries. | A window that fills its screen, with null native handles. |
 | `ScreenService` | The safe area, the orientation and its lock with the answer of the system, the status bar, the gestures of the system, a fold and cutouts. | A landscape screen, safe everywhere, whose window does not turn, so a lock answers `Unsupported`, without a status bar, gestures, fold or cutouts. |
 | `BridgeService` | The native parts of plugins in the language of the platform, their calls, their screens and the failures that stopped the app. | Calls and screens that fail with the code `noHandler`. |
-| `AccessibilityService` | The screen reader. | A tree that nobody wants. |
 | `VideoService` | The decoder of video files. | No decoder, so a video fails with the sentence of the video system. |
 | `AudioOutput` | The output that plays the mix of each app, as [the audio output of a port](#the-audio-output-of-a-port) describes. | A mixer that keeps time without sound, as a device that nobody hears would play. |
 
@@ -209,6 +208,7 @@ The capabilities that the [plugin contract](../reference/contract.md) describes 
 
 | Service | What it covers | What the engine answers without it |
 | --- | --- | --- |
+| `haylen.platform.Accessibility` | The screen reader, which takes the tree of accessible elements of the interface of the app as updates of the elements that changed, and its announcements, through a `platform::AccessibilityProvider`. The screen readers of the engine take the roles, states and actions of the interface of the engine, and fail with `unsupported` on menus, scroll areas, links, modal elements, live regions and text that a reader moves through by character. | A tree that nobody wants, and announcements that nobody hears. |
 | `haylen.platform.BackgroundAudio` | Whether the app declared to the system that it plays audio in the background, and running its frames there while it plays, through a `platform::BackgroundAudioProvider`. | Every app plays in the background, with frames that keep running there. |
 | `haylen.platform.Links` | The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance that runs, through a `platform::LinksProvider`. | No process forwards a link, since the platform hands the links to the app that runs. |
 | `haylen.platform.Network` | Why the platform blocked a connection and what the project lacks for network access, through a `platform::NetworkProvider`, which the sockets of the engine tell the person when they fail. | Nothing to explain. |
@@ -393,7 +393,7 @@ Every port, whatever the platform, implements the same parts of the engine:
 | Lifecycle | The app states `active`, `inactive` and `background`, suspend and resume, and low memory, handed to the player as events. |
 | Audio | The `port::AudioOutput` of the services, which plays the mix of each app on the audio system of the console. |
 | Graphics | A device of the engine named in `GRAPHICS_APIS`, or `port::PortDevice` with the shader command. |
-| Optional services | The services of [the services of a port](#the-services-of-a-port) that the platform has, such as video, accessibility, the media session and the bridge of native plugins, while the engine answers for each one it lacks. |
+| Optional services | The services of [the services of a port](#the-services-of-a-port) that the platform has, such as video, the media session and the bridge of native plugins, while the engine answers for each one it lacks. |
 | Tooling | The engine port that builds the SDK and the backend that generates, builds, verifies, runs and packages apps. |
 
 ## Limits

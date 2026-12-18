@@ -33,7 +33,7 @@ class SystemReports final {
     // A link that opened the app or reached it while it runs, which the app hears as `linkOpened`.
     static void receiveLink(std::string url);
 
-    // An action of the screen reader on an element of the tree that `AccessibilityService::update` handed over.
+    // An action of the screen reader on an element of the tree that the service `haylen.platform.Accessibility` handed over.
     static void performAccessibility(const platform::Accessibility::Request& request);
 };
 

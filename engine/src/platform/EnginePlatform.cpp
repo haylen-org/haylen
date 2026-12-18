@@ -53,7 +53,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     gamepadMotion = std::make_unique<input::GamepadMotion>(host);
     displays = std::make_unique<Displays>(host, state.events);
     outputs = std::make_unique<Outputs>(host, *displays, *state.graphics, state.events);
-    accessibility = std::make_unique<Accessibility>(host, state.events);
+    accessibility = std::make_unique<Accessibility>(host, state.events, RuntimeServices::find<AccessibilityClient>(host.getKernel()));
     screens = std::make_unique<Screens>(host, *bridge, [this] { return appState; });
 }
 
