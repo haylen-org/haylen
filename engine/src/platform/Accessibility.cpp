@@ -4,11 +4,12 @@
 #include <stdexcept>
 
 #include "haylen/core/EventBus.hpp"
+#include "platform/AccessibilityMirror.hpp"
 #include "platform/Host.hpp"
 
 namespace haylen::platform {
 
-Accessibility::Accessibility(Host& owner, core::EventBus& bus) : host(owner), events(bus), settings(owner.getAccessibilitySettings()), treeWanted(owner.isAccessibilityTreeWanted()) {}
+Accessibility::Accessibility(Host& owner, core::EventBus& bus, AccessibilityClient reader) : host(owner), events(bus), screenReader(reader), settings(owner.getAccessibilitySettings()), treeWanted(reader.isWanted()) {}
 
 void Accessibility::publish(std::span<const AccessibilityElement> tree, std::uint64_t focusedElement) {
     if (focusedElement == focused && std::ranges::equal(tree, elements)) {
@@ -17,7 +18,9 @@ void Accessibility::publish(std::span<const AccessibilityElement> tree, std::uin
 
     elements.assign(tree.begin(), tree.end());
     focused = focusedElement;
-    host.updateAccessibility(elements, focused);
+    if (screenReader.isPresent()) {
+        send();
+    }
 }
 
 void Accessibility::announce(std::string_view text, bool interrupt) {
@@ -25,7 +28,7 @@ void Accessibility::announce(std::string_view text, bool interrupt) {
         throw std::invalid_argument("An announcement needs a text.");
     }
 
-    host.announce(text, interrupt);
+    screenReader.announce(text, interrupt ? AccessibilityClient::Live::Assertive : AccessibilityClient::Live::Polite);
 }
 
 void Accessibility::perform(const Request& request) {
@@ -47,12 +50,33 @@ bool Accessibility::pump() {
         events.emit(AccessibilitySettingsChanged{.settings = settings});
     }
 
-    const bool wanted = host.isAccessibilityTreeWanted();
+    const bool wanted = screenReader.isWanted();
     const bool wish = wanted != treeWanted;
     treeWanted = wanted;
 
     const std::scoped_lock lock(mutex);
     return changed || wish || !requests.empty();
+}
+
+// The interface of the engine describes the part of each element that shows, so every element is sent whole with its bounds in the content of its parent, which scrolls by no offset and clips none of its children.
+void Accessibility::send() {
+    indices.clear();
+    for (std::size_t index = 0; index < elements.size(); ++index) {
+        indices.emplace(elements[index].id, index);
+    }
+
+    sent.clear();
+    orders.clear();
+    for (const AccessibilityElement& element : elements) {
+        const auto parent = indices.find(element.parent);
+        const math::Rect origin = parent == indices.end() ? math::Rect{} : elements[parent->second].bounds;
+        const math::Rect bounds{element.bounds.x - origin.x, element.bounds.y - origin.y, element.bounds.width, element.bounds.height};
+        const std::uint32_t order = orders[element.parent]++;
+        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .role = AccessibilityMirror::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions};
+        sent.push_back(AccessibilityClient::Element::toC(described));
+    }
+
+    screenReader.update({.elements = sent, .replaces = true, .focused = focused});
 }
 
 void Accessibility::registerEvents(core::TypeRegistry& types) {

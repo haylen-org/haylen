@@ -17,6 +17,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Package.hpp"
+#include "platform/AccessibilityService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
 #include "platform/web/WebDisplays.hpp"
@@ -120,7 +121,7 @@ namespace haylen::platform {
 
 port::Services WebServices::create() {
     const auto services = std::make_shared<WebServices>();
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .accessibility = services, .video = services, .audio = std::make_shared<audio::BrowserAudioOutput>()};
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .audio = std::make_shared<audio::BrowserAudioOutput>(), .provisions = {port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
 }
 
 std::string_view WebServices::getName() const noexcept {
@@ -282,11 +283,11 @@ SystemInfo WebServices::getSystemInfo() {
 }
 
 // Browsers never tell whether a screen reader runs, so the page keeps its mirror of the UI current all the time.
-bool WebServices::isTreeWanted() {
+bool WebServices::isTreeWanted() noexcept {
     return true;
 }
 
-void WebServices::update(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
+void WebServices::showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
     haylen_js_update_accessibility(AccessibilityElement::writeTree(elements, focused).c_str());
 }
 

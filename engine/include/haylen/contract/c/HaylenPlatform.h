@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d99366ba85baef878d6795e9bdd1af71f8040f6aa36d389bfb7af09686820c39`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e42305e318dc95151f8d0d1e08c8cfddecb08248f6bd616dae9dcc78e03f7c80`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,61 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+
+// What an element is to a screen reader.
+enum HaylenPlatformAccessibilityRole { HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_GROUP = 0, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT = 1, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_HEADING = 2, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_IMAGE = 3, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_BUTTON = 4, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_CHECK_BOX = 5, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SWITCH = 6, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_GROUP = 7, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_BUTTON = 8, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB_LIST = 9, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB = 10, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SLIDER = 11, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT_FIELD = 12, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_COMBO_BOX = 13, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PROGRESS_BAR = 14, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LIST = 15, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU = 16, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU_ITEM = 17, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SCROLL_AREA = 18, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LINK = 19, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_DIALOG = 20, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_ALERT = 21, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PLAY_AREA = 22 };
+
+// A state of an element, which is the bit `1 << value` of the field `states` of the element.
+enum HaylenPlatformAccessibilityState { HAYLEN_PLATFORM_ACCESSIBILITY_STATE_DISABLED = 0, HAYLEN_PLATFORM_ACCESSIBILITY_STATE_CHECKED = 1, HAYLEN_PLATFORM_ACCESSIBILITY_STATE_SELECTED = 2, HAYLEN_PLATFORM_ACCESSIBILITY_STATE_FOCUSED = 3, HAYLEN_PLATFORM_ACCESSIBILITY_STATE_EXPANDED = 4, HAYLEN_PLATFORM_ACCESSIBILITY_STATE_BUSY = 5, HAYLEN_PLATFORM_ACCESSIBILITY_STATE_MODAL = 6, HAYLEN_PLATFORM_ACCESSIBILITY_STATE_CLIPS_CHILDREN = 7 };
+
+// An action that a screen reader can take on an element, which is the bit `1 << value` of the field `actions` of the element.
+enum HaylenPlatformAccessibilityAction { HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_FOCUS = 0, HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_ACTIVATE = 1, HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_INCREMENT = 2, HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_DECREMENT = 3, HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_SET_SELECTION = 4, HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_REPLACE_TEXT = 5, HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_SCROLL_INTO_VIEW = 6, HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_SCROLL_FORWARD = 7, HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_SCROLL_BACKWARD = 8, HAYLEN_PLATFORM_ACCESSIBILITY_ACTION_DISMISS = 9 };
+
+// How a screen reader tells the person a change of an element or an announcement, as the live regions of the platforms do.
+enum HaylenPlatformAccessibilityLive { HAYLEN_PLATFORM_ACCESSIBILITY_LIVE_OFF = 0, HAYLEN_PLATFORM_ACCESSIBILITY_LIVE_POLITE = 1, HAYLEN_PLATFORM_ACCESSIBILITY_LIVE_ASSERTIVE = 2 };
+
+// An element of the interface as a screen reader sees it, which an update hands over whole.
+typedef struct HaylenPlatformAccessibilityElement {
+    HaylenStruct header;
+    uint64_t id;
+    uint64_t parent;
+    uint32_t order;
+    HaylenRect bounds;
+    HaylenVec2 offset;
+    uint32_t role;
+    HaylenString label;
+    HaylenString value;
+    HaylenString hint;
+    uint32_t states;
+    uint32_t actions;
+    uint32_t live;
+    const uint32_t* graphemes;
+    size_t graphemesCount;
+    const uint32_t* wordStarts;
+    size_t wordStartsCount;
+    const uint32_t* lineStarts;
+    size_t lineStartsCount;
+    uint32_t selectionStart;
+    uint32_t selectionEnd;
+} HaylenPlatformAccessibilityElement;
+
+// The id of the type of `HaylenPlatformAccessibilityElement`, the hash of `haylen.platform.Accessibility.Element`.
+static const uint64_t HAYLEN_PLATFORM_ACCESSIBILITY_ELEMENT_TYPE = 0xA6756F718CDEF8F5ULL;
+
+// The elements that changed since the last update.
+typedef struct HaylenPlatformAccessibilityUpdate {
+    HaylenStruct header;
+    const HaylenPlatformAccessibilityElement* elements;
+    size_t elementsCount;
+    const uint64_t* removed;
+    size_t removedCount;
+    bool replaces;
+    uint64_t focused;
+} HaylenPlatformAccessibilityUpdate;
+
+// The id of the type of `HaylenPlatformAccessibilityUpdate`, the hash of `haylen.platform.Accessibility.Update`.
+static const uint64_t HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE = 0x76284821FFEB12C2ULL;
 
 // The orientation that the person turns the device to.
 enum HaylenPlatformTurnScreenOrientation { HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_PORTRAIT = 1 };
@@ -81,6 +135,19 @@ typedef struct HaylenPlatformDisplaysInput {
 
 // The id of the type of `HaylenPlatformDisplaysInput`, the hash of `haylen.platform.Displays.Input`.
 static const uint64_t HAYLEN_PLATFORM_DISPLAYS_INPUT_TYPE = 0xE95812F45E487F38ULL;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAccessibilityTable`.
+static const char HAYLEN_PLATFORM_ACCESSIBILITY_SERVICE[] = "haylen.platform.Accessibility";
+
+// The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine.
+typedef struct HaylenPlatformAccessibilityTable {
+    // Answers whether the platform wants the tree now, such as while a screen reader runs, which the engine reads once per frame.
+    bool (*isWanted)(void* self);
+    // Hands the platform the elements that changed since the last update, which the engine sends only while the platform wants the tree and only when something changed. It fails with `invalid` for an element without an id or under an element that the tree lacks, and with `unsupported` for what the screen reader of the platform does not take.
+    HaylenResult (*update)(void* self, const HaylenPlatformAccessibilityUpdate* update, HaylenError* error);
+    // Asks the screen reader to say a text that no element holds, such as a message of the app.
+    void (*announce)(void* self, HaylenString text, uint32_t live);
+} HaylenPlatformAccessibilityTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBackgroundAudioTable`.
 static const char HAYLEN_PLATFORM_BACKGROUND_AUDIO_SERVICE[] = "haylen.platform.BackgroundAudio";

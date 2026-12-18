@@ -18,6 +18,7 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/io/Package.hpp"
 #include "io/CompositePackage.hpp"
+#include "platform/AccessibilityService.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/MemoryWarning.hpp"
 #include "platform/NativeWindow.hpp"
@@ -57,7 +58,7 @@ namespace haylen::platform {
 // Only a Mac has a desktop of windows, which its own service follows.
 port::Services AppleServices::create() {
     const auto services = std::make_shared<AppleServices>();
-    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .accessibility = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read))}};
+    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
 #if TARGET_OS_OSX
     registered.desktop = std::make_shared<AppleDesktopService>();
 #else
@@ -335,11 +336,11 @@ SystemInfo AppleServices::getSystemInfo() {
     return AppleSystem::getInfo();
 }
 
-bool AppleServices::isTreeWanted() {
+bool AppleServices::isTreeWanted() noexcept {
     return HaylenAccessibilityView.shared.wanted;
 }
 
-void AppleServices::update(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
+void AppleServices::showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
     [HaylenAccessibilityView.shared updateElements:elements focused:focused];
 }
 
