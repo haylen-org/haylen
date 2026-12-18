@@ -344,6 +344,21 @@ TEST_F(RenderWorld3DTest, KeepsLightsContiguousWithStableHandlesAndDirectionsOfL
     EXPECT_EQ(world.getLightCount(), 2U);
 }
 
+// Options that a light already holds, such as the place of a lamp that follows a still object in every frame, keep the version of the lights, so a view of the world holds still.
+TEST_F(RenderWorld3DTest, KeepsTheVersionOfItsLightsForOptionsThatALightHolds) {
+    const LightInstance3D lamp = world.addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 2.0F, 3.0F}});
+    const LightInstance3D sun = world.addLight({.direction = {0.0F, -3.0F, 4.0F}});
+    const std::uint64_t version = world.getLightsVersion();
+    world.setLight(lamp, world.getLight(lamp));
+    world.setLight(sun, {.direction = {0.0F, -3.0F, 4.0F}});
+    EXPECT_EQ(world.getLightsVersion(), version);
+
+    RenderWorld3D::LightOptions moved = world.getLight(lamp);
+    moved.position = {1.0F, 2.5F, 3.0F};
+    world.setLight(lamp, moved);
+    EXPECT_GT(world.getLightsVersion(), version);
+}
+
 // A refused light leaves the world as it was, and a refused change keeps the light as it was.
 TEST_F(RenderWorld3DTest, RefusesLightsThatCannotShine) {
     constexpr float kNan = std::numeric_limits<float>::quiet_NaN();

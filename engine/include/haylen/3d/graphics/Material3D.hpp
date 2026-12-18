@@ -91,6 +91,8 @@ class Material3D final {
 
         // A shader of the app or a plugin, a `.shader` package compiled from a source that includes `haylen/surface3d.glsl`, a surface shader, which gives each point of the surface its color, alpha, normal and the rest of the model of glTF in place of the standard surface and may move each vertex, or from a source that includes `haylen/raw3d.glsl` and declares the program `raw3d`, a raw shader, which writes its own vertex and fragment stages and draws its color as it is, unlit. Its uniforms and textures take their values through `set` and `setTexture`, while the options keep the model, the alpha mode with its cutoff, the depth write, the faces and the overlay queue. The textures and factors of the standard surface stay unread, and a transmission above 0 draws a surface shader in the transmissive pass, whose share the shader gives.
         graphics::Shader shader{};
+
+        friend bool operator==(const Options&, const Options&) = default;
     };
 
     // The program that every surface shader holds, with a variant for each pass, mesh and material that `haylen/surface3d.glsl` declares, and the program of every raw shader, whose variants `haylen/raw3d.glsl` declares unless the source declares its own.
@@ -109,13 +111,13 @@ class Material3D final {
 
     [[nodiscard]] const Options& getOptions() const noexcept;
 
-    // Changes the options, checked as `create` checks them.
+    // Changes the options, checked as `create` checks them. Options equal to those the material holds change nothing, so a view where the app sets them in every frame holds still.
     void setOptions(const Options& value);
 
     // A number that no other material of the process takes, which sorts the draws of one material together.
     [[nodiscard]] std::uint32_t getId() const noexcept;
 
-    // Grows with every change of the options.
+    // Grows with every change of the options, of a value or of a texture of the surface shader.
     [[nodiscard]] std::uint32_t getVersion() const noexcept;
 
     // Whether the material has a texture besides its base color texture, which a lit surface reads.
