@@ -32,6 +32,7 @@ from haylen.cli.commands.engine_contract import EngineContractCommand
 from haylen.cli.commands.engine_coverage import EngineCoverageCommand
 from haylen.cli.commands.engine_format import EngineFormatCommand
 from haylen.cli.commands.engine_fuzz import EngineFuzzCommand
+from haylen.cli.commands.engine_test import EngineTestCommand
 from haylen.cli.commands.engine_tools import EngineToolsCommand
 from haylen.cli.commands.new import NewCommand
 from haylen.cli.commands.plugin_add import PluginAddCommand
@@ -44,7 +45,6 @@ from haylen.cli.commands.sdk_build import SdkBuildCommand
 from haylen.cli.commands.sdk_join import SdkJoinCommand
 from haylen.cli.commands.sdk_list import SdkListCommand
 from haylen.cli.commands.serve import ServeCommand
-from haylen.cli.commands.test import TestCommand
 
 
 class CommandTree:
@@ -95,9 +95,9 @@ class CommandTree:
         ContentPublishCommand,
         ContentCompactCommand,
         ContentKeysCommand,
-        TestCommand,
         EngineConfigureCommand,
         EngineBuildCommand,
+        EngineTestCommand,
         EngineBenchCommand,
         EngineFuzzCommand,
         EngineCoverageCommand,

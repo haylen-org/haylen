@@ -13,9 +13,9 @@ class DesktopGpuTests:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, configuration: str, sanitizers: str | None, api: str | None) -> dict[str, object]:
-        tree = EngineTree(self.context, EngineTree.host_name(configuration, sanitizers))
-        tree.ensure(tree.command(configuration, *EngineTree.host_options(sanitizers)))
+    def run(self, configuration: str, sanitizer: str | None, api: str | None) -> dict[str, object]:
+        tree = EngineTree(self.context, EngineTree.host_name(configuration, sanitizer))
+        tree.ensure(tree.command(configuration, *EngineTree.host_options(sanitizer)))
         tree.build([DesktopGpuTests.TARGET], configuration)
 
         env = dict(self.context.environment)
