@@ -653,7 +653,7 @@ TEST_F(Renderer3DTest, DrawsWithoutJitterWhileTheAntialiasingKeepsItsImage) {
     EXPECT_NE(antialiasing->jitter, math::Vec2{});
 }
 
-// A view counts as settled in the frames after it held still and its antialiasing stopped gathering, so a tool that compares frames knows when the image stays, and it stops counting once something that it draws changes.
+// A view counts as held still from the frame after its first and as settled in the frames after its antialiasing stopped gathering, so a tool that compares frames knows when the image stays, and it stops counting as either once something that it draws changes, which tells a view that moves from one that still gathers.
 TEST_F(Renderer3DTest, CountsTheViewsThatSettled) {
     Material3D material = Material3D::create();
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, material));
@@ -663,27 +663,32 @@ TEST_F(Renderer3DTest, CountsTheViewsThatSettled) {
     camera.antialiasing = "recording";
     renderWorldEachFrame();
     // clang-format off
-    const auto settled = [this] {
+    const auto count = [this](std::string_view name) {
         debug::Counters counters;
         fixture.engine().getFrameComposer().reportStats(counters);
-        return counters.get("settledViews3D");
+        return counters.get(name);
     };
     // clang-format on
-    fixture.frames(4);
+    fixture.frames(1);
+    EXPECT_EQ(count("stillViews3D"), 0U);
+
+    fixture.frames(3);
     ASSERT_EQ(antialiasing->stillFrames, 3U);
     EXPECT_EQ(getRenderer().getStats().views, 1U);
-    EXPECT_EQ(settled(), 0U);
+    EXPECT_EQ(count("stillViews3D"), 1U);
+    EXPECT_EQ(count("settledViews3D"), 0U);
 
     fixture.frames(1);
-    EXPECT_EQ(settled(), 1U);
+    EXPECT_EQ(count("settledViews3D"), 1U);
     fixture.frames(1);
-    EXPECT_EQ(settled(), 1U);
+    EXPECT_EQ(count("settledViews3D"), 1U);
 
     Material3D::Options options = material.getOptions();
     options.roughness = 0.9F;
     material.setOptions(options);
     fixture.frames(1);
-    EXPECT_EQ(settled(), 0U);
+    EXPECT_EQ(count("stillViews3D"), 0U);
+    EXPECT_EQ(count("settledViews3D"), 0U);
 }
 
 // An effect of the scene runs on the light of the view before its antialiasing, through the projection with the jitter of the frame, and an effect of the lens after it, through the projection without the jitter, whatever order the camera names them in.
