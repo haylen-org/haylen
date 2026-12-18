@@ -3,16 +3,14 @@
 #include <memory>
 #include <vector>
 
-#include "haylen/port/DesktopService.hpp"
 #include "haylen/port/PlatformService.hpp"
 #include "haylen/port/Provision.hpp"
 
 namespace haylen::port {
 
-// The services of a platform by capability, which its runtime registers once, before the player starts, and which live as long as the process. The platform is required, with the system, the folders of user data and the displays among the provisions, and every other service is registered only where the platform has that capability, so the engine answers in one place for a capability that a platform lacks, as each service describes, and an empty implementation never reads as one that worked. One object may serve several capabilities, so the fields share it.
+// The services of a platform by capability, which its runtime registers once, before the player starts, and which live as long as the process. The platform is required, with the system, the folders of user data and the displays among the provisions, and every other service is registered only where the platform has that capability, so the engine answers in one place for a capability that a platform lacks, as each service describes, and an empty implementation never reads as one that worked.
 struct Services {
     std::shared_ptr<PlatformService> platform;
-    std::shared_ptr<DesktopService> desktop{};
 
     // The services of the plugin contract that the platform provides for the capabilities it has, such as `haylen.platform.BackgroundAudio`, which the plugin of its runtime provides to every plugin.
     std::vector<Provision> provisions{};

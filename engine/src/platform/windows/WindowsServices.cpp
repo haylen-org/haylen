@@ -15,6 +15,7 @@
 #include "haylen/io/Package.hpp"
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/DesktopService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontReader.hpp"
@@ -40,7 +41,8 @@ port::Services WindowsServices::create() {
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&WindowsServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&WindowsDesktop::getDisplays, &WindowsDesktop::getWindowDisplayId, &WindowsDesktop::getFrame);
-    return {.platform = services, .desktop = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
+    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &WindowsDesktop::setStyle, .background = &WindowsServices::setWindowBackground, .frame = &WindowsDesktop::setFrame, .passthrough = &WindowsDesktop::setPassthrough, .drag = &WindowsDesktop::startDrag, .watch = &WindowsServices::watchWindow, .update = &WindowsDesktop::update, .nativeWindow = &WindowsServices::getNativeWindow});
+    return {.platform = services, .provisions = {port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
 }
 
 void WindowsServices::initialize() {
@@ -109,32 +111,12 @@ std::filesystem::path WindowsServices::getContentStoreDirectory(std::string_view
     return path / std::string(identifier) / "Content";
 }
 
-void WindowsServices::setWindowStyle(const WindowStyle& value) {
-    WindowsDesktop::setStyle(value);
-}
-
 // Windows shows the frames that the app drew, so the window needs no color of its own.
 void WindowsServices::setWindowBackground(const math::Color&) {}
-
-void WindowsServices::setWindowFrame(const math::Rect& value) {
-    WindowsDesktop::setFrame(value);
-}
-
-void WindowsServices::setMousePassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) {
-    WindowsDesktop::setPassthrough(mode, regions);
-}
-
-void WindowsServices::startWindowDrag() {
-    WindowsDesktop::startDrag();
-}
 
 void WindowsServices::watchWindow() {
     WindowsDesktop::watch();
     WindowsNetwork::observe();
-}
-
-void WindowsServices::updateWindow() {
-    WindowsDesktop::update();
 }
 
 std::unique_ptr<NativeVideoDecoder> WindowsServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {

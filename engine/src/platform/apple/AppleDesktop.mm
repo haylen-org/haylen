@@ -167,6 +167,9 @@ void AppleDesktop::setPassthrough(Window::Passthrough mode, std::span<const math
     }
 }
 
+// AppKit shows the frames that the app drew, so the window needs no color of its own.
+void AppleDesktop::setBackground(const math::Color&) {}
+
 // The window server moves the window from the press of the button until its release, which then never reaches the view.
 void AppleDesktop::startDrag() {
     if (lastMouseDown == nil || (NSEvent.pressedMouseButtons & 1U) == 0) {
@@ -197,6 +200,10 @@ void AppleDesktop::watch() {
         return event;
     }];
     // clang-format on
+}
+
+HaylenNativeWindow AppleDesktop::getNativeWindow() {
+    return {.handle = NativeWindow::getHandle(), .display = nullptr};
 }
 
 void AppleDesktop::update() {
