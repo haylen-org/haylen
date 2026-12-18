@@ -99,7 +99,7 @@ The engine decodes no asset of `content/` on its own, except the few files that 
 
 ## Autoloads
 
-An autoload is a Lua module of the app that loads before the first scene and lives for the whole app. It receives the callbacks of the [lifecycle](../core/lifecycle.md#autoloads): `start`, `event`, `fixedUpdate`, `update`, `lateUpdate`, `render`, `ui` and `stop`. It holds what every scene shares, such as the profile of the player, the music or a connection.
+An autoload is a Lua module of the app that loads before the first scene and lives for the whole app. It receives the callbacks of the [lifecycle](../core/lifecycle.md#autoloads): `start`, `fixedUpdate`, `update`, `lateUpdate`, `render`, `ui` and `stop`. It holds what every scene shares, such as the profile of the player, the music or a connection.
 
 ```json
 {

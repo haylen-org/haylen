@@ -12,7 +12,6 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
-#include "input/InputBinding.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/Task.hpp"
 #include "runtime/WeakReference.hpp"
@@ -179,10 +178,6 @@ void ScriptedScene::unpaused(haylen::core::Engine&) {
     call("unpaused");
 }
 
-void ScriptedScene::event(haylen::core::Engine&, const haylen::platform::Event& event) {
-    call("event", 1, [&event](lua_State* L) { lua::input::InputBinding::pushEvent(L, event); });
-}
-
 void ScriptedScene::fixedUpdate(haylen::core::Engine&, float stepSeconds) {
     call("fixedUpdate", 1, [stepSeconds](lua_State* L) { lua_pushnumber(L, stepSeconds); });
 }
@@ -244,6 +239,26 @@ haylen::core::ProcessMode ScriptedScene::resolveOwnerMode(lua_State* L, int owne
     }
 
     return readProcessMode(L, index);
+}
+
+bool ScriptedScene::isHearingInput(lua_State* L, int owner) {
+    haylen::core::Engine& engine = Runtime::getEngine(L);
+    if (engine.getError() != nullptr) {
+        return false;
+    }
+
+    if (owner == 0) {
+        return engine.getClock().canProcess(haylen::core::ProcessMode::Pausable);
+    }
+
+    const int index = lua_absindex(L, owner);
+    if (lua_istable(L, index)) {
+        if (const std::shared_ptr<ScriptedScene> scene = find(L, index)) {
+            return engine.getService<haylen::core::SceneManager>().isTakingInput(*scene);
+        }
+    }
+
+    return engine.getClock().canProcess(resolveOwnerMode(L, index));
 }
 
 // Every timer and tween of an owner shares the mode of the owner, which the owner gives once per frame however much it owns, and which each holder keeps alive while the owner is weakly kept.

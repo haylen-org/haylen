@@ -888,11 +888,11 @@ camera.minZoom = 0.5
 camera.maxZoom = 4
 
 scene.push({
-    event = function(self, event)
-        if event.type == 'mouseScroll' then
+    enter = function(self)
+        input.on('mouseScroll', function(event)
             local x, y = input.mousePosition()
             camera:zoomAt(event.scrollY > 0 and 1.1 or 1 / 1.1, x, y)
-        end
+        end, {owner = self})
     end,
     render = function(self)
         graphics2d.beginWorld(camera)

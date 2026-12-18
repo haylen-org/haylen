@@ -271,7 +271,7 @@ print(window.hasKeyRepeats())
 
 Shows or hides the plain on-screen keyboard. Use it for an app that takes typing without a text field of the UI, such as a typing game. The keyboard opens through the same native text input as the text fields of [`haylen.ui`](ui.md), with an empty field of its own. So phones, tablets, TVs and browsers show their keyboard, and input methods work. The system takes text only while a text field edits or this keyboard is open, so an app that reads typing itself opens it, also on desktops.
 
-- Typed text arrives as `character` events in the `event` callback of the scene, and through `input.text()` of `haylen.input`.
+- Typed text arrives as `character` inputs to the listeners of [`input.on`](input.md#inputontype-fn-options), and through `input.text()` of `haylen.input`.
 - A correction erases with `backspace` key events and types again.
 - Return, tab and escape arrive as the key events `enter`, `tab` and `escape`.
 - Text that the input method still composes arrives once it is committed.
@@ -884,18 +884,21 @@ window.place({anchor = 'topRight', display = 2, offset = {-16, 16}})
 
 ### window.startDrag()
 
-Moves the window with the mouse for as long as the left button that just went down stays down. So the player drags a window without a title bar by its content. Call it while the button is still down, such as from a `mouseDown` event of a scene or from the `onPress` of a touch button of [`haylen.ui`](ui.md). Do not call it from `onClick`, which runs once the button is up. The system moves the window, and the app hears the release of the button once the drag ends. The function does nothing when the button is already up.
+Moves the window with the mouse for as long as the left button that just went down stays down. So the player drags a window without a title bar by its content. Call it while the button is still down, such as from a `mouseDown` listener of [`input.on`](input.md#inputontype-fn-options) or from the `onPress` of a touch button of [`haylen.ui`](ui.md). Do not call it from `onClick`, which runs once the button is up. The system moves the window, and the app hears the release of the button once the drag ends. The function does nothing when the button is already up.
 
 ```lua
+local input = require('haylen.input')
 local scene = require('haylen.scene')
 local window = require('haylen.window')
 
 local Strip = {}
 
-function Strip:event(event)
-    if event.type == 'mouseDown' and event.button == 'left' and event.y < 40 then
-        window.startDrag()
-    end
+function Strip:enter()
+    input.on('mouseDown', function(event)
+        if event.button == 'left' and event.y < 40 then
+            window.startDrag()
+        end
+    end, {owner = self})
 end
 
 scene.push(Strip)
