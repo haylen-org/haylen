@@ -867,17 +867,27 @@ uv run pytest tools/tests/platforms/android
 uv run pytest tools/tests/repository -k docs
 ```
 
-The tooling has its own tests, written for pytest, which uv runs with the locked development group of `pyproject.toml`. They need no build, so they run in seconds on every machine. Each test file holds one class named after its subject with a `Test` suffix, such as `BackendRegistryTest`, whose methods name the behavior they check.
+The tooling has its own tests, written for pytest, which uv runs with the locked development group of `pyproject.toml`. They need no build, so they run in seconds on every machine. Each test file holds one class named after its subject with a `Test` suffix, such as `BackendRegistryTest`, whose methods name the behavior they check. The folders of the tests mirror the package: the tests of `tools/haylen/<package>/` live in `tools/tests/<package>/`, and a test file named after a module, such as `test_backend_registry.py`, sits in the folder of that module, which the tests `TestFoldersTest` of `test_test_folders.py` check.
 
 | Path | What it tests |
 | --- | --- |
-| `tools/tests/test_*.py` | The core: the manifests `haylen.json` and `plugin.json`, the resolution of an app into the project of a target, the registry of backends and engine ports, the commands through the parser of the command line, the processes and the terminal of the tooling, the shaders of apps, the static linking of targets, the plugins of the repository and the keys of `haylen.json` that the engine reads. |
+| `tools/tests/test_*.py` | The rules of the code of the package, which the next paragraph describes. |
+| `tools/tests/core/` | The processes, the terminal and the JSON Schema checks. |
+| `tools/tests/model/` | The manifests `haylen.json` and `plugin.json`, the identifier of an app and the layout of a package. |
+| `tools/tests/toolchains/` | The tools that the tooling finds or brings: LLVM, Emscripten, Gradle, the shader compiler, the toolchain of Linux and the tools on the path. |
+| `tools/tests/cmake/` | The engine trees and the toolchain that configured a tree. |
+| `tools/tests/extensions/` | The registry of backends and engine ports, and [the proof of an external port](../platform/ports.md#the-proof-of-an-external-port), which runs only with `uv run pytest -m port`. |
+| `tools/tests/native/` | The maps of the folders of the machine in the compiles of apps and the check that shipped code names none. |
+| `tools/tests/shaders/` | The shaders of apps. |
+| `tools/tests/resolution/` | The resolution of an app into the project of a target, the static linking of targets, and the plugins of an app as `plugin add`, `plugin update`, `plugin remove` and `plugin list` change and show them, and as builds find them: copies and folders, and git repositories that the tests commit to, with the pins of `haylen.lock`, the refusal of a Release build without a pin and of a `path` that leads outside its repository. |
+| `tools/tests/content/` | Protected releases, key folders, release inspections, Steam depots and the bakes of collision hulls and fractures, with a content tool that records its calls. |
+| `tools/tests/pipeline/` | The scripts that change a generated project after its preparation. |
+| `tools/tests/development/` | The development server, the package server, the debug relay, the console line, the keys of a run, the runs of apps, the WebSocket connection and the site server. |
+| `tools/tests/platforms/` | The symbols of the builds of every backend and the declarations of Debug and Release builds, which every backend makes the same. |
 | `tools/tests/platforms/<backend>/` | Each backend and engine port: the projects it generates from fixed inputs, which the same inputs generate again without a change, how it merges the contributions of plugins, its verification and the commands it would run, which `RecordedCommands` records instead of running. |
-| `tools/tests/plugins/` | The plugins of an app as `plugin add`, `plugin update`, `plugin remove` and `plugin list` change and show them, and as builds find them: copies and folders, and git repositories that the tests commit to, with the pins of `haylen.lock`, the refusal of a Release build without a pin and of a `path` that leads outside its repository. |
-| `tools/tests/development/` | The development server, the package server, the debug relay, the console line, the keys of a run, the runs and captures of apps, the WebSocket connection and the site server. |
-| `tools/tests/content/` | Protected releases, key folders, release inspections and Steam depots, with a content tool that records its calls. |
-| `tools/tests/engine/` | The command `test`, the engine trees, the GPU and UI tests, the headless browser, coverage, LLVM, the consumer project, `engine clean`, Emscripten, the shader compiler and the checks of the web, with their commands recorded. |
-| `tools/tests/extensions/` | [The proof of an external port](../platform/ports.md#the-proof-of-an-external-port), which runs only with `uv run pytest -m port`. |
+| `tools/tests/engine/` | The command `test`, the GPU and UI tests, the headless browser, coverage, the consumer project, `engine clean` and the checks of the web, with their commands recorded. |
+| `tools/tests/scaffold/` | The apps and the plugins that `new` and `plugin new` create. |
+| `tools/tests/cli/` | The commands through the parser of the command line, and the capture of a frame of a running app. |
 | `tools/tests/data/` | The app and the backend of the test port that the proof of an external port installs. |
 | `tools/tests/repository/` | The rules of the repository, which the next list describes. |
 | `tools/tests/support/` | The shared doubles: `FakeBackend` and `FakePort`, a backend and an engine port of the platform `fake`, `ToolingFixture`, which makes apps, plugins, SDK manifests and a registry in a temporary folder, `RecordedCommands`, a context whose native tools never run, `ManualClock`, a clock that only the test moves, which the checks that bound their waits take instead of the real time, and the readers of tracked files and Markdown pages. |
@@ -896,6 +906,7 @@ The rules of the repository need no build either. The tests of `tools/tests/repo
 - That every test source of `engine/tests` and `engine/lua/tests` is named by a CMake list, so no test file passes by never building, through `TestSourceTest`.
 - That the test port reaches the engine only through its public headers, and that the `Capability` values of the tooling are exactly the capabilities of the contract of ports.
 - That comments of every language and the texts of the interface are written as the project asks, that the Python of the repository reads and writes every text as UTF-8, that the launchers run the tooling through uv, that every name a Python file takes from a module of the repository exists there, that Ruff ignores no rule and no Python file turns one off, that the format check finds the lambdas and the raw strings of the tests without their markers, and that the package of the tooling carries the version of the engine.
+- That the keys of `haylen.json` that the engine, the Lua layer and the plugins of the engine read in each section are the keys of the schema of the tooling, and that every `plugin.json` of the repository follows the plugin schema.
 - That the animated sheets and the images of the samples hold their pivots and have clean edges.
 - That no tracked file records the history of the repository, such as a rename, an earlier name or a change, through `NoHistoryTest`.
 - That the sources sit where a reader looks for them, through `SourceLayoutTest`: the source of a public header mirrors its folder, the engine names no folder of the samples or the templates, apps include only the public headers of the engine and a macro only configures a dependency.
