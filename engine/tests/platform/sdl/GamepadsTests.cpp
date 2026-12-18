@@ -154,6 +154,26 @@ TEST_F(GamepadsTest, KeepsEveryControllerInItsSlotWhileItStaysConnected) {
     EXPECT_FALSE(states[2].connected);
 }
 
+// The page reads the labels from the maker of each controller in both of its modes, so a controller of a maker that the table does not know stays unknown where the database of SDL would name letters.
+TEST_F(GamepadsTest, LabelsTheFaceButtonsByTheMakerOfTheControllerOnThePage) {
+    Gamepads byVendor(true);
+    attach("Known Controller", 0x057E, 0x2009);
+    attach("Other Controller", 0x1234, 0x5678);
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        byVendor.handle(event);
+        gamepads.handle(event);
+    }
+
+    std::array<input::GamepadState, input::Input::kMaxGamepads> labelled{};
+    byVendor.poll(labelled);
+    gamepads.poll(states);
+    ASSERT_TRUE(labelled[1].connected);
+    EXPECT_EQ(labelled[0].labels, input::GamepadLabels::SwappedLetters);
+    EXPECT_EQ(labelled[1].labels, input::GamepadLabels::Unknown);
+    EXPECT_EQ(states[1].labels, input::GamepadLabels::Letters);
+}
+
 TEST_F(GamepadsTest, ReadsTheButtonsTheSticksAndTheTriggersOfAController) {
     SDL_Joystick* joystick = attach("Controller", 0x045E, 0x0B12);
     pump();

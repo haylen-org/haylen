@@ -4,6 +4,8 @@
 #include <cmath>
 #include <limits>
 
+#include "platform/GamepadVendors.hpp"
+
 namespace haylen::platform::sdl {
 
 Gamepads::~Gamepads() {
@@ -104,11 +106,11 @@ SDL_Gamepad* Gamepads::find(const void* identity) const noexcept {
     return found != opened.end() ? *found : nullptr;
 }
 
-void Gamepads::read(SDL_Gamepad* pad, input::GamepadState& state) {
+void Gamepads::read(SDL_Gamepad* pad, input::GamepadState& state) const {
     const char* name = SDL_GetGamepadName(pad);
     state.connected = true;
     state.name = name != nullptr ? name : "Controller";
-    state.labels = getLabels(SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_SOUTH));
+    state.labels = byVendor ? GamepadVendors::getLabels(SDL_GetGamepadVendor(pad)) : getLabels(SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_SOUTH));
     for (const auto& [source, button] : kButtons) {
         state.buttons[static_cast<std::size_t>(button)] = SDL_GetGamepadButton(pad, source);
     }
