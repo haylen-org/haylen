@@ -381,8 +381,8 @@ void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
     }
 
     std::ranges::sort(readUniforms);
-    const auto repeated = std::ranges::unique(readUniforms);
-    readUniforms.erase(repeated.begin(), repeated.end());
+    const auto repeatedUniforms = std::ranges::unique(readUniforms);
+    readUniforms.erase(repeatedUniforms.begin(), repeatedUniforms.end());
 
     layouts.reserve(read->getLayouts().size());
     for (const ShaderPackage::Layout& layout : read->getLayouts()) {
@@ -393,8 +393,8 @@ void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
     }
 
     std::ranges::sort(library);
-    const auto repeated = std::ranges::unique(library);
-    library.erase(repeated.begin(), repeated.end());
+    const auto repeatedBindings = std::ranges::unique(library);
+    library.erase(repeatedBindings.begin(), repeatedBindings.end());
 
     std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t> places;
     for (const ShaderPackage::Program& program : read->getPrograms()) {
