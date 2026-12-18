@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | The machine round7 of the 3D lines | US$255.44 (Cost Explorer of 2026-12-17) | US$310 | 🟡 |
+| ⚪ | 🔶 AWS EC2 | None, round7 ended by its timer and nothing runs on AWS until January | US$255.44 (Cost Explorer of 2026-12-17) plus round7 to its end | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-17 21:15, when the owner kept the December limit and AWS stops at the timer of round7 until January
+Last updated: 2026-12-18 04:55, when round7 ended by its timer and its key pair and security group were deleted
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-17 21:15, when the owner kept the December limit and AWS s
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | round7 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge with a disk of 400 GB | On demand, shared by the 3D lines and the CarPlay line of the Ride Hailing app | us-east-1 | 2026-12-17 08:30 | 2026-12-18 04:30, by its shutdown timer, extended at 21:05 | The 3D lines, the car lines of Ride Hailing and Music Streaming, the labels of the stage and the web check pages | About US$1.70 (estimate) | About US$22 so far, 12.5 hours of work with load near 40 to 100, and about US$34 by its timer, which terminates it, and with it the December share of AWS is spent, so no AWS machine runs again until January by the decision of the owner |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -78,6 +78,7 @@ Monthly limit: US$220 from 2026-11-30, and US$320 for 2026-12 with the US$100 th
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🔵 | Prepared Linux image | 🔶 AWS EC2 | 🐧 Linux | A new prepared image with Clang, lld, LLVM and the runtime of the sanitizers of Clang, which the Linux builds of main need since KB-345, and the deletion of the old image and its snapshot | 30 min | US$1 | 🟢 | The next batch day |
 | 🔵 | Full CI matrix | ⚙️ CI | Every platform of CI | main, once the streams of KB-363, KB-364, the physics sweep, the 3D renderer and KB-359 land | 1 to 2 h | Public repository | 🟢 | After those landings |
+| 🔵 | Second train runner | 🟣 Scaleway | 🍎 macOS | A second Scaleway Mac, an M2-M or bigger, as a runner of the trains to the end of January, which the owner approved above the December limit on 2026-12-18 | Until the end of January | About €0.25 an hour (estimate) | 🟡 | As soon as Scaleway has stock |
 
 Next cloud Mac day: not planned. Card KB-346 prepares it.
 
@@ -102,6 +103,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-17 08:30 | round7 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge on demand with a disk of 400 GB in us-east-1 | 1200 min | About US$34 (estimate) | ✅ the gates of the 3D render chain, the landing of the keyboard lift and GUI blocks, the web ready, the 3D web performance, the CarPlay and Android lines and the trains 2 and 3 | | ✅ the machine ended by its timer at 04:30, its key pair and security group were deleted and a listing by tag found nothing |
 | 🟢 | 2026-12-15 22:20 | round6 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web | c8i.4xlarge on demand with a disk of 300 GB in us-east-1 | 611 min | About US$8.70 (estimate) | ✅ the GUI blocks line, the landing of the audio, Vulkan names, CarPlay and web bounds lines with 4517 engine tests and the web checks, the fix of the CPM path map (KB-657) with its failing base, and the Direct3D 12 group blur fix with 4512 engine tests | Compiler cache of the bucket | ✅ ended by its timer, its disk, security group and key pair deleted and proven |
 | 🟢 | 2026-12-15 17:00 | round5 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge on demand with a disk of 300 GB in us-east-1 | 948 min | About US$13.40 (estimate) | ✅ the lines storage-buffers, kb425-final, android-car, apple-round-fixes, web-check-bounds, the 3D renderer and 3D gameplay lines and the web captures of the large text of the GUI tests | Compiler cache of the bucket | ✅ ended by its timer, its disk, security group and key pair deleted and proven |
 | 🟢 | 2026-12-15 17:00 | kb425-farm | 📱 AWS Device Farm | 🤖 Android | Pixel 10 and Pixel 11 with Android 17, Pixel 9 and Galaxy S25 with Android 16, in three runs | About 61.9 metered device minutes | About US$10.52 | ✅ the keyboard of KB-425 is lost after a turn on real Android 17 Pixels as on the emulator, and now and then on an Android 16 Pixel with a slow redraw, so the defect belongs to Android | | ✅ every project of the round deleted with its uploads and runs, and the list of projects shows none of them |
