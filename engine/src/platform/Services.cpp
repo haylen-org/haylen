@@ -119,16 +119,9 @@ void Services::setWindowBackground(const math::Color& value) {
     }
 }
 
-// A window without a desktop to place it on, such as a window of visionOS in the space around the person, takes the size alone where the platform lets the app ask for one.
 void Services::setWindowFrame(const math::Rect& value) {
-    const port::Services& services = getInstalled();
-    if (services.desktop != nullptr) {
-        services.desktop->setWindowFrame(value);
-        return;
-    }
-
-    if (services.windowSize != nullptr) {
-        services.windowSize->requestSize(value.getSize());
+    if (const auto& desktop = getInstalled().desktop) {
+        desktop->setWindowFrame(value);
     }
 }
 

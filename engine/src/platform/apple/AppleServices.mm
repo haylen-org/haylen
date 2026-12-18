@@ -63,7 +63,7 @@ port::Services AppleServices::create() {
     registered.provisions.push_back(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
 #endif
 #if TARGET_OS_VISION
-    registered.windowSize = std::make_shared<AppleWindowSize>();
+    registered.provisions.push_back(port::Provision::of(std::make_shared<AppleWindowSize>()));
 #endif
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
     // The system of an iPad turns and resizes the window of every app with the device and the person, whatever orientations the app takes, while an iPhone gives the window the orientations of the app.
