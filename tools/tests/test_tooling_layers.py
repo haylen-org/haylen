@@ -20,8 +20,9 @@ class ToolingLayersTest:
         ("content",),
         ("pipeline",),
         ("development",),
+        ("engine",),
         ("platforms",),
-        ("engine", "scaffold"),
+        ("scaffold",),
         ("cli",),
     )
     # The package of the JSON Schemas, which holds data and no code.

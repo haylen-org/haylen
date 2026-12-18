@@ -1,3 +1,5 @@
+from collections.abc import Callable, Mapping
+
 from haylen.content.release_package import ReleasePackage
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.repository import Repository
@@ -16,11 +18,13 @@ from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.start_check_request import StartCheckRequest
 from haylen.model.target import Target
 from haylen.model.verification_report import VerificationReport
 from haylen.native.symbol_files import SymbolFiles
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
+from haylen.platforms.web.web_app_check import WebAppCheck
 from haylen.platforms.web.web_contributions import WebContributions
 from haylen.platforms.web.web_launcher import WebLauncher
 from haylen.platforms.web.web_platform import WebPlatform
@@ -49,7 +53,7 @@ class WebBackend(PlatformBackend):
             release_profile=WebPlatform.RELEASE_PROFILE,
             description="A site that runs the app in a browser through WebGPU or WebGL2.",
         )
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.CHECK})
         return PlatformDescription(
             WebBackend.NAME,
             Contract.BACKEND,
@@ -116,3 +120,6 @@ class WebBackend(PlatformBackend):
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         WebLauncher(self.context).run(product, launch)
+
+    def check(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        return WebAppCheck(self.context).run(request, build)

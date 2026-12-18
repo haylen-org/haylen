@@ -19,7 +19,7 @@ class AppRunCommand(Command):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser)
         Arguments.add_previous_release(parser)
-        parser.add_argument("--device", help='The identifier of the simulator, emulator or device, which "haylen devices" lists. The default device of the target otherwise.')
+        Arguments.add_device(parser)
         ServerOptions.add_address(parser)
         ServerOptions.add_debugger(parser)
         ServerOptions.add_page(parser)

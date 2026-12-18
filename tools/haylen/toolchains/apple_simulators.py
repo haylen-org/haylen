@@ -8,8 +8,7 @@ from typing import ClassVar
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.apple.ios_devices import IosDevices
-from haylen.platforms.apple.simulator_diagnostics import SimulatorDiagnostics
+from haylen.toolchains.simulator_diagnostics import SimulatorDiagnostics
 
 
 class AppleSimulators:
@@ -21,6 +20,10 @@ class AppleSimulators:
     NOTIFICATION_SOURCES = 'process == "SpringBoard" AND subsystem == "com.apple.UserNotifications" AND eventMessage CONTAINS "notificationSourcesDidInstall" AND eventMessage CONTAINS "initialLoad=1"'
     NOTIFICATION_SECONDS = 900
     POLL_SECONDS = 5
+    # The kinds of iOS devices by the names of "platforms.ios.devices" of `haylen.json`.
+    IPHONE = "iphone"
+    IPAD = "ipad"
+    KINDS = (IPHONE, IPAD)
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -32,17 +35,17 @@ class AppleSimulators:
     @staticmethod
     def device_kind(device: dict) -> str:
         """Whether an iOS simulator is an iPhone or an iPad, by the names of "platforms.ios.devices"."""
-        return IosDevices.IPAD if ".iPad" in device["deviceTypeIdentifier"] else IosDevices.IPHONE
+        return AppleSimulators.IPAD if ".iPad" in device["deviceTypeIdentifier"] else AppleSimulators.IPHONE
 
-    def find(self, family: str, requested: str | None, devices: tuple[str, ...] = IosDevices.DEFAULT) -> dict:
+    def find(self, family: str, requested: str | None, devices: tuple[str, ...] = KINDS) -> dict:
         """The simulator that `--device` names by its name or identifier, or else a booted one of the family, or else the first of the family. On iOS it takes a simulator of the devices of the app, an iPhone first, and an app for iPhones alone takes an iPad only when no iPhone is installed, since iPadOS runs iPhone apps."""
         candidates = self.available(family)
-        ipads_only = devices == (IosDevices.IPAD,)
+        ipads_only = devices == (AppleSimulators.IPAD,)
         if requested:
             matches = [device for device in candidates if requested in (device["udid"], device["name"])]
             if not matches:
                 raise UnsupportedTargetError(f'No available {family} simulator has the name or identifier "{requested}". {UnsupportedTargetError.DEVICES_HINT}')
-            if family == "iOS" and ipads_only and AppleSimulators.device_kind(matches[0]) != IosDevices.IPAD:
+            if family == "iOS" and ipads_only and AppleSimulators.device_kind(matches[0]) != AppleSimulators.IPAD:
                 raise UnsupportedTargetError(
                     f'The app runs on iPads alone, as "platforms.ios.devices" of its `haylen.json` says, so it does not install on the iPhone simulator "{matches[0]["name"]}". Name an iPad simulator with "--device". {UnsupportedTargetError.DEVICES_HINT}'
                 )
@@ -67,7 +70,7 @@ class AppleSimulators:
         return next((device["state"] for entries in devices.values() for device in entries if device["udid"] == udid), None)
 
     @contextlib.contextmanager
-    def booted(self, family: str, requested: str | None, devices: tuple[str, ...] = IosDevices.DEFAULT) -> Iterator[dict]:
+    def booted(self, family: str, requested: str | None, devices: tuple[str, ...] = KINDS) -> Iterator[dict]:
         """Yields a simulator of the devices of the app that runs, as `use` does with the simulator that `find` picks."""
         with self.use(self.find(family, requested, devices), family) as simulator:
             yield simulator

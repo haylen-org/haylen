@@ -1,6 +1,7 @@
 import dataclasses
 import hashlib
 import shutil
+from collections.abc import Callable, Mapping
 from types import MappingProxyType
 
 from haylen.core.errors.build_error import BuildError
@@ -24,11 +25,14 @@ from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.signing_request import SigningRequest
+from haylen.model.start_check_request import StartCheckRequest
 from haylen.model.target import Target
+from haylen.model.ui_test_request import UiTestRequest
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
+from haylen.platforms.android.android_app_check import AndroidAppCheck
 from haylen.platforms.android.android_bundle_install import AndroidBundleInstall
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
@@ -38,6 +42,7 @@ from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_project import AndroidProject
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
 from haylen.platforms.android.android_template import AndroidTemplate
+from haylen.platforms.android.android_ui_tests import AndroidUiTests
 from haylen.platforms.android.android_verifier import AndroidVerifier
 from haylen.platforms.android.bundletool import Bundletool
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
@@ -68,7 +73,7 @@ class AndroidBackend(PlatformBackend):
             release_profile=AndroidPlatform.RELEASE_PROFILE,
             description="Phones, tablets and Android TV, in one APK with every ABI it is built for.",
         )
-        operations = frozenset(Operation) - {Operation.JOIN}
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.DEVICES, Operation.PACKAGE, Operation.SIGN, Operation.TEST, Operation.CHECK})
         return PlatformDescription(
             AndroidBackend.NAME,
             Contract.BACKEND,
@@ -160,3 +165,9 @@ class AndroidBackend(PlatformBackend):
 
     def sign(self, request: SigningRequest) -> tuple[str, ...]:
         return AndroidSigningKey.create(self.context, request.app_folder, request.kind, request.options)
+
+    def test(self, request: UiTestRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        return AndroidUiTests(self.context).run(request, build)
+
+    def check(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        return AndroidAppCheck(self.context).run(request, build)

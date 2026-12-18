@@ -1,10 +1,10 @@
 import CoreLocation
 import XCTest
 
-// The base of the UI tests of a Haylen app. The command "haylen test --ui" installs the app on a simulator or a device and names it to the runner, or on a Mac names the bundle of the macOS or Mac Catalyst app that it built, and each test starts it again with the launch arguments of its class. The GUIs of the app expose their components to the tests through the accessibility tree, by the text they show.
+// The base of the UI tests of a Haylen app. The command "haylen app test" installs the app on a simulator or a device and names it to the runner, or on a Mac names the bundle of the macOS or Mac Catalyst app that it built, and each test starts it again with the launch arguments of its class. The GUIs of the app expose their components to the tests through the accessibility tree, by the text they show.
 @MainActor
 class HaylenUITestCase: XCTestCase {
-    // The Info.plist of the runner names the app it drives and, except on a Mac, the folder of its screenshots, which "haylen test --ui" writes into it.
+    // The Info.plist of the runner names the app it drives and, except on a Mac, the folder of its screenshots, which "haylen app test" writes into it.
     static let info = Bundle(for: HaylenUITestCase.self).infoDictionary ?? [:]
     static let timeout: TimeInterval = 60
 
@@ -40,10 +40,10 @@ class HaylenUITestCase: XCTestCase {
     // The tests drive the app on the main actor, as XCUIApplication requires. XCTest declares the synchronous setUp without an actor, so the class overrides its async variant, which runs on the main actor.
     override func setUp() async throws {
         continueAfterFailure = false
-        identifier = try XCTUnwrap(Self.info["HaylenUIApp"] as? String, "Build the UI tests with \"haylen test --ui\", which names the app they drive.")
+        identifier = try XCTUnwrap(Self.info["HaylenUIApp"] as? String, "Build the UI tests with \"haylen app test\", which names the app they drive.")
 #if os(macOS)
         // A Mac installs no app for the tests, so the runner launches the bundle that the run built, a macOS or a Mac Catalyst app.
-        let bundle = try XCTUnwrap(Self.info["HaylenUIAppPath"] as? String, "Build the UI tests with \"haylen test --ui\", which names the app they drive.")
+        let bundle = try XCTUnwrap(Self.info["HaylenUIAppPath"] as? String, "Build the UI tests with \"haylen app test\", which names the app they drive.")
         app = XCUIApplication(url: URL(fileURLWithPath: bundle))
 #else
         app = XCUIApplication(bundleIdentifier: identifier)
@@ -272,13 +272,13 @@ class HaylenUITestCase: XCTestCase {
 #endif
 
 #if os(iOS) && targetEnvironment(simulator)
-    // Connects the CarPlay display of the Simulator app again, as a car that the phone connects to, so CarPlay starts the app for its Dashboard. Only the menu of the Simulator app attaches that display, which the runner cannot reach, so the test asks "haylen test --ui" in a line of its output, and the run turns the display off and on through the menu. The test then waits for what CarPlay starts.
+    // Connects the CarPlay display of the Simulator app again, as a car that the phone connects to, so CarPlay starts the app for its Dashboard. Only the menu of the Simulator app attaches that display, which the runner cannot reach, so the test asks "haylen app test" in a line of its output, and the run turns the display off and on through the menu. The test then waits for what CarPlay starts.
     func connectCarPlay() {
         print("HaylenConnectCarPlay")
         fflush(stdout)
     }
 
-    // Locks the phone from its Home Screen until the test ends, as a person who presses its side button, and a teardown block unlocks it, also after a failure. Only the menu Device > Lock of the Simulator app locks a simulator, which the runner cannot reach, so the test asks "haylen test --ui" in a line of its output, and the run chooses the menu item. The icon, such as the one of the app, takes a tap while the Home Screen shows and none on the lock screen.
+    // Locks the phone from its Home Screen until the test ends, as a person who presses its side button, and a teardown block unlocks it, also after a failure. Only the menu Device > Lock of the Simulator app locks a simulator, which the runner cannot reach, so the test asks "haylen app test" in a line of its output, and the run chooses the menu item. The icon, such as the one of the app, takes a tap while the Home Screen shows and none on the lock screen.
     func lockDevice(homeScreenIcon icon: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         Self.system.activate()
         waitUntil("The phone does not show its Home Screen before it locks.", file: file, line: line) {
@@ -314,14 +314,14 @@ class HaylenUITestCase: XCTestCase {
     // Whether the test selected an input source or set a preference of an input method, whose changes the end of the test undoes.
     var changedInputSources = false
 
-    // Sets a preference of an input method of the Mac, a boolean of the domain of its settings, until the test ends, such as the live conversion of the Japanese one. The sandbox of the runner keeps the settings of the input methods from it, so the test asks "haylen test --ui" in a line of its output, and the run sets the preference. The run answers the lines of a test in order, so the input method types with the preference once a later "useInputSource" selects it and starts the app again.
+    // Sets a preference of an input method of the Mac, a boolean of the domain of its settings, until the test ends, such as the live conversion of the Japanese one. The sandbox of the runner keeps the settings of the input methods from it, so the test asks "haylen app test" in a line of its output, and the run sets the preference. The run answers the lines of a test in order, so the input method types with the preference once a later "useInputSource" selects it and starts the app again.
     func setInputMethodPreference(_ key: String, of domain: String, to value: Bool) {
         print("HaylenInputMethodPreference: \(domain) \(key) \(value)")
         fflush(stdout)
         changedInputSources = true
     }
 
-    // Selects an input source of the Mac by its identifier, such as "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese", until the test ends. The sandbox of the runner keeps the input sources that a test selects to its own process, so the test asks "haylen test --ui" in a line of its output, and the run selects the source, turning on first its input method and the source when the Mac has them off. The test waits until the run reports the source in its file. An app in front keeps typing through the input source it had when it came to the front when another process in the background selects one, even in a native field that takes the focus after the change, while a person who switches from the menu bar or with Control+Space switches the app in front. So the test starts the app again, which comes to the front with the new source.
+    // Selects an input source of the Mac by its identifier, such as "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese", until the test ends. The sandbox of the runner keeps the input sources that a test selects to its own process, so the test asks "haylen app test" in a line of its output, and the run selects the source, turning on first its input method and the source when the Mac has them off. The test waits until the run reports the source in its file. An app in front keeps typing through the input source it had when it came to the front when another process in the background selects one, even in a native field that takes the focus after the change, while a person who switches from the menu bar or with Control+Space switches the app in front. So the test starts the app again, which comes to the front with the new source.
     func useInputSource(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
         print("HaylenInputSource: \(identifier)")
         fflush(stdout)
@@ -342,7 +342,7 @@ class HaylenUITestCase: XCTestCase {
     // Waits until the file of the run names the input source, or names none once the Mac has its input sources back. The sandbox of the runner lets it read files anywhere.
     func waitForInputSource(_ identifier: String, _ message: String, file: StaticString, line: UInt) {
         guard let path = Self.info["HaylenUIInputSource"] as? String, !path.isEmpty else {
-            XCTFail("Build the UI tests with \"haylen test --ui\", which names the file of the input source of the run.", file: file, line: line)
+            XCTFail("Build the UI tests with \"haylen app test\", which names the file of the input source of the run.", file: file, line: line)
             return
         }
 
@@ -351,7 +351,7 @@ class HaylenUITestCase: XCTestCase {
         }
     }
 
-    // Holds the key with the virtual key code of the Mac down as a person does, which the app hears as one press and then the repeats of the system, each marked as a repeat, before the key goes up. XCUITest presses a key only once, so the test asks "haylen test --ui" in a line of its output, and the run posts the key to the app in front. The test then waits for what the key does.
+    // Holds the key with the virtual key code of the Mac down as a person does, which the app hears as one press and then the repeats of the system, each marked as a repeat, before the key goes up. XCUITest presses a key only once, so the test asks "haylen app test" in a line of its output, and the run posts the key to the app in front. The test then waits for what the key does.
     func holdKey(_ code: UInt16, repeats: Int) {
         print("HaylenHoldKey: \(code) \(repeats)")
         fflush(stdout)
@@ -377,7 +377,7 @@ class HaylenUITestCase: XCTestCase {
         }
     }
 
-    // Saves a picture of the window of the app as a PNG named after the text in the folder of the screenshots of the run, which on a device is relative to the container of the runner. The runner of the Mac runs in a sandbox that writes nowhere outside its container, so there the picture is an attachment of the result bundle, which "haylen test --ui" exports into the folder of the screenshots.
+    // Saves a picture of the window of the app as a PNG named after the text in the folder of the screenshots of the run, which on a device is relative to the container of the runner. The runner of the Mac runs in a sandbox that writes nowhere outside its container, so there the picture is an attachment of the result bundle, which "haylen app test" exports into the folder of the screenshots.
     func saveScreenshot(_ name: String) throws {
         let window = app.windows.firstMatch
         let screenshot = window.exists ? window.screenshot() : app.screenshot()
@@ -387,7 +387,7 @@ class HaylenUITestCase: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
 #else
-        let path = try XCTUnwrap(Self.info["HaylenUIOutput"] as? String, "Build the UI tests with \"haylen test --ui\", which names the folder of their screenshots.")
+        let path = try XCTUnwrap(Self.info["HaylenUIOutput"] as? String, "Build the UI tests with \"haylen app test\", which names the folder of their screenshots.")
         let folder = URL(fileURLWithPath: path, relativeTo: URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try screenshot.pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))

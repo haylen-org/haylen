@@ -4,7 +4,7 @@ from pathlib import Path
 
 from haylen.core.clock import Clock
 from haylen.core.errors.build_error import BuildError
-from haylen.engine.mac_input_sources import MacInputSources
+from haylen.platforms.apple.mac_input_sources import MacInputSources
 
 
 class MacKeyboard:

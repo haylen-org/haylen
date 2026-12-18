@@ -4,9 +4,9 @@ plugins {
 }
 
 val tests = providers.gradleProperty("haylenUiTests").orNull
-    ?: error("Pass \"-PhaylenUiTests\" with the folder of the Kotlin UI tests of the app. The command \"haylen test --ui\" passes the folder \"ui-tests/android\" of the app.")
+    ?: error("Pass \"-PhaylenUiTests\" with the folder of the Kotlin UI tests of the app. The command \"haylen app test\" passes the folder \"ui-tests/android\" of the app.")
 val app = providers.gradleProperty("haylenUiApp").orNull
-    ?: error("Pass \"-PhaylenUiApp\" with the identifier of the app that the tests drive. The command \"haylen test --ui\" passes the identifier of the app.")
+    ?: error("Pass \"-PhaylenUiApp\" with the identifier of the app that the tests drive. The command \"haylen app test\" passes the identifier of the app.")
 
 android {
     namespace = "com.haylen.app.uitests.test"
