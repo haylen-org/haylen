@@ -730,8 +730,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/BridgeRelay.cpp
   src/platform/ContractAnswers.cpp
   src/platform/ContractBuffers.cpp
+  src/platform/ContractDesktop.cpp
   src/platform/ContractDisplays.cpp
   src/platform/ContractScreen.cpp
+  src/platform/DesktopService.cpp
   src/platform/DeviceScreenService.cpp
   src/platform/ConsoleRelay.cpp
   src/platform/DevelopmentConnection.cpp
@@ -1345,10 +1347,6 @@ elseif(APPLE)
     src/platform/apple/HaylenThemeView.mm
     src/platform/apple/HaylenVideoStream.mm
   )
-  # Only a Mac has a desktop of windows.
-  if(HAYLEN_PLATFORM STREQUAL "macos")
-    list(APPEND HAYLEN_APPLE_SOURCES src/platform/apple/AppleDesktopService.mm)
-  endif()
   # Apple TV has no pasteboard, so its apps keep the clipboard of SDL inside the app.
   if(NOT HAYLEN_PLATFORM STREQUAL "tvos")
     list(APPEND HAYLEN_APPLE_SOURCES src/platform/apple/ApplePasteboard.mm)

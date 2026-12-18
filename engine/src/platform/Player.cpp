@@ -31,6 +31,7 @@
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "io/OverlayPackage.hpp"
+#include "platform/ContractDesktop.hpp"
 #include "platform/ContractDisplays.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/GraphicsApiOrder.hpp"
@@ -43,7 +44,7 @@
 
 namespace haylen::platform {
 
-Player::Player(std::unique_ptr<NativeHost> nativeHost) : host(std::move(nativeHost)) {}
+Player::Player(std::unique_ptr<NativeHost> nativeHost) : host(std::move(nativeHost)), desktop(RuntimeServices::find<DesktopClient>(getKernel())) {}
 
 int Player::getExitStatus() noexcept {
     return getProcess().exitStatus;
@@ -139,7 +140,7 @@ const std::vector<gpu::Device::Api>& Player::getGraphicsApis() noexcept {
 
 std::optional<math::Rect> Player::getOpeningFrame() {
     const core::AppConfig::Window& window = getCurrent().pending.config.window;
-    if (!window.position || !Services::hasDesktop()) {
+    if (!window.position || !getCurrent().desktop.isPresent()) {
         return std::nullopt;
     }
 
@@ -403,13 +404,13 @@ std::shared_ptr<io::Package> Player::withOverlay(std::shared_ptr<io::Package> so
 
 // Native libraries open windows of their own over the window of the app, which exists from here on.
 void Player::initialize() {
-    Services::watchWindow();
-    NativeApi::setWindow(Services::getNativeWindow());
     Player& runtime = getCurrent();
+    runtime.desktop.watchWindow();
+    NativeApi::setWindow(ContractDesktop::read(runtime.desktop.getNativeWindow()));
     // The window shows the launch color of the app until the app draws into it, and a transparent window keeps the desktop showing through.
     const core::AppConfig& config = runtime.pending.config;
     if (!config.window.transparent) {
-        Services::setWindowBackground(config.splash.background);
+        runtime.desktop.setWindowBackground(config.splash.background);
     }
 
     runtime.initialized = true;
@@ -457,7 +458,7 @@ void Player::frame(double seconds) {
 
 // The events that wait run before the frame, and the frame decides whether another app takes over.
 void Player::play(double seconds) {
-    Services::updateWindow();
+    desktop.updateWindow();
 
     if (const std::optional<Event::MemoryLevel> level = MemoryWarning::take()) {
         engine->handleEvent({.type = Event::Type::LowMemory, .memoryLevel = *level});

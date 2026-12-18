@@ -9,12 +9,14 @@
 #include <string>
 #include <vector>
 
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Polygon.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
+#include "haylen/platform/native/HaylenNative.h"
 
 namespace haylen::platform {
 
@@ -22,6 +24,7 @@ namespace haylen::platform {
 class AppleDesktop final {
   public:
     static void setStyle(const WindowStyle& value);
+    static void setBackground(const math::Color& value);
     [[nodiscard]] static math::Rect getFrame();
     static void setFrame(const math::Rect& value);
     [[nodiscard]] static std::vector<Display> getDisplays();
@@ -30,6 +33,7 @@ class AppleDesktop final {
     static void startDrag();
     static void watch();
     static void update();
+    [[nodiscard]] static HaylenNativeWindow getNativeWindow();
 
   private:
     static NSEvent* lastMouseDown;
