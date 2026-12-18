@@ -1,4 +1,4 @@
-# The GPU tests run the conformance suite of the GPU devices and the reference scenes of the 2D and 3D renderers on every device the build compiled, or on the one that `HAYLEN_TEST_GRAPHICS_API` names, with what the devices add to `HAYLEN_GPU_TEST_SOURCES`, `HAYLEN_GPU_TEST_LIBRARIES` and the offscreen contexts of `HAYLEN_GPU_OFFSCREEN_SOURCES` and `HAYLEN_GPU_OFFSCREEN_LIBRARIES`. They need a GPU, so CTest leaves them to `haylen test --gpu`. They also run the test of the determinism of 3D physics, so every platform they run on, the web and Android among them, checks its hash.
+# The GPU tests run the conformance suite of the GPU devices and the reference scenes of the 2D and 3D renderers on every device the build compiled, or on the one that `HAYLEN_TEST_GRAPHICS_API` names, with what the devices add to `HAYLEN_GPU_TEST_SOURCES`, `HAYLEN_GPU_TEST_LIBRARIES` and the offscreen contexts of `HAYLEN_GPU_OFFSCREEN_SOURCES` and `HAYLEN_GPU_OFFSCREEN_LIBRARIES`. They need a GPU, so CTest leaves them to `haylen engine test --gpu`. They also run the test of the determinism of 3D physics, so every platform they run on, the web and Android among them, checks its hash.
 set(haylen_tests_dir "${HAYLEN_ENGINE_DIR}/tests")
 set(haylen_gpu_test_sources
   "${haylen_tests_dir}/3d/physics/DeterminismTests.cpp"
@@ -91,7 +91,7 @@ if(WIN32)
   target_sources(haylen-gpu-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/windows/GpuPreferenceExports.cpp")
 endif()
 
-# An iOS or tvOS device starts no plain executable, so there the tests are a signed app that carries the reference images and keeps its results in its container, which `haylen test --gpu` installs, launches and copies the results back from.
+# An iOS or tvOS device starts no plain executable, so there the tests are a signed app that carries the reference images and keeps its results in its container, which `haylen engine test --gpu` installs, launches and copies the results back from.
 if(HAYLEN_PLATFORM MATCHES "^(ios|tvos)$" AND NOT HAYLEN_CATALYST AND NOT CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
   # The references keep their folders, such as `3d/` of the reference cases of the 3D renderer, inside the folder `gpu` of the resources.
   file(GLOB_RECURSE haylen_gpu_references CONFIGURE_DEPENDS RELATIVE "${haylen_tests_dir}/data/gpu" "${haylen_tests_dir}/data/gpu/*.png" "${haylen_tests_dir}/data/gpu/*.pfm")
@@ -125,7 +125,7 @@ if(HAYLEN_PLATFORM MATCHES "^(ios|tvos)$" AND NOT HAYLEN_CATALYST AND NOT CMAKE_
   )
   target_link_libraries(haylen-gpu-tests PRIVATE GTest::gtest "-framework UIKit")
 elseif(ANDROID)
-  # The library goes into an APK that `haylen test --gpu` packages with the reference images as assets, installs and launches, and whose results it copies back from the files of the app.
+  # The library goes into an APK that `haylen engine test --gpu` packages with the reference images as assets, installs and launches, and whose results it copies back from the files of the app.
   set_target_properties(haylen-gpu-tests PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
   target_sources(haylen-gpu-tests PRIVATE
     "${haylen_tests_dir}/gpu/android/GpuTestActivity.cpp"

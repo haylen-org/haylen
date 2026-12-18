@@ -12,7 +12,7 @@ class EngineCoverageCommand(Command):
     HELP = "Measure the code coverage of the engine tests with the source-based coverage of LLVM, and write its report."
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--sanitizers", choices=EngineTree.SANITIZERS, help="Measure with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer, too.")
+        parser.add_argument("--sanitizer", choices=EngineTree.SANITIZERS, help="Measure with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer, too.")
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
-        return Coverage(session.context).run(arguments.sanitizers)
+        return Coverage(session.context).run(arguments.sanitizer)

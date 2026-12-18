@@ -5,7 +5,7 @@ from haylen.core.tooling_context import ToolingContext
 
 
 class PortTest:
-    """Builds the player of the engine with the test port of `engine/tests/data/port`, whose platform and GPU device come from outside the engine, in a tree of its own, with the sanitizers it names in a tree of their own, and plays the app of the port on it. The app quits with a failure when the platform, the operating system or the graphics API is not the one of the port, when its jobs do not run on threads of their own or when a frame fails."""
+    """Builds the player of the engine with the test port of `engine/tests/data/port`, whose platform and GPU device come from outside the engine, in a tree of its own, with the sanitizer it names in a tree of the sanitizer, and plays the app of the port on it. The app quits with a failure when the platform, the operating system or the graphics API is not the one of the port, when its jobs do not run on threads of their own or when a frame fails."""
 
     PORT = Repository.ENGINE / "tests" / "data" / "port"
     APP = Repository.ENGINE / "tests" / "data" / "port-app"
@@ -14,10 +14,10 @@ class PortTest:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, configuration: str, sanitizers: str | None = None) -> dict[str, object]:
-        tree = EngineTree(self.context, "-".join([Host.system(), "port", configuration.lower(), *([sanitizers] if sanitizers else [])]))
+    def run(self, configuration: str, sanitizer: str | None = None) -> dict[str, object]:
+        tree = EngineTree(self.context, "-".join([Host.system(), "port", configuration.lower(), *([sanitizer] if sanitizer else [])]))
         options = [f"-DHAYLEN_PORT_DIR={PortTest.PORT.as_posix()}", "-DHAYLEN_BUILD_TESTS=OFF", "-DHAYLEN_BUILD_BENCHMARKS=OFF", "-DHAYLEN_BUILD_TOOLS=OFF"]
-        tree.ensure(tree.command(configuration, *EngineTree.host_options(sanitizers), *options))
+        tree.ensure(tree.command(configuration, *EngineTree.host_options(sanitizer), *options))
         tree.build([PortTest.PLAYER], configuration)
 
         self.context.terminal.step("Playing the app of the test port")

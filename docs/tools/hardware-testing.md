@@ -8,8 +8,8 @@ The tests themselves are described in [Testing](testing.md). This page is about 
 
 Every place runs the same suites:
 
-- The engine tests: `haylen test`.
-- The GPU tests, the conformance suite and the reference scenes of the 2D renderer on each graphics API: `haylen test --gpu`, or one API with `--graphics-api <name>`.
+- The engine tests: `haylen engine test`.
+- The GPU tests, the conformance suite and the reference scenes of the 2D renderer on each graphics API: `haylen engine test --gpu`, or one API with `--graphics-api <name>`.
 - The test project in its run-all mode, which runs every test of `samples/tests` for two seconds each and ends with the line "Ran N tests, and none failed.". The launch argument `--run-all` starts it in a window without a person and quits at the end with the status 1 when a test failed, such as `haylen --dev samples/tests --graphics-api openGl -- --run-all` with the desktop player.
 - The benchmarks on each API: `haylen engine bench --gpu`, described in [Benchmarks](benchmarks.md).
 - The tests of the category Stress of the test project, `STR-001` to `STR-004`, whose readout shows the API and the GPU time. The launch arguments `--test <code>` open one of them, such as `haylen --dev samples/tests -- --test STR-001` with the desktop player.
@@ -27,10 +27,10 @@ Two variables change which GPU a device takes:
 
 | Machine | What it tests | Commands |
 | --- | --- | --- |
-| A Mac | Metal on macOS and Mac Catalyst, and the Apple simulators. | `haylen test --gpu`, `haylen test --gpu --target catalyst` |
-| A Windows PC | Direct3D 12, Direct3D 11, Vulkan and OpenGL, on each GPU of the machine. | `haylen test --gpu`, then again with `HAYLEN_TEST_GPU_LOW_POWER=1` and `HAYLEN_TEST_GPU_SOFTWARE=1` |
-| A Linux PC | Vulkan and OpenGL on the GPU of the machine, on X11 and Wayland. | `haylen test --gpu` |
-| Any machine with Docker | Linux with Vulkan on Mesa lavapipe and OpenGL on Mesa llvmpipe, which are software rasterizers. | Run `haylen test --gpu` inside an Ubuntu container with the Mesa packages that the CI workflow installs. On an arm64 machine, such as a Mac with Apple silicon, those packages also bring Vulkan drivers of hardware that a container lacks, whose loader reports errors that the tests count, so set `VK_DRIVER_FILES` to `/usr/share/vulkan/icd.d/lvp_icd.json` to load lavapipe alone. |
+| A Mac | Metal on macOS and Mac Catalyst, and the Apple simulators. | `haylen engine test --gpu`, `haylen engine test --gpu --target catalyst` |
+| A Windows PC | Direct3D 12, Direct3D 11, Vulkan and OpenGL, on each GPU of the machine. | `haylen engine test --gpu`, then again with `HAYLEN_TEST_GPU_LOW_POWER=1` and `HAYLEN_TEST_GPU_SOFTWARE=1` |
+| A Linux PC | Vulkan and OpenGL on the GPU of the machine, on X11 and Wayland. | `haylen engine test --gpu` |
+| Any machine with Docker | Linux with Vulkan on Mesa lavapipe and OpenGL on Mesa llvmpipe, which are software rasterizers. | Run `haylen engine test --gpu` inside an Ubuntu container with the Mesa packages that the CI workflow installs. On an arm64 machine, such as a Mac with Apple silicon, those packages also bring Vulkan drivers of hardware that a container lacks, whose loader reports errors that the tests count, so set `VK_DRIVER_FILES` to `/usr/share/vulkan/icd.d/lvp_icd.json` to load lavapipe alone. |
 
 Drivers keep the shaders they compiled in a cache on the disk, so a problem that comes with compiling shows up only while the cache is empty, as in the first run on a new machine. Clear the cache of the driver before each run of a batch that checks such a problem, such as `~/.cache/AMD` on Linux and `%LOCALAPPDATA%\AMD` on Windows for the drivers of AMD.
 
@@ -40,10 +40,10 @@ The windowed runs of the test project need a desktop session that nobody is usin
 
 | Target | Command |
 | --- | --- |
-| iOS and iPadOS simulators | `haylen test --gpu --target ios-simulator --device <name>` |
-| tvOS simulator | `haylen test --gpu --target tvos-simulator --device <name>` |
-| visionOS simulator | `haylen test --gpu --target visionos-simulator --device <name>`. Install the visionOS platform first with `xcodebuild -downloadPlatform visionOS`. |
-| Android emulator | `haylen test --gpu --target android` builds the GPU test app, installs it, runs it on Vulkan and OpenGL ES, reads the results back and uninstalls it. It starts an emulator without a window when none is running. |
+| iOS and iPadOS simulators | `haylen engine test --gpu --target ios-simulator --device <name>` |
+| tvOS simulator | `haylen engine test --gpu --target tvos-simulator --device <name>` |
+| visionOS simulator | `haylen engine test --gpu --target visionos-simulator --device <name>`. Install the visionOS platform first with `xcodebuild -downloadPlatform visionOS`. |
+| Android emulator | `haylen engine test --gpu --target android` builds the GPU test app, installs it, runs it on Vulkan and OpenGL ES, reads the results back and uninstalls it. It starts an emulator without a window when none is running. |
 
 The UI tests of an app run on the iOS, iPadOS, tvOS and visionOS simulators with `haylen app test <app> --target ios-simulator|tvos-simulator|visionos-simulator --device <name>`, which taps, drags, presses the remote, answers the prompts and taps the notifications there without a window on the Mac, and on the Android emulator with `haylen app test <app> --target android`, which starts the emulator without a window when none is running, as [the UI tests](testing.md#the-ui-tests) describe.
 
@@ -53,10 +53,10 @@ Run the test project with `haylen app run samples/tests --target <target>`. Star
 
 | Device | Command |
 | --- | --- |
-| iPhone and iPad | `haylen test --gpu --target ios --device <name or UDID>`. Unlock the device and keep it unlocked during the run. Sign with your own team through `HAYLEN_APPLE_TEAM`. |
-| Apple TV | `haylen test --gpu --target tvos --device <name or UDID>`. Pair it with Xcode first. It must be awake with no screen saver showing. |
-| Apple Vision Pro | `haylen test --gpu --target visionos --device <name or UDID>` |
-| Android phone or tablet | `haylen test --gpu --target android --device <serial>` |
+| iPhone and iPad | `haylen engine test --gpu --target ios --device <name or UDID>`. Unlock the device and keep it unlocked during the run. Sign with your own team through `HAYLEN_APPLE_TEAM`. |
+| Apple TV | `haylen engine test --gpu --target tvos --device <name or UDID>`. Pair it with Xcode first. It must be awake with no screen saver showing. |
+| Apple Vision Pro | `haylen engine test --gpu --target visionos --device <name or UDID>` |
+| Android phone or tablet | `haylen engine test --gpu --target android --device <serial>` |
 
 Each run installs a signed test app, runs it, copies the results back and uninstalls it.
 
@@ -84,12 +84,12 @@ The posture of the foldable iPhone in DeviceHub is the one check that no API of 
 
 ## Browser
 
-The web runs in Chrome, which `haylen test` starts without a window. Install Chrome or Chromium first.
+The web runs in Chrome, which `haylen engine test` starts without a window. Install Chrome or Chromium first.
 
 | What | Command |
 | --- | --- |
-| GPU tests on WebGPU and WebGL2 | `haylen test --gpu --target web` builds the GPU tests to WebAssembly, opens them in a page and reads the results back. Add `--graphics-api webGpu` or `--graphics-api webGl2` for one API. |
-| The checks of the page | `haylen test --target web` runs the error screen check, the wake lock check, the fullscreen check, the plugin check, the editor check and the memory check, which only a browser can show. Add `--graphics-api webGpu` or `--graphics-api webGl2` for one API. |
+| GPU tests on WebGPU and WebGL2 | `haylen engine test --gpu --target web` builds the GPU tests to WebAssembly, opens them in a page and reads the results back. Add `--graphics-api webGpu` or `--graphics-api webGl2` for one API. |
+| The checks of the page | `haylen engine test --target web` runs the error screen check, the wake lock check, the fullscreen check, the plugin check, the editor check and the memory check, which only a browser can show. Add `--graphics-api webGpu` or `--graphics-api webGl2` for one API. |
 | The test project | `haylen app run samples/tests --target web` serves the page. Open the address it prints, add `?graphicsApi=webGl2` to choose WebGL2 and `&argument=--dimension&argument=3d` to open the menu on the tests of 3D, and start run-all from the menu. |
 
 Headless Chrome draws through SwiftShader, its software rasterizer, so its GPU times measure the processor. To draw on the real GPU of the machine, start Chrome with `--enable-gpu`, and with `--use-angle=metal` on a Mac, then open the same pages. Safari and Firefox open the page of `haylen app run` too, for a check by hand.
@@ -108,9 +108,9 @@ Every platform but the Apple TV and the Apple Vision Pro, which no cloud rents a
 | Windows, WARP | Any Windows machine without a GPU, such as an Azure `D2s_v5` | Run the GPU tests with `HAYLEN_TEST_GPU_SOFTWARE=1`. | About US$ 0.15 to 0.20 an hour |
 | macOS, Mac Catalyst and the Apple simulators | EC2 Mac, such as `mac2.metal` (Apple M1) or `mac2-m2.metal` (Apple M2) | [Macs on EC2](#macs-on-ec2) | About US$ 0.65 to 0.90 an hour, for at least 24 hours |
 | iPhone and iPad | Device Farm | [Real devices on Device Farm](#real-devices-on-device-farm) | About US$ 0.17 per device minute |
-| Android, emulator | A Linux machine that runs KVM, such as an Azure `D4s_v5` with nested virtualization or an EC2 `.metal` instance | Install the Android SDK and run `haylen test --gpu --target android`, which starts the emulator without a window. | About US$ 0.20 an hour on Azure, much more on an EC2 `.metal` instance |
+| Android, emulator | A Linux machine that runs KVM, such as an Azure `D4s_v5` with nested virtualization or an EC2 `.metal` instance | Install the Android SDK and run `haylen engine test --gpu --target android`, which starts the emulator without a window. | About US$ 0.20 an hour on Azure, much more on an EC2 `.metal` instance |
 | Android, real devices | Device Farm | [Real devices on Device Farm](#real-devices-on-device-farm) | About US$ 0.17 per device minute |
-| Browser, software | Any small Linux machine with Chrome | `haylen test --gpu --target web` and `haylen test --target web --graphics-api webGl2` | About US$ 0.08 to 0.10 an hour |
+| Browser, software | Any small Linux machine with Chrome | `haylen engine test --gpu --target web` and `haylen engine test --target web --graphics-api webGl2` | About US$ 0.08 to 0.10 an hour |
 | Browser, real GPU | EC2 `g4dn.xlarge` or Azure `Standard_NG8ads_V620_v1`, with Chrome started with `--enable-gpu` | The same pages as [Browser](#browser). | The price of the machine |
 | Browsers on Device Farm | Device Farm desktop browsers, such as Chrome, Firefox and Edge | A Selenium session that opens the page of `haylen app run --target web`, served where the browsers reach it. | About US$ 0.005 per browser minute |
 
@@ -166,7 +166,7 @@ EC2 rents whole Macs on dedicated hosts. Apple's license makes the shortest allo
 
 1. Allocate a host with `aws ec2 allocate-hosts --instance-type mac2.metal`, and start a macOS instance on it.
 2. Install Xcode and the platforms you need, such as `xcodebuild -downloadPlatform visionOS`.
-3. Run `haylen test --gpu`, `haylen test --gpu --target catalyst`, and the simulator commands of [Simulators and emulators](#simulators-and-emulators).
+3. Run `haylen engine test --gpu`, `haylen engine test --gpu --target catalyst`, and the simulator commands of [Simulators and emulators](#simulators-and-emulators).
 4. Terminate the instance and release the host with `aws ec2 release-hosts` once 24 hours have passed.
 
 The paravirtual GPU of a virtual Mac is not the GPU of a real one, while an EC2 Mac runs on a real Mac, so its Metal results count as hardware results.
@@ -182,7 +182,7 @@ haylen app test samples/tests --target ios --device-farm "Apple iPhone 16"
 
 The run builds the app and the runner, the test APK that instruments itself on Android and the runner of the team of the app as an IPA on iOS, creates a project of Device Farm for the run, uploads both, runs them once on each device with a timeout of 30 minutes per device, prints what each device ended with and copies the files that Device Farm keeps of each job, such as the log and the video, into `ui-tests/device-farm-<platform>` of the build folder of the app. Device Farm runs every test on its own, so the files of a job hold the output of its last test alone, and the files of each test that did not pass go into a folder of their own inside the folder of its device. Whatever the run ends with, it deletes the project with its uploads and its run, and then checks that Device Farm no longer lists it. The AWS command line takes the credentials from the environment. A run of the test project and the GPU app on one device takes about 5 to 20 minutes. It rents real iPhones and iPads too: build the test project and the GPU test app as signed `.ipa` files for your team, upload them, and run them the same way.
 
-1. Build the debug APK of the test project with `haylen app build samples/tests --target android`, and the GPU test app with `haylen test --gpu --target android`, which leaves it in `build/engine/android-gpu-tests-<abi>-debug/apk/haylen-gpu-tests.apk`.
+1. Build the debug APK of the test project with `haylen app build samples/tests --target android`, and the GPU test app with `haylen engine test --gpu --target android`, which leaves it in `build/engine/android-gpu-tests-<abi>-debug/apk/haylen-gpu-tests.apk`.
 2. Create a project, upload the APKs and a custom test spec that starts the app in its run-all mode with the launch argument `--run-all` in the extra `dev.haylen.arguments` of its intent, and collect logcat.
 3. Choose devices of different GPUs, such as Adreno, Mali, PowerVR and Xclipse, and of old and new Android versions. The free call `aws devicefarm get-device-pool-compatibility` shows which devices accept the app before you pay.
 4. Give every job a short timeout, so a hang cannot bill its full default time.
