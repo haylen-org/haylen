@@ -19,6 +19,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AppPlugin.hpp"
 #include "haylen/platform/BackgroundAudioClient.hpp"
+#include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/FoldSimulation.hpp"
@@ -142,6 +143,8 @@ class EnginePlatform final {
     [[nodiscard]] Screens& getScreens() noexcept;
 
   private:
+    static void reportWindowLimits(const core::AppConfig::Window& window, const DesktopClient::Limits& limits);
+    [[nodiscard]] static std::string joinWords(std::span<const std::string> words);
     void applyCover();
     void publishKeyboard(const math::Rect& value);
     void publishLinks();
