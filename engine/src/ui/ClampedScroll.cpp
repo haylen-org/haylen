@@ -1,14 +1,8 @@
 #include "ui/ClampedScroll.hpp"
 
 #include <algorithm>
-#include <cmath>
 
-#include <imgui_internal.h>
-
-#include "haylen/ui/Backend.hpp"
-#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 
 namespace haylen::ui {
 
@@ -34,28 +28,6 @@ double ClampedScroll::update(Context& context, ImGuiID id, const math::Rect& bou
     }
 
     return std::clamp(motion.getOffset(), 0.0, maximum);
-}
-
-void ClampedScroll::updateWindow(Context& context) {
-    const ImGuiWindow& window = *ImGui::GetCurrentWindow();
-    if (written && !finger.isDragging() && window.Scroll.y != std::min(*written, window.ScrollMax.y)) {
-        motion.jumpTo(window.Scroll.y);
-    }
-
-    // The window lies under the pointer where the node that draws it does, or where Dear ImGui finds it for a window whose content ImGui answers, such as a color picker.
-    const math::Rect bounds = ImGuiConverter::toRect(window.InnerRect);
-    const Component* node = context.getDrawingNode();
-    const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
-    const bool overNode = node != nullptr && node->getPointerState().isOver() && pointer && bounds.contains(*pointer);
-    const bool hovered = overNode || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
-    const double offset = update(context, window.ID, bounds, window.ScrollMax.y, bounds.height, hovered);
-
-    // ImGui keeps the scroll of a window in whole units, and a window that rests keeps a scroll that something else asked for in this frame.
-    const float shown = std::round(static_cast<float>(offset));
-    written = shown;
-    if (shown != window.Scroll.y) {
-        ImGui::SetScrollY(shown);
-    }
 }
 
 } // namespace haylen::ui

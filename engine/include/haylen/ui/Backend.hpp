@@ -248,10 +248,7 @@ class Backend final {
         return player.inspect();
     }
 
-    // Begins a child window that draws at this point of the draw list of the window being built, so what that window draws after it, such as the nodes and GUIs above a scroll, covers it. The child ends with `ImGui::EndChild`.
-    bool beginChild(const char* id, math::Vec2 size, ImGuiChildFlags childFlags, ImGuiWindowFlags windowFlags);
-
-    // Draws what follows without input until `endInert`: its items take no pointer or keyboard and its child windows never take the pointer from the GUIs drawn over them, such as the GUIs under a presentation.
+    // Draws what follows without input until `endInert`: its items take no pointer or keyboard, such as those of the GUIs under a presentation.
     void beginInert();
     void endInert();
 
@@ -315,11 +312,6 @@ class Backend final {
         std::size_t index = 0;
     };
 
-    struct ChildCall {
-        Backend* owner = nullptr;
-        const ImGuiWindow* window = nullptr;
-    };
-
     struct FadeCall {
         Backend* owner = nullptr;
         std::size_t index = 0;
@@ -366,7 +358,6 @@ class Backend final {
     static void setClipboardText(ImGuiContext* context, const char* text);
     static void resetRenderState(const ImDrawList* list, const ImDrawCmd* command);
     static void runSegment(const ImDrawList* list, const ImDrawCmd* command);
-    static void runChildCall(const ImDrawList* list, const ImDrawCmd* command);
     static void runPushFade(const ImDrawList* list, const ImDrawCmd* command);
     static void runPopFade(const ImDrawList* list, const ImDrawCmd* command);
     static void runPushGroup(const ImDrawList* list, const ImDrawCmd* command);
@@ -399,7 +390,6 @@ class Backend final {
     static void collectLists(const ImGuiWindow& window, std::vector<const ImDrawList*>& lists);
     [[nodiscard]] static bool beganInside(const ImGuiWindow& window, const ImGuiWindow& root) noexcept;
     void drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists);
-    void drawWindow(const ImGuiWindow& imguiWindow);
     void drawList(const ImDrawList& list);
     [[nodiscard]] const graphics::Texture* findTexture(ImTextureID id) const;
 
@@ -456,7 +446,6 @@ class Backend final {
     // Whether the inputs that the queue takes next reach ImGui, which a pointer that a GUI took never does.
     bool queueingForImGui = true;
     ImGuiID dragKeeper = 0;
-    int inertDepth = 0;
     std::vector<ImGuiID> immediateWindows;
     std::optional<std::uint64_t> primaryTouch;
     bool touchShared = false;
