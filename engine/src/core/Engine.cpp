@@ -34,6 +34,7 @@
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/ProfilerClient.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
+#include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
@@ -201,7 +202,6 @@ Engine::~Engine() {
 
     // Everything that holds values of the scripts of the app lets go before the plugin that runs them closes their runtime, including scenes that stop hooks requested and work still queued on the pools, and the worker pools stop before the plugins, assets and GPU resources that their work still references. The job system drops what is posted from then on, so what the closing runtime and the services after it post is dropped at once, and it outlives every service that holds it.
     EngineState& current = *state;
-    current.timers.clear();
     current.tweens.clear();
     current.frameQueue.clear();
     current.events.clear();
@@ -376,7 +376,6 @@ void Engine::frame(double frameSeconds) {
             runner.updateApp(delta);
         } else if (!current.errorScreen && !halted) {
             current.clock.skipFixedSteps();
-            current.timers.advance(current.clock);
         }
 
         current.audio->update(static_cast<float>(current.clock.getUnscaledDelta()));
@@ -796,7 +795,7 @@ JobSystem& Engine::getJobs() noexcept {
 }
 
 TimerScheduler& Engine::getTimers() noexcept {
-    return state->timers;
+    return getService<TimerScheduler>();
 }
 
 input::GestureRecognizer& Engine::getGestures() noexcept {
