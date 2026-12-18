@@ -28,6 +28,7 @@
 #include "haylen/platform/PixelDensityCap.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/ClipboardService.hpp"
 #include "platform/Host.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeRepliesService.hpp"
@@ -127,20 +128,6 @@ class HeadlessHost final : public Host {
     }
     void setKeyboardVisible(bool value) override {
         textInput.setKeyboardVisible(value);
-    }
-    // The clipboard keeps the text unless the test refuses it, the way a browser refuses a page, and answers at once.
-    void setClipboard(std::string_view value, std::function<void(SystemAnswer answer)> callback) override {
-        if (clipboardAnswer.state == SystemAnswer::State::Granted) {
-            clipboard = value;
-        }
-
-        callback(clipboardAnswer);
-    }
-    [[nodiscard]] std::string getClipboard() const override {
-        return clipboard;
-    }
-    void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) override {
-        callback(clipboardAnswer, clipboardAnswer.state == SystemAnswer::State::Granted ? clipboard : std::string());
     }
     void requestQuit() override {
         quitRequested = true;
@@ -566,6 +553,18 @@ class HeadlessHost final : public Host {
         clipboardAnswer = std::move(value);
     }
 
+    // The clipboard of the headless platform, which keeps the text unless the test refuses it, the way a browser refuses a page, and answers at once.
+    void setClipboard(std::string_view value, const std::function<void(SystemAnswer answer)>& callback) {
+        if (clipboardAnswer.state == SystemAnswer::State::Granted) {
+            clipboard = value;
+        }
+
+        callback(clipboardAnswer);
+    }
+    [[nodiscard]] std::string getClipboard() const {
+        return clipboard;
+    }
+
     // The motion sensors that run now on the gamepads of the headless host.
     [[nodiscard]] input::GamepadMotion::Sensors getGamepadMotion() const noexcept {
         return gamepadMotion;
@@ -711,7 +710,7 @@ class HeadlessHost final : public Host {
         callback(everyScreenAnswer);
     }
 
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system, the decoder of video files, the native parts of plugins with their screens and answers, the displays of its desktop, and the audio output of a test. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system, the decoder of video files, the native parts of plugins with their screens and answers, the displays of its desktop, the clipboard, and the audio output of a test. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(system);
@@ -726,6 +725,7 @@ class HeadlessHost final : public Host {
         plugin->provide(videos);
         plugin->provide(nativeReplies);
         plugin->provide(systemDisplays);
+        plugin->provide(clipboardService);
         if (nativeParts) {
             plugin->provide(nativeCalls);
             plugin->provide(screens);
@@ -880,6 +880,13 @@ class HeadlessHost final : public Host {
     SharedTextInput textInput{platformInput};
     std::string title;
     std::string clipboard;
+
+    // clang-format off
+    ClipboardService clipboardService{{
+        .write = [this](std::string_view value, const std::function<void(SystemAnswer answer)>& callback) { setClipboard(value, callback); },
+        .text = [this] { return getClipboard(); },
+        .read = [this](const std::function<void(SystemAnswer answer, std::string text)>& callback) { callback(clipboardAnswer, clipboardAnswer.state == SystemAnswer::State::Granted ? clipboard : std::string()); }}};
+    // clang-format on
     Cursor cursor = Cursor::Default;
     Orientation orientationLock = Orientation::Any;
     bool fullscreen = false;

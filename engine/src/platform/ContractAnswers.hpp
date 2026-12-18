@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
@@ -17,6 +18,9 @@ class ContractAnswers final {
 
     // Hands the answer to a callback of the contract.
     static void send(const core::ContractCallback& callback, const SystemAnswer& value);
+
+    // Describes an answer for the contract, whose requirements borrow the entries that the caller keeps.
+    [[nodiscard]] static Answer write(const SystemAnswer& value, std::vector<HaylenPlatformAnswerRequirement>& missing);
 
     // Copies an answer that the contract borrows only while its callback runs.
     [[nodiscard]] static SystemAnswer read(const Answer& value);

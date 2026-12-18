@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 30 of the contract.
+The engine follows version 31 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 #### The enum `AnswerState` of platform
 
@@ -1604,6 +1604,27 @@ The window of the app for native libraries that open windows of their own over i
 | --- | --- | --- |
 | `handle` | `u64` | The address or the id of the window of the system, or 0 before the window opens. |
 | `display` | `u64` | The address of the connection to the window system that the window belongs to, or 0 where the platform has none. |
+
+### `haylen.platform.Clipboard`
+
+A singleton service. The clipboard of the system, which the app writes text to and reads text from. The runtime of a platform provides it where the platform has a clipboard that apps reach. The C++ layer calls it through `platform::ClipboardClient` and implements it through `platform::ClipboardProvider`.
+
+Without a provider: This platform has no clipboard that apps reach, so the app can neither copy nor paste, and its clipboard reads as empty.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setText(text: string, answer: callback<Answer>)` | Nothing | `frame` | `unsupported` | Puts the text on the clipboard, and answers once with `granted` once the system took it, or with the state and the sentence of its refusal. The platform may answer during the call or later, from any thread. |
+| `getText()` | `string` | `frame` | None | Returns the text of the clipboard that the app may read at once without asking the person, or an empty text, which stays valid until the next call. |
+| `readText(contents: callback<Contents>)` | Nothing | `frame` | `unsupported` | Reads the text of the clipboard, asking the person first where the system does, and answers once with what it found. The platform may answer during the call or later, from any thread. |
+
+#### The struct `Clipboard.Contents` of platform
+
+What a read of the clipboard found.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `answer` | `struct<Answer>` | Whether the system let the app read the clipboard. |
+| `text` | `string` | The text of the clipboard, empty unless the answer is `granted`. |
 
 ## The context scenes
 

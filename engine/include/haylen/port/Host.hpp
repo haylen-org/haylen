@@ -17,7 +17,7 @@
 
 namespace haylen::port {
 
-// The window of a port as the engine drives it: its framebuffer, its scale, fullscreen, title, cursor, clipboard, text input, controllers, frame pacing and GPU device. The runtime of a port implements it and hands it to `Player::create`, and the engine keeps everything else of the host, such as the development session, the style of the window and the services of `port::Services`. Every method runs on the frame thread.
+// The window of a port as the engine drives it: its framebuffer, its scale, fullscreen, title, cursor, text input, controllers, frame pacing and GPU device. The runtime of a port implements it and hands it to `Player::create`, and the engine keeps everything else of the host, such as the development session, the style of the window and the services of `port::Services`. Every method runs on the frame thread.
 class Host {
   public:
     Host() = default;
@@ -38,11 +38,6 @@ class Host {
 
     // Puts the mouse in the mode, as `platform::Window::setMouseMode` describes, and calls back exactly once with `Granted` or with the state and the sentence that say why the port cannot keep it. A port grants `Normal` always.
     virtual void setMouseMode(platform::Window::MouseMode value, std::function<void(platform::SystemAnswer answer)> callback) = 0;
-
-    // The clipboard of the system, as `platform::Window` describes it for apps.
-    virtual void setClipboard(std::string_view value, std::function<void(platform::SystemAnswer answer)> callback) = 0;
-    [[nodiscard]] virtual std::string getClipboard() const = 0;
-    virtual void readClipboard(std::function<void(platform::SystemAnswer answer, std::string text)> callback) = 0;
 
     // Whether the window opened able to compose its alpha with what lies below it.
     [[nodiscard]] virtual bool canBeTransparent() const noexcept = 0;

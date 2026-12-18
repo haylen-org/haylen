@@ -27,9 +27,6 @@ class AndroidHost final : public NativeHost {
     }
     void setTitle(std::string_view) override {}
     void setCursor(Cursor) override {}
-    void setClipboard(std::string_view value, std::function<void(SystemAnswer answer)> callback) override;
-    [[nodiscard]] std::string getClipboard() const override;
-    void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback) override;
     [[nodiscard]] bool canBeTransparent() const noexcept override {
         return false;
     }
