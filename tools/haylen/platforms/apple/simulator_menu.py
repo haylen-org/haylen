@@ -17,7 +17,7 @@ class SimulatorMenu:
     ATTACH = "CarPlay"
     DEVICE = "Device"
     LOCK = "Lock"
-    # The script that brings the window of the simulator that its first argument names to the front, since the menus act on the simulator in front, and chooses the item that its fourth argument names in the menu of the menu bar that its second argument names, or in the submenu of that menu that its third argument names. An item of a submenu marks itself once chosen, which the script waits for, a check each tenth of a second for at most ten seconds. The Simulator app joins the parts of the title of a window with an en dash.
+    # The script that waits for the window of the simulator that its first argument names, a check each tenth of a second for at most ten seconds, since the Simulator app opens it a moment after it starts, brings it to the front, since the menus act on the simulator in front, and chooses the item that its fourth argument names in the menu of the menu bar that its second argument names, or in the submenu of that menu that its third argument names. An item of a submenu marks itself once chosen, which the script waits for, a check each tenth of a second for at most ten seconds. The Simulator app joins the parts of the title of a window with an en dash.
     SCRIPT = """
 on run arguments
     set deviceName to item 1 of arguments
@@ -26,6 +26,10 @@ on run arguments
     set itemName to item 4 of arguments
     tell application "System Events" to tell process "Simulator"
         set frontmost to true
+        repeat 100 times
+            if exists (first window whose name starts with (deviceName & " \u2013 ") and name does not end with " \u2013 CarPlay") then exit repeat
+            delay 0.1
+        end repeat
         perform action "AXRaise" of (first window whose name starts with (deviceName & " \u2013 ") and name does not end with " \u2013 CarPlay")
         set barMenu to menu 1 of menu bar item menuName of menu bar 1
         if submenuName is "" then

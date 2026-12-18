@@ -1,0 +1,20 @@
+name: CarPlay
+description: Runs the CarPlay UI tests of Haylen Music and Haylen Rides on an iPhone simulator of a Mac of the project, which the Simulator app shows with its CarPlay display, while the job holds the lock of the simulators of that Mac, which the runs by hand on the Mac take too.
+
+inputs:
+  device:
+    description: The name of the iPhone simulator of the Mac that the tests run on.
+    required: true
+  jobs:
+    description: The count of the jobs of the builds of the apps.
+    required: true
+  lock-seconds:
+    description: The longest time that the job waits for the lock of the simulators.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: UI tests of CarPlay
+      shell: bash
+      run: lockf -t "${{ inputs.lock-seconds }}" "$HOME/haylen-batch/simulator.lock" bash "$GITHUB_ACTION_PATH/carplay.sh" "${{ inputs.device }}" "${{ inputs.jobs }}"
