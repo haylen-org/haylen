@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 13 of the contract.
+The engine follows version 14 of the contract.
 
 ## The context core
 
@@ -496,7 +496,19 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services through which plugins extend the platform of the engine: the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the reports of native crashes and the displays that plugins show the app on.
+
+### `haylen.platform.CrashReports`
+
+A singleton service. The native crashes of the process, which the runtime of the platform catches into a small JSON report that the next start of the app reads. A report holds the reason of the crash and the context that the frame thread published last, and the crash then goes on to the handler that was there before, so the crash reporters of the system and of plugins still see the real crash. The C++ layer calls it through `platform::CrashReportsClient` and implements it through `platform::CrashReportsProvider`.
+
+Without a provider: This platform catches no native crash for the app, such as a web page, whose browser ends a failing module itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setReport(path: string)` | Nothing | `frame` | `invalid`, `unsupported` | Points the reports at the file of the app that plays, replacing the file of an earlier app of the process. |
+| `getContextRoom()` | `u64` | `frame` | None | Answers the size of the largest context that a report keeps, which the handlers set aside before any crash. |
+| `setContext(json: string)` | Nothing | `frame` | None | Publishes the JSON object that a report carries as its context, or an empty object in its place for a context larger than the room of `getContextRoom`. |
 
 ### `haylen.platform.Displays`
 

@@ -33,7 +33,6 @@
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/ConsoleRelay.hpp"
-#include "platform/CrashGuard.hpp"
 #include "ui/layers/DebugLayer.hpp"
 
 namespace haylen::plugins {
@@ -42,6 +41,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.debug");
     definition.setName("Debug");
     definition.provide(*this);
+    definition.require(platform::CrashReportsClient::kName, crashReportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&DebugPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&DebugPlugin::beginFrame>(core::Stages::kPreUpdate);
     definition.hook<&DebugPlugin::renderUi>(core::Stages::kUi);
@@ -62,10 +62,14 @@ void DebugPlugin::start(core::Engine& engine) {
     consoleEnabled = development || engine.getConfig().debug.console;
     addBuiltInCommands(engine);
 
-    // A crash report lives in the user data, so an app whose platform keeps the user data from it neither reads nor writes one.
+    // A crash report lives in the user data, so an app whose platform keeps the user data from it neither reads nor writes one, and only a platform that catches native crashes writes one.
+    crashReports = platform::CrashReportsClient(crashReportsObject);
     if (engine.getStorage().isAvailable()) {
         readLastCrash(engine);
-        engine.getSystem().guardCrashes(engine.getStorage().getRoot() / kCrashReportFile);
+        if (crashReports.isPresent()) {
+            const std::u8string report = (engine.getStorage().getRoot() / kCrashReportFile).u8string();
+            crashReports.setReport(std::string(report.begin(), report.end()));
+        }
     }
 
     // Statistics read before the composer finished a frame hold the counters of the composer, at zero.
@@ -285,7 +289,7 @@ void DebugPlugin::publishCrashContext(core::Engine& engine) {
     const core::AppConfig& config = engine.getConfig();
     core::Json context = {{"app", {{"name", config.name}, {"identifier", config.identifier}, {"version", config.version}, {"build", config.build}}}, {"breadcrumbs", std::move(recent)}, {"log", std::move(log)}};
     std::string text = context.dump(-1, ' ', false, core::Json::error_handler_t::replace);
-    if (text.size() > platform::CrashGuard::kContextSize) {
+    if (text.size() > crashReports.getContextRoom()) {
         context.erase("log");
         for (core::Json& breadcrumb : context.at("breadcrumbs")) {
             breadcrumb.erase("data");
@@ -294,7 +298,7 @@ void DebugPlugin::publishCrashContext(core::Engine& engine) {
         text = context.dump(-1, ' ', false, core::Json::error_handler_t::replace);
     }
 
-    engine.getSystem().setCrashContext(text);
+    crashReports.setContext(text);
 }
 
 std::string DebugPlugin::cut(std::string_view text) {
@@ -792,7 +796,7 @@ void DebugPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContex
     lastRendering.clear();
     engine.getFrameComposer().reportStats(lastRendering);
 
-    if (logChanged.exchange(false) || std::exchange(breadcrumbsChanged, false)) {
+    if ((logChanged.exchange(false) || std::exchange(breadcrumbsChanged, false)) && crashReports.isPresent()) {
         publishCrashContext(engine);
     }
 

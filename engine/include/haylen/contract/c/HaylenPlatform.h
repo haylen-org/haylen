@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `47699f0521462b7265f1e2da2757a8872b8741c0ea04eab9d932e14faa78ac60`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dd11fa2b6b7584af2446423ed216737f77f27502b19e73d9064cce2b98a66f39`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The services through which plugins extend the platform of the engine: the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the reports of native crashes and the displays that plugins show the app on.
 
 // Whether a display shows light or dark colors.
 enum HaylenPlatformDisplaysAppearance { HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_UNSPECIFIED = 0, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_LIGHT = 1, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_DARK = 2 };
@@ -56,6 +56,19 @@ typedef struct HaylenPlatformDisplaysInput {
 
 // The id of the type of `HaylenPlatformDisplaysInput`, the hash of `haylen.platform.Displays.Input`.
 static const uint64_t HAYLEN_PLATFORM_DISPLAYS_INPUT_TYPE = 0xE95812F45E487F38ULL;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformCrashReportsTable`.
+static const char HAYLEN_PLATFORM_CRASH_REPORTS_SERVICE[] = "haylen.platform.CrashReports";
+
+// The native crashes of the process, which the runtime of the platform catches into a small JSON report that the next start of the app reads. A report holds the reason of the crash and the context that the frame thread published last, and the crash then goes on to the handler that was there before, so the crash reporters of the system and of plugins still see the real crash.
+typedef struct HaylenPlatformCrashReportsTable {
+    // Points the reports at the file of the app that plays, replacing the file of an earlier app of the process.
+    HaylenResult (*setReport)(void* self, HaylenString path, HaylenError* error);
+    // Answers the size of the largest context that a report keeps, which the handlers set aside before any crash.
+    uint64_t (*getContextRoom)(void* self);
+    // Publishes the JSON object that a report carries as its context, or an empty object in its place for a context larger than the room of `getContextRoom`.
+    void (*setContext)(void* self, HaylenString json);
+} HaylenPlatformCrashReportsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDisplaysTable`.
 static const char HAYLEN_PLATFORM_DISPLAYS_SERVICE[] = "haylen.platform.Displays";

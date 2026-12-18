@@ -131,8 +131,6 @@ class NativeHost : public Host {
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
     [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint) override;
     [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font) override;
-    void guardCrashes(const std::filesystem::path& report) override;
-    void setCrashContext(std::string_view json) override;
     [[nodiscard]] BlockedReason getBlockedReason() const override;
     [[nodiscard]] std::string getNetworkRequirement() const override;
     void openScreen(const ScreenRequest& request) override;

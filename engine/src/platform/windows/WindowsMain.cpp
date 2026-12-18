@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include "platform/BoundaryGuard.hpp"
+#include "platform/CrashReportsService.hpp"
 #include "platform/Process.hpp"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/windows/WindowsServices.hpp"
@@ -15,7 +16,7 @@
 namespace haylen::platform {
 
 int WindowsMain::run(int argc, char* argv[]) {
-    if (const std::optional<std::string_view> missing = Process::start(&WindowsServices::create)) {
+    if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .capabilities = {&CrashReportsService::install}, .createServices = &WindowsServices::create})) {
         const std::string text(*missing);
         MessageBoxA(nullptr, text.c_str(), nullptr, MB_OK | MB_ICONERROR);
         return EXIT_FAILURE;

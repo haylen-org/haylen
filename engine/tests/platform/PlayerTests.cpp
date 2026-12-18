@@ -31,7 +31,7 @@
 #include "haylen/port/Host.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/Player.hpp"
-#include "platform/Services.hpp"
+#include "platform/Process.hpp"
 #include "port/PortHost.hpp"
 #include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -284,10 +284,18 @@ class PlayerTest : public ::testing::Test {
         std::filesystem::path userData;
     };
 
+    // Starts the process of the test with the services of the platform, in the order of every process.
+    [[nodiscard]] static bool startProcess(const std::shared_ptr<Platform>& platform) {
+        const Process::Runtime runtime{.name = "tests", .capabilities = {}, .createServices = [&platform] { return port::Services{.platform = platform, .displays = platform, .links = platform}; }};
+        return !Process::start(runtime).has_value();
+    }
+
     // Creates the player on a platform whose last step of the creation fails, and tells what the failure left behind.
     [[nodiscard]] static Outcome createOnFailingPlatform(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(true, userData);
-        Services::install({.platform = platform, .displays = platform, .links = platform});
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
 
         bool windowGone = false;
         std::string program = "haylen";
@@ -324,7 +332,9 @@ class PlayerTest : public ::testing::Test {
     // Plays frames of an app that draws every frame, and tells whether the player waited for the display after each one.
     [[nodiscard]] static Outcome playFrames(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(false, userData);
-        Services::install({.platform = platform, .displays = platform, .links = platform});
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
 
         const test::TemporaryDirectory folder;
         folder.write("haylen.json", R"({"name": "Display Waits"})");
@@ -347,7 +357,12 @@ class PlayerTest : public ::testing::Test {
     }
 
     // Runs the early phase of a process whose plugin ends it, as the entry point of the desktops does, and tells whether the process ends with the status of the plugin and its reason in the log.
-    [[nodiscard]] static Outcome endEarly(const std::filesystem::path&) {
+    [[nodiscard]] static Outcome endEarly(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(false, userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
         endsEarly = true;
         bool heard = false;
         // clang-format off
@@ -372,7 +387,9 @@ class PlayerTest : public ::testing::Test {
     // Starts an app for a hold of the engine while the platform reports no window, as a car display or a media service that a car connects to does, and tells whether the app started without a window for the reason of the hold, and kept that reason once a window came.
     [[nodiscard]] static Outcome startWithoutWindow(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(false, userData);
-        Services::install({.platform = platform, .displays = platform, .links = platform});
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
 
         const test::TemporaryDirectory folder;
         folder.write("haylen.json", R"({"name": "Car Map"})");
@@ -404,7 +421,9 @@ class PlayerTest : public ::testing::Test {
     // Plays an app that launches another, and tells whether back went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(false, userData);
-        Services::install({.platform = platform, .displays = platform, .links = platform});
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
 
         const test::TemporaryDirectory launcher;
         launcher.write("haylen.json", R"({"name": "Launcher"})");

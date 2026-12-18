@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Json.hpp"
@@ -42,6 +43,7 @@
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/platform/CrashReportsClient.hpp"
 #include "haylen/platform/Event.hpp"
 
 namespace haylen::debug {
@@ -344,6 +346,8 @@ class DebugPlugin final : public core::Plugin {
     std::set<std::string, std::less<>> drawings;
     core::Engine* owner = nullptr;
     platform::DevelopmentSession* session = nullptr;
+    HaylenObject crashReportsObject{};
+    platform::CrashReportsClient crashReports;
     debug::Counters lastRendering;
     std::uint64_t listener = 0;
     std::uint64_t overlay = 0;
