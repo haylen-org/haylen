@@ -22,7 +22,12 @@ int WindowsMain::run(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    return sdl::Runtime::run(argc, argv);
+    return sdl::Runtime::run(argc, argv, {.prepare = &WindowsMain::prepare});
+}
+
+// SDL makes the process aware of the DPI of each monitor as it starts, while the player reads the monitors before, so the process is aware from the start and the monitors have the coordinates of the window.
+void WindowsMain::prepare() {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 }
 
 } // namespace haylen::platform

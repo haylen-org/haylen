@@ -11,12 +11,19 @@
 
 #include "platform/BoundaryGuard.hpp"
 #include "platform/linux/LinuxGlib.hpp"
+#include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WaylandDisplays.hpp"
 
 namespace haylen::platform::sdl {
 
+void WaylandFramePacer::attach(Runtime& runtime) {
+    if (std::unique_ptr<WaylandFramePacer> pacer = create(runtime.getWindow().get())) {
+        runtime.setPacer(std::move(pacer));
+    }
+}
+
 // SDL loaded the library of Wayland when it chose the Wayland driver, so the pacer reaches the same library and the same display without loading another copy.
-std::unique_ptr<WaylandFramePacer> WaylandFramePacer::start(SDL_Window* window, std::uint32_t wakeType, int hiddenRate) {
+std::unique_ptr<WaylandFramePacer> WaylandFramePacer::create(SDL_Window* window) {
     if (!WaylandDisplays::isSession()) {
         return nullptr;
     }
@@ -41,12 +48,10 @@ std::unique_ptr<WaylandFramePacer> WaylandFramePacer::start(SDL_Window* window, 
 
     // The library stays loaded while SDL uses it, so the handle that this lookup took goes back at once.
     dlclose(handle);
-    std::unique_ptr<WaylandFramePacer> pacer(new WaylandFramePacer(functions, surface, wakeType));
-    pacer->setHiddenRate(hiddenRate);
-    return pacer;
+    return std::unique_ptr<WaylandFramePacer>(new WaylandFramePacer(functions, surface));
 }
 
-WaylandFramePacer::WaylandFramePacer(const Library& functions, wl_proxy* windowSurface, std::uint32_t type) : library(functions), surface(windowSurface), wakeType(type) {}
+WaylandFramePacer::WaylandFramePacer(const Library& functions, wl_proxy* windowSurface) : library(functions), surface(windowSurface), wakeType(SDL_RegisterEvents(1)) {}
 
 WaylandFramePacer::~WaylandFramePacer() {
     if (timer != 0) {
@@ -73,22 +78,32 @@ void WaylandFramePacer::setHiddenRate(int framesPerSecond) {
     timer = SDL_AddTimerNS(interval, &WaylandFramePacer::tickTimer, this);
 }
 
-void WaylandFramePacer::setSuspended(bool value) noexcept {
-    gate.setSuspended(value);
+void WaylandFramePacer::pace(int, int hiddenRate, bool hidden) {
+    setHiddenRate(hiddenRate);
+    gate.setSuspended(hidden);
 }
 
-void WaylandFramePacer::receiveWake(const SDL_UserEvent& event) noexcept {
-    if (event.code != kTickCode) {
-        return;
+void WaylandFramePacer::followScreen() {}
+
+// The callbacks of the compositor wake the main callbacks too, and their frames are due already.
+bool WaylandFramePacer::receiveWake(const SDL_Event& event) {
+    if (event.type != wakeType) {
+        return false;
+    }
+
+    if (event.user.code != kTickCode) {
+        return true;
     }
 
     tickPending.store(false, std::memory_order_relaxed);
     if (gate.tick(getSeconds())) {
         frameDue = true;
     }
+
+    return true;
 }
 
-bool WaylandFramePacer::takeFrame() noexcept {
+bool WaylandFramePacer::takeFrame() {
     return std::exchange(frameDue, false);
 }
 
@@ -119,6 +134,8 @@ void WaylandFramePacer::skipFrame() {
         endFrame(false);
     }
 }
+
+void WaylandFramePacer::stop() {}
 
 void WaylandFramePacer::receiveCallback(void* data, wl_callback* callback, std::uint32_t) {
     // clang-format off
