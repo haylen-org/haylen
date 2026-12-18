@@ -20,7 +20,7 @@
 #import "platform/apple/HaylenScreenSceneDelegate.h"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/apple/AppleApplication.hpp"
-#include "platform/sdl/apple/AppleFramePacer.hpp"
+#import "platform/sdl/apple/HaylenFramePacer.h"
 
 using haylen::platform::AppleBackgroundAudio;
 using haylen::platform::AppleDisplayFrames;
@@ -35,7 +35,6 @@ using haylen::platform::Event;
 using haylen::platform::NativeWindow;
 using haylen::platform::Player;
 using haylen::platform::sdl::AppleApplication;
-using haylen::platform::sdl::AppleFramePacer;
 
 @implementation HaylenSceneDelegate {
     // Whether the scene of this delegate holds the window of the app. UIKit creates a delegate for every scene besides the one of the application.
@@ -158,7 +157,7 @@ using haylen::platform::sdl::AppleFramePacer;
         return;
     }
 
-    AppleFramePacer::followScreen();
+    [HaylenFramePacer.shared followScreen];
     BoundaryGuard::run(__func__, [] { Player::handleEvent({.type = Event::Type::WindowDetached}); });
     [self runInBackground];
 
@@ -182,7 +181,7 @@ using haylen::platform::sdl::AppleFramePacer;
 - (void)takeWindow:(UIWindow*)window {
     window.windowScene = static_cast<UIWindowScene*>(connectedScene);
     [window makeKeyAndVisible];
-    AppleFramePacer::followScreen();
+    [HaylenFramePacer.shared followScreen];
     [HaylenAccessibilityView.shared attachToView:window.rootViewController.view];
     [HaylenOverlayLayer.shared attachToView:window.rootViewController.view];
     [self connectPlugins];
@@ -223,7 +222,7 @@ using haylen::platform::sdl::AppleFramePacer;
 
     [HaylenOverlayLayer.shared detach];
     ApplePlugins::closeCovers();
-    AppleFramePacer::followScreen();
+    [HaylenFramePacer.shared followScreen];
 #if TARGET_OS_MACCATALYST
     if (!Player::getKernel().getEngineHolds().isHeld()) {
         if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {

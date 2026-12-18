@@ -1,16 +1,15 @@
 #include "platform/sdl/Host.hpp"
 
-#if defined(__EMSCRIPTEN__)
-#include "platform/web/WebPage.hpp"
-#endif
+#include <utility>
 
 namespace haylen::platform::sdl {
 
-// A page hears what every batch of a development server did.
-void Host::developmentEnabled([[maybe_unused]] DevelopmentSession& session) {
-#if defined(__EMSCRIPTEN__)
-    session.addReporter(&WebPage::reportReloaded);
-#endif
+Host::Host(DevelopmentSession::Reporter reporter) : batchReporter(std::move(reporter)) {}
+
+void Host::developmentEnabled(DevelopmentSession& session) {
+    if (batchReporter) {
+        session.addReporter(batchReporter);
+    }
 }
 
 } // namespace haylen::platform::sdl

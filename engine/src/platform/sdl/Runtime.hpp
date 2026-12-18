@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -15,12 +16,15 @@
 #include <SDL3/SDL_mouse.h>
 
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/EmbeddingClient.hpp"
+#include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
 #include "platform/Player.hpp"
 #include "platform/sdl/Events.hpp"
+#include "platform/sdl/FramePacer.hpp"
 #include "platform/sdl/OutputWindows.hpp"
 #include "platform/sdl/PostedEvents.hpp"
 #include "platform/sdl/Window.hpp"
@@ -34,20 +38,49 @@
 #if defined(_WIN32) || defined(__linux__)
 #include "platform/sdl/TextInput.hpp"
 #endif
-#if defined(__linux__)
-#include "platform/sdl/WaylandFramePacer.hpp"
-#endif
-#if defined(__APPLE__) && !TARGET_OS_OSX
-#include "platform/SurfaceCheck.hpp"
-#endif
 
 namespace haylen::platform::sdl {
 
 // Plays apps in the window that SDL opens, through the main callbacks of SDL, which run the same frames on the desktops, on the display link of UIKit and on the animation frames of the browser. It opens the window for the graphics API that starts first among the ones the app prefers, calls the player of the platform as the window opens, draws its frames, receives its events and closes, and hands the player the GPU device of that window.
 class Runtime final {
   public:
-    // Plays the command line until the window closes, once the entry of the platform started the process, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.
-    static int run(int argc, char* argv[]);
+    // What differs on each platform that SDL runs, which the entry of the platform hands the runtime. A part left empty keeps the behavior of SDL.
+    struct Parts {
+        // Prepares the process before SDL enters the main callbacks, such as the application of AppKit or UIKit or the awareness of Windows of the DPI of each monitor.
+        std::function<void()> prepare{};
+        // What the player of the platform allows.
+        Player::Options player{.audioDevice = true, .canHaltFrames = true};
+        // Whether the process plays on once the main callbacks returned, as a web page does, so the plugins of the process live as long as the page.
+        bool playsOnAfterReturn = false;
+        // Hears what the player does with its apps, such as the frame pacer of Apple platforms and the web page.
+        void (*hearPlayer)(const core::EmbeddingClient::Report& report) = nullptr;
+        // Hears what every batch of a development server did, such as the web page.
+        DevelopmentSession::Reporter reportReloaded{};
+        // Follows the runtime once SDL started, before the window opens, such as the frame pacer of Apple platforms.
+        std::function<void(Runtime& runtime)> initialize{};
+        // Takes the options of an app before its window opens, such as the orientations of an iPhone or iPad app.
+        std::function<void(const core::AppConfig& config)> prepareWindow{};
+        // Follows the runtime once its window opened, before the app starts, such as the application of AppKit or UIKit and the frame pacer of a Wayland session.
+        std::function<void(Runtime& runtime)> start{};
+        // Follows every frame that played, such as the remote of an Apple TV.
+        std::function<void()> followFrame{};
+        // Follows the keyboard as it comes into the windows of the app or leaves them all, such as the screen readers of Linux.
+        std::function<void(bool focused)> followFocus{};
+        // Whether the native field that edits a text field of the UI holds the keyboard, whose keys then belong to that field alone, as on macOS.
+        std::function<bool()> isTextFieldFocused{};
+        // Whether the scrolls of the wheel that SDL reads reach the app, where the platform does not read the scrolls on its own, as macOS and the page do.
+        bool readsWheel = true;
+        // Whether the text that SDL reads reaches the app, where the app does not take it from a native field alone, as UIKit apps do.
+        bool readsText = true;
+        // Whether the frames of a window that shows follow the animation frames of a browser.
+        bool followsAnimationFrames = false;
+    };
+
+    // Plays the command line with the parts of the platform until the window closes, once the entry of the platform started the process, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.
+    static int run(int argc, char* argv[], Parts value);
+
+    // Enters the main callbacks of SDL with the command line of the process, as `run` does, for a platform that starts the app on its own, such as UIKit for a hold of the engine that comes before any scene.
+    static int enterMainCallbacks();
 
     // The runtime of the process while its window lives, which the application delegate of macOS reaches when the system asks the app to quit.
     [[nodiscard]] static Runtime* find() noexcept {
@@ -81,12 +114,10 @@ class Runtime final {
     static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
 #endif
 
-#if !defined(__EMSCRIPTEN__) && (!defined(__APPLE__) || TARGET_OS_OSX)
     // Open, close and report the windows of the outputs of the app on the other displays of the desktop of the runtime that plays, for `haylen.platform.Outputs`, which the engine reaches only while its runtime plays. Opening returns the sentence that says why the window cannot open, or an empty text.
     [[nodiscard]] static std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
     static void closeOutput(std::uint32_t number);
     [[nodiscard]] static OutputReport getOutputReport(std::uint32_t number);
-#endif
 
 #if defined(_WIN32) || defined(__linux__)
     // The text input of the runtime that plays, for `haylen.platform.TextInput`, which the engine reaches only while its runtime plays.
@@ -109,8 +140,20 @@ class Runtime final {
     // Queues an event that the platform read on its own, in the order of the events of SDL, such as the scrolls of macOS trackpads with their phases.
     void post(const platform::Event& event);
 
-    // Queues a scroll of the wheels and trackpads that the web page read over the canvas, in steps of a wheel or in points of the page for a precise device, with the bits of shift, control, alt and the super key held.
-    static void scroll(math::Vec2 value, bool precise, int modifiers);
+    // Queues a scroll of the wheels and trackpads that the web page read over the canvas, in steps of a wheel or in points of the page for a precise device, with the modifiers held.
+    static void scroll(math::Vec2 value, bool precise, input::KeyModifiers modifiers);
+
+    // Paces the frames of the window with the pacer of the window system, instead of the rate of the main callbacks of SDL.
+    void setPacer(std::unique_ptr<FramePacer> value);
+
+    // Follows the window onto the screen that shows it now.
+    void followScreen();
+
+    // Follows whether the window shows anything, which changes the pace of its frames.
+    void followVisibility();
+
+    // Routes each press of the back button of the platform as the system hands it over, so a press that the app does not take goes on to the system.
+    void filterBack();
 
     // Asks the app to quit as the close button of its window does, which the app hears before its window closes and the frames end.
     void requestQuit();
@@ -121,13 +164,8 @@ class Runtime final {
     // Processes the events of the platform while the debugger halts the frame thread and returns whether the person or the system asks the app to quit.
     [[nodiscard]] bool pumpHaltedEvents();
 
-#if defined(__APPLE__) && !TARGET_OS_OSX
-    // Runs one frame from a timer of the platform while the display link of UIKit stops in the background, for an app that plays audio there.
+    // Runs one frame from a timer of the platform while the frames of the window stop in the background, such as the display link of UIKit, for an app that plays audio there.
     void playBackgroundFrame();
-
-    // Runs the app as SDL does once the scene of its window connects, for a hold of the engine that comes before any such scene, such as the car display of CarPlay, with the command line of the process.
-    static void enterForHold();
-#endif
 
   private:
     // The highest number of iterations per second while the window shows nothing, minimized or hidden, which the display no longer paces, so the app keeps running timers and network callbacks without spending a core.
@@ -141,11 +179,13 @@ class Runtime final {
 #endif
 
     static inline Runtime* running = nullptr;
-#if defined(__APPLE__) && !TARGET_OS_OSX
-    // The command line that the process ran with, which a hold of the engine that starts the app hands on as SDL does.
-    static inline int launchCount = 0;
-    static inline char** launchArguments = nullptr;
-#endif
+
+    // The parts of the platform, which live as long as the process, since UIKit and the browser run the frames after `run` returned.
+    static inline Parts* parts = nullptr;
+
+    // The command line that the process ran with, which a platform that starts the app on its own hands on as SDL does.
+    static inline int commandCount = 0;
+    static inline char** commandArguments = nullptr;
 
     static int enter(int argc, char* argv[]);
     static SDL_AppResult onInitialize(void** state, int argc, char* argv[]);
@@ -153,7 +193,6 @@ class Runtime final {
     static bool SDLCALL onFilter(void* state, SDL_Event* event);
     static SDL_AppResult onEvent(void* state, SDL_Event* event);
     static void onQuit(void* state, SDL_AppResult result);
-    [[nodiscard]] static Player::Options getPlayerOptions() noexcept;
     static void listenToPlayer();
     [[nodiscard]] static bool isHiddenUntilComplete() noexcept;
     [[nodiscard]] static SDL_AppResult failStart(const std::string& reason);
@@ -165,10 +204,10 @@ class Runtime final {
     [[nodiscard]] SDL_AppResult handle(const SDL_Event& event);
     void deliver(const SDL_Event& event);
     void quit() noexcept;
-    [[nodiscard]] bool takes(const SDL_Event& event) const noexcept;
+    [[nodiscard]] bool takes(const SDL_Event& event) const;
+    [[nodiscard]] static bool isTextFieldFocused();
     [[nodiscard]] Events::Context getContext() const noexcept;
     void followWindow(const SDL_Event& event);
-    void followVisibility();
     void updateCallbackRate();
     void followPresents();
     [[nodiscard]] int getRefreshRate() const;
@@ -200,24 +239,9 @@ class Runtime final {
     // Whether the frames run at the rate of a window that shows nothing, and whether the last frame presented, whose present then paced the iterations.
     bool hidden = false;
     bool presenting = true;
-#if defined(__APPLE__) && !TARGET_OS_OSX
 
-    // The check of debug builds that the view and the drawable of the window cover the window at every frame.
-    SurfaceCheck surfaceCheck;
-#endif
-
-#if defined(__APPLE__)
-
-    // The events that wake the main callbacks for a frame of an Apple platform.
-    std::uint32_t frameType = 0;
-#endif
-
-#if defined(__linux__)
-
-    // The pacer of a window of a Wayland session, whose frames follow the frame callbacks of the compositor, and the events that wake the main callbacks for its frames.
-    std::unique_ptr<WaylandFramePacer> waylandPacer;
-    std::uint32_t waylandType = 0;
-#endif
+    // The pacer of the window system, whose frames wake the main callbacks of SDL, or nothing where the rate of the main callbacks paces the frames.
+    std::unique_ptr<FramePacer> pacer;
 
     PostedEvents posted;
 };
