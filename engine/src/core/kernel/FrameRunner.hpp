@@ -48,8 +48,8 @@ class FrameRunner final {
     void runEventLoop(double frameSeconds);
     [[nodiscard]] HaylenStageContext makeStageContext(float delta, float step, const SceneView* view) const noexcept;
     void updateApp(float delta);
-    [[nodiscard]] bool takeRedraw(bool halted);
-    [[nodiscard]] bool isRedrawNeeded(bool halted) const;
+    [[nodiscard]] bool takeRedraw();
+    [[nodiscard]] bool isRedrawNeeded() const;
     void publishGamepadChanges();
     void render();
     void renderScenes();

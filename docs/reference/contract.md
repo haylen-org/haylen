@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 11 of the contract.
+The engine follows version 12 of the contract.
 
 ## The context core
 
@@ -625,3 +625,78 @@ How a timer runs.
 | `unscaled` | `bool` | Whether the timer counts real time, ignoring the time scale. |
 | `count` | `i32` | How many times a repeating timer fires, or -1 to fire until it is cancelled. A timer that fires once ignores it. |
 | `owner` | `owner` | The owner whose end cancels the timer before it would fire again, or 0. |
+
+## The context tweens
+
+The tweens of the engine, which the built-in plugin `haylen.tweens` provides: animations of the properties that types of the type registry mark with `animate`, on scaled or real time and by the process mode that decides how each one behaves while the game is paused, with the easing curves that plugins add by name.
+
+#### The enum `LoopMode` of tweens
+
+How a tween plays its repeats.
+
+| Value | Description |
+| --- | --- |
+| `restart` | Plays every loop from the start. |
+| `yoyo` | Plays every other loop backwards. |
+| `incremental` | Continues every loop from where the previous one ended. |
+
+### `haylen.tweens.Easing`
+
+An interface. An easing curve that a plugin adds by name, which maps the progress of a tween from 0 to 1 onto eased progress. The C++ layer calls it through `tweens::EasingClient` and implements it through `tweens::EasingProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `apply(progress: f32)` | `f32` | `frame` | None | Eases the progress. |
+
+### `haylen.tweens.Tweens`
+
+A singleton service. The tweens of one engine, which advance in the stage `haylen.stage.update`, or in `haylen.stage.fixedUpdate` for tweens that take fixed steps, before the plugins and the scenes. Tweens with a tag share the time scale of their tag. The C++ layer calls it through `tweens::TweensClient` and implements it through `tweens::TweensProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `animate(object: instance, property: string, finished: callback<Finished>, options: struct<Options>)` | `handle<Tween>` | `frame` | `invalid`, `stale`, `unsupported` | Plays a tween of a property of an object from the value of `from` to the value of `to`. The callback is released on the frame thread once the tween ended. |
+| `kill(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Kills a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call. |
+| `complete(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call. |
+| `pause(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Pauses a tween where it is. |
+| `resume(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Lets a paused tween run again from where it stood. |
+| `killTag(tag: string)` | Nothing | `frame` | `failed` | Kills every tween with the tag. A callback of a tween that fails as it hears the end fails the call. |
+| `setTimeScale(tag: string, scale: f32)` | Nothing | `frame` | `invalid` | Scales the time of every tween with the tag, including tweens that take the tag later. |
+| `getTimeScale(tag: string)` | `f32` | `frame` | None | Returns the time scale of a tag, which is 1 for a tag that no one scaled. |
+| `getCount()` | `u32` | `frame` | None | Counts the tweens that play or wait to play, which the statistics of the engine show. |
+
+#### The struct `Tweens.Finished` of tweens
+
+What the callback of a tween receives once the tween ends.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tween` | `handle<Tween>` | The handle of the tween. |
+| `completed` | `bool` | Whether the tween reached its end, which is false for a tween that was killed or whose object or owner ended first. |
+
+#### The struct `Tweens.Options` of tweens
+
+How a tween plays.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `from` | `variant` | The value the tween starts at, or nil to start at the value the property has when the tween starts. |
+| `to` | `variant` | The value the tween ends at, or nil to end at the value the property has when the tween is made. One of `from` and `to` must hold a value of the kind of the property. |
+| `duration` | `f32` | The seconds of one loop, which must be finite and not negative. |
+| `delay` | `f32` | The seconds before the tween starts, which must be finite and not negative. |
+| `ease` | `string` | The name of a standard easing curve, such as `quadOut`, or of a curve of the registry `Easings`, or an empty text for `linear`. |
+| `repeatCount` | `i32` | How many times the tween repeats after its first loop, or -1 to repeat until it is killed. |
+| `loopMode` | `enum<LoopMode>` | How the tween plays its repeats. |
+| `processMode` | `enum<core.ProcessMode>` | How the tween behaves while the game is paused, where `inherit` counts as `pausable`. |
+| `unscaled` | `bool` | Whether the tween plays in real time, ignoring the time scale. |
+| `tag` | `string` | The tag that groups the tween with others for `killTag` and `setTimeScale`, or an empty text. |
+| `target` | `owner` | The owner of the object, whose end kills the tween before it writes into the object again. A value other than 0 is required. |
+| `owner` | `owner` | The owner whose end kills the tween, or 0. |
+
+### `haylen.tweens.Easings`
+
+A registry service. The easing curves that plugins add by name, which tweens and the transitions of scenes take next to the standard curves. The C++ layer calls it through `tweens::EasingsClient` and implements it through `tweens::EasingsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, easing: object<Easing>, owner: owner)` | `handle<Easing>` | `frame` | `invalid`, `stale` | Adds an easing curve under an owner, whose end removes it. The name must differ from the standard curves and from every other curve. |
+| `remove(easing: handle<Easing>)` | Nothing | `frame` | `stale` | Removes an easing curve. The tweens that ease with it keep easing with it until they end. |

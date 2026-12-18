@@ -14,6 +14,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
+#include "haylen/tweens/LoopMode.hpp"
 
 namespace haylen::core {
 
@@ -24,13 +25,6 @@ class TweenManager;
 // Anything that plays over time: a `PropertyTween` that animates values or a `Timeline` that plays other tweens. A tween has a delay, repeats a number of times or forever with restart, yoyo or incremental loops and an optional pause between loops, and can play, pause, reverse, seek and complete. Times exclude the delay. The manager plays root tweens, and a timeline plays the tweens placed in it.
 class Tween : public Connection::Link, public std::enable_shared_from_this<Tween> {
   public:
-    // The mode `Restart` plays every loop from the start, `Yoyo` plays every other loop backwards and `Incremental` continues every loop from where the previous one ended.
-    enum class LoopMode : std::uint8_t {
-        Restart,
-        Yoyo,
-        Incremental,
-    };
-
     // The callback `start` runs when the tween starts playing forward after its delay, `update` after every render with the progress, `loop` with the number of the loop that begins, `step` with the index of a timeline step that ends, `complete` when the tween reaches its end in the direction it plays and `kill` once when it leaves.
     struct Callbacks {
         std::function<void()> start{};
@@ -57,10 +51,10 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return repeatCount;
     }
 
-    void setLoopMode(LoopMode value) noexcept {
+    void setLoopMode(tweens::LoopMode value) noexcept {
         loopMode = value;
     }
-    [[nodiscard]] LoopMode getLoopMode() const noexcept {
+    [[nodiscard]] tweens::LoopMode getLoopMode() const noexcept {
         return loopMode;
     }
 
@@ -288,7 +282,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // The playhead counts in double precision, so a tween that repeats forever keeps exact steps however long it plays.
     double time = 0.0;
     int repeatCount = 0;
-    LoopMode loopMode = LoopMode::Restart;
+    tweens::LoopMode loopMode = tweens::LoopMode::Restart;
     ProcessMode processMode = ProcessMode::Inherit;
     MotionReduction motionReduction = MotionReduction::Keep;
     bool unscaled = false;

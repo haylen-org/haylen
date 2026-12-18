@@ -39,6 +39,10 @@ void TweenManager::add(std::shared_ptr<Tween> tween) {
         throw std::invalid_argument("The tween manager cannot play an empty tween.");
     }
 
+    if (closed) {
+        throw std::logic_error("The app stopped, so it plays no more tweens.");
+    }
+
     if (!tween->isAlive() || tween->manager != nullptr || tween->isInTimeline()) {
         throw std::logic_error("A tween plays in one manager or timeline at a time, and a killed tween cannot play again.");
     }
@@ -240,6 +244,11 @@ void TweenManager::clear() noexcept {
     if (!updating) {
         tweens.clear();
     }
+}
+
+void TweenManager::close() noexcept {
+    clear();
+    closed = true;
 }
 
 std::size_t TweenManager::size() const noexcept {
