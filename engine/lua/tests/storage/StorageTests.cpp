@@ -33,9 +33,9 @@ TEST(StorageLuaTest, ReadsAndWritesUserFiles) {
     EXPECT_EQ(fixture.lua("return storage.remove('notes.txt')"), "true");
     EXPECT_EQ(fixture.lua("return storage.exists('notes.txt')"), "false");
 
-    const int before = fixture.host().getPersistCount();
+    const int before = fixture.device().getPersistCount();
     fixture.runLua("storage.flush()");
-    EXPECT_EQ(fixture.host().getPersistCount(), before + 1);
+    EXPECT_EQ(fixture.device().getPersistCount(), before + 1);
     EXPECT_NE(fixture.lua("return storage.readText('missing.txt')").find("The storage file \"missing.txt\" was not found."), std::string::npos);
     EXPECT_NE(fixture.lua("storage.writeText('../escape.txt', 'x')").find("error: "), std::string::npos);
     EXPECT_NE(fixture.lua("storage.writeJson('bad.json', {callback = print})").find("cannot be converted to JSON"), std::string::npos);
@@ -126,7 +126,7 @@ TEST(StorageLuaTest, RefusesTheUserDataThatThePlatformKeepsFromTheApp) {
     test::LuaFixture fixture;
     const std::filesystem::path folder = fixture.engine().getStorage().getRoot();
     std::filesystem::remove_all(folder);
-    fixture.host().setUserDataRefusal(refusal);
+    fixture.device().setUserDataRefusal(refusal);
     fixture.restart();
     fixture.runLua("storage = require('haylen.storage') preferences = require('haylen.preferences')");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -282,7 +282,7 @@ TEST(StorageLuaTest, RejectsAnAsynchronousReadWhoseVersionOrMigrationFails) {
 
 TEST(StorageLuaTest, RunsAsynchronousOperationsInOrderOnTheIoPool) {
     test::LuaFixture fixture;
-    const int persisted = fixture.host().getPersistCount();
+    const int persisted = fixture.device().getPersistCount();
     // clang-format off
     fixture.runLua(R"(
         storage = require('haylen.storage')
@@ -313,7 +313,7 @@ TEST(StorageLuaTest, RunsAsynchronousOperationsInOrderOnTheIoPool) {
     EXPECT_EQ(fixture.lua("return table.concat(results, ' | ')"), "second | true | 42 | cache/world.json,notes.txt | true | The storage file \"notes.txt\" was not found. | The path \"../outside.txt\" must stay inside its root folder. | "
         "true | 3 | 3 | nil nil | 1 | The save slot name \"bad name\" must use 1 to 64 letters, digits, dashes or underscores. | true false");
     // clang-format on
-    EXPECT_EQ(fixture.host().getPersistCount(), persisted + 3) << "The slot write and both removals flush before they settle.";
+    EXPECT_EQ(fixture.device().getPersistCount(), persisted + 3) << "The slot write and both removals flush before they settle.";
 
     // Values become JSON on the frame thread, so a value that cannot raises at once.
     EXPECT_NE(fixture.lua("storage.writeJsonAsync('bad.json', {callback = print})").find("A function cannot be converted to JSON."), std::string::npos);

@@ -17,21 +17,31 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/Process.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/TemporaryDirectory.hpp"
 
 namespace haylen::test {
 
-// A running engine on the headless host with an in-memory package, which runs a C++ application, by default one that does nothing, so the tests of the core run without Lua.
+// A running app on the headless device with an in-memory package, which the player plays in a process of the fixture the way the runtime of a platform plays it, with a C++ application, by default one that does nothing, so the tests of the core run without Lua. The fixtures of a test program live one after another, since one process lives at a time.
 class EngineFixture {
   public:
     // Makes the application of the fixture when a test gives none, at the start and at every restart.
     using ApplicationMaker = std::function<std::unique_ptr<core::Application>()>;
 
-    // A fixture in development plays its apps the way the player does with "--dev", so changes queued in the development session of the host reach them. With the address of a development server, the session connects to it and the package plays under an overlay that takes the files the server sends. An audio output gives the mixer a device that opens through that output, a maker of GPU devices draws the apps through the devices it makes instead of the null device, and a wrapper of the package takes the package that the engine plays.
+    // A fixture in development plays its apps the way the player does with "--dev", so changes queued in the development session of the player reach them. With the address of a development server, the session connects to it and the package plays under an overlay that takes the files the server sends. An audio output gives the mixer a device that opens through that output, a maker of GPU devices draws the apps through the devices it makes instead of the null device, and a wrapper of the package takes the package that the engine plays.
     struct Options {
         bool development = false;
         std::string developmentServer{};
+
+        // The folder of an app that the command line of the player names, which the player plays instead of the package of the fixture and watches in development, as it does with "--dev".
+        std::filesystem::path folder{};
+
+        // The launch arguments of the app, which the command line of the player gives after "--".
+        std::vector<std::string> arguments{};
+
+        // Whether the debugger may halt the frames, which a fixture turns off to play the way a web page does.
+        bool haltable = true;
         platform::AudioOutputClient audioOutput{};
         std::function<std::unique_ptr<gpu::Device>()> gpuDevice{};
 
@@ -41,7 +51,7 @@ class EngineFixture {
         // Wraps the package that the engine plays, such as in a package that records where the engine reads its files.
         std::function<std::shared_ptr<io::Package>(std::shared_ptr<io::Package>)> wrapPackage{};
 
-        // Adds the plugins of the process of the host, which start with every launch phase before the first engine, as those of `core::Application::configureProcess` do.
+        // Adds the plugins of the process of the fixture, which start with every launch phase before the first engine, as those of `core::Application::configureProcess` do.
         std::function<void(core::PluginSet&)> processPlugins{};
     };
 
@@ -52,25 +62,35 @@ class EngineFixture {
     EngineFixture(const EngineFixture&) = delete;
     EngineFixture& operator=(const EngineFixture&) = delete;
 
-    [[nodiscard]] core::Engine& engine() noexcept {
-        return *runningEngine;
-    }
-    [[nodiscard]] platform::HeadlessHost& host() noexcept {
-        return headlessHost;
+    // The engine of the app that plays now, which the player replaces when the app restarts or launches another app.
+    [[nodiscard]] core::Engine& engine();
+    [[nodiscard]] platform::HeadlessDevice& device() noexcept {
+        return headlessDevice;
     }
     [[nodiscard]] io::MemoryPackage& package() noexcept {
         return *memoryPackage;
     }
 
-    // The development session of the host, which only a fixture in development has, and which throws for a fixture that runs outside development.
+    // The folder where the device keeps the user data of the apps that the fixture plays.
+    [[nodiscard]] std::filesystem::path getUserDataDirectory() const {
+        return directory.getPath() / "data";
+    }
+
+    // The development session of the player, which only a fixture in development has, and which throws for a fixture that runs outside development.
     [[nodiscard]] platform::DevelopmentSession& developmentSession();
 
-    // Replaces the engine with a new one that runs the package on the same host with the application of the fixture, the way the runtime restarts an app, so what the host keeps outlives the app.
+    // Starts the app again with a new engine from the package, with the application of the fixture, the way the player restarts an app, so what the device and the process keep outlives the app.
     void restart();
 
-    // The fixture plays frames the way the platform does, which plays none while the GPU still runs as many frames as the device keeps in flight.
+    // Launches an app whose folder holds the files, the way an app launches another, and plays the frame that ends with the launch, so the launched app plays from the next frame and the app of the fixture plays again once it ends.
+    void launch(const std::map<std::string, std::string>& files);
+
+    // The fixture plays frames through the player the way the platform does, and waits before each frame while the GPU still runs as many frames as the device keeps in flight.
     void frames(int count, double seconds = 1.0 / 60.0);
     bool frameUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(10));
+
+    // Plays frames on the engine itself until the condition holds or the timeout passes, so a restart or a launch that a frame asks for stays for the test to read instead of the player acting on it.
+    bool frameEngineUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(10));
 
     // Starts reading the shader packages of 3D, as the first view of an app does, and plays frames until they are read, so the views of the next frame draw. Returns false when they did not read within the bound of `frameUntil`.
     [[nodiscard]] bool readShaders3D();
@@ -83,17 +103,19 @@ class EngineFixture {
     // The time that the GPU may take to finish a frame before a test fails.
     static constexpr std::chrono::seconds kGpuTimeout{10};
 
-    void launch(std::unique_ptr<core::Application> application);
-    void stop();
-    [[nodiscard]] bool canTakeFrame() const;
-    void waitUntilTheGpuTakesAFrame() const;
+    [[nodiscard]] std::unique_ptr<core::Application> createApplication();
+    [[nodiscard]] static std::vector<std::string> getCommandLine(const Options& options);
+    void play(double seconds);
+    [[nodiscard]] bool canTakeFrame();
+    void waitUntilTheGpuTakesAFrame();
 
     TemporaryDirectory directory;
-    platform::HeadlessHost headlessHost;
+    platform::HeadlessDevice headlessDevice;
     std::shared_ptr<io::MemoryPackage> memoryPackage;
-    std::shared_ptr<io::Package> playedPackage;
-    std::unique_ptr<core::Engine> runningEngine;
+    std::unique_ptr<core::Application> firstApplication;
     ApplicationMaker makeApplication;
+    int launches = 0;
+    std::unique_ptr<platform::Process> process;
 };
 
 } // namespace haylen::test

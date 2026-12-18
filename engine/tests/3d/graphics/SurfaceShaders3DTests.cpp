@@ -57,7 +57,7 @@ class SurfaceShaders3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] gpu::NullDevice& getGpu() {
-        return fixture.host().getGpu();
+        return fixture.device().getGpu();
     }
 
     // A quad with every attribute that the surfaces of the engine read, whose tangents give a trail its direction and half width.

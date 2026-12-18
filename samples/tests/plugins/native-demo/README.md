@@ -51,7 +51,7 @@ The Lua API loads the C++ library with `native.load('native-demo', {init = 'nati
 local demo = require('native-demo')
 ```
 
-Every function that talks to the native part returns a call of [haylen.platform](../../../../docs/lua-api/platform.md#platformcall), whose `await` inside a coroutine gives the answer, or `nil` and the error, a table with `message`, `code` and `data`. Every `on` function returns the connection of the listener, whose `disconnect()` stops it. Without the native part, as in the headless host of the engine tests, calls fail with the code `noHandler`.
+Every function that talks to the native part returns a call of [haylen.platform](../../../../docs/lua-api/platform.md#platformcall), whose `await` inside a coroutine gives the answer, or `nil` and the error, a table with `message`, `code` and `data`. Every `on` function returns the connection of the listener, whose `disconnect()` stops it. Without the native part, as in the headless platform of the engine tests, calls fail with the code `noHandler`.
 
 ### demo.available()
 

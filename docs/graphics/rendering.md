@@ -8,9 +8,9 @@ The engine never talks to a graphics library directly. It draws through `gpu::De
 
 The class `graphics::Device` (`engine/src/graphics/Device.cpp`) owns the GPU device that the host creates. It creates textures, single-channel alpha textures for font atlases and render targets on it. Every method runs on the frame thread, and one engine runs at a time, as the [architecture guide](../core/architecture.md#resource-ownership) explains.
 
-Two layers check the GPU calls. With validation on, which debug builds and the tests turn on, each device turns on the validation of its graphics API and sends its messages to the log. The null device of the headless host checks every call against the contract of the GPU device in every build. The null device also reports the texture limits of desktop GPUs, 16384 pixels for 2D textures, so headless runs load full-size art like real devices.
+Two layers check the GPU calls. With validation on, which debug builds and the tests turn on, each device turns on the validation of its graphics API and sends its messages to the log. The null device of the headless platform checks every call against the contract of the GPU device in every build. The null device also reports the texture limits of desktop GPUs, 16384 pixels for 2D textures, so headless runs load full-size art like real devices.
 
-The function `graphics.apiName()`, `graphics::Device::getApiName()` in C++, names the graphics API the device draws through, such as `'metal'`, `'vulkan'` or `'webGpu'`, with the names of `gpu::Device::kApiNames`. The headless host of the tests reports `'none'`, and the device of a [port](../platform/ports.md) reports `'port'`. Render targets keep their top row first on every graphics API, as textures do, so the texture of a render target samples upright and `gl_FragCoord` counts its rows from the top in every pass into a render target.
+The function `graphics.apiName()`, `graphics::Device::getApiName()` in C++, names the graphics API the device draws through, such as `'metal'`, `'vulkan'` or `'webGpu'`, with the names of `gpu::Device::kApiNames`. The headless platform of the tests reports `'none'`, and the device of a [port](../platform/ports.md) reports `'port'`. Render targets keep their top row first on every graphics API, as textures do, so the texture of a render target samples upright and `gl_FragCoord` counts its rows from the top in every pass into a render target.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -278,7 +278,7 @@ end)
 
 ## GPU object pools
 
-The GPU device keeps the objects of each kind in a pool, and `debug.stats().pools` shows how many objects each pool holds and the room it has. The pools of the real devices grow as the app makes objects, while the null device of the headless host bounds them with the sizes of `engine/src/gpu/NullDevice.hpp`, so the tests catch objects that pile up:
+The GPU device keeps the objects of each kind in a pool, and `debug.stats().pools` shows how many objects each pool holds and the room it has. The pools of the real devices grow as the app makes objects, while the null device of the headless platform bounds them with the sizes of `engine/src/gpu/NullDevice.hpp`, so the tests catch objects that pile up:
 
 | Pool | Size | Taken by |
 | --- | --- | --- |

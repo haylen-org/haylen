@@ -18,7 +18,7 @@ class WindowShapeTest : public ::testing::Test {
     static constexpr math::Vec2 kTall{1080.0F, 1920.0F};
 
     void frame(math::Vec2 size) {
-        fixture.host().resize(size);
+        fixture.device().resize(size);
         fixture.frames(1);
     }
 
@@ -27,15 +27,15 @@ class WindowShapeTest : public ::testing::Test {
     }
 
     [[nodiscard]] const std::optional<platform::TurnScreenClient::Request>& turnScreen() {
-        return fixture.host().getTurnScreen();
+        return fixture.device().getTurnScreen();
     }
 
     test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.app.shapes", "orientation": "landscape", "splash": {"background": "#203040", "darkBackground": "#000000"}, "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}}};
 };
 
 TEST_F(WindowShapeTest, FitsTheWholeDesignIntoAWindowOfTheOtherShape) {
-    fixture.host().setWindowShapeFree(true);
-    fixture.host().setWindowFillingScreen(false);
+    fixture.device().setWindowShapeFree(true);
+    fixture.device().setWindowFillingScreen(false);
 
     frame(kTall);
     EXPECT_EQ(viewport().getScaling(), viewport::ScalingPolicy::Fit);
@@ -49,7 +49,7 @@ TEST_F(WindowShapeTest, FitsTheWholeDesignIntoAWindowOfTheOtherShape) {
 }
 
 TEST_F(WindowShapeTest, AsksToTurnTheDeviceWhileAWindowOfTheOtherShapeFillsTheScreen) {
-    fixture.host().setWindowShapeFree(true);
+    fixture.device().setWindowShapeFree(true);
 
     frame(kTall);
     ASSERT_TRUE(turnScreen().has_value());
@@ -77,11 +77,11 @@ TEST_F(WindowShapeTest, KeepsTheLayoutWhereTheWindowTakesTheOrientationOfTheApp)
 
 TEST(WindowShapeSplashTest, TurnsTheScreenOfAnAppWithoutADarkBackgroundOnItsBackground) {
     test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.app.shapes", "orientation": "portrait", "splash": {"background": "#203040"}})"}}};
-    fixture.host().setWindowShapeFree(true);
-    fixture.host().resize({1920.0F, 1080.0F});
+    fixture.device().setWindowShapeFree(true);
+    fixture.device().resize({1920.0F, 1080.0F});
     fixture.frames(1);
 
-    const std::optional<platform::TurnScreenClient::Request>& shown = fixture.host().getTurnScreen();
+    const std::optional<platform::TurnScreenClient::Request>& shown = fixture.device().getTurnScreen();
     ASSERT_TRUE(shown.has_value());
     EXPECT_EQ(shown->orientation, platform::TurnScreenClient::Orientation::Portrait);
     EXPECT_EQ(shown->darkBackground, math::Color::fromHex(0x203040FFU));
@@ -89,13 +89,13 @@ TEST(WindowShapeSplashTest, TurnsTheScreenOfAnAppWithoutADarkBackgroundOnItsBack
 
 TEST(WindowShapeAnyTest, LaysAnAppOfAnyOrientationOutInEveryWindow) {
     test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.app.shapes", "orientation": "any", "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}}};
-    fixture.host().setWindowShapeFree(true);
-    fixture.host().resize({1080.0F, 1920.0F});
+    fixture.device().setWindowShapeFree(true);
+    fixture.device().resize({1080.0F, 1920.0F});
     fixture.frames(1);
 
     EXPECT_EQ(fixture.engine().getViewport().getScaling(), viewport::ScalingPolicy::Expand);
     EXPECT_EQ(fixture.engine().getViewport().getDesignSize(), (math::Vec2{1080.0F, 1920.0F}));
-    EXPECT_FALSE(fixture.host().getTurnScreen().has_value());
+    EXPECT_FALSE(fixture.device().getTurnScreen().has_value());
 }
 
 } // namespace haylen::core

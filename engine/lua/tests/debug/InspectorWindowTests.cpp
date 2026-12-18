@@ -143,7 +143,7 @@ TEST_F(InspectorWindowTest, DrawsTheSameRowsWithoutAllocating) {
 
 // An edit in the field of a value says what it changed in place of the hint, and a text that the setter refuses says why, which screen readers read from the tree of the UI.
 TEST_F(InspectorWindowTest, TellsWhatAnEditChangedOrWhyItFailed) {
-    getFixture().host().setAccessibilityTreeWanted(true);
+    getFixture().device().setAccessibilityTreeWanted(true);
     getFixture().runLua("values = {speed = 2} require('haylen.debug').watch('values', values) require('haylen.scene').push({}) require('haylen.debug').setInspectorVisible(true)");
     frames(2);
     EXPECT_EQ(readLine(), haylen::debug::InspectorWindow::kHint);

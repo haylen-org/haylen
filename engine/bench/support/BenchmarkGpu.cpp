@@ -8,7 +8,7 @@
 #include "gpu/Devices.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/OffscreenSwapchain.hpp"
 
 namespace haylen::bench {
@@ -49,14 +49,14 @@ int BenchmarkGpu::run(int argc, char** argv, const std::function<int(BenchmarkGp
     }
 }
 
-void BenchmarkGpu::install(platform::HeadlessHost& host) {
+void BenchmarkGpu::install(platform::HeadlessDevice& headless) {
     if (!api) {
         return;
     }
 
-    width = static_cast<int>(host.getFramebufferSize().x);
-    height = static_cast<int>(host.getFramebufferSize().y);
-    host.setGpuDeviceMaker([this] { return makeDevice(); });
+    width = static_cast<int>(headless.getFramebufferSize().x);
+    height = static_cast<int>(headless.getFramebufferSize().y);
+    headless.setGpuDeviceMaker([this] { return makeDevice(); });
 }
 
 // The device draws without validation, as an app of the Release configuration does, and the surface of an API that draws through a context of OpenGL outlives it.
@@ -74,7 +74,7 @@ std::unique_ptr<gpu::Device> BenchmarkGpu::makeDevice() {
 void BenchmarkGpu::printDevice(core::Engine& engine) const {
     const graphics::Device& graphics = engine.getGraphics();
     if (!api) {
-        std::printf("Graphics API \"%.*s\": the null device of the headless host, so the frames measure the frame thread alone.\n", static_cast<int>(graphics.getApiName().size()), graphics.getApiName().data());
+        std::printf("Graphics API \"%.*s\": the null GPU device of the headless platform, so the frames measure the frame thread alone.\n", static_cast<int>(graphics.getApiName().size()), graphics.getApiName().data());
         return;
     }
 

@@ -14,7 +14,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/LuaUiFixture.hpp"
 
 namespace haylen::lua::ui {
@@ -162,10 +162,10 @@ TEST_F(PlayAreaTest, GivesTheGamepadToTheGameOrToTheControls) {
     clearEvents();
     haylen::input::GamepadState south{.connected = true};
     south.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::South)] = true;
-    getFixture().host().setGamepad(0, south);
+    getFixture().device().setGamepad(0, south);
     frames(2);
     EXPECT_FALSE(isDown("jump"));
-    getFixture().host().setGamepad(0, haylen::input::GamepadState{.connected = true});
+    getFixture().device().setGamepad(0, haylen::input::GamepadState{.connected = true});
     frames(2);
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"second:click"}));
 }
@@ -179,7 +179,7 @@ TEST_F(PlayAreaTest, TakesBothAxesOfAStickThatADirectionIsBoundTo) {
     haylen::input::GamepadState pushed{.connected = true};
     pushed.axes[static_cast<std::size_t>(haylen::input::GamepadAxis::RightX)] = 1.0F;
     pushed.axes[static_cast<std::size_t>(haylen::input::GamepadAxis::RightY)] = 1.0F;
-    getFixture().host().setGamepad(0, pushed);
+    getFixture().device().setGamepad(0, pushed);
     frames(2);
     EXPECT_TRUE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isGamepadAxisCaptured(0, haylen::input::GamepadAxis::RightX));
     EXPECT_TRUE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isGamepadAxisCaptured(0, haylen::input::GamepadAxis::RightY));
@@ -231,7 +231,7 @@ TEST_F(PlayAreaTest, KeepsAPressWithTheSideThatTookItUntilItIsReleased) {
 }
 
 TEST_F(PlayAreaTest, NavigatesWithATelevisionRemote) {
-    getFixture().host().setPointerDevice(false);
+    getFixture().device().setPointerDevice(false);
     focus("stage");
     EXPECT_TRUE(getUi().getFocus().isRingVisible());
 

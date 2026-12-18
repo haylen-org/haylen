@@ -73,7 +73,7 @@ class Player final {
     // The kernel of the process, which every app of the process stands on.
     [[nodiscard]] static core::Kernel& getKernel() noexcept;
 
-    // Starts the plugin of the runtime and the plugins of the process that `core::Application::configureProcess` adds, and runs the launch phases up to this one, which each platform runtime calls at the point of the platform that the phase names, while the first app runs the phases that are left. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status that `getExitStatus` then answers.
+    // Starts the plugin of the runtime and the plugins of the process that the runtime of the process adds, those of `core::Application::configureProcess` unless it names others, and runs the launch phases up to this one, which each platform runtime calls at the point of the platform that the phase names, while the first app runs the phases that are left. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status that `getExitStatus` then answers.
     static bool launchProcess(core::Kernel::Phase phase);
 
     // Stops the plugins of the process, where the platform runtime reports the end of the process.

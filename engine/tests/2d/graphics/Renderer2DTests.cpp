@@ -188,7 +188,7 @@ TEST(Renderer2DTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
     const graphics::Texture normals = device.createTexture(graphics::Image(8, 8, math::Color{0.5F, 0.5F, 1.0F, 1.0F}));
-    const gpu::NullDevice& gpu = fixture.host().getGpu();
+    const gpu::NullDevice& gpu = fixture.device().getGpu();
     // clang-format off
     const auto render = [&](const DrawOrder& order, const lighting2d::Light& light) {
         (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
@@ -222,7 +222,7 @@ TEST(Renderer2DTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
 
 TEST(Renderer2DTest, RendersLitWorldsTargetsAndStaticBatches) {
     test::EngineFixture fixture;
-    fixture.host().resize({960.0F, 540.0F});
+    fixture.device().resize({960.0F, 540.0F});
     core::Engine& engine = fixture.engine();
     const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(8, 8, math::Color::white()));
     const graphics::RenderTarget target = engine.getGraphics().createRenderTarget(128, 64);
@@ -357,7 +357,7 @@ TEST(Renderer2DTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
     const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
     const graphics::RenderTarget target = device.createRenderTarget(64, 64, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::Rgba8}, .depthFormat = gpu::Device::PixelFormat::Depth24Stencil8, .samples = 4});
     const graphics::RenderTarget memoryless = device.createRenderTarget(64, 64, {}, {.samples = 4, .memoryless = true});
-    const gpu::NullDevice& gpu = fixture.host().getGpu();
+    const gpu::NullDevice& gpu = fixture.device().getGpu();
     // clang-format off
     (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
@@ -560,7 +560,7 @@ TEST(Renderer2DTest, OffsetsLayersInScopesAndMasksVisibility) {
 
 TEST(Renderer2DTest, CapturesCanvasesIntoTargets) {
     test::EngineFixture fixture;
-    fixture.host().resize({640.0F, 360.0F});
+    fixture.device().resize({640.0F, 360.0F});
     core::Engine& engine = fixture.engine();
     const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     const graphics::RenderTarget first = engine.getGraphics().createRenderTarget(640, 360);
@@ -707,7 +707,7 @@ TEST(Renderer2DTest, SendsTheShadowAtlasWithTheTexturesThatChanged) {
     });
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 2);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 2);
 }
 
 TEST(Renderer2DTest, LightsShadowsAndShadesLitCanvases) {

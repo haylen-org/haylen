@@ -17,23 +17,18 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/GamepadState.hpp"
-#include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "platform/headless/HeadlessHost.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
-#include "support/TemporaryDirectory.hpp"
-#include "support/TestApplication.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::lua::core {
@@ -84,14 +79,14 @@ class ErrorScreenTest : public ::testing::Test {
         fixture.engine().handleEvent(event);
     }
 
-    // Presses a button of a gamepad, which counts as pressed in the frame it goes down, so each press is one frame down and one frame up.
+    // Presses a button of a gamepad, which counts as pressed in the frame it goes down, so each press is one frame down and one frame up. The frames run on the engine itself, so a restart that the press asks for stays for the test to read instead of the player acting on it.
     static void tap(test::LuaFixture& fixture, haylen::input::GamepadButton button) {
         haylen::input::GamepadState state{.connected = true, .name = "Remote"};
         state.buttons[static_cast<std::size_t>(button)] = true;
-        fixture.host().setGamepad(0, state);
-        fixture.frames(1);
-        fixture.host().setGamepad(0, {.connected = true, .name = "Remote"});
-        fixture.frames(1);
+        fixture.device().setGamepad(0, state);
+        fixture.engine().frame(1.0 / 60.0);
+        fixture.device().setGamepad(0, {.connected = true, .name = "Remote"});
+        fixture.engine().frame(1.0 / 60.0);
     }
 
     // An error raised at a line of a file of the package, split as the runtime of the code that raised it splits it.
@@ -140,16 +135,10 @@ TEST_F(ErrorScreenTest, ShowsTheLinesAroundTheErrorLineOfAPackageFile) {
 }
 
 TEST_F(ErrorScreenTest, ShowsNoExcerptOfAFileThatCannotBeRead) {
-    test::TemporaryDirectory directory;
-    haylen::platform::HeadlessHost host(directory.getPath());
-    host.launchProcess();
-    auto files = std::make_shared<haylen::io::MemoryPackage>("app", std::map<std::string, std::vector<std::uint8_t>>{{"source/broken.lua", test::TestFiles::bytes("error('boom')\n")}});
-    auto application = std::make_unique<test::TestApplication>(nullptr);
-    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
-    haylen::core::Engine engine(host, std::make_shared<UnreadablePackage>(files, "source/broken.lua"), haylen::core::AppConfig{}, std::move(application), std::move(plugins));
+    test::EngineFixture fixture({{"source/broken.lua", "error('boom')\n"}}, nullptr, {.wrapPackage = [](const std::shared_ptr<haylen::io::Package>& played) { return std::make_shared<UnreadablePackage>(played, "source/broken.lua"); }});
     std::vector<std::string> lines;
     test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
-    const haylen::core::ErrorScreen screen(engine, raiseAt("source/broken.lua", 1, "boom"), true);
+    const haylen::core::ErrorScreen screen(fixture.engine(), raiseAt("source/broken.lua", 1, "boom"), true);
     listener.stop();
 
     // The screen explains an error that already happened, so a file it cannot read only costs it the excerpt.
@@ -187,7 +176,7 @@ TEST_F(ErrorScreenTest, CopiesTheReportAndRestartsTheAppFromTheKeyboard) {
     const std::string report = haylen::core::ErrorScreen(fixture.engine(), *fixture.engine().getError(), true).getReport();
 
     press(fixture, haylen::input::Key::C);
-    EXPECT_EQ(fixture.host().getClipboard(), report);
+    EXPECT_EQ(fixture.device().getClipboard(), report);
     EXPECT_FALSE(fixture.engine().isRestartRequested());
 
     press(fixture, haylen::input::Key::R);
@@ -204,14 +193,14 @@ TEST_F(ErrorScreenTest, TellsWhetherTheClipboardTookTheReportOnceItAnswers) {
     fixture.frames(1);
     EXPECT_EQ(screen->getCopyState(), haylen::core::ErrorScreen::CopyState::Copied);
 
-    fixture.host().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The browser refused the copy."});
+    fixture.device().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The browser refused the copy."});
     screen->copyReport();
     fixture.frames(1);
     EXPECT_EQ(screen->getCopyState(), haylen::core::ErrorScreen::CopyState::Refused);
     EXPECT_EQ(screen->getCopyReason(), "The browser refused the copy.");
 
     // The screen shows why the copy was refused until a later copy reaches the clipboard.
-    fixture.host().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Granted});
+    fixture.device().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Granted});
     screen->copyReport();
     fixture.frames(1);
     EXPECT_EQ(screen->getCopyState(), haylen::core::ErrorScreen::CopyState::Copied);
@@ -232,7 +221,7 @@ TEST_F(ErrorScreenTest, CopiesAndRestartsWithAGamepadOrATvRemote) {
     // The focus starts on Restart, and the directional pad moves it to Copy, which the south button presses.
     tap(fixture, haylen::input::GamepadButton::DpadLeft);
     tap(fixture, haylen::input::GamepadButton::South);
-    EXPECT_EQ(fixture.host().getClipboard(), report);
+    EXPECT_EQ(fixture.device().getClipboard(), report);
     EXPECT_FALSE(fixture.engine().isRestartRequested());
 
     tap(fixture, haylen::input::GamepadButton::DpadRight);
@@ -248,14 +237,14 @@ TEST_F(ErrorScreenTest, FollowsTheArrowKeysAndEnterOfATvRemote) {
     // A keyboard with a pointer leaves the focus alone, since it shows no focus there.
     press(fixture, haylen::input::Key::Left);
     press(fixture, haylen::input::Key::Enter);
-    EXPECT_TRUE(fixture.host().getClipboard().empty());
+    EXPECT_TRUE(fixture.device().getClipboard().empty());
     EXPECT_FALSE(fixture.engine().isRestartRequested());
 
     // A TV has no pointer, and its remote sends arrow keys and Enter.
-    fixture.host().setPointerDevice(false);
+    fixture.device().setPointerDevice(false);
     press(fixture, haylen::input::Key::Left);
     press(fixture, haylen::input::Key::Enter);
-    EXPECT_FALSE(fixture.host().getClipboard().empty());
+    EXPECT_FALSE(fixture.device().getClipboard().empty());
     EXPECT_FALSE(fixture.engine().isRestartRequested());
     press(fixture, haylen::input::Key::Right);
     press(fixture, haylen::input::Key::Enter);
@@ -271,17 +260,17 @@ TEST_F(ErrorScreenTest, CopiesAndRestartsWithAClickOrATap) {
     // Only the left button clicks, and a press that lifts away from its button runs nothing.
     point(fixture, screen, haylen::platform::Event::Type::MouseDown, screen.getCopyButton().getCenter(), haylen::input::MouseButton::Right);
     point(fixture, screen, haylen::platform::Event::Type::MouseUp, screen.getCopyButton().getCenter(), haylen::input::MouseButton::Right);
-    EXPECT_TRUE(fixture.host().getClipboard().empty());
+    EXPECT_TRUE(fixture.device().getClipboard().empty());
     point(fixture, screen, haylen::platform::Event::Type::MouseDown, screen.getCopyButton().getCenter());
     point(fixture, screen, haylen::platform::Event::Type::MouseUp, screen.getRestartButton().getCenter());
-    EXPECT_TRUE(fixture.host().getClipboard().empty());
+    EXPECT_TRUE(fixture.device().getClipboard().empty());
     EXPECT_FALSE(fixture.engine().isRestartRequested());
 
     // The action runs as the press lifts over its button, since a browser lets a page write the clipboard only after the lift of a finger.
     point(fixture, screen, haylen::platform::Event::Type::TouchBegan, screen.getCopyButton().getCenter());
-    EXPECT_TRUE(fixture.host().getClipboard().empty());
+    EXPECT_TRUE(fixture.device().getClipboard().empty());
     point(fixture, screen, haylen::platform::Event::Type::TouchEnded, screen.getCopyButton().getCenter());
-    EXPECT_EQ(fixture.host().getClipboard(), screen.getReport());
+    EXPECT_EQ(fixture.device().getClipboard(), screen.getReport());
 
     point(fixture, screen, haylen::platform::Event::Type::MouseDown, screen.getRestartButton().getCenter());
     EXPECT_FALSE(fixture.engine().isRestartRequested());
@@ -348,32 +337,30 @@ TEST_F(ErrorScreenTest, OffersToGoBackOnlyInARecoverableApp) {
     EXPECT_FALSE(fixture.engine().isRecoverable());
 }
 
+// Only an app that another app launched closes from its error screen, which returns to the app that launched it.
 TEST_F(ErrorScreenTest, ClosesAnAppThatAnotherAppLaunched) {
-    test::LuaFixture fixture({{"source/scenes/battle.lua", std::string(kBattle)}, {"source/main.lua", ""}});
+    const std::map<std::string, std::string> files = {{"source/scenes/battle.lua", std::string(kBattle)}, {"source/main.lua", ""}};
+    test::LuaFixture fixture(files);
     haylen::core::ErrorScreen plain(fixture.engine(), raiseAt("source/scenes/battle.lua", 6, "boom"), true);
-    fixture.host().setLaunched(true);
-    haylen::core::ErrorScreen launched(fixture.engine(), raiseAt("source/scenes/battle.lua", 6, "boom"), true);
-
-    // clang-format off
-    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&](haylen::core::Engine&) {
-        plain.render();
-        launched.render();
-    }));
-    // clang-format on
-
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&plain](haylen::core::Engine&) { plain.render(); }));
     fixture.frames(2);
-    EXPECT_GT(launched.getCloseButton().getSize().x, 0.0F);
-
-    EXPECT_GT(plain.getCloseButton().getSize().x, 0.0F);
-    fixture.host().setLaunched(false);
-    fixture.frames(1);
     EXPECT_EQ(plain.getCloseButton().getSize().x, 0.0F);
 
-    fixture.host().setLaunched(true);
-    fixture.frames(1);
+    std::map<std::string, std::string> guest = files;
+    guest.emplace("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})");
+    fixture.launch(guest);
+    haylen::core::ErrorScreen launched(fixture.engine(), raiseAt("source/scenes/battle.lua", 6, "boom"), true);
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&launched](haylen::core::Engine&) { launched.render(); }));
+    fixture.frames(2);
+    ASSERT_GT(launched.getCloseButton().getSize().x, 0.0F);
+
     point(fixture, launched, haylen::platform::Event::Type::MouseDown, launched.getCloseButton().getCenter());
     point(fixture, launched, haylen::platform::Event::Type::MouseUp, launched.getCloseButton().getCenter());
     EXPECT_FALSE(fixture.engine().isRunning());
+
+    fixture.frames(1);
+    EXPECT_FALSE(fixture.engine().isLaunched());
+    EXPECT_TRUE(fixture.engine().isRunning());
 }
 
 TEST_F(ErrorScreenTest, GoesBackWithTheButtonsOfAGamepad) {
@@ -384,18 +371,18 @@ TEST_F(ErrorScreenTest, GoesBackWithTheButtonsOfAGamepad) {
     // The scene fails again once the app runs on, which shows the screen again.
     tap(fixture, haylen::input::GamepadButton::East);
     EXPECT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.host().getErrorReports().size(), 2U);
+    EXPECT_EQ(fixture.device().getErrorReports().size(), 2U);
 
     // The focus of a recoverable app starts on going back, which the south button presses.
     tap(fixture, haylen::input::GamepadButton::South);
     EXPECT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.host().getErrorReports().size(), 3U);
+    EXPECT_EQ(fixture.device().getErrorReports().size(), 3U);
     EXPECT_FALSE(fixture.engine().isRestartRequested());
 }
 
 TEST_F(ErrorScreenTest, ScrollsContentTallerThanTheScreen) {
     test::LuaFixture fixture({{"source/scenes/battle.lua", std::string(kBattle)}, {"source/main.lua", ""}});
-    fixture.host().resize({480.0F, 320.0F});
+    fixture.device().resize({480.0F, 320.0F});
     haylen::core::ErrorScreen screen(fixture.engine(), raiseAt("source/scenes/battle.lua", 6, "attempt to call a nil value"), true);
     fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([&screen](haylen::core::Engine&) { screen.render(); }));
     fixture.frames(2);
@@ -459,10 +446,10 @@ TEST_F(ErrorScreenTest, ScrollsContentTallerThanTheScreen) {
     for (const auto& [button, expected] : std::vector<std::pair<haylen::input::GamepadButton, float>>{{haylen::input::GamepadButton::DpadDown, step}, {haylen::input::GamepadButton::DpadUp, 0.0F}}) {
         haylen::input::GamepadState state{.connected = true};
         state.buttons[static_cast<std::size_t>(button)] = true;
-        fixture.host().setGamepad(0, state);
+        fixture.device().setGamepad(0, state);
         fixture.frames(1);
         screen.update();
-        fixture.host().setGamepad(0, {.connected = true});
+        fixture.device().setGamepad(0, {.connected = true});
         fixture.frames(1);
         EXPECT_NEAR(screen.getScroll(), expected, 0.01F);
     }
@@ -480,7 +467,7 @@ TEST_F(ErrorScreenTest, DrawsAndScrollsInTheHeadlessEngine) {
     EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 
     // A small window makes the content taller than the screen, and every way of scrolling it keeps drawing.
-    fixture.host().resize({480.0F, 320.0F});
+    fixture.device().resize({480.0F, 320.0F});
 
     for (const haylen::input::Key key : {haylen::input::Key::Down, haylen::input::Key::PageDown, haylen::input::Key::End, haylen::input::Key::Up, haylen::input::Key::PageUp, haylen::input::Key::Home}) {
         press(fixture, key);
@@ -526,12 +513,12 @@ TEST_F(ErrorScreenTest, DrawsAndScrollsInTheHeadlessEngine) {
 TEST_F(ErrorScreenTest, ReadsToScreenReadersAndTakesTheirActions) {
     using Element = haylen::platform::AccessibilityElement;
     test::LuaFixture fixture = startFailingApp();
-    fixture.host().setAccessibilityTreeWanted(true);
+    fixture.device().setAccessibilityTreeWanted(true);
     fixture.frames(3);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    ASSERT_FALSE(fixture.host().getAccessibilityTrees().empty());
+    ASSERT_FALSE(fixture.device().getAccessibilityTrees().empty());
 
-    const std::vector<Element>& elements = fixture.host().getAccessibilityTrees().back().elements;
+    const std::vector<Element>& elements = fixture.device().getAccessibilityTrees().back().elements;
     ASSERT_GE(elements.size(), 2U);
     EXPECT_EQ(elements[0].role, Element::Role::Dialog);
     EXPECT_EQ(elements[0].label, haylen::core::ErrorScreen::kTitle);
@@ -552,11 +539,12 @@ TEST_F(ErrorScreenTest, ReadsToScreenReadersAndTakesTheirActions) {
 
     fixture.engine().getAccessibility().perform({.element = copyId, .action = Element::Activate});
     fixture.frames(2);
-    EXPECT_EQ(fixture.host().getClipboard(), haylen::core::ErrorScreen(fixture.engine(), *fixture.engine().getError(), true).getReport());
+    EXPECT_EQ(fixture.device().getClipboard(), haylen::core::ErrorScreen(fixture.engine(), *fixture.engine().getError(), true).getReport());
     EXPECT_FALSE(fixture.engine().isRestartRequested());
 
+    // The frame runs on the engine itself, so the restart that the action asks for stays for the test to read.
     fixture.engine().getAccessibility().perform({.element = restartId, .action = Element::Activate});
-    fixture.frames(1);
+    fixture.engine().frame(1.0 / 60.0);
     EXPECT_TRUE(fixture.engine().isRestartRequested());
 }
 

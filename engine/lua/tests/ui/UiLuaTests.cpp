@@ -357,7 +357,7 @@ TEST_F(UiLuaTest, PassesTheKeyboardOptionsOfTextComponents) {
     // clang-format on
     fixture.frames(1);
     using TextInput = haylen::platform::TextInput;
-    const std::vector<TextInput::Field>& fields = fixture.host().getPlatformTextInput().getVisibleFields();
+    const std::vector<TextInput::Field>& fields = fixture.device().getPlatformTextInput().getVisibleFields();
     ASSERT_EQ(fields.size(), 3U);
     EXPECT_EQ(fields[0].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Email, .returnKey = TextInput::ReturnKey::Next, .capitalization = TextInput::Capitalization::Words, .autocorrect = false, .maxLength = 40}));
     EXPECT_EQ(fields[1].options, (TextInput::Options{.keyboard = TextInput::Keyboard::Multiline, .returnKey = TextInput::ReturnKey::Send}));
@@ -365,7 +365,7 @@ TEST_F(UiLuaTest, PassesTheKeyboardOptionsOfTextComponents) {
 
     fixture.runLua("form:set('mail', {keyboard = 'url'})");
     fixture.frames(1);
-    EXPECT_EQ(fixture.host().getPlatformTextInput().getVisibleFields()[0].options.keyboard, TextInput::Keyboard::Url);
+    EXPECT_EQ(fixture.device().getPlatformTextInput().getVisibleFields()[0].options.keyboard, TextInput::Keyboard::Url);
     EXPECT_NE(fixture.lua("ui.mount(ui.textField{keyboard = 'multiline'})").find("The property \"keyboard\" of a \"textField\" must be \"text\", \"number\", \"decimal\", \"phone\", \"email\", \"url\" or \"search\"."), std::string::npos) << "Text areas and secret fields own those keyboards.";
     EXPECT_NE(fixture.lua("ui.mount(ui.secretField{autocapitalize = 'shout'})").find("The property \"autocapitalize\" of a \"secretField\" must be \"none\", \"sentences\", \"words\" or \"characters\"."), std::string::npos);
 }
@@ -553,18 +553,18 @@ TEST(UiLuaThemeTest, FollowsTheContrastAndTransparencyOfTheSystem) {
     EXPECT_EQ(fixture.lua("return ui.themeColor('text'):toHex() .. ' ' .. ui.themeColor('tooltip'):toHex()"), "#FFE8EAF2 #FF0F111A");
 
     // Higher contrast draws the high contrast theme the chosen theme names, which stays the chosen one, and reduced transparency draws the surfaces opaque.
-    fixture.host().setAccessibilitySettings({.highContrast = true});
+    fixture.device().setAccessibilitySettings({.highContrast = true});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return ui.theme() .. ' ' .. ui.themeColor('text'):toHex() .. ' ' .. ui.themeColor('focus'):toHex()"), "dark #FFFFFFFF #FFFFD60A");
     fixture.runLua("ui.setTheme('light')");
     EXPECT_EQ(fixture.lua("return ui.themeColor('text'):toHex()"), "#FF000000");
     fixture.runLua("ui.setTheme(ui.addTheme({name = 'glass', colors = {tooltip = '#C01B1E2B'}}, 'light'))");
-    fixture.host().setAccessibilitySettings({.reducedTransparency = true});
+    fixture.device().setAccessibilitySettings({.reducedTransparency = true});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return ui.themeColor('text'):toHex() .. ' ' .. ui.themeColor('tooltip'):toHex() .. ' ' .. ui.themeColor('hover'):toHex()"), "#FF1B1E2B #FF1B1E2B #0F000000");
 
     // An app theme takes the high contrast theme of its base, names another one or keeps itself with false.
-    fixture.host().setAccessibilitySettings({.highContrast = true});
+    fixture.device().setAccessibilitySettings({.highContrast = true});
     fixture.frames(1);
     // clang-format off
     fixture.runLua(R"(
@@ -599,7 +599,7 @@ TEST(UiLuaThemeTest, DrawsGlassSurfacesPlainWhileTheSystemReducesTransparency) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(fixture.lua("return graphics2d.stats().passes"), "26");
 
-    fixture.host().setAccessibilitySettings({.reducedTransparency = true});
+    fixture.device().setAccessibilitySettings({.reducedTransparency = true});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return ui.themeColor('glass'):toHex() .. ' ' .. graphics2d.stats().passes"), "#FF1B1E2B 0");
     EXPECT_NE(fixture.lua("ui.mount(ui.panel{glass = 'yes'})").find("glass"), std::string::npos);
@@ -612,7 +612,7 @@ TEST(UiLuaThemeTest, ScalesTheTextWithTheSystemUnlessTheAppSetsAScale) {
     const std::string normal = fixture.lua("return gui:bounds('title').height");
     EXPECT_EQ(fixture.lua("local scale, system = ui.textScale() return scale .. ' ' .. tostring(system)"), "1.0 true");
 
-    fixture.host().setAccessibilitySettings({.textScale = 2.0F, .textCurve = haylen::platform::TextCurve::uniform(2.0F)});
+    fixture.device().setAccessibilitySettings({.textScale = 2.0F, .textCurve = haylen::platform::TextCurve::uniform(2.0F)});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return ui.textScale()"), "2.0");
     EXPECT_GT(std::stof(fixture.lua("return gui:bounds('title').height")), std::stof(normal) * 1.5F);
@@ -909,7 +909,7 @@ TEST_F(UiLuaTest, SimulatesTheSafeAreaAndKeepsTheBackButton) {
 }
 
 TEST_F(UiLuaTest, ChangesTheScalingAndTheDesignSizeWhileRunning) {
-    fixture.host().resize({1920.0F, 1200.0F});
+    fixture.device().resize({1920.0F, 1200.0F});
     // clang-format off
     fixture.runLua(R"(
         input = require('haylen.input')
@@ -960,16 +960,16 @@ TEST_F(UiLuaTest, PhysicalScaleKeepsControlsTheSameSize) {
     fixture.runLua("ui.setScaleMode('physical')");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return describe()"), "physical 1.0 0.75 0.75 48.0");
-    fixture.host().setDpiScale(2.0F);
-    fixture.host().resize({3840.0F, 2160.0F});
+    fixture.device().setDpiScale(2.0F);
+    fixture.device().resize({3840.0F, 2160.0F});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return describe()"), "physical 1.0 0.75 0.75 48.0");
     click("screen", "play");
     EXPECT_EQ(fixture.lua("return clicks"), "1");
 
     // A dense small screen keeps room for a layout, so the shorter side of the visible area holds 480 UI units.
-    fixture.host().setDpiScale(3.0F);
-    fixture.host().resize({1200.0F, 540.0F});
+    fixture.device().setDpiScale(3.0F);
+    fixture.device().resize({1200.0F, 540.0F});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return describe()"), "physical 1.0 2.25 0.375 144.0");
     fixture.runLua("ui.setScaleMode('design') ui.setScale(1.5)");

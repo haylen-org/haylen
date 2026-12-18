@@ -8,7 +8,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/ReturnHold.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::platform {
@@ -151,32 +151,34 @@ TEST(ReturnHoldPluginTest, LeavesOnlyALaunchedApp) {
     EXPECT_TRUE(fixture.engine().isRunning());
 
     fixture.engine().handleEvent({.type = Event::Type::KeyUp, .key = input::Key::Escape});
-    fixture.host().setLaunched(true);
+    fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})"}});
     fixture.engine().handleEvent({.type = Event::Type::KeyDown, .key = input::Key::Escape});
     fixture.frames(60);
-    EXPECT_TRUE(fixture.engine().isRunning());
+    EXPECT_TRUE(fixture.engine().isLaunched());
     fixture.frames(60);
-    EXPECT_FALSE(fixture.engine().isRunning());
+    EXPECT_FALSE(fixture.engine().isLaunched());
+    EXPECT_TRUE(fixture.engine().isRunning());
 }
 
 // A launched app leaves for Menu and Options held together on a gamepad, and a back button held alone stays a button of the app.
 TEST(ReturnHoldPluginTest, LeavesALaunchedAppForTheGamepadCombination) {
     test::EngineFixture fixture;
-    fixture.host().setLaunched(true);
+    fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})"}});
+    // The launched app plays its first frame before the buttons go down, since a new app hides the buttons that it finds held until they are let go.
     fixture.frames(1);
 
     input::GamepadState gamepad{.connected = true};
     gamepad.buttons[static_cast<std::size_t>(input::GamepadButton::Back)] = true;
-    fixture.host().setGamepad(0, gamepad);
+    fixture.device().setGamepad(0, gamepad);
     fixture.frames(120);
-    EXPECT_TRUE(fixture.engine().isRunning());
+    EXPECT_TRUE(fixture.engine().isLaunched());
 
     gamepad.buttons[static_cast<std::size_t>(input::GamepadButton::Start)] = true;
-    fixture.host().setGamepad(0, gamepad);
+    fixture.device().setGamepad(0, gamepad);
     fixture.frames(60);
-    EXPECT_TRUE(fixture.engine().isRunning());
+    EXPECT_TRUE(fixture.engine().isLaunched());
     fixture.frames(60);
-    EXPECT_FALSE(fixture.engine().isRunning());
+    EXPECT_FALSE(fixture.engine().isLaunched());
 }
 
 } // namespace haylen::platform

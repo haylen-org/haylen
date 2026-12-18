@@ -7,7 +7,7 @@
 
 namespace haylen::platform {
 
-// Text input of the headless host. It records what the UI publishes, so tests answer with edits and actions as a native field would.
+// Text input of the headless platform. It records what the UI publishes, so tests answer with edits and actions as a native field would.
 class HeadlessTextInput final : public TextInput {
   public:
     [[nodiscard]] bool isNative() const noexcept override {

@@ -117,6 +117,11 @@ bool NativeApi::isAppCovered() {
 
 void NativeApi::setWindow(const HaylenNativeWindow& value) {
     const std::scoped_lock lock(mutex);
+    if (value.handle == nullptr) {
+        window.reset();
+        return;
+    }
+
     window = value;
 }
 

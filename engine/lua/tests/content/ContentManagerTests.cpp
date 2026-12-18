@@ -12,23 +12,19 @@
 #include "content/UpdateScreen.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/StartHolds.hpp"
 #include "haylen/io/MemoryPackage.hpp"
-#include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/headless/HeadlessHost.hpp"
 #include "support/ContentAppFixture.hpp"
 #include "support/LogListener.hpp"
-#include "support/TemporaryDirectory.hpp"
+#include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::lua::content {
@@ -359,7 +355,7 @@ TEST_F(ContentManagerTest, PlaysTheContentItShipsWhenADownloadedUpdateCannotCome
     std::optional<std::optional<haylen::content::Error>> downloaded;
     engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
     ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
-    engine.reset();
+    stop();
 
     // The system cleared the downloads and the server is gone, so the update cannot come back.
     std::filesystem::remove_all(storeFolder.getPath() / "segments");
@@ -378,7 +374,7 @@ TEST_F(ContentManagerTest, TellsTheAppThatItPlaysEarlierContentWhenTheUpdateWasD
     std::optional<std::optional<haylen::content::Error>> downloaded;
     engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
     ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
-    engine.reset();
+    stop();
 
     // The device lost the manifest of the update, so the app falls back to the content it ships and its main module hears why.
     for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(storeFolder.getPath() / "manifests")) {
@@ -393,21 +389,14 @@ TEST_F(ContentManagerTest, TellsTheAppThatItPlaysEarlierContentWhenTheUpdateWasD
 }
 
 TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomethingBringsThem) {
-    test::TemporaryDirectory data;
-    haylen::platform::HeadlessHost host(data.getPath());
-    host.launchProcess();
     std::map<std::string, std::vector<std::uint8_t>> files;
     files.emplace("haylen.json", test::TestFiles::bytes(R"({"content": {"delivery": [{"match": "levels/**", "mode": "onDemand"}]}})"));
     files.emplace("source/main.lua", test::TestFiles::bytes("started = true"));
     files.emplace("content/levels/forest.json", test::TestFiles::bytes(R"({"trees": 12})"));
     files.emplace("content/data/config.json", test::TestFiles::bytes(R"({"level": 1})"));
     auto package = std::make_shared<haylen::io::MemoryPackage>("development", std::move(files), "https://example.com/apps/development");
-    auto application = std::make_unique<lua::Application>();
-    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
-    haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-    application->configure(config);
-    haylen::core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-    engine.start();
+    test::LuaFixture fixture({}, nullptr, {.wrapPackage = [&package](const std::shared_ptr<haylen::io::Package>&) { return package; }});
+    haylen::core::Engine& engine = fixture.engine();
     engine.frame(1.0 / 60.0);
 
     haylen::content::ContentManager& content = engine.getContent();
@@ -427,20 +416,13 @@ TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomething
 
 // Development plays the folder of the app with the delivery of a release, so languages that a rule delivers later hold the start until they are brought.
 TEST(ContentDevelopmentTest, HoldsTheStartForTheLanguagesThatARuleDeliversLater) {
-    test::TemporaryDirectory data;
-    haylen::platform::HeadlessHost host(data.getPath());
-    host.launchProcess();
     std::map<std::string, std::vector<std::uint8_t>> files;
     files.emplace("haylen.json", test::TestFiles::bytes(R"({"localization": {"folder": "locale"}, "content": {"delivery": [{"match": "locale/**", "mode": "onDemand"}]}})"));
     files.emplace("source/main.lua", test::TestFiles::bytes("greeting = require('haylen.localization').text('menu.play')"));
     files.emplace("content/locale/en.json", test::TestFiles::bytes(R"({"menu": {"play": "Play"}})"));
     auto package = std::make_shared<haylen::io::MemoryPackage>("development", std::move(files), "https://example.com/apps/development");
-    auto application = std::make_unique<lua::Application>();
-    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
-    haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
-    application->configure(config);
-    haylen::core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
-    engine.start();
+    test::LuaFixture fixture({}, nullptr, {.wrapPackage = [&package](const std::shared_ptr<haylen::io::Package>&) { return package; }});
+    haylen::core::Engine& engine = fixture.engine();
 
     EXPECT_TRUE(engine.getStartHolds().isHeld());
     engine.frame(1.0 / 60.0);

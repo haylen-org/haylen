@@ -59,12 +59,12 @@ class PostMasks3DTest : public ::testing::Test {
 
     // The passes and the draws of the frame that the device committed last.
     [[nodiscard]] std::size_t countPasses() {
-        return fixture.host().getGpu().getLastFrame().passes.size();
+        return fixture.device().getGpu().getLastFrame().passes.size();
     }
 
     [[nodiscard]] int countDraws() {
         int draws = 0;
-        for (const gpu::NullDevice::PassRecord& pass : fixture.host().getGpu().getLastFrame().passes) {
+        for (const gpu::NullDevice::PassRecord& pass : fixture.device().getGpu().getLastFrame().passes) {
             draws += pass.draws;
         }
 
