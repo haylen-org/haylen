@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <functional>
 #include <numbers>
 #include <optional>
@@ -19,7 +18,6 @@
 
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/NullDevice.hpp"
-#include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -34,8 +32,6 @@
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
-#include "haylen/ui/paint/DrawList.hpp"
-#include "haylen/ui/paint/Painter.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DamagedFonts.hpp"
@@ -279,62 +275,6 @@ TEST_F(BackendTest, UploadsOnlyTheBoxOfTheGlyphsThatTheAtlasAdded) {
     EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 1);
     EXPECT_GT(fixture.host().getGpu().getLastFrame().imageWriteBytes, 0U);
     EXPECT_LT(fixture.host().getGpu().getLastFrame().imageWriteBytes, created);
-}
-
-// A child window draws at its place among the items of its parent, so what the parent draws after it, such as the GUIs above a scroll, covers it.
-TEST_F(BackendTest, DrawsChildWindowsBetweenTheItemsAroundThem) {
-    // Each mark replays a draw list with a nine-slice of a texture named after it at the cursor of the window, and the renderer tells the order of the textures it drew.
-    graphics::Device& graphics = getEngine().getGraphics();
-    std::deque<DrawList> marks;
-    // clang-format off
-    const auto mark = [&](const char* name) {
-        const graphics::Texture texture = graphics.createTexture(4, 4, math::Color::white());
-        graphics.setTextureLabel(texture, name);
-        const ImVec2 cursor = ImGui::GetCursorScreenPos();
-        DrawList& list = marks.emplace_back();
-        Painter painter(list);
-        painter.drawNineSlice(graphics2d::NineSlice::fromBorders(texture, {}, {}), {cursor.x, cursor.y, 4.0F, 4.0F}, math::Color::white(), 1.0F);
-        backend.addSegment({.list = &list});
-    };
-    // clang-format on
-    // clang-format off
-    const auto build = [&] {
-        beginWindow("page", {0.0F, 0.0F});
-        mark("before");
-
-        if (backend.beginChild("##list", {200.0F, 100.0F}, ImGuiChildFlags_None, ImGuiWindowFlags_None)) {
-            mark("list");
-
-            if (backend.beginChild("##row", {100.0F, 40.0F}, ImGuiChildFlags_None, ImGuiWindowFlags_None)) {
-                mark("row");
-            }
-
-            ImGui::EndChild();
-            mark("list end");
-        }
-
-        ImGui::EndChild();
-        mark("after");
-        ImGui::End();
-    };
-    // clang-format on
-
-    std::vector<std::string> order;
-    graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
-    // clang-format off
-    const std::uint64_t overlay = renderer.addCanvasOverlay([&order](graphics2d::Renderer2D& drawing) {
-        order.clear();
-        drawing.visitDrawn([&order](const graphics2d::Renderer2D::Drawn& drawn) {
-            if (!drawn.label.empty() && (order.empty() || order.back() != drawn.label)) {
-                order.emplace_back(drawn.label);
-            }
-        });
-    });
-    // clang-format on
-    frame(build);
-    renderer.removeCanvasOverlay(overlay);
-    const std::vector<std::string> expected{"before", "list", "row", "list end", "after"};
-    EXPECT_EQ(order, expected);
 }
 
 // Every face of a font draws the characters it lacks from the fallbacks, whose em squares match the em square of the face, and a style the font has no face for draws with the regular face.

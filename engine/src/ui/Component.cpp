@@ -878,7 +878,7 @@ void Component::draw(Context& context) {
     ImGui::PopID();
 }
 
-// The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it and the child windows it begins, such as scroll areas, take too, while popups, tooltips and the other windows of their own keep their look.
+// The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it, the content of its scroll areas included, take too, while popups, tooltips and the other windows of their own keep their look.
 // A plain opacity multiplies the colors of every draw, which matches a group only while nothing the node draws lies over something else it draws, so the node opens a group only for overlapping draws or for effects that need its whole image.
 // The move and the scale of the style and of a motion change only how the node looks, so its items keep their input where its layout put them.
 void Component::renderPainted(Context& context, const math::Rect& bounds) {
