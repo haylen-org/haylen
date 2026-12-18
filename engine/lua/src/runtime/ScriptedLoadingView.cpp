@@ -70,8 +70,8 @@ void ScriptedLoadingView::render(haylen::core::Engine&, const haylen::core::Scen
     call("render", &progress);
 }
 
-void ScriptedLoadingView::renderUi(haylen::core::Engine&, const haylen::core::SceneLoad::Progress& progress) {
-    call("renderUi", &progress);
+void ScriptedLoadingView::ui(haylen::core::Engine&, const haylen::core::SceneLoad::Progress& progress) {
+    call("ui", &progress);
 }
 
 } // namespace haylen::lua

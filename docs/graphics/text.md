@@ -23,7 +23,7 @@ local scene = require('haylen.scene')
 local title = assets.font('fonts/title.ttf', {bakeSize = 64, spread = 12})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(title, 'Island', 40, 40, {size = 96, outlineWidth = 6, outlineColor = '#FF402000'})
     end,
@@ -77,7 +77,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Game over', 960, 540, {size = 96, anchor = {0.5, 0.5}, outlineWidth = 4, outlineColor = '#FF000000', shadowOffset = {6, 6}, shadowColor = '#80000000', shadowBlur = 4})
     end,
@@ -98,7 +98,7 @@ local gold = {stops = {{0, '#FFFFF4C2'}, {0.45, '#FFF6C26B'}, {0.55, '#FFC8861E'
 local frost = graphics2d.newRichText('A [gradient=#FF7FE3FF,#FF2E5BFF]Frost[/gradient] bolt', {size = 48})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Treasure', 960, 300, {size = 120, anchor = {0.5, 0.5}, gradient = gold, outlineWidth = 6, outlineColor = '#FF2A1600'})
         graphics2d.drawText(nil, '-128', 960, 500, {size = 72, anchor = {0.5, 0.5}, rotation = 0.2, gradient = {colors = {'#FFFFE066', '#FFFF3B30'}, angle = 0}})
@@ -116,7 +116,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Ammo 12 / 30', 40.3, 1020.6, {size = 18, pixelSnap = true})
     end,
@@ -136,7 +136,7 @@ local pixel = assets.font('fonts/pixel.fnt', {filter = 'nearest'})
 local digits = assets.load('fonts/digits.png', 'gridFont', {characters = '0123456789', cellWidth = 12, cellHeight = 16, filter = 'nearest'})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(pixel, 'PRESS START', 40, 200, {size = pixel.nativeSize * 2})
         graphics2d.drawText(digits, '1200', 40, 280, {size = 32, shadowOffset = {2, 2}, shadowColor = '#FF000000'})
@@ -212,7 +212,7 @@ local family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
 local fixed = graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = false})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(family, 'Ana 安娜', 100, 100, {size = 48})
         graphics2d.drawText(fixed, 'Ana 安娜', 100, 180, {size = 48})
@@ -258,7 +258,7 @@ ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}, 'dark
 ui.mount(ui.column{ui.label{text = 'Party time \u{1F389}'}, ui.textField{value = 'Ship it \u{1F680}'}}, {placement = 'screen'})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(chat, 'Level up \u{2B50}\u{FE0F}', 40, 400, {size = 48, color = '#C0FFFFFF'})
         graphics2d.drawVector(emoji:glyph('\u{1F525}').image, 40, 480, {width = 128, height = 128, pivotX = 0, pivotY = 0})
@@ -305,7 +305,7 @@ scene.push({
     update = function(self, dt)
         story:update(dt)
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(family, 'السعر 42 دولارًا (USD)', 1000, 100, {size = 32, anchor = {1, 0}})
         graphics2d.drawText(family, 'Hebrew: שלום עולם', 100, 160, {size = 32})
@@ -342,7 +342,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- The path stays whole, so the line breaks at the space before it.
         graphics2d.drawText(nil, 'Saved the game to saves/slot-03/2026-10-21.sav', 100, 100, {size = 32, maxWidth = 420})
@@ -363,7 +363,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- The string stays whole on the second line.
         graphics2d.drawText(nil, "local map = assets.load('levels/forest/map.json')", 100, 100, {size = 28, maxWidth = 520, code = true})
@@ -386,7 +386,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         -- The two lines of the title have about the same width.
         graphics2d.drawText(nil, 'The lighthouse keeper and the storm', 960, 200, {size = 56, maxWidth = 900, align = 'center', anchor = {0.5, 0}, balance = 'allLines'})
@@ -420,7 +420,7 @@ local scene = require('haylen.scene')
 local hint = graphics2d.newRichText('Hold [b]Space[/b] to run.', {size = 28})
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         local width, height = hint:size(300)
         graphics2d.drawRect({100, 100, width, height}, '#C0000000')
@@ -469,7 +469,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Captain Marigold of the Northern Sea', 960, 560, {size = 48, maxWidth = 360, wrap = false, minScale = 0.5, anchor = {0.5, 0.5}})
     end,
@@ -627,7 +627,7 @@ scene.push({
             line.visibleCharacters = -1
         end
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         line:draw(290, 820)
     end,

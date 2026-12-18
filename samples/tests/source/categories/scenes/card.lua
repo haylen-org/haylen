@@ -42,7 +42,7 @@ end
 
 -- Loads in ten steps that report their progress, which a loading view shows, and fails halfway when the card was made to fail.
 function Card:load(context)
-    self:report('load', context.params)
+    self:report('load', context.parameters)
     for step = 1, 10 do
         if self.work > 0 then
             async.sleep(self.work * 100):await()
@@ -58,8 +58,8 @@ function Card:unload()
     self:report('unload')
 end
 
-function Card:enter(params)
-    self:report('enter', params)
+function Card:enter(parameters)
+    self:report('enter', parameters)
     if self.stay then
         timer.after(self.stay, function()
             if scene.top() == self and not scene.transitioning() then

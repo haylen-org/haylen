@@ -106,7 +106,7 @@ scene.push({
         clip.muted = false
         clip.loop = not clip.ended
     end,
-    renderUi = function(self)
+    ui = function(self)
         graphics2d.beginScreen()
         graphics2d.draw(clip.texture, 100, 100, {width = clip.width / 2, height = clip.height / 2, pivotX = 0, pivotY = 0})
         graphics2d.drawText(nil, string.format('%.1f of %.1f seconds, frame %d', clip.time, clip.duration, clip.frameCount), 100, 60)

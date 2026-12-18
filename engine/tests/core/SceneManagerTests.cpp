@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <any>
 #include <cstdint>
 #include <functional>
 #include <iterator>
@@ -29,6 +28,7 @@
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/platform/Event.hpp"
@@ -144,7 +144,7 @@ class SceneManagerTest : public ::testing::Test {
         void render(Engine&, const SceneLoad::Progress&) override {
             ++renders;
         }
-        void renderUi(Engine&, const SceneLoad::Progress&) override {
+        void ui(Engine&, const SceneLoad::Progress&) override {
             ++uiRenders;
         }
 
@@ -174,9 +174,9 @@ TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
     });
     // clang-format on
 
-    scenes.preload(scene, std::string("params"));
+    scenes.preload(scene, Variant::fromString("parameters"));
     ASSERT_NE(context, nullptr);
-    EXPECT_EQ(std::any_cast<std::string>(context->getParams()), "params");
+    EXPECT_EQ(context->getParameters().getString(), "parameters");
     EXPECT_EQ(scene->getLoadProgress().value, 0.25F);
     EXPECT_EQ(scene->getLoadProgress().message, "reading");
     EXPECT_THROW(context->setProgress(1.5F), std::invalid_argument);
@@ -288,10 +288,12 @@ TEST_F(SceneManagerTest, PushesReplacesAndPopsThroughTheLifecycle) {
     EXPECT_EQ(scenes.size(), 2U);
     EXPECT_EQ(scenes.getTop(), overlay.get());
 
-    // A covered scene keeps rendering below a transparent scene, but only the top scene updates.
+    // A covered scene keeps rendering and drawing its interface below a transparent scene, but only the top scene updates.
     fixture.frames(1);
     EXPECT_EQ(first->updates, 1);
+    EXPECT_EQ(first->lateUpdates, 1);
     EXPECT_EQ(first->renders, 3);
+    EXPECT_EQ(first->uiRenders, 3);
 
     // The lifetime of a scene ends when it unloads, and a scene that loads again gives a new one.
     const Lifetime covering = overlay->getLifetime();
@@ -341,7 +343,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     auto effect = std::make_shared<test::RecordingEffect>(0.5F, 0.5F);
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loading = test::RecordingScene::Load::Deferred;
-    scenes.replace(game, {.transition = {.duration = 1.0F, .effect = effect}, .params = std::string("level 3"), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
+    scenes.replace(game, {.transition = {.duration = 1.0F, .effect = effect}, .parameters = Variant::fromString("level 3"), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
     log.clear();
 
     // The cover takes the menu off the screen while it still updates.
@@ -364,7 +366,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 1U);
     fixture.frames(3, 0.25);
     EXPECT_EQ(effect->progresses.back(), 0.5F);
-    EXPECT_EQ(std::any_cast<std::string>(game->loadParams), "level 3");
+    EXPECT_EQ(game->loadParameters.getString(), "level 3");
 
     // Once loaded, the game enters and the reveal plays the rest of the effect.
     log.clear();
@@ -372,7 +374,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     fixture.frames(1, 0.25);
     EXPECT_EQ(log, (std::vector<std::string>{"sceneLoaded game", "game:enter", "sceneEntered game", "transitionInStarted menu>game"}));
     EXPECT_EQ(game->getState(), Scene::State::Entering);
-    EXPECT_EQ(std::any_cast<std::string>(game->enterParams), "level 3");
+    EXPECT_EQ(game->enterParameters.getString(), "level 3");
     EXPECT_EQ(effect->progresses.back(), 0.5F);
     fixture.frames(1, 0.25);
     EXPECT_FLOAT_EQ(effect->progresses.back(), 0.75F);
@@ -886,7 +888,7 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     // The game loads while the menu runs, without any change.
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loading = test::RecordingScene::Load::Deferred;
-    scenes.preload(game, std::string("save 2"), [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); });
+    scenes.preload(game, Variant::fromString("save 2"), [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); });
     EXPECT_EQ(game->getState(), Scene::State::Loading);
     EXPECT_FALSE(scenes.isTransitioning());
     const int updates = menu->updates;
@@ -898,12 +900,12 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     EXPECT_EQ(game->getState(), Scene::State::Loaded);
     EXPECT_EQ(preloads, std::vector<SceneManager::Outcome>{SceneManager::Outcome::Completed});
 
-    // A change takes the loaded scene at once, with the `params` of its preload.
+    // A change takes the loaded scene at once, with the `parameters` of its preload.
     log.clear();
     scenes.replace(game);
     fixture.frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{"menu:exitTransitionStarted", "menu:exit", "menu:unload", "game:enter", "game:enterTransitionFinished"}));
-    EXPECT_EQ(std::any_cast<std::string>(game->enterParams), "save 2");
+    EXPECT_EQ(game->enterParameters.getString(), "save 2");
 
     // A change that takes a scene still loading waits only for the rest of its load.
     auto next = std::make_shared<test::RecordingScene>("next", log);
@@ -934,13 +936,13 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     fixture.frames(1);
     EXPECT_EQ(others, std::vector<SceneManager::Outcome>{SceneManager::Outcome::Completed});
 
-    // A preloaded scene keeps the `params` of its preload.
+    // A preloaded scene keeps the `parameters` of its preload.
     auto keyed = std::make_shared<test::RecordingScene>("keyed", log);
     scenes.preload(keyed);
-    scenes.push(keyed, {.params = 3});
+    scenes.push(keyed, {.parameters = Variant::fromInteger(3)});
     fixture.frames(4, 0.125);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_STREQ(fixture.engine().getError()->what(), "A preloaded scene keeps the \"params\" of its preload.");
+    EXPECT_STREQ(fixture.engine().getError()->what(), "A preloaded scene keeps the \"parameters\" of its preload.");
 }
 
 TEST_F(SceneManagerTest, SettlesPreloadsWhoseSceneFailsToUnload) {

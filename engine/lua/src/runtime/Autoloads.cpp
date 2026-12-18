@@ -179,15 +179,23 @@ void Autoloads::update(haylen::core::Engine& engine, float deltaSeconds) {
     }
 }
 
+void Autoloads::lateUpdate(haylen::core::Engine& engine, float deltaSeconds) {
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        if (canProcess(engine, entries[index])) {
+            call(entries[index], "lateUpdate", 1, [deltaSeconds](lua_State* L) { lua_pushnumber(L, deltaSeconds); });
+        }
+    }
+}
+
 void Autoloads::render() {
     for (std::size_t index = 0; index < entries.size(); ++index) {
         call(entries[index], "render");
     }
 }
 
-void Autoloads::renderUi() {
+void Autoloads::ui() {
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        call(entries[index], "renderUi");
+        call(entries[index], "ui");
     }
 }
 

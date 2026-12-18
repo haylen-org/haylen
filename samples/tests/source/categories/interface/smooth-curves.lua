@@ -224,7 +224,7 @@ function SmoothCurves:drawScrolledShapes(area)
 end
 
 -- The capture begins after the screen canvas that shows it, so the GUIs drawn after this hook land in it and the canvas shows them in the same frame. A transition renders the scene into its own image, where the shapes draw straight.
-function SmoothCurves:renderUi()
+function SmoothCurves:ui()
     local shapes = self.gui and self.gui:bounds('shapes')
     if not shapes then
         return

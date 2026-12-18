@@ -1382,7 +1382,7 @@ The Haylen Island screens use a small part of the catalog. The menu is the logo 
 
 ## Immediate mode UI with haylen.imgui
 
-The module [`haylen.imgui`](../lua-api/imgui.md) is Dear ImGui for Lua. Your app builds its windows again every frame from its own state, usually in the `renderUi` callback of a scene. Widgets that edit a value return whether it changed, and the new value.
+The module [`haylen.imgui`](../lua-api/imgui.md) is Dear ImGui for Lua. Your app builds its windows again every frame from its own state, usually in the `ui` callback of a scene. Widgets that edit a value return whether it changed, and the new value.
 
 ```lua
 local imgui = require('haylen.imgui')
@@ -1390,7 +1390,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     speed = 120,
-    renderUi = function(self)
+    ui = function(self)
         if imgui.beginWindow('Tuning', {x = 20, y = 20, width = 420, height = 200}) then
             local changed
             changed, self.speed = imgui.sliderFloat('Speed', self.speed, 0, 400)

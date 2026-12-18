@@ -34,8 +34,7 @@ Pause.stripHeight = 110
 local PauseMenu = haylen.class('PauseMenu', Overlay)
 PauseMenu.processMode = 'whenPaused'
 
-function PauseMenu:enter(params)
-    self.journal = params.journal
+function PauseMenu:enter()
     self.seconds = 0
     haylen.setPaused(true)
     self:card('Paused', {ui.label{id = 'time', text = 'Paused for 0 seconds', color = 'textMuted'}})
@@ -161,7 +160,7 @@ function Pause:collideCoins()
 end
 
 -- The test does not update while the pause menu is on top of it, so the status line changes as it renders.
-function Pause:renderUi()
+function Pause:ui()
     local text = haylen.paused() and 'The game is paused: the coins and the "pausable" timer stop while the "always" timer counts on.' or 'The game runs, so both timers count and the coins bounce.'
     if text ~= self.shown then
         self.shown = text

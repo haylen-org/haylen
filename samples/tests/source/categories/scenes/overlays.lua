@@ -129,7 +129,7 @@ function Overlays:update(dt)
 end
 
 -- Rendering goes on under the overlays while updates stop, so the status line changes here, where it shows how long the world has been standing still.
-function Overlays:renderUi()
+function Overlays:ui()
     local overlays = scene.size() - self.depth
     local text = string.format('%d %s on the island, which updated %d times.', overlays, overlays == 1 and 'overlay is' or 'overlays are', self.updates)
     if text ~= self.shown then

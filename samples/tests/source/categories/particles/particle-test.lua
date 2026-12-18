@@ -169,7 +169,7 @@ function ParticleTest:held()
     return self.pointer.down or input.down('fire')
 end
 
-function ParticleTest:renderUi()
+function ParticleTest:ui()
     if self.stage and self.cursor then
         self.pointer:draw()
     end
