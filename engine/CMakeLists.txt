@@ -1312,7 +1312,6 @@ elseif(APPLE)
     src/platform/apple/ApplePowerSaving.mm
     src/platform/apple/AppleThermalState.mm
     src/platform/apple/ApplePresenter.mm
-    src/platform/apple/AppleRuntime.mm
     src/platform/apple/AppleScroll.mm
     src/platform/apple/AppleScenes.mm
     src/platform/apple/AppleScreens.mm

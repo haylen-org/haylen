@@ -15,7 +15,6 @@ class PortHost final : public platform::NativeHost {
 
     [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice() override;
     [[nodiscard]] bool prepareGpuDevice() override;
-    [[nodiscard]] audio::Mixer::Setup getAudioSetup() const override;
 
   private:
     std::unique_ptr<port::Host> host;

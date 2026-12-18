@@ -42,7 +42,7 @@ JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenPayload_nativeShare(JNIEnv*, jclas
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenBridge_nativeEmit(JNIEnv* env, jclass, jbyteArray event, jbyteArray payload, jobjectArray buffers, jboolean retain, jboolean batched) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::BridgeRelay::emit(haylen::platform::JavaBridge::toString(*env, event), haylen::platform::JavaBridge::toString(*env, payload), haylen::platform::JavaBridge::toBuffers(*env, buffers), {.retain = retain == JNI_TRUE, .batched = batched == JNI_TRUE}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::BridgeRelay::emitOrKeep({.name = haylen::platform::JavaBridge::toString(*env, event), .json = haylen::platform::JavaBridge::toString(*env, payload), .buffers = haylen::platform::JavaBridge::toBuffers(*env, buffers), .options = {.retain = retain == JNI_TRUE, .batched = batched == JNI_TRUE}}); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenOverlayLayer_nativeReserveInsets(JNIEnv* env, jclass, jbyteArray key, jint left, jint top, jint right, jint bottom) {

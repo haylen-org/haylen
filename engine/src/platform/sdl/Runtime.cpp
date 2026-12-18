@@ -242,6 +242,15 @@ void Runtime::onQuit(void* state, SDL_AppResult) {
     // clang-format on
 }
 
+// The audio library of the engine plays through the device of the system on the platforms of SDL but the web. A page plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and its one thread delivers every message only once the frame returns, so the debugger never halts inside a frame there.
+Player::Options Runtime::getPlayerOptions() noexcept {
+#if defined(__EMSCRIPTEN__)
+    return {.audioDevice = false, .keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .canHaltFrames = false};
+#else
+    return {.audioDevice = true, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true};
+#endif
+}
+
 // Debug builds validate every call of the graphics API, and the app picks the GPU of a machine that has two.
 gpu::DeviceOptions Runtime::getDeviceOptions() noexcept {
 #if defined(NDEBUG)
@@ -259,7 +268,7 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 #endif
     try {
-        Player::create(argc, argv, std::make_unique<Host>(*this));
+        Player::create(argc, argv, std::make_unique<Host>(*this), getPlayerOptions());
         playerCreated = true;
     } catch (const std::exception& error) {
         return failStart(std::format("The player could not start: {}", error.what()));

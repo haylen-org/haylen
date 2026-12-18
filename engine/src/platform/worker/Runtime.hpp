@@ -14,6 +14,7 @@
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
 #include "platform/GraphicsStartup.hpp"
+#include "platform/Player.hpp"
 #include "platform/Touches.hpp"
 #include "platform/worker/Events.hpp"
 #include "platform/worker/Gamepads.hpp"
@@ -104,6 +105,7 @@ class Runtime final {
     static void onFrame(void* state);
     [[nodiscard]] static bool hasAnimationFrames() noexcept;
     [[nodiscard]] static gpu::DeviceOptions getDeviceOptions() noexcept;
+    [[nodiscard]] static Player::Options getPlayerOptions() noexcept;
 
     [[nodiscard]] int initialize(int argc, char* argv[]);
     void frame();

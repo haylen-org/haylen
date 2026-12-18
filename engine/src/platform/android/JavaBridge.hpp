@@ -24,7 +24,7 @@ namespace haylen::platform {
 // Calls into the Java side of the `haylen` Android library: the platform bridge of `dev.haylen.HaylenBridge`, the plugins of `dev.haylen.HaylenPlugins`, the text input of `dev.haylen.HaylenTextInput`, the orientation lock, the back callback and the system services of `dev.haylen.HaylenActivity`, the screens of plugins of `dev.haylen.HaylenScreens`, the elements that screen readers read of `dev.haylen.HaylenAccessibilityTree` and whether the app may reach the local network of `dev.haylen.HaylenNetwork`. A native thread attaches to the Java VM the first time it calls Java and detaches when it ends. An exception that a Java method throws never stays pending: it is logged with its stack and cleared, and a call that expects an answer gets a failed one.
 class JavaBridge final {
   public:
-    // Resolves the Java classes the native side calls, including the HTTP transport of Varn, which `JNI_OnLoad` does because the app class loader is still in reach there, and reads the plugins that the process loaded before. Returns the JNI version, or `JNI_ERR` when the APK lacks a class.
+    // Resolves the Java classes the native side calls, including the HTTP transport of Varn, which `JNI_OnLoad` does because the app class loader is still in reach there, reads the plugins that the process loaded before and hands the bridge relay the events that Java kept until the library loaded. Returns the JNI version, or `JNI_ERR` when the APK lacks a class.
     static jint load(JavaVM* vm);
 
     // Hands a call to the Java handler registry with the byte buffers of its parameters as byte arrays, and the registry answers through the bridge relay.
@@ -32,9 +32,6 @@ class JavaBridge final {
 
     // Tells the Java handler of a call that the app gave it up.
     static void cancel(std::uint64_t id);
-
-    // Tells the Java bridge whether an app runs, which is when the engine takes native events. Java keeps the events meanwhile.
-    static void setAppRunning(bool value);
 
     // Hands the JSON report of the error that stopped the app to the plugins.
     static void reportError(std::string_view reportJson);
@@ -151,7 +148,6 @@ class JavaBridge final {
     static jclass bridgeClass;
     static jmethodID dispatchMethod;
     static jmethodID cancelMethod;
-    static jmethodID setAppRunningMethod;
     static jclass pluginsClass;
     static jmethodID reportErrorMethod;
     static jclass textInputClass;
