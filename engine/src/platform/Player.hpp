@@ -205,15 +205,6 @@ class Player final {
         bool playing = true;
     };
 
-    // An app that launched the one that plays, which starts again from its package with its development session, its native access and its launch arguments when that app quits.
-    struct Launcher {
-        std::shared_ptr<io::Package> package;
-        std::unique_ptr<DevelopmentSession> development;
-        bool nativeAccess = true;
-        std::vector<std::string> arguments;
-        ReturnOverlayStyle returnOverlay{};
-    };
-
     [[nodiscard]] static Player& getCurrent() noexcept;
 
     // The execution budget of the development session, which times every call of the player into the engine, or null for an app that plays as it ships.
@@ -248,9 +239,6 @@ class Player final {
     App pending;
     std::shared_ptr<io::Package> package;
     std::unique_ptr<core::Engine> engine;
-
-    // The apps that launched the one that plays, the latest last.
-    std::vector<Launcher> launchers;
 
     // What the platform reported last, which every new app hears when it starts, so an app that restarts in the background, such as under the activity of a screen on Android, starts there and draws nothing.
     ReportedState reported;
