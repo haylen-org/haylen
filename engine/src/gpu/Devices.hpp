@@ -1,25 +1,45 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/gpu/Surface.hpp"
 
 namespace haylen::gpu {
 
-// Makes the device of each graphics API that the build compiled, which `HAYLEN_GRAPHICS_APIS` lists, and orders the APIs a platform tries when it opens its window.
+// Makes the device of each graphics API that the build compiled, which `HAYLEN_GRAPHICS_APIS` lists, or that a provider added, and orders the APIs a platform tries when it opens its window. Every function runs on the frame thread.
 class Devices final {
   public:
-    // The APIs this build compiled, in the default order of preference of the platforms: the API of a port, Metal, Direct3D 12, Direct3D 11, Vulkan, WebGPU, OpenGL, OpenGL ES and WebGL2.
-    [[nodiscard]] static std::span<const Device::Api> getApis() noexcept;
+    // The devices of a graphics API that an owner adds, which answer in place of the device that the build compiled for that API while the owner lasts.
+    class Provider {
+      public:
+        Provider() = default;
+        Provider(const Provider&) = delete;
+        Provider& operator=(const Provider&) = delete;
+        virtual ~Provider() = default;
 
-    // The APIs to try in order: the preferred ones that the build compiled, then the other compiled ones in the default order.
+        // Starts what the device needs before `create` and returns whether `create` can run now, as `Devices::prepare` does.
+        [[nodiscard]] virtual bool prepare(const DeviceOptions& options) = 0;
+
+        // Creates the device, drawing into the surface or offscreen when there is none. Throws `std::runtime_error` with a clear sentence when it cannot start.
+        [[nodiscard]] virtual std::unique_ptr<Device> create(const std::optional<Surface>& surface, const DeviceOptions& options) = 0;
+    };
+
+    // The APIs that the build compiled or that a provider added, in the order of `kDefaultOrder`.
+    [[nodiscard]] static std::vector<Device::Api> getApis();
+
+    // The APIs to try in order: the preferred ones of `getApis`, then the others of `getApis` in the default order.
     [[nodiscard]] static std::vector<Device::Api> order(std::span<const Device::Api> preferred);
+
+    // Makes the devices of the API with the provider until the owner ends. Throws `std::runtime_error` for the API `none` and when a provider of an owner that lasts already makes the devices of the API.
+    static void add(Device::Api api, std::unique_ptr<Provider> provider, core::Lifetime owner);
 
     // Whether the API draws through a `GlContext` that the platform creates with the window.
     [[nodiscard]] static bool usesGlContext(Device::Api api) noexcept;
@@ -40,9 +60,19 @@ class Devices final {
     [[nodiscard]] static std::optional<Device::Api> findApi(std::string_view name) noexcept;
 
   private:
-    [[nodiscard]] static std::vector<Device::Api> listCompiledApis();
+    struct Entry {
+        Device::Api api = Device::Api::None;
+        std::unique_ptr<Provider> provider;
+        core::Lifetime owner;
+    };
 
-    static const std::vector<Device::Api> kCompiledApis;
+    // Every API in the default order of preference of the platforms.
+    static constexpr std::array<Device::Api, 9> kDefaultOrder{Device::Api::Port, Device::Api::Metal, Device::Api::Direct3D12, Device::Api::Direct3D11, Device::Api::Vulkan, Device::Api::WebGpu, Device::Api::OpenGl, Device::Api::OpenGlEs, Device::Api::WebGl2};
+
+    [[nodiscard]] static bool isCompiled(Device::Api api) noexcept;
+    [[nodiscard]] static Provider* findProvider(Device::Api api);
+
+    static std::vector<Entry>& entries;
 };
 
 } // namespace haylen::gpu

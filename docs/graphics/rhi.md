@@ -664,3 +664,10 @@ The [context loss check of the web](../tools/testing.md#the-context-loss-check-o
 ## Writing a device
 
 A new graphics API of the repository gets a folder in `engine/src/gpu/<api>/` with a `device.cmake`, which adds its sources to `haylen-gpu` and defines `HAYLEN_GPU_<API>`, a value in `gpu::Device::Api` and `kApiNames`, its shader language in `gpu::Device::Language`, a case in `gpu::Devices`, a place in the default order of its platforms and its shader languages in `haylen_shader_languages_<api>` of `engine/cmake/haylen-gpu.cmake`, and its name in `TestCommand.GRAPHICS_APIS` of `tools/haylen/cli/commands/test.py`, which `tools/tests/repository/test_graphics_api_names.py` checks. The GPU tests then run the whole conformance suite and the reference images on it. A graphics API that the repository cannot hold, such as the API of a game console, comes through a [port](../platform/ports.md) instead.
+
+The class `gpu::Devices` also takes providers of devices. The call `gpu::Devices::add(api, provider, owner)` hands the devices of a graphics API to a `gpu::Devices::Provider` until its owner, a `core::Lifetime`, ends. Its `prepare` and `create` then answer for that API in place of the device that the build compiled, and the API joins `getApis` in the default order. A second provider of an API whose owner still lasts is refused with an error. The tests use it to start devices of APIs that the machine lacks, and to start devices that refuse to start.
+
+```cpp
+core::LifetimeSource owner;
+gpu::Devices::add(gpu::Device::Api::Vulkan, std::make_unique<RefusingProvider>(), owner.getLifetime());
+```

@@ -24,8 +24,7 @@ math::Color GpuFixture::Pixels::at(int x, int y) const {
 std::vector<gpu::Device::Api> GpuFixture::getTestedApis() {
     const std::string requested = Environment::get("HAYLEN_TEST_GRAPHICS_API");
     if (requested.empty()) {
-        const std::span<const gpu::Device::Api> compiled = gpu::Devices::getApis();
-        return {compiled.begin(), compiled.end()};
+        return gpu::Devices::getApis();
     }
 
     return {gpu::Devices::findApi(requested).value_or(gpu::Device::Api::None)};
