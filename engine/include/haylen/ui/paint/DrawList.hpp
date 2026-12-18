@@ -44,6 +44,12 @@ class DrawList final {
         graphics2d::Box2D box;
     };
 
+    // A filled polygon, whose outline fades over a fringe one pixel wide, with its points kept in storage that the next recording of the command reuses.
+    struct Polygon {
+        std::vector<math::Vec2> points;
+        math::Color color;
+    };
+
     // A text laid out once, drawn with the top left of its block at the position, with the characters it shows kept for tools that read what the UI drew.
     struct Text {
         std::shared_ptr<const text::Layout> layout;
@@ -99,7 +105,7 @@ class DrawList final {
         PaintLayer layer = PaintLayer::Highlight;
     };
 
-    using Command = std::variant<Shape, Glass, Box, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, Children, Layer>;
+    using Command = std::variant<Shape, Glass, Box, Polygon, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, Children, Layer>;
 
     // Forgets the commands and keeps the storage they used.
     void clear() noexcept {
