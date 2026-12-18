@@ -61,7 +61,13 @@ class CallbackEntries:
 
     def c_callbacks(self) -> dict[str, list[str]]:
         """The callbacks whose signature only a C interface hands over."""
-        return {callback: places for callback, places in self.callbacks().items() if any(CallbackEntries.C_SIGNATURE.search(head) for head in self.heads(callback))}
+        return {callback: places for callback, places in self.callbacks().items() if any(CallbackEntries.is_c_signature(head) for head in self.heads(callback))}
+
+    @staticmethod
+    def is_c_signature(head: str) -> bool:
+        """Whether a declaration names a type that only a C interface hands over and takes no reference, which C has none of."""
+        parameters = head[head.index("(") :]
+        return CallbackEntries.C_SIGNATURE.search(head) is not None and "&" not in parameters
 
     def heads(self, callback: str) -> list[str]:
         """The declarations and definitions of a static member function up to the end of their parameter lists."""

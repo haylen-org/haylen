@@ -193,7 +193,7 @@ void WindowService::enterDesktopFullscreen(std::string_view displayId, const std
         return;
     }
 
-    const SDL_DisplayID display = sdl::Window::findDisplay(*found);
+    const SDL_DisplayID display = Runtime::findDisplay(*found);
     const std::optional<SDL_DisplayMode> exclusive = mode ? findMode(display, *mode) : std::nullopt;
     if (mode && !exclusive) {
         answer({.state = SystemAnswer::State::Unsupported, .message = std::format("SDL lists no fullscreen mode of {} by {} pixels at {} frames per second.", mode->width, mode->height, mode->refreshRate)});
