@@ -9,6 +9,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/SceneView.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/text/Direction.hpp"
@@ -88,6 +89,22 @@ TEST_F(NavigationTest, ShowsTheRootScreenInTheAreaOfItsStack) {
     clearEvents();
     click(*home->getGui(), "open");
     EXPECT_EQ(findLastEvent("click").id, "open");
+}
+
+// The render stage of a view that does not show the current scenes draws no screen, so a screen draws its world once in each frame.
+TEST_F(NavigationTest, RendersTheScreensOnlyInTheCurrentView) {
+    const auto home = make("home");
+    const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    frames(2);
+    const int rendered = home->renders;
+
+    const haylen::core::SceneView other{};
+    getUi().render(getEngine(), {.view = &other});
+    EXPECT_EQ(home->renders, rendered);
+
+    const haylen::core::SceneView current{.current = true};
+    getUi().render(getEngine(), {.view = &current});
+    EXPECT_EQ(home->renders, rendered + 1);
 }
 
 // The frame never moves or rebuilds while the screens slide inside the area of the stack, which cuts them at its edges.
