@@ -40,9 +40,10 @@ The platform also reports the frame of the on-screen keyboard. When the keyboard
 
 ### Typing without a field of the UI
 
-The function `window.setKeyboardVisible(true)` of [`haylen.window`](../lua-api/window.md) opens the same native field without a text field of the UI. It is for apps that read typing themselves. The runtime turns the edits into the `character` events, and the `backspace`, `enter`, `tab` and `escape` key events, that a physical keyboard would send. A scene reads them in its [`event` callback](../lua-api/input.md). Text inside an open composition types once the input method commits it. The text inputs of [`haylen.imgui`](../lua-api/imgui.md) use this plain keyboard too.
+The function `window.setKeyboardVisible(true)` of [`haylen.window`](../lua-api/window.md) opens the same native field without a text field of the UI. It is for apps that read typing themselves. The runtime turns the edits into the `character` events, and the `backspace`, `enter`, `tab` and `escape` key events, that a physical keyboard would send. A scene reads them through [`input.on`](../lua-api/input.md#inputontype-fn-options). Text inside an open composition types once the input method commits it. The text inputs of [`haylen.imgui`](../lua-api/imgui.md) use this plain keyboard too.
 
 ```lua
+local input = require('haylen.input')
 local scene = require('haylen.scene')
 local window = require('haylen.window')
 
@@ -50,11 +51,7 @@ scene.push({
     typed = '',
     enter = function(self)
         window.setKeyboardVisible(true)
-    end,
-    event = function(self, e)
-        if e.type == 'character' then
-            self.typed = self.typed .. e.character
-        end
+        input.on('character', function(e) self.typed = self.typed .. e.character end, {owner = self})
     end,
 })
 ```

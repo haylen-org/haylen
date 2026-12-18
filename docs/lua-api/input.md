@@ -10,6 +10,27 @@ local input = require('haylen.input')
 
 The engine updates the devices and the action map once at the start of every frame. A state such as `input.keyPressed` or `input.pressed` stays `true` for that whole frame, in every scene callback, and is `false` again on the next frame. Read these frame states in `update`. In `fixedUpdate`, read actions with [`input.stepPressed`](#inputsteppressedaction), [`input.stepReleased`](#inputstepreleasedaction) and [`input.stepDown`](#inputstepdownaction), which give each press to exactly one fixed step. Positions are in design coordinates, the space that `design` of `haylen.json` sets. The [input guide](../input/input.md#frame-timing) explains why.
 
+## Listening
+
+### input.on(type, fn, options)
+
+Calls `fn(event)` for every input of the player of the kind `type`, such as `'keyDown'` or `'touchBegan'`, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. Its method `disconnect()` stops the listener. The listeners hear each input in the order it arrived, at the start of the frame after it arrived, before the scenes update. The table `options` is optional and takes one key.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner of the listener, whose end ends it, as [owners](events.md#owners) describe. |
+
+The owner also decides when the listener hears input. A [scene](scene.md#input) hears it only while it is the top scene and takes input. Any other owner, such as an autoload, hears it while its `processMode` field runs in the current pause state, and a listener without an owner hears it while the game is not paused. No listener hears input while an error stopped the app. A kind that is no input raises `The input "<type>" is unknown. Listen to one of "keyDown", ...`, with every kind that the [events](#events) list.
+
+```lua
+local input = require('haylen.input')
+
+local hud = {processMode = 'always'}
+input.on('mouseDown', function(event)
+    print('Clicked at ' .. event.x .. ', ' .. event.y .. ' with the ' .. event.button .. ' button.')
+end, {owner = hud})
+```
+
 ## Keyboard
 
 Keys have the names that [Key names](#key-names) lists, such as `'space'`, `'leftShift'` or `'f3'`. An unknown name raises a bad argument error with `unknown value '<name>'`.
@@ -988,14 +1009,17 @@ local field = {text = '', caret = 0}
 scene.push({
     enter = function(self)
         input.editText({text = field.text, x = 200, y = 300, width = 600, height = 64, returnKey = 'done'})
-    end,
-    event = function(self, event)
-        if event.type == 'textEdited' and event.field == 4294967296 then
-            field.text, field.caret, field.composing = event.text, event.selectionStart, event.compositionStart
-            input.editText({text = field.text, selectionStart = field.caret, x = 200, y = 300, width = 600, height = 64, returnKey = 'done'})
-        elseif event.type == 'textAction' and event.field == 4294967296 then
-            input.finishText()
-        end
+        input.on('textEdited', function(event)
+            if event.field == 4294967296 then
+                field.text, field.caret, field.composing = event.text, event.selectionStart, event.compositionStart
+                input.editText({text = field.text, selectionStart = field.caret, x = 200, y = 300, width = 600, height = 64, returnKey = 'done'})
+            end
+        end, {owner = self})
+        input.on('textAction', function(event)
+            if event.field == 4294967296 then
+                input.finishText()
+            end
+        end, {owner = self})
     end,
     render = function(self)
         graphics2d.beginScreen()
@@ -2116,7 +2140,7 @@ scene.push({
 
 ## Events
 
-A scene with an `event(self, e)` hook receives every input event of the player as a table, as soon as it arrives and before the frame that uses it. The changes of the window and the system, such as the app going to the background, reach the listeners of [`haylen.events`](events.md#engine-events) instead. The field `type` names the event, and the other fields depend on the type. Positions and movements are in design coordinates. An event of a display that a plugin provides, such as the car display of CarPlay, carries the id of that display in `display`, with its positions in the points of that display, as the [input guide](../input/input.md#input-of-other-displays) explains. Key, character, mouse and touch events also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held when the event happened.
+The listeners of [`input.on`](#inputontype-fn-options) receive every input of the player as a table, at the start of the frame after it arrived. The changes of the window and the system, such as the app going to the background, reach the listeners of [`haylen.events`](events.md#engine-events) instead. The field `type` names the kind of the input, and the other fields depend on the kind. Positions and movements are in design coordinates. An input of a display that a plugin provides, such as the car display of CarPlay, carries the id of that display in `display`, with its positions in the points of that display, as the [input guide](../input/input.md#input-of-other-displays) explains. Key, character, mouse and touch inputs also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held when the input happened.
 
 | Type | Fields |
 | --- | --- |
@@ -2133,25 +2157,23 @@ A scene with an `event(self, e)` hook receives every input event of the player a
 The name `repeat` is a word of Lua, so read it as `e['repeat']`.
 
 ```lua
+local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 scene.push({
-    event = function(self, e)
-        if e.type == 'keyDown' and not e['repeat'] then
-            print('Key ' .. e.key .. '.')
-        elseif e.type == 'character' then
-            print('Typed ' .. e.character .. '.')
-        elseif e.type == 'mouseDown' and e.modifiers.shift then
-            print('Shift click with ' .. e.button .. ' at ' .. e.x .. ', ' .. e.y .. '.')
-        elseif e.type == 'touchBegan' then
-            for _, touch in ipairs(e.touches) do
-                if touch.changed then
-                    print('Finger ' .. touch.id .. ' at ' .. touch.x .. ', ' .. touch.y .. '.')
-                end
+    enter = function(self)
+        input.on('keyDown', function(e)
+            if not e['repeat'] then
+                print('Key ' .. e.key .. '.')
             end
-        elseif e.type == 'mouseLeave' then
-            print('The mouse left the window.')
-        end
+        end, {owner = self})
+        input.on('character', function(e) print('Typed ' .. e.character .. '.') end, {owner = self})
+        input.on('mouseDown', function(e)
+            if e.modifiers.shift then
+                print('Shift click with ' .. e.button .. ' at ' .. e.x .. ', ' .. e.y .. '.')
+            end
+        end, {owner = self})
+        input.on('mouseLeave', function() print('The mouse left the window.') end, {owner = self})
     end,
 })
 ```

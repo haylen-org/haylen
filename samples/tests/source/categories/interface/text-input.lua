@@ -38,6 +38,7 @@ function TextInput:init(entry)
 end
 
 function TextInput:enter()
+    self:hearInput({'textAction', 'character', 'keyDown'}, TextInput.hearTyping)
     self:frame{
         hint = 'Focus the message field: on a phone or a tablet the keyboard opens and every GUI moves up above it. Try an input method such as Japanese, whose composing text shows underlined. The plain keyboard button types into the line above it without a text field.',
         code = TextInput.code,
@@ -106,7 +107,7 @@ function TextInput.platformTable()
 end
 
 -- The platform events behind the fields, and the typing of the plain keyboard, which arrives as characters and editing keys.
-function TextInput:event(event)
+function TextInput:hearTyping(event)
     if event.type == 'textAction' then
         self:record('Text action "' .. event.action .. '"')
     elseif self.plain and not ui.usingKeyboard() then

@@ -12,17 +12,13 @@
 
 struct lua_State;
 
-namespace haylen::platform {
-struct Event;
-}
-
 namespace haylen::core {
 class Engine;
 }
 
 namespace haylen::lua {
 
-// The autoloads of an app: Lua modules that load before the first scene and live for the whole app. Each one is the table its module returns, which `require` returns again and `haylen.autoloads.<name>` holds. It receives `start`, `event`, `fixedUpdate`, `update`, `lateUpdate`, `render`, `ui` and `stop` when it defines them, and its `processMode` field decides whether it runs while the game is paused.
+// The autoloads of an app: Lua modules that load before the first scene and live for the whole app. Each one is the table its module returns, which `require` returns again and `haylen.autoloads.<name>` holds. It receives `start`, `fixedUpdate`, `update`, `lateUpdate`, `render`, `ui` and `stop` when it defines them, and its `processMode` field decides whether it runs while the game is paused.
 class Autoloads final {
   public:
     // An autoload started or stopped, valid while the event is delivered.
@@ -58,7 +54,6 @@ class Autoloads final {
     // Whether an autoload is the module of the name.
     [[nodiscard]] bool hasModule(std::string_view module) const noexcept;
 
-    void event(haylen::core::Engine& engine, const haylen::platform::Event& event);
     void fixedUpdate(haylen::core::Engine& engine, float stepSeconds);
     void update(haylen::core::Engine& engine, float deltaSeconds);
     void lateUpdate(haylen::core::Engine& engine, float deltaSeconds);

@@ -17,15 +17,11 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/Variant.hpp"
 
-namespace haylen::platform {
-struct Event;
-}
-
 namespace haylen::core {
 
 class Engine;
 
-// A screen of the app, such as a menu or a level. Every scene goes through the same states: it loads, enters the stack, is covered while other scenes sit on top of it, exits and unloads, and a scene that unloaded can load again. Only the top scene receives events and updates, when it is not covered and its process mode lets it run in the current pause state, and scenes below a transparent scene keep rendering. Connections a scene listens with, and any connection added to its scope, end when it unloads.
+// A screen of the app, such as a menu or a level. Every scene goes through the same states: it loads, enters the stack, is covered while other scenes sit on top of it, exits and unloads, and a scene that unloaded can load again. Only the top scene updates and hears the input of the player, when it is not covered and its process mode lets it run in the current pause state, and scenes below a transparent scene keep rendering. A scene hears that input through `input::Input::listen` with its lifetime as the owner, and its listener checks `SceneManager::isTakingInput`. Connections a scene listens with, and any connection added to its scope, end when it unloads.
 class Scene {
   public:
     enum class State : std::uint8_t {
@@ -73,8 +69,6 @@ class Scene {
     virtual void paused(Engine& engine);
     virtual void unpaused(Engine& engine);
 
-    // Hears the input of the player while the scene is on top, and the events of the bus carry every other fact.
-    virtual void event(Engine& engine, const platform::Event& event);
     virtual void fixedUpdate(Engine& engine, float stepSeconds);
     virtual void update(Engine& engine, float deltaSeconds);
 

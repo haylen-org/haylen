@@ -431,7 +431,7 @@ The arrow keys and the stick steer the same ball where no gamepad has sensors, w
 
 ### Input events
 
-A scene with an `event(self, e)` hook receives every input event of the player as a table as soon as it arrives, such as `keyDown`, `mouseDown`, `touchBegan` or `textEdited`. A screen that remaps keys uses it to take the next key the player presses, whatever the action map says. To react when the app leaves the foreground, listen to the lifecycle events instead, such as `appBackground`, as the [lifecycle guide](../core/lifecycle.md#app-states) explains. The reference lists [every event](../lua-api/input.md#events) with its fields.
+The function `input.on` hears one kind of input of the player, such as `keyDown`, `mouseDown`, `touchBegan` or `textEdited`, as a table, at the start of the frame after it arrived. A screen that remaps keys uses it to take the next key the player presses, whatever the action map says. The owner of the listener decides when it hears: a scene only while it is on top and takes input, any other owner while its process mode runs, and the listener ends with its owner. To react when the app leaves the foreground, listen to the lifecycle events instead, such as `appBackground`, as the [lifecycle guide](../core/lifecycle.md#app-states) explains. The reference lists [every event](../lua-api/input.md#events) with its fields.
 
 ```lua
 local input = require('haylen.input')
@@ -439,28 +439,32 @@ local scene = require('haylen.scene')
 
 -- Waits for the next key and binds it to the jump.
 scene.push({
-    event = function(self, e)
-        if e.type == 'keyDown' and not e['repeat'] then
-            input.defineAction({name = 'jump', type = 'button', bindings = {'key:' .. e.key, 'button:south'}})
-            scene.pop()
-        end
+    enter = function(self)
+        input.on('keyDown', function(e)
+            if not e['repeat'] then
+                input.defineAction({name = 'jump', type = 'button', bindings = {'key:' .. e.key, 'button:south'}})
+                scene.pop()
+            end
+        end, {owner = self})
     end,
 })
 ```
 
 ### Input of other displays
 
-A display that a plugin provides, such as the car display of CarPlay or of Android Auto, hands its input to the input of the engine, tagged with the id of the display in the field `display` of the event, which is empty for the window of the app. The input reaches every part of the engine as the input of the window does: the listeners of `input::Input::listen` and the hook `event` of the top scene hear it with its tag. Its keys, such as the directions and the select of a knob, join the keyboard, so the action map and the focus of the UI follow them. Its pointer keeps the points of its display, so it never moves the pointer of the window, never reaches the GUIs of the window and adds its scroll up apart, which `input.mouseScroll(display)` reads. The [displays guide](../platform/displays.md#displays-from-plugins) explains how a plugin provides a display.
+A display that a plugin provides, such as the car display of CarPlay or of Android Auto, hands its input to the input of the engine, tagged with the id of the display in the field `display` of the event, which is empty for the window of the app. The input reaches every part of the engine as the input of the window does: the listeners of `input::Input::listen` and of `input.on` hear it with its tag. Its keys, such as the directions and the select of a knob, join the keyboard, so the action map and the focus of the UI follow them. Its pointer keeps the points of its display, so it never moves the pointer of the window, never reaches the GUIs of the window and adds its scroll up apart, which `input.mouseScroll(display)` reads. The [displays guide](../platform/displays.md#displays-from-plugins) explains how a plugin provides a display.
 
 ```lua
 local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 scene.push({
-    event = function(self, e)
-        if e.display == 'rides-car.carplay' and e.type == 'mouseScroll' then
-            self.panX, self.panY = (self.panX or 0) + e.scrollX, (self.panY or 0) + e.scrollY
-        end
+    enter = function(self)
+        input.on('mouseScroll', function(e)
+            if e.display == 'rides-car.carplay' then
+                self.panX, self.panY = (self.panX or 0) + e.scrollX, (self.panY or 0) + e.scrollY
+            end
+        end, {owner = self})
     end,
 })
 ```

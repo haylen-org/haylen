@@ -12,8 +12,6 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/platform/Event.hpp"
-#include "input/InputBinding.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/ScriptedScene.hpp"
 
@@ -154,15 +152,7 @@ bool Autoloads::canProcess(haylen::core::Engine& engine, const Entry& entry) {
     return engine.getClock().canProcess(mode);
 }
 
-// Autoloads are visited by index, since a callback may add another autoload, and an entry is only read before its callback runs. Input reaches only autoloads that run in the current pause state, like scenes.
-void Autoloads::event(haylen::core::Engine& engine, const haylen::platform::Event& event) {
-    for (std::size_t index = 0; index < entries.size(); ++index) {
-        if (!event.isInput() || canProcess(engine, entries[index])) {
-            call(entries[index], "event", 1, [&event](lua_State* L) { lua::input::InputBinding::pushEvent(L, event); });
-        }
-    }
-}
-
+// Autoloads are visited by index, since a callback may add another autoload, and an entry is only read before its callback runs.
 void Autoloads::fixedUpdate(haylen::core::Engine& engine, float stepSeconds) {
     for (std::size_t index = 0; index < entries.size(); ++index) {
         if (canProcess(engine, entries[index])) {

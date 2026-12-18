@@ -9,9 +9,13 @@
 #include <vector>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneLoad.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/platform/Event.hpp"
 
 namespace haylen::test {
 
@@ -26,8 +30,17 @@ class RecordingScene final : public core::Scene {
 
     RecordingScene(std::string label, std::vector<std::string>& entries, bool see = false, core::ProcessMode processMode = core::ProcessMode::Inherit) : name(std::move(label)), log(entries), transparent(see), mode(processMode) {}
 
-    void load(core::Engine&, core::SceneLoad& context) override {
+    // The scene hears the input of the player from its load until it unloads, while it takes input, and logs it as `name:event`.
+    void load(core::Engine& engine, core::SceneLoad& context) override {
         record("load");
+        const core::SceneManager& scenes = engine.getService<core::SceneManager>();
+        // clang-format off
+        engine.getInput().listen([this, &scenes](const platform::Event&) {
+            if (scenes.isTakingInput(*this)) {
+                record("event");
+            }
+        }, getLifetime());
+        // clang-format on
         loadParameters = context.getParameters();
 
         for (const std::string& group : groups) {
@@ -69,9 +82,6 @@ class RecordingScene final : public core::Scene {
     }
     void unpaused(core::Engine&) override {
         record("unpaused");
-    }
-    void event(core::Engine&, const platform::Event&) override {
-        record("event");
     }
     void fixedUpdate(core::Engine&, float) override {
         ++fixedSteps;

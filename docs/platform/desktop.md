@@ -98,17 +98,20 @@ end
 A window without a title bar moves with `window.startDrag()`. The function hands the window to the system for as long as the left mouse button stays down. The system moves the window smoothly, even while the app is busy, and the app hears the release of the button once the drag ends. So call it on the press of the button, never on a click, which comes after the release.
 
 ```lua
+local input = require('haylen.input')
 local scene = require('haylen.scene')
 local window = require('haylen.window')
 
 local grip = {x = 0, y = 140, width = 48, height = 40}
 
 scene.push({
-    event = function(self, event)
-        local inside = event.type == 'mouseDown' and event.x >= grip.x and event.x < grip.x + grip.width and event.y >= grip.y and event.y < grip.y + grip.height
-        if inside and event.button == 'left' then
-            window.startDrag()
-        end
+    enter = function(self)
+        input.on('mouseDown', function(event)
+            local inside = event.x >= grip.x and event.x < grip.x + grip.width and event.y >= grip.y and event.y < grip.y + grip.height
+            if inside and event.button == 'left' then
+                window.startDrag()
+            end
+        end, {owner = self})
     end,
 })
 ```

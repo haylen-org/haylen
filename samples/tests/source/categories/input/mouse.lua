@@ -29,6 +29,7 @@ local kMouse = {220, 330}
 local kFlash = 0.3
 
 function Mouse:enter()
+    self:hearInput({'mouseDown', 'mouseUp', 'mouseScroll', 'mouseEnter', 'mouseLeave'}, Mouse.logMouse)
     self.flashes = {}
     for _, button in ipairs(kButtons) do
         self.flashes[button] = {pressed = 0, released = 0}
@@ -103,7 +104,7 @@ function Mouse:resize(area)
 end
 
 -- Mouse events arrive with the position of each event, while the functions of `haylen.input` read the state of the frame.
-function Mouse:event(event)
+function Mouse:logMouse(event)
     if event.type == 'mouseDown' or event.type == 'mouseUp' then
         self.journal:add(string.format('Event "%s" of the %s button at %.0f, %.0f', event.type, event.button, event.x, event.y), event.type == 'mouseDown' and Test.warm or Test.red)
     elseif event.type == 'mouseScroll' then

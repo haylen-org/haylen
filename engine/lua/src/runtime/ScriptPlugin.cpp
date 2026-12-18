@@ -15,10 +15,8 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
-#include "haylen/input/Input.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "haylen/platform/Event.hpp"
 #include "modules/BuiltInModules.hpp"
 #include "runtime/Autoloads.hpp"
 #include "runtime/Config.hpp"
@@ -88,15 +86,6 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     }
 
     Environment::checkModules(engine);
-
-    // The app stops while the error screen shows, so its autoloads hear no input, like its scenes.
-    // clang-format off
-    engine.getInput().listen([this, &engine](const haylen::platform::Event& event) {
-        if (engine.getError() == nullptr) {
-            autoloads->event(engine, event);
-        }
-    }, getLifetime());
-    // clang-format on
 }
 
 void ScriptPlugin::install(Module& module) {
