@@ -402,16 +402,16 @@ require('hud')
     EXPECT_EQ(fixture->engine().getService<haylen::plugins::UiPlugin>().events.size(), 2U);
 }
 
-// A platform handler and a text effect that a module registers without an owner belong to the module, so a reload that no longer registers them leaves neither behind.
-TEST_F(ModuleReloadTest, EndsTheHandlersAndTextEffectsThatAModuleNoLongerRegisters) {
-    start({{"source/stand-in.lua", "require('haylen.platform').registerHandler('store.buy', function() return true end)\nrequire('haylen.graphics2d').registerTextEffect('shimmer', function() end)\nreturn {}"},
+// A platform handler, a text effect and an easing curve that a module registers without an owner belong to the module, so a reload that no longer registers them leaves none behind.
+TEST_F(ModuleReloadTest, EndsTheHandlersTextEffectsAndEasingsThatAModuleNoLongerRegisters) {
+    start({{"source/stand-in.lua", "require('haylen.platform').registerHandler('store.buy', function() return true end)\nrequire('haylen.graphics2d').registerTextEffect('shimmer', function() end)\nrequire('haylen.tween').addEasing('game.soft', function(t) return t * t end)\nreturn {}"},
         {"source/main.lua", "require('stand-in')"}});
-    const std::string registered = "local names = {} for _, name in ipairs(require('haylen.graphics2d').textEffectNames()) do names[name] = true end return tostring(require('haylen.platform').hasHandler('store.buy')) .. ' ' .. tostring(names.shimmer)";
-    EXPECT_EQ(lua(registered), "true true");
+    const std::string registered = "local names = {} for _, name in ipairs(require('haylen.graphics2d').textEffectNames()) do names[name] = true end return tostring(require('haylen.platform').hasHandler('store.buy')) .. ' ' .. tostring(names.shimmer) .. ' ' .. tostring(pcall(require('haylen.math').ease, 'game.soft', 0.5))";
+    EXPECT_EQ(lua(registered), "true true true");
 
     edit({{"source/stand-in.lua", "return {}"}});
     EXPECT_EQ(error(), "");
-    EXPECT_EQ(lua(registered), "false nil");
+    EXPECT_EQ(lua(registered), "false nil false");
 }
 
 TEST_F(ModuleReloadTest, HandsKeptValuesToTheNextLoad) {

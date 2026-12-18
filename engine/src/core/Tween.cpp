@@ -85,15 +85,15 @@ Tween::Position Tween::locate(double totalTime) const noexcept {
     const int lastLoop = repeatCount < 0 ? std::numeric_limits<int>::max() - 1 : repeatCount;
     const auto loop = static_cast<int>(std::min(std::floor(totalTime / period), static_cast<double>(lastLoop)));
     const auto inside = static_cast<float>(std::min(totalTime - static_cast<double>(loop) * period, static_cast<double>(loopLength)));
-    return {.loop = loop, .time = loopMode == LoopMode::Yoyo && loop % 2 == 1 ? loopLength - inside : inside};
+    return {.loop = loop, .time = loopMode == tweens::LoopMode::Yoyo && loop % 2 == 1 ? loopLength - inside : inside};
 }
 
 float Tween::getLoopStart(int loop) const noexcept {
-    return loopMode == LoopMode::Yoyo && loop % 2 == 1 ? getDuration() : 0.0F;
+    return loopMode == tweens::LoopMode::Yoyo && loop % 2 == 1 ? getDuration() : 0.0F;
 }
 
 float Tween::getLoopEnd(int loop) const noexcept {
-    return loopMode == LoopMode::Yoyo && loop % 2 == 1 ? 0.0F : getDuration();
+    return loopMode == tweens::LoopMode::Yoyo && loop % 2 == 1 ? 0.0F : getDuration();
 }
 
 float Tween::getProgress() const noexcept {
@@ -167,7 +167,7 @@ void Tween::render(double totalTime, bool silent) {
     }
 
     // A loop that is left renders to its edge first, so a timeline finishes its tweens and callbacks before the next loop begins. The previous time of a loop that was just entered lies outside it, so callbacks on its edge run.
-    const bool incremental = loopMode == LoopMode::Incremental;
+    const bool incremental = loopMode == tweens::LoopMode::Incremental;
     const float loopLength = getDuration();
     float previousInLoop = atStart && forward ? -1.0F : left.time;
     if (entered.loop != left.loop) {
@@ -192,7 +192,7 @@ void Tween::render(double totalTime, bool silent) {
 
         // Unless the loop turns around like a yoyo, the new loop begins at the other edge, so everything rewinds there silently first.
         const float edge = forward ? getLoopStart(entered.loop) : getLoopEnd(entered.loop);
-        if (loopMode != LoopMode::Yoyo) {
+        if (loopMode != tweens::LoopMode::Yoyo) {
             renderLoop(edge, leftEdge, incremental ? entered.loop : 0, true);
 
             if (killed) {

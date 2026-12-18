@@ -380,10 +380,13 @@ template <> struct Converter<haylen::math::Insets> {
     static haylen::math::Insets read(lua_State* L, int index);
 };
 
-// Easing curves accept a curve name such as `quadOut`, a function of the progress that returns the eased progress, an `EasingCurve` value, or a table: `{curve = 'backOut', overshoot = 3}`, `{curve = 'elasticOut', amplitude = 1.5, period = 0.4}`, `{steps = 4, position = 'end'}`, `{cubicBezier = {x1, y1, x2, y2}}` or `{points = {{x, y}, ...}}`, where `points` can also be plain numbers spread evenly from 0 to 1. They push back in the same forms, and a curve made from a function pushes as an `EasingCurve` value that Lua calls like the function.
+// Easing curves accept the name of a standard curve such as `quadOut` or of a curve that `tween.addEasing` added, a function of the progress that returns the eased progress, an `EasingCurve` value, or a table: `{curve = 'backOut', overshoot = 3}`, `{curve = 'elasticOut', amplitude = 1.5, period = 0.4}`, `{steps = 4, position = 'end'}`, `{cubicBezier = {x1, y1, x2, y2}}` or `{points = {{x, y}, ...}}`, where `points` can also be plain numbers spread evenly from 0 to 1. They push back in the same forms, and a curve made from a function pushes as an `EasingCurve` value that Lua calls like the function.
 template <> struct Converter<haylen::math::EasingCurve> {
     static void push(lua_State* L, const haylen::math::EasingCurve& value);
     static haylen::math::EasingCurve read(lua_State* L, int index);
+
+    // Returns the standard curve or the curve added to the easings of the engine with the name at index.
+    static haylen::math::EasingCurve readName(lua_State* L, int index);
 
     // Makes a curve of the function at index, held through the owner at the owner index like the listeners of an owner, or strongly with an owner index of 0. A curve whose owner is gone returns its progress unchanged.
     static haylen::math::EasingCurve readFunction(lua_State* L, int index, int owner);

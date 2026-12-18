@@ -1,0 +1,355 @@
+{
+  "context": "tweens",
+  "documentation": "The tweens of the engine, which the built-in plugin `haylen.tweens` provides: animations of the properties that types of the type registry mark with `animate`, on scaled or real time and by the process mode that decides how each one behaves while the game is paused, with the easing curves that plugins add by name.",
+  "interfaces": [
+    {
+      "name": "Easing",
+      "documentation": "An easing curve that a plugin adds by name, which maps the progress of a tween from 0 to 1 onto eased progress.",
+      "functions": [
+        {
+          "name": "apply",
+          "documentation": "Eases the progress.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "progress",
+              "type": "f32",
+              "documentation": "The progress, from 0 to 1."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The eased progress, which may leave the range from 0 to 1 for a curve that overshoots."
+          }
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Tweens",
+      "kind": "singleton",
+      "documentation": "The tweens of one engine, which advance in the stage `haylen.stage.update`, or in `haylen.stage.fixedUpdate` for tweens that take fixed steps, before the plugins and the scenes. Tweens with a tag share the time scale of their tag.",
+      "structs": [
+        {
+          "name": "Finished",
+          "documentation": "What the callback of a tween receives once the tween ends.",
+          "fields": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The handle of the tween."
+            },
+            {
+              "name": "completed",
+              "type": "bool",
+              "documentation": "Whether the tween reached its end, which is false for a tween that was killed or whose object or owner ended first."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "How a tween plays.",
+          "fields": [
+            {
+              "name": "from",
+              "type": "variant",
+              "documentation": "The value the tween starts at, or nil to start at the value the property has when the tween starts."
+            },
+            {
+              "name": "to",
+              "type": "variant",
+              "documentation": "The value the tween ends at, or nil to end at the value the property has when the tween is made. One of `from` and `to` must hold a value of the kind of the property."
+            },
+            {
+              "name": "duration",
+              "type": "f32",
+              "documentation": "The seconds of one loop, which must be finite and not negative."
+            },
+            {
+              "name": "delay",
+              "type": "f32",
+              "documentation": "The seconds before the tween starts, which must be finite and not negative."
+            },
+            {
+              "name": "ease",
+              "type": "string",
+              "documentation": "The name of a standard easing curve, such as `quadOut`, or of a curve of the registry `Easings`, or an empty text for `linear`."
+            },
+            {
+              "name": "repeatCount",
+              "type": "i32",
+              "documentation": "How many times the tween repeats after its first loop, or -1 to repeat until it is killed."
+            },
+            {
+              "name": "loopMode",
+              "type": "enum<LoopMode>",
+              "documentation": "How the tween plays its repeats."
+            },
+            {
+              "name": "processMode",
+              "type": "enum<core.ProcessMode>",
+              "documentation": "How the tween behaves while the game is paused, where `inherit` counts as `pausable`."
+            },
+            {
+              "name": "unscaled",
+              "type": "bool",
+              "documentation": "Whether the tween plays in real time, ignoring the time scale."
+            },
+            {
+              "name": "tag",
+              "type": "string",
+              "documentation": "The tag that groups the tween with others for `killTag` and `setTimeScale`, or an empty text."
+            },
+            {
+              "name": "target",
+              "type": "owner",
+              "documentation": "The owner of the object, whose end kills the tween before it writes into the object again. A value other than 0 is required."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end kills the tween, or 0."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "animate",
+          "documentation": "Plays a tween of a property of an object from the value of `from` to the value of `to`. The callback is released on the frame thread once the tween ended.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "object",
+              "type": "instance",
+              "documentation": "The object, of a type of the type registry."
+            },
+            {
+              "name": "property",
+              "type": "string",
+              "documentation": "The name of a property that the type marks with `animate`."
+            },
+            {
+              "name": "finished",
+              "type": "callback<Finished>",
+              "documentation": "The callback that runs once the tween ends."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the tween plays."
+            }
+          ],
+          "returns": {
+            "type": "handle<Tween>",
+            "documentation": "The handle of the tween, which `kill` takes."
+          }
+        },
+        {
+          "name": "kill",
+          "documentation": "Kills a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            }
+          ]
+        },
+        {
+          "name": "complete",
+          "documentation": "Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            }
+          ]
+        },
+        {
+          "name": "pause",
+          "documentation": "Pauses a tween where it is.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            }
+          ]
+        },
+        {
+          "name": "resume",
+          "documentation": "Lets a paused tween run again from where it stood.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            }
+          ]
+        },
+        {
+          "name": "killTag",
+          "documentation": "Kills every tween with the tag. A callback of a tween that fails as it hears the end fails the call.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tag",
+              "type": "string",
+              "documentation": "The tag."
+            }
+          ]
+        },
+        {
+          "name": "setTimeScale",
+          "documentation": "Scales the time of every tween with the tag, including tweens that take the tag later.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tag",
+              "type": "string",
+              "documentation": "The tag."
+            },
+            {
+              "name": "scale",
+              "type": "f32",
+              "documentation": "The scale, which must be finite and not negative."
+            }
+          ]
+        },
+        {
+          "name": "getTimeScale",
+          "documentation": "Returns the time scale of a tag, which is 1 for a tag that no one scaled.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "tag",
+              "type": "string",
+              "documentation": "The tag."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The time scale."
+          }
+        },
+        {
+          "name": "getCount",
+          "documentation": "Counts the tweens that play or wait to play, which the statistics of the engine show.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "u32",
+            "documentation": "The number of tweens."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Easings",
+      "kind": "registry",
+      "documentation": "The easing curves that plugins add by name, which tweens and the transitions of scenes take next to the standard curves.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an easing curve under an owner, whose end removes it. The name must differ from the standard curves and from every other curve.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the curve, which starts with the id of the plugin and a dot, such as `springs.soft`."
+            },
+            {
+              "name": "easing",
+              "type": "object<Easing>",
+              "documentation": "The curve."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the curve, or 0 for a curve that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Easing>",
+            "documentation": "The handle of the curve in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an easing curve. The tweens that ease with it keep easing with it until they end.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "easing",
+              "type": "handle<Easing>",
+              "documentation": "The handle of the curve."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "enums": [
+    {
+      "name": "LoopMode",
+      "documentation": "How a tween plays its repeats.",
+      "values": [
+        {
+          "name": "restart",
+          "documentation": "Plays every loop from the start."
+        },
+        {
+          "name": "yoyo",
+          "documentation": "Plays every other loop backwards."
+        },
+        {
+          "name": "incremental",
+          "documentation": "Continues every loop from where the previous one ended."
+        }
+      ]
+    }
+  ]
+}

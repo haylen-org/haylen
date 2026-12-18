@@ -35,6 +35,7 @@
 #include "haylen/core/ProfilerClient.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TimerScheduler.hpp"
+#include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
@@ -201,7 +202,6 @@ Engine::~Engine() {
 
     // Everything that holds values of the scripts of the app lets go before the plugin that runs them closes their runtime, including scenes that stop hooks requested and work still queued on the pools, and the worker pools stop before the plugins, assets and GPU resources that their work still references. The job system drops what is posted from then on, so what the closing runtime and the services after it post is dropped at once, and it outlives every service that holds it.
     EngineState& current = *state;
-    current.tweens.clear();
     current.frameQueue.clear();
     current.events.clear();
     current.assets->cancelAll();
@@ -719,7 +719,7 @@ debug::Profiler& Engine::getProfiler() noexcept {
 }
 
 TweenManager& Engine::getTweens() noexcept {
-    return state->tweens;
+    return getService<TweenManager>();
 }
 
 FrameClock& Engine::getClock() noexcept {

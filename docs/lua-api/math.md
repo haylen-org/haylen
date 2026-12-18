@@ -3942,6 +3942,7 @@ Returns the value of an easing curve at `t`. The value `t` is clamped to `0` to 
 | Points | `{points = {0, 1.5, 1}}` | Straight lines through numbers spread evenly from `t = 0` to `t = 1`, or through points such as `{{0, 0}, {0.8, 1.2}, {1, 1}}` whose x grows from one point to the next. Before the first point and after the last one, the curve keeps their values. |
 | Function | `function(t) return t * t end` | Any function from progress to eased progress. It receives `t` clamped to `0` to `1` and must return a number. |
 | EasingCurve | `curve` | A curve that C++ code made from a function, as [`EasingCurve`](#easingcurve) describes. |
+| Added name | `'game.soft'` | A curve that [`tween.addEasing`](tween.md#tweenaddeasingname-curve-options) added, or that a plugin added through the service `haylen.tweens.Easings`. |
 
 Engine functions that return a curve, such as the `config` of a particle emitter, return it in these forms: a name or a table with the keys above.
 
@@ -3962,7 +3963,7 @@ print(m.ease(function(t) return t * t end, 0.5)) -- 0.25
 
 These errors come from wrong curves:
 
-- An unknown name raises `bad argument #1 to 'ease' (unknown value 'bouncy')`.
+- A name of no curve raises `There is no easing curve named "bouncy". Use a standard curve, such as "quadOut", or add the curve with "tween.addEasing" first.`.
 - A value of another type raises `bad argument #1 to 'ease' (easing curve name, function or table expected, got boolean)`.
 - An unknown key raises `Unknown option "<key>".`
 - An `overshoot` on another curve raises `An overshoot only applies to the back curves.`
@@ -6212,7 +6213,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `bad argument #1 to 'inset' (number or table with left, top, right and bottom expected, got <type>)` | The insets of `rect:inset` have another type. |
 | `bad argument #3 to 'clamp' (expected a maximum of at least the minimum)` | The minimum of `m.clamp` is above its maximum. |
 | `Unknown option "<key>".` | An options table or a curve table has a key that it does not take. |
-| `bad argument #1 to 'ease' (unknown value '<name>')` | The curve name of `m.ease` is unknown. |
+| `There is no easing curve named "<name>". Use a standard curve, such as "quadOut", or add the curve with "tween.addEasing" first.` | No standard curve and no curve that `tween.addEasing` or a plugin added has the name of `m.ease`. |
 | `bad argument #1 to 'ease' (easing curve name, function or table expected, got <type>)` | The curve of `m.ease` has another type. |
 | `An overshoot only applies to the back curves.` | A curve table has an `overshoot` on another curve. |
 | `An amplitude and a period only apply to the elastic curves.` | A curve table has an `amplitude` or `period` on another curve. |
