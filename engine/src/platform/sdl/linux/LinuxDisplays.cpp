@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "platform/linux/LinuxDesktop.hpp"
+#include "platform/linux/X11Desktop.hpp"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/Window.hpp"
 #include "platform/sdl/linux/WaylandDisplays.hpp"
@@ -14,12 +14,12 @@ std::vector<Display> LinuxDisplays::read() {
         return WaylandDisplays::read();
     }
 
-    return LinuxDesktop::getDisplays();
+    return X11Desktop::getDisplays();
 }
 
 std::string LinuxDisplays::getWindowDisplayId() {
     if (!WaylandDisplays::isSession()) {
-        return LinuxDesktop::getWindowDisplayId();
+        return X11Desktop::getWindowDisplayId();
     }
 
     Runtime* runtime = Runtime::find();

@@ -1811,6 +1811,15 @@
           ]
         },
         {
+          "name": "Limits",
+          "documentation": "What the window system of the session keeps to itself, so the window of the app takes only the rest of its options.",
+          "fields": [
+            {"name": "placesWindows", "type": "bool", "documentation": "Whether the window system places every window itself, so the window keeps the place it gets."},
+            {"name": "choosesLevels", "type": "bool", "documentation": "Whether the window system keeps every window at the level it chooses, so no window stays above the others."},
+            {"name": "listsEveryWindow", "type": "bool", "documentation": "Whether the taskbar of the window system lists every window."}
+          ]
+        },
+        {
           "name": "NativeWindow",
           "documentation": "The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.",
           "fields": [
@@ -1822,7 +1831,7 @@
       "functions": [
         {
           "name": "setWindowStyle",
-          "documentation": "Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.",
+          "documentation": "Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. A platform whose window system keeps the level of every window and the list of its taskbar to itself, such as a Wayland compositor, answers `unsupported` with the reason for a style that asks to stay above the other windows or to leave the taskbar.",
           "thread": "frame",
           "errors": ["unsupported"],
           "parameters": [
@@ -1840,18 +1849,18 @@
         },
         {
           "name": "setWindowFrame",
-          "documentation": "Moves and sizes the content area of the window in the points of the desktop.",
+          "documentation": "Moves and sizes the content area of the window in the points of the desktop. A platform whose window system places every window itself, such as a Wayland compositor, sizes the window and answers `unsupported` with the reason for a place other than the one the window has.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["unsupported"],
           "parameters": [
             {"name": "frame", "type": "rect", "documentation": "The content area of the window."}
           ]
         },
         {
           "name": "setMousePassthrough",
-          "documentation": "Lets clicks through the window as the mode says.",
+          "documentation": "Lets clicks through the window as the mode says. A platform whose window system lacks what lets clicks through a window answers `unsupported` with the reason.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["unsupported"],
           "parameters": [
             {"name": "mode", "type": "enum<Passthrough>", "documentation": "Where clicks pass through."},
             {"name": "regions", "type": "list<struct<Region>>", "documentation": "The regions where the app keeps the mouse, for the mode `regions`."}
@@ -1859,10 +1868,18 @@
         },
         {
           "name": "startWindowDrag",
-          "documentation": "Moves the window with the mouse while the button that went down last stays down.",
+          "documentation": "Moves the window with the mouse while the button that went down last stays down. A platform whose window system moves a window only from the press itself, such as a Wayland compositor, answers `unsupported` with the reason.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": []
+        },
+        {
+          "name": "getWindowLimits",
+          "documentation": "Returns what the window system of the session keeps to itself, which the engine leaves out of the options of `haylen.json` that the window opens and starts with.",
           "thread": "frame",
           "errors": [],
-          "parameters": []
+          "parameters": [],
+          "returns": {"type": "struct<Limits>", "documentation": "What the window system keeps to itself."}
         },
         {
           "name": "watchWindow",

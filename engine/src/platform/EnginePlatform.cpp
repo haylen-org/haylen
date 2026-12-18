@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "core/EngineState.hpp"
 #include "haylen/core/Log.hpp"
@@ -70,11 +71,13 @@ void EnginePlatform::readWindow() {
 void EnginePlatform::applyWindowOptions() {
     const core::AppConfig::Window& window = state.config.window;
     Host& host = state.host;
+    const DesktopClient::Limits limits = host.getWindowLimits();
+    reportWindowLimits(window, limits);
     host.setTransparent(window.transparent && host.canBeTransparent());
     host.setResizable(window.resizable);
     host.setDecorated(window.decorated);
-    host.setAlwaysOnTop(window.alwaysOnTop);
-    host.setShowInTaskbar(window.showInTaskbar);
+    host.setAlwaysOnTop(window.alwaysOnTop && !limits.choosesLevels);
+    host.setShowInTaskbar(window.showInTaskbar || limits.listsEveryWindow);
     host.setFocusable(window.focusable);
     host.setStatusBar(window.statusBar);
     host.setSystemGestures(window.systemGestures);
@@ -97,6 +100,42 @@ void EnginePlatform::applyWindowOptions() {
     host.setMouseMode(Window::MouseMode::Normal, {});
     host.setCursor(Window::Cursor::Default);
     host.setKeyboardVisible(false);
+}
+
+// The window opens with every other option, and the log names once at every start what the window system keeps to itself, while a call of the app for one of them raises the reason.
+void EnginePlatform::reportWindowLimits(const core::AppConfig::Window& window, const DesktopClient::Limits& limits) {
+    std::vector<std::string> reasons;
+    std::vector<std::string> keys;
+    if (window.position && limits.placesWindows) {
+        reasons.emplace_back("places every window itself");
+        keys.emplace_back("\"window.position\"");
+    }
+
+    if (window.alwaysOnTop && limits.choosesLevels) {
+        reasons.emplace_back("keeps every window at the level it chooses");
+        keys.emplace_back("\"window.alwaysOnTop\"");
+    }
+
+    if (!window.showInTaskbar && limits.listsEveryWindow) {
+        reasons.emplace_back("lists every window in its taskbar");
+        keys.emplace_back("\"window.showInTaskbar\"");
+    }
+
+    if (keys.empty()) {
+        return;
+    }
+
+    core::Log::warning("The window system of this session {}, so the window opens without the {} of \"haylen.json\".", joinWords(reasons), joinWords(keys));
+}
+
+std::string EnginePlatform::joinWords(std::span<const std::string> words) {
+    std::string text = words.front();
+    for (std::size_t index = 1; index < words.size(); ++index) {
+        text += index + 1 == words.size() ? " and " : ", ";
+        text += words[index];
+    }
+
+    return text;
 }
 
 // The edges that native views reserved since the last frame join the safe area at the start of this one, before the viewport maps it.
