@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Callable, Mapping
 
 from haylen.core.errors.missing_operation_error import MissingOperationError
 from haylen.core.tooling_context import ToolingContext
@@ -13,12 +14,14 @@ from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.signing_request import SigningRequest
+from haylen.model.start_check_request import StartCheckRequest
 from haylen.model.target import Target
+from haylen.model.ui_test_request import UiTestRequest
 from haylen.model.verification_report import VerificationReport
 
 
 class PlatformBackend(ABC):
-    """The contract of a backend, which turns a resolved product into a native project, builds it with the native tools of its platform, verifies what it built and, where it declares the operations, lists devices, runs, packages and signs apps. A backend registers itself through the entry point group `haylen.backends`, the internal ones like any other, and the core reaches it only through this contract. Its failures are the typed errors of `haylen.core.errors`, and none of them means that another backend should try."""
+    """The contract of a backend, which turns a resolved product into a native project, builds it with the native tools of its platform, verifies what it built and, where it declares the operations, lists devices, runs, packages, signs and tests apps and checks how they start. A backend registers itself through the entry point group `haylen.backends`, the internal ones like any other, and the core reaches it only through this contract. Its failures are the typed errors of `haylen.core.errors`, and none of them means that another backend should try."""
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -58,3 +61,11 @@ class PlatformBackend(ABC):
 
     def sign(self, request: SigningRequest) -> tuple[str, ...]:
         raise MissingOperationError(f'The backend "{self.describe().name}" does not create signing keys.')
+
+    def test(self, request: UiTestRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        """Runs the UI tests of an app on a device of its target and returns what they ran on. The backend first checks what it can before anything builds, then calls `build` once with the architectures of the device that the tests run on, or None for those of the request, which resolves, prepares, builds and verifies the product."""
+        raise MissingOperationError(f'The backend "{self.describe().name}" runs no UI tests.')
+
+    def check(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        """Checks that an app starts and ends as it should on a device of its target and returns what it checked. The backend first checks what it can before anything builds, then calls `build` once as `test` does."""
+        raise MissingOperationError(f'The backend "{self.describe().name}" checks no start of apps.')

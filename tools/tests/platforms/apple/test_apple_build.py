@@ -12,13 +12,13 @@ from haylen.model.verification_check import VerificationCheck
 from haylen.pipeline.product_record import ProductRecord
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_backend import AppleBackend
-from haylen.platforms.apple.apple_devices import AppleDevices
 from haylen.platforms.apple.apple_launcher import AppleLauncher
 from haylen.platforms.apple.apple_native_libraries import AppleNativeLibraries
 from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_verifier import AppleVerifier
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
+from haylen.toolchains.apple_devices import AppleDevices
 from tests.platforms.apple.apple_fixture import AppleFixture
 
 

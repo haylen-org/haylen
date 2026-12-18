@@ -1,10 +1,10 @@
 import functools
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 
 import pytest
 
@@ -36,8 +36,11 @@ from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
+from haylen.model.start_check_request import StartCheckRequest
 from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
+from haylen.model.ui_test_request import UiTestRequest
+from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.app_pipeline import AppPipeline
 from haylen.resolution.plugin_lock import PluginLock
 from tests.content.test_content_tool import ContentToolTest
@@ -48,6 +51,19 @@ from tests.support.tooling_fixture import ToolingFixture
 
 class CommandsTest:
     """The commands run through the parser of the command line against the fake backend, whose SDKs and plugins come from the fixture."""
+
+    class TestingBackend(FakeBackend):
+        """The fake backend with the UI tests and the start checks, as a backend from outside the tooling declares them, whose UI tests build for the architecture of their device and whose start check builds for the architectures of the request."""
+
+        def describe(self) -> PlatformDescription:
+            description = super().describe()
+            return replace(description, operations=description.operations | {Operation.TEST, Operation.CHECK})
+
+        def test(self, request: UiTestRequest, build: Callable[[tuple[str, ...] | None], object]) -> Mapping[str, object]:
+            return {"device": request.device, "classes": list(request.classes), "built": build(("x86_64",))}
+
+        def check(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], object]) -> Mapping[str, object]:
+            return {"device": request.device, "graphicsApi": request.graphics_api, "built": build(None)}
 
     class DeviceBackend(FakeBackend):
         """The fake backend with the devices of several platforms, in the order a backend reports them."""
@@ -171,7 +187,12 @@ class CommandsTest:
 
     @pytest.mark.parametrize(
         ("words", "capability"),
-        [(["app", "package", "--target", "fake", "--format", "store"], "package"), (["app", "run", "--target", "fake"], "run")],
+        [
+            (["app", "package", "--target", "fake", "--format", "store"], "package"),
+            (["app", "run", "--target", "fake"], "run"),
+            (["app", "test", "--target", "fake"], "test"),
+            (["app", "check", "--target", "fake"], "check"),
+        ],
     )
     def test_a_backend_without_the_capability_stops_the_command_before_it_prepares_anything(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, words: list[str], capability: str):
         fixture = ToolingFixture(tmp_path)
@@ -180,6 +201,28 @@ class CommandsTest:
         session = CommandsTest.session(fixture, monkeypatch)
         with pytest.raises(MissingOperationError, match=re.escape(f'The backend "fake" of "fake" does not {capability} apps.')):
             CommandsTest.run(session, [*words[:2], str(app), *words[2:]])
+
+    @staticmethod
+    def built(tmp_path: Path, request: ProductRequest) -> SimpleNamespace:
+        """What the build that a backend calls makes in these tests: the request that it resolved, with the architectures it chose."""
+        return SimpleNamespace(path=tmp_path, request=request)
+
+    def test_the_ui_tests_and_the_start_check_are_operations_of_the_backend_which_builds_for_its_device(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({})
+        session = CommandsTest.session(fixture, monkeypatch)
+        session.registry = fixture.registry([CommandsTest.TestingBackend])
+        monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
+        monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
+        monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.built(tmp_path, prepared))
+        monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(()))
+
+        tested = CommandsTest.run(session, ["app", "test", str(app), "--target", "fake", "--device", "phone", "--ui-test", "MenuTests"])
+        assert (tested["device"], tested["classes"], tested["built"].request.architectures) == ("phone", ["MenuTests"], ("x86_64",))
+        checked = CommandsTest.run(session, ["app", "check", str(app), "--target", "fake", "--architecture", "arm64", "--graphics-api", "webGpu"])
+        assert (checked["graphicsApi"], checked["built"].request.architectures) == ("webGpu", ("arm64",))
+        with pytest.raises(InvalidOptionError, match=re.escape('so "--device-farm" takes no "--ui-test"')):
+            CommandsTest.run(session, ["app", "test", str(app), "--target", "fake", "--device-farm", "Pixel 9", "--ui-test", "MenuTests"])
 
     def test_the_release_that_a_build_follows_needs_the_release_configuration(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)

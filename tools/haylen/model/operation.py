@@ -11,4 +11,6 @@ class Operation(StrEnum):
     DEVICES = "devices"
     PACKAGE = "package"
     SIGN = "sign"
+    TEST = "test"
+    CHECK = "check"
     JOIN = "join"

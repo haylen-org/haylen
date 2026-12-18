@@ -1,33 +1,34 @@
 import io
 import re
 import tarfile
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.haylen_error import HaylenError
-from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_test_device import AndroidTestDevice
-from haylen.engine.device_farm_ui_tests import DeviceFarmUiTests
-from haylen.engine.ui_test_run import UiTestRun
-from haylen.model.configuration import Configuration
-from haylen.model.product_folders import ProductFolders
-from haylen.model.product_request import ProductRequest
-from haylen.pipeline.app_pipeline import AppPipeline
-from haylen.pipeline.report_printer import ReportPrinter
+from haylen.model.build_product import BuildProduct
+from haylen.model.ui_test_request import UiTestRequest
+from haylen.pipeline.device_farm_ui_tests import DeviceFarmUiTests
+from haylen.pipeline.ui_test_folder import UiTestFolder
+from haylen.pipeline.ui_test_run import UiTestRun
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_sdk import AndroidSdk
 from haylen.toolchains.gradle import Gradle
 
 
 class AndroidUiTests:
-    """Runs the UI tests of an app on an Android device or emulator: the app builds through the pipeline for the ABI of the device, and the runner of `engine/tests/ui/android` builds with the Kotlin tests of the folder `ui-tests/android` of the app into a test APK that instruments itself. Its instrumentation drives the installed app through UI Automator, the dialogs, the notifications, the home screen, the recent apps and the back button of the system included. A test that turns the device asks the run in a status of its report, and the run turns the emulator by its accelerometer through the console of the emulator, which an app that follows the sensor obeys, and gives the accelerometer back its reading after the run. The run fails on a failed test, copies back the screenshots of the tests, uninstalls the app and the runner, and shuts down an emulator that it started."""
+    """Runs the UI tests of an app on an Android device or emulator, or on the phones of Device Farm: the app builds for the ABI of the device through the build that the pipeline hands the backend, and the runner of `engine/tests/ui/android` builds with the Kotlin tests of the folder `ui-tests/android` of the app into a test APK that instruments itself. Its instrumentation drives the installed app through UI Automator, the dialogs, the notifications, the home screen, the recent apps and the back button of the system included. A test that turns the device asks the run in a status of its report, and the run turns the emulator by its accelerometer through the console of the emulator, which an app that follows the sensor obeys, and gives the accelerometer back its reading after the run. The run fails on a failed test, copies back the screenshots of the tests, uninstalls the app and the runner, and shuts down an emulator that it started."""
 
     PROJECT = Repository.ENGINE / "tests" / "ui" / "android"
+    # The folder of the tests of the runner inside the folder of the UI tests of an app, with their language and their files.
+    RUNNER = "android"
+    LANGUAGE = "Kotlin"
+    PATTERN = "*.kt"
     # The test APK of the runner instruments itself, so the device holds only the app and that APK, which takes the identifier of the app with ".test", as Android names the tests of an app, so the runners of two apps never replace each other on a device.
     RUNNER_SUFFIX = ".test"
     INSTRUMENTATION_RUNNER = "androidx.test.runner.AndroidJUnitRunner"
@@ -59,9 +60,8 @@ class AndroidUiTests:
     # The answer of the console of the emulator to "sensor get acceleration", such as "acceleration = 0:9.77631:0.812349".
     READING = re.compile(r"^acceleration = (\S+)$", re.MULTILINE)
 
-    def __init__(self, context: ToolingContext, pipeline: AppPipeline) -> None:
+    def __init__(self, context: ToolingContext) -> None:
         self.context = context
-        self.pipeline = pipeline
         self.sdk = AndroidSdk(context.environment)
         self.bridge = AndroidDebugBridge(context, self.sdk)
         self.kept_acceleration: str | None = None
@@ -85,40 +85,38 @@ class AndroidUiTests:
         command: list[object] = [Gradle.path(self.context), "-p", AndroidUiTests.PROJECT, *tasks, f"--max-workers={self.context.jobs}", "--project-cache-dir", builds / "gradle-cache"]
         return [*command, f"-PhaylenUiTests={tests}", f"-PhaylenUiApp={identifier}", f"-PhaylenBuildDirectory={builds}"]
 
-    def build(self, folder: Path, tests: Path, configuration: str, abi: str) -> tuple[Path, Path, str]:
-        """Builds the APK of the app for the ABI and the test APK of the runner, and returns both with the identifier of the app."""
-        request = ProductRequest(folder, "android", Configuration(configuration), Configuration.RELEASE, (abi,))
-        product = self.pipeline.build(self.pipeline.prepare(self.pipeline.resolve(request, build_sdk=True)))
-        ReportPrinter.verification(self.pipeline.verify(product), self.context.terminal, f"`{Repository.shown(product.path)}`")
-        identifier = product.prepared.product.app.identifier
-
+    def build_runner(self, tests: Path, identifier: str) -> Path:
+        """Builds the test APK of the runner with the Kotlin tests of the app, which drives the app of the identifier, and returns it."""
         builds = Repository.ENGINE_BUILDS / "android-ui-tests"
         self.context.terminal.step(f"Building the UI test runner in `{Repository.shown(builds)}`")
         self.context.process.run(self.gradle(tests, identifier, builds), env=self.context.environment)
-        return product.path, builds / "runner" / "outputs" / "apk" / "debug" / "runner-debug.apk", identifier
+        return builds / "runner" / "outputs" / "apk" / "debug" / "runner-debug.apk"
 
-    def run_on_farm(self, folder: Path, tests: Path, configuration: str, devices: Sequence[str]) -> dict[str, object]:
-        """Runs the tests on the phones of Device Farm, which run the 64-bit ARM ABI."""
-        app, runner, _ = self.build(folder, tests, configuration, AndroidUiTests.FARM_ABI)
-        return DeviceFarmUiTests(self.context).run("android", app, runner, devices, ProductFolders.app_folder(folder) / "ui-tests" / "device-farm-android")
+    def run(self, request: UiTestRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        """Runs the UI tests on the device that the request names, the only one connected or an emulator that the run starts, or on the phones of Device Farm that it names, which run the 64-bit ARM ABI."""
+        folder = request.product.app_folder
+        tests = UiTestFolder.tests(folder, AndroidUiTests.RUNNER, AndroidUiTests.LANGUAGE, AndroidUiTests.PATTERN)
+        if request.device_farm:
+            product = build((AndroidUiTests.FARM_ABI,))
+            runner = self.build_runner(tests, product.prepared.product.app.identifier)
+            return DeviceFarmUiTests(self.context).run(AndroidUiTests.RUNNER, product.path, runner, request.device_farm, UiTestFolder.farm_output(folder, "device-farm-android"))
 
-    def run(self, folder: Path, tests: Path, configuration: str, requested: str | None, classes: Sequence[str] = ()) -> dict[str, object]:
-        device = AndroidTestDevice(self.context, self.sdk, requested)
-        app, runner, identifier = self.build(folder, tests, configuration, device.abi())
-        output = ProductFolders.app_folder(folder) / "ui-tests" / "android"
-        Folders.remove(output)
-        output.mkdir(parents=True)
+        device = AndroidTestDevice(self.context, self.sdk, request.device)
+        product = build((device.abi(),))
+        identifier = product.prepared.product.app.identifier
+        runner = self.build_runner(tests, identifier)
+        output = UiTestFolder.output(folder, AndroidUiTests.RUNNER)
         with device as serial:
             name = self.bridge.name(serial)
             self.context.terminal.step(f'Installing the app and the UI test runner on "{name}"')
-            self.context.process.run(self.bridge.command(serial, "install", "-r", app))
+            self.context.process.run(self.bridge.command(serial, "install", "-r", product.path))
             self.bridge.install_test_app(serial, AndroidUiTests.runner(identifier), runner)
             self.context.terminal.step(f'Running the UI tests on "{name}"')
             kept = {setting: self.setting(serial, setting) for setting in AndroidUiTests.SETTINGS}
             for setting, value in AndroidUiTests.SETTINGS.items():
                 self.context.process.run(self.bridge.command(serial, "shell", "settings", "put", "secure", setting, value))
             try:
-                self.instrument_on(serial, identifier, classes)
+                self.instrument_on(serial, identifier, request.classes)
             except BuildError:
                 self.keep_log(serial, output)
                 raise
@@ -132,7 +130,7 @@ class AndroidUiTests:
         if any(output.iterdir()):
             self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
         self.context.terminal.success(f'The UI tests passed on "{name}".')
-        return {"app": str(folder), "target": "android", "device": name, "screenshots": str(output)}
+        return {"app": str(folder), "target": request.product.target, "device": name, "screenshots": str(output)}
 
     def setting(self, serial: str, name: str) -> str | None:
         """The value of a secure setting of the device, or None when the device has none."""
