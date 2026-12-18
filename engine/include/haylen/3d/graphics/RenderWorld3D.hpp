@@ -86,6 +86,8 @@ class RenderWorld3D final {
         math::Vec2 size{1.0F, 1.0F};
         math::Vec3 widthAxis{1.0F, 0.0F, 0.0F};
         bool visible = true;
+
+        friend bool operator==(const LightOptions&, const LightOptions&) = default;
     };
 
     // A line of constant width around the silhouette of an instance as a view sees it, such as the mark of a selected object: its color in sRGB, its width in points of the screen, at most `kMaxOutlineWidth`, and the share of its alpha where the instance lies behind other surfaces, so 0 hides that part and 1 draws it like the part in sight.
@@ -305,7 +307,7 @@ class RenderWorld3D final {
         return lights.size();
     }
 
-    // Changes a light, checked as `addLight` checks it. Throws `std::invalid_argument` for a handle that names no light.
+    // Changes a light, checked as `addLight` checks it, and keeps the version of the lights for the options that the light already holds, so a view where the app sets a light in every frame, as a lamp that follows a still object, holds still. Throws `std::invalid_argument` for a handle that names no light.
     void setLight(LightInstance3D light, const LightOptions& value);
     [[nodiscard]] const LightOptions& getLight(LightInstance3D light) const;
 
@@ -314,7 +316,7 @@ class RenderWorld3D final {
         return lights;
     }
 
-    // Grows with every light that the world adds, removes or changes.
+    // Grows with every light that the world adds, removes or changes to other options.
     [[nodiscard]] std::uint64_t getLightsVersion() const noexcept {
         return lightsVersion;
     }
