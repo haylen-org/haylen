@@ -6,8 +6,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/platform/Orientation.hpp"
-#include "haylen/port/TurnScreenService.hpp"
+#include "haylen/platform/TurnScreenClient.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::core {
@@ -27,7 +26,7 @@ class WindowShapeTest : public ::testing::Test {
         return fixture.engine().getViewport();
     }
 
-    [[nodiscard]] const std::optional<port::TurnScreenService::Request>& turnScreen() {
+    [[nodiscard]] const std::optional<platform::TurnScreenClient::Request>& turnScreen() {
         return fixture.host().getTurnScreen();
     }
 
@@ -54,7 +53,7 @@ TEST_F(WindowShapeTest, AsksToTurnTheDeviceWhileAWindowOfTheOtherShapeFillsTheSc
 
     frame(kTall);
     ASSERT_TRUE(turnScreen().has_value());
-    EXPECT_EQ(turnScreen()->orientation, platform::Orientation::Landscape);
+    EXPECT_EQ(turnScreen()->orientation, platform::TurnScreenClient::Orientation::Landscape);
     EXPECT_EQ(turnScreen()->background, math::Color::fromHex(0x203040FFU));
     EXPECT_EQ(turnScreen()->darkBackground, math::Color::fromHex(0x000000FFU));
     EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Fit) << "The app lays out under the turn screen as it shows once the window turns.";
@@ -74,6 +73,18 @@ TEST_F(WindowShapeTest, KeepsTheLayoutWhereTheWindowTakesTheOrientationOfTheApp)
     frame(kTall);
     EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Expand) << "A window that takes the orientations of the app has the shape of the other one only while it turns.";
     EXPECT_FALSE(turnScreen().has_value());
+}
+
+TEST(WindowShapeSplashTest, TurnsTheScreenOfAnAppWithoutADarkBackgroundOnItsBackground) {
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.app.shapes", "orientation": "portrait", "splash": {"background": "#203040"}})"}}};
+    fixture.host().setWindowShapeFree(true);
+    fixture.host().resize({1920.0F, 1080.0F});
+    fixture.frames(1);
+
+    const std::optional<platform::TurnScreenClient::Request>& shown = fixture.host().getTurnScreen();
+    ASSERT_TRUE(shown.has_value());
+    EXPECT_EQ(shown->orientation, platform::TurnScreenClient::Orientation::Portrait);
+    EXPECT_EQ(shown->darkBackground, math::Color::fromHex(0x203040FFU));
 }
 
 TEST(WindowShapeAnyTest, LaysAnAppOfAnyOrientationOutInEveryWindow) {

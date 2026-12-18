@@ -7,9 +7,6 @@
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/ServiceRegistry.hpp"
-#include "haylen/contract/HaylenContract.h"
-#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/io/PackageWatcher.hpp"
@@ -18,6 +15,7 @@
 #include "haylen/platform/NetworkClient.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/ConsoleRelay.hpp"
+#include "platform/RuntimeServices.hpp"
 
 namespace haylen::platform {
 
@@ -45,7 +43,7 @@ void DevelopmentConnection::pump() {
 
 void DevelopmentConnection::open() {
     net::WebSocket::Options options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}};
-    const NetworkClient network(kernel.getServices().find(NetworkClient::kName).value_or(HaylenObject{}));
+    const auto network = RuntimeServices::find<NetworkClient>(kernel);
     if (network.isPresent()) {
         options.blockedReason = [network](std::intptr_t handle) { return std::string(network.explainBlockedSocket(handle)); };
     }

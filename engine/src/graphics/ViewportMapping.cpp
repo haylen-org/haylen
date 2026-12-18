@@ -31,7 +31,7 @@ void ViewportMapping::remap() {
     const bool fitting = configured == Viewport::ScalingPolicy::Fit || configured == Viewport::ScalingPolicy::PixelPerfect;
     const Viewport::ScalingPolicy scaling = otherShape && !fitting ? Viewport::ScalingPolicy::Fit : configured;
     viewport.update(framebuffer, getOrientedDesignSize(framebuffer), scaling, platform.getSafeAreaInsets(), state.host.getDpiScale());
-    platform.showTurnScreen(otherShape && state.host.isWindowFillingScreen());
+    platform.showTurnScreen(otherShape && platform.isWindowFillingScreen());
 
     if (viewport.getPixelRect() != previous.getPixelRect() || viewport.getVisibleRect() != previous.getVisibleRect()) {
         state.input.followViewport(previous, viewport);
@@ -81,7 +81,7 @@ math::Vec2 ViewportMapping::getOrientedDesignSize(math::Vec2 framebuffer) const 
 // The system of a platform such as iPadOS turns and resizes the window whatever orientations the app takes, so the window of an app of one orientation may take the shape of the other one, while a square window fits both.
 bool ViewportMapping::isWindowOfOtherShape(math::Vec2 framebuffer) const {
     const platform::Orientation orientation = state.config.orientation;
-    if (orientation == platform::Orientation::Any || !state.host.isWindowShapeFree()) {
+    if (orientation == platform::Orientation::Any || !state.platform->isWindowShapeFree()) {
         return false;
     }
 
