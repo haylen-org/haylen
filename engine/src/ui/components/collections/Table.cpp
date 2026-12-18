@@ -60,7 +60,7 @@ void Table::render(Context& context, const math::Rect& bounds) {
         const math::Rect area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
         ImGui::PushID(entry.id.c_str());
         const Widgets::Interaction state = ListRow::interact(context, area);
-        addPart(context, entry, area);
+        addPart(context, state.id, entry, area);
         ImGui::PopID();
 
         // A row scrolled out of view still takes the focus and the pointer, and only its cells are left unpainted.
@@ -271,7 +271,7 @@ float Table::getFlexibleWidth(float total) const {
 }
 
 // While the accessibility tree is enabled, every row reads as an element of the table, its cells separated by commas, with whether it is selected.
-void Table::addPart(Context& context, const Row& entry, const math::Rect& area) const {
+void Table::addPart(Context& context, ImGuiID row, const Row& entry, const math::Rect& area) const {
     if (!context.getAccessibility().isEnabled()) {
         return;
     }
@@ -291,7 +291,7 @@ void Table::addPart(Context& context, const Row& entry, const math::Rect& area) 
     }
 
     const std::uint8_t states = entry.id == selected ? platform::AccessibilityElement::Selected : 0;
-    context.getAccessibility().addPart(context, ImGui::GetItemID(), area, platform::AccessibilityElement::Role::Button, label, states);
+    context.getAccessibility().addPart(context, row, area, platform::AccessibilityElement::Role::Button, label, states);
 }
 
 bool Table::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

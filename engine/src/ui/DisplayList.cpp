@@ -18,7 +18,7 @@ void DisplayList::enter(const Node& node) {
     }
 
     openEntries.push_back(static_cast<std::int32_t>(entries.size()));
-    entries.push_back({.node = node.handle, .parent = parent, .clip = clip, .rect = node.rect, .coverage = node.coverage, .ignoresPointer = ignoresPointer, .enabled = enabled});
+    entries.push_back({.node = node.handle, .parent = parent, .clip = clip, .rect = node.rect, .window = node.window, .coverage = node.coverage, .ignoresPointer = ignoresPointer, .enabled = enabled, .part = node.part, .claims = node.claims});
 }
 
 void DisplayList::leave() noexcept {
@@ -57,10 +57,10 @@ bool DisplayList::isInsideClip(const Entry& entry, math::Vec2 point) const noexc
 }
 
 // The list lies in paint order, so the last entry that takes the point is the one the person saw on top.
-std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point) const noexcept {
+std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point, std::uint32_t window) const noexcept {
     for (std::size_t index = entries.size(); index > 0; --index) {
         const Entry& entry = entries[index - 1];
-        if (entry.ignoresPointer || entry.coverage == PointerCoverage::Pass || !entry.rect.contains(point) || !isInsideClip(entry, point)) {
+        if (entry.window != window || entry.ignoresPointer || entry.coverage == PointerCoverage::Pass || !entry.rect.contains(point) || !isInsideClip(entry, point)) {
             continue;
         }
 
@@ -68,6 +68,26 @@ std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point) const noexcept
     }
 
     return std::nullopt;
+}
+
+std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point) const noexcept {
+    if (entries.empty()) {
+        return std::nullopt;
+    }
+
+    const std::uint32_t own = entries.front().window;
+    for (std::size_t index = entries.size(); index > 0; --index) {
+        const Entry& entry = entries[index - 1];
+        if (entry.window == own || !entry.rect.contains(point)) {
+            continue;
+        }
+
+        if (const std::optional<std::size_t> found = hitTest(point, entry.window)) {
+            return found;
+        }
+    }
+
+    return hitTest(point, own);
 }
 
 } // namespace haylen::ui

@@ -30,24 +30,45 @@ void GuiLayer::show(const std::shared_ptr<Gui>& gui, const std::optional<math::R
     shown.push_back({.gui = gui, .clip = clip, .inert = inert});
 }
 
-// A node that stopped drawing, because it or its GUI hid, hears that its pointer was cancelled and holds it no longer, so a hidden control never keeps a finger.
+void GuiLayer::showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect& area, std::uint32_t window) {
+    shown.push_back({.region = region, .area = area, .window = window});
+}
+
+bool GuiLayer::Target::isSame(const Target& other) const noexcept {
+    const bool sameGui = !gui.owner_before(other.gui) && !other.gui.owner_before(gui);
+    const bool sameRegion = !region.owner_before(other.region) && !other.region.owner_before(region);
+    return node == other.node && sameGui && sameRegion;
+}
+
+// A node that stopped drawing, because it or its GUI hid, or a region that was not shown, hears that its pointer was cancelled and holds it no longer, so a hidden control never keeps a finger.
 void GuiLayer::endShowing(std::uint64_t frame) {
     for (Press& record : presses) {
-        if (!record.active || record.holder.isEmpty()) {
-            continue;
-        }
-
-        const std::shared_ptr<Gui> gui = record.holder.gui.lock();
-        const Component* node = gui ? gui->findNode(record.holder.node) : nullptr;
-        if (node != nullptr && node->getDrawnFrame() == frame) {
+        if (!record.active) {
             continue;
         }
 
         const PointerEvent cancel{.id = record.id, .kind = PointerEvent::Kind::Cancel, .device = record.device};
-        static_cast<void>(deliver(record.holder, cancel));
-        record.holder = {};
-        record.slides = false;
+        for (Target* target : {&record.holder, &record.pressed}) {
+            if (target->isEmpty() || isShown(*target, frame)) {
+                continue;
+            }
+
+            static_cast<void>(deliver(*target, cancel));
+            *target = {};
+        }
+
+        record.slides = record.slides && !record.holder.isEmpty();
     }
+}
+
+bool GuiLayer::isShown(const Target& target, std::uint64_t frame) const {
+    if (!target.region.expired()) {
+        return std::ranges::any_of(shown, [&target](const Shown& place) { return !place.region.owner_before(target.region) && !target.region.owner_before(place.region); });
+    }
+
+    const std::shared_ptr<Gui> gui = target.gui.lock();
+    const Component* node = gui ? gui->findNode(target.node) : nullptr;
+    return node != nullptr && node->getDrawnFrame() == frame;
 }
 
 void GuiLayer::advance(double seconds) {
@@ -55,15 +76,24 @@ void GuiLayer::advance(double seconds) {
     collectDecisions(seconds);
 }
 
-// The mouse that Dear ImGui follows answers through its own layer, so this layer uses the mouse only while a node holds its press.
+bool GuiLayer::isPressing() const noexcept {
+    return std::ranges::any_of(presses, [](const Press& record) { return record.active && (!record.holder.isEmpty() || !record.pressed.isEmpty()); });
+}
+
+// The mouse that Dear ImGui follows answers through its own layer, so this layer uses the mouse while a node or a region holds its press.
 bool GuiLayer::isUsingPointer(bool) const {
-    return std::ranges::any_of(presses, [](const Press& record) { return record.active && record.native && record.device == PointerEvent::Device::Mouse; });
+    const auto holds = [](const Press& record) { return record.active && record.device == PointerEvent::Device::Mouse && (record.native || (!record.pressed.isEmpty() && !record.appPress)); };
+    return std::ranges::any_of(presses, holds);
 }
 
 // A press that a node holds is the UI's, and a press that this layer took for Dear ImGui is the UI's unless it landed on a play area.
 bool GuiLayer::isUsingPress(const PointerEvent& down) const {
-    const bool native = std::ranges::any_of(presses, [&down](const Press& record) { return record.active && record.native && record.device == down.device && record.id == down.id; });
-    return native || below.isUsingPress(down);
+    // clang-format off
+    const auto holds = [&down](const Press& record) {
+        return record.active && record.device == down.device && record.id == down.id && (record.native || (!record.pressed.isEmpty() && !record.appPress));
+    };
+    // clang-format on
+    return std::ranges::any_of(presses, holds) || below.isUsingPress(down);
 }
 
 bool GuiLayer::isAnimating() const {
@@ -110,24 +140,46 @@ bool GuiLayer::handlePointer(const PointerEvent& event) {
     return false;
 }
 
-// The GUIs lie from the bottom, so the topmost GUI that a point reaches inside its clip is the one the person saw there. A GUI without input, such as one under a presentation, lets the pointer through.
-std::optional<GuiLayer::Hit> GuiLayer::findHit(math::Vec2 point) const {
-    for (auto place = shown.rbegin(); place != shown.rend(); ++place) {
+// What the GUIs and regions show lies from the bottom, so the topmost one that a point reaches in the window under it is the one the person saw there. A GUI without input, such as one under a presentation, lets the pointer through, and a region that a GUI lies on, such as the surface of a sheet, takes the points where no node of that GUI takes the pointer. Only the nodes in the window under the point hold it, so the nodes around a control whose popup the point lies on, such as the list that holds a combo box, never take the pointer from the popup.
+std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const {
+    const std::uint32_t window = below.findPointerWindow(point);
+    if (window == 0) {
+        return 0;
+    }
+
+    std::size_t count = 0;
+    auto place = shown.rbegin();
+    for (; place != shown.rend() && count == 0; ++place) {
         if (place->inert || (place->clip && !place->clip->contains(point))) {
             continue;
         }
 
-        std::shared_ptr<Gui> gui = place->gui.lock();
-        if (!gui) {
+        if (const std::shared_ptr<PointerRegion> region = place->region.lock()) {
+            if (place->window == window && place->area.contains(point)) {
+                found[count++] = {.region = region, .part = PointerRegion::kWhole};
+            }
+
             continue;
         }
 
-        if (const std::optional<std::size_t> entry = gui->getDisplayList().hitTest(point)) {
-            return Hit{.gui = std::move(gui), .entry = *entry};
+        const std::shared_ptr<Gui> gui = place->gui.lock();
+        const std::optional<std::size_t> hit = gui ? gui->getDisplayList().hitTest(point, window) : std::nullopt;
+        if (!hit) {
+            continue;
+        }
+
+        const std::span<const DisplayList::Entry> entries = gui->getDisplayList().getEntries();
+        for (auto index = static_cast<std::int32_t>(*hit); index != DisplayList::kNone && count < found.size(); index = entries[static_cast<std::size_t>(index)].parent) {
+            const DisplayList::Entry& entry = entries[static_cast<std::size_t>(index)];
+            if (entry.node.isNull() || entry.window != window || (count > 0 && found[count - 1].node == entry.node)) {
+                continue;
+            }
+
+            found[count++] = {.gui = gui, .node = entry.node, .part = entry.part, .claims = entry.claims, .enabled = entry.enabled};
         }
     }
 
-    return std::nullopt;
+    return count;
 }
 
 GuiLayer::Press* GuiLayer::findPress(PointerEvent::Device device, std::uint64_t id) noexcept {
@@ -140,25 +192,44 @@ GuiLayer::Hover* GuiLayer::findHover(PointerEvent::Device device, std::uint64_t 
     return found != hovers.end() ? &*found : nullptr;
 }
 
-GuiLayer::Target GuiLayer::findSlideTarget(const PointerEvent& event) const {
-    const std::optional<Hit> hit = findHit(event.position);
-    if (!hit) {
-        return {};
-    }
+// Parts are the innermost entries of their nodes and a region is a part of its own, so only the innermost target under the point can lie on a part.
+std::uint32_t GuiLayer::findPart(const Target& target, math::Vec2 point) {
+    const std::size_t depth = findPath(point, path);
+    return depth > 0 && path[0].isSame(target) ? path[0].part : 0;
+}
 
-    const std::span<const DisplayList::Entry> entries = hit->gui->getDisplayList().getEntries();
-    for (auto index = static_cast<std::int32_t>(hit->entry); index != DisplayList::kNone; index = entries[static_cast<std::size_t>(index)].parent) {
-        const DisplayList::Entry& entry = entries[static_cast<std::size_t>(index)];
-        const Component* node = entry.enabled ? hit->gui->findNode(entry.node) : nullptr;
-        if (node != nullptr && node->getGestureInterest(event).slideIn) {
-            return {.gui = hit->gui, .node = entry.node};
+GuiLayer::Target GuiLayer::findSlideTarget(const PointerEvent& event) {
+    const std::size_t depth = findPath(event.position, path);
+    for (std::size_t index = 0; index < depth; ++index) {
+        if (path[index].enabled && getInterest(path[index], event).slideIn) {
+            return path[index];
         }
     }
 
     return {};
 }
 
-std::size_t GuiLayer::addMembers(const GestureInterest& interest, NodeHandle node, std::size_t count) {
+GestureInterest GuiLayer::getInterest(const Target& target, const PointerEvent& down) const {
+    if (const std::shared_ptr<PointerRegion> region = target.region.lock()) {
+        return region->getInterest();
+    }
+
+    const std::shared_ptr<Gui> gui = target.gui.lock();
+    const Component* node = gui ? gui->findNode(target.node) : nullptr;
+    if (node == nullptr) {
+        return {};
+    }
+
+    if (target.claims) {
+        return {.claim = true};
+    }
+
+    GestureInterest interest = node->getGestureInterest(down);
+    interest.tap = interest.tap || target.part != 0;
+    return interest;
+}
+
+std::size_t GuiLayer::addMembers(const GestureInterest& interest, const Target& target, std::size_t count) {
     using Gesture = GestureArena::Gesture;
     const std::array<std::pair<bool, Gesture>, GestureArena::kGestureCount> wanted{{
         {interest.claim, Gesture::Claim},
@@ -167,6 +238,8 @@ std::size_t GuiLayer::addMembers(const GestureInterest& interest, NodeHandle nod
         {interest.dragSource, Gesture::DragSource},
         {interest.scrollsHorizontally, Gesture::ScrollHorizontal},
         {interest.scrollsVertically, Gesture::ScrollVertical},
+        {interest.pansHorizontally, Gesture::PanHorizontal},
+        {interest.pansVertically, Gesture::PanVertical},
     }};
 
     for (const auto& [wants, gesture] : wanted) {
@@ -176,14 +249,14 @@ std::size_t GuiLayer::addMembers(const GestureInterest& interest, NodeHandle nod
 
         const bool scroll = gesture == Gesture::ScrollHorizontal || gesture == Gesture::ScrollVertical;
         members[count] = {.gesture = gesture, .gliding = scroll && interest.gliding};
-        memberNodes[count] = node;
+        memberTargets[count] = target;
         ++count;
     }
 
     return count;
 }
 
-// A press opens the arena of its pointer with what the nodes under it want, from the innermost node out, where a node inside a disabled one wants nothing. A node that claims the pointer holds it from now on, and every other press goes to Dear ImGui where it drew, or to the game where it did not.
+// A press opens the arena of its pointer with what the targets under it want, from the innermost out, where a node inside a disabled one wants nothing. A target that claims the pointer holds it from now on, and otherwise the innermost target that wants a press hears it go down. Every press that no target claimed goes on to Dear ImGui where it drew, or to the game where it did not.
 bool GuiLayer::press(const PointerEvent& event) {
     Press* found = findPress(event.device, event.id);
     if (found == nullptr) {
@@ -196,48 +269,59 @@ bool GuiLayer::press(const PointerEvent& event) {
     }
 
     Press& record = *found;
-    record = Press{.active = true, .device = event.device, .id = event.id};
+    record = Press{.active = true, .device = event.device, .id = event.id, .position = event.position, .time = event.time};
+    const std::size_t depth = findPath(event.position, path);
     std::size_t count = 0;
-    const std::optional<Hit> hit = findHit(event.position);
-    if (hit) {
-        record.gui = hit->gui;
-        const std::span<const DisplayList::Entry> entries = hit->gui->getDisplayList().getEntries();
-        for (auto index = static_cast<std::int32_t>(hit->entry); index != DisplayList::kNone; index = entries[static_cast<std::size_t>(index)].parent) {
-            const DisplayList::Entry& entry = entries[static_cast<std::size_t>(index)];
-            const Component* node = entry.enabled ? hit->gui->findNode(entry.node) : nullptr;
-            if (node != nullptr) {
-                count = addMembers(node->getGestureInterest(event), entry.node, count);
-            }
+    for (std::size_t index = 0; index < depth; ++index) {
+        if (path[index].enabled) {
+            count = addMembers(getInterest(path[index], event), path[index], count);
         }
     }
 
-    std::copy_n(memberNodes.begin(), count, record.members.begin());
+    if (depth > 0) {
+        record.gui = path[0].gui;
+    }
+
+    std::copy_n(memberTargets.begin(), count, record.members.begin());
     record.memberCount = count;
     arena.open(event, std::span(members.data(), count));
 
     const std::optional<std::size_t> winner = arena.getWinner(event.device, event.id);
-    const bool claimed = winner && members[*winner].gesture == GestureArena::Gesture::Claim;
-    collectDecisions(event.time);
-    if (!claimed || !hit) {
-        record.taken = below.hitTest(event.position);
-        if (record.taken) {
-            below.feed(event);
+    if (winner && members[*winner].gesture == GestureArena::Gesture::Claim) {
+        record.taken = true;
+        record.native = true;
+        record.holder = record.members[*winner];
+        record.slides = getInterest(record.holder, event).slideIn;
+        if (!deliver(record.holder, event, record.holder.part)) {
+            record.holder = {};
+            record.slides = false;
         }
 
-        return record.taken;
+        collectDecisions(event.time);
+        return true;
     }
 
-    record.taken = true;
-    record.native = true;
-    record.holder = {.gui = hit->gui, .node = record.members[*winner]};
-    const Component* holder = hit->gui->findNode(record.holder.node);
-    record.slides = holder != nullptr && holder->getGestureInterest(event).slideIn;
-    if (!deliver(record.holder, event)) {
-        record.holder = {};
-        record.slides = false;
+    // A finger that catches gliding content presses nothing, and otherwise the press goes down on the innermost member that wants a press.
+    if (!winner) {
+        const auto pressing = std::ranges::find_if(members.begin(), members.begin() + static_cast<std::ptrdiff_t>(count), [](const GestureArena::Member& member) { return member.gesture == GestureArena::Gesture::Tap || member.gesture == GestureArena::Gesture::LongPress || member.gesture == GestureArena::Gesture::DragSource; });
+        if (pressing != members.begin() + static_cast<std::ptrdiff_t>(count)) {
+            record.pressed = record.members[static_cast<std::size_t>(pressing - members.begin())];
+            record.appPress = getInterest(record.pressed, event).appPress;
+        }
     }
 
-    return true;
+    if (!record.pressed.isEmpty() && !deliver(record.pressed, event, record.pressed.part)) {
+        record.pressed = {};
+    }
+
+    collectDecisions(event.time);
+    const bool covered = below.hitTest(event.position);
+    record.taken = covered || (!record.pressed.isEmpty() && !record.appPress);
+    if (covered) {
+        below.feed(event);
+    }
+
+    return record.taken;
 }
 
 bool GuiLayer::move(const PointerEvent& event) {
@@ -248,6 +332,8 @@ bool GuiLayer::move(const PointerEvent& event) {
         return taken;
     }
 
+    record->position = event.position;
+    record->time = event.time;
     arena.move(event);
     collectDecisions(event.time);
     slide(*record, event);
@@ -260,6 +346,10 @@ bool GuiLayer::move(const PointerEvent& event) {
         return record->taken;
     }
 
+    if (!record->pressed.isEmpty() && !deliver(record->pressed, event, findPart(record->pressed, event.position))) {
+        record->pressed = {};
+    }
+
     if (record->taken && !record->native) {
         below.feed(event);
     }
@@ -267,6 +357,7 @@ bool GuiLayer::move(const PointerEvent& event) {
     return record->taken;
 }
 
+// The mouse and a pen that let go hover again from where they went up.
 bool GuiLayer::end(const PointerEvent& event) {
     Press* record = findPress(event.device, event.id);
     if (record == nullptr) {
@@ -278,11 +369,21 @@ bool GuiLayer::end(const PointerEvent& event) {
     const bool taken = record->taken;
     if (!record->holder.isEmpty()) {
         static_cast<void>(deliver(record->holder, event));
-    } else if (taken && !record->native) {
-        below.feed(event);
+    } else {
+        if (!record->pressed.isEmpty()) {
+            static_cast<void>(deliver(record->pressed, event, findPart(record->pressed, event.position)));
+        }
+
+        if (taken && !record->native) {
+            below.feed(event);
+        }
     }
 
     *record = Press{};
+    if (event.kind == PointerEvent::Kind::Up && event.device != PointerEvent::Device::Touch) {
+        hover(event, below.hitTest(event.position));
+    }
+
     return taken;
 }
 
@@ -295,7 +396,7 @@ bool GuiLayer::passOn(const PointerEvent& event) {
     return true;
 }
 
-// A pointer that a node claimed stays with it wherever it moves, while a pointer that a node holds as a sliding pointer, or that no node holds, goes to the node under it that takes sliding pointers, and Dear ImGui hears no more of a pointer that it held once a node takes it.
+// A pointer that a node claimed stays with it wherever it moves, while a pointer that a node holds as a sliding pointer, or that no node holds, goes to the node under it that takes sliding pointers, and Dear ImGui hears no more of a pointer that it held once a node takes it. A press that slides onto such a node ends.
 void GuiLayer::slide(Press& record, const PointerEvent& event) {
     if (!record.holder.isEmpty() && !record.slides) {
         return;
@@ -318,6 +419,11 @@ void GuiLayer::slide(Press& record, const PointerEvent& event) {
         return;
     }
 
+    if (!record.pressed.isEmpty()) {
+        static_cast<void>(deliver(record.pressed, cancel));
+        record.pressed = {};
+    }
+
     if (record.taken && !record.native) {
         below.feed(cancel);
     }
@@ -325,25 +431,56 @@ void GuiLayer::slide(Press& record, const PointerEvent& event) {
     record.native = true;
     PointerEvent down = event;
     down.kind = PointerEvent::Kind::Down;
-    if (!deliver(next, down)) {
+    if (!deliver(next, down, next.part)) {
         record.holder = {};
         record.slides = false;
     }
 }
 
-bool GuiLayer::deliver(const Target& target, const PointerEvent& event) {
+// The state of the target hears every event before its node does, so a kind reads the press it handles while it draws.
+bool GuiLayer::deliver(const Target& target, const PointerEvent& event, std::uint32_t part) {
+    if (const std::shared_ptr<PointerRegion> region = target.region.lock()) {
+        region->getState().apply(event, part);
+        return true;
+    }
+
     const std::shared_ptr<Gui> gui = target.gui.lock();
     Component* node = gui ? gui->findNode(target.node) : nullptr;
     if (node == nullptr) {
         return false;
     }
 
+    node->getPointerState().apply(event, part);
     InputContext input(*gui);
     node->handlePointer(input, event);
     return !input.isReleased();
 }
 
-// The nodes the pointer was over and is over share their outer nodes, which hear nothing, so the nodes it left hear it leave from the innermost out and the nodes it reached hear it enter from the outermost in.
+void GuiLayer::win(const Target& target, GestureArena::Gesture gesture) {
+    if (const std::shared_ptr<PointerRegion> region = target.region.lock()) {
+        region->getState().win(gesture);
+        return;
+    }
+
+    const std::shared_ptr<Gui> gui = target.gui.lock();
+    if (Component* node = gui ? gui->findNode(target.node) : nullptr) {
+        node->getPointerState().win(gesture);
+    }
+}
+
+void GuiLayer::setHoveredPart(const Target& target, std::uint32_t part) {
+    if (const std::shared_ptr<PointerRegion> region = target.region.lock()) {
+        region->getState().setHoveredPart(part);
+        return;
+    }
+
+    const std::shared_ptr<Gui> gui = target.gui.lock();
+    if (Component* node = gui ? gui->findNode(target.node) : nullptr) {
+        node->getPointerState().setHoveredPart(part);
+    }
+}
+
+// The targets the pointer was over and is over share their outer targets, which hear nothing, so the targets it left hear it leave from the innermost out and the targets it reached hear it enter from the outermost in.
 void GuiLayer::hover(const PointerEvent& event, bool taken) {
     if (event.device == PointerEvent::Device::Touch) {
         return;
@@ -361,39 +498,31 @@ void GuiLayer::hover(const PointerEvent& event, bool taken) {
     }
 
     record->taken = taken;
-    std::size_t depth = 0;
-    std::shared_ptr<Gui> gui;
-    if (const std::optional<Hit> hit = findHit(event.position)) {
-        gui = hit->gui;
-        const std::span<const DisplayList::Entry> entries = gui->getDisplayList().getEntries();
-        for (auto index = static_cast<std::int32_t>(hit->entry); index != DisplayList::kNone && depth < path.size(); index = entries[static_cast<std::size_t>(index)].parent) {
-            const NodeHandle node = entries[static_cast<std::size_t>(index)].node;
-            if (!node.isNull()) {
-                path[depth++] = node;
-            }
-        }
-    }
-
-    const std::shared_ptr<Gui> previous = record->gui.lock();
+    const std::size_t depth = findPath(event.position, path);
     std::size_t shared = 0;
-    if (previous == gui) {
-        while (shared < depth && shared < record->depth && path[depth - 1 - shared] == record->path[record->depth - 1 - shared]) {
-            ++shared;
-        }
+    while (shared < depth && shared < record->depth && path[depth - 1 - shared].isSame(record->path[record->depth - 1 - shared])) {
+        ++shared;
     }
 
     PointerEvent notice = event;
     notice.kind = PointerEvent::Kind::Leave;
     for (std::size_t index = 0; index + shared < record->depth; ++index) {
-        static_cast<void>(deliver({.gui = record->gui, .node = record->path[index]}, notice));
+        static_cast<void>(deliver(record->path[index], notice));
+    }
+
+    if (record->depth > 0 && record->depth == shared && depth > shared) {
+        setHoveredPart(record->path[0], 0);
     }
 
     notice.kind = PointerEvent::Kind::Enter;
     for (std::size_t index = depth - shared; index > 0; --index) {
-        static_cast<void>(deliver({.gui = gui, .node = path[index - 1]}, notice));
+        static_cast<void>(deliver(path[index - 1], notice));
     }
 
-    record->gui = gui;
+    if (depth > 0) {
+        setHoveredPart(path[0], path[0].part);
+    }
+
     std::copy_n(path.begin(), depth, record->path.begin());
     record->depth = depth;
 }
@@ -402,26 +531,59 @@ void GuiLayer::leaveHover(Hover& record, const PointerEvent& event) {
     PointerEvent notice = event;
     notice.kind = PointerEvent::Kind::Leave;
     for (std::size_t index = 0; index < record.depth; ++index) {
-        static_cast<void>(deliver({.gui = record.gui, .node = record.path[index]}, notice));
+        static_cast<void>(deliver(record.path[index], notice));
     }
 
     record = Hover{};
 }
 
-// Only the presses on a GUI are kept, so the presses that the game takes never fill the decisions.
+// The press of a pointer belongs to its target while the arena may still give the pointer away. A member that wins the pointer later, such as an outer row that wins a long press or an area that scrolls once the finger travels past the slop, takes the press over from where the pointer is, and an arena that ends without a winner, such as when a second finger shares the screen, cancels it.
+void GuiLayer::follow(Press& record, const GestureArena::Decision& made) {
+    const Target* winner = made.winner && *made.winner < record.memberCount ? &record.members[*made.winner] : nullptr;
+    if (winner != nullptr && !record.pressed.isEmpty() && winner->isSame(record.pressed)) {
+        win(record.pressed, made.gesture);
+        return;
+    }
+
+    if (made.gesture == GestureArena::Gesture::Claim || !record.holder.isEmpty()) {
+        return;
+    }
+
+    if (!record.pressed.isEmpty()) {
+        const PointerEvent cancel{.id = record.id, .kind = PointerEvent::Kind::Cancel, .device = record.device, .position = record.position, .time = record.time};
+        static_cast<void>(deliver(record.pressed, cancel));
+        record.pressed = {};
+    }
+
+    if (winner == nullptr) {
+        return;
+    }
+
+    record.pressed = *winner;
+    const PointerEvent down{.id = record.id, .kind = PointerEvent::Kind::Down, .device = record.device, .position = record.position, .time = record.time};
+    if (!deliver(record.pressed, down, findPart(record.pressed, record.position))) {
+        record.pressed = {};
+        return;
+    }
+
+    win(record.pressed, made.gesture);
+}
+
+// Only the presses on a GUI or a region are kept, so the presses that the game takes never fill the decisions.
 void GuiLayer::collectDecisions(double time) {
     for (const GestureArena::Decision& made : arena.getDecisions()) {
-        const Press* record = findPress(made.device, made.pointer);
-        if (record == nullptr || record->gui.expired()) {
+        Press* record = findPress(made.device, made.pointer);
+        if (record == nullptr || record->memberCount == 0) {
             continue;
         }
 
-        const NodeHandle node = made.winner && *made.winner < record->memberCount ? record->members[*made.winner] : NodeHandle{};
+        follow(*record, made);
+        const Target* winner = made.winner && *made.winner < record->memberCount ? &record->members[*made.winner] : nullptr;
         if (decisions.size() == kKeptDecisions) {
             decisions.erase(decisions.begin());
         }
 
-        decisions.push_back({.arena = made, .gui = record->gui, .node = node, .time = time});
+        decisions.push_back({.arena = made, .gui = winner != nullptr ? winner->gui : record->gui, .node = winner != nullptr ? winner->node : NodeHandle{}, .time = time});
     }
 
     arena.clearDecisions();

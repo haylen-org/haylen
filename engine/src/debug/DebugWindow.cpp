@@ -47,8 +47,8 @@ void DebugWindow::describeItem(ui::Context& context, ImGuiID id, std::string_vie
     tree.addElement(context, id, math::Rect::fromMinMax({min.x, min.y}, {max.x, max.y}), platform::AccessibilityElement::Role::Text, label);
 }
 
-void DebugWindow::end() {
-    followFinger(*ImGui::GetCurrentWindow());
+void DebugWindow::end(const ui::Backend& backend) {
+    followFinger(*ImGui::GetCurrentWindow(), backend.getScrollArbiter().getDragSlop());
     ImGui::End();
     popStyle();
 }
@@ -125,7 +125,7 @@ void DebugWindow::holdFinger(ImGuiWindow& window, ui::Backend& backend) {
 }
 
 // Once a finger that pressed the content travels past the slop and nothing holds it, the innermost area under it that scrolls follows it.
-void DebugWindow::followFinger(ImGuiWindow& window) {
+void DebugWindow::followFinger(ImGuiWindow& window, float slop) {
     const ImGuiContext& state = *ImGui::GetCurrentContext();
     const ImVec2 pressed = state.IO.MouseClickedPos[0];
 
@@ -138,7 +138,7 @@ void DebugWindow::followFinger(ImGuiWindow& window) {
     }
 
     const ImVec2 travelled = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F);
-    if (std::hypot(travelled.x, travelled.y) < ui::ScrollArbiter::kDragSlop) {
+    if (std::hypot(travelled.x, travelled.y) < slop) {
         return;
     }
 

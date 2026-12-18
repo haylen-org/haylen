@@ -32,16 +32,16 @@ std::optional<std::size_t> GestureArena::findAlive(const Arena& arena, std::init
     return std::nullopt;
 }
 
-// The travel goes along the axis of an area once it reaches the slop along that axis and goes farther along it than across it.
-std::optional<std::size_t> GestureArena::findScroll(const Arena& arena, math::Vec2 travel) const noexcept {
+// The travel goes along the axis of an area or a surface once it reaches the slop along that axis and goes farther along it than across it.
+std::optional<std::size_t> GestureArena::findAxis(const Arena& arena, math::Vec2 travel) const noexcept {
     const float slop = getSlop();
     for (std::size_t index = 0; index < arena.count; ++index) {
         const Gesture gesture = arena.members[index].gesture;
-        if (!arena.alive[index] || (gesture != Gesture::ScrollHorizontal && gesture != Gesture::ScrollVertical)) {
+        if (!arena.alive[index] || !isAxis(gesture)) {
             continue;
         }
 
-        const bool horizontal = gesture == Gesture::ScrollHorizontal;
+        const bool horizontal = gesture == Gesture::ScrollHorizontal || gesture == Gesture::PanHorizontal;
         const float along = std::fabs(horizontal ? travel.x : travel.y);
         const float across = std::fabs(horizontal ? travel.y : travel.x);
         if (along >= slop && along > across) {
@@ -50,6 +50,10 @@ std::optional<std::size_t> GestureArena::findScroll(const Arena& arena, math::Ve
     }
 
     return std::nullopt;
+}
+
+bool GestureArena::isAxis(Gesture gesture) noexcept {
+    return gesture == Gesture::ScrollHorizontal || gesture == Gesture::ScrollVertical || gesture == Gesture::PanHorizontal || gesture == Gesture::PanVertical;
 }
 
 bool GestureArena::isPress(Gesture gesture) noexcept {
@@ -161,8 +165,8 @@ void GestureArena::move(const PointerEvent& event) {
     const math::Vec2 travel = event.position - arena->start;
     const float slop = getSlop();
     arena->travelled = arena->travelled || travel.getLengthSquared() >= slop * slop;
-    if (const std::optional<std::size_t> scroll = findScroll(*arena, travel)) {
-        decide(*arena, scroll, Reason::Slop);
+    if (const std::optional<std::size_t> axis = findAxis(*arena, travel)) {
+        decide(*arena, axis, Reason::Slop);
         return;
     }
 
@@ -199,10 +203,10 @@ void GestureArena::close(const PointerEvent& event) {
         decide(*arena, std::nullopt, Reason::Cancelled);
     } else if (!arena->decided) {
         // A flick that lifts past the slop before its area took it still gives the area the finger, so its content flings on.
-        const std::optional<std::size_t> scroll = findScroll(*arena, event.position - arena->start);
+        const std::optional<std::size_t> axis = findAxis(*arena, event.position - arena->start);
         const std::optional<std::size_t> tap = findAlive(*arena, {Gesture::Tap});
-        if (scroll) {
-            decide(*arena, scroll, Reason::Slop);
+        if (axis) {
+            decide(*arena, axis, Reason::Slop);
         } else {
             decide(*arena, tap, Reason::Released);
         }

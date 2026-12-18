@@ -9,6 +9,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 
 namespace haylen::ui {
@@ -44,9 +45,6 @@ class ScrollArbiter final {
         bool touch = false;
     };
 
-    // How far a finger travels, in UI units, before its drag scrolls instead of pressing.
-    static constexpr float kDragSlop = 12.0F;
-
     // How fast an area scrolls, in UI units per second, while the player drags an item at its very edge.
     static constexpr float kEdgeSpeed = 1600.0F;
 
@@ -71,6 +69,12 @@ class ScrollArbiter final {
 
     // How far the finger is along an axis past the slop from where it pressed, or from where it caught gliding content, which the content of the area that takes the drag moves by at once.
     [[nodiscard]] float getDragTravel(bool horizontal) const noexcept;
+
+    // The points of the screen in one UI unit, which turn the slop of the gesture arena into the UI units that a finger travels before its drag scrolls instead of pressing.
+    void setPointsPerUnit(float value) noexcept;
+    [[nodiscard]] float getDragSlop() const noexcept {
+        return dragSlopUnits;
+    }
 
     [[nodiscard]] bool hasDragArea() const noexcept {
         return dragArea != 0;
@@ -193,6 +197,7 @@ class ScrollArbiter final {
     ImGuiID dragArea = 0;
     math::Vec2 dragOrigin;
     float dragSlop = 0.0F;
+    float dragSlopUnits = GestureArena::kSlopPoints;
     std::vector<Offer> dragOffers;
     bool carrying = false;
     bool itemDragged = false;
