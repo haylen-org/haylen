@@ -37,6 +37,9 @@ class RecordingScreen final : public ui::Screen {
     void update(core::Engine&, float) override {
         ++updates;
     }
+    void render(core::Engine&) override {
+        ++renders;
+    }
     [[nodiscard]] bool back(core::Engine&) override {
         record("back");
         return keeping;
@@ -51,6 +54,7 @@ class RecordingScreen final : public ui::Screen {
 
     int builds = 0;
     int updates = 0;
+    int renders = 0;
     bool keeping = false;
 
   private:
