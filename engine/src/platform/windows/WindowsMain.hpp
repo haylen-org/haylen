@@ -6,6 +6,9 @@ namespace haylen::platform {
 class WindowsMain final {
   public:
     [[nodiscard]] static int run(int argc, char* argv[]);
+
+  private:
+    static void prepare();
 };
 
 } // namespace haylen::platform
