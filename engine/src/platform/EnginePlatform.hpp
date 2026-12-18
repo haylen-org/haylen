@@ -26,6 +26,7 @@
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
 #include "haylen/platform/TurnScreenClient.hpp"
+#include "platform/SafeAreaService.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::graphics {
@@ -129,6 +130,9 @@ class EnginePlatform final {
     // The safe area of the device, or the simulated one, widened edge by edge by the screen edges that native views reserve.
     [[nodiscard]] math::Insets getSafeAreaInsets() const;
 
+    // The service `haylen.platform.SafeArea` of the engine, which publishes every change of the safe area that a frame finds.
+    [[nodiscard]] SafeAreaService& getSafeArea() noexcept;
+
     void showTurnScreen(bool value);
 
     // Whether the system leaves the shape of the window free now and whether the window fills its screen, which the windows of a platform without `haylen.platform.TurnScreen` never leave free and always fill.
@@ -191,6 +195,7 @@ class EnginePlatform final {
     math::Rect safeRect;
     math::Insets reservedInsets;
     std::optional<SafeAreaSimulation> safeAreaSimulation;
+    SafeAreaService safeArea{[this] { return getSafeAreaInsets(); }};
     std::optional<FoldSimulation> foldSimulation;
     std::optional<Fold> fold;
     math::Rect keyboardFrame;

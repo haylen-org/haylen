@@ -121,6 +121,7 @@ void EnginePlatform::publishWindowChanges() {
         events.emit(core::Engine::WindowOrientationChanged{.orientation = reported});
     }
 
+    safeArea.publish();
     const math::Rect safe = state.viewport.getSafeRect();
     if (safe != safeRect) {
         safeRect = safe;
@@ -683,6 +684,10 @@ math::Insets EnginePlatform::getSafeAreaInsets() const {
     const Host& host = state.host;
     const math::Insets device = safeAreaSimulation ? safeAreaSimulation->getInsets(host.getFramebufferSize(), host.getDpiScale()) : host.getSafeAreaInsets();
     return {.left = std::max(device.left, reservedInsets.left), .top = std::max(device.top, reservedInsets.top), .right = std::max(device.right, reservedInsets.right), .bottom = std::max(device.bottom, reservedInsets.bottom)};
+}
+
+SafeAreaService& EnginePlatform::getSafeArea() noexcept {
+    return safeArea;
 }
 
 // The turn screen takes the background of the splash, as the launch screen and the turn screen of a web page do.
