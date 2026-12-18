@@ -8,7 +8,6 @@
 #include <unordered_map>
 
 #include "platform/NativeHost.hpp"
-#include "platform/android/AndroidTextInput.hpp"
 
 namespace haylen::platform {
 
@@ -17,7 +16,7 @@ class AndroidRuntime;
 // The host of Android apps, whose window is the surface of the `GameActivity` that `AndroidRuntime` runs. The window always fills the screen, so it is always fullscreen and has no title, no cursor and no style.
 class AndroidHost final : public NativeHost {
   public:
-    explicit AndroidHost(AndroidRuntime& activityRuntime) noexcept : NativeHost(AndroidTextInput::getShared()), runtime(activityRuntime) {}
+    explicit AndroidHost(AndroidRuntime& activityRuntime) noexcept : runtime(activityRuntime) {}
 
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override;
     [[nodiscard]] float getDpiScale() const noexcept override;

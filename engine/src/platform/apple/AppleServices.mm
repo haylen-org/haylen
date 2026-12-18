@@ -32,6 +32,7 @@
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/SystemStateService.hpp"
+#include "platform/TextInputService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/VideoDecodersService.hpp"
 #import "platform/apple/AppleAccessibility.hpp"
@@ -54,6 +55,7 @@
 #import "platform/apple/AppleStrings.hpp"
 #import "platform/apple/AppleSystem.hpp"
 #import "platform/apple/AppleSystemGestures.hpp"
+#import "platform/apple/AppleTextInput.hpp"
 #import "platform/apple/AppleThermalState.hpp"
 #import "platform/apple/AppleTimeZone.hpp"
 #import "platform/apple/AppleTurnScreen.hpp"
@@ -83,7 +85,7 @@ port::Services AppleServices::create() {
     const auto displays = std::make_shared<SystemDisplaysService>(&AppleServices::getDisplays, &AppleServices::getWindowDisplayId, &AppleServices::getWindowFrame);
     const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &AppleServices::getSafeAreaInsets, .orientation = &AppleServices::getOrientation, .lockOrientation = &AppleServices::lockOrientation, .statusBar = &AppleServices::setStatusBar, .statusBarHeight = &AppleServices::getStatusBarHeight, .systemGestures = &AppleServices::setSystemGestures, .fold = &AppleServices::getFold, .cutouts = &AppleServices::getCutouts});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
-    port::Services registered{.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(deviceScreen), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
+    port::Services registered{.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(std::make_shared<TextInputService>(&AppleTextInput::getShared)), port::Provision::of(deviceScreen), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
 #if TARGET_OS_OSX
     registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &AppleDesktop::setStyle, .background = &AppleDesktop::setBackground, .frame = &AppleDesktop::setFrame, .passthrough = &AppleDesktop::setPassthrough, .drag = &AppleDesktop::startDrag, .watch = &AppleDesktop::watch, .update = &AppleDesktop::update, .nativeWindow = &AppleDesktop::getNativeWindow});

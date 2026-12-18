@@ -30,6 +30,7 @@
 #include "haylen/platform/SystemClient.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/ClipboardService.hpp"
+#include "platform/ContractTextInput.hpp"
 #include "platform/GamepadsService.hpp"
 #include "platform/Host.hpp"
 #include "platform/NativeCallsService.hpp"
@@ -42,6 +43,7 @@
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemStateService.hpp"
+#include "platform/TextInputService.hpp"
 #include "platform/VideoDecodersService.hpp"
 #include "platform/headless/HeadlessBackgroundAudio.hpp"
 #include "platform/headless/HeadlessCrashReports.hpp"
@@ -722,6 +724,7 @@ class HeadlessHost final : public Host {
         plugin->provide(systemDisplays);
         plugin->provide(clipboardService);
         plugin->provide(gamepadsService);
+        plugin->provide(textInputService);
         if (nativeParts) {
             plugin->provide(nativeCalls);
             plugin->provide(screens);
@@ -873,7 +876,9 @@ class HeadlessHost final : public Host {
     Passthrough passthrough = Passthrough::Off;
     int dragCount = 0;
     HeadlessTextInput platformInput;
-    SharedTextInput textInput{platformInput};
+    TextInputService textInputService{[this]() -> TextInput& { return platformInput; }};
+    ContractTextInput contractInput{textInputService.getClient()};
+    SharedTextInput textInput{contractInput};
     std::string title;
     std::string clipboard;
 

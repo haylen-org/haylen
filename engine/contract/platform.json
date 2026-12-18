@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "enums": [
     {
       "name": "AnswerState",
@@ -1991,6 +1991,107 @@
             {"name": "low", "type": "f32", "documentation": "The low frequency motor."},
             {"name": "high", "type": "f32", "documentation": "The high frequency motor."},
             {"name": "seconds", "type": "f32", "documentation": "How long the motors run."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TextInput",
+      "kind": "singleton",
+      "documentation": "The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.",
+      "absent": "This platform has no text input of its own, so the app types through the key and character events of the window.",
+      "enums": [
+        {
+          "name": "Keyboard",
+          "documentation": "The keyboard that a field asks for.",
+          "values": [
+            {"name": "text", "documentation": "Text."},
+            {"name": "multiline", "documentation": "Text of several lines."},
+            {"name": "number", "documentation": "Digits."},
+            {"name": "decimal", "documentation": "Digits with a decimal separator."},
+            {"name": "phone", "documentation": "A phone number."},
+            {"name": "email", "documentation": "An email address."},
+            {"name": "url", "documentation": "An address of the web."},
+            {"name": "search", "documentation": "A search."},
+            {"name": "password", "documentation": "A password, which the field hides."}
+          ]
+        },
+        {
+          "name": "ReturnKey",
+          "documentation": "What the return key of the keyboard reads.",
+          "values": [
+            {"name": "default", "documentation": "The return key of the system."},
+            {"name": "done", "documentation": "Done."},
+            {"name": "go", "documentation": "Go."},
+            {"name": "next", "documentation": "Next."},
+            {"name": "search", "documentation": "Search."},
+            {"name": "send", "documentation": "Send."}
+          ]
+        },
+        {
+          "name": "Capitalization",
+          "documentation": "What the keyboard writes in capitals.",
+          "values": [
+            {"name": "none", "documentation": "Nothing."},
+            {"name": "sentences", "documentation": "The first letter of each sentence."},
+            {"name": "words", "documentation": "The first letter of each word."},
+            {"name": "characters", "documentation": "Every letter."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Field",
+          "documentation": "A text field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and the text input replaces its text only when the revision changes.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The id of the field, or 0 for the plain keyboard that the window opens."},
+            {"name": "revision", "type": "u64", "documentation": "The revision of the text and the selection."},
+            {"name": "text", "type": "string", "documentation": "The text in UTF-8."},
+            {"name": "selectionStart", "type": "i32", "documentation": "The first code point of the selection."},
+            {"name": "selectionEnd", "type": "i32", "documentation": "The code point after the selection, the start again for a caret."},
+            {"name": "bounds", "type": "rect", "documentation": "The field in framebuffer pixels."},
+            {"name": "caret", "type": "rect", "documentation": "The caret in framebuffer pixels."},
+            {"name": "keyboard", "type": "enum<Keyboard>", "documentation": "The keyboard that the field asks for."},
+            {"name": "returnKey", "type": "enum<ReturnKey>", "documentation": "What the return key reads."},
+            {"name": "capitalization", "type": "enum<Capitalization>", "documentation": "What the keyboard writes in capitals."},
+            {"name": "autocorrect", "type": "bool", "documentation": "Whether the keyboard on the screen offers corrections."},
+            {"name": "maxLength", "type": "i32", "documentation": "The most code points the field takes, or 0 without a limit."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "isNative",
+          "documentation": "Whether a field of the system edits the text, so the UI leaves the characters and the editing keys to it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether a field of the system edits the text."}
+        },
+        {
+          "name": "edit",
+          "documentation": "Starts editing the field, or follows the field being edited when it moves or changes.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "field", "type": "struct<Field>", "documentation": "The field."}
+          ]
+        },
+        {
+          "name": "finish",
+          "documentation": "Ends editing and hides the keyboard.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "setVisibleFields",
+          "documentation": "Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped. A press taps a field only while it travels less than the slop.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "fields", "type": "list<struct<Field>>", "documentation": "The fields on the screen."},
+            {"name": "tapSlop", "type": "f32", "documentation": "The slop of a tap in framebuffer pixels."}
           ]
         }
       ]

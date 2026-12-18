@@ -14,7 +14,7 @@ namespace haylen::port {
 // The native host of a port, which keeps what the engine holds of every host and hands the window of the port what the window does. Inside it, `Host` names the host of the engine that it derives from, so the window of the port is always `port::Host`.
 class PortHost final : public platform::NativeHost {
   public:
-    explicit PortHost(std::unique_ptr<port::Host> window) noexcept : NativeHost(window->getTextInput()), host(std::move(window)) {}
+    explicit PortHost(std::unique_ptr<port::Host> window) noexcept : host(std::move(window)) {}
 
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override;
     [[nodiscard]] float getDpiScale() const noexcept override;

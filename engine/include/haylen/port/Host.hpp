@@ -9,7 +9,6 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
-#include "haylen/platform/TextInput.hpp"
 #include "haylen/platform/Window.hpp"
 
 namespace haylen::port {
@@ -38,9 +37,6 @@ class Host {
 
     // Whether the window opened able to compose its alpha with what lies below it.
     [[nodiscard]] virtual bool canBeTransparent() const noexcept = 0;
-
-    // The text input of the platform, which lives as long as the process: a native field where the platform edits text with its own keyboard, or a `platform::TextInput` whose defaults type through key and character events.
-    [[nodiscard]] virtual platform::TextInput& getTextInput() noexcept = 0;
 
     // Prepares the GPU device of the next app and returns whether `createGpuDevice` creates it now, and creates the device that draws into the window. One device exists while an app runs.
     [[nodiscard]] virtual bool prepareGpuDevice() = 0;
