@@ -27,10 +27,7 @@ class TestPortRuntime final {
         closing = true;
     }
 
-    // Caps the framebuffer pixels in each point of the window, and resizes the drawable of the GPU device after it.
-    void setMaxPixelDensity(float cap);
-
-    [[nodiscard]] const TestPortWindow& getWindow() const noexcept {
+    [[nodiscard]] TestPortWindow& getWindow() noexcept {
         return window;
     }
 

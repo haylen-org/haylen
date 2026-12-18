@@ -98,13 +98,13 @@ class Player final {
     // Hands the device that `openGpuDevice` started to the engine of the next app.
     [[nodiscard]] static std::unique_ptr<gpu::Device> takeGpuDevice() noexcept;
 
-    // Replaces the GPU device that the platform layer found lost, on which the app starts again once the player started the new one, or ends the app with the reason when that device replaced a lost one already. Returns whether the app starts again.
-    static bool recoverLostDevice();
+    // Resizes the GPU device of the running app to the surface of the window, whose drawable changed size, as the player does before the app hears the event `Resized`. A window without area leaves the device with the last surface that had one, since the engine draws nothing until the window has an area again. It runs on the frame thread.
+    static void followSurface();
 
     // Starts the app once the window of the platform layer is open.
     static void initialize();
 
-    // Plays one frame of the app, the seconds since the last one.
+    // Plays one frame of the app, the seconds since the last one. A GPU device that stopped working gives way to a new one first, on which the app starts again. A frame that the GPU cannot take yet, because it still runs as many frames as the device keeps in flight, which only a device whose frame thread may never wait for them reports, such as the one of a web page, plays nothing and hands its seconds to the next frame that plays.
     static void frame(double seconds);
 
     // Ends the app as the window closes.
@@ -171,10 +171,7 @@ class Player final {
     // The GPU device of the running app, which the platform layer tells when the surface of its window changes, or null while no app runs. It runs on the frame thread.
     [[nodiscard]] static gpu::Device* getGpuDevice() noexcept;
 
-    // Whether the GPU of the running app can take another frame, or `true` while no app runs. A platform layer whose frame thread may never wait, such as the one of a web page, plays no frame of the refresh while it answers `false`, so the next frame that plays takes the time of the refreshes it skipped. It runs on the frame thread.
-    [[nodiscard]] static bool canTakeFrame() noexcept;
-
-    // Whether the last frame of the running app drew and presented, whose present then paced the frame thread. A frame that draws nothing, such as one of an app that redraws on change while nothing changed, leaves the pace to the platform layer. It runs on the frame thread.
+    // Whether the last frame of the running app drew and presented, whose present then paced the frame thread. A frame that draws nothing, such as one of an app that redraws on change while nothing changed or one that the GPU could not take, leaves the pace to the platform layer. It runs on the frame thread.
     [[nodiscard]] static bool isDrawing() noexcept;
 
     // Asks the running app for the next frame because the platform lost what its window showed, such as a window of a desktop that the system shows again without keeping its picture. It runs on the frame thread.
@@ -247,6 +244,7 @@ class Player final {
 
     [[nodiscard]] std::shared_ptr<io::Package> withOverlay(std::shared_ptr<io::Package> source) const;
     void play(double seconds);
+    void replaceLostDevice();
     void endSplashScreenWhenDue();
     void launch();
     void leaveFailedStart();
@@ -286,6 +284,10 @@ class Player final {
 
     // Whether the app took the last press of the back button, so its release goes to the same place.
     bool backTaken = false;
+
+    // Whether the GPU could not take the last frame, and the seconds of the frames it could not take, which the next frame that plays takes.
+    bool frameHeld = false;
+    double heldSeconds = 0.0;
 
     // Whether the app that plays played its first frame, which decides whether it takes back, since the scenes it pushed as it started enter only then.
     bool played = false;

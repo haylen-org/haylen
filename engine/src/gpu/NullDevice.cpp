@@ -898,9 +898,9 @@ void NullDevice::waitForDisplay() {
     }
 }
 
-// The null device runs no frame on a GPU.
+// The null device runs no frame on a GPU, so it takes every frame unless `holdFrames` holds them.
 bool NullDevice::canTakeFrame() const noexcept {
-    return true;
+    return !framesHeld;
 }
 
 void NullDevice::resizeSurface(const Surface::Size& size) {

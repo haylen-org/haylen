@@ -268,6 +268,11 @@ class NullDevice final : public Device {
         lost = true;
     }
 
+    // Holds the frames or lets them go on, as a device of a page holds them while the GPU still runs as many frames as it keeps in flight, so `canTakeFrame` answers `false` while they are held.
+    void holdFrames(bool value) noexcept {
+        framesHeld = value;
+    }
+
   private:
     // A part of a stream buffer that the frame of the stamp wrote.
     struct WrittenRange {
@@ -376,6 +381,7 @@ class NullDevice final : public Device {
     bool interruptedSincePass = false;
 
     bool lost = false;
+    bool framesHeld = false;
     std::optional<double> inputAge;
 
     // Whether a frame presented since the last wait for the display, and the waits so far.

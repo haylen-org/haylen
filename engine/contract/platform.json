@@ -1197,7 +1197,7 @@
             {"name": "touchMoved", "documentation": "Fingers moved."},
             {"name": "touchEnded", "documentation": "Fingers left the screen."},
             {"name": "touchCancelled", "documentation": "The system took the touches over."},
-            {"name": "resized", "documentation": "The window changed its size."},
+            {"name": "resized", "documentation": "The drawable of the window changed its size or its density. The engine resizes the GPU device to the surface of the window before the app hears it."},
             {"name": "suspended", "documentation": "The app went to the background."},
             {"name": "resumed", "documentation": "The app came back to the foreground."},
             {"name": "focusGained", "documentation": "The window took the focus."},
@@ -2520,7 +2520,7 @@
         },
         {
           "name": "setMaxPixelDensity",
-          "documentation": "Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, and the GPU device after it, as `platform::PixelDensityCap` computes it.",
+          "documentation": "Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, as `platform::PixelDensityCap` computes it. The engine then resizes the GPU device to the surface of the window.",
           "thread": "frame",
           "errors": [],
           "parameters": [
