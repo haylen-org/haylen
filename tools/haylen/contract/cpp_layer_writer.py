@@ -409,8 +409,8 @@ class CppLayerWriter:
 
     def field_from_c(self, context: str, owner: str | None, parsed: ContractType, name: str) -> str:
         if parsed.kind == "list" and parsed.item is not None:
-            item = self.c_type(context, owner, parsed.item)
-            return f"result.{name} = value.{name}Count == 0 ? std::span<const {item}>() : std::span<const {item}>(value.{name}, value.{name}Count);"
+            item = ContractType.constant(self.c_type(context, owner, parsed.item))
+            return f"result.{name} = value.{name}Count == 0 ? std::span<{item}>() : std::span<{item}>(value.{name}, value.{name}Count);"
         return f"result.{name} = {self.from_c(context, owner, parsed, f'value.{name}')};"
 
     def to_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
@@ -513,9 +513,9 @@ class CppLayerWriter:
             parsed = ContractType.parse(parameter["type"])
             name = parameter["name"]
             if parsed.kind == "list" and parsed.item is not None:
-                item = self.c_type(context, owner, parsed.item)
-                parameters += [f"const {item}* {name}", f"size_t {name}Count"]
-                arguments.append(f"{name}Count == 0 ? std::span<const {item}>() : std::span<const {item}>({name}, {name}Count)")
+                item = ContractType.constant(self.c_type(context, owner, parsed.item))
+                parameters += [f"{item}* {name}", f"size_t {name}Count"]
+                arguments.append(f"{name}Count == 0 ? std::span<{item}>() : std::span<{item}>({name}, {name}Count)")
             elif parsed.kind == "struct":
                 parameters.append(f"const {self.c_type(context, owner, parsed)}* {name}")
                 arguments.append(self.from_c(context, owner, parsed, f"*{name}"))
@@ -591,7 +591,7 @@ class CppLayerWriter:
         if parsed.kind in ContractType.CPP_SCALARS:
             return ContractType.CPP_SCALARS[parsed.kind]
         if parsed.kind == "list" and parsed.item is not None:
-            return f"std::span<const {self.c_type(context, owner, parsed.item)}>"
+            return f"std::span<{ContractType.constant(self.c_type(context, owner, parsed.item))}>"
         simple = {"handle": "HaylenHandle", "callback": "HaylenCallback", "sink": "HaylenSink"}
         if parsed.kind in simple:
             return simple[parsed.kind]
