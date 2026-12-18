@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1c056978ae144a25cc14405e4f1955a494aa3d2a494cc8acfb20de6e758827c4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ad17c86f6ab417a471437596f0413ffb50abe458decb4dfdd85eae85a5558337`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
+#include "haylen/platform/EdgeInsets.hpp"
 
 namespace haylen::platform {
 
@@ -33,7 +34,7 @@ class DeviceScreenProvider {
         return {};
     }
 
-    [[nodiscard]] virtual DeviceScreenClient::Insets getSafeAreaInsets() noexcept = 0;
+    [[nodiscard]] virtual EdgeInsets getSafeAreaInsets() noexcept = 0;
     [[nodiscard]] virtual DeviceScreenClient::Orientation getOrientation() noexcept = 0;
     virtual void lockOrientation(DeviceScreenClient::Orientation orientation, HaylenCallback answer) = 0;
     virtual void setStatusBar(DeviceScreenClient::StatusBar value) noexcept = 0;
@@ -46,8 +47,8 @@ class DeviceScreenProvider {
     DeviceScreenProvider() = default;
 
   private:
-    static void getSafeAreaInsetsEntry(void* self, HaylenPlatformDeviceScreenInsets* result) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getSafeAreaInsets", {}}, [&]() noexcept { *result = DeviceScreenClient::Insets::toC(static_cast<DeviceScreenProvider*>(self)->getSafeAreaInsets()); });
+    static void getSafeAreaInsetsEntry(void* self, HaylenPlatformEdgeInsets* result) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getSafeAreaInsets", {}}, [&]() noexcept { *result = EdgeInsets::toC(static_cast<DeviceScreenProvider*>(self)->getSafeAreaInsets()); });
     }
 
     static uint32_t getOrientationEntry(void* self) noexcept {

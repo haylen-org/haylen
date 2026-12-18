@@ -4,11 +4,11 @@
 
 namespace haylen::platform {
 
-DeviceScreenClient::Insets ContractScreen::write(const math::Insets& value) noexcept {
+EdgeInsets ContractScreen::write(const math::Insets& value) noexcept {
     return {.left = value.left, .top = value.top, .right = value.right, .bottom = value.bottom};
 }
 
-math::Insets ContractScreen::read(const DeviceScreenClient::Insets& value) noexcept {
+math::Insets ContractScreen::read(const EdgeInsets& value) noexcept {
     return {.left = value.left, .top = value.top, .right = value.right, .bottom = value.bottom};
 }
 

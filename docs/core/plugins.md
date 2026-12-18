@@ -282,6 +282,7 @@ Each engine provides these services to the plugins of the engine:
 | `haylen.core.StartHolds` | Holds the start of the app with an owner, a reason and a bound, as [the start holds](architecture.md#resource-ownership) describe. |
 | `haylen.core.Types` | Registers the types of a plugin with their properties, methods and events, and reads, writes and calls the members of any registered type, as [the types guide](types.md#types-of-plugins) describes. |
 | `haylen.platform.Displays` | Adds, changes and removes the displays that a plugin shows the app on, such as the car display of CarPlay, which last for the whole process, and hands the engine their input, as [displays from plugins](../platform/displays.md#displays-from-plugins) describes. |
+| `haylen.platform.SafeArea` | Reads the insets of the safe area of the window in framebuffer pixels, the safe area of the device or of its simulation widened by the edges that native views of plugins reserve, and publishes `SafeAreaChanged` once for every change that a frame finds. |
 
 The built-in plugins provide these services to the plugins of the engine:
 

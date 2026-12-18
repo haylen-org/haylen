@@ -42,6 +42,7 @@
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Outputs.hpp"
+#include "haylen/platform/SafeAreaClient.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
@@ -88,7 +89,7 @@ PluginSet Engine::createPlugins(platform::Host& host, Application& application, 
 }
 
 bool Engine::provides(std::string_view service) noexcept {
-    static constexpr std::array<std::string_view, 9> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, platform::DisplaysClient::kName};
+    static constexpr std::array<std::string_view, 10> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
@@ -178,6 +179,8 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.services.set(ProfilerClient::kName, current.profilerService->getObject());
     current.services.set(StartHoldsClient::kName, current.startHoldsService->getObject());
     current.services.set(platform::DisplaysClient::kName, current.displaysService.getObject());
+    current.platform->getSafeArea().start(TypesClient(current.typesService->getObject()), EventsClient(current.eventsService->getObject()));
+    current.services.set(platform::SafeAreaClient::kName, current.platform->getSafeArea().getObject());
     current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.kernel.getScope());
     current.plugins->setMarkers(&current.frames);
     current.pluginsService.setScope(current.plugins.get());
