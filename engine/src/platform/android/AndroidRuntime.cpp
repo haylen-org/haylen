@@ -25,6 +25,7 @@
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/CrashReportsService.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/android/AndroidDisplays.hpp"
@@ -41,7 +42,7 @@ AndroidRuntime& AndroidRuntime::instance = *new AndroidRuntime();
 
 // The plugins of the process start as the library loads, and a process that ends before its first app closes the activity where that app would start. From then on every hold of the engine starts the app when no app runs.
 jint AndroidRuntime::load(JavaVM& vm) {
-    if (const std::optional<std::string_view> missing = Process::start(&AndroidServices::create)) {
+    if (const std::optional<std::string_view> missing = Process::start({.name = "android", .capabilities = {&CrashReportsService::install}, .createServices = &AndroidServices::create})) {
         core::Log::error("{}", *missing);
         return JNI_ERR;
     }

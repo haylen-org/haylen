@@ -1197,7 +1197,6 @@ haylen_enable_coverage(haylen-content-writer)
 
 # Portable pieces of the runtime, which the tests link without an app entry point. The readers of the platform folders compile everywhere, so every host tests them.
 add_library(haylen-platform STATIC
-  src/platform/CrashGuard.cpp
   src/platform/SystemFontReader.cpp
   src/platform/GamepadSlots.cpp
   src/platform/GamepadVendors.cpp
@@ -1210,7 +1209,7 @@ add_library(haylen-platform STATIC
   src/platform/PixelDensityCap.cpp
   src/platform/ProcessorCheck.cpp
   src/platform/PluginLoadOrder.cpp
-  src/platform/Process.cpp
+  src/platform/RuntimePlugin.cpp
   src/platform/SharedTextInput.cpp
   src/platform/android/AndroidAccessibility.cpp
   src/platform/android/AndroidBatteryStatus.cpp
@@ -1237,13 +1236,14 @@ add_library(haylen-platform STATIC
 )
 add_library(haylen::platform ALIAS haylen-platform)
 # Apps see only the public API, so the private headers stay private to the engine libraries.
-# The handlers of native crashes are the signals of POSIX, the unhandled exceptions of Windows, or none in the browser.
+# The handlers of native crashes are the signals of POSIX and the unhandled exceptions of Windows, while a browser catches no native crash for a page, so its runtime provides no crash reports.
+if(HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
+  target_sources(haylen-platform PRIVATE src/platform/CrashGuard.cpp src/platform/CrashReportsService.cpp)
+endif()
 if(HAYLEN_SYSTEM_API STREQUAL "posix")
   target_sources(haylen-platform PRIVATE src/platform/posix/CrashHandlers.cpp src/platform/posix/PosixCrashHandlers.cpp)
 elseif(HAYLEN_SYSTEM_API STREQUAL "windows")
   target_sources(haylen-platform PRIVATE src/platform/windows/CrashHandlers.cpp src/platform/windows/WindowsCrashHandlers.cpp)
-else()
-  target_sources(haylen-platform PRIVATE src/platform/web/CrashHandlers.cpp)
 endif()
 target_include_directories(haylen-platform PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
 target_link_libraries(haylen-platform PUBLIC haylen-engine haylen-gpu)
@@ -1254,6 +1254,7 @@ haylen_enable_coverage(haylen-platform)
 set(HAYLEN_RUNTIME_SOURCES
   src/platform/NativeHost.cpp
   src/platform/Player.cpp
+  src/platform/Process.cpp
 )
 # A port brings the platform layer and the services of its platform, which reach the engine through the public API of `haylen/port`.
 if(HAYLEN_PORT_PLATFORM)

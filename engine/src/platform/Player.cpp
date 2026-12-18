@@ -278,6 +278,10 @@ void Player::pressBack() {
     deliver({.type = Event::Type::KeyUp, .key = input::Key::Escape, .fromBackButton = true});
 }
 
+void Player::setRuntime(std::unique_ptr<core::Plugin> plugin) {
+    getProcess().runtime = std::move(plugin);
+}
+
 core::Kernel& Player::getKernel() noexcept {
     return getProcess().kernel;
 }
@@ -293,6 +297,7 @@ bool Player::launchProcess(core::Kernel::Phase phase) {
     try {
         if (kernel.getScope() == nullptr) {
             core::PluginSet set(kernel);
+            set.addBuiltIn(std::move(process.runtime));
             core::Application::configureProcess(set);
             kernel.configure(std::move(set));
         }

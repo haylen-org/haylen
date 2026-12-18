@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cstring>
+#include <format>
+#include <stdexcept>
+#include <string>
 
 #include "platform/CrashHandlers.hpp"
 
@@ -21,17 +24,17 @@ void CrashGuard::install() {
 
 void CrashGuard::setReport(const std::filesystem::path& report) {
     const std::filesystem::path::string_type& native = report.native();
-    path.fill({});
-
     if (native.size() >= kPathSize) {
-        return;
+        const std::u8string text = report.u8string();
+        throw std::invalid_argument(std::format("The path of the crash report \"{}\" is too long for the handlers of native crashes, which keep paths of up to {} characters.", std::string(text.begin(), text.end()), kPathSize - 1));
     }
 
+    path.fill({});
     std::ranges::copy(native, path.begin());
 }
 
 // Only the frame thread publishes, so it writes the context that the handler does not read and then switches the two.
-void CrashGuard::setContext(std::string_view json) {
+void CrashGuard::setContext(std::string_view json) noexcept {
     const int next = 1 - published.load(std::memory_order_acquire);
     Context& context = contexts[static_cast<std::size_t>(next)];
     const std::string_view kept = json.size() <= kContextSize ? json : std::string_view("{}");

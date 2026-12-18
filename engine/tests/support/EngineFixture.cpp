@@ -34,13 +34,16 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
         headlessHost.setGpuDeviceMaker(std::move(options.gpuDevice));
     }
 
+    // The plugins of the process start before the first engine, the plugin of the headless runtime first, as they do in the headless player.
+    core::Kernel& kernel = headlessHost.getKernel();
+    core::PluginSet process(kernel);
+    process.addBuiltIn(headlessHost.createRuntimePlugin());
     if (options.processPlugins) {
-        core::Kernel& kernel = headlessHost.getKernel();
-        core::PluginSet process(kernel);
         options.processPlugins(process);
-        kernel.configure(std::move(process));
-        kernel.launch(core::Kernel::Phase::Ready);
     }
+
+    kernel.configure(std::move(process));
+    kernel.launch(core::Kernel::Phase::Ready);
 
     files.try_emplace("haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests"})");
 

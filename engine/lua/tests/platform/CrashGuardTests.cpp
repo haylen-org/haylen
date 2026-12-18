@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <string>
+
 #include "haylen/core/Json.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "support/LuaFixture.hpp"
@@ -9,7 +11,8 @@ namespace haylen::lua::platform {
 TEST(CrashLuaTest, HandsTheReportOfALastCrashToTheNextStartAndKeepsBreadcrumbs) {
     test::LuaFixture fixture;
     haylen::storage::UserStorage& files = fixture.engine().getStorage();
-    EXPECT_EQ(fixture.host().getCrashReport(), files.getRoot() / "crash-report.json");
+    const std::u8string report = (files.getRoot() / "crash-report.json").u8string();
+    EXPECT_EQ(fixture.host().getCrashReports().getReport(), std::string(report.begin(), report.end()));
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.debug').lastCrash())"), "nil");
 
     // clang-format off
@@ -22,7 +25,7 @@ TEST(CrashLuaTest, HandsTheReportOfALastCrashToTheNextStartAndKeepsBreadcrumbs) 
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return heard[1]"), "Opened the shop. 12");
-    const haylen::core::Json context = haylen::core::Json::parse(fixture.host().getCrashContext());
+    const haylen::core::Json context = haylen::core::Json::parse(fixture.host().getCrashReports().getContext());
     ASSERT_FALSE(context.at("breadcrumbs").empty());
     EXPECT_EQ(context.at("breadcrumbs").back().at("message"), "Opened the shop.");
     EXPECT_EQ(context.at("app").at("identifier"), fixture.engine().getConfig().identifier);
@@ -33,7 +36,7 @@ TEST(CrashLuaTest, HandsTheReportOfALastCrashToTheNextStartAndKeepsBreadcrumbs) 
     EXPECT_EQ(fixture.lua("return #heard .. ' ' .. heard[#heard]"), "151 Step 150 nil") << "Every breadcrumb reaches its listeners while it is added.";
     EXPECT_EQ(fixture.lua("local kept = debugging.breadcrumbs() return #kept .. ' ' .. kept[1].message .. ' ' .. kept[#kept].message"), "100 Step 51 Step 150");
     fixture.frames(1);
-    EXPECT_EQ(haylen::core::Json::parse(fixture.host().getCrashContext()).at("breadcrumbs").size(), 30U);
+    EXPECT_EQ(haylen::core::Json::parse(fixture.host().getCrashReports().getContext()).at("breadcrumbs").size(), 30U);
 
     files.writeText("crash-report.json", R"({"reason":"segmentationFault","context":{"breadcrumbs":[{"message":"Bought a sword."}]}})");
     fixture.restart();
