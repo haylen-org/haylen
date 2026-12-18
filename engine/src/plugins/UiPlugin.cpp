@@ -718,9 +718,10 @@ void UiPlugin::drawAnchored(const Mounted& entry, bool inert) {
 
     if (placed.clamped && spot.arrow) {
         const math::Color accent = context->getColor(ui::Theme::Color::Accent);
-        const ImU32 color = ui::ImGuiConverter::toImU32(accent.withAlpha(accent.a * spot.opacity));
-        const std::array<math::Vec2, 3>& arrow = placed.arrow;
-        ImGui::GetWindowDrawList()->AddTriangleFilled(ui::ImGuiConverter::toImVec2(arrow[0]), ui::ImGuiConverter::toImVec2(arrow[1]), ui::ImGuiConverter::toImVec2(arrow[2]), color);
+        ui::DrawList& list = context->getFrameDrawList();
+        ui::Painter painter(list);
+        painter.drawPolygon(placed.arrow, accent.withAlpha(accent.a * spot.opacity));
+        context->play(list);
     }
 }
 

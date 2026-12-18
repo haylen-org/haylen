@@ -59,6 +59,9 @@ class Painter final {
     void drawShape(const graphics2d::Shape& shape);
     void drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass);
 
+    // Draws a filled polygon through the points in order, such as the arrow that points from a GUI toward what it names.
+    void drawPolygon(std::span<const math::Vec2> points, math::Color color);
+
     // Draws a box with its background, border, corners, shadows and outline through the box program of the renderer.
     void drawBox(const math::Rect& rect, const graphics2d::Box2D& box);
 

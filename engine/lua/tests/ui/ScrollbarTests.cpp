@@ -726,6 +726,31 @@ TEST_F(ScrollbarTest, DrawsTheBarsOfImmediateWindowsInAGroove) {
     EXPECT_GE(thumb.height, haylen::ui::Scrollbar::kMinThumb);
 }
 
+// The bar that the engine paints into an immediate window draws between the triangles of the window, so the text of the window still draws beside it.
+TEST_F(ScrollbarTest, DrawsTheTextOfAnImmediateWindowBesideItsBar) {
+    // clang-format off
+    getFixture().runLua(R"(
+        local imgui = require('haylen.imgui')
+        local scene = require('haylen.scene')
+        scene.push({ui = function()
+            if imgui.beginWindow('Log', {x = 20, y = 20, width = 300, height = 200}) then
+                for index = 1, 200 do
+                    imgui.text('Line ' .. index)
+                end
+            end
+            imgui.endWindow()
+        end})
+    )");
+    // clang-format on
+    frames(3);
+    const ImGuiWindow* window = ImGui::FindWindowByName("Log");
+    ASSERT_NE(window, nullptr);
+    ASSERT_FALSE(getUi().getBackend().getPaint(*window->DrawList).empty());
+    const auto written = static_cast<std::size_t>(window->DrawList->IdxBuffer.Size);
+    ASSERT_GT(written, 0U);
+    EXPECT_GE(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().indices, written);
+}
+
 TEST_F(ScrollbarTest, KeepsTheGapForBarsDrawnWithThemeImages) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "style": {"surfaces": {"scrollbar": {"image": "ui/thumb.png", "slice": 4}, "scrollbarTrack": {"image": "ui/groove.png", "slice": 4}}}, "children": [

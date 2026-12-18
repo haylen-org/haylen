@@ -87,9 +87,8 @@ class UiFixture {
     [[nodiscard]] static ui::Component& getComponent(const ui::Gui& gui, std::string_view id);
     [[nodiscard]] const math::Rect& getBounds(const ui::Gui& gui, std::string_view id) const;
 
-    // What the UI drew in its last frame and the draw list of the window that the GUIs share, which throw before the UI drew, so a test never reads a frame that is missing.
+    // What the UI drew in its last frame, which throws before the UI drew, so a test never reads a frame that is missing.
     [[nodiscard]] static const ImDrawData& getDrawData(plugins::UiPlugin& ui);
-    [[nodiscard]] static const ImDrawList& getGuiDrawList(plugins::UiPlugin& ui);
     [[nodiscard]] bool isFocused(const ui::Gui& gui, std::string_view id);
 
     // The id of the collection item that holds the focus, empty outside collections.
