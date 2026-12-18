@@ -586,7 +586,7 @@ class Engine final {
     // The arguments that the launch of the process gave the app, every argument after `--` of its command line, such as the test that a UI test opens. An app that another app launched has none.
     [[nodiscard]] std::span<const std::string> getLaunchArguments() const noexcept;
 
-    // Pauses the game: pausable scenes, autoloads, timers and tweens stop, those that run when paused start, and fixed steps stop accumulating. It tells the scenes it stops or starts and publishes the event `Paused` or `Unpaused`.
+    // Pauses the game: pausable scenes, autoloads, timers and tweens stop, those that run when paused start, and fixed steps stop accumulating. It publishes the event `Paused` or `Unpaused`, which the scenes that it stops or starts hear before the app.
     void setPaused(bool value);
     [[nodiscard]] bool isPaused() const noexcept;
 
