@@ -81,7 +81,7 @@ class AndroidBackend(PlatformBackend):
             AndroidBackend.VERSION,
             (target,),
             operations,
-            ("Android SDK", "Android NDK", "JDK", "Gradle", "bundletool", "cmake", "ninja", "adb"),
+            ("Android SDK", "Android NDK", "Android platform", "JDK", "Gradle", "bundletool", "cmake", "ninja", "adb"),
             MappingProxyType(AndroidContributions.types()),
             MappingProxyType({AndroidContributions.SECTION: AndroidContributions.section()}),
             (DeviceGroup(AndroidLauncher.SYSTEM, (AndroidLauncher.SYSTEM,)),),
@@ -95,6 +95,7 @@ class AndroidBackend(PlatformBackend):
         tools = (
             sdk.status()[0],
             AndroidNdk(sdk).status(),
+            sdk.platform_status(AndroidContributions.COMPILE_SDK, AndroidContributions.COMPILE_SDK_MINOR),
             Java(self.context.environment).status(),
             Gradle.status(),
             Bundletool.status(),

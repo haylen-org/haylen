@@ -15,6 +15,7 @@ from haylen.model.port_description import PortDescription
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
+from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_library_check import AndroidLibraryCheck
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.toolchains.android_ndk import AndroidNdk
@@ -39,7 +40,7 @@ class AndroidPort(EnginePort):
     SDK_LIBRARIES: ClassVar[dict[str, str]] = {SdkSlice.ENGINE: "libhaylen.a", SdkSlice.RUNTIME: "libhaylen-runtime.a", SdkSlice.LUA: "libhaylen-lua.a", SdkSlice.PLAYER: "haylen-player.o"}
 
     def describe(self) -> PortDescription:
-        tools = ("Android SDK", "Android NDK", "JDK", "Gradle", "cmake", "ninja")
+        tools = ("Android SDK", "Android NDK", "Android platform", "JDK", "Gradle", "cmake", "ninja")
         return PortDescription(AndroidPort.NAME, Contract.ENGINE_PORT, AndroidPort.VERSION, (AndroidPlatform.ENGINE,), tools, (), frozenset())
 
     def check_environment(self, target: str) -> EnvironmentReport:
@@ -47,6 +48,7 @@ class AndroidPort(EnginePort):
         tools = (
             sdk.status()[0],
             AndroidNdk(sdk).status(),
+            sdk.platform_status(AndroidContributions.COMPILE_SDK, AndroidContributions.COMPILE_SDK_MINOR),
             Java(self.context.environment).status(),
             Gradle.status(),
             BuildTools.CMAKE.status(self.context.process),
