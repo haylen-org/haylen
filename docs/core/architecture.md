@@ -299,11 +299,8 @@ The portable engine reaches the platform only through `platform::Host`, declared
 | `isFrameTransparent()` | Whether the window composes the alpha of every frame with the desktop. The renderer reads it when it submits a frame. |
 | `getSafeAreaInsets()` | The area of the screen that UI must avoid, in framebuffer pixels. |
 | `getStatusBarHeight()` | The height in framebuffer pixels of the status bar that shows over the top of the app, or `0` while none shows. |
-| `pollGamepads(span)` | Fills the gamepad states once per frame, from the controllers that the platform layer reads: the gamepads of SDL, GameController on UIKit and the input events of GameActivity on Android. |
-| `setGamepadMotion(sensors)` | The motion sensors to run on every gamepad that has them. `input::GamepadMotion` runs only what the requests of the app want while it is in the foreground: GameController on Apple platforms and the gamepads of SDL elsewhere. |
 | `getReservedInsets()` | The edges of the screen that native views of plugins reserve: the largest reservation on each edge, in framebuffer pixels. The engine adds them to the safe area. |
 | `isAppCovered()` | Whether native UI of plugins covers the app, which makes it inactive, halted and muted. |
-| `rumbleGamepad(index, low, high, seconds)` | Rumble the motors of a gamepad, where the gamepad and the platform can. |
 | `getDevelopmentSession()` | The [development session](#development-and-hot-reload) of a process that plays an app while it is being made, or null for every app that ships. |
 | `canHaltFrames()`, `pumpHaltedEvents()` | Whether [the debugger](#the-debugger) may halt the frame thread, which a web page cannot, and the events of the window and the system that the host processes while it halts, which reach the app after the halt. It answers whether the platform asks the frame to finish, such as a quit or a window that goes away. |
 | `isLaunched()` | Whether another app of the process launched the app that plays. |
@@ -428,10 +425,10 @@ The worker layer in `engine/src/platform/worker/` runs the web runtime in the Wo
 | Class | File | Role |
 | --- | --- | --- |
 | `Runtime` | `Runtime.hpp` | Runs the frames on the animation frames of the worker, or on timers while the page hides, tries the graphics APIs in the order of the app, drives the player, follows the size of the canvas box, replaces a device that stopped working, reads the controllers that the page posts at every frame and takes the input of the page through the exports `haylen_worker_key`, `haylen_worker_mouse`, `haylen_worker_touch`, `haylen_worker_scroll`, `haylen_worker_change` and `haylen_worker_visibility`. A browser without the animation frames of workers gets the reason instead of frames. |
-| `Host` | `Host.hpp` | The host, which asks the page for fullscreen, the title, the cursor, the pointer lock, the wake lock, the rumble of controllers and the windows of outputs. |
+| `Host` | `Host.hpp` | The host, which asks the page for fullscreen, the title, the cursor, the pointer lock, the wake lock and the windows of outputs. |
 | `Window` | `Window.hpp` | The `OffscreenCanvas` of the worker, which the selector `#canvas` names for Emscripten, with the size of the canvas box that the page reports, the pixel density cap, and the WebGL2 context of `GlContext` for WebGL2. |
 | `Events` | `Events.hpp` | Turns the keys by their `code`, the pointers and the scrolls that the page posts into the events of the engine, with `Keys` for the codes and `platform::Touches`, which the SDL platform layer shares, for the fingers. |
-| `Gamepads` | `Gamepads.hpp` | The controllers in the standard mapping of the Gamepad API, each in the slot it took when it connected, with the labels of the vendor that the browser writes into its `id`. |
+| `Gamepads` | `Gamepads.hpp` | The controllers in the standard mapping of the Gamepad API, each in the slot it took when it connected, with the labels of the vendor that the browser writes into its `id`, which the services of the web folder read and rumble through the page in the Worker mode. |
 
 `Keys`, `Events` and `Gamepads` hold no code of Emscripten, so the tests of every desktop run them.
 
