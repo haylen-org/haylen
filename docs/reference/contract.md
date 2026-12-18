@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 15 of the contract.
+The engine follows version 16 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the reports of native crashes and the displays that plugins show the app on.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the reports of native crashes and the displays that plugins show the app on.
 
 ### `haylen.platform.BackgroundAudio`
 
@@ -508,6 +508,17 @@ Without a provider: This platform keeps every app running in the background, so 
 | --- | --- | --- | --- | --- |
 | `isDeclared()` | `bool` | `frame` | None | Answers whether the app declared to the system that it plays audio in the background, as its bundle or its manifest holds it. |
 | `setEnabled(value: bool)` | Nothing | `frame` | None | Keeps the frames of an app that plays audio in the background running there, or lets the system halt them, which the engine asks for only within what the app declared. |
+
+### `haylen.platform.Network`
+
+A singleton service. What the platform tells of the network of the app: why it blocked a connection and what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person. The C++ layer calls it through `platform::NetworkClient` and implements it through `platform::NetworkProvider`.
+
+Without a provider: This platform neither blocks the connections of an app nor gates its network access in the project of the app, so it has nothing to explain.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `explainBlockedSocket(socket: i64)` | `string` | `any` | None | Explains why the platform blocked the connection of a socket, such as one that Local Network Protection of Android drops, or answers an empty text. |
+| `getRequirement()` | `string` | `frame` | None | Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text. |
 
 ### `haylen.platform.CrashReports`
 

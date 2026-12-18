@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6b0af8bd336b1d28c430a3d71d8a063e92a31698d020ee239d79e19a48d5485`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5c0ab398fdf1ab52f7ccf7454bc6d5376f0f845bf98c64ecc4d8fd0d5fca7614`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the reports of native crashes and the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: the audio of apps in the background, the network of the app, the reports of native crashes and the displays that plugins show the app on.
 
 // Whether a display shows light or dark colors.
 enum HaylenPlatformDisplaysAppearance { HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_UNSPECIFIED = 0, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_LIGHT = 1, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_DARK = 2 };
@@ -67,6 +67,17 @@ typedef struct HaylenPlatformBackgroundAudioTable {
     // Keeps the frames of an app that plays audio in the background running there, or lets the system halt them, which the engine asks for only within what the app declared.
     void (*setEnabled)(void* self, bool value);
 } HaylenPlatformBackgroundAudioTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNetworkTable`.
+static const char HAYLEN_PLATFORM_NETWORK_SERVICE[] = "haylen.platform.Network";
+
+// What the platform tells of the network of the app: why it blocked a connection and what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person.
+typedef struct HaylenPlatformNetworkTable {
+    // Explains why the platform blocked the connection of a socket, such as one that Local Network Protection of Android drops, or answers an empty text.
+    HaylenString (*explainBlockedSocket)(void* self, int64_t socket);
+    // Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text.
+    HaylenString (*getRequirement)(void* self);
+} HaylenPlatformNetworkTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformCrashReportsTable`.
 static const char HAYLEN_PLATFORM_CRASH_REPORTS_SERVICE[] = "haylen.platform.CrashReports";

@@ -10,14 +10,18 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/net/WebSocket.hpp"
 
+namespace haylen::core {
+class Kernel;
+}
+
 namespace haylen::platform {
 
 class DevelopmentSession;
 
-// The connection of an app in development to the development server of `haylen app run` or `haylen app serve`, which pushes the files saved on the machine of the developer, such as to a browser tab. Every batch arrives as a JSON text message with the paths, followed by one binary message with the bytes of each file. The connection writes them into the overlay of the package that plays, queues their paths in the session and answers with the report of what the batch did. It also runs the lines of the developer console that the server sends and answers with their results, and carries the messages of the Lua debugger and its client, which keep arriving while the debugger halts the app, when everything else waits for the halt to end. Losing the server lets the debugger forget its client. It reconnects on its own, so it outlives restarts of the app and of the server, and it only ever accepts files of the package. It connects at its first pump.
+// The connection of an app in development to the development server of `haylen app run` or `haylen app serve`, which pushes the files saved on the machine of the developer, such as to a browser tab. Every batch arrives as a JSON text message with the paths, followed by one binary message with the bytes of each file. The connection writes them into the overlay of the package that plays, queues their paths in the session and answers with the report of what the batch did. It also runs the lines of the developer console that the server sends and answers with their results, and carries the messages of the Lua debugger and its client, which keep arriving while the debugger halts the app, when everything else waits for the halt to end. Losing the server lets the debugger forget its client. It reconnects on its own, so it outlives restarts of the app and of the server, and it only ever accepts files of the package. It connects at its first pump, once the plugins of the process started, and reads why the platform blocked the connection from `haylen.platform.Network` where the platform provides it.
 class DevelopmentConnection final {
   public:
-    DevelopmentConnection(std::string url, DevelopmentSession& owner, net::WebSocket::BlockedReason blockedReason);
+    DevelopmentConnection(std::string url, DevelopmentSession& owner, core::Kernel& processKernel);
     ~DevelopmentConnection();
 
     // Delivers what arrived since the last call. It runs on the frame thread.
@@ -46,7 +50,7 @@ class DevelopmentConnection final {
 
     DevelopmentSession& session;
     std::string address;
-    net::WebSocket::BlockedReason explainBlocked;
+    core::Kernel& kernel;
     std::unique_ptr<net::WebSocket> socket;
 
     // The messages that arrived while the debugger halted the app, which the first pump after the halt delivers in order, each with whether it is binary.
