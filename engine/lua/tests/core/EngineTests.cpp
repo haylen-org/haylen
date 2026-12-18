@@ -44,6 +44,7 @@
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/NativeViews.hpp"
+#include "platform/SystemStateService.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -529,11 +530,11 @@ TEST_F(EngineTest, ReportsLowMemoryToTheApp) {
 
 TEST_F(EngineTest, PublishesTheLinksThatOpenTheApp) {
     // The link that launched the process waits until the main script of the app listens.
-    haylen::platform::LinkRelay::receive("island://open?map=harbor");
+    haylen::platform::SystemStateService::reportLink("island://open?map=harbor");
     test::LuaFixture fixture({{"source/main.lua", "links = {} require('haylen.events').on('linkOpened', function(link) links[#links + 1] = link.url end)"}});
     fixture.frames(1);
-    haylen::platform::LinkRelay::receive("island://open?map=cave");
-    haylen::platform::LinkRelay::receive("island://open?map=peak");
+    haylen::platform::SystemStateService::reportLink("island://open?map=cave");
+    haylen::platform::SystemStateService::reportLink("island://open?map=peak");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(links, ', ')"), "island://open?map=harbor, island://open?map=cave, island://open?map=peak");
 }
@@ -545,7 +546,7 @@ TEST_F(EngineTest, EndsALaunchedAppForTheLinksOfTheAppThatLaunchedIt) {
     fixture.frames(1);
     EXPECT_TRUE(fixture.engine().isRunning());
 
-    haylen::platform::LinkRelay::receive("island://open?map=cave");
+    haylen::platform::SystemStateService::reportLink("island://open?map=cave");
     fixture.frames(1);
     EXPECT_FALSE(fixture.engine().isRunning());
     EXPECT_EQ(fixture.lua("return links"), "0");

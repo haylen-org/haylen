@@ -6,9 +6,9 @@
 #include <cstring>
 
 #include "haylen/core/Version.hpp"
-#include "platform/AccessibilityRelay.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/SystemStateService.hpp"
 #include "platform/TextHelper.hpp"
 #include "platform/linux/LinuxDesktop.hpp"
 #include "platform/linux/LinuxGlib.hpp"
@@ -588,7 +588,7 @@ int LinuxAccessibility::writeProperty(void*, const char*, const char* path, cons
 
 void LinuxAccessibility::perform(const Object& object, AccessibilityElement::Action action) {
     if (object.kind == Object::Kind::Element) {
-        AccessibilityRelay::perform({.element = object.id, .action = action});
+        SystemStateService::reportAccessibilityAction({.element = object.id, .action = action});
     }
 }
 

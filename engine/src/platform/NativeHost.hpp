@@ -20,7 +20,6 @@
 #include "platform/KeyboardTranslator.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/SharedTextInput.hpp"
-#include "platform/SystemState.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -107,14 +106,6 @@ class NativeHost : public Host {
     [[nodiscard]] bool isAppCovered() const override;
     [[nodiscard]] std::vector<std::string> getNativePlugins() const override;
     void reportError(const core::Json& report) override;
-    [[nodiscard]] Theme getTheme() const override;
-    [[nodiscard]] Battery getBattery() const override;
-    [[nodiscard]] std::optional<bool> getPowerSaving() const override;
-    [[nodiscard]] ThermalState getThermalState() const override;
-    [[nodiscard]] std::string getTimeZone() const override;
-    [[nodiscard]] std::vector<std::string> getLanguages() const override;
-    [[nodiscard]] std::uint64_t getLanguagesRevision() const override;
-    [[nodiscard]] AccessibilitySettings getAccessibilitySettings() const override;
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
     void openScreen(const ScreenRequest& request) override;
     void cancelScreen(std::uint64_t id) override;
@@ -162,9 +153,6 @@ class NativeHost : public Host {
 
     // The native views of plugins over the app, which the platform services update from any thread. They belong to the process, so a reservation or a cover outlives the apps that restart under it.
     [[nodiscard]] static NativeViews& getNativeViews() noexcept;
-
-    // The theme, the battery and the accessibility settings that the platform services report from any thread, at initialize and whenever the system changes them. They belong to the process, so every app that starts hears the last report.
-    [[nodiscard]] static SystemState& getSystemState() noexcept;
 
     // Records the options the window opens with, before it exists, so the options the engine applies when the app starts find the window as it already is.
     void prepare(const WindowStyle& openingStyle, bool openingFocusable) noexcept {

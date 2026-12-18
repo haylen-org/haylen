@@ -5,9 +5,9 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/LinkRelay.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/SystemStateService.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
 #import "platform/apple/AppleDisplayFrames.hpp"
 #import "platform/apple/AppleOrientation.hpp"
@@ -239,7 +239,7 @@ using haylen::platform::sdl::AppleFramePacer;
 // SDL turns the links that open the app into dropped files, which the engine does not read, so the scene delegate reports each link as `linkOpened`, and the plugins receive them in their delegate.
 - (void)scene:(UIScene*)scene openURLContexts:(NSSet<UIOpenURLContext*>*)URLContexts {
     for (UIOpenURLContext* context in URLContexts) {
-        BoundaryGuard::run(__func__, [&] { haylen::platform::LinkRelay::receive(context.URL.absoluteString.UTF8String); });
+        BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(context.URL.absoluteString.UTF8String); });
     }
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
@@ -250,7 +250,7 @@ using haylen::platform::sdl::AppleFramePacer;
 // A universal link arrives as an activity that browses its web page.
 - (void)scene:(UIScene*)scene continueUserActivity:(NSUserActivity*)userActivity {
     if ([userActivity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] && userActivity.webpageURL != nil) {
-        BoundaryGuard::run(__func__, [&] { haylen::platform::LinkRelay::receive(userActivity.webpageURL.absoluteString.UTF8String); });
+        BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(userActivity.webpageURL.absoluteString.UTF8String); });
     }
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {

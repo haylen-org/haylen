@@ -40,13 +40,12 @@
 #include "haylen/platform/UserDataClient.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 #include "io/OverlayPackage.hpp"
-#include "platform/AccessibilityRelay.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ConsoleRelay.hpp"
-#include "platform/LinkRelay.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "platform/web/WebTextInput.hpp"
@@ -563,11 +562,11 @@ void WebPage::setOnline(bool online) {
 }
 
 void WebPage::setTheme(bool dark) {
-    NativeHost::getSystemState().setTheme(dark ? Theme::Dark : Theme::Light);
+    Process::getSystemState().reportTheme(dark ? Theme::Dark : Theme::Light);
 }
 
 void WebPage::setTimeZone(const char* zone) {
-    NativeHost::getSystemState().setTimeZone(zone);
+    Process::getSystemState().reportTimeZone(zone);
 }
 
 // The page reports the languages of the browser as a JSON list of language tags, and a list that the engine cannot read fails the call with a sentence that says why.
@@ -580,7 +579,7 @@ void WebPage::setLanguages(const char* json) {
         throw std::invalid_argument(core::JsonValidator::describe(failure, text, "The list of languages that the page reported"));
     }
 
-    NativeHost::getSystemState().setLanguages(languages);
+    Process::getSystemState().reportLanguages(languages);
 }
 
 // A full battery on mains power does not charge, as on the other platforms.
@@ -595,7 +594,7 @@ void WebPage::setBattery(double level, bool charging, bool full) {
         battery.state = Battery::State::Discharging;
     }
 
-    NativeHost::getSystemState().setBattery(battery);
+    Process::getSystemState().reportBattery(battery);
 }
 
 // The default font size of the browser grows text of every size alike, and the browser tells nothing about screen readers, so the page never reports one.
@@ -610,7 +609,7 @@ void WebPage::setAccessibility(double textScale, bool reducedMotion, bool highCo
         }
     }
 
-    NativeHost::getSystemState().setAccessibility({.textScale = textCurve.getFactor(), .textCurve = textCurve, .reducedMotion = reducedMotion, .highContrast = highContrast, .reducedTransparency = reducedTransparency, .screenReader = false, .forcedColors = colors});
+    Process::getSystemState().reportAccessibilitySettings({.textScale = textCurve.getFactor(), .textCurve = textCurve, .reducedMotion = reducedMotion, .highContrast = highContrast, .reducedTransparency = reducedTransparency, .screenReader = false, .forcedColors = colors});
 }
 
 std::vector<std::vector<std::byte>> WebPage::readBuffers(const std::uint32_t* table, int count) {
@@ -739,7 +738,7 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_resolve(double call, int ok, const char* js
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_open_link(const char* url) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::LinkRelay::receive(url); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportLink(url); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_emit(const char* event, const char* json, const std::uint32_t* buffers, int count, int flags) {
@@ -855,7 +854,7 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_languages(const char* json) {
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility_action(double element, int action) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AccessibilityRelay::perform({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action)}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action)}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility(double textScale, int reducedMotion, int highContrast, int reducedTransparency, const char* forcedColors) {

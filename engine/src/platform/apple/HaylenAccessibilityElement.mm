@@ -2,6 +2,7 @@
 
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/SystemStateService.hpp"
 #import "platform/apple/AppleStrings.hpp"
 
 using haylen::platform::AccessibilityElement;
@@ -29,7 +30,7 @@ using haylen::platform::BoundaryGuard;
 #endif
 
 - (void)perform:(AccessibilityElement::Action)action {
-    BoundaryGuard::run(__func__, [&] { AccessibilityRelay::perform({.element = _identifier, .action = action}); });
+    BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = _identifier, .action = action}); });
 }
 
 #if TARGET_OS_OSX
