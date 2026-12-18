@@ -833,6 +833,36 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
+  # The automatic run of the test project in a window of the desktop player on Metal, over the sections of graphics and of 3D, so a defect that only a real GPU device shows, which the headless player of the "test-project" jobs never draws, stops the run.
+  macos-gpu:
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    name: Test project on Metal
+    needs: macos-sdk
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+      - name: Take the macOS SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: macos-sdk
+      # The target "player" stages the package of the test project and builds the native libraries of its plugins for the player of the SDK, which the result names with the player.
+      - name: Build the test project for the player
+        run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build samples/tests --target player > build/test-project.json
+      - name: Run the test project on Metal
+        run: |
+          product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/test-project.json)
+          read -r player native package <<< "$product"
+          "$player" --native "$native" "$package" --graphics-api metal -- --run-all --section graphics-2d --section graphics-3d --section gameplay-3d --section 2d-and-3d
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
   # The UI tests of the Mac on the runner of the job, which nobody else uses, so their clicks and keys reach only the apps they test: the text input of the test project and the start of Haylen Island as a macOS and as a Mac Catalyst app, and the quit of Haylen Island on macOS.
   macos-ui:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
