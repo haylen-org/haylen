@@ -1389,6 +1389,28 @@
       "documentation": "The player of the process, which a platform runtime drives: it runs the launch phases, plays the package that the command line names or the bundled one, replaces the running app whenever a package restarts it, launches and returns from other apps, and plays one frame whenever the runtime asks. Every runtime of the engine and of a port calls it, and the events and the state of the platform reach the engine through the services of the platform.",
       "enums": [
         {
+          "name": "ReportKind",
+          "documentation": "What the player reports about the app that plays.",
+          "values": [
+            {
+              "name": "started",
+              "documentation": "The engine of the app started, and the app runs or shows the error of its start."
+            },
+            {
+              "name": "startFailed",
+              "documentation": "The engine of the app could not start, so no app runs."
+            },
+            {
+              "name": "stopped",
+              "documentation": "The app stopped and its engine is gone."
+            },
+            {
+              "name": "frameFinished",
+              "documentation": "The player finished a frame of the app, which it plays whether or not the frame drew."
+            }
+          ]
+        },
+        {
           "name": "Phase",
           "documentation": "A launch phase of the process.",
           "values": [
@@ -1410,12 +1432,59 @@
       "structs": [
         {
           "name": "Options",
-          "documentation": "How the player of the process starts.",
+          "documentation": "How the player of the process starts, and what the runtime that drives it allows.",
           "fields": [
             {
               "name": "arguments",
               "type": "list<string>",
               "documentation": "The arguments of the command line, the program first."
+            },
+            {
+              "name": "audioDevice",
+              "type": "bool",
+              "documentation": "Whether the audio library of the engine plays through the audio device of the system while the runtime provides no `haylen.platform.AudioOutput`, as it does on every platform of the engine, while the mixer of a runtime without either keeps time without sound."
+            },
+            {
+              "name": "keepsWindowAfterFailure",
+              "type": "bool",
+              "documentation": "Whether the window stays on the error screen after a failure that no app recovers from, such as a GPU that keeps no device, as the page of a browser does, instead of closing with the exit status 1."
+            },
+            {
+              "name": "overlaysEveryPackage",
+              "type": "bool",
+              "documentation": "Whether every package that plays takes an overlay whose files the embedder replaces one by one, as the page of a web editor does."
+            },
+            {
+              "name": "canHaltFrames",
+              "type": "bool",
+              "documentation": "Whether the Lua debugger may hold the frame thread inside a frame while it halts the app, which a page of a browser, whose one thread delivers every message, never allows."
+            }
+          ]
+        },
+        {
+          "name": "Report",
+          "documentation": "What the player tells the embedder about the app that plays. The empty screen of a player that the embedder stopped reports no start and no stop, while every frame reports its end.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<ReportKind>",
+              "documentation": "What happened."
+            },
+            {
+              "name": "failure",
+              "type": "string",
+              "documentation": "The error record of the failure as JSON for `startFailed`, and empty for the other kinds."
+            }
+          ]
+        },
+        {
+          "name": "ListenOptions",
+          "documentation": "How a listener hears the reports.",
+          "fields": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the listener, or 0 for a listener that lasts as long as the process."
             }
           ]
         }
@@ -1478,14 +1547,14 @@
         },
         {
           "name": "suspend",
-          "documentation": "Tells the app that the platform suspends it, such as when it goes to the background, which halts the app as its lifecycle options decide.",
+          "documentation": "Pauses the app that plays because the embedder asks for it, such as the pause of a web editor. The app keeps its last frame on screen, and the engine sees it as suspended until `resume`. The background of the system reaches the engine as the `suspended` event of `haylen.platform.EventQueue` instead.",
           "thread": "frame",
           "errors": [],
           "parameters": []
         },
         {
           "name": "resume",
-          "documentation": "Tells the app that the platform resumes it after `suspend`.",
+          "documentation": "Resumes the app that `suspend` paused.",
           "thread": "frame",
           "errors": [],
           "parameters": []
@@ -1503,6 +1572,27 @@
           "thread": "frame",
           "errors": [],
           "parameters": []
+        },
+        {
+          "name": "listen",
+          "documentation": "Hands the listener every report of the player on the frame thread, from now on until its owner ends.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "listener",
+              "type": "callback<Report>",
+              "documentation": "The listener, which receives each report."
+            },
+            {
+              "name": "options",
+              "type": "struct<ListenOptions>",
+              "documentation": "How the listener hears the reports."
+            }
+          ]
         },
         {
           "name": "getExitStatus",
