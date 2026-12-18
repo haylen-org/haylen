@@ -37,13 +37,9 @@ class Gamepads final {
     // Returns the index of the browser of the controller in a slot, or nothing while the slot is free.
     [[nodiscard]] std::optional<std::size_t> getIndex(std::size_t slot) const noexcept;
 
-    // Returns the USB vendor id that the browser writes into the `id` of a controller, as `Vendor: 054c` in Chromium and as `054c-` at its start in Firefox and Safari, and the vendor of the controllers of XInput, which Chromium names by that API alone.
-    [[nodiscard]] static std::optional<std::uint16_t> findVendor(std::string_view id) noexcept;
-
   private:
     // The most indices of the browser that the page follows, which no browser exceeds, since browsers keep few controllers.
     static constexpr std::size_t kMaxIndices = 16;
-    static constexpr std::uint16_t kXInputVendor = 0x045E;
 
     static constexpr std::array<std::pair<std::size_t, input::GamepadButton>, 15> kButtons{{
         {0, input::GamepadButton::South},
@@ -65,7 +61,6 @@ class Gamepads final {
     static constexpr std::size_t kLeftTrigger = 6;
     static constexpr std::size_t kRightTrigger = 7;
 
-    [[nodiscard]] static std::optional<std::uint16_t> readHex(std::string_view text) noexcept;
     static void read(const Record& record, input::GamepadState& state);
 
     // The identity of each index of the browser, which the slots tell controllers apart by.

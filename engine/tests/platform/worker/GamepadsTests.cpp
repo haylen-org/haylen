@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <array>
-#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -59,14 +58,6 @@ TEST_F(WorkerGamepadsTest, KeepsTheSlotOfAControllerThatStaysConnected) {
     const auto states = poll();
     EXPECT_FALSE(states[0].connected);
     EXPECT_EQ(states[1].labels, input::GamepadLabels::Letters);
-}
-
-TEST_F(WorkerGamepadsTest, FindsTheVendorWhereTheBrowserWritesIt) {
-    EXPECT_EQ(Gamepads::findVendor("Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)"), std::optional<std::uint16_t>(0x057E));
-    EXPECT_EQ(Gamepads::findVendor("054c-0ce6-DualSense Wireless Controller"), std::optional<std::uint16_t>(0x054C));
-    EXPECT_EQ(Gamepads::findVendor("Xbox 360 Controller (XInput STANDARD GAMEPAD)"), std::optional<std::uint16_t>(0x045E));
-    EXPECT_FALSE(Gamepads::findVendor("Generic USB Joystick"));
-    EXPECT_FALSE(Gamepads::findVendor("zzzz-0000-Broken"));
 }
 
 } // namespace haylen::platform::worker
