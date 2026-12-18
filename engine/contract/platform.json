@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "interfaces": [
     {
       "name": "VideoDecoder",
@@ -112,6 +112,85 @@
         {
           "name": "release",
           "documentation": "Lets the decoder go, with the reader of its file.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "AudioMix",
+      "documentation": "The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released.",
+      "functions": [
+        {
+          "name": "render",
+          "documentation": "Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing.",
+          "thread": "realtime",
+          "errors": [],
+          "parameters": [
+            {"name": "frames", "type": "u32", "documentation": "The frames that the playback asks for."}
+          ],
+          "returns": {"type": "bytes", "documentation": "The samples of the frames that the mix rendered."}
+        }
+      ]
+    },
+    {
+      "name": "AudioPlayback",
+      "documentation": "One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame.",
+      "structs": [
+        {
+          "name": "Format",
+          "documentation": "What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.",
+          "fields": [
+            {"name": "sampleRate", "type": "u32", "documentation": "The samples of each second."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of each frame."},
+            {"name": "periodFrames", "type": "u32", "documentation": "The frames of one period, the most that the playback asks the mix for at once."},
+            {"name": "periods", "type": "u32", "documentation": "The periods that the playback keeps ahead of the speakers."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getFormat",
+          "documentation": "Returns what the playback plays.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Format>", "documentation": "The format of the playback."}
+        },
+        {
+          "name": "start",
+          "documentation": "Starts reading the mix.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "stop",
+          "documentation": "Stops reading the mix, which no call of the playback reads after it returns.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "isLocked",
+          "documentation": "Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the playback waits for a gesture."}
+        },
+        {
+          "name": "getFailure",
+          "documentation": "Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The sentence, or an empty text while the playback works."}
+        },
+        {
+          "name": "release",
+          "documentation": "Closes the playback, which reads the mix no more.",
           "thread": "any",
           "errors": [],
           "parameters": []
@@ -1151,6 +1230,47 @@
             {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoder."}
           ],
           "returns": {"type": "object<VideoDecoder>", "documentation": "The decoder, which the caller releases."}
+        }
+      ]
+    },
+    {
+      "name": "AudioOutput",
+      "kind": "singleton",
+      "documentation": "The audio output of a platform, which plays what the mixer of each app mixes. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser or the output of a port, and the mixer of a port without it keeps time without sound, as a device that nobody hears would play.",
+      "absent": "This platform has no audio output for the engine to play through.",
+      "enums": [
+        {
+          "name": "Latency",
+          "documentation": "How an output trades its delay for its power.",
+          "values": [
+            {"name": "low", "documentation": "The shortest delay that the output keeps without gaps."},
+            {"name": "balanced", "documentation": "A delay that suits most apps."},
+            {"name": "powerSaving", "documentation": "A longer delay that wakes the output less often."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Request",
+          "documentation": "The output that the mixer asks for.",
+          "fields": [
+            {"name": "sampleRate", "type": "u32", "documentation": "The samples of each second."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of each frame."},
+            {"name": "latency", "type": "enum<Latency>", "documentation": "How the output trades its delay for its power."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers.",
+          "thread": "any",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<Request>", "documentation": "The output that the mixer asks for."},
+            {"name": "mix", "type": "object<AudioMix>", "documentation": "The mix that the playback reads."}
+          ],
+          "returns": {"type": "object<AudioPlayback>", "documentation": "The playback, which the mixer releases."}
         }
       ]
     }

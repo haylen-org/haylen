@@ -13,6 +13,9 @@
 #include <vector>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/AudioOutputClient.hpp"
+#include "platform/Player.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "platform/TextHelper.hpp"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WaylandDisplays.hpp"
@@ -416,9 +419,9 @@ bool Host::allowsQuit() const noexcept {
 #endif
 }
 
-// The mixer plays through the audio output that the platform registered, such as the output of the page in browsers, and through the output of the system that the audio library of the engine knows everywhere else.
+// The mixer plays through the audio output that the platform provides, such as the output of the page in browsers, and through the output of the system that the audio library of the engine knows everywhere else.
 audio::Mixer::Setup Host::getAudioSetup() const {
-    return {.device = true, .output = Services::getAudioOutput()};
+    return {.device = true, .output = RuntimeServices::find<AudioOutputClient>(Player::getKernel())};
 }
 
 std::unique_ptr<gpu::Device> Host::createGpuDevice() {

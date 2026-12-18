@@ -3,7 +3,6 @@
 #include <memory>
 #include <vector>
 
-#include "haylen/port/AudioOutput.hpp"
 #include "haylen/port/BridgeService.hpp"
 #include "haylen/port/DesktopService.hpp"
 #include "haylen/port/DisplayService.hpp"
@@ -20,7 +19,6 @@ struct Services {
     std::shared_ptr<DesktopService> desktop{};
     std::shared_ptr<ScreenService> screen{};
     std::shared_ptr<BridgeService> bridge{};
-    std::shared_ptr<AudioOutput> audio{};
 
     // The services of the plugin contract that the platform provides for the capabilities it has, such as `haylen.platform.BackgroundAudio`, which the plugin of its runtime provides to every plugin.
     std::vector<Provision> provisions{};

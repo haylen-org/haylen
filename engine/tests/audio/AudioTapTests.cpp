@@ -6,18 +6,22 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <mutex>
-#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/Tap.hpp"
-#include "haylen/port/AudioOutput.hpp"
+#include "haylen/platform/AudioMixClient.hpp"
+#include "haylen/platform/AudioOutputProvider.hpp"
+#include "haylen/platform/AudioPlaybackProvider.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::audio {
@@ -26,18 +30,14 @@ namespace haylen::audio {
 class AudioTapTest : public MixerFixture {
   protected:
     // A playback that reads the mix on a thread of its own, the way the audio thread of a platform does, and keeps everything it played.
-    class RecordingPlayback final : public port::AudioOutput::Playback {
+    class RecordingPlayback final : public platform::AudioPlaybackProvider {
       public:
-        RecordingPlayback(const port::AudioOutput::Request& request, port::AudioOutput::Stream& source, std::vector<float>& record, std::mutex& lock) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, stream(source), played(record), mutex(lock) {}
-
-        ~RecordingPlayback() override {
-            stop();
-        }
+        RecordingPlayback(const platform::AudioOutputClient::Request& request, platform::AudioMixClient source, std::vector<float>& record, std::mutex& lock) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = kPeriod, .periods = 2}, mix(source), played(record), mutex(lock) {}
 
         RecordingPlayback(const RecordingPlayback&) = delete;
         RecordingPlayback& operator=(const RecordingPlayback&) = delete;
 
-        [[nodiscard]] port::AudioOutput::Format getFormat() const noexcept override {
+        [[nodiscard]] platform::AudioPlaybackClient::Format getFormat() noexcept override {
             return format;
         }
 
@@ -53,23 +53,29 @@ class AudioTapTest : public MixerFixture {
             }
         }
 
-        [[nodiscard]] bool isLocked() const noexcept override {
+        [[nodiscard]] bool isLocked() noexcept override {
             return false;
         }
 
-        [[nodiscard]] std::optional<std::string> getFailure() const override {
-            return std::nullopt;
+        [[nodiscard]] std::string_view getFailure() noexcept override {
+            return {};
+        }
+
+        void release() noexcept override {
+            stop();
+            delete this;
         }
 
       private:
-        // Each period starts as a value that no mix makes, so a period that the stream leaves unfilled shows in the record. The audio thread of a platform can ask for a period while the engine stops the output, so the reader plays one more period once the stop began.
+        // Each period starts as a value that no mix makes, so a period that the mix leaves unfilled shows in the record. The audio thread of a platform can ask for a period while the engine stops the output, so the reader plays one more period once the stop began.
         void pull() {
             std::vector<float> samples(static_cast<std::size_t>(kPeriod) * format.channels);
             bool last = false;
             while (!last) {
                 last = stopping;
                 std::ranges::fill(samples, kUnfilled);
-                stream.render(samples);
+                const std::span<const std::byte> mixed = mix.render(kPeriod);
+                std::memcpy(samples.data(), mixed.data(), mixed.size());
                 {
                     const std::scoped_lock hold(mutex);
                     played.insert(played.end(), samples.begin(), samples.end());
@@ -79,20 +85,21 @@ class AudioTapTest : public MixerFixture {
             }
         }
 
-        port::AudioOutput::Format format;
-        port::AudioOutput::Stream& stream;
+        platform::AudioPlaybackClient::Format format;
+        platform::AudioMixClient mix;
         std::vector<float>& played;
         std::mutex& mutex;
         std::atomic<bool> stopping = false;
         std::thread reader;
     };
 
-    class RecordingOutput final : public port::AudioOutput {
+    class RecordingOutput final : public platform::AudioOutputProvider {
       public:
         RecordingOutput(std::vector<float>& record, std::mutex& lock) noexcept : played(record), mutex(lock) {}
 
-        [[nodiscard]] std::unique_ptr<Playback> open(const Request& request, Stream& stream) override {
-            return std::make_unique<RecordingPlayback>(request, stream, played, mutex);
+        [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient mix) override {
+            auto* playback = new RecordingPlayback(request, mix, played, mutex);
+            return playback->getClient();
         }
 
       private:
@@ -113,6 +120,7 @@ class AudioTapTest : public MixerFixture {
 
     std::mutex playedMutex;
     std::vector<float> played;
+    RecordingOutput recording{played, playedMutex};
 };
 
 TEST_F(AudioTapTest, HearsExactlyWhatTheMixRendersOnEveryTap) {
@@ -252,7 +260,7 @@ TEST_F(AudioTapTest, HearsTheTimeThatAMixerWithoutSoundKeeps) {
 TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
     std::vector<float> heard;
     {
-        Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = std::make_shared<RecordingOutput>(played, playedMutex)}, jobs);
+        Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = recording.getClient()}, jobs);
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         while (pulled.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
             pulled.update(0.0F);
@@ -297,7 +305,7 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
 // The audio thread of a platform can ask for a period while the engine stops its output, and the stream fills it with silence instead of leaving what the period held before.
 TEST_F(AudioTapTest, FillsEveryPeriodThatItsOutputAsksForWhileItStops) {
     {
-        Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = std::make_shared<RecordingOutput>(played, playedMutex)}, jobs);
+        Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = recording.getClient()}, jobs);
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         while (pulled.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
             pulled.update(0.0F);

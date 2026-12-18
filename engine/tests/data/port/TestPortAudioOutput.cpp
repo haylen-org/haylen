@@ -1,9 +1,13 @@
 #include "TestPortAudioOutput.hpp"
 
+#include <cstddef>
+#include <span>
+
 namespace haylen::platform {
 
-std::unique_ptr<port::AudioOutput::Playback> TestPortAudioOutput::open(const Request&, Stream& stream) {
-    return std::make_unique<TestPortPlayback>(*this, stream);
+AudioPlaybackClient TestPortAudioOutput::open(const AudioOutputClient::Request&, AudioMixClient mix) {
+    auto* playback = new TestPortPlayback(*this, mix);
+    return playback->getClient();
 }
 
 void TestPortAudioOutput::play() {
@@ -11,15 +15,10 @@ void TestPortAudioOutput::play() {
         return;
     }
 
-    playing->render(samples);
-    playedFrames += kPeriodFrames;
+    playedFrames += playing->render();
 }
 
-TestPortAudioOutput::TestPortPlayback::~TestPortPlayback() {
-    stop();
-}
-
-port::AudioOutput::Format TestPortAudioOutput::TestPortPlayback::getFormat() const noexcept {
+AudioPlaybackClient::Format TestPortAudioOutput::TestPortPlayback::getFormat() noexcept {
     return {.sampleRate = kSampleRate, .channels = kChannels, .periodFrames = kPeriodFrames, .periods = kPeriods};
 }
 
@@ -33,16 +32,22 @@ void TestPortAudioOutput::TestPortPlayback::stop() noexcept {
     }
 }
 
-bool TestPortAudioOutput::TestPortPlayback::isLocked() const noexcept {
+bool TestPortAudioOutput::TestPortPlayback::isLocked() noexcept {
     return false;
 }
 
-std::optional<std::string> TestPortAudioOutput::TestPortPlayback::getFailure() const {
-    return std::nullopt;
+std::string_view TestPortAudioOutput::TestPortPlayback::getFailure() noexcept {
+    return {};
 }
 
-void TestPortAudioOutput::TestPortPlayback::render(std::vector<float>& buffer) noexcept {
-    stream.render(buffer);
+void TestPortAudioOutput::TestPortPlayback::release() noexcept {
+    stop();
+    delete this;
+}
+
+std::uint32_t TestPortAudioOutput::TestPortPlayback::render() noexcept {
+    const std::span<const std::byte> samples = mix.render(kPeriodFrames);
+    return static_cast<std::uint32_t>(samples.size() / (sizeof(float) * kChannels));
 }
 
 } // namespace haylen::platform

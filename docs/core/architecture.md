@@ -295,7 +295,7 @@ The portable engine reaches the platform only through `platform::Host`, declared
 | Method | Purpose |
 | --- | --- |
 | `createGpuDevice()` | The `gpu::Device` that draws into the window of the host and which the `graphics::Device` of the engine owns. One exists while an app runs. |
-| `getAudioSetup()` | Whether the `audio::Mixer` opens a device, and the `port::AudioOutput` that the platform registered where the audio library of the engine knows no output of the system, such as the output of the page in browsers and the output of a port. |
+| `getAudioSetup()` | Whether the `audio::Mixer` opens a device, and the `haylen.platform.AudioOutput` that the platform provides where the audio library of the engine knows no output of the system, such as the output of the page in browsers and the output of a port. |
 | `isFrameTransparent()` | Whether the window composes the alpha of every frame with the desktop. The renderer reads it when it submits a frame. |
 | `getSafeAreaInsets()` | The area of the screen that UI must avoid, in framebuffer pixels. |
 | `getStatusBarHeight()` | The height in framebuffer pixels of the status bar that shows over the top of the app, or `0` while none shows. |
