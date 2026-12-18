@@ -1,0 +1,131 @@
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/core/ProcessMode.hpp"
+#include "haylen/timers/TimersClient.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::timers {
+
+// The timers that plugins of every language start through `haylen.timers.Timers`: they fire on the frame thread with their handles, end with their owners, release their callbacks once and refuse what they cannot run.
+class TimersTest : public ::testing::Test {
+  protected:
+    // Counts the releases of the callbacks that hold it.
+    class Witness final {
+      public:
+        explicit Witness(int& counter) noexcept : releases(counter) {}
+        Witness(const Witness&) = delete;
+        Witness& operator=(const Witness&) = delete;
+        ~Witness() {
+            ++releases;
+        }
+
+      private:
+        int& releases;
+    };
+
+    [[nodiscard]] static TimersClient findTimers(const core::Engine& engine) {
+        return TimersClient(engine.findObject(core::Names::intern(TimersClient::kName)));
+    }
+
+    [[nodiscard]] HaylenCallback record() {
+        auto witness = std::make_shared<Witness>(releases);
+        return core::ContractCallback::make<TimersClient::Fired>([this, witness](const TimersClient::Fired& fired) { firings.push_back(fired.timer); });
+    }
+
+    [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const core::ContractError& error) {
+            return error.getResult();
+        }
+
+        return HAYLEN_RESULT_OK;
+    }
+
+    std::vector<HaylenHandle> firings;
+    int releases = 0;
+};
+
+TEST_F(TimersTest, FiresTimersWithTheirHandlesAndReleasesTheirCallbacksOnce) {
+    test::EngineFixture fixture;
+    const TimersClient timers = findTimers(fixture.engine());
+    ASSERT_TRUE(timers.isPresent());
+
+    const TimersClient::Options options{.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = -1, .owner = 0, .next = nullptr};
+    const HaylenHandle once = timers.after(0.25F, record(), options);
+    const HaylenHandle twice = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = 2, .owner = 0, .next = nullptr});
+    const HaylenHandle paused = timers.every(0.1F, record(), options);
+    timers.pause(paused);
+    EXPECT_EQ(timers.getCount(), 3U);
+
+    fixture.frames(3, 0.1);
+    EXPECT_EQ(firings, (std::vector<HaylenHandle>{twice, twice, once}));
+    EXPECT_EQ(releases, 2);
+    EXPECT_EQ(resultOf([&] { timers.cancel(once); }), HAYLEN_RESULT_STALE);
+
+    // A paused timer keeps its time, and a cancelled one releases its callback once the update that follows ends.
+    firings.clear();
+    timers.resume(paused);
+    fixture.frames(1, 0.1);
+    EXPECT_EQ(firings, std::vector<HaylenHandle>{paused});
+    timers.cancel(paused);
+    EXPECT_EQ(resultOf([&] { timers.pause(paused); }), HAYLEN_RESULT_STALE);
+    fixture.frames(1, 0.01);
+    EXPECT_EQ(releases, 3);
+    EXPECT_EQ(timers.getCount(), 0U);
+}
+
+TEST_F(TimersTest, EndsTheTimersOfAnOwnerAndRefusesWhatItCannotRun) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const TimersClient timers = findTimers(engine);
+    const core::LifetimesClient lifetimes(engine.findObject(core::Names::intern(core::LifetimesClient::kName)));
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+
+    (void)timers.every(0.1F, record(), {.processMode = core::ProcessMode::Always, .unscaled = true, .count = -1, .owner = owner, .next = nullptr});
+    fixture.frames(1, 0.1);
+    EXPECT_EQ(firings.size(), 1U);
+    lifetimes.end(owner);
+    EXPECT_EQ(releases, 1);
+
+    // A cancelled timer never runs, and the end of its owner releases its callback before any update follows.
+    const HaylenOwner other = lifetimes.create({.parent = 0, .next = nullptr});
+    const HaylenHandle cancelled = timers.every(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = -1, .owner = other, .next = nullptr});
+    timers.cancel(cancelled);
+    lifetimes.end(other);
+    EXPECT_EQ(releases, 2);
+    fixture.frames(2, 0.1);
+    EXPECT_EQ(firings.size(), 1U);
+
+    const TimersClient::Options options{.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = 0, .owner = 0, .next = nullptr};
+    EXPECT_EQ(resultOf([&] { (void)timers.every(0.1F, record(), options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)timers.after(std::numeric_limits<float>::infinity(), record(), options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)timers.after(0.1F, {}, options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)timers.after(0.1F, record(), {.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = 0, .owner = owner, .next = nullptr}); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { timers.pause(99); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(releases, 5);
+}
+
+// A timer counts the frames that an app that redraws on change skips, and asks for the frame that fires it.
+TEST_F(TimersTest, AsksAnAppThatRedrawsOnChangeForTheFrameThatFiresATimer) {
+    test::EngineFixture fixture({{"haylen.json", R"({"name": "Timers", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}});
+    const TimersClient timers = findTimers(fixture.engine());
+    (void)timers.every(0.5F, record(), {.processMode = core::ProcessMode::Inherit, .unscaled = false, .count = -1, .owner = 0, .next = nullptr});
+
+    fixture.frames(16, 0.125);
+    EXPECT_EQ(firings.size(), 4U);
+}
+
+} // namespace haylen::timers

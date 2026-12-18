@@ -1,0 +1,88 @@
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `562827fc56c22b4309062034daf282b310d5d6ecccc70ee095d1518808e2d21f`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/timers/TimersClient.hpp"
+
+namespace haylen::timers {
+
+// The base of an implementation of `haylen.timers.Timers`, whose object fills the table of the contract with the functions of the class.
+class TimersProvider {
+  public:
+    virtual ~TimersProvider() = default;
+
+    TimersProvider(const TimersProvider&) = delete;
+    TimersProvider& operator=(const TimersProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] TimersClient getClient() noexcept {
+        return TimersClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle after(float seconds, HaylenCallback fired, const TimersClient::Options& options) = 0;
+    [[nodiscard]] virtual HaylenHandle every(float seconds, HaylenCallback fired, const TimersClient::Options& options) = 0;
+    virtual void cancel(HaylenHandle timer) = 0;
+    virtual void pause(HaylenHandle timer) = 0;
+    virtual void resume(HaylenHandle timer) = 0;
+    [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;
+
+  protected:
+    TimersProvider() = default;
+
+  private:
+    static HaylenResult afterEntry(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TimersClient::kName, "after", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&] {
+            core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "after");
+            *result = static_cast<TimersProvider*>(self)->after(seconds, fired, TimersClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult everyEntry(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TimersClient::kName, "every", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&] {
+            core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "every");
+            *result = static_cast<TimersProvider*>(self)->every(seconds, fired, TimersClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult cancelEntry(void* self, HaylenHandle timer, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TimersClient::kName, "cancel", {}}, [&] { static_cast<TimersProvider*>(self)->cancel(timer); });
+    }
+
+    static HaylenResult pauseEntry(void* self, HaylenHandle timer, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TimersClient::kName, "pause", {}}, [&] { static_cast<TimersProvider*>(self)->pause(timer); });
+    }
+
+    static HaylenResult resumeEntry(void* self, HaylenHandle timer, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TimersClient::kName, "resume", {}}, [&] { static_cast<TimersProvider*>(self)->resume(timer); });
+    }
+
+    static uint32_t getCountEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, TimersClient::kName, "getCount", {}}, [&]() noexcept { return static_cast<TimersProvider*>(self)->getCount(); });
+    }
+
+    [[nodiscard]] static const HaylenTimersTimersTable& getTable() noexcept {
+        static constexpr HaylenTimersTimersTable table{.after = &TimersProvider::afterEntry, .every = &TimersProvider::everyEntry, .cancel = &TimersProvider::cancelEntry, .pause = &TimersProvider::pauseEntry, .resume = &TimersProvider::resumeEntry, .getCount = &TimersProvider::getCountEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::timers

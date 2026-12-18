@@ -90,7 +90,7 @@ void FrameRunner::runEventLoop(double frameSeconds) {
     loopPoll = {.budget = budget, .ran = polled.ran, .pending = polled.pending, .idleMilliseconds = polled.idleMilliseconds};
 }
 
-// A frame that an app that redraws on change skips draws nothing and updates nothing, so the picture of the frame before stays on the screen, and it only lets the time of the timers pass and keeps its time out of the fixed steps, so the frame after it neither jumps nor catches up. A change that a frame updated while the window system took no frame draws once it takes frames again.
+// A frame that an app that redraws on change skips draws nothing and updates nothing, so the picture of the frame before stays on the screen, and it keeps its time out of the fixed steps, while the timers count it in the stage of the platform, so the frame after it neither jumps nor catches up. A change that a frame updated while the window system took no frame draws once it takes frames again.
 bool FrameRunner::takeUpdate(bool taking, bool halted) {
     if (taking && std::exchange(drawMissed, false)) {
         requestRedraw();
@@ -139,14 +139,14 @@ bool FrameRunner::isRedrawNeeded(bool halted) const {
         return true;
     }
 
-    if (!halted && (state.timers.isDue(state.clock) || state.tweens.isAnimating(state.clock))) {
+    if (!halted && state.tweens.isAnimating(state.clock)) {
         return true;
     }
 
     return false;
 }
 
-// The fixed steps the clock owes run first, then the frame update of the timers, the tweens, the plugins and the scenes, and last the late update of the scenes and then of the plugins.
+// The fixed steps the clock owes run first, then the frame update of the tweens, the plugins, where the timers fire first, and the scenes, and last the late update of the scenes and then of the plugins.
 void FrameRunner::updateApp(float delta) {
     debug::Profiler& profiler = state.profiler;
     const auto step = static_cast<float>(state.clock.getFixedStep());
@@ -160,7 +160,6 @@ void FrameRunner::updateApp(float delta) {
     }
 
     const debug::ProfileScope scope(profiler, "update");
-    state.timers.update(state.clock);
     state.tweens.update(state.clock);
 
     state.plugins->runStage(PluginScope::Stage::Update, makeStageContext(delta, 0.0F, nullptr));
