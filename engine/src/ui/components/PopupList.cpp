@@ -30,6 +30,9 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
         return std::nullopt;
     }
 
+    // The menu takes the pointer around its rows too, so a press between them never reaches what lies under the menu.
+    context.blockPointer(popup.getFrame());
+
     // The rows record again every frame the menu shows, in the coordinates of the menu, and a disabled row fades as a disabled item does.
     const float rowRadius = Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), padding);
     const std::array<float, 4> radii = Surfaces::getRadii(rowRadius, ImDrawFlags_RoundAll);
