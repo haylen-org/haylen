@@ -5,10 +5,7 @@
 #include <vector>
 
 #include "haylen/input/Controls.hpp"
-
-namespace haylen::platform {
-class Host;
-}
+#include "haylen/platform/GamepadsClient.hpp"
 
 namespace haylen::input {
 
@@ -17,7 +14,7 @@ class GamepadMotion final {
   public:
     using Sensors = std::bitset<Controls::kMotionSensorCount>;
 
-    explicit GamepadMotion(platform::Host& host);
+    explicit GamepadMotion(platform::GamepadsClient value);
     ~GamepadMotion();
 
     GamepadMotion(const GamepadMotion&) = delete;
@@ -42,7 +39,7 @@ class GamepadMotion final {
         Sensors sensors;
     };
 
-    platform::Host& host;
+    platform::GamepadsClient gamepads;
     std::vector<Request> requests;
     std::uint64_t nextId = 1;
     Sensors running;

@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -41,9 +40,6 @@ class Host final : public platform::NativeHost {
     void endSplashScreen(float fadeOutSeconds) override;
     [[nodiscard]] bool canHaltFrames() const noexcept override;
     [[nodiscard]] bool pumpHaltedEvents() override;
-    void pollGamepads(std::span<input::GamepadState> gamepads) override;
-    void rumbleGamepad(std::size_t index, float low, float high, float seconds) override;
-    void setGamepadMotion(input::GamepadMotion::Sensors sensors) override;
     void openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) override;
     void closeOutput(std::uint32_t number) override;
     [[nodiscard]] OutputReport getOutputReport(std::uint32_t number) const override;

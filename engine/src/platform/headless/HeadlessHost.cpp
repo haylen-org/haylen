@@ -1,6 +1,5 @@
 #include "platform/headless/HeadlessHost.hpp"
 
-#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -54,10 +53,6 @@ void HeadlessHost::setTransparent(bool value) {
 
 bool HeadlessHost::isFrameTransparent() const noexcept {
     return transparent;
-}
-
-void HeadlessHost::pollGamepads(std::span<input::GamepadState> states) {
-    std::copy_n(gamepads.begin(), std::min(states.size(), gamepads.size()), states.begin());
 }
 
 void HeadlessHost::recordCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {

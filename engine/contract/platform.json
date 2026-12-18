@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "enums": [
     {
       "name": "AnswerState",
@@ -1907,6 +1907,91 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "struct<EdgeInsets>", "documentation": "The insets in framebuffer pixels."}
+        }
+      ]
+    },
+    {
+      "name": "Gamepads",
+      "kind": "singleton",
+      "documentation": "The gamepads of the platform in their slots, with their buttons, sticks, triggers, motion sensors and touchpads, and their rumble. The runtime of a platform provides it where the platform reads gamepads.",
+      "absent": "This platform reads no gamepads, so none connects, none rumbles and none runs its motion sensors.",
+      "enums": [
+        {
+          "name": "Labels",
+          "documentation": "How a gamepad labels its face buttons, by their layout.",
+          "values": [
+            {"name": "unknown", "documentation": "The layout is unknown."},
+            {"name": "letters", "documentation": "Letters with A at the bottom and B on the right."},
+            {"name": "swappedLetters", "documentation": "Letters with B at the bottom and A on the right."},
+            {"name": "shapes", "documentation": "Shapes."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Finger",
+          "documentation": "A finger on a touchpad of a gamepad.",
+          "fields": [
+            {"name": "down", "type": "bool", "documentation": "Whether the finger touches the touchpad."},
+            {"name": "touchpad", "type": "u32", "documentation": "The touchpad that the finger touches, from 0."},
+            {"name": "position", "type": "vec2", "documentation": "The position of the finger from 0 to 1 across the touchpad from its top left corner."},
+            {"name": "pressure", "type": "f32", "documentation": "The pressure of the finger from 0 to 1."}
+          ]
+        },
+        {
+          "name": "Pad",
+          "documentation": "What a slot of gamepads holds in a frame. The axes of the motion sensors follow the face of a gamepad that lies flat in the hands, with x to the right, y away from the person and z out of the face.",
+          "fields": [
+            {"name": "connected", "type": "bool", "documentation": "Whether a gamepad is in the slot, which none of the other fields describe without one."},
+            {"name": "name", "type": "string", "documentation": "The name of the gamepad that its system reports."},
+            {"name": "labels", "type": "enum<Labels>", "documentation": "How the gamepad labels its face buttons."},
+            {"name": "buttons", "type": "list<bool>", "documentation": "Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad."},
+            {"name": "axes", "type": "list<f32>", "documentation": "Each axis in the order of `haylen.input`: the left and right sticks from -1 to 1, then the left and right triggers from 0 to 1."},
+            {"name": "sensors", "type": "list<bool>", "documentation": "Whether the gamepad has each motion sensor, in the order accelerometer, gyroscope and attitude."},
+            {"name": "readings", "type": "list<bool>", "documentation": "Whether each motion sensor that runs delivered the readings of this frame, in the same order."},
+            {"name": "acceleration", "type": "vec3", "documentation": "The acceleration with gravity in meters per second squared."},
+            {"name": "rotationRate", "type": "vec3", "documentation": "The rotation rate counterclockwise around each axis in radians per second."},
+            {"name": "attitude", "type": "quat", "documentation": "The unit quaternion that turns the axes of the gamepad into a frame whose z points up."},
+            {"name": "fingers", "type": "list<struct<Finger>>", "documentation": "The fingers on the touchpads of the gamepad."}
+          ]
+        },
+        {
+          "name": "Pads",
+          "documentation": "The slots of gamepads in a frame, which stay valid until the next poll.",
+          "fields": [
+            {"name": "slots", "type": "list<struct<Pad>>", "documentation": "Each slot by its index, at most as many as `haylen.input` keeps."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "poll",
+          "documentation": "Reads the gamepads once for the frame.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Pads>", "documentation": "The slots of gamepads."}
+        },
+        {
+          "name": "setMotion",
+          "documentation": "Runs the motion sensors whose places are set on every gamepad that has them, also on those that connect later, or stops them all with none set.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "sensors", "type": "list<bool>", "documentation": "The sensors in the order accelerometer, gyroscope and attitude."}
+          ]
+        },
+        {
+          "name": "rumble",
+          "documentation": "Runs the low and the high frequency motors of the gamepad in a slot, each from 0 to 1, for the seconds, where the gamepad rumbles, and stops them with 0.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "slot", "type": "u32", "documentation": "The slot of the gamepad."},
+            {"name": "low", "type": "f32", "documentation": "The low frequency motor."},
+            {"name": "high", "type": "f32", "documentation": "The high frequency motor."},
+            {"name": "seconds", "type": "f32", "documentation": "How long the motors run."}
+          ]
         }
       ]
     }

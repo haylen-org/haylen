@@ -14,8 +14,6 @@
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
-#include "haylen/input/GamepadMotion.hpp"
-#include "haylen/input/GamepadState.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
 #include "haylen/platform/Battery.hpp"
@@ -67,19 +65,11 @@ class Host : public Window {
     // The height in framebuffer pixels of the status bar that shows over the top of the app, or 0 while none shows.
     [[nodiscard]] virtual float getStatusBarHeight() const = 0;
 
-    virtual void pollGamepads(std::span<input::GamepadState> gamepads) = 0;
-
-    // Runs the motion sensors in the set on every gamepad that has them, also on those that connect later, or stops them with an empty set. Their readings arrive with the gamepads.
-    virtual void setGamepadMotion(input::GamepadMotion::Sensors sensors) = 0;
-
     // The screen edges that native views of plugins reserve, the largest reservation on each edge in framebuffer pixels, which the engine adds to the safe area.
     [[nodiscard]] virtual math::Insets getReservedInsets() const = 0;
 
     // Whether native UI of plugins covers the app, such as a full screen ad or a sign-in form.
     [[nodiscard]] virtual bool isAppCovered() const = 0;
-
-    // Runs the low and the high frequency motors of a gamepad, each from 0 to 1, for the seconds, where the gamepad and the platform rumble, and does nothing elsewhere. Zero intensities stop the gamepad.
-    virtual void rumbleGamepad(std::size_t index, float low, float high, float seconds) = 0;
 
     // The development session of a process that plays an app while it is being made, or null for every app that ships. It outlives the apps that restart on the host.
     [[nodiscard]] virtual DevelopmentSession* getDevelopmentSession() const noexcept = 0;
