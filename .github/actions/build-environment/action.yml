@@ -33,13 +33,13 @@ inputs:
 runs:
   using: composite
   steps:
-    # A self-hosted runner of the project brings its own Python 3.15 on its PATH, since setup-python installs into the tool cache of the hosted images and runs the installer of macOS with sudo.
+    # A self-hosted runner of the project brings its own Python of ".python-version" on its PATH, since setup-python installs into the tool cache of the hosted images and runs the installer of macOS with sudo.
     - uses: actions/setup-python@v7
       if: runner.environment == 'github-hosted'
       with:
-        python-version: "3.15"
+        python-version-file: .python-version
 
-    # The tooling is a package that uv runs from the lock of the repository, with the Python that ".python-version" pins.
+    # The tooling is a package that uv runs from the lock of the repository, with the Python that ".python-version" pins, and its locked development group brings CMake, Ninja and clang-format to every command that runs through it.
     - uses: astral-sh/setup-uv@v10.3.3
 
     # The jobs of macOS build with the Xcode of the input alone, so no job takes an older Xcode that the image makes its default, and a job stops when its image lacks that Xcode.
@@ -84,11 +84,6 @@ runs:
     - name: Set up MSVC
       if: runner.os == 'Windows'
       uses: ilammy/msvc-dev-cmd@v1.13.0
-
-    - name: Install Ninja
-      if: runner.os == 'Windows'
-      shell: bash
-      run: pip install ninja
 
     # Every build compiles with every processor of the runner.
     - name: Read the processors of the runner and the version of Emscripten

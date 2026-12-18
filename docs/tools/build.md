@@ -136,7 +136,7 @@ class WebBackend(PlatformBackend):
 
 ## Requirements
 
-Every machine needs uv, CMake 3.28 or newer, Ninja and a C++20 compiler. The command `haylen doctor` shows, for every target or for the one that `--target` names, its backend, the engine port that builds its engine, its installed SDKs and every tool it needs with its version, and says what is missing and how to get it. It downloads nothing and accepts no license.
+Every machine needs uv and a C++20 compiler. The development group of `pyproject.toml` pins CMake, Ninja and clang-format, which uv installs from `uv.lock` with the tooling and puts on the path of every command that runs through the launcher `haylen`, so every machine and every job of CI builds and formats with the same versions. The command `haylen doctor` shows, for every target or for the one that `--target` names, its backend, the engine port that builds its engine, its installed SDKs and every tool it needs with its version, and says what is missing and how to get it. It downloads nothing and accepts no license.
 
 ```sh
 haylen doctor
