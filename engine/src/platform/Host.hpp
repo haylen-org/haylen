@@ -138,12 +138,6 @@ class Host : public Window {
     // Opens a decoder of the video file that the reader reads, which the engine calls on a worker of the I/O pool, so several may open at once. Returns null where the platform has no decoder of video files, and throws `std::runtime_error` for a file the platform cannot decode.
     [[nodiscard]] virtual std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) = 0;
 
-    // Finds the face of the system that draws the code point, which the engine calls on a worker of the I/O pool, one lookup at a time. Answers none where no font of the system draws it, where the face holds bitmaps alone, which the engine cannot draw, and where the platform lets apps use no font of the system, as a web page.
-    [[nodiscard]] virtual std::optional<SystemFont> findSystemFont(char32_t codePoint) = 0;
-
-    // Reads the font file of a face that `findSystemFont` found, on a worker of the I/O pool, which throws `std::runtime_error` when the system does not hand it over.
-    [[nodiscard]] virtual std::vector<std::uint8_t> readSystemFont(const SystemFont& font) = 0;
-
     // Asks the screen reader to say a text, after what it says now or interrupting it, where the platform has a screen reader.
     virtual void announce(std::string_view text, bool interrupt) = 0;
 

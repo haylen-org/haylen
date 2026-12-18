@@ -16,6 +16,7 @@
 #include "io/CompositePackage.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemFontReader.hpp"
+#include "platform/SystemFontsService.hpp"
 #include "platform/windows/WindowsAccessibility.hpp"
 #include "platform/windows/WindowsDesktop.hpp"
 #include "platform/windows/WindowsFonts.hpp"
@@ -29,7 +30,7 @@ namespace haylen::platform {
 
 port::Services WindowsServices::create() {
     const auto services = std::make_shared<WindowsServices>();
-    return {.platform = services, .displays = services, .desktop = services, .accessibility = services, .video = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<WindowsLinks>())}};
+    return {.platform = services, .displays = services, .desktop = services, .accessibility = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
 }
 
 std::string_view WindowsServices::getName() const noexcept {
@@ -180,14 +181,6 @@ void WindowsServices::update(std::span<const AccessibilityElement> elements, std
 
 void WindowsServices::announce(std::string_view text, bool interrupt) {
     WindowsAccessibility::announce(text, interrupt);
-}
-
-std::optional<SystemFont> WindowsServices::findSystemFont(char32_t codePoint) {
-    return WindowsFonts::find(codePoint);
-}
-
-std::vector<std::uint8_t> WindowsServices::readSystemFont(const SystemFont& font) {
-    return SystemFontReader::read(font.file);
 }
 
 std::unique_ptr<VideoDecoder> WindowsServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {

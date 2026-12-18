@@ -22,6 +22,7 @@
 #include "platform/MemoryWarning.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/SystemFontsService.hpp"
 #import "platform/apple/AppleAccessibility.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
 #import "platform/apple/AppleBattery.hpp"
@@ -56,7 +57,7 @@ namespace haylen::platform {
 // Only a Mac has a desktop of windows, which its own service follows.
 port::Services AppleServices::create() {
     const auto services = std::make_shared<AppleServices>();
-    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .accessibility = services, .video = services, .fonts = services};
+    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .accessibility = services, .video = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read))}};
 #if TARGET_OS_OSX
     registered.desktop = std::make_shared<AppleDesktopService>();
 #else
@@ -344,14 +345,6 @@ void AppleServices::update(std::span<const AccessibilityElement> elements, std::
 
 void AppleServices::announce(std::string_view text, bool interrupt) {
     [HaylenAccessibilityView.shared announce:AppleStrings::toNSString(text) interrupt:interrupt];
-}
-
-std::optional<SystemFont> AppleServices::findSystemFont(char32_t codePoint) {
-    return AppleFonts::find(codePoint);
-}
-
-std::vector<std::uint8_t> AppleServices::readSystemFont(const SystemFont& font) {
-    return AppleFonts::read(font);
 }
 
 std::unique_ptr<VideoDecoder> AppleServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {

@@ -17,7 +17,7 @@ TEST(WindowsFontsTest, FindsTheFileOfTheFaceOfAChineseCharacter) {
     EXPECT_TRUE(std::filesystem::exists(found->file));
 
     test::EngineFixture fixture;
-    text::TrueTypeFont font(fixture.engine().getGraphics(), SystemFontReader::read(found->file), {.face = found->face});
+    text::TrueTypeFont font(fixture.engine().getGraphics(), SystemFontReader::read(*found), {.face = found->face});
     EXPECT_TRUE(font.hasGlyph(U'中'));
 }
 

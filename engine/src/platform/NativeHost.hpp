@@ -123,8 +123,6 @@ class NativeHost : public Host {
     void updateAccessibility(std::span<const AccessibilityElement> elements, std::uint64_t focused) override;
     void announce(std::string_view text, bool interrupt) override;
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
-    [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint) override;
-    [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font) override;
     void openScreen(const ScreenRequest& request) override;
     void cancelScreen(std::uint64_t id) override;
     [[nodiscard]] core::Kernel& getKernel() noexcept override;
