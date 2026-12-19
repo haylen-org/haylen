@@ -225,7 +225,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         }
 
         context.registerHandler("config") { _, reply in
-            reply(true, context.config)
+            reply(true, context.parameters)
         }
 
         // Every app that loads the Lua API sends `start`. The plugin ends what an earlier app of the process left running and hands the new app the error that stopped the earlier one.
@@ -394,7 +394,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             if let banner = self.banner {
                 banner.place(placement)
             } else {
-                let text = context.config["greeting"] as? String ?? ""
+                let text = context.parameters["greeting"] as? String ?? ""
                 self.banner = NativeDemoBanner(text: text, color: try Self.color(of: context), overlay: context.overlay, placement: placement) { [unowned self] in
                     self.bannerTaps += 1
                     context.emit("bannerTapped", payload: ["count": self.bannerTaps, "language": Self.language])
@@ -629,7 +629,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
 
     // The parameter `bannerColor` as a color, which is `#RRGGBB`.
     private static func color(of context: HaylenPluginContext) throws -> CGColor {
-        let text = context.config["bannerColor"] as? String ?? ""
+        let text = context.parameters["bannerColor"] as? String ?? ""
         guard text.count == 7, text.hasPrefix("#"), let value = UInt32(text.dropFirst(), radix: 16) else {
             throw HaylenFailure("The parameter \"bannerColor\" must be a color as \"#RRGGBB\", not \"\(text)\".", code: "invalidColor")
         }

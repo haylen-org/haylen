@@ -163,7 +163,7 @@ The runtime reads `plugin.json` from the package too, for the version, the depen
 
 ### Load order
 
-Plugins load in the order of `haylen.json`, except that every plugin loads after the plugins of its `dependencies` that the app lists. Two plugins that depend on each other fail the build. The same order loads the plugin classes on Apple platforms, which their runtime reads from the package, and the plugin classes on Android, which `haylen-plugins.json` of the APK assets lists. It also orders the modules that the web loader imports.
+Plugins load in the order of `haylen.json`, except that every plugin loads after the plugins of its `dependencies` that the app lists. Two plugins that depend on each other fail the build. The same order loads the plugin classes on Apple platforms, which `haylen-plugins.json` of the app bundle lists, and the plugin classes on Android, which `haylen-plugins.json` of the APK assets lists. It also orders the modules that the web loader imports.
 
 ## Use plugins in an app
 
@@ -233,7 +233,7 @@ The Apple backend generates one XcodeGen project for each target, with one app t
 4. It copies every `appleResource` to the root of the app bundle, runs every `buildScript` as a post-build phase and adds a target for every `appExtension`, which the app embeds.
 5. It writes `haylen-plugins.json` at the root of the app bundle, which lists, in load order, the id, the version and the parameter values of every plugin that brings an `appleClass` or an `appleScene` for the platform, with the class in `class` and the scenes in `scenes`, each with its `role`, `delegateClass` and `sceneClass`. A plugin resource of that name fails the preparation.
 
-Swift sources reach the engine through the bridging header `HaylenBridging.h` of the project. Every `appleScene` joins the scene manifest of `Info.plist`, as [scenes of plugins](#scenes-of-plugins) describes. The runtime reads the plugin classes and their order from the package, as [the Apple plugin class](#the-apple-plugin-class) describes. Since every target has a project of its own, a plugin that lists `ios` and leaves out `catalyst` simply brings nothing to the Mac Catalyst app.
+Swift sources reach the engine through the bridging header `HaylenBridging.h` of the project. Every `appleScene` joins the scene manifest of `Info.plist`, as [scenes of plugins](#scenes-of-plugins) describes. The runtime reads the plugin classes, their scenes and their order from that list, as [the Apple plugin class](#the-apple-plugin-class) describes. Since every target has a project of its own, a plugin that lists `ios` and leaves out `catalyst` simply brings nothing to the Mac Catalyst app.
 
 #### Android
 
@@ -623,7 +623,7 @@ export default function load(context) {
 export class SignIn {
     static load(context) {
         context.registerScreen("signIn", (params, screen) => {
-            screen.redirect("https://accounts.example.com/authorize?client_id=" + context.config.clientId + "&state=" + screen.token + "&redirect_uri=" + encodeURIComponent(location.href));
+            screen.redirect("https://accounts.example.com/authorize?client_id=" + context.parameters.clientId + "&state=" + screen.token + "&redirect_uri=" + encodeURIComponent(location.href));
         });
 
         if (context.restoredScreen) {
@@ -964,7 +964,7 @@ The Apple part of a plugin is Swift or Objective-C in the folder of its `appleSo
 
 ### The Apple plugin class
 
-The `name` of the `appleClass` contribution names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads the plugins that `haylen.json` of the bundled package lists, and the `plugin.json` of each, in [load order](#load-order). That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class of every plugin whose `implementations` give it a native part on the platform and whose `appleClass` contribution lists the platform, once, with `init`. It calls `loadWithContext:`, `load(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `bridge.plugins()` show in Lua.
+The `name` of the `appleClass` contribution names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads `haylen-plugins.json` at the root of the resources of the app, which the Apple backend writes with the plugins that bring a class or a scene for the platform, in [load order](#load-order). The list sits outside the package, so the runtime reads it without opening a protected release, and an executable that CMake builds, such as the desktop player, carries none and loads no plugin class. That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class that the list names for each plugin, once, with `init`. It calls `loadWithContext:`, `load(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `bridge.plugins()` show in Lua.
 
 - A plugin without a class for the destination, such as a plugin whose `appleClass` lists `ios` alone on Mac Catalyst, is skipped without a message, and runs without a native class there.
 - A class that is missing on a platform that its contribution lists is logged as an error. The error names the class and the plugin, and says that the `appleSources` of the plugin do not define it, or that a Swift class of them names itself without `@objc`. A class that does not conform to `HaylenPlugin` is logged as an error too. The plugin then runs without its native part.
@@ -1045,7 +1045,7 @@ The same plugin in Objective-C:
 | Member | Meaning |
 | --- | --- |
 | `identifier` | The id of the plugin. |
-| `config` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as an `NSDictionary`. These are the same values as `handle.parameters` in Lua. |
+| `parameters` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as an `NSDictionary`. These are the same values as `handle.parameters` in Lua. |
 | `registerHandler:handler:`, `registerCancellableHandler:handler:` | Answer `<id>.<method>`, like the handlers of `HaylenBridge` in the [platform bridge guide](platform-bridge.md#apple-platforms). |
 | `registerScreen:handler:` | Opens the screen `<id>.<name>`, as [Apple screens](#apple-screens) describes. |
 | `openVideoStream:width:height:format:`, `openAudioStream:sampleRate:channels:format:capacity:` | Open the video or audio [stream](#streams) of a name, or return the one that is open. They return `nil` and log why for arguments that the stream cannot take. |
@@ -1099,7 +1099,7 @@ UIKit runs an app in scenes, and each scene has a role. The engine runs the scen
 ```
 
 - **The scene manifest.** The Apple backend writes each scene into `UISceneConfigurations` of `UIApplicationSceneManifest` in `Info.plist`, under the id of the plugin, so the system knows that the app runs scenes of that role. One plugin of an app runs each role, and one plugin may run several, such as the car display, the Dashboard and the instrument cluster of CarPlay, with the roles `CPTemplateApplicationSceneSessionRoleApplication`, `CPTemplateApplicationDashboardSceneSessionRoleApplication` and `CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication`. A second plugin with the same role, or a plugin with a role of the engine, stops the preparation with the plugins named. A key that the system reads in the scene manifest beside the configurations, such as `CPSupportsDashboardNavigationScene` and `CPSupportsInstrumentClusterNavigationScene`, which tell CarPlay that a navigation app draws its map in the Dashboard and in the cluster, comes from an `infoPlist` contribution, which joins the scene manifest key by key.
-- **The connection.** When the system connects a scene, the runtime answers UIKit by its role. The roles of the engine keep the delegates of the engine. The role of an `appleScene` of a plugin of the bundled package, which the runtime reads from its `plugin.json` while the app launches, as it reads `appleClass`, takes the delegate class and the scene class of that plugin. A role that neither the engine nor a plugin runs connects a scene without a delegate, and the log says which role it was and how a plugin runs it. A delegate class that the app lacks, or a scene class that the app does not link, is logged as an error, and the scenes of that role do not run.
+- **The connection.** When the system connects a scene, the runtime answers UIKit by its role. The roles of the engine keep the delegates of the engine. The role of an `appleScene` of a plugin, which the runtime reads from `haylen-plugins.json` while the app launches, as it reads the plugin classes, takes the delegate class and the scene class of that plugin. A role that neither the engine nor a plugin runs connects a scene without a delegate, and the log says which role it was and how a plugin runs it. A delegate class that the app lacks, or a scene class that the app does not link, is logged as an error, and the scenes of that role do not run.
 - **The delegate.** UIKit creates the delegate of each scene, so the delegate reaches the plugin through a reference that the plugin class keeps once it loads, which happens before any scene connects. The scenes of plugins never become the window of the app, so they receive none of the [events of the app](#events-of-the-app), which belong to the scene of the window, and their delegate hears its own scene.
 - **The display of a scene.** A plugin that draws the app in its scene, such as the map of a navigation app under the templates of CarPlay, adds the view of the scene as a display of the engine with `addDisplay:title:view:` of its context, and the app opens an output there, as [displays from plugins](displays.md#displays-from-plugins) describes. The safe area of the view of a CarPlay map follows the panels and buttons of CarPlay, which makes the work area of the display.
 - **A scene before the window.** A scene of a plugin that connects before the scene of the window, such as the car display when the person opens the app from the car, runs its delegate at once. Its plugin holds the engine there with `holdEngine:` of its context, which starts the app and its Lua without a window, and then adds the view of the scene as a display, so the app draws its output on the car display. The scene of the window that connects later, once the person opens the app on the phone, takes the window over with the app as it runs. A plugin that does not hold the engine shows what its native part knows alone until the scene of the window starts the app, and the events it sends wait for the app, as [the Apple context](#the-apple-context) describes.
@@ -1525,12 +1525,12 @@ The consumer rules of the engine library keep every class that extends `HaylenPl
 
 ### Web modules
 
-The web module of a plugin exports the class of the plugin and `default function load(context)`, which hands the context to that class, so the module keeps its functions and its state in the class and nothing else at its top level. The loader calls `load` before the runtime starts, and awaits its promise. The function `Module.haylen.createPluginContext(id, config)` of the runtime makes the context, once per plugin.
+The web module of a plugin exports the class of the plugin and `default function load(context)`, which hands the context to that class, so the module keeps its functions and its state in the class and nothing else at its top level. The loader calls `load` before the runtime starts, and awaits its promise. The function `Module.haylen.createPluginContext(id, parameters)` of the runtime makes the context, once per plugin.
 
 | Member | Meaning |
 | --- | --- |
 | `context.id` | The id of the plugin. |
-| `context.config` | The parameter values of `haylen.json`, with the defaults of `plugin.json` applied. |
+| `context.parameters` | The parameter values of `haylen.json`, with the defaults of `plugin.json` applied. |
 | `context.register(method, handler)` | Answers `<id>.<method>`, like `Module.haylen.register` in the [platform bridge guide](platform-bridge.md#web). |
 | `context.registerScreen(name, open)` | Opens the screen `<id>.<name>` with `open(params, screen)`, in a popup, with a redirect or with UI of the page, as [web screens](#web-screens) describes. |
 | `context.restoredScreen` | The screen of the plugin that a redirect left before the page loaded again, with `id`, `name`, `token`, `resolve(value)` and `reject(error)`, or `null`, as [web screens](#web-screens) describes. |
@@ -1769,7 +1769,7 @@ The method `captureFrame` fills a frame of RGBA pixels the way a camera would, i
 
 ### Parameters
 
-The native parts read their parameters from the context, `context.config` on Apple platforms and the web, and `context.config()` on Android, with the defaults of `plugin.json` applied. The method `nativeConfig` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `config` with the code `unsupported`.
+The native parts read their parameters from the context, `context.parameters` on Apple platforms and the web, and `context.config()` on Android, with the defaults of `plugin.json` applied. The method `nativeConfig` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `config` with the code `unsupported`.
 
 ### Views over the app
 

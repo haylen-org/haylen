@@ -109,7 +109,6 @@ The folder `engine/src/platform/` holds the boundary with the operating system. 
 | `RuntimePlugin` | The plugin of the process `haylen.platform.<runtime>`, through which the runtime of each platform provides the `haylen.platform` services of the capabilities it has, which must hold the system, the folders of user data and the displays, while a capability that a platform lacks has no provider and its client answers `unsupported`. As the provider of `haylen.platform.System`, it follows the system from the launch phase `haylen.launch.platform` until the process stops. |
 | `DevelopmentSession` and `DevelopmentConnection` | Hold the state of [development](#development-and-hot-reload), with the `DevelopmentSession::Extension` that the runtime of the scripts brings. |
 | `NativeViews` | The edges that native views of plugins reserve and the covers of the app. |
-| `PluginLoadOrder` | Orders the native parts of plugins from the package, where the platform reads them there. |
 | `native/` | The native libraries, callbacks and C interface of `haylen.native`: `NativeLibraries` with the symbols of the libraries linked into the app, `NativeSignature`, `NativeCallback`, whose calls reach the `NativeCallback::Receiver` of the app that made it on the frame thread, and `NativeApi`. |
 | `headless/` | The headless platform: `HeadlessDevice`, which installs the services of the platform, `HeadlessWindowService`, whose window draws through the null GPU device, the `HeadlessCrashReports` that keep the report file and the context for the tests, and the headless player. |
 
@@ -126,7 +125,7 @@ Each platform has a folder of its own. These are its main classes, and each fold
 
 The portable code never asks which system it compiles for. CMake picks the code of the system of the build by its system interface, `posix` or `windows`, from the folders of the same names of a context. Examples are `content/posix/StoreFile.cpp` with the files of the content store and `localization/windows/LocalTime.cpp` with the local time. A platform that lacks a capability takes the code of the folders `unavailable`, such as `native/unavailable/LibraryLoader.cpp`, which loads only the libraries linked into the app. A port names its system interface in `SYSTEM_API`, as the [guide of ports](../platform/ports.md) describes.
 
-The classes `PluginLoadOrder`, `WindowsPowerStatus`, `LinuxSystemReader`, `WaylandInputRegion`, `AndroidDeviceInfo`, `AndroidBatteryStatus`, `AndroidFramePacer`, `AndroidGamepadStates`, `AndroidGlesVersion`, `AndroidKeyClaims` and `AndroidYuvImage` compile on every platform into `haylen-platform`, so every host tests them.
+The classes `WindowsPowerStatus`, `LinuxSystemReader`, `WaylandInputRegion`, `AndroidDeviceInfo`, `AndroidBatteryStatus`, `AndroidFramePacer`, `AndroidGamepadStates`, `AndroidGlesVersion`, `AndroidKeyClaims` and `AndroidYuvImage` compile on every platform into `haylen-platform`, so every host tests them.
 
 ### The other folders
 

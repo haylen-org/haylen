@@ -87,7 +87,7 @@ NS_SWIFT_SENDABLE
 @interface HaylenPluginContext : NSObject
 
 @property(nonatomic, readonly, copy) NSString* identifier;
-@property(nonatomic, readonly, copy) NSDictionary<NSString*, id>* config;
+@property(nonatomic, readonly, copy) NSDictionary<NSString*, id>* parameters;
 @property(nonatomic, readonly) HaylenOverlay* overlay;
 @property(nonatomic, readonly) HaylenRequirements* requirements;
 #if TARGET_OS_OSX

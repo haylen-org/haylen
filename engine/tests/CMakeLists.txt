@@ -305,7 +305,6 @@ set(HAYLEN_TEST_SOURCES
   platform/NativeLibrariesTests.cpp
   platform/NativeSignatureTests.cpp
   platform/PlatformTests.cpp
-  platform/PluginLoadOrderTests.cpp
   platform/PluginManifestTests.cpp
   platform/PluginScenesTests.cpp
   platform/PlayerTests.cpp
@@ -505,8 +504,9 @@ if(HAYLEN_PLATFORM STREQUAL "linux")
   target_sources(haylen-tests PRIVATE platform/LinuxFontsTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/linux/LinuxFonts.cpp" platform/sdl/linux/WaylandDesktopTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/sdl/linux/WaylandDesktop.cpp")
   target_link_libraries(haylen-tests PRIVATE ${CMAKE_DL_LIBS})
 endif()
-# On Apple platforms the tests also find the fonts of the system through CoreText, turn the text of apps into strings of Foundation and push the frames of a plugin through its video stream.
+# On Apple platforms the tests also read the list of the plugins of an app, find the fonts of the system through CoreText, turn the text of apps into strings of Foundation and push the frames of a plugin through its video stream.
 if(APPLE)
+  target_sources(haylen-tests PRIVATE platform/ApplePluginListTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/apple/ApplePluginList.cpp")
   target_sources(haylen-tests PRIVATE platform/AppleFontsTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/AppleFonts.mm")
   set_source_files_properties(platform/AppleFontsTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/AppleFonts.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_sources(haylen-tests PRIVATE platform/AppleStringsTests.mm "${HAYLEN_ENGINE_DIR}/src/platform/apple/AppleStrings.mm")
