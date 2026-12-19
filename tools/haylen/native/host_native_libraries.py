@@ -15,7 +15,7 @@ from haylen.model.resolved_project import ResolvedProject
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.xc_framework import XcFramework
 from haylen.toolchains.apple_sdk import AppleSdk
-from haylen.toolchains.linux_toolchain import LinuxToolchain
+from haylen.toolchains.host_toolchain import HostToolchain
 
 
 class HostNativeLibraries:
@@ -63,8 +63,8 @@ class HostNativeLibraries:
         command += [f"-DCMAKE_{kind}_OUTPUT_DIRECTORY{suffix}={output.as_posix()}" for kind in ("LIBRARY", "ARCHIVE", "RUNTIME") for suffix in ("", "_RELEASE")]
         if Host.system() == "macos":
             command.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
-        compilers = LinuxToolchain.compilers()
-        command += LinuxToolchain.cmake_options(compilers)
+        compilers = HostToolchain.compilers()
+        command += HostToolchain.cmake_options(compilers)
         tree = CMakeTree(self.context, folder / "build")
         tree.clear_for(compilers)
         self.context.terminal.step(f'Building the native library "{library.name}" in `{Repository.shown(folder)}`')

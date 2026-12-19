@@ -1,5 +1,3 @@
-import os
-import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -36,8 +34,8 @@ class CMakeTree:
 
     @staticmethod
     def generator() -> list[str]:
-        """Ninja, or the default generator on Windows without Ninja."""
-        return ["-G", "Ninja"] if os.name != "nt" or shutil.which("ninja") else []
+        """Ninja, which the tooling brings on every machine and which compiles with the compilers that a tree names."""
+        return ["-G", "Ninja"]
 
     @property
     def configured(self) -> bool:

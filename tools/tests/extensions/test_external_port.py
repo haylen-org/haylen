@@ -23,8 +23,8 @@ class ExternalPortTest:
     TARGET = "test-port"
     PLUGIN = "test-port-greeter"
     CONFIGURATION = "Debug"
-    # Ninja builds the engine on macOS and Linux, and Windows builds it with the generator of Visual Studio when Ninja is missing.
-    TOOLS = ("uv", "cmake") if Host.system() == "windows" else ("uv", "cmake", "ninja")
+    # Ninja builds the engine on every machine.
+    TOOLS = ("uv", "cmake", "ninja")
     SDK_TIMEOUT = 3 * 3600
     BUILD_TIMEOUT = 1800
     IGNORED = shutil.ignore_patterns("__pycache__", "*.egg-info")

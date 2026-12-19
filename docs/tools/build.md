@@ -149,7 +149,7 @@ What each target needs on top of that:
 | --- | --- | --- | --- |
 | `player` | macOS, Windows, Linux | Those of the host | What the desktop SDK of the host needs, below. |
 | `macos`, `catalyst`, `ios`, `ios-simulator`, `tvos`, `tvos-simulator`, `visionos`, `visionos-simulator` | macOS | Metal | Xcode 27.1 or later with its Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`), and the simulator runtime of a platform to run apps on it, such as `xcodebuild -downloadPlatform tvOS`. |
-| `windows` | Windows | Direct3D 12, Direct3D 11, Vulkan, OpenGL | Visual Studio with the C++ workload, Git for Windows, whose `patch` applies the patches of the dependencies, and a Perl for Windows with NASM, with which OpenSSL configures and assembles its build, such as Strawberry Perl, whose `perl/bin` and `c/bin` folders go on `PATH`. Run the commands from a developer command prompt, so MSVC is on `PATH`. |
+| `windows` | Windows | Direct3D 12, Direct3D 11, Vulkan, OpenGL | Visual Studio with the C++ workload, Git for Windows, whose `patch` applies the patches of the dependencies, and a Perl for Windows with NASM, with which OpenSSL configures and assembles its build, such as Strawberry Perl, whose `perl/bin` and `c/bin` folders go on `PATH`. Run the commands from a developer prompt of Visual Studio, whose MSVC is the [one toolchain of Windows](#the-toolchain-of-windows). |
 | `linux` | Linux | Vulkan, OpenGL | Clang 21 or newer with its sanitizer runtimes, lld and LLVM, the [one toolchain of Linux](#the-toolchain-of-linux), such as `clang lld llvm libclang-rt-dev` on Debian and Ubuntu, and the development packages of X11, Xi, Xcursor, Xext, Xrandr, OpenGL, EGL, Wayland, xkbcommon, D-Bus, IBus and udev, such as `libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev` on Debian and Ubuntu. SDL builds its Wayland support, the input methods of IBus and Fcitx and the hotplug of controllers through udev with them. |
 | `android` | any | Vulkan, OpenGL ES 3 | The Android SDK that `ANDROID_HOME` or `ANDROID_SDK_ROOT` names, with NDK `30.0.16248370`, platform 37.2 and platform-tools, and JDK 17 or newer. |
 | `web` | any | WebGPU, WebGL2 | `git`, and a browser with WebGPU or WebGL2 to run it. |
@@ -617,6 +617,21 @@ The engine itself checks the same at configure. Every link of a Linux build take
 A build with ThreadSanitizer links the shared runtime of Clang, through `-shared-libsan` with the folder of the runtime in the path of each program, the folder of the builtins library that `--rtlib=compiler-rt -print-libgcc-file-name` names in every layout of the runtimes, since the static runtime defines the global allocation functions that the test programs and the benchmarks replace to count allocations, while the shared runtime lets the definitions of a program take its place, as the runtimes of GCC and of Apple platforms do.
 
 GCC stays as a check of the warnings that only GCC raises, which [the check of GCC](testing.md#the-check-of-gcc) runs without linking. A tree that GCC builds and links, such as one that a developer configures by hand, links with lld too and compiles to machine code, since lld does not read the intermediate code of GCC.
+
+### The toolchain of Windows
+
+Windows has one toolchain: MSVC compiles the engine, its SDK, every app and every native library. The tooling takes it from the developer environment of Visual Studio, which the developer prompt sets up, such as a "Developer PowerShell" or `vcvars64.bat`. That environment names the folder of the tools of MSVC in `VCToolsInstallDir` and the processors it compiles on and for in `VSCMD_ARG_HOST_ARCH` and `VSCMD_ARG_TGT_ARCH`.
+
+The tooling hands every Windows tree the `cl.exe` of that folder by its path through `CMAKE_C_COMPILER` and `CMAKE_CXX_COMPILER`, with the Ninja generator: the trees of the engine, the SDK of the desktop port, the generated projects of Windows apps, the native libraries and the consumer projects of `engine consumers`. So a compiler that the path names first never builds the engine. Strawberry Perl, the usual Perl for the build of OpenSSL, puts its GCC on the path, and CMake would take it. With `cl.exe`, CMake finds `link.exe` and `lib.exe` next to it, OpenSSL builds with the `nmake` of the same folder, or with `jom` when the path has it, and libffi assembles with `ml64`. A tree that other compilers configured starts again from nothing, as [the toolchain of a tree](#the-toolchain-of-a-tree) explains.
+
+The class `WindowsToolchain` of `tools/haylen/toolchains` reads the environment. A shell without it stops the command with a sentence that names the developer prompt to open. An environment that compiles for another processor than the one of the machine also stops the command, with the option `-arch` that opens the right prompt. The command `haylen doctor` lists `cl` with the version of MSVC that the folder of its tools names, such as `MSVC 14.44.35207`.
+
+The tooling builds every tree with Ninja, which uv brings with the tooling on every machine.
+
+```text
+"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
+haylen engine test
+```
 
 ### Paths in objects
 

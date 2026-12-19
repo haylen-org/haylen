@@ -44,7 +44,9 @@ from haylen.platforms.desktop.desktop_steam import DesktopSteam
 from haylen.platforms.desktop.desktop_ui_tests import DesktopUiTests
 from haylen.platforms.desktop.desktop_verifier import DesktopVerifier
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.host_toolchain import HostToolchain
 from haylen.toolchains.linux_toolchain import LinuxToolchain
+from haylen.toolchains.windows_toolchain import WindowsToolchain
 
 
 class DesktopBackend(PlatformBackend):
@@ -88,11 +90,11 @@ class DesktopBackend(PlatformBackend):
         problems = []
         if target.system != Host.system():
             problems.append(f'The apps of "{target.system}" build on a "{target.system}" machine alone, and this one runs "{Host.system()}".')
-        tools = [BuildTools.CMAKE.status(self.context.process)]
-        if Host.system() != "windows":
-            tools.append(BuildTools.NINJA.status(self.context.process))
+        tools = [BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)]
         if target.system == "linux":
             tools.extend(LinuxToolchain.statuses(self.context.process))
+        if target.system == "windows":
+            tools.append(WindowsToolchain.status())
         return EnvironmentReport(tuple(tools), tuple(problems))
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
@@ -125,8 +127,8 @@ class DesktopBackend(PlatformBackend):
         folders = prepared.folders
         configuration = prepared.product.configuration.value
         tree = CMakeTree.of_product(self.context, folders)
-        # A Linux app compiles with Clang and links with lld, as its SDK does, and a tree of other compilers starts again from nothing.
-        compilers = LinuxToolchain.compilers()
+        # A Linux app compiles with Clang and links with lld and a Windows app compiles with MSVC, as their SDKs do, and a tree of other compilers starts again from nothing.
+        compilers = HostToolchain.compilers()
         tree.clear_for(compilers)
         if not tree.configured:
             tree.configure(
@@ -139,7 +141,7 @@ class DesktopBackend(PlatformBackend):
                     *CMakeTree.generator(),
                     f"-DCMAKE_BUILD_TYPE={configuration}",
                     CMakeTree.WITHOUT_MODULE_SCAN,
-                    *LinuxToolchain.cmake_options(compilers),
+                    *HostToolchain.cmake_options(compilers),
                 ]
             )
         self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])

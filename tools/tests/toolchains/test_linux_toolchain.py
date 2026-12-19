@@ -5,6 +5,7 @@ import pytest
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
+from haylen.toolchains.host_toolchain import HostToolchain
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 
 
@@ -41,8 +42,8 @@ class LinuxToolchainTest:
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
         compilers = LinuxToolchain.compilers()
         assert compilers == (Path("/usr/bin/clang"), Path("/usr/bin/clang++"))
-        assert LinuxToolchain.cmake_options(compilers) == ["-DCMAKE_C_COMPILER=/usr/bin/clang", "-DCMAKE_CXX_COMPILER=/usr/bin/clang++"]
+        assert HostToolchain.cmake_options(compilers) == ["-DCMAKE_C_COMPILER=/usr/bin/clang", "-DCMAKE_CXX_COMPILER=/usr/bin/clang++"]
         for system in ("macos", "windows"):
             monkeypatch.setattr(Host, "system", staticmethod(lambda system=system: system))
             assert LinuxToolchain.compilers() is None
-            assert LinuxToolchain.cmake_options(None) == []
+            assert HostToolchain.cmake_options(None) == []

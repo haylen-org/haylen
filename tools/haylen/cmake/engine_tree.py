@@ -8,7 +8,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.model.configuration import Configuration
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.build_tools import BuildTools
-from haylen.toolchains.linux_toolchain import LinuxToolchain
+from haylen.toolchains.host_toolchain import HostToolchain
 from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
@@ -59,7 +59,7 @@ class EngineTree:
         options.append(f"-DHAYLEN_SANITIZERS={(sanitizer or 'off').upper()}")
         if Host.system() == "macos":
             options.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
-        options += LinuxToolchain.cmake_options(compilers or LinuxToolchain.compilers())
+        options += HostToolchain.cmake_options(compilers or HostToolchain.compilers())
         return options
 
     @staticmethod

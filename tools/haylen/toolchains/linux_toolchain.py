@@ -70,10 +70,3 @@ class LinuxToolchain:
             return None
         clang, clangxx, *_ = (tool.require() for tool in LinuxToolchain.tools())
         return clang, clangxx
-
-    @staticmethod
-    def cmake_options(compilers: tuple[Path, Path] | None) -> list[str]:
-        if compilers is None:
-            return []
-        c, cxx = compilers
-        return [f"-DCMAKE_C_COMPILER={c.as_posix()}", f"-DCMAKE_CXX_COMPILER={cxx.as_posix()}"]

@@ -18,7 +18,9 @@ from haylen.native.desktop_system import DesktopSystem
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.host_toolchain import HostToolchain
 from haylen.toolchains.linux_toolchain import LinuxToolchain
+from haylen.toolchains.windows_toolchain import WindowsToolchain
 
 
 class DesktopPort(EnginePort):
@@ -40,14 +42,12 @@ class DesktopPort(EnginePort):
         if engine is not None and engine.target.system != Host.system():
             system = engine.target.system
             problems.append(f'The engine port "{DesktopPort.NAME}" builds the SDK of "{system}" only on a "{system}" machine, and this one runs "{Host.system()}".')
-        tools = [BuildTools.CMAKE.status(self.context.process)]
+        tools = [BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)]
         if engine is not None and engine.target.system == "linux":
             tools.extend(LinuxToolchain.statuses(self.context.process))
-        # The build of Windows runs through Visual Studio, and the OpenSSL of its network configures itself with Perl and assembles with NASM, which other systems do not need.
+        # The build of Windows compiles with MSVC, and the OpenSSL of its network configures itself with Perl and assembles with NASM, which other systems do not need.
         if Host.system() == "windows":
-            tools.extend((BuildTools.PERL.status(self.context.process), BuildTools.NASM.status(self.context.process)))
-        else:
-            tools.append(BuildTools.NINJA.status(self.context.process))
+            tools.extend((WindowsToolchain.status(), BuildTools.PERL.status(self.context.process), BuildTools.NASM.status(self.context.process)))
         return EnvironmentReport(tuple(tools), tuple(problems))
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
@@ -96,11 +96,11 @@ class DesktopPort(EnginePort):
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:
         """Configures the engine tree when it was never configured, its configure failed or the shader compiler of another pin configured it, and starts it again from nothing when other compilers or another toolchain configured it. Linux builds compile with the toolchain of Linux."""
-        compilers = LinuxToolchain.compilers()
+        compilers = HostToolchain.compilers()
         tree.tree.clear_for(compilers)
         if tree.is_current():
             return
-        options: list[object] = [*CMakeTree.generator(), "-DHAYLEN_BUILD_TOOLS=ON", *LinuxToolchain.cmake_options(compilers)]
+        options: list[object] = [*CMakeTree.generator(), "-DHAYLEN_BUILD_TOOLS=ON", *HostToolchain.cmake_options(compilers)]
         if Host.system() == "macos":
             options.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
         self.context.terminal.step(f"Configuring the engine of this machine in `{Repository.shown(tree.folder)}`")

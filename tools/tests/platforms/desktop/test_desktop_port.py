@@ -56,7 +56,7 @@ class DesktopPortTest:
     def test_the_desktop_port_of_linux_needs_clang_lld_and_the_archiver_of_llvm(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
         report = DesktopPort(ToolingFixture(tmp_path).context).check_environment("desktop-linux")
-        assert [tool.name for tool in report.tools] == ["cmake", "clang", "clang++", "ld.lld", "llvm-ar", "ninja"]
+        assert [tool.name for tool in report.tools] == ["cmake", "ninja", "clang", "clang++", "ld.lld", "llvm-ar"]
         assert DesktopPort(ToolingFixture(tmp_path).context).describe().target("desktop-linux").target.toolchain == "clang"
 
     def test_a_linux_sdk_of_another_toolchain_serves_no_linux_app(self, tmp_path: Path):
@@ -68,10 +68,10 @@ class DesktopPortTest:
         with pytest.raises(IncompatibleSdkError, match=re.escape('is built for the interface "x86_64-linux-gnu" with "gnu", and the target needs "x86_64-linux-gnu" with "clang".')):
             SdkSelector((manifest,), ToolingFixture.REVISION).select(target, Configuration.RELEASE, None, ())
 
-    def test_the_desktop_port_of_windows_needs_perl_and_nasm_for_openssl(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_the_desktop_port_of_windows_needs_msvc_and_perl_and_nasm_for_openssl(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "windows"))
         report = DesktopPort(ToolingFixture(tmp_path).context).check_environment("desktop-windows")
-        assert [tool.name for tool in report.tools] == ["cmake", "perl", "nasm"]
+        assert [tool.name for tool in report.tools] == ["cmake", "ninja", "cl", "perl", "nasm"]
 
     @staticmethod
     def slice_of(architecture: str, toolchain: str = "clang") -> SdkSlice:

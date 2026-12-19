@@ -859,7 +859,7 @@ Coverage uses the source-based coverage of LLVM, so it needs Clang. The command 
 2. It builds `haylen-tests` and `haylen-lua-tests` and runs every test of both, which writes one profile per process into `build/engine/coverage/coverage/`.
 3. It merges the profiles with `llvm-profdata`, prints the report of `llvm-cov` over both programs, which sums what each one covers, and writes an HTML report to `build/engine/coverage/coverage/html/index.html`.
 
-The report leaves out the dependencies, the tests themselves, generated files and the platform folders in `engine/src/platform/` that need the SDK of a platform: `apple`, `android`, `web`, `windows` and `linux`. On macOS the LLVM tools come from Xcode through `xcrun`, and elsewhere they must be on `PATH`. The command also takes `--sanitizer`, which measures with sanitizers too. Coverage of the engine stays as close to 100 percent as the code allows.
+The report leaves out the dependencies, the tests themselves, generated files and the platform folders in `engine/src/platform/` that need the SDK of a platform: `apple`, `android`, `web`, `windows` and `linux`. On macOS the LLVM tools come from Xcode through `xcrun`, and on Linux they must be on `PATH`. Coverage measures with Clang, so it runs on macOS and Linux, and on Windows, whose builds compile with MSVC, the command stops with a sentence that says so. The command also takes `--sanitizer`, which measures with sanitizers too. Coverage of the engine stays as close to 100 percent as the code allows.
 
 ## Formatting
 

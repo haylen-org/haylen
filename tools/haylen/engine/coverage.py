@@ -1,6 +1,8 @@
 from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
+from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.engine_tests import EngineTests
@@ -18,6 +20,8 @@ class Coverage:
         self.context = context
 
     def run(self, sanitizer: str | None) -> dict[str, object]:
+        if Host.system() == "windows":
+            raise MissingToolchainError("Coverage of the engine measures with the source-based coverage of Clang, and Windows builds compile with MSVC. Measure coverage on macOS or Linux.")
         tree = EngineTree(self.context, "coverage")
         options = [*EngineTree.host_options(sanitizer), "-DHAYLEN_ENABLE_COVERAGE=ON", "-DHAYLEN_BUILD_PLAYER=OFF"]
         tree.ensure(tree.command("Debug", *options))
