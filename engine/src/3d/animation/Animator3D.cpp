@@ -72,7 +72,7 @@ std::shared_ptr<const Clip3D> Animator3D::getPlayingClip() const {
 }
 
 float Animator3D::getTime() const {
-    return component.get("time").get<float>();
+    return component.get("time").to<float>();
 }
 
 void Animator3D::setTime(float value) {
@@ -80,7 +80,7 @@ void Animator3D::setTime(float value) {
 }
 
 float Animator3D::getSpeed() const {
-    return component.get("speed").get<float>();
+    return component.get("speed").to<float>();
 }
 
 void Animator3D::setSpeed(float value) {
@@ -88,7 +88,7 @@ void Animator3D::setSpeed(float value) {
 }
 
 bool Animator3D::isPaused() const {
-    return component.get("paused").get<bool>();
+    return component.get("paused").getBool();
 }
 
 void Animator3D::setPaused(bool value) {

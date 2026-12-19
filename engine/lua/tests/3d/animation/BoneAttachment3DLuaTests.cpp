@@ -47,7 +47,7 @@ TEST_F(BoneAttachment3DLuaTest, FollowsTheBoneOfItsAnimator) {
 
 // An attachment refuses properties it lacks and values of the wrong kind, and an animator handle refuses its component.
 TEST_F(BoneAttachment3DLuaTest, RefusesWrongProperties) {
-    EXPECT_NE(lua("attachment:set('length', 2)").find("A bone attachment has no property \"length\". It takes \"bone\", \"offsetPosition\" and \"offsetRotation\"."), std::string::npos);
+    EXPECT_NE(lua("attachment:set('length', 2)").find("The \"boneAttachment\" component has no property \"length\"."), std::string::npos);
     EXPECT_NE(lua("attachment:set('bone', 3)").find("bone"), std::string::npos);
     EXPECT_NE(lua("animation3d.animator(attachment)").find("An animator handle needs an \"animator\" component."), std::string::npos);
 }

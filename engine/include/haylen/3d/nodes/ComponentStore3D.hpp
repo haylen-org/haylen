@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <string_view>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -12,6 +12,8 @@
 #include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/Variant.hpp"
 
 namespace haylen::nodes3d {
 
@@ -31,7 +33,10 @@ class ComponentStore3D final {
     ComponentStore3D(const ComponentStore3D&) = delete;
     ComponentStore3D& operator=(const ComponentStore3D&) = delete;
 
-    // Adds a component of the type to a node of the tree from its options. Throws `std::invalid_argument` when the node holds a component of the type already, and the errors of the pool for the options.
+    // Adds a component of the type to a node of the tree, with the values of its properties over the settings of the type. Throws `std::invalid_argument` when the node holds a component of the type already, and the errors of the pool for the values.
+    void add(const Node3D& node, const std::shared_ptr<const ComponentType3D>& type, std::span<const ComponentPool3D::Value> values);
+
+    // Adds a component from its options, an object of the JSON values of its properties by name, such as a description writes. Throws `std::invalid_argument` for a key that is no property of the type or a value of another shape, before it adds anything, and the errors of the other `add`.
     void add(const Node3D& node, const std::shared_ptr<const ComponentType3D>& type, const core::Json& options);
 
     // Removes the component of the type from the node, or does nothing for a node without one.
@@ -45,11 +50,11 @@ class ComponentStore3D final {
     // Returns the types of the components of the node, in the order the tree first held each type.
     [[nodiscard]] std::vector<std::shared_ptr<const ComponentType3D>> getTypes(const Node3D& node) const;
 
-    // Reads and writes a property of the component of the type that the node holds. Throws `std::invalid_argument` for a node without one, and the errors of the pool.
-    [[nodiscard]] core::Json get(const Node3D& node, const ComponentType3D& type, std::string_view property) const;
-    void set(const Node3D& node, const ComponentType3D& type, std::string_view property, const core::Json& value);
+    // Reads and writes a property of the type on the component of the type that the node holds. Throws `std::invalid_argument` for a node without one, and the errors of the pool.
+    [[nodiscard]] core::Variant get(const Node3D& node, const ComponentType3D& type, const core::TypeDescriptor::Property& property) const;
+    void set(const Node3D& node, const ComponentType3D& type, const core::TypeDescriptor::Property& property, const core::Variant& value);
 
-    // Returns the components of the node as an object of the options of each component by the name of its type, or the options of its component of one type.
+    // Returns the components of the node as an object of the options of each component by the name of its type, or the options of its component of one type, which hold the JSON value of every property that the type marks to save.
     [[nodiscard]] core::Json save(const Node3D& node) const;
     [[nodiscard]] core::Json save(const Node3D& node, const ComponentType3D& type) const;
 
@@ -80,6 +85,8 @@ class ComponentStore3D final {
     [[nodiscard]] Pool* findPool(const ComponentType3D& type) noexcept;
     [[nodiscard]] const Pool* findPool(const ComponentType3D& type) const noexcept;
     [[nodiscard]] std::size_t place(const Pool& pool, const Node3D& node) const;
+    [[nodiscard]] const Pool& requirePool(const Node3D& node, const ComponentType3D& type) const;
+    [[nodiscard]] static core::Json save(const Pool& pool, std::size_t index);
     void track(Pool& pool, const Node3D& node);
     void removeAt(Pool& pool, std::size_t index);
 
