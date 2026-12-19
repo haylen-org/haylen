@@ -85,8 +85,21 @@ void WaylandDesktop::setPassthrough(SDL_Window* window, float scale, platform::W
     regions.assign(value.begin(), value.end());
 }
 
-void WaylandDesktop::startDrag() {
-    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "A Wayland compositor moves a window only with the press of the mouse that starts the move, which the window system keeps to itself, so the window of the app cannot follow the mouse in a Wayland session.");
+// The compositor moves the window only with a press of a button that stays down, so the drag takes the seat and the serial of the left button that SDL publishes while it is down, and a window that shows nothing has no toplevel to move. When libdecor draws the frame, SDL publishes the toplevel of that frame, whose move is the same request.
+void WaylandDesktop::startDrag(SDL_Window* window) {
+    const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+    auto* seat = static_cast<wl_proxy*>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_PRESS_SEAT_POINTER, nullptr));
+    auto* toplevel = static_cast<wl_proxy*>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_XDG_TOPLEVEL_POINTER, nullptr));
+    if (seat == nullptr || toplevel == nullptr) {
+        return;
+    }
+
+    if (!load()) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The library of Wayland that the window system loaded lacks the functions that move a window, so the window cannot follow the mouse.");
+    }
+
+    const auto serial = static_cast<std::uint32_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_WAYLAND_PRESS_SERIAL_NUMBER, 0));
+    library.marshal(toplevel, kToplevelMove, nullptr, library.getVersion(toplevel), 0, seat, serial);
 }
 
 void WaylandDesktop::release() noexcept {

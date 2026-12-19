@@ -60,7 +60,7 @@ void LinuxDesktop::setPassthrough(platform::Window::Passthrough mode, std::span<
 
 void LinuxDesktop::startDrag() {
     if (WaylandDisplays::isSession()) {
-        WaylandDesktop::startDrag();
+        WaylandDesktop::startDrag(getWindow());
         return;
     }
 

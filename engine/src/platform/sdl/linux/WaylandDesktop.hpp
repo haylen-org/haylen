@@ -19,7 +19,7 @@ struct wl_registry;
 
 namespace haylen::platform::sdl {
 
-// The desktop window of a Wayland session, whose compositor places, raises and lists every window itself, so no protocol of Wayland lets an app place its window, keep it above the others or leave the taskbar. The window takes its decorations and whether the person resizes it through SDL, its size in the points of the desktop and the clicks outside its regions through the input region of its surface, and its frame sits at the origin. The input region goes through the library of Wayland that SDL loaded, on a queue of its own.
+// The desktop window of a Wayland session, whose compositor places, raises and lists every window itself, so no protocol of Wayland lets an app place its window, keep it above the others or leave the taskbar. The window takes its decorations and whether the person resizes it through SDL, its size in the points of the desktop and the clicks outside its regions through the input region of its surface, the compositor moves it with the press of the mouse that SDL publishes, and its frame sits at the origin. The input region and the move go through the library of Wayland that SDL loaded, the input region on a queue of its own.
 class WaylandDesktop final {
   public:
     // Throws `core::ContractError` with `unsupported` and the reason for a style that the compositor keeps from the window.
@@ -34,8 +34,8 @@ class WaylandDesktop final {
     // Lets clicks through the window outside the regions in framebuffer pixels, which the scale turns into the points of its surface.
     static void setPassthrough(SDL_Window* window, float scale, platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> regions);
 
-    // Throws `core::ContractError` with `unsupported`, since the compositor moves a window only with the press that started the move, which SDL keeps to itself.
-    static void startDrag();
+    // Moves the window with the press of the left button while it stays down, and does nothing once it is up.
+    static void startDrag(SDL_Window* window);
 
     // Destroys the compositor and the queue that the input region took and forgets the region, so the next window starts without one.
     static void release() noexcept;
@@ -59,6 +59,7 @@ class WaylandDesktop final {
     };
 
     static constexpr std::uint32_t kCompositorVersion = 1;
+    static constexpr std::uint32_t kToplevelMove = 5;
 
     static Library library;
     static wl_event_queue* queue;
