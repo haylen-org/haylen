@@ -1,0 +1,118 @@
+#include "haylen/input/Users.hpp"
+
+#include <algorithm>
+#include <format>
+#include <stdexcept>
+
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/input/Input.hpp"
+
+namespace haylen::input {
+
+void Users::registerEvents(core::TypeRegistry& types) {
+    types.add<UserDeviceLost>();
+    types.add<UserDeviceRegained>();
+}
+
+const Users::User& Users::add(std::shared_ptr<ActionMap> actions, const Input& input, core::Lifetime owner) {
+    const ActionMap::Devices& devices = actions->getDevices();
+    checkPairing(0, devices);
+    const bool lost = isLost(devices, input);
+    return users.emplace_back(User{.id = next++, .actions = std::move(actions), .owner = std::move(owner), .lost = lost});
+}
+
+void Users::pair(std::uint32_t id, const ActionMap::Devices& devices, const Input& input) {
+    User& user = require(id);
+    checkPairing(id, devices);
+    user.actions->setDevices(devices);
+    user.lost = isLost(devices, input);
+}
+
+void Users::remove(std::uint32_t id) noexcept {
+    std::erase_if(users, [id](const User& user) { return user.id == id; });
+}
+
+const Users::User* Users::findUser(std::uint32_t id) const noexcept {
+    const auto found = std::ranges::find(users, id, &User::id);
+    return found != users.end() ? &*found : nullptr;
+}
+
+const Users::User* Users::findGamepadUser(std::size_t gamepad) const noexcept {
+    // clang-format off
+    const auto found = std::ranges::find_if(users, [gamepad](const User& user) {
+        const ActionMap::Devices& devices = user.actions->getDevices();
+        return devices.gamepads == ActionMap::Devices::Gamepads::One && devices.gamepad == gamepad;
+    });
+    // clang-format on
+    return found != users.end() ? &*found : nullptr;
+}
+
+// A user hears of its gamepad once for every change, in the frame that the gamepad left or came back.
+void Users::update(const Input& input, core::EventBus& events) {
+    std::erase_if(users, [](const User& user) { return user.owner.isEnded(); });
+
+    for (User& user : users) {
+        const ActionMap::Devices& devices = user.actions->getDevices();
+        const bool lost = isLost(devices, input);
+        if (lost == user.lost) {
+            continue;
+        }
+
+        user.lost = lost;
+        const int number = static_cast<int>(user.id);
+        const int gamepad = static_cast<int>(devices.gamepad) + 1;
+        if (lost) {
+            events.emit(UserDeviceLost{.user = number, .gamepad = gamepad});
+            continue;
+        }
+
+        events.emit(UserDeviceRegained{.user = number, .gamepad = gamepad});
+    }
+}
+
+// A device belongs to one user at a time, so the keyboard, the mouse and each gamepad read the actions of one player alone.
+void Users::checkPairing(std::uint32_t id, const ActionMap::Devices& devices) const {
+    if (devices.gamepads == ActionMap::Devices::Gamepads::Every) {
+        throw std::invalid_argument("A user pairs with one gamepad or none, never with every gamepad. Name its gamepad, such as {gamepad = 1}, or leave it out with {gamepad = false}.");
+    }
+
+    if (devices.gamepad >= Input::kMaxGamepads) {
+        throw std::invalid_argument(std::format("A user pairs with one of the gamepads from 1 to {}.", Input::kMaxGamepads));
+    }
+
+    for (const User& other : users) {
+        if (other.id == id) {
+            continue;
+        }
+
+        const ActionMap::Devices& held = other.actions->getDevices();
+        if (devices.keyboard && held.keyboard) {
+            throw std::invalid_argument(std::format("The keyboard is paired with user {} already.", other.id));
+        }
+
+        if (devices.mouse && held.mouse) {
+            throw std::invalid_argument(std::format("The mouse is paired with user {} already.", other.id));
+        }
+
+        const bool bothHoldGamepads = devices.gamepads == ActionMap::Devices::Gamepads::One && held.gamepads == ActionMap::Devices::Gamepads::One;
+        if (bothHoldGamepads && devices.gamepad == held.gamepad) {
+            throw std::invalid_argument(std::format("The gamepad {} is paired with user {} already.", devices.gamepad + 1, other.id));
+        }
+    }
+}
+
+bool Users::isLost(const ActionMap::Devices& devices, const Input& input) noexcept {
+    return devices.gamepads == ActionMap::Devices::Gamepads::One && !input.getGamepad(devices.gamepad).connected;
+}
+
+Users::User& Users::require(std::uint32_t id) {
+    const auto found = std::ranges::find(users, id, &User::id);
+    if (found == users.end()) {
+        throw std::invalid_argument(std::format("The user {} was removed or its owner ended.", id));
+    }
+
+    return *found;
+}
+
+} // namespace haylen::input

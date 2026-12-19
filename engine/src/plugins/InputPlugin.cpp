@@ -27,6 +27,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(input);
     definition.provide(gestures);
     definition.provide(actions);
+    definition.provide(users);
     definition.provide(virtualInput);
     definition.provide(pointerEmulation);
     definition.provide(appTextField);
@@ -41,6 +42,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
 void InputPlugin::start(core::Engine& owner) {
     engine = &owner;
     devices.start(owner.getKernel().getLifetimes());
+    input::Users::registerEvents(owner.getTypes());
     const core::AppConfig::Input& config = owner.getConfig().input;
     pointerEmulation.setMouseAsTouch(config.mouseAsTouch);
     pointerEmulation.setTouchAsMouse(config.touchAsMouse);
@@ -78,7 +80,7 @@ void InputPlugin::endFrame() {
     input.endFrame();
 }
 
-// The input of the player reaches the listeners in the order it arrived, and the gamepads, the devices of plugins, the action map and the gestures update after it. Whatever is held asks an app that redraws on change for the frame.
+// The input of the player reaches the listeners in the order it arrived, and the gamepads, the devices of plugins, the action map and the gestures update after it, before the users hear of the gamepads that left or came back. Whatever is held asks an app that redraws on change for the frame.
 void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContext&) {
     deliverInput(owner);
     readGamepads(owner);
@@ -91,6 +93,7 @@ void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContex
     input.updateTouchDurations(delta);
     gestures.update(input, delta);
     publishGamepadChanges(owner);
+    users.update(input, owner.getEvents());
 
     if (input.isActive()) {
         owner.getFrames().requestFrame(getLifetime());
