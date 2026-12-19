@@ -229,6 +229,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/TransformTests.cpp
   ui/UiLuaFontTests.cpp
   ui/UiLuaTests.cpp
+  ui/containers/SplitterLuaTests.cpp
 )
 
 add_executable(haylen-lua-tests ${HAYLEN_LUA_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/platform/headless/HeadlessPlayer.cpp")
