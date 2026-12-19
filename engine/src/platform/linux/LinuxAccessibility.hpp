@@ -91,8 +91,8 @@ class LinuxAccessibility final {
     // The roles and states of AT-SPI, as `atspi-constants.h` numbers them.
     static constexpr std::uint32_t kRoleApplication = 75;
     static constexpr std::uint32_t kRoleFrame = 23;
-    static constexpr std::array<std::uint32_t, 19> kRoles{99, 29, 83, 27, 43, 7, 62, 99, 44, 38, 37, 51, 79, 11, 42, 31, 16, 2, 6};
-    static constexpr std::array<std::string_view, 19> kRoleNames{"grouping", "label", "heading", "image", "push button", "check box", "toggle button", "grouping", "radio button", "page tab list", "page tab", "slider", "entry", "combo box", "progress bar", "list", "dialog", "alert", "canvas"};
+    static constexpr std::array<std::uint32_t, 20> kRoles{99, 29, 83, 27, 43, 7, 62, 99, 44, 38, 37, 51, 79, 11, 42, 31, 35, 16, 2, 6};
+    static constexpr std::array<std::string_view, 20> kRoleNames{"grouping", "label", "heading", "image", "push button", "check box", "toggle button", "grouping", "radio button", "page tab list", "page tab", "slider", "entry", "combo box", "progress bar", "list", "menu item", "dialog", "alert", "canvas"};
     static constexpr std::uint32_t kStateActive = 1;
     static constexpr std::uint32_t kStateBusy = 3;
     static constexpr std::uint32_t kStateChecked = 4;
