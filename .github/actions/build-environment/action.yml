@@ -199,10 +199,10 @@ runs:
         if [ "${{ inputs.emscripten }}" = "true" ]; then
           bash "$caches" restore "tools/emscripten-$system-${{ steps.machine.outputs.emscripten }}" "$(builds "${{ contains(inputs.save-tools, 'emscripten') }}")" .tools/emsdk .cache/emscripten/ports
         fi
-        # The Android dependencies of a job are the artifacts and the metadata that Gradle downloaded from the Maven repositories, whose versions the build scripts of the engine, its templates and the plugins pin. Gradle never copies the artifacts of a local repository there, such as the Android libraries of the engine SDK.
+        # The Android dependencies of a job are the artifacts and the metadata that Gradle downloaded from the Maven repositories, whose versions the build scripts of the engine, its templates and the plugins pin. Gradle never copies the artifacts of a local repository there, such as the Android libraries of the engine SDK. Their key names every build script that pins them, so the job saves them in any run of the repository, a branch that changes a pin adds a key of its own, and no run asks Maven Central again for what an earlier run of the same pins downloaded.
         if [ -n "${{ inputs.gradle }}" ]; then
           bash "$caches" restore "tools/gradle-$system-${{ hashFiles('tools/haylen/toolchains/gradle.py') }}" "$(downloads "${{ contains(inputs.save-tools, 'gradle') }}")" ".tools/gradle-*"
-          bash "$caches" restore "dependencies/gradle-${{ inputs.gradle }}-$system-${{ hashFiles('**/*.gradle.kts', '**/plugin.json', 'tools/haylen/toolchains/gradle.py') }}" "$(builds true)" .cache/gradle/caches/modules-2/files-2.1 ".cache/gradle/caches/modules-2/metadata-*"
+          bash "$caches" restore "dependencies/gradle-${{ inputs.gradle }}-$system-${{ hashFiles('**/*.gradle.kts', '**/plugin.json', 'tools/haylen/toolchains/gradle.py') }}" missing .cache/gradle/caches/modules-2/files-2.1 ".cache/gradle/caches/modules-2/metadata-*"
         fi
 
     # Apple builds of the engine precompile the shaders of the renderer with the Metal toolchain, a component of Xcode that a runner image may lack.
