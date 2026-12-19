@@ -175,7 +175,7 @@ using haylen::platform::Theme;
 - (void)postKey:(NSString*)key pressed:(BOOL)pressed {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
-        const std::optional<haylen::input::Key> found = haylen::input::Controls::keyFromName(key.UTF8String);
+        const std::optional<haylen::input::Key> found = haylen::core::EnumNames<haylen::input::Key>::fromName(key.UTF8String);
         if (!found) {
             throw std::invalid_argument("The key \"" + std::string(key.UTF8String) + "\" of the display \"" + std::string(self.identifier.UTF8String) + "\" is no key of the engine. Name a key as the scripts name it, such as \"up\" or \"enter\".");
         }
