@@ -20,7 +20,7 @@
 
 namespace haylen::ui {
 
-std::optional<math::Rect> Popup::begin(Context& context, const char* name, ImGuiWindowFlags flags, float contentPadding, math::Vec2 content, const math::Rect& anchor, float minimumWidth) {
+std::optional<math::Rect> Popup::begin(Context& context, const char* name, float contentPadding, math::Vec2 content, const math::Rect& anchor, float minimumWidth) {
     // A popup is as tall as its content up to the room on its side of the anchor, inside the margins ImGui keeps around popups and above the on-screen keyboard, and the content of a taller one scrolls, which is known before the popup opens, so its size never changes back and forth.
     const bool rightToLeft = context.isRightToLeft();
     const Backend& backend = context.getBackend();
@@ -47,7 +47,7 @@ std::optional<math::Rect> Popup::begin(Context& context, const char* name, ImGui
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.0F, 0.0F, 0.0F, 0.0F));
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0F);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {padding, padding});
-    const bool open = ImGui::BeginPopup(name, flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    const bool open = ImGui::BeginPopup(name, ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor();
 

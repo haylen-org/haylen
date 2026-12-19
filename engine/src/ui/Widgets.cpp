@@ -173,10 +173,10 @@ bool Widgets::isVisible(const Context& context, const math::Rect& bounds) {
     return ImGui::IsRectVisible(ImGuiConverter::toImVec2(shown.getMin()), ImGuiConverter::toImVec2(shown.getMax()));
 }
 
-// The line runs a gap away from the edge of the control, and it may reach past the clip of a scrolled area so an item at the edge still shows it whole.
+// The line runs a gap away from the edge of the control, and it may reach past the clip of a scrolled area so an item at the edge still shows it whole. The layers of a node lie under the popups it opens, so a popup shows the focus of its controls itself.
 void Widgets::showFocusRing(Context& context, const math::Rect& bounds, ImGuiID id, float radius) {
     Component* node = context.getDrawingNode();
-    if (node == nullptr || !context.getFocus().isRingShown(id)) {
+    if (node == nullptr || (ImGui::GetCurrentWindow()->RootWindow->Flags & ImGuiWindowFlags_Popup) != 0 || !context.getFocus().isRingShown(id)) {
         return;
     }
 
