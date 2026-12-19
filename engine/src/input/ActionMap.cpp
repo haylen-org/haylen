@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -13,13 +15,15 @@
 #include "haylen/input/ControlPath.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/InputPlayback.hpp"
+#include "haylen/input/InputRecording.hpp"
 #include "haylen/input/VirtualInput.hpp"
 
 namespace haylen::input {
 
 const std::array<std::pair<std::string_view, ActionMap::Action::Type>, 3> ActionMap::Action::kTypeNames{{{"button", Type::Button}, {"axis", Type::Axis}, {"vector", Type::Vector}}};
 
-const std::array<std::pair<std::string_view, ActionMap::Trigger::Type>, 6> ActionMap::Trigger::kTypeNames{{{"press", Type::Press}, {"release", Type::Release}, {"hold", Type::Hold}, {"tap", Type::Tap}, {"doubleTap", Type::DoubleTap}, {"chord", Type::Chord}}};
+const std::array<std::pair<std::string_view, ActionMap::Trigger::Type>, 7> ActionMap::Trigger::kTypeNames{{{"press", Type::Press}, {"release", Type::Release}, {"hold", Type::Hold}, {"tap", Type::Tap}, {"doubleTap", Type::DoubleTap}, {"chord", Type::Chord}, {"sequence", Type::Sequence}}};
 
 std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view text) {
     if (text.starts_with('<')) {
@@ -216,22 +220,24 @@ std::string_view ActionMap::Trigger::typeName(Type value) noexcept {
     return std::ranges::find(kTypeNames, value, &std::pair<std::string_view, Type>::second)->first;
 }
 
-// A hold, a tap and a double tap take their seconds, and a chord takes the actions that must be down with it.
+// A hold, a tap and a double tap take their seconds above 0, a chord takes the actions that must be down with it, and a sequence takes the actions it presses in order, the seconds from 0 that they fit in and its priority.
 ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
-    core::JsonValidator::requireKnownKeys(json, {"type", "seconds", "actions"}, "the trigger of an action");
+    core::JsonValidator::requireKnownKeys(json, {"type", "seconds", "actions", "priority"}, "the trigger of an action");
     const auto typeField = json.find("type");
     const std::optional<Type> type = typeField != json.end() && typeField->is_string() ? typeFromName(typeField->get<std::string>()) : std::nullopt;
     if (!type) {
-        throw std::invalid_argument("The type of a trigger must be \"press\", \"release\", \"hold\", \"tap\", \"doubleTap\" or \"chord\".");
+        throw std::invalid_argument("The type of a trigger must be \"press\", \"release\", \"hold\", \"tap\", \"doubleTap\", \"chord\" or \"sequence\".");
     }
 
     Trigger result{.type = *type};
     const bool timed = *type == Type::Hold || *type == Type::Tap || *type == Type::DoubleTap;
+    const bool sequence = *type == Type::Sequence;
     const auto secondsField = json.find("seconds");
-    if (timed) {
-        const bool valid = secondsField != json.end() && secondsField->is_number() && std::isfinite(secondsField->get<double>()) && secondsField->get<double>() > 0.0;
-        if (!valid) {
-            throw std::invalid_argument("A \"" + std::string(typeName(*type)) + "\" trigger needs \"seconds\", a number above 0.");
+    if (timed || sequence) {
+        const bool number = secondsField != json.end() && secondsField->is_number() && std::isfinite(secondsField->get<double>());
+        const double lowest = sequence ? 0.0 : std::numeric_limits<double>::min();
+        if (!number || secondsField->get<double>() < lowest) {
+            throw std::invalid_argument(sequence ? "A \"sequence\" trigger needs \"seconds\", a number from 0 that its presses fit in." : "A \"" + std::string(typeName(*type)) + "\" trigger needs \"seconds\", a number above 0.");
         }
 
         result.seconds = core::JsonNumber::toFloat(*secondsField);
@@ -239,10 +245,23 @@ ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
         throw std::invalid_argument("A \"" + std::string(typeName(*type)) + "\" trigger takes no \"seconds\".");
     }
 
+    const auto priorityField = json.find("priority");
+    if (priorityField != json.end()) {
+        if (!sequence) {
+            throw std::invalid_argument("Only a \"sequence\" trigger takes \"priority\".");
+        }
+
+        if (!priorityField->is_number_integer()) {
+            throw std::invalid_argument("The priority of a \"sequence\" trigger must be a whole number.");
+        }
+
+        result.priority = priorityField->get<int>();
+    }
+
     const auto actionsField = json.find("actions");
-    if (*type != Type::Chord) {
+    if (*type != Type::Chord && !sequence) {
         if (actionsField != json.end()) {
-            throw std::invalid_argument("Only a \"chord\" trigger takes \"actions\".");
+            throw std::invalid_argument("Only a \"chord\" and a \"sequence\" trigger take \"actions\".");
         }
 
         return result;
@@ -250,7 +269,7 @@ ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
 
     const bool named = actionsField != json.end() && actionsField->is_array() && !actionsField->empty() && std::ranges::all_of(*actionsField, [](const core::Json& entry) { return entry.is_string(); });
     if (!named) {
-        throw std::invalid_argument("A \"chord\" trigger needs \"actions\", a list of the names of the actions that are down with it.");
+        throw std::invalid_argument(sequence ? "A \"sequence\" trigger needs \"actions\", a list of the names of the actions that it presses in order." : "A \"chord\" trigger needs \"actions\", a list of the names of the actions that are down with it.");
     }
 
     for (const core::Json& entry : *actionsField) {
@@ -262,12 +281,16 @@ ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
 
 core::Json ActionMap::Trigger::toJson() const {
     core::Json json = {{"type", typeName(type)}};
-    if (seconds > 0.0F) {
+    if (seconds > 0.0F || type == Type::Sequence) {
         json["seconds"] = core::JsonNumber::fromFloat(seconds);
     }
 
     if (!actions.empty()) {
         json["actions"] = actions;
+    }
+
+    if (priority != 0) {
+        json["priority"] = priority;
     }
 
     return json;
@@ -470,8 +493,17 @@ void ActionMap::validate(const Action& action) {
         throw std::invalid_argument("Only a button action takes a trigger, so the " + std::string(Action::typeName(action.type)) + " action \"" + action.name + "\" takes none.");
     }
 
+    const bool sequence = action.trigger.type == Trigger::Type::Sequence;
     if (std::ranges::find(action.trigger.actions, action.name) != action.trigger.actions.end()) {
-        throw std::invalid_argument("The chord of the action \"" + action.name + "\" names the action itself. Name the other actions that are down with it.");
+        throw std::invalid_argument(sequence ? "The sequence of the action \"" + action.name + "\" names the action itself. Name the actions that it presses in order." : "The chord of the action \"" + action.name + "\" names the action itself. Name the other actions that are down with it.");
+    }
+
+    if (sequence && !action.bindings.empty()) {
+        throw std::invalid_argument("The sequence action \"" + action.name + "\" takes no bindings, since the actions it names press it.");
+    }
+
+    if (action.trigger.actions.size() > Trigger::kMaxSequence) {
+        throw std::invalid_argument("The trigger of the action \"" + action.name + "\" names more than " + std::to_string(Trigger::kMaxSequence) + " actions.");
     }
 
     if (!vector) {
@@ -487,7 +519,7 @@ void ActionMap::validate(const Action& action) {
 
 // The contexts of the document come before its actions, which name them.
 void ActionMap::load(const core::Json& document) {
-    core::JsonValidator::requireKnownKeys(document, {"actions", "contexts"}, "the action map");
+    core::JsonValidator::requireKnownKeys(document, {"actions", "contexts", "directions"}, "the action map");
     const auto list = document.find("actions");
     if (list == document.end() || !isList(*list)) {
         throw std::invalid_argument("The action map needs a list of actions.");
@@ -509,6 +541,11 @@ void ActionMap::load(const core::Json& document) {
         }
     }
 
+    std::optional<Directions> declaredDirections;
+    if (const auto directionsField = document.find("directions"); directionsField != document.end()) {
+        declaredDirections = readDirections(*directionsField);
+    }
+
     std::vector<State> loaded;
     for (const core::Json& entry : *list) {
         Action action = Action::fromJson(entry);
@@ -526,7 +563,29 @@ void ActionMap::load(const core::Json& document) {
 
     contexts = std::move(declared);
     actions = std::move(loaded);
+    directions = std::move(declaredDirections);
     refreshContexts();
+    refreshSequences();
+}
+
+ActionMap::Directions ActionMap::readDirections(const core::Json& entry) {
+    const auto back = entry.find("back");
+    const auto forward = entry.find("forward");
+    const bool named = back != entry.end() && back->is_string() && forward != entry.end() && forward->is_string();
+    if (!named || entry.size() != 2) {
+        throw std::invalid_argument("The directions of the action map name the \"back\" and the \"forward\" actions, such as {\"back\": \"left\", \"forward\": \"right\"}.");
+    }
+
+    return {.back = back->get<std::string>(), .forward = forward->get<std::string>()};
+}
+
+void ActionMap::setDirections(std::optional<Directions> value) {
+    if (value && (value->back.empty() || value->forward.empty() || value->back == value->forward)) {
+        throw std::invalid_argument("The directions of the action map name two different actions, the back and the forward one.");
+    }
+
+    directions = std::move(value);
+    refreshSequences();
 }
 
 ActionMap::Context ActionMap::readContext(const core::Json& entry) {
@@ -563,6 +622,10 @@ core::Json ActionMap::save() const {
     }
 
     core::Json document = {{"actions", std::move(list)}};
+    if (directions) {
+        document["directions"] = {{"back", directions->back}, {"forward", directions->forward}};
+    }
+
     if (!contexts.empty()) {
         core::Json saved = core::Json::array();
         for (const Context& context : contexts) {
@@ -586,16 +649,100 @@ void ActionMap::define(Action action) {
     }
 
     refreshContexts();
+    refreshSequences();
 }
 
 void ActionMap::remove(std::string_view name) {
     std::erase_if(actions, [name](const State& state) { return state.action.name == name; });
     refreshContexts();
+    refreshSequences();
 }
 
 void ActionMap::clear() noexcept {
     actions.clear();
     contexts.clear();
+    directions.reset();
+    backAction = kNoAction;
+    forwardAction = kNoAction;
+    presses.clear();
+    playedActions.clear();
+}
+
+std::size_t ActionMap::findIndex(std::string_view name) const noexcept {
+    const auto found = std::ranges::find(actions, name, [](const State& state) -> std::string_view { return state.action.name; });
+    return found != actions.end() ? static_cast<std::size_t>(found - actions.begin()) : kNoAction;
+}
+
+// Resolves the names that the sequences, the directions and the recording that plays give the actions into their places, which a change of the actions moves, so the typed presses start over.
+void ActionMap::refreshSequences() {
+    presses.clear();
+    backAction = directions ? findIndex(directions->back) : kNoAction;
+    forwardAction = directions ? findIndex(directions->forward) : kNoAction;
+    for (State& state : actions) {
+        state.sequenced = false;
+        state.played = false;
+        state.steps.clear();
+    }
+
+    for (State& state : actions) {
+        if (state.action.trigger.type != Trigger::Type::Sequence) {
+            continue;
+        }
+
+        for (const std::string& name : state.action.trigger.actions) {
+            const std::size_t index = findIndex(name);
+            state.steps.push_back(index);
+            if (index != kNoAction) {
+                actions[index].sequenced = true;
+            }
+        }
+    }
+
+    for (const std::size_t direction : {backAction, forwardAction}) {
+        if (direction != kNoAction) {
+            actions[direction].sequenced = true;
+        }
+    }
+
+    playedActions.clear();
+    if (!playback) {
+        return;
+    }
+
+    for (const std::string& button : playback->getRecording().getHeader().buttons) {
+        const std::size_t index = findIndex(button);
+        playedActions.push_back(index);
+        if (index != kNoAction) {
+            actions[index].played = true;
+        }
+    }
+}
+
+void ActionMap::play(std::shared_ptr<const InputPlayback> value, std::size_t player) {
+    if (player >= value->getRecording().getHeader().players) {
+        throw std::invalid_argument("The input recording has no player " + std::to_string(player + 1) + ".");
+    }
+
+    stop();
+    playback = std::move(value);
+    playedPlayer = player;
+    refreshSequences();
+    for (State& state : actions) {
+        if (state.played) {
+            state.buffered = false;
+        }
+    }
+}
+
+void ActionMap::stop() noexcept {
+    for (State& state : actions) {
+        state.settling = state.settling || state.played;
+        state.played = false;
+    }
+
+    playback.reset();
+    playedActions.clear();
+    playedMask = 0;
 }
 
 void ActionMap::setContext(Context value) {
@@ -973,7 +1120,7 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
     }
 
     // Blocked input and a disabled context read as idle, and an action that is down meanwhile, or whose controls changed hands, stays held, reading as up, until its bindings let go.
-    const bool active = state.enabled && std::fabs(state.value) >= pressThreshold;
+    const bool active = state.enabled && !state.played && std::fabs(state.value) >= pressThreshold;
     state.held = active && (blocked || state.held || std::exchange(state.settling, false));
     if (blocked || state.held || !state.enabled) {
         state.value = 0.0F;
@@ -1026,6 +1173,8 @@ bool ActionMap::applyTrigger(State& state, bool bound, float seconds) const noex
         return state.doubled;
     case Trigger::Type::Chord:
         return bound && std::ranges::all_of(rule.actions, [this](const std::string& name) { return isDown(name); });
+    case Trigger::Type::Sequence:
+        return false;
     }
 
     return false;
@@ -1033,6 +1182,10 @@ bool ActionMap::applyTrigger(State& state, bool bound, float seconds) const noex
 
 // Frames without a fixed step keep their edges for the next step, and a second press before any step collapses into the first one.
 void ActionMap::trackStepEdges(State& state, bool blocked) noexcept {
+    if (state.played) {
+        return;
+    }
+
     if (blocked) {
         state.pendingPress = false;
         state.pendingRelease = false;
@@ -1059,8 +1212,25 @@ void ActionMap::trackStepEdges(State& state, bool blocked) noexcept {
     }
 }
 
+// The step state of a sequence and of a played action comes from the sequences and the recording, which press them for one step that the next step releases.
 void ActionMap::beginStep(float stepSeconds) noexcept {
+    stepTime += stepSeconds;
     for (State& state : actions) {
+        const bool aging = !frozen || state.action.buffer <= 0.0F;
+        if (state.buffered && state.bufferStepped && aging) {
+            state.bufferAge += stepSeconds;
+            state.buffered = state.bufferAge <= state.action.buffer + kBufferTolerance;
+        }
+
+        state.bufferStepped = state.buffered;
+
+        if (state.played || state.action.trigger.type == Trigger::Type::Sequence) {
+            state.stepReleased = state.stepDown;
+            state.stepPressed = false;
+            state.stepDown = false;
+            continue;
+        }
+
         state.stepPressed = state.pendingPress;
         state.stepDown = state.down || state.pendingPress;
         if (state.pendingPress && state.releaseAfterPress) {
@@ -1072,14 +1242,113 @@ void ActionMap::beginStep(float stepSeconds) noexcept {
         }
 
         state.pendingPress = false;
+    }
 
-        if (state.buffered && state.bufferStepped) {
-            state.bufferAge += stepSeconds;
-            state.buffered = state.bufferAge <= state.action.buffer + kBufferTolerance;
+    playStep();
+    typeSequences();
+}
+
+void ActionMap::playStep() noexcept {
+    if (!playback) {
+        return;
+    }
+
+    const std::uint32_t mask = playback->getMask(playedPlayer);
+    for (std::size_t button = 0; button < playedActions.size(); ++button) {
+        if (playedActions[button] == kNoAction) {
+            continue;
         }
 
-        state.bufferStepped = state.buffered;
+        State& state = actions[playedActions[button]];
+        const std::uint32_t bit = 1U << button;
+        const bool down = (mask & bit) != 0;
+        const bool wasDown = (playedMask & bit) != 0;
+        state.stepDown = down;
+        state.stepPressed = down && !wasDown;
+        state.stepReleased = !down && wasDown;
+        if (state.stepPressed) {
+            state.buffered = true;
+            state.bufferStepped = true;
+            state.bufferAge = 0.0F;
+        }
     }
+
+    playedMask = mask;
+}
+
+// Every press of an action that a sequence names joins the typed presses in the order of the map, and each sequence it completes clears them. The sequence of the highest priority of the step presses its action and takes the buffered presses of the actions it names.
+void ActionMap::typeSequences() noexcept {
+    std::size_t best = kNoAction;
+    for (std::size_t index = 0; index < actions.size(); ++index) {
+        if (!actions[index].sequenced || !actions[index].stepPressed) {
+            continue;
+        }
+
+        presses.push({.action = index, .time = stepTime});
+        bool completed = false;
+        for (std::size_t candidate = 0; candidate < actions.size(); ++candidate) {
+            const State& sequence = actions[candidate];
+            if (sequence.action.trigger.type != Trigger::Type::Sequence || !sequence.enabled || !completes(sequence)) {
+                continue;
+            }
+
+            completed = true;
+            if (best == kNoAction || sequence.action.trigger.priority > actions[best].action.trigger.priority) {
+                best = candidate;
+            }
+        }
+
+        if (completed) {
+            presses.clear();
+        }
+    }
+
+    if (best == kNoAction) {
+        return;
+    }
+
+    State& winner = actions[best];
+    winner.stepPressed = true;
+    winner.stepDown = true;
+    winner.buffered = true;
+    winner.bufferStepped = true;
+    winner.bufferAge = 0.0F;
+    for (const std::size_t step : winner.steps) {
+        const std::size_t taken = resolveStep(step);
+        if (taken != kNoAction) {
+            actions[taken].buffered = false;
+        }
+    }
+}
+
+// The typed presses end with the steps of the sequence, the first and the last of them within its seconds.
+bool ActionMap::completes(const State& sequence) const noexcept {
+    const std::size_t length = sequence.steps.size();
+    if (length == 0 || presses.size() < length) {
+        return false;
+    }
+
+    const std::size_t first = presses.size() - length;
+    for (std::size_t index = 0; index < length; ++index) {
+        if (presses[first + index].action != resolveStep(sequence.steps[index])) {
+            return false;
+        }
+    }
+
+    const double span = presses.back().time - presses[first].time;
+    return span <= static_cast<double>(sequence.action.trigger.seconds) + static_cast<double>(kBufferTolerance);
+}
+
+std::size_t ActionMap::resolveStep(std::size_t action) const noexcept {
+    if (facing > 0 || action == kNoAction) {
+        return action;
+    }
+
+    if (action == backAction) {
+        return forwardAction;
+    }
+
+    return action == forwardAction ? backAction : action;
 }
 
 // A press that starts while the UI captures its key or button stays captured until the key or button is up again, so the actions never see it, not even once the UI lets go. Every new press decides again, also one that follows a release within the same frame.
