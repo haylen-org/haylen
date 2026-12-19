@@ -48,8 +48,10 @@ class WebBackendTest:
         assert (project / "loader.css").read_text(encoding="utf-8") == ":root {}\n"
         assert sorted(path.name for path in (project / "plugins" / "banner").iterdir()) == ["banner.js", "style.js"]
 
+        listed = json.loads((project / "haylen-plugins.json").read_text(encoding="utf-8"))
+        assert listed == {"plugins": [{"id": "banner", "version": "1.0.0", "parameters": {"color": "#1D3557"}, "module": "plugins/banner/banner.js"}]}
         config = json.loads((project / "config.json").read_text(encoding="utf-8"))
-        assert config["plugins"] == [{"id": "banner", "version": "1.0.0", "module": "plugins/banner/banner.js", "parameters": {"color": "#1D3557"}}]
+        assert "plugins" not in config
         assert config["splash"] == {"logo": "splash.svg", "background": "rgba(0, 0, 0, 1.000)"}
         with zipfile.ZipFile(project / "app.zip") as archive:
             assert "plugins/banner/plugin.json" in archive.namelist()
@@ -86,7 +88,7 @@ class WebBackendTest:
         assert backend.verify(built).passed
 
         (built.path / "plugins" / "banner" / "banner.js").unlink()
-        assert [check.detail for check in backend.verify(built).failures] == ['The site lacks the web module of the plugin "banner" that "config.json" lists. Prepare the app again.']
+        assert [check.detail for check in backend.verify(built).failures] == ['The site lacks the web module of the plugin "banner" that "haylen-plugins.json" lists. Prepare the app again.']
 
     def test_every_site_holds_the_page_side_the_worker_of_the_worker_mode_and_the_splash(self, fixture: DesktopFixture):
         backend = WebBackend(fixture.context)

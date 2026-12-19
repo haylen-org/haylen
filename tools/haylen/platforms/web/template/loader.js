@@ -1,5 +1,5 @@
 // Loads a Haylen app into the page: shows the splash of `haylen-splash.js` once its basic files arrived, checks what the browser supports, downloads the runtime with the manifests and the app domain of the protected release, or with `app.zip` in development, behind a real progress bar, imports the web modules of the plugins, and hands everything to the runtime.
-// The tooling writes `config.json` next to this file with the name, the identifier, the transparency, the splash logo and backgrounds of `haylen.json`, the files of the release that download before the app starts, the size of every download and the web modules of the plugins in load order, which it copies to `plugins/<id>/`. The page scripts of the app load after this one, so they find `Module`.
+// The tooling writes `config.json` next to this file with the name, the identifier, the transparency, the splash logo and backgrounds of `haylen.json`, the files of the release that download before the app starts and the size of every download, and `haylen-plugins.json` with the web modules of the plugins in load order, which it copies to `plugins/<id>/`. The page scripts of the app load after this one, so they find `Module`.
 var Module = {
     canvas: document.getElementById("canvas"),
     preRun: [],
@@ -15,6 +15,7 @@ class HaylenLoader {
         this.splash = new HaylenSplash(document);
         this.address = new URLSearchParams(location.search);
         this.config = null;
+        this.plugins = null;
     }
 
     async load() {
@@ -26,7 +27,7 @@ class HaylenLoader {
 
         HaylenLoader.step("The page loads the configuration of the app.");
         try {
-            this.config = await (await fetch("config.json")).json();
+            [this.config, { plugins: this.plugins }] = await Promise.all([HaylenLoader.fetchJson("config.json"), HaylenLoader.fetchJson("haylen-plugins.json")]);
         } catch (error) {
             this.splash.fail("The app configuration could not be loaded.", String(error.message || error));
             return;
@@ -166,6 +167,10 @@ class HaylenLoader {
         });
     }
 
+    static async fetchJson(url) {
+        return (await fetch(url)).json();
+    }
+
     // The web module of a plugin imports the module of a plugin it depends on as `haylen-plugin:<id>`, which this map of the page resolves to that module, so both share one instance of it. The page holds the map before it imports any module.
     static mapPlugins(plugins) {
         const imports = Object.fromEntries(plugins.map((plugin) => ["haylen-plugin:" + plugin.id, new URL(plugin.module, document.baseURI).href]));
@@ -191,7 +196,7 @@ class HaylenLoader {
         return { plugin, load: module.default };
     }
 
-    // Loads the plugins in the order of `config.json`, which puts every plugin after the plugins it requires, once the runtime exists and before the app starts. Each load gets the context the runtime makes for the plugin and may return a promise, and a plugin that fails keeps the app from starting.
+    // Loads the plugins in the order of `haylen-plugins.json`, which puts every plugin after the plugins it requires, once the runtime exists and before the app starts. Each load gets the context the runtime makes for the plugin and may return a promise, and a plugin that fails keeps the app from starting.
     loadPlugins(plugins) {
         Module.preRun.push(() => {
             HaylenLoader.step("The start of the app waits for the web modules of the plugins.");
@@ -227,11 +232,11 @@ class HaylenLoader {
         HaylenLoader.step("The page checks which graphics APIs the browser offers.");
         await this.checkGraphics();
         const files = config.release ? config.release.files.map((name) => ({ url: "app/" + name, size: config.sizes["app/" + name] })) : [{ url: "app.zip", size: config.sizes["app.zip"] }];
-        HaylenLoader.mapPlugins(config.plugins);
+        HaylenLoader.mapPlugins(this.plugins);
         HaylenLoader.step("The page downloads the runtime and the files of the app.");
         const moduleFile = compressed ? "haylen.wasm.gz" : "haylen.wasm";
         const downloads = this.downloadAll([{ url: moduleFile, size: config.sizes[moduleFile] }, ...files]);
-        const [plugins, [runtime, ...packageFiles]] = await Promise.all([Promise.all(config.plugins.map(HaylenLoader.importPlugin)), downloads]);
+        const [plugins, [runtime, ...packageFiles]] = await Promise.all([Promise.all(this.plugins.map(HaylenLoader.importPlugin)), downloads]);
         const decoded = compressed ? new Blob([runtime]).stream().pipeThrough(new DecompressionStream("gzip")) : null;
         const wasm = decoded === null ? runtime : new Uint8Array(await new Response(decoded).arrayBuffer());
         if (Module.haylen.hosting === "worker") {

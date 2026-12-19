@@ -1,6 +1,7 @@
 import json
 import re
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -158,17 +159,40 @@ class AndroidProjectTest:
         modules = {name: content for name, content in files.items() if name.startswith("plugins/")}
         return modules, files["app/src/main/assets/haylen-plugins.json"], [line for line in scripts.splitlines() if "kit" in line.lower()]
 
-    def test_the_plugins_file_lists_the_native_plugins_in_load_order_with_their_values(self, tmp_path):
+    def test_the_plugins_file_lists_the_native_plugins_in_load_order_with_their_values_and_classes(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"store": {"parameters": {"sandbox": True}}, "sounds": {}, "accounts": {}}})
-        fixture.plugin(app, "accounts", {"version": "2.0.0", "parameters": {"server": {"type": "string", "default": "accounts.example.com", "description": "The server."}}})
+        accounts = fixture.plugin(app, "accounts", {"version": "2.0.0", "parameters": {"server": {"type": "string", "default": "accounts.example.com", "description": "The server."}}})
         fixture.tooling.plugin(app, "sounds", {"implementations": {"android": "lua"}, "dependencies": {"accounts": "2.0"}})
-        fixture.plugin(app, "store", {"version": "1.1.0", "dependencies": {"accounts": "2.0"}, "parameters": {"sandbox": {"type": "boolean", "default": False, "description": "Sandbox."}}})
+        store = fixture.plugin(app, "store", {"version": "1.1.0", "dependencies": {"accounts": "2.0"}, "parameters": {"sandbox": {"type": "boolean", "default": False, "description": "Sandbox."}}})
+        AndroidProjectTest.plugin_class(accounts, "accounts", "com.haylen.plugins.accounts.AccountsPlugin")
+        AndroidProjectTest.plugin_class(store, "store", ".StorePlugin")
 
         project = fixture.prepare(fixture.resolve(app)).project
         written = json.loads((project / "app" / "src" / "main" / "assets" / "haylen-plugins.json").read_text(encoding="utf-8"))
 
-        assert written == {"plugins": [{"id": "accounts", "version": "2.0.0", "parameters": {"server": "accounts.example.com"}}, {"id": "store", "version": "1.1.0", "parameters": {"sandbox": True}}]}
+        assert written == {
+            "plugins": [
+                {"id": "accounts", "version": "2.0.0", "parameters": {"server": "accounts.example.com"}, "class": "com.haylen.plugins.accounts.AccountsPlugin"},
+                {"id": "store", "version": "1.1.0", "parameters": {"sandbox": True}, "class": "com.haylen.plugins.store.StorePlugin"},
+            ]
+        }
+
+    def test_a_native_plugin_whose_module_names_no_class_is_listed_without_one(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        app = fixture.app({"plugins": {"assets": {}}})
+        fixture.plugin(app, "assets", {})
+
+        project = fixture.prepare(fixture.resolve(app)).project
+        written = json.loads((project / "app" / "src" / "main" / "assets" / "haylen-plugins.json").read_text(encoding="utf-8"))
+
+        assert written == {"plugins": [{"id": "assets", "version": "1.0.0", "parameters": {}}]}
+
+    @staticmethod
+    def plugin_class(plugin: Path, identifier: str, name: str) -> None:
+        """Gives the module of a plugin the meta-data entry that names its plugin class."""
+        manifest = f'<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application>\n        <meta-data android:name="dev.haylen.plugin.{identifier}" android:value="{name}" />\n    </application>\n</manifest>\n'
+        (plugin / "android" / "src" / "main" / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
 
     def test_the_maven_repositories_of_plugins_reach_the_project_once_and_in_order(self, tmp_path):
         fixture = AndroidFixture(tmp_path)

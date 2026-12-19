@@ -8,6 +8,7 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
+from haylen.model.plugin_list import PluginList
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.model.web_site_files import WebSiteFiles
@@ -21,11 +22,11 @@ from haylen.platforms.web.web_site import WebSite
 
 
 class WebVerifier:
-    """Checks a built site: the page with its runtime, every plugin with a web module in `config.json` with its module, and in the Release configuration anything that a release never holds, such as Lua text, files of the package as they are, a zipped package or a key of the app, with the symbols of its runtime and the folders of the machine."""
+    """Checks a built site: the page with its runtime, every plugin with a web module in `haylen-plugins.json` with its module, and in the Release configuration anything that a release never holds, such as Lua text, files of the package as they are, a zipped package or a key of the app, with the symbols of its runtime and the folders of the machine."""
 
     SOURCE = "web"
     # The runtime of the page and the files that it loads from next to its script, which every site holds.
-    SITE_FILES = ("index.html", WebProject.LOADER, WebSiteFiles.CONFIG, *WebPlatform.PLAYER_FILES)
+    SITE_FILES = ("index.html", WebProject.LOADER, WebSiteFiles.CONFIG, PluginList.FILE, *WebPlatform.PLAYER_FILES)
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -35,13 +36,13 @@ class WebVerifier:
         resolved = product.prepared.product
         failed = [f'The site lacks "{name}", which a page of the app loads.' for name in WebVerifier.SITE_FILES if not (site / name).is_file()]
         listed = {}
-        if (site / WebSiteFiles.CONFIG).is_file():
-            listed = {entry["id"]: entry for entry in json.loads((site / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))["plugins"]}
+        if (site / PluginList.FILE).is_file():
+            listed = {entry["id"]: entry for entry in json.loads((site / PluginList.FILE).read_text(encoding="utf-8"))["plugins"]}
         for contribution in resolved.primary.of_type(WebProject.CONTRIBUTION):
             owner = contribution.owners[0]
             entry = listed.get(owner)
             if entry is None or not (site / entry["module"]).is_file():
-                failed.append(f'The site lacks the web module of the plugin "{owner}" that "config.json" lists. Prepare the app again.')
+                failed.append(f'The site lacks the web module of the plugin "{owner}" that "haylen-plugins.json" lists. Prepare the app again.')
 
         checks = [VerificationCheck.failed("site", problem, WebVerifier.SOURCE) for problem in failed]
         if not checks:

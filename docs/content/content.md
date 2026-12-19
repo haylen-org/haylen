@@ -738,7 +738,7 @@ A server of the site serves the files of `app/` by byte range, with `206` and `C
 
 ```text
 app/*.hpak, app/*.hmanifest      Cache-Control: public, max-age=31536000, immutable
-index.html, loader.js, config.json, */haylen.js, */haylen.wasm   Cache-Control: no-cache
+index.html, loader.js, config.json, haylen-plugins.json, */haylen.js, */haylen.wasm   Cache-Control: no-cache
 ```
 
 A page whose release or content server lives on another origin needs, on that server, `Access-Control-Allow-Origin` for the page, `Access-Control-Allow-Headers: Range, If-Range` and `Access-Control-Expose-Headers: Content-Range, Content-Length, ETag`.

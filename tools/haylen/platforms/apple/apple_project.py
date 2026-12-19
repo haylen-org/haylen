@@ -12,6 +12,7 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.configuration import Configuration
 from haylen.model.merged_contribution import MergedContribution
+from haylen.model.plugin_list import PluginList
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.prefix_maps import PrefixMaps
@@ -32,7 +33,7 @@ from haylen.platforms.apple.xcodegen import XcodeGen
 
 
 class AppleProject:
-    """Generates the Xcode project of a product into `project/` of its folders: the XcodeGen spec `project.yml` with one app target for the platform of the target and a target per app extension, the files of the template of that platform, which the `files` of the sections of `haylen.json` replace, the Info.plist, entitlements and privacy manifest joined from the template, the engine, the plugins and the app, the splash assets, the package or the protected release with its bootstrap, the native libraries and the registry of their static symbols. The app compiles the Apple sources of its plugins and the `sources` of the `apple` section, and a C++ app compiles its `cpp` sources too, against the headers of `Haylen.xcframework`, while an app that runs Lua links the Lua layer of `HaylenLua.xcframework`, whose Lua player is the application of a Lua app. XcodeGen writes `App.xcodeproj` into the build folder of the product whenever the spec changes."""
+    """Generates the Xcode project of a product into `project/` of its folders: the XcodeGen spec `project.yml` with one app target for the platform of the target and a target per app extension, the files of the template of that platform, which the `files` of the sections of `haylen.json` replace, the Info.plist, entitlements and privacy manifest joined from the template, the engine, the plugins and the app, `haylen-plugins.json` at the root of the resources of the app with the class and the scenes of every plugin that runs a native part on the platform, the splash assets, the package or the protected release with its bootstrap, the native libraries and the registry of their static symbols. The app compiles the Apple sources of its plugins and the `sources` of the `apple` section, and a C++ app compiles its `cpp` sources too, against the headers of `Haylen.xcframework`, while an app that runs Lua links the Lua layer of `HaylenLua.xcframework`, whose Lua player is the application of a Lua app. XcodeGen writes `App.xcodeproj` into the build folder of the product whenever the spec changes."""
 
     TEMPLATE = Path(__file__).resolve().parent / "template"
     XCODE_PROJECT = "App.xcodeproj"
@@ -91,6 +92,7 @@ class AppleProject:
         self.write_info_plist(files[AppleProject.INFO_PLIST])
         entitlements = self.write_entitlements()
         self.write_privacy()
+        self.tree.write_bytes(PluginList.FILE, self.plugin_list())
         if self.target.launch_screen:
             SplashCatalog.write(self.tree, self.product.app, AppleProject.TEMPLATE / AppleProject.SPLASH_LOGO)
         self.tree.copy(AppleSdkFiles.SWIFT_HELPERS_NAME, self.sdk.file(AppleSdkFiles.SWIFT_HELPERS))
@@ -179,6 +181,20 @@ class AppleProject:
         for key, value in values.items():
             joined.setdefault(key, value)
         self.tree.write_bytes(AppleProject.INFO_PLIST, PropertyLists.dumps(joined))
+
+    def plugin_list(self) -> bytes:
+        """The list of the plugins whose class or scenes the runtime of the platform loads while the app launches, with the class of each one, where it has one, and its scenes."""
+        classes = {contribution.owners[0]: str(contribution.fields["name"]) for contribution in self.project.of_type(AppleContributions.CLASS)}
+        scenes: dict[str, list[dict[str, object]]] = {}
+        for scene in self.project.of_type(AppleContributions.SCENE):
+            scenes.setdefault(scene.owners[0], []).append({key: scene.fields[key] for key in ("role", "delegateClass", "sceneClass")})
+        parts: dict[str, dict[str, object]] = {}
+        for plugin in self.project.plugins:
+            if plugin.id not in classes and plugin.id not in scenes:
+                continue
+            named = {"class": classes[plugin.id]} if plugin.id in classes else {}
+            parts[plugin.id] = {**named, "scenes": scenes.get(plugin.id, [])}
+        return PluginList.encode(self.project.plugins, parts)
 
     def write_entitlements(self) -> bool:
         joined = PropertyLists.join(self.contributed(AppleContributions.ENTITLEMENTS), f'the entitlements of "{self.target.name}"')
@@ -321,6 +337,7 @@ class AppleProject:
             {"path": self.in_project(AppleProject.BRIDGING_HEADER)},
             {"path": self.in_project(AppleProject.INFO_PLIST), "buildPhase": "none"},
             {"path": self.in_project(AppleProject.PRIVACY), "buildPhase": "resources"},
+            {"path": self.in_project(PluginList.FILE), "buildPhase": "resources"},
             {"path": self.in_project("Assets.xcassets")},
             {"path": self.in_project(AppleProject.PACKAGE), "type": "folder", "buildPhase": "resources"},
         ]
@@ -337,6 +354,8 @@ class AppleProject:
         for contribution in self.project.of_type(AppleContributions.RESOURCE):
             path = self.resource(contribution)
             owner = contribution.owners[0]
+            if path.name == PluginList.FILE:
+                raise InvalidContributionError(f'The plugin "{owner}" places "{path.name}" at the root of the app bundle, where the app keeps the list of its plugins. Rename the file of the plugin.')
             if path.name in bundled:
                 raise InvalidContributionError(
                     f'The plugins "{bundled[path.name]}" and "{owner}" both place "{path.name}" at the root of the app bundle. Keep only one of them, or rename the file in one.'

@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 from typing import ClassVar
@@ -7,6 +8,7 @@ import pytest
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
+from haylen.model.plugin_list import PluginList
 from haylen.platforms.apple.apple_scenes import AppleScenes
 from tests.platforms.apple.apple_fixture import AppleFixture
 
@@ -32,6 +34,13 @@ class AppleScenesTest:
         assert manifest[AppleScenes.CONFIGURATIONS] == {
             AppleScenesTest.CAR_ROLE: [{"UISceneConfigurationName": "car", "UISceneDelegateClassName": "CarSceneDelegate", "UISceneClassName": "CPTemplateApplicationScene"}]
         }
+
+    def test_the_plugin_list_names_the_scenes_of_a_plugin_without_a_class(self, apple):
+        app = apple.app({"plugins": {"car": {}}})
+        self.plugin(apple, app, "car", AppleScenesTest.CAR)
+        listed = json.loads((apple.prepare(app).folders.project / PluginList.FILE).read_text(encoding="utf-8"))
+        scene = {"role": AppleScenesTest.CAR_ROLE, "delegateClass": "CarSceneDelegate", "sceneClass": "CPTemplateApplicationScene"}
+        assert listed == {"plugins": [{"id": "car", "version": "1.0.0", "parameters": {}, "scenes": [scene]}]}
 
     def test_an_app_without_scenes_keeps_the_manifest_of_the_template(self, apple):
         app = apple.app({})

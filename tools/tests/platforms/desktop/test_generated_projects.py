@@ -1,4 +1,3 @@
-import json
 import shutil
 from pathlib import Path
 
@@ -75,12 +74,6 @@ class GeneratedProjectTest:
             product = fixture.resolve(app, target)
             projects.append(GeneratedProjectTest.backend(fixture, target).prepare(product, DesktopFixture.folders(product)).project)
 
-        parts = {"windows": ("links.iss",), "linux": ("resources/app.desktop",), "web": ("plugins/garden/garden.js", "plugins/garden/shared.js")}[target]
+        parts = {"windows": ("links.iss",), "linux": ("resources/app.desktop",), "web": ("plugins/garden/garden.js", "plugins/garden/shared.js", "haylen-plugins.json")}[target]
         for part in parts:
             assert (projects[0] / part).read_bytes() == (projects[1] / part).read_bytes(), part
-        if target == "web":
-            assert GeneratedProjectTest.plugins(projects[0]) == GeneratedProjectTest.plugins(projects[1])
-
-    @staticmethod
-    def plugins(project: Path) -> list:
-        return json.loads((project / "config.json").read_text(encoding="utf-8"))["plugins"]

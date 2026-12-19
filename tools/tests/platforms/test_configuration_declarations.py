@@ -46,7 +46,8 @@ class ConfigurationDeclarationsTest:
     def prepare_android(fixture: AndroidFixture, app: Path, configuration: Configuration) -> dict[str, bytes]:
         prepared = fixture.prepare(fixture.resolve(app, configuration.value), f"android-{configuration.value}")
         manifest = (prepared.project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
-        return {"AndroidManifest.xml": ConfigurationDeclarationsTest.ANDROID_LIBRARY.sub(r"\1library\2", manifest).encode()}
+        plugins = (prepared.project / "app" / "src" / "main" / "assets" / "haylen-plugins.json").read_bytes()
+        return {"AndroidManifest.xml": ConfigurationDeclarationsTest.ANDROID_LIBRARY.sub(r"\1library\2", manifest).encode(), "haylen-plugins.json": plugins}
 
     @staticmethod
     def prepare_desktop(fixture: DesktopFixture, app: Path, target: str, files: tuple[str, ...], backend_type: type, folder: Path, configuration: Configuration) -> dict[str, bytes]:
@@ -65,7 +66,7 @@ class ConfigurationDeclarationsTest:
             {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.associated-domains": ["applinks:haylen.dev"]}},
         ]
         fixture.plugin(app, "scanner", {"implementations": {"ios": "native"}, "contributions": contributions})
-        files = ("Info.plist", "App.entitlements", "PrivacyInfo.xcprivacy")
+        files = ("Info.plist", "App.entitlements", "PrivacyInfo.xcprivacy", "haylen-plugins.json")
         prepare = functools.partial(ConfigurationDeclarationsTest.prepare_apple, fixture, app, files, tmp_path)
         debug, release = ConfigurationDeclarationsTest.prepare_both(prepare)
         assert set(debug) >= {"Info.plist", "project.yml"}
@@ -87,7 +88,7 @@ class ConfigurationDeclarationsTest:
         [
             ("windows", ("resources/app.manifest", "resources/app.rc", "links.iss")),
             ("linux", ("resources/app.desktop", "resources/app.metainfo.xml")),
-            ("web", ("index.html", "loader.css", "config.json")),
+            ("web", ("index.html", "loader.css", "config.json", "haylen-plugins.json")),
         ],
     )
     def test_desktop_and_web_projects_declare_the_same_in_both_configurations(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str, files: tuple[str, ...]):
