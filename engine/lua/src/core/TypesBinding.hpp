@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "haylen/core/TypeDescriptor.hpp"
 
 struct lua_State;
@@ -12,6 +14,7 @@ class TypesBinding final {
     static void install(lua_State* L);
 
   private:
+    [[nodiscard]] static std::string_view describeKind(const haylen::core::TypeDescriptor::Property& property) noexcept;
     static void pushProperty(lua_State* L, const haylen::core::TypeDescriptor::Property& property);
     static void pushMethod(lua_State* L, const haylen::core::TypeDescriptor::Method& method);
 
