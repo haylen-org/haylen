@@ -12,6 +12,9 @@ class PlatformModule final : public Module {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "haylen.platform";
     }
+    [[nodiscard]] std::string_view getPlugin() const noexcept override {
+        return "haylen.platform";
+    }
     void install(haylen::core::Engine& engine, lua_State* L) override;
 };
 

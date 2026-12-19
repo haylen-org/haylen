@@ -13,6 +13,9 @@ class UiModule final : public Module {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "haylen.ui";
     }
+    [[nodiscard]] std::string_view getPlugin() const noexcept override {
+        return "haylen.ui";
+    }
     void install(haylen::core::Engine& engine, lua_State* L) override;
 
   private:

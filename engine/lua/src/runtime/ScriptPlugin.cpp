@@ -2,7 +2,9 @@
 
 #include <lua.hpp>
 
+#include <cstdint>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -11,11 +13,14 @@
 #include "development/ModuleHotReload.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/SceneView.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "modules/BuiltInModules.hpp"
 #include "runtime/Autoloads.hpp"
@@ -32,6 +37,7 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.setId("haylen.lua");
     definition.setName("Lua");
     definition.provide(*this);
+    definition.require(haylen::core::PluginsClient::kName, pluginsObject);
     definition.hook<&ScriptPlugin::requestFrames>(haylen::core::Stages::kPlatform);
     definition.readSection(Config::kSection);
     definition.hook<&ScriptPlugin::fixedUpdate>(haylen::core::Stages::kFixedUpdate);
@@ -89,7 +95,42 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
 }
 
 void ScriptPlugin::install(Module& module) {
-    module.install(*owner, runtime->luaState());
+    lua_State* L = runtime->luaState();
+    if (!holdsPlugin(module.getPlugin())) {
+        const std::string name(module.getName());
+        Binding::preload(L, name.c_str(), &Binding::native<&ScriptPlugin::refuseModule>);
+        return;
+    }
+
+    module.install(*owner, L);
+    installed.push_back(&module);
+}
+
+bool ScriptPlugin::holdsPlugin(std::string_view id) const {
+    const haylen::core::PluginsClient plugins(pluginsObject);
+    const std::uint32_t count = plugins.getCount();
+    for (std::uint32_t index = 0; index < count; ++index) {
+        if (plugins.describe(index).id == id) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The loader of a module whose plugin the app left out, which `require` calls with the name of the module.
+int ScriptPlugin::refuseModule(lua_State* L) {
+    const std::string_view name = luaL_checkstring(L, 1);
+    const Modules& added = Runtime::getEngine(L).getService<ScriptPlugin>().modules;
+    for (std::size_t index = 0; index < added.size(); ++index) {
+        if (added[index].getName() == name) {
+            const std::string plugin(added[index].getPlugin());
+            throw std::runtime_error("The Lua module \"" + std::string(name) + "\" needs the plugin \"" + plugin + "\", which this app leaves out. Take \"" + plugin + "\" out of \"engine.remove\" in \"haylen.json\", or add the plugin in the application.");
+        }
+    }
+
+    // A script can hand the loader to another name, which no module of the engine has.
+    throw std::runtime_error("The Lua module \"" + std::string(name) + "\" is no module of the engine, so it has no plugin that this app leaves out.");
 }
 
 // The budget of development holds the hooks of Lua from before the code of the app runs until the state closed, so `debug.sethook` is refused, and it cancels the app through the engine once its code ran too long in one entry of the host or took too much memory.
@@ -123,9 +164,10 @@ int ScriptPlugin::refuseHook(lua_State* L) {
 void ScriptPlugin::stop(haylen::core::Engine& engine) {
     autoloads->stop(engine);
     jobs->stop();
-    for (std::size_t index = modules.size(); index > 0; --index) {
-        modules[index - 1].stop(engine);
+    for (std::size_t index = installed.size(); index > 0; --index) {
+        installed[index - 1]->stop(engine);
     }
+    installed.clear();
 }
 
 void ScriptPlugin::fixedUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context) {

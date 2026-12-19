@@ -49,6 +49,9 @@ class AppPluginTest : public ::testing::Test {
         [[nodiscard]] std::string_view getName() const noexcept override {
             return "game.counter";
         }
+        [[nodiscard]] std::string_view getPlugin() const noexcept override {
+            return "game.counter";
+        }
         void install(haylen::core::Engine&, lua_State* L) override {
             lua::Binding::preload(L, "game.counter", &open);
         }
@@ -66,13 +69,16 @@ class AppPluginTest : public ::testing::Test {
         }
     };
 
-    // A module that records the order in which the modules installed.
+    // A module of a plugin that records the order in which the modules installed.
     class OrderModule final : public lua::Module {
       public:
-        OrderModule(std::string moduleName, std::vector<std::string>& installed) : name(std::move(moduleName)), order(installed) {}
+        OrderModule(std::string moduleName, std::string pluginId, std::vector<std::string>& installed) : name(std::move(moduleName)), plugin(std::move(pluginId)), order(installed) {}
 
         [[nodiscard]] std::string_view getName() const noexcept override {
             return name;
+        }
+        [[nodiscard]] std::string_view getPlugin() const noexcept override {
+            return plugin;
         }
         // Records its name, and whether the last module of the engine was already installed when it installed.
         void install(haylen::core::Engine&, lua_State* L) override {
@@ -86,6 +92,7 @@ class AppPluginTest : public ::testing::Test {
 
       private:
         std::string name;
+        std::string plugin;
         std::vector<std::string>& order;
     };
 
@@ -124,13 +131,25 @@ TEST_F(AppPluginTest, InstallsModulesInOrderAndAModuleAddedAfterTheStartAtOnce) 
     std::vector<std::string> installed;
     test::LuaFixture fixture({}, std::make_unique<PluginApplication>());
     lua::ScriptPlugin& script = fixture.engine().getService<lua::ScriptPlugin>();
-    script.addModule(std::make_unique<OrderModule>("game.first", installed));
-    script.addModule(std::make_unique<OrderModule>("game.second", installed));
+    script.addModule(std::make_unique<OrderModule>("game.first", "game.counter", installed));
+    script.addModule(std::make_unique<OrderModule>("game.second", "game.counter", installed));
     EXPECT_EQ(installed, (std::vector<std::string>{"game.first", "game.second"}));
-    EXPECT_THROW(script.addModule(std::make_unique<OrderModule>("game.first", installed)), std::invalid_argument);
+    EXPECT_THROW(script.addModule(std::make_unique<OrderModule>("game.first", "game.counter", installed)), std::invalid_argument);
 
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return require('game.counter').updates()"), "2");
+}
+
+// A module whose plugin is not in the set installs nothing, and requiring it names the plugin, whether the app removes a plugin of the engine or a project adds a module without its plugin.
+TEST_F(AppPluginTest, LeavesOutTheModulesOfThePluginsThatTheSetLacks) {
+    std::vector<std::string> installed;
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.video"]}})"}}, std::make_unique<PluginApplication>());
+    fixture.engine().getService<lua::ScriptPlugin>().addModule(std::make_unique<OrderModule>("game.absent", "game.missing", installed));
+    EXPECT_TRUE(installed.empty());
+
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'haylen.video') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "haylen.video" needs the plugin "haylen.video", which this app leaves out. Take "haylen.video" out of "engine.remove" in "haylen.json", or add the plugin in the application.)");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'game.absent') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "game.absent" needs the plugin "game.missing", which this app leaves out. Take "game.missing" out of "engine.remove" in "haylen.json", or add the plugin in the application.)");
+    EXPECT_EQ(fixture.lua("return require('game.counter').updates()"), "0");
 }
 
 } // namespace haylen::lua::platform

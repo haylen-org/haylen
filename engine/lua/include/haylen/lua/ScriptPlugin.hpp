@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string_view>
+#include <vector>
 
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -73,11 +74,15 @@ class ScriptPlugin final : public haylen::core::Plugin {
     // Whether jobs wait for the next frame to go on.
     [[nodiscard]] bool isMoving() const;
 
+    // Installs a module whose plugin the plugin set holds, and otherwise leaves a loader that raises an error naming the plugin.
     void install(Module& module);
+    [[nodiscard]] bool holdsPlugin(std::string_view id) const;
+    static int refuseModule(lua_State* L);
     void attachBudget(haylen::core::Engine& engine, lua_State* L);
     static int refuseHook(lua_State* L);
 
     haylen::core::Engine* owner = nullptr;
+    HaylenObject pluginsObject{};
     haylen::platform::DevelopmentSession* session = nullptr;
     std::unique_ptr<const Config> config;
 
@@ -85,6 +90,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
     std::unique_ptr<Warnings> warnings;
     std::unique_ptr<varn::runtime::Runtime> runtime;
     Modules modules;
+
+    // The modules that installed, in order, which stop in reverse.
+    std::vector<Module*> installed;
     std::unique_ptr<Autoloads> autoloads;
     std::unique_ptr<Jobs> jobs;
 };
