@@ -459,6 +459,10 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
     const math::Rect painted = bounds.translated(back);
     const math::Rect inner = geometry.inner.translated(back);
 
+    if (input.submitted) {
+        session.submit(id);
+    }
+
     Result result{.changed = input.edited || shortened, .submitted = input.submitted, .item = id};
     if (look.surface != surface || look.focused != focused || look.invalid != options.invalid || look.bounds != painted || look.inner != inner || look.barShown != barShown || !isSameFade(look.fade, fade)) {
         look.surface = surface;
