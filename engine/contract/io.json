@@ -3,6 +3,61 @@
   "documentation": "The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory.",
   "interfaces": [
     {
+      "name": "Package",
+      "documentation": "The files of a package, such as the package of the app or a package that a plugin mounts, which every thread lists and opens by their paths relative to the root of the package, with forward slashes.",
+      "structs": [
+        {
+          "name": "File",
+          "documentation": "A file of a package that a listing writes.",
+          "fields": [
+            {"name": "path", "type": "string", "documentation": "The path of the file, relative to the root of the package."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "list",
+          "documentation": "Writes every file under a folder, at any depth, in the order of their paths, or none for a folder that the package does not hold.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "directory", "type": "string", "documentation": "The path of the folder, or an empty string for the root."},
+            {"name": "files", "type": "sink<File>", "documentation": "The sink that receives each file."}
+          ]
+        },
+        {
+          "name": "exists",
+          "documentation": "Answers whether the package holds a file at the path.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the file."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the file exists."}
+        },
+        {
+          "name": "getSize",
+          "documentation": "Answers the size of a file.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the file."}
+          ],
+          "returns": {"type": "u64", "documentation": "The size of the file in bytes."}
+        },
+        {
+          "name": "open",
+          "documentation": "Opens a file for reads in ranges, so a file of any size streams in bounded memory.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the file."}
+          ],
+          "returns": {"type": "object<PackageReader>", "documentation": "The reader of the file, which the caller releases."}
+        }
+      ]
+    },
+    {
       "name": "PackageReader",
       "documentation": "A file of the package, opened for reads in ranges from any thread, such as the video file that a decoder of the platform reads. The one who receives a reader lets it go once with `release`, and no call reaches it after that.",
       "functions": [
