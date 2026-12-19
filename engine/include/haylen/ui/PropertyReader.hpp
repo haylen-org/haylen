@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +12,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/text/Gradient.hpp"
@@ -63,33 +65,35 @@ class PropertyReader final {
     // Reads a text gradient as `{colors = {...}}` or `{stops = {{offset, color}, ...}}` with an optional `angle`.
     void read(std::string_view key, Invalidation what, std::optional<text::Gradient>& out);
 
-    // Reads a string that must be one of the names, storing the matching value.
-    template <typename T> void readChoice(std::string_view key, Invalidation what, T& out, std::span<const std::pair<std::string_view, T>> choices) {
+    // Reads a string that must be one of the names of the `core::EnumNames` of the enum, storing the matching value, held by a value or by an optional one that a missing property leaves as it is.
+    template <typename T, typename Member> void readChoice(std::string_view key, Invalidation what, Member& out) {
+        static constexpr auto kEvery = core::EnumNames<T>::values();
+        readChoice<T>(key, what, out, std::span<const T>(kEvery));
+    }
+
+    // Reads a string that must be the name of one of the allowed values, storing that value.
+    template <typename T> void readChoice(std::string_view key, Invalidation what, T& out, std::span<const T> allowed) {
         const core::Json* value = take(key, what);
         if (value == nullptr) {
             return;
         }
 
-        if (value->is_string()) {
-            for (const auto& [name, choice] : choices) {
-                if (value->get_ref<const std::string&>() == name) {
-                    out = choice;
-                    return;
-                }
-            }
+        const std::optional<T> choice = value->is_string() ? core::EnumNames<T>::fromName(value->get_ref<const std::string&>()) : std::nullopt;
+        if (!choice || std::ranges::find(allowed, *choice) == allowed.end()) {
+            failChoice<T>(key, allowed);
         }
 
-        failChoice(key, choices);
+        out = *choice;
     }
 
-    // Reads a string that must be one of the names into an optional value, which a missing property leaves as it is.
-    template <typename T> void readChoice(std::string_view key, Invalidation what, std::optional<T>& out, std::span<const std::pair<std::string_view, T>> choices) {
+    // Reads a string that must be the name of one of the allowed values into an optional value, which a missing property leaves as it is.
+    template <typename T> void readChoice(std::string_view key, Invalidation what, std::optional<T>& out, std::span<const T> allowed) {
         if (!has(key)) {
             return;
         }
 
-        T value = choices.front().second;
-        readChoice<T>(key, what, value, choices);
+        T value = allowed.front();
+        readChoice<T>(key, what, value, allowed);
         out = value;
     }
 
@@ -117,11 +121,11 @@ class PropertyReader final {
     [[nodiscard]] DirectionalInsets readSides(std::string_view key, const core::Json& sides, Sign sign) const;
     [[nodiscard]] static bool isSide(float side, Sign sign) noexcept;
 
-    template <typename T> [[noreturn]] void failChoice(std::string_view key, std::span<const std::pair<std::string_view, T>> choices) const {
+    template <typename T> [[noreturn]] void failChoice(std::string_view key, std::span<const T> allowed) const {
         std::string names;
-        for (std::size_t index = 0; index < choices.size(); ++index) {
-            names += index == 0 ? "" : (index + 1 == choices.size() ? " or " : ", ");
-            names += "\"" + std::string(choices[index].first) + "\"";
+        for (std::size_t index = 0; index < allowed.size(); ++index) {
+            names += index == 0 ? "" : (index + 1 == allowed.size() ? " or " : ", ");
+            names += "\"" + std::string(core::EnumNames<T>::name(allowed[index])) + "\"";
         }
 
         fail(key, "must be " + names);

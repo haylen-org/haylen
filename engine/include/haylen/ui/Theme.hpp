@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -393,16 +394,6 @@ class Theme final {
     static constexpr std::size_t kMetricCount = static_cast<std::size_t>(Metric::GlassRefraction) + 1;
     static constexpr std::size_t kFontCount = static_cast<std::size_t>(Font::Monospace) + 1;
 
-    // The names of the font roles, which nodes and themes take.
-    static constexpr std::array<std::pair<std::string_view, Font>, kFontCount> kFontNames{{
-        {"body", Font::Body},
-        {"caption", Font::Caption},
-        {"button", Font::Button},
-        {"heading", Font::Heading},
-        {"title", Font::Title},
-        {"monospace", Font::Monospace},
-    }};
-
     static constexpr std::size_t kSurfaceCount = static_cast<std::size_t>(Surface::FocusRing) + 1;
     static constexpr std::size_t kSoundCount = static_cast<std::size_t>(Sound::Type) + 1;
     static constexpr std::size_t kLengthCount = static_cast<std::size_t>(Length::RadiusFull) + 1;
@@ -413,13 +404,11 @@ class Theme final {
     static constexpr std::size_t kTypeRoleCount = static_cast<std::size_t>(TypeRole::CaptionSmall) + 1;
     static constexpr int kBoldWeight = 600;
 
-    // The names of the length tokens, the durations, easings and springs, the steps of the type scale and the densities, as styles and theme files write them.
-    static constexpr std::array<std::string_view, kLengthCount> kLengthNames{"space.none", "space.extraSmall", "space.small", "space.medium", "space.large", "space.extraLarge", "radius.none", "radius.small", "radius.medium", "radius.large", "radius.extraLarge", "radius.full"};
-    static constexpr std::array<std::string_view, kDurationCount> kDurationNames{"short", "medium", "long"};
-    static constexpr std::array<std::string_view, kEasingCount> kEasingNames{"standard", "emphasized", "decelerate", "accelerate"};
-    static constexpr std::array<std::string_view, kSpringCount> kSpringNames{"snappy", "bouncy"};
-    static constexpr std::array<std::string_view, kTypeRoleCount> kTypeRoleNames{"displayLarge", "displayMedium", "displaySmall", "headlineLarge", "headlineMedium", "headlineSmall", "titleLarge", "titleMedium", "titleSmall", "bodyLarge", "bodyMedium", "bodySmall", "labelLarge", "labelMedium", "labelSmall", "captionLarge", "captionMedium", "captionSmall"};
-    static constexpr std::array<std::string_view, 3> kDensityNames{"compact", "standard", "comfortable"};
+    // The length tokens by the names that styles and theme files write, such as `space.small`.
+    class LengthTokens final : public core::EnumTable<Length, LengthTokens> {
+      public:
+        static constexpr std::array<Entry, kLengthCount> kNames{{{"space.none", Value::SpaceNone}, {"space.extraSmall", Value::SpaceExtraSmall}, {"space.small", Value::SpaceSmall}, {"space.medium", Value::SpaceMedium}, {"space.large", Value::SpaceLarge}, {"space.extraLarge", Value::SpaceExtraLarge}, {"radius.none", Value::RadiusNone}, {"radius.small", Value::RadiusSmall}, {"radius.medium", Value::RadiusMedium}, {"radius.large", Value::RadiusLarge}, {"radius.extraLarge", Value::RadiusExtraLarge}, {"radius.full", Value::RadiusFull}}};
+    };
 
     // The prefixes of the token names that styles write, which the name of the token follows.
     static constexpr std::string_view kPalettePrefix = "palette.";
@@ -523,15 +512,6 @@ class Theme final {
     [[nodiscard]] static std::optional<Color> colorFromName(std::string_view value) noexcept;
     [[nodiscard]] static std::string_view colorName(Color value) noexcept;
     [[nodiscard]] static std::optional<Metric> metricFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::optional<Font> fontFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::optional<Surface> surfaceFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::optional<Sound> soundFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::optional<Length> lengthFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::optional<Duration> durationFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::optional<Easing> easingFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::optional<Spring> springFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::optional<TypeRole> typeRoleFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::optional<Density> densityFromName(std::string_view value) noexcept;
 
     // The family of text whose curve the text scale of the system grows a font role or a step of the type scale by.
     [[nodiscard]] static platform::TextCurve::Family getFamily(Font role) noexcept;
@@ -806,60 +786,6 @@ class Theme final {
         {"glassRim", 0.5F},
         {"glassRefraction", 10.0F},
     }};
-    static constexpr std::array<std::string_view, kSurfaceCount> kSurfaceNames{
-        "panel",
-        "card",
-        "dialog",
-        "tooltip",
-        "toast",
-        "banner",
-        "button",
-        "buttonHover",
-        "buttonPressed",
-        "buttonPrimary",
-        "buttonPrimaryHover",
-        "buttonPrimaryPressed",
-        "buttonDestructive",
-        "buttonDestructiveHover",
-        "buttonDestructivePressed",
-        "field",
-        "fieldFocused",
-        "check",
-        "checkChecked",
-        "radio",
-        "radioSelected",
-        "track",
-        "trackFill",
-        "knob",
-        "tab",
-        "tabSelected",
-        "chip",
-        "chipSelected",
-        "badge",
-        "stickBase",
-        "stickKnob",
-        "touchButton",
-        "touchButtonPressed",
-        "segment",
-        "segmentSelected",
-        "menu",
-        "window",
-        "titleBar",
-        "close",
-        "closeHover",
-        "closePressed",
-        "slot",
-        "slotHighlighted",
-        "cell",
-        "cellHover",
-        "cellPressed",
-        "cellSelected",
-        "scrollbar",
-        "scrollbarHover",
-        "scrollbarTrack",
-        "focusRing",
-    };
-    static constexpr std::array<std::string_view, kSoundCount> kSoundNames{"press", "focus", "toggle", "step", "type"};
     // clang-format on
     static constexpr std::array<float, kFontCount> kFontSizes{26.0F, 20.0F, 26.0F, 32.0F, 48.0F, 18.0F};
 
@@ -940,3 +866,46 @@ class Theme final {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Theme::Font> : EnumTable<haylen::ui::Theme::Font> {
+    static constexpr std::array<Entry, 6> kNames{{
+        {"body", Value::Body},
+        {"caption", Value::Caption},
+        {"button", Value::Button},
+        {"heading", Value::Heading},
+        {"title", Value::Title},
+        {"monospace", Value::Monospace},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::Theme::Surface> : EnumTable<haylen::ui::Theme::Surface> {
+    static constexpr std::array<Entry, 51> kNames{{{"panel", Value::Panel}, {"card", Value::Card}, {"dialog", Value::Dialog}, {"tooltip", Value::Tooltip}, {"toast", Value::Toast}, {"banner", Value::Banner}, {"button", Value::Button}, {"buttonHover", Value::ButtonHover}, {"buttonPressed", Value::ButtonPressed}, {"buttonPrimary", Value::ButtonPrimary}, {"buttonPrimaryHover", Value::ButtonPrimaryHover}, {"buttonPrimaryPressed", Value::ButtonPrimaryPressed}, {"buttonDestructive", Value::ButtonDestructive}, {"buttonDestructiveHover", Value::ButtonDestructiveHover}, {"buttonDestructivePressed", Value::ButtonDestructivePressed}, {"field", Value::Field}, {"fieldFocused", Value::FieldFocused}, {"check", Value::Check}, {"checkChecked", Value::CheckChecked}, {"radio", Value::Radio}, {"radioSelected", Value::RadioSelected}, {"track", Value::Track}, {"trackFill", Value::TrackFill}, {"knob", Value::Knob}, {"tab", Value::Tab}, {"tabSelected", Value::TabSelected}, {"chip", Value::Chip}, {"chipSelected", Value::ChipSelected}, {"badge", Value::Badge}, {"stickBase", Value::StickBase}, {"stickKnob", Value::StickKnob}, {"touchButton", Value::TouchButton}, {"touchButtonPressed", Value::TouchButtonPressed}, {"segment", Value::Segment}, {"segmentSelected", Value::SegmentSelected}, {"menu", Value::Menu}, {"window", Value::Window}, {"titleBar", Value::TitleBar}, {"close", Value::Close}, {"closeHover", Value::CloseHover}, {"closePressed", Value::ClosePressed}, {"slot", Value::Slot}, {"slotHighlighted", Value::SlotHighlighted}, {"cell", Value::Cell}, {"cellHover", Value::CellHover}, {"cellPressed", Value::CellPressed}, {"cellSelected", Value::CellSelected}, {"scrollbar", Value::Scrollbar}, {"scrollbarHover", Value::ScrollbarHover}, {"scrollbarTrack", Value::ScrollbarTrack}, {"focusRing", Value::FocusRing}}};
+};
+
+template <> struct EnumNames<haylen::ui::Theme::Sound> : EnumTable<haylen::ui::Theme::Sound> {
+    static constexpr std::array<Entry, 5> kNames{{{"press", Value::Press}, {"focus", Value::Focus}, {"toggle", Value::Toggle}, {"step", Value::Step}, {"type", Value::Type}}};
+};
+
+template <> struct EnumNames<haylen::ui::Theme::Duration> : EnumTable<haylen::ui::Theme::Duration> {
+    static constexpr std::array<Entry, 3> kNames{{{"short", Value::Short}, {"medium", Value::Medium}, {"long", Value::Long}}};
+};
+
+template <> struct EnumNames<haylen::ui::Theme::Easing> : EnumTable<haylen::ui::Theme::Easing> {
+    static constexpr std::array<Entry, 4> kNames{{{"standard", Value::Standard}, {"emphasized", Value::Emphasized}, {"decelerate", Value::Decelerate}, {"accelerate", Value::Accelerate}}};
+};
+
+template <> struct EnumNames<haylen::ui::Theme::Spring> : EnumTable<haylen::ui::Theme::Spring> {
+    static constexpr std::array<Entry, 2> kNames{{{"snappy", Value::Snappy}, {"bouncy", Value::Bouncy}}};
+};
+
+template <> struct EnumNames<haylen::ui::Theme::TypeRole> : EnumTable<haylen::ui::Theme::TypeRole> {
+    static constexpr std::array<Entry, 18> kNames{{{"displayLarge", Value::DisplayLarge}, {"displayMedium", Value::DisplayMedium}, {"displaySmall", Value::DisplaySmall}, {"headlineLarge", Value::HeadlineLarge}, {"headlineMedium", Value::HeadlineMedium}, {"headlineSmall", Value::HeadlineSmall}, {"titleLarge", Value::TitleLarge}, {"titleMedium", Value::TitleMedium}, {"titleSmall", Value::TitleSmall}, {"bodyLarge", Value::BodyLarge}, {"bodyMedium", Value::BodyMedium}, {"bodySmall", Value::BodySmall}, {"labelLarge", Value::LabelLarge}, {"labelMedium", Value::LabelMedium}, {"labelSmall", Value::LabelSmall}, {"captionLarge", Value::CaptionLarge}, {"captionMedium", Value::CaptionMedium}, {"captionSmall", Value::CaptionSmall}}};
+};
+
+template <> struct EnumNames<haylen::ui::Theme::Density> : EnumTable<haylen::ui::Theme::Density> {
+    static constexpr std::array<Entry, 3> kNames{{{"compact", Value::Compact}, {"standard", Value::Standard}, {"comfortable", Value::Comfortable}}};
+};
+
+} // namespace haylen::core

@@ -28,7 +28,7 @@ class Painter;
 class Typography final {
   public:
     // The alignments a text property may name, which are those of nodes but the stretch.
-    static constexpr std::span<const std::pair<std::string_view, Alignment>> kAlignments = std::span(Component::kAlignments).first<3>();
+    static constexpr std::array<Alignment, 3> kAlignments{Alignment::Start, Alignment::Center, Alignment::End};
 
     [[nodiscard]] static float getLineHeight(Context& context, Theme::Font font);
     [[nodiscard]] static math::Vec2 measure(Context& context, Theme::Font font, std::string_view text, float wrapWidth = -1.0F);

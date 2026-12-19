@@ -63,8 +63,8 @@ void Collection::describe(KindBuilder<Collection>& builder) {
     const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
     builder.name("Collection").parts({"cell", "scrollbar"});
     builder.event<Selected>().event<ItemFocused>().event<Reordered>().event<DragStarted>().event<Refreshed>().event<VisibleChanged>().event<EndReached>().event<StartReached>().event<ScrollEnded>();
-    builder.choice<kAxes, &Collection::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.choice<kArrangements, &Collection::arrangement>("layout", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&Collection::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&Collection::arrangement>("layout", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Collection::lanes>("lanes", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = kMaxLanes, .flags = inspected});
     builder.property<&Collection::minCellSize>("minCellSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = animated});
     builder.property<&Collection::cellAspect>("cellAspect", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 100.0, .flags = animated});
@@ -73,14 +73,14 @@ void Collection::describe(KindBuilder<Collection>& builder) {
     builder.custom<&Collection::readTypeDefinitions, &Collection::writeTypeDefinitions>("types", {.invalidation = Invalidation::kStructure});
     builder.property<&Collection::placeholder>("placeholder", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
     builder.property<&Collection::stickToEnd>("stickToEnd", {.flags = inspected});
-    builder.choice<kSnaps, &Collection::snap>("snap", {.flags = inspected});
+    builder.choice<&Collection::snap>("snap", {.flags = inspected});
     builder.property<&Collection::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Collection::prefetch>("prefetch", {.minimum = 0.0, .maximum = kMaxPrefetch, .flags = inspected});
     builder.property<&Collection::poolSize>("poolSize", {.minimum = 0, .maximum = kMaxPool, .flags = inspected});
-    builder.choice<kSelections, &Collection::selection>("selection", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choice<&Collection::selection>("selection", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.custom<&Collection::readSelected, &Collection::writeSelected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
     builder.property<&Collection::selectionFollowsFocus>("selectionFollowsFocus", {.flags = inspected});
-    builder.choice<kScrollAligns, &Collection::focusAlign>("focusAlign", {.flags = inspected});
+    builder.choice<&Collection::focusAlign>("focusAlign", {.flags = inspected});
     builder.property<&Collection::rememberFocus>("rememberFocus", {.flags = inspected});
     builder.property<&Collection::refreshable>("refreshable", {.flags = inspected});
     builder.property<&Collection::refreshing>("refreshing", {.invalidation = Invalidation::kLayout, .flags = inspected});

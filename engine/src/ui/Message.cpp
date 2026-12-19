@@ -15,9 +15,9 @@ void Message::Content::read(PropertyReader& reader) {
     reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
     reader.read("action", Invalidation::kNone, action);
     reader.read("icon", Invalidation::kLayout | Invalidation::kAccessibility, icon);
-    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
-    reader.readChoice<Variant>("variant", Invalidation::kLayout, variant, kVariantNames);
-    reader.readChoice<Indicator>("indicator", Invalidation::kPaint, indicator, kIndicatorNames);
+    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone);
+    reader.readChoice<Variant>("variant", Invalidation::kLayout, variant);
+    reader.readChoice<Indicator>("indicator", Invalidation::kPaint, indicator);
     reader.read("progress", Invalidation::kPaint, progress, 0.0F, 1.0F);
     reader.read("closable", Invalidation::kLayout, closable);
     if (reader.has("duration")) {
@@ -31,11 +31,11 @@ void Message::Content::read(PropertyReader& reader) {
 Message::Message(const core::Json& properties) : content(std::make_unique<Content>()) {
     checkKeys(properties, true);
     PropertyReader reader(properties, "message");
-    reader.readChoice<Style>("style", Invalidation::kStyle, style, kStyleNames);
-    reader.readChoice<Priority>("priority", Invalidation::kLayout, priority, kPriorityNames);
+    reader.readChoice<Style>("style", Invalidation::kStyle, style);
+    reader.readChoice<Priority>("priority", Invalidation::kLayout, priority);
     content->position = style == Style::Banner ? MessageStack::Position::Top : MessageStack::Position::Bottom;
-    reader.readChoice<MessageStack::Position>("position", Invalidation::kLayout, content->position, MessageStack::kPositions);
-    reader.readChoice<MessageStack::Arrangement>("arrangement", Invalidation::kLayout, content->arrangement, MessageStack::kArrangements);
+    reader.readChoice<MessageStack::Position>("position", Invalidation::kLayout, content->position);
+    reader.readChoice<MessageStack::Arrangement>("arrangement", Invalidation::kLayout, content->arrangement);
     reader.read("expandable", Invalidation::kLayout, content->expandable);
     content->read(reader);
     reader.finish();
@@ -122,14 +122,6 @@ float Message::getDuration() const noexcept {
     }
 
     return kToastDuration;
-}
-
-std::string_view Message::styleName(Style value) noexcept {
-    return std::ranges::find(kStyleNames, value, &std::pair<std::string_view, Style>::second)->first;
-}
-
-std::string_view Message::reasonName(Reason value) noexcept {
-    return std::ranges::find(kReasonNames, value, &std::pair<std::string_view, Reason>::second)->first;
 }
 
 } // namespace haylen::ui

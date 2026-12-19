@@ -307,8 +307,8 @@ std::shared_ptr<const Style> StyleResolver::makeTextRoles(const Context& context
     Style::Font font{.font = std::nullopt, .size = text.size, .bold = text.bold, .italic = text.italic, .ligatures = std::nullopt};
     if (text.font) {
         const std::string_view name = *text.font;
-        const std::optional<Theme::TypeRole> step = name.starts_with(Theme::kTypePrefix) ? Theme::typeRoleFromName(name.substr(Theme::kTypePrefix.size())) : std::nullopt;
-        if (const std::optional<Theme::Font> role = Theme::fontFromName(name)) {
+        const std::optional<Theme::TypeRole> step = name.starts_with(Theme::kTypePrefix) ? core::EnumNames<Theme::TypeRole>::fromName(name.substr(Theme::kTypePrefix.size())) : std::nullopt;
+        if (const std::optional<Theme::Font> role = core::EnumNames<Theme::Font>::fromName(name)) {
             font.font = context.getFontName(*role);
             font.size = text.size.value_or(context.getBaseFontSize(*role));
             font.bold = text.bold.value_or(context.isFontBold(*role));

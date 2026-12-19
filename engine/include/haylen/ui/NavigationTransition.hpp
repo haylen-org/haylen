@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/EasingCurve.hpp"
 
@@ -33,11 +34,14 @@ struct NavigationTransition {
     [[nodiscard]] bool isInstant() const noexcept {
         return effect == Effect::None || duration <= 0.0F;
     }
-
-    [[nodiscard]] static std::optional<Effect> effectFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view effectName(Effect value) noexcept;
-
-    static constexpr std::array<std::pair<std::string_view, Effect>, 4> kEffectNames{{{"none", Effect::None}, {"slide", Effect::Slide}, {"fade", Effect::Fade}, {"rise", Effect::Rise}}};
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::NavigationTransition::Effect> : EnumTable<haylen::ui::NavigationTransition::Effect> {
+    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"slide", Value::Slide}, {"fade", Value::Fade}, {"rise", Value::Rise}}};
+};
+
+} // namespace haylen::core

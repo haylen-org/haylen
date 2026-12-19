@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/ui/InteractionState.hpp"
 
 namespace haylen::ui {
@@ -44,10 +45,6 @@ class StyleKey final {
     };
 
     static constexpr std::size_t kConditionCount = 24;
-
-    static constexpr std::array<std::pair<std::string_view, Condition>, kConditionCount> kConditionNames{{
-        {"compact", Condition::Compact}, {"regular", Condition::Regular}, {"portrait", Condition::Portrait}, {"landscape", Condition::Landscape}, {"dark", Condition::Dark}, {"light", Condition::Light}, {"highContrast", Condition::HighContrast}, {"forcedColors", Condition::ForcedColors}, {"reducedMotion", Condition::ReducedMotion}, {"reducedTransparency", Condition::ReducedTransparency}, {"rtl", Condition::Rtl}, {"coarsePointer", Condition::CoarsePointer}, {"finePointer", Condition::FinePointer}, {"hoverCapable", Condition::HoverCapable}, {"screenReader", Condition::ScreenReader}, {"ios", Condition::Ios}, {"ipados", Condition::Ipados}, {"tvos", Condition::Tvos}, {"macos", Condition::Macos}, {"android", Condition::Android}, {"androidTv", Condition::AndroidTv}, {"web", Condition::Web}, {"windows", Condition::Windows}, {"linux", Condition::Linux},
-    }};
 
     // The states in the order their blocks apply, from the states of what a node holds to those of what the person does to it, so a press shows over a hover and `disabled` over everything.
     static constexpr std::array<InteractionState::State, InteractionState::kStateCount> kStateOrder{{
@@ -90,9 +87,6 @@ class StyleKey final {
 
     // Reads names joined by dots, such as `selected.hovered`, or returns nothing for a name that is neither a state nor a condition, or that the names give twice.
     [[nodiscard]] static std::optional<StyleKey> parse(std::string_view names) noexcept;
-
-    [[nodiscard]] static std::optional<Condition> conditionFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view conditionName(Condition value) noexcept;
 
     // The names of the key joined by dots, conditions first, in the order their blocks apply.
     [[nodiscard]] std::string getName() const;
@@ -141,3 +135,13 @@ class StyleKey final {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::StyleKey::Condition> : EnumTable<haylen::ui::StyleKey::Condition> {
+    static constexpr std::array<Entry, 24> kNames{{
+        {"compact", Value::Compact}, {"regular", Value::Regular}, {"portrait", Value::Portrait}, {"landscape", Value::Landscape}, {"dark", Value::Dark}, {"light", Value::Light}, {"highContrast", Value::HighContrast}, {"forcedColors", Value::ForcedColors}, {"reducedMotion", Value::ReducedMotion}, {"reducedTransparency", Value::ReducedTransparency}, {"rtl", Value::Rtl}, {"coarsePointer", Value::CoarsePointer}, {"finePointer", Value::FinePointer}, {"hoverCapable", Value::HoverCapable}, {"screenReader", Value::ScreenReader}, {"ios", Value::Ios}, {"ipados", Value::Ipados}, {"tvos", Value::Tvos}, {"macos", Value::Macos}, {"android", Value::Android}, {"androidTv", Value::AndroidTv}, {"web", Value::Web}, {"windows", Value::Windows}, {"linux", Value::Linux},
+    }};
+};
+
+} // namespace haylen::core

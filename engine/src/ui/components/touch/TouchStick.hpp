@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -48,12 +49,6 @@ class TouchStick final : public Component {
     void drawingStopped(Context&) override;
 
   private:
-    static constexpr std::array<std::pair<std::string_view, Mode>, 3> kModes{{
-        {"fixed", Mode::Fixed},
-        {"floating", Mode::Floating},
-        {"following", Mode::Following},
-    }};
-
     // The ring and the knob as the stick shows them, in the coordinates of its layout.
     struct Pose {
         math::Vec2 center;
@@ -84,3 +79,15 @@ class TouchStick final : public Component {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::TouchStick::Mode> : EnumTable<haylen::ui::TouchStick::Mode> {
+    static constexpr std::array<Entry, 3> kNames{{
+        {"fixed", Value::Fixed},
+        {"floating", Value::Floating},
+        {"following", Value::Following},
+    }};
+};
+
+} // namespace haylen::core

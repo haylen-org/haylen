@@ -12,6 +12,7 @@
 
 #include <imgui.h>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/input/InputDevice.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/ui/FocusDirection.hpp"
@@ -386,3 +387,11 @@ class FocusNavigator final {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<ui::FocusNavigator::Owner> : EnumTable<ui::FocusNavigator::Owner> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"control", Value::Control}, {"playArea", Value::PlayArea}}};
+};
+
+} // namespace haylen::core

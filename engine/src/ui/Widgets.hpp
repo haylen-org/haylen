@@ -10,6 +10,7 @@
 #include <imgui.h>
 
 #include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
@@ -84,29 +85,6 @@ class Widgets final {
         Theme::Color background;
         Theme::Color text;
     };
-
-    static constexpr std::array<std::pair<std::string_view, ButtonVariant>, 6> kButtonVariants{{
-        {"default", ButtonVariant::Default},
-        {"primary", ButtonVariant::Primary},
-        {"destructive", ButtonVariant::Destructive},
-        {"toolbar", ButtonVariant::Toolbar},
-        {"icon", ButtonVariant::Icon},
-        {"link", ButtonVariant::Link},
-    }};
-
-    static constexpr std::array<std::pair<std::string_view, IconPlacement>, 2> kIconPlacements{{
-        {"start", IconPlacement::Start},
-        {"top", IconPlacement::Top},
-    }};
-
-    static constexpr std::array<std::pair<std::string_view, Tone>, 6> kTones{{
-        {"neutral", Tone::Neutral},
-        {"accent", Tone::Accent},
-        {"success", Tone::Success},
-        {"warning", Tone::Warning},
-        {"danger", Tone::Danger},
-        {"information", Tone::Information},
-    }};
 
     // The largest magnitude of the ends of a slider, which keeps its span a finite number.
     static constexpr double kSliderLimit = 1e15;
@@ -269,3 +247,36 @@ class Widgets final {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Widgets::ButtonVariant> : EnumTable<haylen::ui::Widgets::ButtonVariant> {
+    static constexpr std::array<Entry, 6> kNames{{
+        {"default", Value::Default},
+        {"primary", Value::Primary},
+        {"destructive", Value::Destructive},
+        {"toolbar", Value::Toolbar},
+        {"icon", Value::Icon},
+        {"link", Value::Link},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::Widgets::IconPlacement> : EnumTable<haylen::ui::Widgets::IconPlacement> {
+    static constexpr std::array<Entry, 2> kNames{{
+        {"start", Value::Start},
+        {"top", Value::Top},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::Widgets::Tone> : EnumTable<haylen::ui::Widgets::Tone> {
+    static constexpr std::array<Entry, 6> kNames{{
+        {"neutral", Value::Neutral},
+        {"accent", Value::Accent},
+        {"success", Value::Success},
+        {"warning", Value::Warning},
+        {"danger", Value::Danger},
+        {"information", Value::Information},
+    }};
+};
+
+} // namespace haylen::core

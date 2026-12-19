@@ -53,15 +53,6 @@ float Component::align(Alignment alignment, float start, float available, float 
     }
 }
 
-std::optional<Component::Notice> Component::noticeFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kNoticeNames, name);
-    if (found == kNoticeNames.end()) {
-        return std::nullopt;
-    }
-
-    return static_cast<Notice>(found - kNoticeNames.begin());
-}
-
 void Component::setListening(Notice notice, bool value) noexcept {
     listening = value ? listening | toBit(notice) : listening & static_cast<std::uint16_t>(~toBit(notice));
 }
@@ -82,16 +73,16 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::maxWidth>("maxWidth", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .flags = animated});
     builder.property<&Component::common, &Common::minHeight>("minHeight", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .flags = animated});
     builder.property<&Component::common, &Common::maxHeight>("maxHeight", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .flags = animated});
-    builder.choice<kAlignments, &Component::common, &Common::align>("align", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&Component::common, &Common::align>("align", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.custom<&Component::readAnchor, &Component::writeAnchor>("anchor", {.invalidation = Invalidation::kLayout});
-    builder.choice<kAnchorAreas, &Component::common, &Common::anchorArea>("anchorTo", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&Component::common, &Common::anchorArea>("anchorTo", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::margin>("margin", {.invalidation = Invalidation::kLayout});
-    builder.choice<kPositions, &Component::common, &Common::position>("position", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&Component::common, &Common::position>("position", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.custom<&Component::readInset, &Component::writeInset>("inset", {.invalidation = Invalidation::kLayout});
     builder.property<&Component::common, &Common::zIndex>("zIndex", {.invalidation = Invalidation::kPaint, .minimum = kMinZIndex, .maximum = kMaxZIndex, .flags = inspected});
-    builder.choice<kOverflows, &Component::common, &Common::overflow>("overflow", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.choice<kPointers, &Component::common, &Common::pointer>("pointer", {.invalidation = Invalidation::kNone, .flags = inspected});
-    builder.choice<kDirections, &Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&Component::common, &Common::overflow>("overflow", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&Component::common, &Common::pointer>("pointer", {.invalidation = Invalidation::kNone, .flags = inspected});
+    builder.choice<&Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::language>("language", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::maxTextScale>("maxTextScale", {.invalidation = Invalidation::kLayout, .minimum = 1.0, .flags = inspected});
     builder.property<&Component::common, &Common::theme>("theme", {.invalidation = Invalidation::kStyle, .flags = inspected});
@@ -100,12 +91,12 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.custom<&Component::readStyle, &Component::writeStyle>("style", {.invalidation = Invalidation::kPaint});
     builder.custom<&Component::readAnimateLayout, &Component::writeAnimateLayout>("animateLayout");
     builder.property<&Component::common, &Common::transitionId>("transitionId", {.flags = inspected});
-    builder.choice<core::EnumNames<platform::Window::Cursor>::kNames, &Component::common, &Common::cursor>("cursor", {.flags = inspected});
+    builder.choice<&Component::common, &Common::cursor>("cursor", {.flags = inspected});
     builder.property<&Component::common, &Common::focusable>("focusable", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.property<&Component::common, &Common::autofocus>("autofocus", {.flags = inspected});
     builder.property<&Component::common, &Common::focusScope>("focusScope", {.flags = inspected});
     builder.property<&Component::common, &Common::focusRing>("focusRing", {.flags = inspected});
-    builder.choice<kFocusWraps, &Component::common, &Common::focusWrap>("focusWrap", {.flags = inspected});
+    builder.choice<&Component::common, &Common::focusWrap>("focusWrap", {.flags = inspected});
     for (const std::string_view key : kNeighborKeys) {
         builder.custom<&Component::readNeighbor, &Component::writeNeighbor>(std::string(key));
     }
@@ -113,7 +104,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::accessibilityLabel>("accessibilityLabel", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHint>("accessibilityHint", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.choice<core::EnumNames<platform::AccessibilityElement::Role>::kNames, &Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
+    builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<Focused>().event<Blurred>().event<Cancelled>();
 }
 
@@ -309,11 +300,12 @@ void Component::popStyles(Context& context, int count) {
 
 // A node that sets its direction or language measures and draws itself and its children in them.
 bool Component::pushWriting(Context& context) const {
-    if (!common.direction && common.language.empty()) {
+    if (common.direction == Direction::Inherit && common.language.empty()) {
         return false;
     }
 
-    context.pushWriting(common.direction, common.language.empty() ? std::nullopt : std::optional<std::string>(common.language));
+    const std::optional<text::Direction> direction = common.direction == Direction::Inherit ? std::nullopt : std::optional(common.direction == Direction::LeftToRight ? text::Direction::LeftToRight : text::Direction::RightToLeft);
+    context.pushWriting(direction, common.language.empty() ? std::nullopt : std::optional<std::string>(common.language));
     return true;
 }
 

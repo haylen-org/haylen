@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/ui/style/StyleBlock.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
 
@@ -74,3 +75,11 @@ class PartStyle final {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::PartStyle::Edge> : EnumTable<haylen::ui::PartStyle::Edge> {
+    static constexpr std::array<Entry, 2> kNames{{{"appear", Value::Appear}, {"disappear", Value::Disappear}}};
+};
+
+} // namespace haylen::core

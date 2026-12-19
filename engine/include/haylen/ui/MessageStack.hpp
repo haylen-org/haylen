@@ -10,6 +10,7 @@
 
 #include <imgui.h>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/ui/Message.hpp"
 
@@ -56,20 +57,6 @@ class MessageStack final {
         float peek = 0.0F;
     };
 
-    static constexpr std::array<std::pair<std::string_view, Position>, 6> kPositions{{
-        {"top", Position::Top},
-        {"topStart", Position::TopStart},
-        {"topEnd", Position::TopEnd},
-        {"bottom", Position::Bottom},
-        {"bottomStart", Position::BottomStart},
-        {"bottomEnd", Position::BottomEnd},
-    }};
-
-    static constexpr std::array<std::pair<std::string_view, Arrangement>, 2> kArrangements{{
-        {"list", Arrangement::List},
-        {"deck", Arrangement::Deck},
-    }};
-
     [[nodiscard]] static bool isBottom(Position position) noexcept {
         return position == Position::Bottom || position == Position::BottomStart || position == Position::BottomEnd;
     }
@@ -112,7 +99,7 @@ class MessageStack final {
         ImGuiID window = 0;
     };
 
-    static constexpr std::size_t kPositionCount = kPositions.size();
+    static constexpr std::size_t kPositionCount = static_cast<std::size_t>(Position::BottomEnd) + 1;
 
     // Whether an entry comes before a request in its stack: a message that shows before one that waits, among those that wait a higher priority first, and then the one that asked or came on screen first.
     [[nodiscard]] static bool isBefore(const Entry& entry, const Request& request) noexcept;
@@ -128,3 +115,25 @@ class MessageStack final {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::MessageStack::Position> : EnumTable<haylen::ui::MessageStack::Position> {
+    static constexpr std::array<Entry, 6> kNames{{
+        {"top", Value::Top},
+        {"topStart", Value::TopStart},
+        {"topEnd", Value::TopEnd},
+        {"bottom", Value::Bottom},
+        {"bottomStart", Value::BottomStart},
+        {"bottomEnd", Value::BottomEnd},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::MessageStack::Arrangement> : EnumTable<haylen::ui::MessageStack::Arrangement> {
+    static constexpr std::array<Entry, 2> kNames{{
+        {"list", Value::List},
+        {"deck", Value::Deck},
+    }};
+};
+
+} // namespace haylen::core

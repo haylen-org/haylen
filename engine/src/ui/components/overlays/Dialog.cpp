@@ -138,8 +138,8 @@ void Dialog::readButtons(PropertyReader& reader, std::string_view name, Invalida
         }
 
         if (const auto variant = entry.find("variant"); variant != entry.end()) {
-            const auto found = std::ranges::find_if(Widgets::kButtonVariants, [&](const auto& choice) { return variant->is_string() && variant->get_ref<const std::string&>() == choice.first; });
-            if (found == Widgets::kButtonVariants.end()) {
+            const auto found = std::ranges::find_if(core::EnumNames<Widgets::ButtonVariant>::kNames, [&](const auto& choice) { return variant->is_string() && variant->get_ref<const std::string&>() == choice.first; });
+            if (found == core::EnumNames<Widgets::ButtonVariant>::kNames.end()) {
                 reader.fail(name, "has a variant other than \"default\", \"primary\", \"destructive\", \"toolbar\", \"icon\" or \"link\"");
             }
 
@@ -155,7 +155,7 @@ void Dialog::readButtons(PropertyReader& reader, std::string_view name, Invalida
 core::Json Dialog::writeButtons(std::string_view) const {
     core::Json list = core::Json::array();
     for (const Answer& button : buttons) {
-        core::Json variant = PropertyWriter::toChoice<Widgets::ButtonVariant>(button.variant, Widgets::kButtonVariants);
+        core::Json variant = PropertyWriter::toChoice(button.variant);
         core::Json entry{{"id", button.id}, {"text", PropertyWriter::toJson(button.text)}, {"variant", std::move(variant)}};
         list.push_back(std::move(entry));
     }

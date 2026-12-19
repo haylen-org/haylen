@@ -61,15 +61,6 @@ bool Presentation::isMeasured(float value) noexcept {
     return value > 0.0F && std::isfinite(value);
 }
 
-std::optional<Presentation::Style> Presentation::styleFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kStyleNames, name, &std::pair<std::string_view, Style>::first);
-    return found != kStyleNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Presentation::styleName(Style value) noexcept {
-    return std::ranges::find(kStyleNames, value, &std::pair<std::string_view, Style>::second)->first;
-}
-
 void Presentation::open() {
     navigation.place(*screen, shared_from_this());
     navigation.beginAppear(*screen);

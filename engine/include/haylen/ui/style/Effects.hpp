@@ -11,6 +11,7 @@
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -111,12 +112,15 @@ struct Effects {
         type.field<&Effects::opacity>("opacity", {.flags = {.inspect = true}});
     }
 
-    [[nodiscard]] static std::optional<Clip> clipFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view clipName(Clip value) noexcept;
-
-    static constexpr std::array<std::pair<std::string_view, Clip>, 3> kClipNames{{{"none", Clip::None}, {"bounds", Clip::Bounds}, {"shape", Clip::Shape}}};
-
     friend bool operator==(const Effects&, const Effects&) = default;
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Effects::Clip> : EnumTable<haylen::ui::Effects::Clip> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"bounds", Value::Bounds}, {"shape", Value::Shape}}};
+};
+
+} // namespace haylen::core

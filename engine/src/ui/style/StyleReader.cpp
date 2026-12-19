@@ -48,9 +48,8 @@ void StyleReader::readPart(const core::Json& table, const std::string& path, Par
             continue;
         }
 
-        if (isEdgeKey(key)) {
-            const auto edge = std::ranges::find(kEdgeKeys, std::string_view(key), &std::pair<std::string_view, PartStyle::Edge>::first);
-            readEdge(value, path + "." + key, edge->second, part);
+        if (const std::optional<PartStyle::Edge> edge = core::EnumNames<PartStyle::Edge>::fromName(key)) {
+            readEdge(value, path + "." + key, *edge, part);
             continue;
         }
 
@@ -118,7 +117,7 @@ void StyleReader::readBox(PropertyReader& reader, BoxStyle& box) {
         readBorder(reader, "border", *value, box.border);
     }
 
-    reader.readChoice<graphics2d::Box2D::BorderAlign>("borderAlign", none, box.borderAlign, core::EnumNames<graphics2d::Box2D::BorderAlign>::kNames);
+    reader.readChoice<graphics2d::Box2D::BorderAlign>("borderAlign", none, box.borderAlign);
 
     if (const core::Json* value = reader.take("radius", none)) {
         box.radius = readCorners(reader, "radius", *value, slots(box, BoxStyle::Slot::RadiusTopStart));
@@ -188,7 +187,7 @@ float StyleReader::readLength(const PropertyReader& reader, std::string_view key
         return readNumber(reader, key, value, problem, minimum);
     }
 
-    token = Theme::lengthFromName(value.get_ref<const std::string&>());
+    token = Theme::LengthTokens::fromName(value.get_ref<const std::string&>());
     if (!token) {
         reader.fail(key, problem);
     }
@@ -253,7 +252,7 @@ void StyleReader::readEffects(PropertyReader& reader, Effects& effects) {
         effects.mask = readMask(reader, *value);
     }
 
-    reader.readChoice<Effects::Clip>("clip", none, effects.clip, Effects::kClipNames);
+    reader.readChoice<Effects::Clip>("clip", none, effects.clip);
 }
 
 // A filter is a list of functions, each a table with one key that names it, such as `{{blur = 4}, {saturate = 0.5}}`, with one drop shadow at most, as the renderer folds them.
@@ -450,7 +449,7 @@ void StyleReader::readMotion(PropertyReader& reader, MotionStyle& motion) {
             }
 
             for (const core::Json& name : *properties) {
-                const std::optional<Transition::Property> property = name.is_string() ? Transition::propertyFromName(name.get_ref<const std::string&>()) : std::nullopt;
+                const std::optional<Transition::Property> property = name.is_string() ? core::EnumNames<Transition::Property>::fromName(name.get_ref<const std::string&>()) : std::nullopt;
                 if (!property) {
                     reader.fail("transition", "names a property that does not move, while its properties are among \"background\", \"border\", \"radius\", \"shadows\", \"outline\", \"color\", \"opacity\", \"tint\", \"transform\", \"padding\", \"margin\", \"width\" and \"height\"");
                 }
@@ -470,7 +469,7 @@ void StyleReader::readMotion(PropertyReader& reader, MotionStyle& motion) {
     }
 
     for (const auto& [name, entry] : value->items()) {
-        const std::optional<Transition::Property> property = Transition::propertyFromName(name);
+        const std::optional<Transition::Property> property = core::EnumNames<Transition::Property>::fromName(name);
         if (!property) {
             reader.fail("transitions", std::format("names \"{}\", which is not a property that moves, while its properties are among \"background\", \"border\", \"radius\", \"shadows\", \"outline\", \"color\", \"opacity\", \"tint\", \"transform\", \"padding\", \"margin\", \"width\" and \"height\"", name));
         }
@@ -529,7 +528,7 @@ Transition StyleReader::readTransition(const PropertyReader& reader, std::string
     }
 
     if (const auto motion = value.find("motion"); motion != value.end()) {
-        const std::optional<Transition::Category> category = motion->is_string() ? Transition::categoryFromName(motion->get_ref<const std::string&>()) : std::nullopt;
+        const std::optional<Transition::Category> category = motion->is_string() ? core::EnumNames<Transition::Category>::fromName(motion->get_ref<const std::string&>()) : std::nullopt;
         if (!category) {
             reader.fail(key, "must give its motion as \"decorative\" or \"essential\"");
         }
@@ -547,13 +546,13 @@ Transition StyleReader::readTransitionText(const PropertyReader& reader, std::st
 
     const std::string_view name = text.starts_with(Theme::kMotionPrefix) ? std::string_view(text).substr(Theme::kMotionPrefix.size()) : std::string_view();
     Transition transition;
-    if (const std::optional<Theme::Duration> duration = Theme::durationFromName(name)) {
+    if (const std::optional<Theme::Duration> duration = core::EnumNames<Theme::Duration>::fromName(name)) {
         transition.durationToken = duration;
         transition.easingToken = Theme::Easing::Standard;
         return transition;
     }
 
-    if (const std::optional<Theme::Spring> spring = Theme::springFromName(name)) {
+    if (const std::optional<Theme::Spring> spring = core::EnumNames<Theme::Spring>::fromName(name)) {
         transition.timing = Transition::Timing::Spring;
         transition.springToken = spring;
         return transition;
@@ -568,7 +567,7 @@ float StyleReader::readSeconds(const PropertyReader& reader, std::string_view ke
     }
 
     const std::string& text = value.get_ref<const std::string&>();
-    token = text.starts_with(Theme::kMotionPrefix) ? Theme::durationFromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
+    token = text.starts_with(Theme::kMotionPrefix) ? core::EnumNames<Theme::Duration>::fromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
     if (!token) {
         reader.fail(key, "must give its duration and its delay as a number of seconds or a duration of the theme such as \"motion.short\"");
     }
@@ -581,7 +580,7 @@ Theme::Bezier StyleReader::readEasing(const PropertyReader& reader, std::string_
     constexpr std::string_view kProblem = "must give its easing as an easing of the theme such as \"motion.standard\", or as the four numbers x1, y1, x2 and y2 of a cubic Bézier curve whose x values lie from 0 to 1";
     if (value.is_string()) {
         const std::string& text = value.get_ref<const std::string&>();
-        transition.easingToken = text.starts_with(Theme::kMotionPrefix) ? Theme::easingFromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
+        transition.easingToken = text.starts_with(Theme::kMotionPrefix) ? core::EnumNames<Theme::Easing>::fromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
         if (!transition.easingToken) {
             reader.fail(key, kProblem);
         }
@@ -610,7 +609,7 @@ Theme::SpringValues StyleReader::readSpring(const PropertyReader& reader, std::s
     constexpr std::string_view kProblem = "must give its spring as a spring of the theme such as \"motion.snappy\", or as a table with \"stiffness\" and \"mass\" above 0 and \"damping\" above 0";
     if (value.is_string()) {
         const std::string& text = value.get_ref<const std::string&>();
-        transition.springToken = text.starts_with(Theme::kMotionPrefix) ? Theme::springFromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
+        transition.springToken = text.starts_with(Theme::kMotionPrefix) ? core::EnumNames<Theme::Spring>::fromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
         if (!transition.springToken) {
             reader.fail(key, kProblem);
         }
@@ -642,7 +641,7 @@ bool StyleReader::isValueKey(std::string_view key) noexcept {
 }
 
 bool StyleReader::isEdgeKey(std::string_view key) noexcept {
-    return std::ranges::find(kEdgeKeys, key, &std::pair<std::string_view, PartStyle::Edge>::first) != kEdgeKeys.end();
+    return core::EnumNames<PartStyle::Edge>::fromName(key).has_value();
 }
 
 bool StyleReader::isRoleKey(std::string_view key) noexcept {
@@ -785,7 +784,7 @@ Paint StyleReader::readPaint(const PropertyReader& reader, std::string_view key,
     if (value.is_object() && value.contains("surface")) {
         requireKeys(reader, key, value, {"surface"});
         const core::Json& name = value.at("surface");
-        const std::optional<Theme::Surface> surface = name.is_string() ? Theme::surfaceFromName(name.get_ref<const std::string&>()) : std::nullopt;
+        const std::optional<Theme::Surface> surface = name.is_string() ? core::EnumNames<Theme::Surface>::fromName(name.get_ref<const std::string&>()) : std::nullopt;
         if (!surface) {
             reader.fail(key, "names a surface that the theme does not have, such as {surface = \"card\"}");
         }
@@ -995,7 +994,7 @@ Corners StyleReader::readCorners(const PropertyReader& reader, std::string_view 
 Corners::Corner StyleReader::readCorner(const PropertyReader& reader, std::string_view key, const core::Json& value, std::optional<Theme::Length>& token) {
     constexpr std::string_view kProblem = "must be a non-negative length, a percentage of the side such as \"50%\", a radius of the theme such as \"radius.medium\", or a table of the corners \"topStart\", \"topEnd\", \"bottomStart\" and \"bottomEnd\", each a radius or {x, y}";
     if (value.is_string() && !value.get_ref<const std::string&>().ends_with('%')) {
-        token = Theme::lengthFromName(value.get_ref<const std::string&>());
+        token = Theme::LengthTokens::fromName(value.get_ref<const std::string&>());
         if (!token) {
             reader.fail(key, kProblem);
         }

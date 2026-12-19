@@ -30,7 +30,7 @@ std::optional<StyleKey> StyleKey::parse(std::string_view names) noexcept {
         StyleKey single;
         if (const std::optional<InteractionState::State> state = core::EnumNames<InteractionState::State>::fromName(name)) {
             single = of(*state);
-        } else if (const std::optional<Condition> condition = conditionFromName(name)) {
+        } else if (const std::optional<Condition> condition = core::EnumNames<Condition>::fromName(name)) {
             single = of(*condition);
         } else {
             return std::nullopt;
@@ -49,18 +49,9 @@ std::optional<StyleKey> StyleKey::parse(std::string_view names) noexcept {
     }
 }
 
-std::optional<StyleKey::Condition> StyleKey::conditionFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kConditionNames, name, &std::pair<std::string_view, Condition>::first);
-    return found != kConditionNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view StyleKey::conditionName(Condition value) noexcept {
-    return std::ranges::find(kConditionNames, value, &std::pair<std::string_view, Condition>::second)->first;
-}
-
 std::string StyleKey::getName() const {
     std::string name;
-    for (const auto& [conditionText, condition] : kConditionNames) {
+    for (const auto& [conditionText, condition] : core::EnumNames<Condition>::kNames) {
         if (has(condition)) {
             name += name.empty() ? "" : ".";
             name += conditionText;

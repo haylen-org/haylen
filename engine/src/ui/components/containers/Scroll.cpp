@@ -76,7 +76,7 @@ Scroll::Request Scroll::readRequest(const core::Json& arguments) const {
     float offset = 0.0F;
     reader.read("node", Invalidation::kNone, next.node);
     reader.read("offset", Invalidation::kLayout, offset, 0.0F, 1e9F);
-    reader.readChoice<Align>("align", Invalidation::kLayout, next.align, kAligns);
+    reader.readChoice<Align>("align", Invalidation::kLayout, next.align);
     reader.read("animated", Invalidation::kNone, next.animated);
     reader.finish();
 

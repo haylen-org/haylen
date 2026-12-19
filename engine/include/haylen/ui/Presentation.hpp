@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Color.hpp"
@@ -181,13 +182,6 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     // Returns where the screen lays out and the surface draws, at the detent the sheet rests at, moved by a drag or a glide between detents.
     [[nodiscard]] Layout getLayout(const Frame& frame) const;
 
-    [[nodiscard]] static std::optional<Style> styleFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view styleName(Style value) noexcept;
-
-    static constexpr std::array<std::pair<std::string_view, Style>, 5> kStyleNames{{{"sheet", Style::Sheet}, {"fullScreen", Style::FullScreen}, {"dialog", Style::Dialog}, {"drawer", Style::Drawer}, {"popover", Style::Popover}}};
-    static constexpr std::array<std::pair<std::string_view, Size>, 2> kSizeNames{{{"form", Size::Form}, {"page", Size::Page}}};
-    static constexpr std::array<std::pair<std::string_view, Detent::Kind>, 3> kDetentNames{{{"medium", Detent::Kind::Medium}, {"large", Detent::Kind::Large}, {"fit", Detent::Kind::Fit}}};
-
     // Tells that a sheet rests at another detent, after a drag or `setDetent`.
     core::Signal<Presentation&> detentChanged;
 
@@ -285,3 +279,19 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Presentation::Style> : EnumTable<haylen::ui::Presentation::Style> {
+    static constexpr std::array<Entry, 5> kNames{{{"sheet", Value::Sheet}, {"fullScreen", Value::FullScreen}, {"dialog", Value::Dialog}, {"drawer", Value::Drawer}, {"popover", Value::Popover}}};
+};
+
+template <> struct EnumNames<haylen::ui::Presentation::Size> : EnumTable<haylen::ui::Presentation::Size> {
+    static constexpr std::array<Entry, 2> kNames{{{"form", Value::Form}, {"page", Value::Page}}};
+};
+
+template <> struct EnumNames<haylen::ui::Presentation::Detent::Kind> : EnumTable<haylen::ui::Presentation::Detent::Kind> {
+    static constexpr std::array<Entry, 4> kNames{{{"medium", Value::Medium}, {"large", Value::Large}, {"fit", Value::Fit}, {"height", Value::Height}}};
+};
+
+} // namespace haylen::core

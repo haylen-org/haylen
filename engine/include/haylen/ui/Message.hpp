@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/ui/input/PointerRegion.hpp"
@@ -50,10 +51,6 @@ class Message final : public std::enable_shared_from_this<Message> {
     static constexpr std::array<std::string_view, 10> kContentKeys{"title", "text", "icon", "action", "tone", "variant", "indicator", "progress", "closable", "duration"};
     static constexpr std::array<std::string_view, 5> kPlacementKeys{"style", "priority", "position", "arrangement", "expandable"};
 
-    static constexpr std::array<std::pair<std::string_view, Style>, 3> kStyleNames{{{"toast", Style::Toast}, {"snackbar", Style::Snackbar}, {"banner", Style::Banner}}};
-    static constexpr std::array<std::pair<std::string_view, Priority>, 3> kPriorityNames{{{"low", Priority::Low}, {"normal", Priority::Normal}, {"high", Priority::High}}};
-    static constexpr std::array<std::pair<std::string_view, Reason>, 7> kReasonNames{{{"timeout", Reason::Timeout}, {"tapped", Reason::Tapped}, {"closed", Reason::Closed}, {"swiped", Reason::Swiped}, {"action", Reason::Action}, {"dismissed", Reason::Dismissed}, {"replaced", Reason::Replaced}}};
-
     // How long each style stays by default, in seconds, and a snackbar with an action, which the person needs time to reach.
     static constexpr float kToastDuration = 3.0F;
     static constexpr float kSnackbarDuration = 4.0F;
@@ -94,9 +91,6 @@ class Message final : public std::enable_shared_from_this<Message> {
     [[nodiscard]] const std::optional<Reason>& getReason() const noexcept {
         return reason;
     }
-
-    [[nodiscard]] static std::string_view styleName(Style value) noexcept;
-    [[nodiscard]] static std::string_view reasonName(Reason value) noexcept;
 
     // Tells that the message came on screen, that the person pressed its action, that the person tapped it, and that it left the screen once its reason is known.
     core::Signal<Message&> appeared;
@@ -159,3 +153,19 @@ class Message final : public std::enable_shared_from_this<Message> {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Message::Style> : EnumTable<haylen::ui::Message::Style> {
+    static constexpr std::array<Entry, 3> kNames{{{"toast", Value::Toast}, {"snackbar", Value::Snackbar}, {"banner", Value::Banner}}};
+};
+
+template <> struct EnumNames<haylen::ui::Message::Priority> : EnumTable<haylen::ui::Message::Priority> {
+    static constexpr std::array<Entry, 3> kNames{{{"low", Value::Low}, {"normal", Value::Normal}, {"high", Value::High}}};
+};
+
+template <> struct EnumNames<haylen::ui::Message::Reason> : EnumTable<haylen::ui::Message::Reason> {
+    static constexpr std::array<Entry, 7> kNames{{{"timeout", Value::Timeout}, {"tapped", Value::Tapped}, {"closed", Value::Closed}, {"swiped", Value::Swiped}, {"action", Value::Action}, {"dismissed", Value::Dismissed}, {"replaced", Value::Replaced}}};
+};
+
+} // namespace haylen::core

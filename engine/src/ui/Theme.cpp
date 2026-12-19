@@ -229,42 +229,6 @@ std::optional<Theme::Metric> Theme::metricFromName(std::string_view value) noexc
     return fromName<Metric>(kMetricRoles, value, &MetricRole::name);
 }
 
-std::optional<Theme::Font> Theme::fontFromName(std::string_view value) noexcept {
-    return fromName<Font>(kFontNames, value, &std::pair<std::string_view, Font>::first);
-}
-
-std::optional<Theme::Surface> Theme::surfaceFromName(std::string_view value) noexcept {
-    return fromName<Surface>(kSurfaceNames, value, std::identity());
-}
-
-std::optional<Theme::Sound> Theme::soundFromName(std::string_view value) noexcept {
-    return fromName<Sound>(kSoundNames, value, std::identity());
-}
-
-std::optional<Theme::Length> Theme::lengthFromName(std::string_view value) noexcept {
-    return fromName<Length>(kLengthNames, value, std::identity());
-}
-
-std::optional<Theme::Duration> Theme::durationFromName(std::string_view value) noexcept {
-    return fromName<Duration>(kDurationNames, value, std::identity());
-}
-
-std::optional<Theme::Easing> Theme::easingFromName(std::string_view value) noexcept {
-    return fromName<Easing>(kEasingNames, value, std::identity());
-}
-
-std::optional<Theme::Spring> Theme::springFromName(std::string_view value) noexcept {
-    return fromName<Spring>(kSpringNames, value, std::identity());
-}
-
-std::optional<Theme::TypeRole> Theme::typeRoleFromName(std::string_view value) noexcept {
-    return fromName<TypeRole>(kTypeRoleNames, value, std::identity());
-}
-
-std::optional<Theme::Density> Theme::densityFromName(std::string_view value) noexcept {
-    return fromName<Density>(kDensityNames, value, std::identity());
-}
-
 platform::TextCurve::Family Theme::getFamily(Font role) noexcept {
     using Family = platform::TextCurve::Family;
     switch (role) {
@@ -439,7 +403,7 @@ void Theme::readFontFiles(Theme& theme, const core::Json& section) {
 
 void Theme::readFonts(Theme& theme, const core::Json& section) {
     for (const auto& [key, value] : section.items()) {
-        const std::optional<Font> role = fontFromName(key);
+        const std::optional<Font> role = core::EnumNames<Font>::fromName(key);
         if (!role || !value.is_object()) {
             throw std::invalid_argument("The theme font \"" + key + "\" must be a known role with an object value.");
         }
@@ -476,7 +440,7 @@ void Theme::readFonts(Theme& theme, const core::Json& section) {
 
 void Theme::readSurfaces(Theme& theme, const core::Json& section, const TextureLoader& loadTexture) {
     for (const auto& [key, value] : section.items()) {
-        const std::optional<Surface> role = surfaceFromName(key);
+        const std::optional<Surface> role = core::EnumNames<Theme::Surface>::fromName(key);
         if (!role) {
             throw std::invalid_argument("The theme has no surface named \"" + key + "\".");
         }
@@ -496,7 +460,7 @@ void Theme::readSurfaces(Theme& theme, const core::Json& section, const TextureL
 
 void Theme::readSounds(Theme& theme, const core::Json& section) {
     for (const auto& [key, value] : section.items()) {
-        const std::optional<Sound> role = soundFromName(key);
+        const std::optional<Sound> role = core::EnumNames<Theme::Sound>::fromName(key);
         if (!role) {
             throw std::invalid_argument("The theme has no sound named \"" + key + "\".");
         }
@@ -787,7 +751,7 @@ void Theme::readTokens(Theme& theme, const core::Json& section) {
     }
 
     const core::Json& value = section.at("density");
-    const std::optional<Density> named = value.is_string() ? densityFromName(value.get<std::string>()) : std::nullopt;
+    const std::optional<Density> named = value.is_string() ? core::EnumNames<Theme::Density>::fromName(value.get<std::string>()) : std::nullopt;
     if (!named) {
         throw std::invalid_argument("The density of the theme must be \"compact\", \"standard\" or \"comfortable\".");
     }
@@ -798,7 +762,7 @@ void Theme::readTokens(Theme& theme, const core::Json& section) {
 void Theme::readLengths(Theme& theme, const core::Json& section, std::string_view group) {
     for (const auto& [key, value] : section.items()) {
         const std::string name = std::string(group) + "." + key;
-        const std::optional<Length> token = lengthFromName(name);
+        const std::optional<Length> token = Theme::LengthTokens::fromName(name);
         if (!token) {
             throw std::invalid_argument("The theme has no token named \"" + name + "\".");
         }
@@ -876,7 +840,7 @@ Theme::Cast Theme::readCast(const core::Json& value, const std::string& context,
 void Theme::readMotion(Theme& theme, const core::Json& section) {
     core::JsonValidator::requireKnownKeys(section, {"durations", "easings", "springs"}, "the motion of the theme");
     for (const auto& [key, value] : readSection(section, "durations").items()) {
-        const std::optional<Duration> token = durationFromName(key);
+        const std::optional<Duration> token = core::EnumNames<Theme::Duration>::fromName(key);
         if (!token) {
             throw std::invalid_argument("The theme has no duration named \"" + key + "\".");
         }
@@ -885,7 +849,7 @@ void Theme::readMotion(Theme& theme, const core::Json& section) {
     }
 
     for (const auto& [key, value] : readSection(section, "easings").items()) {
-        const std::optional<Easing> token = easingFromName(key);
+        const std::optional<Easing> token = core::EnumNames<Theme::Easing>::fromName(key);
         if (!token) {
             throw std::invalid_argument("The theme has no easing named \"" + key + "\".");
         }
@@ -911,7 +875,7 @@ void Theme::readMotion(Theme& theme, const core::Json& section) {
     }
 
     for (const auto& [key, value] : readSection(section, "springs").items()) {
-        const std::optional<Spring> token = springFromName(key);
+        const std::optional<Spring> token = core::EnumNames<Theme::Spring>::fromName(key);
         if (!token || !value.is_object()) {
             throw std::invalid_argument("The spring \"" + key + "\" must be \"snappy\" or \"bouncy\" with an object value.");
         }
@@ -931,7 +895,7 @@ void Theme::readMotion(Theme& theme, const core::Json& section) {
 
 void Theme::readTypeScale(Theme& theme, const core::Json& section) {
     for (const auto& [key, value] : section.items()) {
-        const std::optional<TypeRole> role = typeRoleFromName(key);
+        const std::optional<TypeRole> role = core::EnumNames<Theme::TypeRole>::fromName(key);
         if (!role || !value.is_object()) {
             throw std::invalid_argument("The type step \"" + key + "\" must be a step of the type scale, such as \"bodyLarge\", with an object value.");
         }

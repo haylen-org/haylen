@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadLabels.hpp"
@@ -70,7 +71,12 @@ class KeyCapture final : public Component {
         Axis,
     };
 
-    static constexpr std::array<std::string_view, 4> kSourceNames{"key", "mouse", "button", "axis"};
+    // The sources of a binding by the prefixes that bindings write, such as `key` in `key:space`.
+    class Sources final : public core::EnumTable<Source, Sources> {
+      public:
+        static constexpr std::array<Entry, 4> kNames{{{"key", Value::Key}, {"mouse", Value::Mouse}, {"button", Value::Button}, {"axis", Value::Axis}}};
+    };
+
     static constexpr std::array<std::string_view, 4> kFacePlaces{"south", "east", "west", "north"};
     static constexpr std::array<std::string_view, 4> kLetters{"A", "B", "X", "Y"};
     static constexpr std::array<std::string_view, 4> kSwappedLetters{"B", "A", "Y", "X"};

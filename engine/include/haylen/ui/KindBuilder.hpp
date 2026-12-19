@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <initializer_list>
@@ -13,6 +14,7 @@
 #include <typeinfo>
 #include <utility>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -66,10 +68,15 @@ template <typename Kind> class KindBuilder final {
         return *this;
     }
 
-    // Declares a property that takes one of the names of a table of the kind, such as `{"start", Alignment::Start}`, held by a value of the table or by an optional one that a missing property leaves empty.
-    template <const auto& Choices, auto... Path> KindBuilder& choice(std::string propertyName, KindDescriptor::Options options = {}) {
-        const KindDescriptor::Property& added = descriptor.properties.emplace_back(propertyName, options, &readChoice<Choices, Path...>, &writeChoice<Choices, Path...>, nullptr);
-        const core::TypeDescriptor::Property::Access access{.kind = core::Variant::Kind::Integer, .nullable = core::Variant::isOptional<ValueAt<Path...>>(), .reader = &readChoiceVariant<Choices, Path...>, .writer = &writeChoiceVariant<Choices, Path...>, .enumName = &choiceName<Choices>, .enumValue = &choiceValue<Choices>, .context = &added};
+    // Declares a property that takes one of the names of the `core::EnumNames` of its enum, held by a value of the enum or by an optional one that a missing property leaves empty.
+    template <auto... Path> KindBuilder& choice(std::string propertyName, KindDescriptor::Options options = {}) {
+        return choiceOf<kEveryChoice<ChoiceAt<Path...>>, Path...>(std::move(propertyName), options);
+    }
+
+    // Declares a property that takes the names of the values of its enum that `Allowed` lists, in the order that tools number them.
+    template <const auto& Allowed, auto... Path> KindBuilder& choiceOf(std::string propertyName, KindDescriptor::Options options = {}) {
+        const KindDescriptor::Property& added = descriptor.properties.emplace_back(propertyName, options, &readChoice<Allowed, Path...>, &writeChoice<Path...>, nullptr);
+        const core::TypeDescriptor::Property::Access access{.kind = core::Variant::Kind::Integer, .nullable = core::Variant::isOptional<ValueAt<Path...>>(), .reader = &readChoiceVariant<Allowed, Path...>, .writer = &writeChoiceVariant<Allowed, Path...>, .enumName = &choiceName<Allowed>, .enumValue = &choiceValue<Allowed>, .context = &added};
         addTypeProperty(std::move(propertyName), access, options);
         return *this;
     }
@@ -118,7 +125,8 @@ template <typename Kind> class KindBuilder final {
         using Type = Value;
     };
 
-    template <const auto& Choices> using ChoiceOf = typename std::remove_cvref_t<decltype(Choices)>::value_type::second_type;
+    template <auto... Path> using ChoiceAt = typename Plain<ValueAt<Path...>>::Type;
+    template <typename Choice> static constexpr auto kEveryChoice = core::EnumNames<Choice>::values();
 
     // An infinite end of a range reads as the limit of the type, which messages leave out.
     template <typename Number> [[nodiscard]] static Number toBound(double value, bool lower) noexcept {
@@ -177,20 +185,17 @@ template <typename Kind> class KindBuilder final {
         values[property.getName()] = member.has_value() ? PropertyWriter::toJson(*member) : core::Json("auto");
     }
 
-    template <const auto& Choices, auto... Path> static void readChoice(const KindDescriptor::Property& property, PropertyReader& reader, Component& component) {
-        using Choice = ChoiceOf<Choices>;
-        const std::span<const std::pair<std::string_view, Choice>> names(Choices);
-        reader.template readChoice<Choice>(property.getName(), property.getInvalidation(), reach<Path...>(static_cast<Kind&>(component)), names);
+    template <const auto& Allowed, auto... Path> static void readChoice(const KindDescriptor::Property& property, PropertyReader& reader, Component& component) {
+        reader.template readChoice<ChoiceAt<Path...>>(property.getName(), property.getInvalidation(), reach<Path...>(static_cast<Kind&>(component)), Allowed);
     }
 
-    template <const auto& Choices, auto... Path> static void writeChoice(const KindDescriptor::Property& property, const Component& component, core::Json& values) {
-        using Choice = ChoiceOf<Choices>;
-        const std::span<const std::pair<std::string_view, Choice>> names(Choices);
+    template <auto... Path> static void writeChoice(const KindDescriptor::Property& property, const Component& component, core::Json& values) {
+        using Choice = ChoiceAt<Path...>;
         const auto& member = reach<Path...>(static_cast<const Kind&>(component));
         if constexpr (std::is_same_v<ValueAt<Path...>, Choice>) {
-            values[property.getName()] = PropertyWriter::toChoice<Choice>(member, names);
+            values[property.getName()] = PropertyWriter::toChoice(member);
         } else if (member.has_value()) {
-            values[property.getName()] = PropertyWriter::toChoice<Choice>(*member, names);
+            values[property.getName()] = PropertyWriter::toChoice(*member);
         }
     }
 
@@ -249,55 +254,50 @@ template <typename Kind> class KindBuilder final {
         }
     }
 
-    template <const auto& Choices> [[nodiscard]] static std::string_view choiceName(std::int64_t value) {
-        return value >= 0 && static_cast<std::size_t>(value) < Choices.size() ? Choices[static_cast<std::size_t>(value)].first : std::string_view();
+    template <const auto& Allowed> [[nodiscard]] static std::string_view choiceName(std::int64_t value) {
+        return value >= 0 && static_cast<std::size_t>(value) < Allowed.size() ? core::EnumNames<typename std::remove_cvref_t<decltype(Allowed)>::value_type>::name(Allowed[static_cast<std::size_t>(value)]) : std::string_view();
     }
 
-    template <const auto& Choices> [[nodiscard]] static std::optional<std::int64_t> choiceValue(std::string_view value) {
-        for (std::size_t index = 0; index < Choices.size(); ++index) {
-            if (Choices[index].first == value) {
-                return static_cast<std::int64_t>(index);
-            }
-        }
-
-        return std::nullopt;
+    template <const auto& Allowed> [[nodiscard]] static std::optional<std::int64_t> choiceValue(std::string_view value) {
+        const auto choice = core::EnumNames<typename std::remove_cvref_t<decltype(Allowed)>::value_type>::fromName(value);
+        return choice.has_value() ? positionOf<Allowed>(*choice) : std::nullopt;
     }
 
-    template <const auto& Choices> [[nodiscard]] static core::Variant indexOf(const ChoiceOf<Choices>& value) {
-        for (std::size_t index = 0; index < Choices.size(); ++index) {
-            if (Choices[index].second == value) {
-                return core::Variant::fromInteger(static_cast<std::int64_t>(index));
-            }
-        }
-
-        return core::Variant();
+    template <const auto& Allowed> [[nodiscard]] static std::optional<std::int64_t> positionOf(const typename std::remove_cvref_t<decltype(Allowed)>::value_type& value) {
+        const auto found = std::ranges::find(Allowed, value);
+        return found != Allowed.end() ? std::optional<std::int64_t>(found - Allowed.begin()) : std::nullopt;
     }
 
-    template <const auto& Choices, auto... Path> [[nodiscard]] static core::Variant readChoiceVariant(const void*, const void* object) {
+    template <const auto& Allowed> [[nodiscard]] static core::Variant indexOf(const typename std::remove_cvref_t<decltype(Allowed)>::value_type& value) {
+        const std::optional<std::int64_t> position = positionOf<Allowed>(value);
+        return position.has_value() ? core::Variant::fromInteger(*position) : core::Variant();
+    }
+
+    template <const auto& Allowed, auto... Path> [[nodiscard]] static core::Variant readChoiceVariant(const void*, const void* object) {
         const auto& member = reach<Path...>(*static_cast<const Kind*>(object));
-        if constexpr (std::is_same_v<ValueAt<Path...>, ChoiceOf<Choices>>) {
-            return indexOf<Choices>(member);
+        if constexpr (std::is_same_v<ValueAt<Path...>, ChoiceAt<Path...>>) {
+            return indexOf<Allowed>(member);
         } else {
-            return member.has_value() ? indexOf<Choices>(*member) : core::Variant();
+            return member.has_value() ? indexOf<Allowed>(*member) : core::Variant();
         }
     }
 
-    template <const auto& Choices, auto... Path> static void writeChoiceVariant(const void* context, void* object, const core::Variant& value) {
+    template <const auto& Allowed, auto... Path> static void writeChoiceVariant(const void* context, void* object, const core::Variant& value) {
         const auto& property = *static_cast<const KindDescriptor::Property*>(context);
         Kind& kind = *static_cast<Kind*>(object);
         auto& member = reach<Path...>(kind);
         ValueAt<Path...> previous = member;
         if (value.isNil()) {
-            if constexpr (!std::is_same_v<ValueAt<Path...>, ChoiceOf<Choices>>) {
+            if constexpr (!std::is_same_v<ValueAt<Path...>, ChoiceAt<Path...>>) {
                 member.reset();
             }
         } else {
             const std::int64_t index = value.getInteger();
-            if (index < 0 || static_cast<std::size_t>(index) >= Choices.size()) {
+            if (index < 0 || static_cast<std::size_t>(index) >= Allowed.size()) {
                 throw std::invalid_argument("The value " + std::to_string(index) + " is not a choice of the property \"" + property.getName() + "\".");
             }
 
-            member = Choices[static_cast<std::size_t>(index)].second;
+            member = Allowed[static_cast<std::size_t>(index)];
         }
 
         settle(kind, property, previous, member);

@@ -19,9 +19,9 @@ void Label::describe(KindBuilder<Label>& builder) {
     const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
     builder.name("Label");
     builder.property<&Label::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
-    builder.choice<Theme::kFontNames, &Label::font>("font", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&Label::font>("font", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Label::color>("color", {.invalidation = Invalidation::kPaint, .flags = inspected});
-    builder.choice<Typography::kAlignments, &Label::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choiceOf<Typography::kAlignments, &Label::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&Label::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Label::outline>("outline", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
     builder.property<&Label::outlineWidth>("outlineWidth", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = 16.0, .flags = animated});

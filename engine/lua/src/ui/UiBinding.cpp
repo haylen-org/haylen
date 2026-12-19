@@ -68,58 +68,6 @@ template <> struct Type<haylen::ui::Gui> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::ui::FocusNavigator::Owner> {
-    static constexpr std::array<std::pair<std::string_view, haylen::ui::FocusNavigator::Owner>, 3> kOwners{{{"none", haylen::ui::FocusNavigator::Owner::None}, {"control", haylen::ui::FocusNavigator::Owner::Control}, {"playArea", haylen::ui::FocusNavigator::Owner::PlayArea}}};
-
-    static std::optional<haylen::ui::FocusNavigator::Owner> fromName(std::string_view name) {
-        for (const auto& [candidate, owner] : kOwners) {
-            if (candidate == name) {
-                return owner;
-            }
-        }
-
-        return std::nullopt;
-    }
-
-    static std::string_view name(haylen::ui::FocusNavigator::Owner value) {
-        for (const auto& [candidate, owner] : kOwners) {
-            if (owner == value) {
-                return candidate;
-            }
-        }
-
-        return kOwners.front().first;
-    }
-};
-
-template <> struct EnumNames<haylen::ui::Placement> {
-    static constexpr std::array<std::pair<std::string_view, haylen::ui::Placement>, 3> kPlacements{{{"safe", haylen::ui::Placement::Safe}, {"screen", haylen::ui::Placement::Screen}, {"region", haylen::ui::Placement::Region}}};
-
-    static std::optional<haylen::ui::Placement> fromName(std::string_view name) {
-        for (const auto& [candidate, placement] : kPlacements) {
-            if (candidate == name) {
-                return placement;
-            }
-        }
-
-        return std::nullopt;
-    }
-
-    static std::string_view name(haylen::ui::Placement value) {
-        for (const auto& [candidate, placement] : kPlacements) {
-            if (placement == value) {
-                return candidate;
-            }
-        }
-
-        return kPlacements.front().first;
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::ui {
 
 haylen::plugins::UiPlugin& UiBinding::getPlugin(lua_State* L) {
@@ -391,7 +339,7 @@ void UiBinding::listenToHandlers(lua_State* L, haylen::ui::Gui& gui, int handler
 void UiBinding::listenToEvents(lua_State* L, haylen::ui::Gui& gui, std::string_view id, int events) {
     lua_pushnil(L);
     while (lua_next(L, events) != 0) {
-        if (const std::optional<haylen::ui::Component::Notice> notice = haylen::ui::Component::noticeFromName(lua::Stack::read<std::string_view>(L, -2))) {
+        if (const std::optional<haylen::ui::Component::Notice> notice = haylen::core::EnumNames<haylen::ui::Component::Notice>::fromName(lua::Stack::read<std::string_view>(L, -2))) {
             gui.listen(id, *notice, true);
         }
 
@@ -646,7 +594,7 @@ int UiBinding::guiRemoveHandler(lua_State* L) {
     lua_pushnil(L);
     lua_setfield(L, -2, event.c_str());
 
-    if (const std::optional<haylen::ui::Component::Notice> notice = haylen::ui::Component::noticeFromName(event)) {
+    if (const std::optional<haylen::ui::Component::Notice> notice = haylen::core::EnumNames<haylen::ui::Component::Notice>::fromName(event)) {
         self.listen(id, *notice, false);
     }
 
@@ -928,7 +876,7 @@ float UiBinding::readThemeDuration(lua_State* L, int index, const haylen::ui::Th
     }
 
     const std::string_view name = lua_type(L, index) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, index) : std::string_view();
-    const std::optional<haylen::ui::Theme::Duration> token = name.starts_with(haylen::ui::Theme::kMotionPrefix) ? haylen::ui::Theme::durationFromName(name.substr(haylen::ui::Theme::kMotionPrefix.size())) : std::nullopt;
+    const std::optional<haylen::ui::Theme::Duration> token = name.starts_with(haylen::ui::Theme::kMotionPrefix) ? haylen::core::EnumNames<haylen::ui::Theme::Duration>::fromName(name.substr(haylen::ui::Theme::kMotionPrefix.size())) : std::nullopt;
     if (!token) {
         luaL_error(L, "The duration of a theme transition must be a number of seconds or a duration of the theme: \"motion.short\", \"motion.medium\" or \"motion.long\".");
     }
@@ -957,7 +905,7 @@ haylen::ui::Theme::Bezier UiBinding::readThemeEasing(lua_State* L, int index, co
     }
 
     const std::string_view name = lua_type(L, index) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, index) : std::string_view();
-    const std::optional<haylen::ui::Theme::Easing> token = name.starts_with(haylen::ui::Theme::kMotionPrefix) ? haylen::ui::Theme::easingFromName(name.substr(haylen::ui::Theme::kMotionPrefix.size())) : std::nullopt;
+    const std::optional<haylen::ui::Theme::Easing> token = name.starts_with(haylen::ui::Theme::kMotionPrefix) ? haylen::core::EnumNames<haylen::ui::Theme::Easing>::fromName(name.substr(haylen::ui::Theme::kMotionPrefix.size())) : std::nullopt;
     if (!token) {
         luaL_error(L, "The easing of a theme transition must be an easing of the theme, such as \"motion.standard\" or \"motion.emphasized\", or the four numbers of a cubic Bezier.");
     }
@@ -970,7 +918,7 @@ int UiBinding::themeToken(lua_State* L) {
     using Theme = haylen::ui::Theme;
     const std::string_view name = lua::Stack::read<std::string_view>(L, 1);
     const Theme& theme = getPlugin(L).getTheme();
-    if (const std::optional<Theme::Length> length = Theme::lengthFromName(name)) {
+    if (const std::optional<Theme::Length> length = Theme::LengthTokens::fromName(name)) {
         lua::Stack::push(L, theme.getLength(*length));
         return 1;
     }
@@ -986,7 +934,7 @@ int UiBinding::themeToken(lua_State* L) {
     }
 
     if (name.starts_with(Theme::kTypePrefix)) {
-        if (const std::optional<Theme::TypeRole> step = Theme::typeRoleFromName(name.substr(Theme::kTypePrefix.size()))) {
+        if (const std::optional<Theme::TypeRole> step = haylen::core::EnumNames<haylen::ui::Theme::TypeRole>::fromName(name.substr(Theme::kTypePrefix.size()))) {
             pushTypeStyle(L, theme.getType(*step));
             return 1;
         }
@@ -994,18 +942,18 @@ int UiBinding::themeToken(lua_State* L) {
 
     if (name.starts_with(Theme::kMotionPrefix)) {
         const std::string_view token = name.substr(Theme::kMotionPrefix.size());
-        if (const std::optional<Theme::Duration> duration = Theme::durationFromName(token)) {
+        if (const std::optional<Theme::Duration> duration = haylen::core::EnumNames<haylen::ui::Theme::Duration>::fromName(token)) {
             lua::Stack::push(L, theme.getDuration(*duration));
             return 1;
         }
 
-        if (const std::optional<Theme::Easing> easing = Theme::easingFromName(token)) {
+        if (const std::optional<Theme::Easing> easing = haylen::core::EnumNames<haylen::ui::Theme::Easing>::fromName(token)) {
             const Theme::Bezier& curve = theme.getEasing(*easing);
             lua::Stack::push(L, std::vector<float>{curve.x1, curve.y1, curve.x2, curve.y2});
             return 1;
         }
 
-        if (const std::optional<Theme::Spring> spring = Theme::springFromName(token)) {
+        if (const std::optional<Theme::Spring> spring = haylen::core::EnumNames<haylen::ui::Theme::Spring>::fromName(token)) {
             const Theme::SpringValues& values = theme.getSpring(*spring);
             lua_createtable(L, 0, 3);
             setField(L, "stiffness", values.stiffness);
@@ -1130,7 +1078,7 @@ int UiBinding::removeImage(lua_State* L) {
 // Returns a font role of the active theme as `{font, size, lineHeight, bold, italic, ligatures}`, where a line is as tall as one the face of the role lays out at its size.
 int UiBinding::themeFont(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
-    const std::optional<haylen::ui::Theme::Font> role = haylen::ui::Theme::fontFromName(name);
+    const std::optional<haylen::ui::Theme::Font> role = haylen::core::EnumNames<haylen::ui::Theme::Font>::fromName(name);
     if (!role) {
         return luaL_error(L, "The theme has no font role named \"%s\".", name.c_str());
     }
@@ -1159,7 +1107,7 @@ int UiBinding::themeFont(lua_State* L) {
 // Returns the image of a surface of the active theme as `{slice, scale, padding = {top, right, bottom, left}, tint, colorize}`, or `nil` for a surface painted with flat colors.
 int UiBinding::themeSurface(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
-    const std::optional<haylen::ui::Theme::Surface> role = haylen::ui::Theme::surfaceFromName(name);
+    const std::optional<haylen::ui::Theme::Surface> role = haylen::core::EnumNames<haylen::ui::Theme::Surface>::fromName(name);
     if (!role) {
         return luaL_error(L, "The theme has no surface named \"%s\".", name.c_str());
     }
@@ -1200,7 +1148,7 @@ int UiBinding::themeSurface(lua_State* L) {
 // Returns the sound the active theme gives an interaction as `{sound, bus, volume, interval}`, or `nil` for an interaction that plays nothing.
 int UiBinding::themeSound(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
-    const std::optional<haylen::ui::Theme::Sound> role = haylen::ui::Theme::soundFromName(name);
+    const std::optional<haylen::ui::Theme::Sound> role = haylen::core::EnumNames<haylen::ui::Theme::Sound>::fromName(name);
     if (!role) {
         return luaL_error(L, "The theme has no sound named \"%s\".", name.c_str());
     }
@@ -1398,7 +1346,7 @@ int UiBinding::direction(lua_State* L) {
 // Sets how large the interface draws with `setScaleMode('design' or 'physical')`.
 int UiBinding::setScaleMode(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 1);
-    const std::optional<haylen::ui::Scaling::Mode> mode = haylen::ui::Scaling::modeFromName(name);
+    const std::optional<haylen::ui::Scaling::Mode> mode = haylen::core::EnumNames<haylen::ui::Scaling::Mode>::fromName(name);
     if (!mode) {
         return luaL_error(L, "The UI scale mode \"%s\" is unknown. It is \"design\" or \"physical\".", std::string(name).c_str());
     }
@@ -1411,7 +1359,7 @@ int UiBinding::setScaleMode(lua_State* L) {
 }
 
 int UiBinding::scaleMode(lua_State* L) {
-    lua::Stack::push(L, haylen::ui::Scaling::modeName(getPlugin(L).getScaling().mode));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::Scaling::Mode>::name(getPlugin(L).getScaling().mode));
     return 1;
 }
 

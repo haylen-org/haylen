@@ -7,7 +7,7 @@ namespace haylen::ui {
 void TextField::describe(KindBuilder<TextField>& builder) {
     builder.name("TextField").parts({"surface", "text", "placeholder"}).event<TextEntry::Changed>().event<TextEntry::Submitted>();
     describeTextEntry(builder);
-    builder.choice<kKeyboards, &TextField::keyboard>("keyboard", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.choiceOf<kKeyboards, &TextField::keyboard>("keyboard", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
 }
 
 void TextField::render(Context& context, const math::Rect&) {

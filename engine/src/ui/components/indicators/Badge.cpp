@@ -18,7 +18,7 @@ void Badge::describe(KindBuilder<Badge>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("Badge").parts({"surface", "label"});
     builder.property<&Badge::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
-    builder.choice<Widgets::kTones, &Badge::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choice<&Badge::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&Badge::solid>("solid", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 

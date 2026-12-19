@@ -27,7 +27,7 @@ void NumberField::describe(KindBuilder<NumberField>& builder) {
     builder.property<&NumberField::maximum>("max", {.invalidation = measured, .flags = animated});
     builder.property<&NumberField::step>("step", {.invalidation = measured, .minimum = 0.0, .flags = animated});
     builder.property<&NumberField::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
-    builder.choice<platform::TextInput::kReturnKeys, &NumberField::returnKey>("returnKey", {.invalidation = Invalidation::kNone, .flags = {.inspect = true}});
+    builder.choice<&NumberField::returnKey>("returnKey", {.invalidation = Invalidation::kNone, .flags = {.inspect = true}});
 }
 
 void NumberField::completeProperties(const PropertyReader& reader) {
