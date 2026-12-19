@@ -3,6 +3,7 @@ local animation3d = require('haylen.animation3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local types = require('haylen.types')
 local ui = require('haylen.ui')
 
 local NodeMeshes = require('categories.animation-3d.node-meshes')
@@ -126,15 +127,15 @@ function Components:attach()
     animation3d.animator(self.component):addClip(self.spin)
 end
 
--- Every registered component type with its phases and its properties.
+-- Every registered component type with its phases and the properties that the type registry describes for its settings.
 function Components.describeTypes()
     local lines = {}
-    for _, type in ipairs(nodes3d.componentTypes()) do
+    for _, componentType in ipairs(nodes3d.componentTypes()) do
         local names = {}
-        for _, property in ipairs(type.properties) do
+        for _, property in ipairs(types.describe(componentType.type).properties) do
             names[#names + 1] = property.name
         end
-        lines[#lines + 1] = string.format('%s runs in %s and takes %s', type.name, table.concat(type.phases, ' and '), table.concat(names, ', '))
+        lines[#lines + 1] = string.format('%s runs in %s and takes %s', componentType.name, table.concat(componentType.phases, ' and '), table.concat(names, ', '))
     end
     return lines
 end
@@ -142,8 +143,8 @@ end
 -- The engine registers the animator and the bone attachment, each with its phases and properties.
 function Components:checkTypes()
     local found = {}
-    for _, type in ipairs(nodes3d.componentTypes()) do
-        found[type.name] = #type.properties
+    for _, componentType in ipairs(nodes3d.componentTypes()) do
+        found[componentType.name] = #types.describe(componentType.type).properties
     end
     local ok = found.animator == 5 and found.boneAttachment == 3
     self.results:set('types', ok and 'pass' or 'fail', 'The component types list their properties', string.format('The tree knows %d component types: %s.', #self.types, table.concat(self.types, '. ')))

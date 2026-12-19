@@ -83,8 +83,8 @@ TEST_F(Animator3DLuaTest, ClonesAndRefuses) {
     EXPECT_NE(lua("animator.clip = 'run'").find("holds no clip named \"run\". Add the clip to the animator first."), std::string::npos);
     EXPECT_NE(lua("animator:addClip(walk)").find("holds a clip named \"walk\" already."), std::string::npos);
     EXPECT_NE(lua("animator:modelMatrix('Hand')").find("The animator has no skeleton, so it has no pose."), std::string::npos);
-    EXPECT_NE(lua("character:find('Hips'):addComponent('animator', {volume = 1})").find("An animator has no property \"volume\"."), std::string::npos);
-    EXPECT_NE(lua("component:set('loop', 'twice')").find("The animator property \"loop\" takes \"loop\", \"once\" or \"pingPong\"."), std::string::npos);
+    EXPECT_NE(lua("character:find('Hips'):addComponent('animator', {volume = 1})").find("The \"animator\" component has no property \"volume\"."), std::string::npos);
+    EXPECT_NE(lua("component:set('loop', 'twice')").find("The property \"loop\" of \"AnimatorComponent3D\" has no value named \"twice\"."), std::string::npos);
     EXPECT_EQ(lua("component:remove() return tostring(animator.valid)"), "false");
     EXPECT_NE(lua("return animator.time").find("holds no \"animator\" component."), std::string::npos);
 }

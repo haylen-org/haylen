@@ -20,14 +20,28 @@
 #include "haylen/3d/nodes/ComponentPool3D.hpp"
 #include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
 
 namespace haylen::animation3d {
 
 // The `animator` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase.
 class AnimatorComponent3D final : public nodes3d::ComponentType3D {
   public:
+    // The settings of an animator, which describe its properties: the clip it plays by name, the time in the clip, how fast and how it plays, and whether it is paused.
+    struct Settings {
+        std::string clip{};
+        float time = 0.0F;
+        float speed = 1.0F;
+        ClipPlayer3D::Loop loop = ClipPlayer3D::Loop::Loop;
+        bool paused = false;
+
+        static void describe(core::TypeBuilder<Settings>& type);
+    };
+
     // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
     struct Listeners {
         core::Signal<const Clip3D::Event&> eventFired;
@@ -83,17 +97,16 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
 
     class Pool final : public nodes3d::ComponentPool3D {
       public:
-        explicit Pool(std::shared_ptr<Queue> events) noexcept : queue(std::move(events)) {}
+        Pool(const AnimatorComponent3D& componentType, std::shared_ptr<Queue> events);
         ~Pool() override;
 
         Pool(const Pool&) = delete;
         Pool& operator=(const Pool&) = delete;
 
-        void add(const nodes3d::Node3D& node, const core::Json& options) override;
+        void add(const nodes3d::Node3D& node, std::span<const Value> values) override;
         void remove(std::size_t index) override;
-        [[nodiscard]] core::Json get(std::size_t index, std::string_view property) const override;
-        void set(std::size_t index, std::string_view property, const core::Json& value) override;
-        [[nodiscard]] core::Json save(std::size_t index) const override;
+        [[nodiscard]] core::Variant get(std::size_t index, const core::TypeDescriptor::Property& property) const override;
+        void set(std::size_t index, const core::TypeDescriptor::Property& property, const core::Variant& value) override;
         void copy(std::size_t index, const nodes3d::Node3D& node) override;
         void run(Phase phase, const Batch& batch) override;
 
@@ -127,15 +140,19 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
 
       private:
         [[nodiscard]] static std::optional<Part> partOf(const Track3D& track) noexcept;
-        [[nodiscard]] static core::Json read(const Animator& animator, std::string_view property);
-        static void write(Animator& animator, std::string_view property, const core::Json& value);
-        [[nodiscard]] static std::string unknown(std::string_view property);
+
+        // Writes every property but the clip into the animator, with the checks of the setters.
+        void write(Animator& animator, const core::TypeDescriptor::Property& property, const core::Variant& value) const;
         static void writeBones(Animator& animator);
         static void writeNodes(const Animator& animator);
         [[nodiscard]] static nodes3d::Node3D findNode(const nodes3d::Node3D& root, std::string_view name);
 
         std::shared_ptr<Queue> queue;
         std::vector<std::unique_ptr<Animator>> animators;
+        const core::TypeDescriptor::Property& clipProperty;
+        const core::TypeDescriptor::Property& timeProperty;
+        const core::TypeDescriptor::Property& speedProperty;
+        const core::TypeDescriptor::Property& loopProperty;
     };
 
     // The pool and the state of the animator of a component.
@@ -144,7 +161,7 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
         Animator& animator;
     };
 
-    AnimatorComponent3D();
+    explicit AnimatorComponent3D(core::TypeRegistry& types);
 
     // Finds the animator of a component of this type, with the errors of `ComponentStore3D::locate`.
     [[nodiscard]] static Target find(const nodes3d::Component3D& component);
@@ -155,9 +172,6 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return kPhases;
     }
-    [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
-        return properties;
-    }
     [[nodiscard]] std::unique_ptr<nodes3d::ComponentPool3D> createPool(nodes3d::NodeTree3D& tree) const override;
 
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
@@ -166,7 +180,6 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
   private:
     static constexpr std::array<Phase, 1> kPhases{Phase::Update};
 
-    std::array<Property, 5> properties;
     std::shared_ptr<Queue> queue = std::make_shared<Queue>();
 };
 
