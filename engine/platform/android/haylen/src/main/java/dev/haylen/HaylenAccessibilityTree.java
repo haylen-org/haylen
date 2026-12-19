@@ -399,7 +399,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
     private static String classOf(String role) {
         return switch (role) {
-            case "button", "tab" -> "android.widget.Button";
+            case "button", "tab", "menuItem" -> "android.widget.Button";
             case "checkBox" -> "android.widget.CheckBox";
             case "switch" -> "android.widget.Switch";
             case "radioButton" -> "android.widget.RadioButton";
