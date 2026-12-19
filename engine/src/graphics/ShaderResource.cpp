@@ -1,6 +1,7 @@
 #include "graphics/ShaderResource.hpp"
 
 #include <algorithm>
+#include <bitset>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -79,79 +80,80 @@ gpu::Device::SamplerType ShaderResource::readSamplerType(std::uint8_t value) {
 }
 
 // Every slot the program declares needs a binding in every language. SPIR-V and the language of a port name the descriptor set and the binding of each slot, WGSL places the uniform blocks in the bind group 0 and the textures and samplers in 1, and the other languages have no sets.
-std::vector<ShaderResource::Binding> ShaderResource::readBindings(const std::vector<ShaderPackage::Binding>& entries, std::span<const int> slots, gpu::Device::Language language) {
-    std::vector<Binding> bindings;
-    for (const int slot : slots) {
-        const auto found = std::ranges::find(entries, slot, &ShaderPackage::Binding::slot);
-        if (found == entries.end()) {
-            throw ShaderPackageError(ShaderPackageError::Problem::MissingBinding);
-        }
-
-        const int set = isBinary(language) || language == gpu::Device::Language::Wgsl ? found->set : 0;
-        bindings.push_back({.slot = slot, .binding = found->binding, .set = set});
+ShaderResource::Binding ShaderResource::readBinding(const std::vector<ShaderPackage::Binding>& entries, int slot, gpu::Device::Language language) {
+    const auto found = std::ranges::find(entries, slot, &ShaderPackage::Binding::slot);
+    if (found == entries.end()) {
+        throw ShaderPackageError(ShaderPackageError::Problem::MissingBinding);
     }
 
-    return bindings;
+    const int set = isBinary(language) || language == gpu::Device::Language::Wgsl ? found->set : 0;
+    return {.slot = slot, .binding = found->binding, .set = set};
 }
 
 ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layout& layout) {
     LayoutInfo info;
+    info.attributes.reserve(layout.attributes.size());
     for (const ShaderPackage::Attribute& attribute : layout.attributes) {
         info.attributes.push_back({.location = readSlot(attribute.location, gpu::Device::kMaxAttributes), .name = attribute.name});
     }
 
-    std::vector<int> blockSlots;
+    info.blocks.reserve(layout.blocks.size());
+    std::bitset<gpu::Device::kMaxBlocks> blockSlots;
     for (const ShaderPackage::Block& block : layout.blocks) {
         Block read{.name = block.name, .stage = readStage(block.stage), .slot = readSlot(block.slot, gpu::Device::kMaxBlocks), .size = readBlockSize(block.size)};
-        if (std::ranges::find(blockSlots, read.slot) != blockSlots.end()) {
+        if (blockSlots.test(static_cast<std::size_t>(read.slot))) {
             throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
         }
 
-        blockSlots.push_back(read.slot);
+        blockSlots.set(static_cast<std::size_t>(read.slot));
         info.blocks.push_back(std::move(read));
     }
 
     // A storage buffer holds bytes before its array without a size or an array of whole words, as the compiler lays it out by the std430 rules.
-    std::vector<int> storageSlots;
+    info.storageBuffers.reserve(layout.storageBuffers.size());
+    std::bitset<gpu::Device::kMaxStorageBuffers> storageSlots;
     for (const ShaderPackage::StorageBuffer& buffer : layout.storageBuffers) {
         StorageInfo read{.name = buffer.name, .stage = readStage(buffer.stage), .slot = readSlot(buffer.slot, gpu::Device::kMaxStorageBuffers), .size = buffer.size, .stride = buffer.stride};
         if ((read.size == 0 && read.stride == 0) || read.size % 4 != 0 || read.stride % 4 != 0) {
             throw ShaderPackageError(ShaderPackageError::Problem::BlockSize);
         }
 
-        if (std::ranges::find(storageSlots, read.slot) != storageSlots.end()) {
+        if (storageSlots.test(static_cast<std::size_t>(read.slot))) {
             throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
         }
 
-        storageSlots.push_back(read.slot);
+        storageSlots.set(static_cast<std::size_t>(read.slot));
         info.storageBuffers.push_back(std::move(read));
     }
 
-    std::vector<int> textureSlots;
+    info.textures.reserve(layout.textures.size());
+    std::bitset<gpu::Device::kMaxTextures> textureSlots;
     for (const ShaderPackage::Texture& texture : layout.textures) {
         TextureInfo read{.name = texture.name, .stage = readStage(texture.stage), .slot = readSlot(texture.slot, gpu::Device::kMaxTextures), .type = readTextureType(texture.type), .sampleType = readSampleType(texture.sampleType), .multisampled = texture.type == 5};
-        if (std::ranges::find(textureSlots, read.slot) != textureSlots.end()) {
+        if (textureSlots.test(static_cast<std::size_t>(read.slot))) {
             throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
         }
 
-        textureSlots.push_back(read.slot);
+        textureSlots.set(static_cast<std::size_t>(read.slot));
         info.textures.push_back(std::move(read));
     }
 
-    std::vector<int> samplerSlots;
+    info.samplers.reserve(layout.samplers.size());
+    std::bitset<gpu::Device::kMaxSamplers> samplerSlots;
     for (const ShaderPackage::Sampler& sampler : layout.samplers) {
         SamplerInfo read{.name = sampler.name, .stage = readStage(sampler.stage), .slot = readSlot(sampler.slot, gpu::Device::kMaxSamplers), .type = readSamplerType(sampler.type)};
-        if (std::ranges::find(samplerSlots, read.slot) != samplerSlots.end()) {
+        if (samplerSlots.test(static_cast<std::size_t>(read.slot))) {
             throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
         }
 
-        samplerSlots.push_back(read.slot);
+        samplerSlots.set(static_cast<std::size_t>(read.slot));
         info.samplers.push_back(std::move(read));
     }
 
+    info.pairs.reserve(layout.pairs.size());
     for (const ShaderPackage::Pair& pair : layout.pairs) {
         Pair read{.stage = readStage(pair.stage), .texture = readSlot(pair.texture, gpu::Device::kMaxTextures), .sampler = readSlot(pair.sampler, gpu::Device::kMaxSamplers), .name = pair.name};
-        if (std::ranges::find(textureSlots, read.texture) == textureSlots.end() || std::ranges::find(samplerSlots, read.sampler) == samplerSlots.end()) {
+        if (!textureSlots.test(static_cast<std::size_t>(read.texture)) || !samplerSlots.test(static_cast<std::size_t>(read.sampler))) {
             throw ShaderPackageError(ShaderPackageError::Problem::UnknownPair);
         }
 
@@ -174,20 +176,20 @@ ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage:
         throw ShaderPackageError(ShaderPackageError::Problem::MissingBinding);
     }
 
-    std::vector<int> storageSlots;
+    read.storageBindings.reserve(layout.storageBuffers.size());
     for (const StorageInfo& buffer : layout.storageBuffers) {
-        storageSlots.push_back(buffer.slot);
+        read.storageBindings.push_back(readBinding(interface.storageBuffers, buffer.slot, language));
     }
 
-    read.storageBindings = readBindings(interface.storageBuffers, storageSlots, language);
     const bool glsl = language == gpu::Device::Language::Glsl430 || language == gpu::Device::Language::Glsl300es || language == gpu::Device::Language::Glsl310es;
     if (glsl) {
         if (interface.blockNames.size() != layout.blocks.size()) {
             throw ShaderPackageError(ShaderPackageError::Problem::OpenGlBlock);
         }
 
+        read.glslBlocks.reserve(layout.blocks.size());
         for (const Block& block : layout.blocks) {
-            const auto found = std::ranges::find(interface.blockNames, block.slot, &std::pair<int, std::string>::first);
+            const auto found = std::ranges::find(interface.blockNames, block.slot, &std::pair<int, std::string_view>::first);
             if (found == interface.blockNames.end() || found->second.empty()) {
                 throw ShaderPackageError(ShaderPackageError::Problem::OpenGlBlock);
             }
@@ -198,24 +200,21 @@ ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage:
         return read;
     }
 
-    std::vector<int> blockSlots;
+    read.blockBindings.reserve(layout.blocks.size());
     for (const Block& block : layout.blocks) {
-        blockSlots.push_back(block.slot);
+        read.blockBindings.push_back(readBinding(interface.blocks, block.slot, language));
     }
 
-    std::vector<int> textureSlots;
+    read.textureBindings.reserve(layout.textures.size());
     for (const TextureInfo& texture : layout.textures) {
-        textureSlots.push_back(texture.slot);
+        read.textureBindings.push_back(readBinding(interface.textures, texture.slot, language));
     }
 
-    std::vector<int> samplerSlots;
+    read.samplerBindings.reserve(layout.samplers.size());
     for (const SamplerInfo& sampler : layout.samplers) {
-        samplerSlots.push_back(sampler.slot);
+        read.samplerBindings.push_back(readBinding(interface.samplers, sampler.slot, language));
     }
 
-    read.blockBindings = readBindings(interface.blocks, blockSlots, language);
-    read.textureBindings = readBindings(interface.textures, textureSlots, language);
-    read.samplerBindings = readBindings(interface.samplers, samplerSlots, language);
     return read;
 }
 
@@ -284,7 +283,7 @@ void ShaderResource::readMaterialBlocks(const ShaderPackage::Layout& layout) {
             continue;
         }
 
-        blocks.push_back({.name = block.name, .slot = readSlot(block.slot, gpu::Device::kMaxBlocks), .size = readBlockSize(block.size)});
+        blocks.push_back({.name = std::string(block.name), .slot = readSlot(block.slot, gpu::Device::kMaxBlocks), .size = readBlockSize(block.size)});
         for (const ShaderPackage::Member& member : block.members) {
             const std::optional<Shader::UniformType> type = Shader::uniformTypeFromName(member.type);
             if (!type) {
@@ -298,17 +297,17 @@ void ShaderResource::readMaterialBlocks(const ShaderPackage::Layout& layout) {
                 throw ShaderPackageError(ShaderPackageError::Problem::UniformLayout);
             }
 
-            uniforms.push_back({.name = member.name, .type = *type, .count = static_cast<int>(member.count), .offset = member.offset, .block = blocks.size() - 1});
+            uniforms.push_back({.name = std::string(member.name), .type = *type, .count = static_cast<int>(member.count), .offset = member.offset, .block = blocks.size() - 1});
         }
     }
 }
 
 // The uniforms that a program reads are the members of its blocks, of the library and of the shader alike, that its compiler marked as read in either stage.
-void ShaderResource::readUsedUniforms(const ShaderPackage::Layout& layout) {
+void ShaderResource::readUsedUniforms(const ShaderPackage::Layout& layout, std::vector<std::string_view>& read) {
     for (const ShaderPackage::Block& block : layout.blocks) {
         for (const ShaderPackage::Member& member : block.members) {
             if (member.read) {
-                readUniforms.push_back(member.name);
+                read.push_back(member.name);
             }
         }
     }
@@ -318,7 +317,7 @@ void ShaderResource::readUsedUniforms(const ShaderPackage::Layout& layout) {
 void ShaderResource::readMaterialBindings(const LayoutInfo& layout) {
     for (const StorageInfo& buffer : layout.storageBuffers) {
         if (!isEngineBlock(buffer.name) && std::ranges::find(storageBuffers, buffer.name) == storageBuffers.end()) {
-            storageBuffers.push_back(buffer.name);
+            storageBuffers.emplace_back(buffer.name);
         }
     }
 
@@ -339,7 +338,7 @@ void ShaderResource::readMaterialBindings(const LayoutInfo& layout) {
 
     for (const TextureInfo& texture : layout.textures) {
         if (!isEngineTexture(texture.name) && std::ranges::find(textures, texture.name, &Shader::TextureSlot::name) == textures.end()) {
-            textures.push_back({.name = texture.name, .slot = texture.slot, .type = texture.type, .sampleType = texture.sampleType, .multisampled = texture.multisampled});
+            textures.push_back({.name = std::string(texture.name), .slot = texture.slot, .type = texture.type, .sampleType = texture.sampleType, .multisampled = texture.multisampled});
         }
     }
 }
@@ -380,19 +379,22 @@ void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
     name = read->getName();
     for (const ShaderPackage::Property& property : read->getProperties()) {
         const std::optional<Shader::Property::Range> range = property.ranged ? std::optional(Shader::Property::Range{.minimum = property.minimum, .maximum = property.maximum}) : std::nullopt;
-        properties.push_back({.name = property.name, .color = property.color, .range = range, .options = property.options, .unit = property.unit, .group = property.group});
+        properties.push_back({.name = std::string(property.name), .color = property.color, .range = range, .options = {property.options.begin(), property.options.end()}, .unit = std::string(property.unit), .group = std::string(property.group)});
     }
 
+    // The names that the programs read repeat across the reflections, so they are gathered as views and only the distinct ones are copied.
+    std::vector<std::string_view> usedUniforms;
     for (const ShaderPackage::Layout& layout : read->getLayouts()) {
         readMaterialBlocks(layout);
-        readUsedUniforms(layout);
+        readUsedUniforms(layout, usedUniforms);
     }
 
-    std::ranges::sort(readUniforms);
-    const auto repeatedUniforms = std::ranges::unique(readUniforms);
-    readUniforms.erase(repeatedUniforms.begin(), repeatedUniforms.end());
+    std::ranges::sort(usedUniforms);
+    const auto repeatedUniforms = std::ranges::unique(usedUniforms);
+    readUniforms.assign(usedUniforms.begin(), repeatedUniforms.begin());
 
     layouts.reserve(read->getLayouts().size());
+    layoutLibraries.reserve(read->getLayouts().size());
     for (const ShaderPackage::Layout& layout : read->getLayouts()) {
         layouts.push_back(readLayout(layout));
         readMaterialBindings(layouts.back());
@@ -405,6 +407,7 @@ void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
     library.erase(repeatedBindings.begin(), repeatedBindings.end());
 
     std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t> places;
+    programs.reserve(read->getPrograms().size());
     for (const ShaderPackage::Program& program : read->getPrograms()) {
         if (!programs.emplace(program.name, readProgram(*read, program, places)).second) {
             throw ShaderPackageError(ShaderPackageError::Problem::Structure);

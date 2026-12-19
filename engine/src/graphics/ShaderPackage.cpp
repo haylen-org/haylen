@@ -37,9 +37,9 @@ std::uint64_t ShaderPackage::Cursor::readLong() {
     return value;
 }
 
-std::string ShaderPackage::Cursor::readString() {
+std::string_view ShaderPackage::Cursor::readString() {
     const std::span<const std::uint8_t> read = readBytes(readShort());
-    return {read.begin(), read.end()};
+    return {reinterpret_cast<const char*>(read.data()), read.size()};
 }
 
 std::span<const std::uint8_t> ShaderPackage::Cursor::readBytes(std::size_t count) {
@@ -77,9 +77,8 @@ std::shared_ptr<const ShaderPackage> ShaderPackage::open(std::unique_ptr<io::Pac
     }
 
     // Only the header and the packed index are read now, and the area of the chunks stays in the file until a source asks for its chunk.
-    const std::vector<std::byte> index = decompress(package->readRange(kHeaderSize, packedSize), indexLength, kMaxIndexLength);
-    const std::uint64_t area = size - kHeaderSize - packedSize;
-    package->readIndex({reinterpret_cast<const std::uint8_t*>(index.data()), index.size()}, area);
+    package->indexBytes = decompress(package->readRange(kHeaderSize, packedSize), indexLength, kMaxIndexLength);
+    package->readIndex(size - kHeaderSize - packedSize);
     package->chunkArea = kHeaderSize + packedSize;
     package->decoded.resize(package->chunks.size());
     return package;
@@ -96,7 +95,8 @@ std::vector<std::uint8_t> ShaderPackage::readRange(std::uint64_t offset, std::si
 }
 
 // A count never asks for more items than the bytes left could hold, so a hostile count never allocates.
-void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t area) {
+void ShaderPackage::readIndex(std::uint64_t area) {
+    const std::span<const std::uint8_t> index(reinterpret_cast<const std::uint8_t*>(indexBytes.data()), indexBytes.size());
     Cursor cursor(index);
     name = cursor.readString();
     const std::uint8_t featureCount = cursor.readByte();
@@ -104,9 +104,11 @@ void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
+    features.reserve(featureCount);
     for (std::uint8_t feature = 0; feature < featureCount; ++feature) {
         Feature read{.name = cursor.readString()};
         const std::uint8_t defines = cursor.readByte();
+        read.defines.reserve(defines);
         for (std::uint8_t define = 0; define < defines; ++define) {
             read.defines.push_back(cursor.readString());
         }
@@ -119,6 +121,7 @@ void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
+    properties.reserve(propertyCount);
     for (std::uint16_t property = 0; property < propertyCount; ++property) {
         properties.push_back(readProperty(cursor));
     }
@@ -138,6 +141,7 @@ void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
+    chunks.reserve(chunkCount);
     for (std::uint32_t chunk = 0; chunk < chunkCount; ++chunk) {
         const Chunk read{.offset = cursor.readWord(), .size = cursor.readWord(), .length = cursor.readWord()};
         if (read.offset > area || read.size > area - read.offset || read.length > kMaxChunkLength) {
@@ -152,6 +156,7 @@ void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
+    sources.reserve(sourceCount);
     for (std::uint32_t source = 0; source < sourceCount; ++source) {
         const Source read{.target = cursor.readByte(), .chunk = cursor.readWord(), .offset = cursor.readWord(), .size = cursor.readWord(), .librarySize = cursor.readWord()};
         if (read.target >= kTargetNames.size() || read.chunk >= chunks.size()) {
@@ -171,6 +176,7 @@ void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
+    layouts.reserve(layoutCount);
     for (std::uint32_t layout = 0; layout < layoutCount; ++layout) {
         layouts.push_back(readLayout(cursor));
     }
@@ -180,6 +186,7 @@ void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
+    interfaces.reserve(interfaceCount);
     for (std::uint32_t interface = 0; interface < interfaceCount; ++interface) {
         interfaces.push_back(readInterface(cursor));
     }
@@ -193,6 +200,7 @@ void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
+    programs.reserve(programCount);
     for (std::uint32_t program = 0; program < programCount; ++program) {
         programs.push_back(readProgram(cursor));
     }
@@ -205,13 +213,15 @@ void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t
 ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
     Layout layout;
     const std::uint8_t attributes = index.readByte();
+    layout.attributes.reserve(attributes);
     for (std::uint8_t attribute = 0; attribute < attributes; ++attribute) {
         const int location = index.readByte();
-        std::string attributeName = index.readString();
-        layout.attributes.push_back({.location = location, .name = std::move(attributeName), .type = index.readString()});
+        const std::string_view attributeName = index.readString();
+        layout.attributes.push_back({.location = location, .name = attributeName, .type = index.readString()});
     }
 
     const std::uint8_t blocks = index.readByte();
+    layout.blocks.reserve(blocks);
     for (std::uint8_t block = 0; block < blocks; ++block) {
         Block read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .size = index.readWord()};
         read.members = readMembers(index);
@@ -219,6 +229,7 @@ ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
     }
 
     const std::uint8_t storageBuffers = index.readByte();
+    layout.storageBuffers.reserve(storageBuffers);
     for (std::uint8_t buffer = 0; buffer < storageBuffers; ++buffer) {
         StorageBuffer read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .size = index.readWord(), .stride = index.readWord()};
         read.members = readMembers(index);
@@ -226,16 +237,19 @@ ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
     }
 
     const std::uint8_t textures = index.readByte();
+    layout.textures.reserve(textures);
     for (std::uint8_t texture = 0; texture < textures; ++texture) {
         layout.textures.push_back({.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte(), .sampleType = index.readByte()});
     }
 
     const std::uint8_t samplers = index.readByte();
+    layout.samplers.reserve(samplers);
     for (std::uint8_t sampler = 0; sampler < samplers; ++sampler) {
         layout.samplers.push_back({.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte()});
     }
 
     const std::uint8_t pairs = index.readByte();
+    layout.pairs.reserve(pairs);
     for (std::uint8_t pair = 0; pair < pairs; ++pair) {
         layout.pairs.push_back({.stage = index.readByte(), .texture = index.readByte(), .sampler = index.readByte(), .name = index.readString()});
     }
@@ -247,9 +261,14 @@ ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
 std::vector<ShaderPackage::Member> ShaderPackage::readMembers(Cursor& index) {
     std::vector<Member> members;
     const std::uint16_t count = index.readShort();
+    if (count > index.getRemaining() / kMemberSize) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    members.reserve(count);
     for (std::uint16_t member = 0; member < count; ++member) {
-        std::string memberName = index.readString();
-        std::string type = index.readString();
+        const std::string_view memberName = index.readString();
+        const std::string_view type = index.readString();
         const std::uint32_t elements = index.readWord();
         const std::uint32_t offset = index.readWord();
         const std::uint32_t stride = index.readWord();
@@ -258,7 +277,7 @@ std::vector<ShaderPackage::Member> ShaderPackage::readMembers(Cursor& index) {
             throw ShaderPackageError(ShaderPackageError::Problem::Structure);
         }
 
-        members.push_back({.name = std::move(memberName), .type = std::move(type), .count = elements, .offset = offset, .stride = stride, .read = read == 1});
+        members.push_back({.name = memberName, .type = type, .count = elements, .offset = offset, .stride = stride, .read = read == 1});
     }
 
     return members;
@@ -276,6 +295,7 @@ ShaderPackage::Interface ShaderPackage::readInterface(Cursor& index) {
     interface.textures = readBindings(index);
     interface.samplers = readBindings(index);
     const std::uint8_t names = index.readByte();
+    interface.blockNames.reserve(names);
     for (std::uint8_t entry = 0; entry < names; ++entry) {
         const int slot = index.readByte();
         interface.blockNames.emplace_back(slot, index.readString());
@@ -290,6 +310,7 @@ ShaderPackage::Program ShaderPackage::readProgram(Cursor& index) const {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
+    program.codes.reserve(targets.size());
     for (const std::uint8_t target : targets) {
         Code code{.target = target, .vertex = readSource(index, target), .fragment = readSource(index, target), .layout = index.readWord(), .interface = index.readWord()};
         if (code.layout >= layouts.size() || code.interface >= interfaces.size()) {
@@ -315,6 +336,7 @@ std::size_t ShaderPackage::readSource(Cursor& index, std::uint8_t target) const 
 std::vector<ShaderPackage::Binding> ShaderPackage::readBindings(Cursor& index) {
     std::vector<Binding> bindings;
     const std::uint8_t count = index.readByte();
+    bindings.reserve(count);
     for (std::uint8_t entry = 0; entry < count; ++entry) {
         bindings.push_back({.slot = index.readByte(), .set = index.readByte(), .binding = index.readByte()});
     }
@@ -384,6 +406,7 @@ ShaderPackage::Property ShaderPackage::readProperty(Cursor& index) {
     }
 
     const std::uint8_t options = index.readByte();
+    read.options.reserve(options);
     for (std::uint8_t option = 0; option < options; ++option) {
         read.options.push_back(index.readString());
     }

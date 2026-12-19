@@ -6,7 +6,6 @@
 #include <memory>
 #include <mutex>
 #include <span>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -16,7 +15,7 @@
 
 namespace haylen::graphics {
 
-// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: it reads its header and its index by range from the reader of its file, with each reflection and interface once, and reads and decodes its chunks of code one at a time, the first time a source they hold is asked for, so it never holds the whole file. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
+// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: it reads its header and its index by range from the reader of its file, with each reflection and interface once, and reads and decodes its chunks of code one at a time, the first time a source they hold is asked for, so it never holds the whole file. Every name of its items is a view into its decompressed index, which the package owns, so a name lives as long as the package, and whatever keeps a name longer copies it. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
@@ -32,8 +31,8 @@ class ShaderPackage final {
     static constexpr std::size_t kMaxChunkLength = std::size_t{64} << 20;
 
     struct Feature {
-        std::string name{};
-        std::vector<std::string> defines{};
+        std::string_view name{};
+        std::vector<std::string_view> defines{};
     };
 
     // What the source says about a member of a uniform block or a texture for the inspectors of materials, with the bits of its flags that the format gives a color and a range.
@@ -41,26 +40,26 @@ class ShaderPackage final {
         static constexpr std::uint8_t kColorFlag = 1;
         static constexpr std::uint8_t kRangeFlag = 2;
 
-        std::string name{};
+        std::string_view name{};
         bool color = false;
         bool ranged = false;
         float minimum = 0.0F;
         float maximum = 0.0F;
-        std::vector<std::string> options{};
-        std::string unit{};
-        std::string group{};
+        std::vector<std::string_view> options{};
+        std::string_view unit{};
+        std::string_view group{};
     };
 
     struct Attribute {
         int location = 0;
-        std::string name{};
-        std::string type{};
+        std::string_view name{};
+        std::string_view type{};
     };
 
     // A member of a uniform block or a storage buffer, and whether its stage reads it once the compiler left out the code that changes no output of the stage.
     struct Member {
-        std::string name{};
-        std::string type{};
+        std::string_view name{};
+        std::string_view type{};
         std::uint32_t count = 1;
         std::uint32_t offset = 0;
         std::uint32_t stride = 0;
@@ -68,7 +67,7 @@ class ShaderPackage final {
     };
 
     struct Block {
-        std::string name{};
+        std::string_view name{};
         std::uint8_t stage = 0;
         int slot = 0;
         std::uint32_t size = 0;
@@ -76,7 +75,7 @@ class ShaderPackage final {
     };
 
     struct StorageBuffer {
-        std::string name{};
+        std::string_view name{};
         std::uint8_t stage = 0;
         int slot = 0;
         std::uint32_t size = 0;
@@ -85,7 +84,7 @@ class ShaderPackage final {
     };
 
     struct Texture {
-        std::string name{};
+        std::string_view name{};
         std::uint8_t stage = 0;
         int slot = 0;
         std::uint8_t type = 0;
@@ -93,7 +92,7 @@ class ShaderPackage final {
     };
 
     struct Sampler {
-        std::string name{};
+        std::string_view name{};
         std::uint8_t stage = 0;
         int slot = 0;
         std::uint8_t type = 0;
@@ -103,7 +102,7 @@ class ShaderPackage final {
         std::uint8_t stage = 0;
         int texture = 0;
         int sampler = 0;
-        std::string name{};
+        std::string_view name{};
     };
 
     struct Binding {
@@ -124,8 +123,8 @@ class ShaderPackage final {
     };
 
     struct Stage {
-        std::string entry{};
-        std::string profile{};
+        std::string_view entry{};
+        std::string_view profile{};
     };
 
     // The entry points of a program for one target and the bindings of its slots, or for the GLSL targets the names of its uniform blocks.
@@ -136,7 +135,7 @@ class ShaderPackage final {
         std::vector<Binding> storageBuffers{};
         std::vector<Binding> textures{};
         std::vector<Binding> samplers{};
-        std::vector<std::pair<int, std::string>> blockNames{};
+        std::vector<std::pair<int, std::string_view>> blockNames{};
     };
 
     // The code of a program for one target: the sources of its stages, its reflection and its interface.
@@ -149,8 +148,8 @@ class ShaderPackage final {
     };
 
     struct Program {
-        std::string name{};
-        std::string program{};
+        std::string_view name{};
+        std::string_view program{};
         std::uint64_t key = 0;
         std::vector<Code> codes{};
     };
@@ -180,7 +179,7 @@ class ShaderPackage final {
     // Reads a package from bytes in memory, which it keeps.
     [[nodiscard]] static std::shared_ptr<const ShaderPackage> read(std::vector<std::uint8_t> bytes);
 
-    [[nodiscard]] const std::string& getName() const noexcept {
+    [[nodiscard]] std::string_view getName() const noexcept {
         return name;
     }
     [[nodiscard]] const std::vector<Feature>& getFeatures() const noexcept {
@@ -230,17 +229,23 @@ class ShaderPackage final {
         [[nodiscard]] std::uint16_t readShort();
         [[nodiscard]] std::uint32_t readWord();
         [[nodiscard]] std::uint64_t readLong();
-        [[nodiscard]] std::string readString();
+        [[nodiscard]] std::string_view readString();
         [[nodiscard]] std::span<const std::uint8_t> readBytes(std::size_t count);
 
         [[nodiscard]] bool isAtEnd() const noexcept {
             return position == bytes.size();
+        }
+        [[nodiscard]] std::size_t getRemaining() const noexcept {
+            return bytes.size() - position;
         }
 
       private:
         std::span<const std::uint8_t> bytes;
         std::size_t position = 0;
     };
+
+    // The fewest bytes that a member of a block takes in the index: its name and type as empty strings, its count, offset and stride and whether its stage reads it.
+    static constexpr std::size_t kMemberSize = 17;
 
     ShaderPackage() = default;
 
@@ -253,11 +258,13 @@ class ShaderPackage final {
     [[nodiscard]] static Property readProperty(Cursor& index);
     [[nodiscard]] Program readProgram(Cursor& index) const;
     [[nodiscard]] std::size_t readSource(Cursor& index, std::uint8_t target) const;
-    void readIndex(std::span<const std::uint8_t> index, std::uint64_t area);
+    void readIndex(std::uint64_t area);
 
     std::unique_ptr<io::PackageReader> reader;
     std::uint64_t chunkArea = 0;
-    std::string name;
+    // The decompressed index, which every name of the package views, so the names live exactly as long as the package and no name is copied when it opens.
+    std::vector<std::byte> indexBytes;
+    std::string_view name;
     std::vector<Feature> features;
     std::vector<Property> properties;
     std::vector<std::uint8_t> targets;

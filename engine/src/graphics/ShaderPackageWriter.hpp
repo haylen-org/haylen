@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <span>
 #include <string>
@@ -26,9 +27,10 @@ class ShaderPackageWriter final {
         std::vector<std::byte> library{};
     };
 
-    // Everything a package holds, with the code of every source decoded, whose programs name their layouts, interfaces and sources by their places in the lists.
+    // Everything a package holds, with the code of every source decoded, whose programs name their layouts, interfaces and sources by their places in the lists. The names of its items are views, into the package that `keep` read, into literals or into `names`, which holds the names that the contents make themselves and keeps them in place as it grows.
     struct Contents {
         std::string name{};
+        std::deque<std::string> names{};
         std::vector<ShaderPackage::Feature> features{};
         std::vector<ShaderPackage::Property> properties{};
         std::vector<std::uint8_t> targets{};
