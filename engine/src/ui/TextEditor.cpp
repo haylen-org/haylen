@@ -460,9 +460,10 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
     const math::Rect inner = geometry.inner.translated(back);
 
     Result result{.changed = input.edited || shortened, .submitted = input.submitted};
-    if (look.surface != surface || look.focused != focused || look.bounds != painted || look.inner != inner || look.barShown != barShown || !isSameFade(look.fade, fade)) {
+    if (look.surface != surface || look.focused != focused || look.invalid != options.invalid || look.bounds != painted || look.inner != inner || look.barShown != barShown || !isSameFade(look.fade, fade)) {
         look.surface = surface;
         look.focused = focused;
+        look.invalid = options.invalid;
         look.bounds = painted;
         look.inner = inner;
         look.barShown = barShown;
@@ -490,19 +491,38 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
     return result;
 }
 
-// The selection lies under the text and the caret over it, and the lines that continue past the area fade out along its edges.
 void TextEditor::paint(Painter& painter, Context& context, const Look& look) {
-    Surfaces::draw(painter, context, look.surface, look.bounds, context.getColor(Theme::Color::Raised), context.getColor(look.focused ? Theme::Color::Focus : Theme::Color::Border));
+    paintField(painter, context, look, false);
+}
+
+void TextEditor::paintAlone(Painter& painter, Context& context, const Look& look) {
+    paintField(painter, context, look, true);
+}
+
+// The selection lies under the text and the caret over it, in the layers of the node or, for a field alone, in the same list, and the lines that continue past the area fade out along its edges.
+void TextEditor::paintField(Painter& painter, Context& context, const Look& look, bool alone) {
+    const Theme::Color border = look.invalid ? Theme::Color::Danger : look.focused ? Theme::Color::Focus : Theme::Color::Border;
+    Surfaces::draw(painter, context, look.surface, look.bounds, context.getColor(Theme::Color::Raised), context.getColor(border));
     painter.pushClip(look.inner);
     if (look.fade) {
         painter.pushFade(look.inner, *look.fade);
     }
 
-    painter.drawLayer(PaintLayer::Selection);
+    if (alone) {
+        paintSelection(painter, context, look);
+    } else {
+        painter.drawLayer(PaintLayer::Selection);
+    }
+
     text::Style ink = look.style;
-    ink.color = context.getColor(look.placeholder ? Theme::Color::TextMuted : Theme::Color::Text);
+    const Theme::Color shade = look.placeholder ? Theme::Color::TextMuted : Theme::Color::Text;
+    ink.color = context.getColor(look.invalid ? Theme::Color::DangerText : shade);
     Typography::drawLayout(painter, context, Theme::Font::Body, look.text, ink, look.origin);
-    painter.drawLayer(PaintLayer::Caret);
+    if (alone) {
+        paintCaret(painter, context, look);
+    } else {
+        painter.drawLayer(PaintLayer::Caret);
+    }
 
     const math::Color underline = context.getColor(Theme::Color::Text);
     for (const math::Rect& box : look.composition) {
