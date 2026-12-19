@@ -1,0 +1,71 @@
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `866f94db1a0754d233b5ed89c2697047d183e22705b81febbfe1503ee63ae3de`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/input/RecognizerClient.hpp"
+#include "haylen/input/RecognizersClient.hpp"
+
+namespace haylen::input {
+
+// The base of an implementation of `haylen.input.Recognizers`, whose object fills the table of the contract with the functions of the class.
+class RecognizersProvider {
+  public:
+    virtual ~RecognizersProvider() = default;
+
+    RecognizersProvider(const RecognizersProvider&) = delete;
+    RecognizersProvider& operator=(const RecognizersProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] RecognizersClient getClient() noexcept {
+        return RecognizersClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle recognizer) = 0;
+    virtual void emit(HaylenHandle recognizer, const RecognizersClient::Gesture& gesture) = 0;
+
+  protected:
+    RecognizersProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenObject recognizer, const HaylenString* types, size_t typesCount, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, RecognizersClient::kName, "add", {}}, [&] { *result = static_cast<RecognizersProvider*>(self)->add(RecognizerClient(recognizer), typesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(types, typesCount), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle recognizer, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, RecognizersClient::kName, "remove", {}}, [&] { static_cast<RecognizersProvider*>(self)->remove(recognizer); });
+    }
+
+    static HaylenResult emitEntry(void* self, HaylenHandle recognizer, const HaylenInputRecognizersGesture* gesture, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, RecognizersClient::kName, "emit", {{gesture == nullptr ? nullptr : &gesture->header, HAYLEN_INPUT_RECOGNIZERS_GESTURE_TYPE, "haylen.input.Recognizers.Gesture"}}}, [&] {
+            core::ContractChain::requireKnown(gesture->header.next, static_cast<RecognizersProvider*>(self)->getKnownChains(), RecognizersClient::kName, "emit");
+            static_cast<RecognizersProvider*>(self)->emit(recognizer, RecognizersClient::Gesture::fromC(*gesture));
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] static const HaylenInputRecognizersTable& getTable() noexcept {
+        static constexpr HaylenInputRecognizersTable table{.add = &RecognizersProvider::addEntry, .remove = &RecognizersProvider::removeEntry, .emit = &RecognizersProvider::emitEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::input

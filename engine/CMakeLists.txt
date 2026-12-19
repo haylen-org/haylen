@@ -637,13 +637,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/ControlPath.cpp
   src/input/Controls.cpp
   src/input/Filters.cpp
-  src/input/Gesture.cpp
   src/input/GestureRecognizer.cpp
   src/input/Input.cpp
   src/input/InputPlayback.cpp
   src/input/InputRecording.cpp
   src/input/GamepadMotion.cpp
   src/input/PointerEmulation.cpp
+  src/input/Recognizers.cpp
   src/input/Users.cpp
   src/input/VirtualInput.cpp
   src/io/CompositePackage.cpp
@@ -817,6 +817,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Physics3DPlugin.cpp
   src/plugins/PlatformPlugin.cpp
   src/plugins/PluginScene.cpp
+  src/plugins/RecognizersService.cpp
   src/plugins/ReturnHoldPlugin.cpp
   src/plugins/SceneTypesService.cpp
   src/plugins/ScenesPlugin.cpp
