@@ -316,23 +316,9 @@ jobs:
         run: |
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 }
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
-      # The tests of the desktop of a Wayland session open their hidden windows on a headless compositor of their own, which the job fails without.
       - name: Start a Wayland compositor
         if: runner.os == 'Linux'
-        run: |
-          runtime="$RUNNER_TEMP/wayland"
-          mkdir -p -m 0700 "$runtime"
-          XDG_RUNTIME_DIR="$runtime" weston --backend=headless --socket=haylen-tests --idle-time=0 > "$runtime/weston.log" 2>&1 &
-          for attempt in $(seq 1 100); do
-            if [ -S "$runtime/haylen-tests" ]; then
-              echo "HAYLEN_TEST_WAYLAND_DISPLAY=$runtime/haylen-tests" >> "$GITHUB_ENV"
-              exit 0
-            fi
-            sleep 0.1
-          done
-          cat "$runtime/weston.log"
-          echo "::error::The Wayland compositor of the tests did not open its socket within 10 seconds."
-          exit 1
+        uses: ./.github/actions/wayland-compositor
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
       - name: GPU tests on Vulkan
@@ -391,7 +377,9 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: sanitizers-${{ matrix.sanitizer }}
-          packages: ${{ env.LINUX_PACKAGES }}
+          packages: ${{ env.LINUX_PACKAGES }} weston
+      - name: Start a Wayland compositor
+        uses: ./.github/actions/wayland-compositor
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --sanitizer ${{ matrix.sanitizer }} --shard ${{ matrix.shard }}
       - name: Report the compiler cache
