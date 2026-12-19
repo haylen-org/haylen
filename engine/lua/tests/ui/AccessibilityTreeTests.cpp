@@ -361,6 +361,58 @@ TEST_F(AccessibilityTreeTest, ReadsTheAnswersOfADialogInTheOrderOfTheRow) {
     EXPECT_TRUE(get("Save").has(Element::Focused));
 }
 
+// Every item of the menus of a menu button, a context menu and a combo is a menu item that a screen reader reads, focuses and activates, and that covers only what the menu shows of it.
+TEST_F(AccessibilityTreeTest, ReadsAndActivatesTheItemsOfMenus) {
+    // clang-format off
+    fixture.runLua(R"(
+        heard = {}
+        local files = {}
+        for index = 1, 60 do
+            files[index] = {id = 'file' .. index, text = 'File ' .. index}
+        end
+        gui = ui.mount(ui.column{
+            ui.menuButton{id = 'help', text = 'Help', items = {{id = 'about', text = 'About'}, {id = 'legacy', text = 'Legacy', enabled = false}}, onSelect = function(event) heard[#heard + 1] = event.item end},
+            ui.combo{id = 'language', items = {{id = 'en', text = 'English'}, {id = 'pt', text = 'Portuguese'}}, selected = 'pt', accessibilityLabel = 'Language'},
+            ui.contextMenu{id = 'files', items = files, ui.button{text = 'Recent'}},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(3);
+
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Help").id, .action = Element::Activate});
+    fixture.frames(3);
+    EXPECT_EQ(get("About").role, Element::Role::MenuItem);
+    EXPECT_EQ(get("About").actions, Element::Focus | Element::Activate);
+    EXPECT_TRUE(get("Legacy").has(Element::Disabled));
+    EXPECT_EQ(get("Legacy").actions, 0);
+
+    // The focus of a screen reader moves the focus of the UI onto the item, and its activation picks it.
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("About").id, .action = Element::Focus});
+    fixture.frames(3);
+    EXPECT_TRUE(get("About").has(Element::Focused));
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("About").id, .action = Element::Activate});
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "about");
+    EXPECT_EQ(find("About"), nullptr);
+
+    // The item of a combo that is chosen is the selected item of its menu.
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Language").id, .action = Element::Activate});
+    fixture.frames(3);
+    EXPECT_EQ(get("Portuguese").role, Element::Role::MenuItem);
+    EXPECT_TRUE(get("Portuguese").has(Element::Selected));
+    EXPECT_FALSE(get("English").has(Element::Selected));
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("English").id, .action = Element::Activate});
+    fixture.frames(3);
+    EXPECT_EQ(find("English"), nullptr);
+
+    // A menu taller than the screen scrolls, and the items past its frame keep their elements without area.
+    fixture.runLua("gui:command('files', 'open')");
+    fixture.frames(3);
+    EXPECT_EQ(get("File 1").role, Element::Role::MenuItem);
+    EXPECT_GT(get("File 1").bounds.height, 0.0F);
+    EXPECT_FLOAT_EQ(get("File 60").bounds.height, 0.0F);
+}
+
 TEST_F(AccessibilityTreeTest, ReadsElementsAndAnnouncesFromLua) {
     fixture.runLua("gui = ui.mount(ui.column{ui.toggle{id = 'music', text = 'Music', checked = true}}, {placement = 'screen'})");
     fixture.frames(3);
