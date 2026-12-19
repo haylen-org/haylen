@@ -13,6 +13,7 @@
 
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
+#include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
@@ -24,26 +25,27 @@
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/port/Services.hpp"
 #include "platform/NativeVideoDecoder.hpp"
+#include "platform/RuntimePlugin.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::platform {
 
 // The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the web parts of plugins, the mirror of the UI for screen readers, the controllers of the Gamepad API, the windows of the browser that show the outputs of the app on other screens and the video decoder of the browser. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
-class WebServices final : public port::PlatformService {
+class WebServices final {
   public:
     // The services of the runtime on the page, whose window SDL opens, and of the Worker mode, whose window the `OffscreenCanvas` of the worker is.
-    [[nodiscard]] static port::Services createOnPage();
-    [[nodiscard]] static port::Services createInWorker();
-    void initialize() override;
-    void shutdown() noexcept override;
-    [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
+    static void provideOnPage(RuntimePlugin& runtime);
+    static void provideInWorker(RuntimePlugin& runtime);
+    static void forwardLog();
+    [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
 
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
-    [[nodiscard]] static port::Services create(port::Provision window);
+    static void provide(RuntimePlugin& runtime, port::Provision window);
+    static void startFollowing();
+    static void stopFollowing();
     [[nodiscard]] static math::Insets getSafeAreaInsets();
     [[nodiscard]] static Orientation getOrientation();
     static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);

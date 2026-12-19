@@ -6,6 +6,9 @@
 
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
+#include "haylen/platform/SystemClient.hpp"
+#include "haylen/platform/SystemDisplaysClient.hpp"
+#include "haylen/platform/UserDataClient.hpp"
 #include "platform/Player.hpp"
 #include "platform/ProcessorCheck.hpp"
 
@@ -13,8 +16,8 @@ namespace haylen::platform {
 
 Process* Process::current = nullptr;
 
-// The capabilities come before the services, so the native parts of plugins that the services load find them, such as the handlers of native crashes that a crash reporter of a plugin hands every crash on to. The services are checked whole before the runtime plugin takes their provisions.
-Process::Process(const Runtime& value) : applications(value.createApplication), processPlugins(value.configureProcess) {
+// The runtime provides the services of its capabilities before the plugin joins the process, and the services that every platform provides are checked whole before the process starts.
+Process::Process(const Runtime& value) : bundledPackage(value.openBundledPackage), applications(value.createApplication), processPlugins(value.configureProcess) {
     if (current != nullptr) {
         throw std::logic_error("A process of the player runs already. Start one process at a time.");
     }
@@ -23,18 +26,21 @@ Process::Process(const Runtime& value) : applications(value.createApplication), 
     plugin->provide(systemState);
     plugin->provide(eventQueue);
     plugin->provide(nativeReplies);
-    for (void (*add)(RuntimePlugin&) : value.capabilities) {
-        add(*plugin);
-    }
-
-    services.install(value.createServices());
-    for (port::Provision& provision : services.takeProvisions()) {
-        plugin->provide(std::move(provision));
+    value.provide(*plugin);
+    checkRequired(*plugin);
+    if (!bundledPackage) {
+        throw std::invalid_argument("The runtime of a platform needs the function that opens the package that ships with the app. Name it in \"openBundledPackage\".");
     }
 
     runtimePlugin = std::move(plugin);
     kernel.getServices().set(core::EmbeddingClient::kName, embedding.getObject());
     current = this;
+}
+
+void Process::checkRequired(const RuntimePlugin& runtime) {
+    if (!runtime.provides(SystemClient::kName) || !runtime.provides(UserDataClient::kName) || !runtime.provides(SystemDisplaysClient::kName)) {
+        throw std::invalid_argument("The runtime of a platform needs its system, the folders of its user data and its displays. Provide \"haylen.platform.System\", \"haylen.platform.UserData\" and \"haylen.platform.SystemDisplays\".");
+    }
 }
 
 // The player ends before the plugins of the process stop, since its app stands on them.

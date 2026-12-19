@@ -1275,7 +1275,6 @@ add_library(haylen-platform STATIC
   src/platform/linux/WaylandInputRegion.cpp
   src/platform/MemoryWarning.cpp
   src/platform/ReportedState.cpp
-  src/platform/Services.cpp
   src/platform/SupportedOrientations.cpp
   src/platform/SurfaceCheck.cpp
   src/platform/Touches.cpp

@@ -305,7 +305,6 @@ set(HAYLEN_TEST_SOURCES
   platform/SdkShadersTests.cpp
   platform/SafeAreaTests.cpp
   platform/ProcessTests.cpp
-  platform/ServicesTests.cpp
   platform/SharedTextInputTests.cpp
   platform/sdl/EventsTests.cpp
   platform/sdl/GamepadsTests.cpp

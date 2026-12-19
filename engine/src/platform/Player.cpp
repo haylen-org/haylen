@@ -46,7 +46,6 @@
 #include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SdkShaders.hpp"
-#include "platform/Services.hpp"
 #include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
@@ -61,15 +60,12 @@ int Player::getExitStatus() noexcept {
     return Process::getCurrent().getExitStatus();
 }
 
-// A player that fails to start leaves the services of the platform as it found them, so the process ends without a player to clean up.
+// A player that fails to start leaves no player behind, so the process ends without a player to clean up.
 void Player::create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost, const Options& options) {
-    Process& process = Process::getCurrent();
-    process.getServices().initialize();
     try {
         prepare(argc, argv, std::move(nativeHost), options);
     } catch (...) {
-        process.setPlayer(nullptr);
-        process.getServices().shutdown();
+        Process::getCurrent().setPlayer(nullptr);
         throw;
     }
 }
@@ -105,7 +101,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
 
     // clang-format off
     runtime.pending = runtime.load([&launchOptions] {
-        return launchOptions.package.empty() ? Process::getCurrent().getServices().openBundledPackage() : SdkShaders::mount(io::Package::open(launchOptions.package), SdkShaders::find());
+        return launchOptions.package.empty() ? Process::getCurrent().openBundledPackage() : SdkShaders::mount(io::Package::open(launchOptions.package), SdkShaders::find());
     });
     // clang-format on
     runtime.package = runtime.pending.package;
@@ -603,7 +599,6 @@ void Player::cleanup() {
     Process& process = Process::getCurrent();
     getCurrent().close();
     process.setPlayer(nullptr);
-    process.getServices().shutdown();
 }
 
 void Player::launch() {

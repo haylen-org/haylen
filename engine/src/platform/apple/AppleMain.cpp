@@ -9,7 +9,6 @@
 
 #include "haylen/platform/apple/HaylenMain.h"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/CrashReportsService.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/apple/AppleServices.hpp"
@@ -19,7 +18,7 @@
 namespace haylen::platform {
 
 int AppleMain::run(int argc, char* argv[]) {
-    if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .capabilities = {&CrashReportsService::install}, .createServices = &AppleServices::create})) {
+    if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .provide = &AppleServices::provide, .openBundledPackage = &AppleServices::openBundledPackage})) {
         std::fprintf(stderr, "%.*s\n", static_cast<int>(missing->size()), missing->data());
         return EXIT_FAILURE;
     }

@@ -278,6 +278,8 @@ void Runtime::quit() noexcept {
         Player::cleanup();
     }
 
+    // The worker plays on after the entry returned, so the process ends with the runtime that the page disposes of.
+    Player::shutdownProcess();
     platform::NativeWindow::install(nullptr);
     window.close();
     running = nullptr;

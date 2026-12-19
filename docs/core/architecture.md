@@ -97,7 +97,6 @@ The folder `engine/src/platform/` holds the boundary with the operating system. 
 | `NativeWindow` | The native handles of the window of the platform layer. |
 | `Player` | Plays packages for the platform layer, with `ReportedState`, what the platform reported last, and `MemoryWarning`. |
 | `LaunchStack` | The apps that launched the app that plays, the latest last, with what each one started with: its launch arguments, its native access, its development session and the colors of the hold that leaves the app it launched. The player pushes the app that launches another and pops it once the launched app ends, and the native host answers the engine from the stack. |
-| `Services` | The services of the platform as the player reaches them. Every platform runtime installs the services of its platform by capability once, as a `port::Services` of the [public API of ports](../platform/ports.md#the-public-api-of-ports), whose provisions must hold the system, the folders of user data and the displays, and each capability that a platform does not provide answers through the absent client of its service of the contract. |
 | `BridgeRelay` | Carries the answers of the bridge. |
 | `SystemStateService` | Provides `haylen.platform.SystemState`, the theme, the battery, the power saving mode, the thermal state, the time zone, the languages and the accessibility settings that the platform reports, and hands the memory warnings, the links and the actions of screen readers to the engine. |
 | `EventQueueService` | Provides `haylen.platform.EventQueue`, which turns the events that a runtime of a port posts through the contract into the events of the player. |
@@ -107,7 +106,7 @@ The folder `engine/src/platform/` holds the boundary with the operating system. 
 | `ScreenRelay` | Keeps the screen of a plugin that shows and carries the ends of screens. |
 | `ConsoleRelay` | Carries the lines of the developer console that come from the development server or the web page, and the requests of the terminal for its commands. |
 | `CrashGuard` and `CrashReportsService` | Capture the native crashes of the process into a report that the next start reads, on the systems whose crashes the engine catches, and provide `haylen.platform.CrashReports` through the plugin of the runtime. |
-| `RuntimePlugin` | The plugin of the process `haylen.platform.<runtime>`, through which the runtime of each platform provides the `haylen.platform` services of the capabilities it has. |
+| `RuntimePlugin` | The plugin of the process `haylen.platform.<runtime>`, through which the runtime of each platform provides the `haylen.platform` services of the capabilities it has, which must hold the system, the folders of user data and the displays, while a capability that a platform lacks has no provider and its client answers `unsupported`. As the provider of `haylen.platform.System`, it follows the system from the launch phase `haylen.launch.platform` until the process stops. |
 | `DevelopmentSession` and `DevelopmentConnection` | Hold the state of [development](#development-and-hot-reload), with the `DevelopmentSession::Extension` that the runtime of the scripts brings. |
 | `NativeViews` | The edges that native views of plugins reserve and the covers of the app. |
 | `PluginLoadOrder` | Orders the native parts of plugins from the package, where the platform reads them there. |

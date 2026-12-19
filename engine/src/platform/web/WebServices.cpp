@@ -141,21 +141,20 @@ EM_JS(char*, haylen_js_release_address, (), {
 namespace haylen::platform {
 
 // The page puts the element that holds the canvas in fullscreen, locks the pointer during an input of the person, keeps the screen on through a wake lock and shows a splash of its own, and its app never ends itself.
-port::Services WebServices::createOnPage() {
+void WebServices::provideOnPage(RuntimePlugin& runtime) {
     sdl::WindowService::Parts parts{.isFullscreen = &WebPage::isFullscreen, .setFullscreen = &WebPage::setFullscreen, .refuseMouseMode = &WebPage::refuseMouseMode, .awaitMouseLock = &WebServices::awaitPointerLock, .endSplashScreen = &WebPage::endSplashScreen, .keepScreenOn = &WebPage::setScreenKeptOn, .canQuit = false};
-    return create(port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
+    provide(runtime, port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
 }
 
 void WebServices::awaitPointerLock(std::function<void(SystemAnswer answer)> answer) {
     WebPage::awaitPointerLock(true, std::move(answer));
 }
 
-port::Services WebServices::createInWorker() {
-    return create(port::Provision::of(std::make_shared<worker::WindowService>()));
+void WebServices::provideInWorker(RuntimePlugin& runtime) {
+    provide(runtime, port::Provision::of(std::make_shared<worker::WindowService>()));
 }
 
-port::Services WebServices::create(port::Provision window) {
-    const auto services = std::make_shared<WebServices>();
+void WebServices::provide(RuntimePlugin& runtime, port::Provision window) {
     // clang-format off
     const auto system = std::make_shared<SystemService>("web", &WebServices::getSystemInfo, [] { return true; }, [] { return true; });
     // clang-format on
@@ -168,23 +167,41 @@ port::Services WebServices::create(port::Provision window) {
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &WebServices::pollGamepads, .motion = &WebServices::setGamepadMotion, .rumble = &WebServices::rumbleGamepad});
     const auto textInput = std::make_shared<TextInputService>(&WebTextInput::getShared);
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &WebServices::openOutput, .close = &WebOutputs::close, .report = &WebOutputs::getReport});
-    return {.platform = services, .provisions = {std::move(window), port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
+    runtime.provide(std::move(window));
+    runtime.provide(port::Provision::of(deviceScreen));
+    runtime.provide(port::Provision::of(clipboard));
+    runtime.provide(port::Provision::of(gamepads));
+    runtime.provide(port::Provision::of(textInput));
+    runtime.provide(port::Provision::of(outputs));
+    runtime.provide(port::Provision::of(system));
+    runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(displays));
+    runtime.provide(port::Provision::of(nativeCalls));
+    runtime.provide(port::Provision::of(screens));
+    runtime.provide(port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()));
+    runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce)));
+    runtime.setFollowing({.start = &WebServices::startFollowing, .stop = &WebServices::stopFollowing});
 }
 
-// The languages are known before the first app starts, so it never starts in a language that the page then changes.
-void WebServices::initialize() {
+// The page hears every line of the log from the start of the process, the lines of the player that starts before the window included.
+void WebServices::forwardLog() {
     // clang-format off
     core::Log::addListener([](core::Log::Level level, std::string_view message) {
         haylen_js_log(static_cast<int>(level), std::string(message).c_str());
     });
     // clang-format on
+}
+
+// The languages are known before the first app starts, so it never starts in a language that the page then changes.
+void WebServices::startFollowing() {
     char* languages = haylen_js_languages();
     WebPage::setLanguages(languages);
     std::free(languages);
 }
 
-// The page that disposes of the runtime learns that the player ended, so it closes what the browser keeps for it.
-void WebServices::shutdown() noexcept {
+// The page that disposes of the runtime learns that the process ended, so it closes what the browser keeps for it.
+void WebServices::stopFollowing() {
     haylen_js_shutdown();
 }
 

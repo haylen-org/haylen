@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
@@ -23,23 +24,23 @@
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/port/Services.hpp"
 #include "platform/NativeVideoDecoder.hpp"
+#include "platform/RuntimePlugin.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::platform {
 
 // The services of Apple platforms: the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `AppleDesktop` and the windows of its outputs, iPhones and iPads add the outputs of `AppleOutputs` on their external displays, UIKit adds the audio in the background of `AppleBackgroundAudio`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
-class AppleServices final : public port::PlatformService {
+class AppleServices final {
   public:
-    [[nodiscard]] static port::Services create();
-    void initialize() override;
-    void shutdown() noexcept override;
-    [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
+    static void provide(RuntimePlugin& runtime);
+    [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
 
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
+    static void startFollowing();
+    static void stopFollowing();
     [[nodiscard]] static math::Insets getSafeAreaInsets();
     [[nodiscard]] static Orientation getOrientation();
     static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
