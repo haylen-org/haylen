@@ -282,7 +282,7 @@ void DebugPlugin::publishCrashContext(core::Engine& engine) {
         const std::scoped_lock lock(linesMutex);
         const std::size_t start = lines.size() > kReportLogLines ? lines.size() - kReportLogLines : 0;
         for (std::size_t index = start; index < lines.size(); ++index) {
-            log.push_back({{"level", std::string(kLevelNames[static_cast<std::size_t>(lines[index].level)])}, {"text", cut(lines[index].text)}});
+            log.push_back({{"level", std::string(core::EnumNames<core::Log::Level>::name(lines[index].level))}, {"text", cut(lines[index].text)}});
         }
     }
 

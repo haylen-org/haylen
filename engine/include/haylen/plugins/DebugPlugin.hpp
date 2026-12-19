@@ -89,8 +89,6 @@ class DebugPlugin final : public core::Plugin {
     };
 
     static constexpr std::size_t kLogLines = 200;
-    // The names of the log levels in the recent log and in the reports of crashes, by the order of `core::Log::Level`.
-    static constexpr std::array<std::string_view, 4> kLevelNames{"debug", "info", "warning", "error"};
     static constexpr std::string_view kBoundsDrawing = "bounds2d";
     static constexpr float kBoundsLabelSize = 12.0F;
     static constexpr math::Color kBoundsColor = math::Color{1.0F, 0.62F, 0.18F, 1.0F};

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -38,8 +39,6 @@ class HotReloadPlugin final : public core::Plugin {
         Rejected,
         Restart,
     };
-
-    static constexpr std::array<std::string_view, 5> kChangeNames{"inPlace", "nextLoad", "ignored", "rejected", "restart"};
 
     // A changed file with what the batch did with it and the sentence that tells why.
     struct File {
@@ -136,3 +135,11 @@ class HotReloadPlugin final : public core::Plugin {
 };
 
 } // namespace haylen::plugins
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::plugins::HotReloadPlugin::Change> : EnumTable<haylen::plugins::HotReloadPlugin::Change> {
+    static constexpr std::array<Entry, 5> kNames{{{"inPlace", Value::InPlace}, {"nextLoad", Value::NextLoad}, {"ignored", Value::Ignored}, {"rejected", Value::Rejected}, {"restart", Value::Restart}}};
+};
+
+} // namespace haylen::core

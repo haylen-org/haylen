@@ -29,7 +29,7 @@ void HotReloadPlugin::define(core::PluginDefinition& definition) {
 core::Json HotReloadPlugin::Report::toJson() const {
     core::Json changes = core::Json::array();
     for (const File& file : files) {
-        changes.push_back({{"path", file.path}, {"change", kChangeNames[static_cast<std::size_t>(file.change)]}, {"reason", file.reason}});
+        changes.push_back({{"path", file.path}, {"change", core::EnumNames<Change>::name(file.change)}, {"reason", file.reason}});
     }
 
     if (restarted) {
