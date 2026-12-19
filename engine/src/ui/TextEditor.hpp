@@ -89,6 +89,8 @@ class TextEditor final {
         bool barChanged = false;
         bool selectionChanged = false;
         bool caretChanged = false;
+        // The item of the field, which its focus target and the element of a screen reader take.
+        ImGuiID item = 0;
     };
 
     // Runs the editor in bounds in UI coordinates and keeps what it shows in the look, moved by the offset from the coordinates the node paints in to UI coordinates.
