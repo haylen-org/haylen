@@ -199,8 +199,8 @@ class Device {
 
     enum class IndexType : std::uint8_t {
         None,
-        UInt16,
-        UInt32,
+        Uint16,
+        Uint32,
     };
 
     enum class BlendFactor : std::uint8_t {
@@ -967,8 +967,8 @@ template <> struct EnumNames<haylen::gpu::Device::PixelFormat> : EnumTable<hayle
 template <> struct EnumNames<haylen::gpu::Device::IndexType> : EnumTable<haylen::gpu::Device::IndexType> {
     static constexpr std::array<Entry, 3> kNames{{
         {"none", Value::None},
-        {"uint16", Value::UInt16},
-        {"uint32", Value::UInt32},
+        {"uint16", Value::Uint16},
+        {"uint32", Value::Uint32},
     }};
 };
 

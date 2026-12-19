@@ -715,7 +715,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     // Strips restart at the largest index, as on every other device.
     const bool strip = desc.primitive == Primitive::TriangleStrip || desc.primitive == Primitive::LineStrip;
     if (strip && desc.indexType != IndexType::None) {
-        state.IBStripCutValue = desc.indexType == IndexType::UInt16 ? D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFF : D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFFFFFF;
+        state.IBStripCutValue = desc.indexType == IndexType::Uint16 ? D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFF : D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFFFFFF;
     }
 
     if (desc.swapchain) {

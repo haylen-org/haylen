@@ -673,8 +673,8 @@ TEST_P(GpuRenderer3DTest, HidesFarSurfacesBehindNearOnes) {
 }
 
 TEST_P(GpuRenderer3DTest, DrawsIndicesOf16And32BitsAlike) {
-    const graphics3d::Mesh3D narrow = makeTriangle(Device::IndexType::UInt16);
-    const graphics3d::Mesh3D wide = makeTriangle(Device::IndexType::UInt32);
+    const graphics3d::Mesh3D narrow = makeTriangle(Device::IndexType::Uint16);
+    const graphics3d::Mesh3D wide = makeTriangle(Device::IndexType::Uint32);
     addAt(narrow, 0.0F, math::Color::fromHex(0xE8A33DFFU));
     const graphics::Image first = readScene();
     world = std::make_shared<graphics3d::RenderWorld3D>();
