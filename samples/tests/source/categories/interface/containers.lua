@@ -13,7 +13,7 @@ ui.grid{columns = 4, gap = 12, children = cells}
 ui.scroll{id = 'log', height = 260, ui.column{gap = 6, children = lines}}
 gui:command('log', 'scrollTo', {node = 'day-25', align = 'center'})
 ui.tabs{items = {{id = 'quests', text = 'Quests'}, {id = 'map', text = 'Map'}}, selected = 'quests', questsPage, mapPage}
-ui.splitter{height = 200, ratio = 0.4, onResize = function(event) log.info(event.ratio) end, list, details}]]
+ui.splitter{height = 200, sizes = {0.4, 0.6}, onResize = function(event) log.info(event.sizes[1]) end, list, details}]]
 
 local function cells()
     local list = {}
@@ -90,8 +90,8 @@ function Containers:columns()
                 },
             }),
             layout.section('Component "splitter"', {
-                ui.splitter{id = 'split', height = 200, ratio = 0.4, onResize = function(event)
-                    self:set('status', {text = string.format('The splitter ratio is %.2f.', event.ratio)})
+                ui.splitter{id = 'split', height = 200, sizes = {0.4, 0.6}, onResize = function(event)
+                    self:set('status', {text = string.format('The list takes %d%% of the splitter.', math.floor(event.sizes[1] * 100 + 0.5))})
                 end,
                     ui.list{items = {{id = 'north', text = 'North'}, {id = 'south', text = 'South'}, {id = 'east', text = 'East'}}},
                     ui.label{text = 'The handle moves the share of each side.', color = 'textMuted'},

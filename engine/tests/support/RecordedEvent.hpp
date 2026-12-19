@@ -3,6 +3,7 @@
 #include <string>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 
 namespace haylen::test {
@@ -14,6 +15,10 @@ struct RecordedEvent {
     core::Json value = core::Json::object();
 
     [[nodiscard]] static RecordedEvent record(const ui::NodeEvent& event);
+
+  private:
+    // The JSON of a field of the kinds that events of nodes carry, or null for another kind.
+    [[nodiscard]] static core::Json toJson(const core::Variant& value);
 };
 
 } // namespace haylen::test
