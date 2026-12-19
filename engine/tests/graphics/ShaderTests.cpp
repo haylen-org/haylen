@@ -49,6 +49,9 @@ class ShaderTest : public ::testing::Test {
     using Problem = graphics::ShaderPackageError::Problem;
     using Contents = graphics::ShaderPackageWriter::Contents;
 
+    // The most allocations that opening a package makes for each of its reflections, interfaces and programs, for the lists of the index and the checked reflections and interfaces of the resource, since no name is copied.
+    static constexpr std::size_t kAllocationsPerItem = 12;
+
     // Reads the bytes of a package and returns the rule of the package that they break, or nothing when they read. Every refusal names the file and the command that compiles it again.
     [[nodiscard]] static std::optional<Problem> readError(std::span<const std::uint8_t> bytes) {
         try {
@@ -96,7 +99,7 @@ class ShaderTest : public ::testing::Test {
         const graphics::ShaderPackage::Program first = contents.programs.front();
         for (int copy = 1; copy < count; ++copy) {
             graphics::ShaderPackage::Program program = first;
-            program.name = std::format("sprite_{}", copy);
+            program.name = contents.names.emplace_back(std::format("sprite_{}", copy));
             program.program = program.name;
             contents.programs.push_back(std::move(program));
         }
@@ -380,7 +383,7 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
 
     // Blocks hold whole vectors, OpenGL finds each block of the program by a name, and every other language binds every slot.
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].size = 24; }), Problem::BlockSize);
-    EXPECT_EQ(changeError([](Contents& contents) { contents.interfaces[1].blockNames[0].second.clear(); }), Problem::OpenGlBlock);
+    EXPECT_EQ(changeError([](Contents& contents) { contents.interfaces[1].blockNames[0].second = {}; }), Problem::OpenGlBlock);
     EXPECT_EQ(changeError([](Contents& contents) { contents.interfaces[1].blockNames.emplace_back(2, "extra"); }), Problem::OpenGlBlock);
     EXPECT_EQ(changeError([](Contents& contents) { contents.interfaces[0].textures.clear(); }), Problem::MissingBinding);
 
@@ -451,7 +454,7 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
     std::vector<graphics::ShaderPackageWriter::Source> glsl{contents.sources[1]};
     for (int copy = 0; copy < 40; ++copy) {
         graphics::ShaderPackage::Program program = contents.programs.front();
-        program.name = std::format("sprite_{}", copy);
+        program.name = contents.names.emplace_back(std::format("sprite_{}", copy));
         metal.push_back({.target = test::ShaderPackages::kMetalMacos, .code = test::ShaderPackages::bytes(std::format("void main() {{ /* {} */ }}", copy))});
         glsl.push_back({.target = test::ShaderPackages::kGlsl430, .code = test::ShaderPackages::bytes(std::format("void main() {{ /* {} */ }}", copy))});
         program.codes[0].vertex = program.codes[0].fragment = metal.size() - 1;
@@ -567,8 +570,8 @@ TEST_F(ShaderTest, TakesThePropertiesOfTheContentsItReloads) {
 TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "mesh3d.shader");
     const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
-    const std::string first = full->getPrograms().front().name;
-    const std::string last = full->getPrograms().back().name;
+    const std::string_view first = full->getPrograms().front().name;
+    const std::string_view last = full->getPrograms().back().name;
     // clang-format off
     const Contents kept = graphics::ShaderPackageWriter::keep(*full, [&first, &last](const graphics::ShaderPackage::Program& program) {
         return program.name == first || program.name == last;
@@ -639,8 +642,8 @@ TEST_F(ShaderTest, MakesTheProgramsOfTheRendererWhenDrawsFirstNeedThem) {
 TEST_F(ShaderTest, FindsProgramsOfLongNamesWithoutAllocating) {
     constexpr std::string_view kName = "sprite_with_a_name_longer_than_any_string_keeps_inline";
     graphics::ShaderPackageWriter::Contents contents = test::ShaderPackages::small();
-    contents.programs[0].name = std::string(kName);
-    contents.programs[0].program = std::string(kName);
+    contents.programs[0].name = kName;
+    contents.programs[0].program = kName;
     const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
     test::EngineFixture fixture;
     graphics::Device& graphics = fixture.engine().getGraphics();
@@ -779,6 +782,23 @@ TEST_F(ShaderTest, OpensAPackageByReadingItsIndexAndEachChunkByRange) {
     const graphics::ShaderPackage::SourceBytes read = opened->getSource(static_cast<std::size_t>(port - sources.begin()));
     EXPECT_TRUE(std::ranges::equal(read.code, code));
     EXPECT_EQ(opened->getDecodedChunkCount(), 1U);
+}
+
+// A package names its items by views into its index, which it keeps, and gives every list of the index the room that its count says, so opening the largest package of 3D allocates a few blocks for each reflection, interface and program and none for a name.
+TEST_F(ShaderTest, OpensTheLargestPackageOfTheEngineWithAFewAllocationsForEachItem) {
+    const std::string_view path = "haylen-shaders/mesh3d.shader";
+    io::MemoryPackage package("shaders", {{std::string(path), test::TestFiles::read(test::TestPaths::getShaders() / path)}});
+    graphics::Shader shader;
+    std::size_t allocations = 0;
+    {
+        const test::AllocationTracker tracker;
+        shader = graphics::Shader::open(package.openReader(path), path);
+        allocations = tracker.getAllocations();
+    }
+
+    const graphics::ShaderPackage& opened = *shader.getResource()->package;
+    const std::size_t items = opened.getLayouts().size() + opened.getInterfaces().size() + opened.getPrograms().size();
+    EXPECT_LE(allocations, kAllocationsPerItem * items);
 }
 
 TEST_F(ShaderTest, ReportsAFullShaderPool) {

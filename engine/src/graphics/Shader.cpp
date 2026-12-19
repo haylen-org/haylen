@@ -146,7 +146,7 @@ std::vector<std::string> Shader::getSourcePrograms() const {
     std::vector<std::string> names;
     for (const auto& [name, info] : getChecked().programs) {
         if (std::ranges::find(names, info.program) == names.end()) {
-            names.push_back(info.program);
+            names.emplace_back(info.program);
         }
     }
 
@@ -158,7 +158,7 @@ std::optional<std::string> Shader::findVariant(std::string_view program, std::sp
     const ShaderResource& shader = getChecked();
     for (const auto& [name, info] : shader.programs) {
         if (info.program == program && std::ranges::equal(shader.package->getFeatureNames(info.key), features)) {
-            return name;
+            return std::string(name);
         }
     }
 

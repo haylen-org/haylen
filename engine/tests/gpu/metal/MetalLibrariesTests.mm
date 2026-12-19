@@ -8,7 +8,7 @@
 #include <filesystem>
 #include <memory>
 #include <span>
-#include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
@@ -24,7 +24,7 @@ namespace haylen::gpu {
 class GpuMetalLibrariesTest : public test::GpuFixture {
   protected:
     // Whether the package holds a Metal library next to the source of the stage that Metal loads and that has the entry point of the stage.
-    static ::testing::AssertionResult loads(id<MTLDevice> metal, const graphics::ShaderPackage& package, std::size_t source, const std::string& entry) {
+    static ::testing::AssertionResult loads(id<MTLDevice> metal, const graphics::ShaderPackage& package, std::size_t source, std::string_view entry) {
         const graphics::ShaderPackage::SourceBytes bytes = package.getSource(source);
         if (bytes.library.empty()) {
             return ::testing::AssertionFailure() << "The package holds no library for the source " << source << ".";
@@ -37,7 +37,8 @@ class GpuMetalLibrariesTest : public test::GpuFixture {
             return ::testing::AssertionFailure() << "Metal does not load the library of the source " << source << ": " << (failure == nil ? "no reason" : failure.localizedDescription.UTF8String);
         }
 
-        if ([loaded newFunctionWithName:@(entry.c_str())] == nil) {
+        NSString* function = [[NSString alloc] initWithBytes:entry.data() length:entry.size() encoding:NSUTF8StringEncoding];
+        if ([loaded newFunctionWithName:function] == nil) {
             return ::testing::AssertionFailure() << "The library of the source " << source << " has no function \"" << entry << "\".";
         }
 
