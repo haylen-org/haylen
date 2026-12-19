@@ -1,20 +1,17 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b794a98dcacea96ec4c2f896c435d20689c0b8a117892c5a7a148e05e3068895`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0cdb2482965935681b6b3bb030129a2e1dda22c825fbe4fe95df36bf7eb3df6f`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/GpuSurface.hpp"
@@ -175,18 +172,8 @@ class OutputsClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::OutputsClient::Ending> {
-    using Value = haylen::platform::OutputsClient::Ending;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"app", Value::App}, {"person", Value::Person}, {"disconnected", Value::Disconnected}, {"unsupported", Value::Unsupported}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::OutputsClient::Ending> : EnumTable<haylen::platform::OutputsClient::Ending> {
+    static constexpr std::array<Entry, 4> kNames{{{"app", Value::App}, {"person", Value::Person}, {"disconnected", Value::Disconnected}, {"unsupported", Value::Unsupported}}};
 };
 
 } // namespace haylen::core

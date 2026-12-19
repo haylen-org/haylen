@@ -12,7 +12,7 @@
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/audio/Reverb.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
 
 namespace haylen::lua {
@@ -41,27 +41,8 @@ template <> struct Type<haylen::audio::Limiter> {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::audio::Filter::Kind> {
-    static constexpr std::array<std::pair<std::string_view, haylen::audio::Filter::Kind>, 7> kNames{{{"lowpass", haylen::audio::Filter::Kind::Lowpass}, {"highpass", haylen::audio::Filter::Kind::Highpass}, {"bandpass", haylen::audio::Filter::Kind::Bandpass}, {"notch", haylen::audio::Filter::Kind::Notch}, {"peak", haylen::audio::Filter::Kind::Peak}, {"lowShelf", haylen::audio::Filter::Kind::LowShelf}, {"highShelf", haylen::audio::Filter::Kind::HighShelf}}};
-
-    static std::optional<haylen::audio::Filter::Kind> fromName(std::string_view name) {
-        for (const auto& [candidate, kind] : kNames) {
-            if (candidate == name) {
-                return kind;
-            }
-        }
-
-        return std::nullopt;
-    }
-    static std::string_view name(haylen::audio::Filter::Kind value) {
-        for (const auto& [candidate, kind] : kNames) {
-            if (kind == value) {
-                return candidate;
-            }
-        }
-
-        return kNames.front().first;
-    }
+template <> struct EnumNames<haylen::audio::Filter::Kind> : EnumTable<haylen::audio::Filter::Kind> {
+    static constexpr std::array<Entry, 7> kNames{{{"lowpass", Value::Lowpass}, {"highpass", Value::Highpass}, {"bandpass", Value::Bandpass}, {"notch", Value::Notch}, {"peak", Value::Peak}, {"lowShelf", Value::LowShelf}, {"highShelf", Value::HighShelf}}};
 };
 
 } // namespace haylen::core

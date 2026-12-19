@@ -1,21 +1,18 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `34fa24c867cea9f243d1253d41faf541de2c4394c1df96e1e7f4b3621214e733`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `38fdd0ff2bcdaf1cf85fd5b935baa2566ad3e3bcdb2f4bccc6a35b0122e13a3d`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -232,18 +229,8 @@ class DesktopClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::DesktopClient::Passthrough> {
-    using Value = haylen::platform::DesktopClient::Passthrough;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"off", Value::Off}, {"whole", Value::Whole}, {"regions", Value::Regions}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DesktopClient::Passthrough> : EnumTable<haylen::platform::DesktopClient::Passthrough> {
+    static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"whole", Value::Whole}, {"regions", Value::Regions}}};
 };
 
 } // namespace haylen::core

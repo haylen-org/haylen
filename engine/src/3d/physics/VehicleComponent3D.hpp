@@ -21,7 +21,7 @@
 #include "haylen/3d/physics/Vehicle3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Math.hpp"
@@ -172,18 +172,8 @@ class VehicleComponent3D final : public nodes3d::ComponentType3D {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::physics3d::VehicleComponent3D::Drive> {
-    using Value = haylen::physics3d::VehicleComponent3D::Drive;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"wheels", Value::Wheels}, {"tracks", Value::Tracks}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::physics3d::VehicleComponent3D::Drive> : EnumTable<haylen::physics3d::VehicleComponent3D::Drive> {
+    static constexpr std::array<Entry, 2> kNames{{{"wheels", Value::Wheels}, {"tracks", Value::Tracks}}};
 };
 
 } // namespace haylen::core

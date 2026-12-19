@@ -1,20 +1,17 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7d7ad553d8f5e1f051796109bd82fd8465679d91600e14ca8ee835d6617eacd8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1d81d1153a531748206ed4b5bd092c4c5964e7b1e5f299742f2b9e1aad49679c`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/GpuApi.hpp"
 #include "haylen/platform/GpuSurface.hpp"
@@ -305,32 +302,12 @@ class WindowClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::WindowClient::Cursor> {
-    using Value = haylen::platform::WindowClient::Cursor;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 11> kNames{{{"default", Value::Default}, {"arrow", Value::Arrow}, {"iBeam", Value::IBeam}, {"crosshair", Value::Crosshair}, {"pointingHand", Value::PointingHand}, {"resizeHorizontal", Value::ResizeHorizontal}, {"resizeVertical", Value::ResizeVertical}, {"resizeDiagonalDown", Value::ResizeDiagonalDown}, {"resizeDiagonalUp", Value::ResizeDiagonalUp}, {"resizeAll", Value::ResizeAll}, {"notAllowed", Value::NotAllowed}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::WindowClient::Cursor> : EnumTable<haylen::platform::WindowClient::Cursor> {
+    static constexpr std::array<Entry, 11> kNames{{{"default", Value::Default}, {"arrow", Value::Arrow}, {"iBeam", Value::IBeam}, {"crosshair", Value::Crosshair}, {"pointingHand", Value::PointingHand}, {"resizeHorizontal", Value::ResizeHorizontal}, {"resizeVertical", Value::ResizeVertical}, {"resizeDiagonalDown", Value::ResizeDiagonalDown}, {"resizeDiagonalUp", Value::ResizeDiagonalUp}, {"resizeAll", Value::ResizeAll}, {"notAllowed", Value::NotAllowed}}};
 };
 
-template <> struct EnumNames<haylen::platform::WindowClient::MouseMode> {
-    using Value = haylen::platform::WindowClient::MouseMode;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"normal", Value::Normal}, {"hidden", Value::Hidden}, {"locked", Value::Locked}, {"confined", Value::Confined}, {"confinedHidden", Value::ConfinedHidden}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::WindowClient::MouseMode> : EnumTable<haylen::platform::WindowClient::MouseMode> {
+    static constexpr std::array<Entry, 5> kNames{{{"normal", Value::Normal}, {"hidden", Value::Hidden}, {"locked", Value::Locked}, {"confined", Value::Confined}, {"confinedHidden", Value::ConfinedHidden}}};
 };
 
 } // namespace haylen::core

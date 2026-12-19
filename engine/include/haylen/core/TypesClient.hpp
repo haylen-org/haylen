@@ -1,19 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `314489791959b821ca9a9726ee2f02507760ccb338f246b280d42e007a453b8e`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a19f2a413bfb2f411a7b6485f0b610f624518faf168157aad96264af8039bf0d`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeAccessorsClient.hpp"
 #include "haylen/core/Variant.hpp"
 
@@ -244,60 +241,20 @@ class TypesClient final {
     void* self = nullptr;
 };
 
-template <> struct EnumNames<haylen::core::TypesClient::Category> {
-    using Value = haylen::core::TypesClient::Category;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"object", Value::Object}, {"event", Value::Event}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::core::TypesClient::Category> : EnumTable<haylen::core::TypesClient::Category> {
+    static constexpr std::array<Entry, 2> kNames{{{"object", Value::Object}, {"event", Value::Event}}};
 };
 
-template <> struct EnumNames<haylen::core::TypesClient::Kind> {
-    using Value = haylen::core::TypesClient::Kind;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 11> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"list", Value::List}, {"map", Value::Map}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::core::TypesClient::Kind> : EnumTable<haylen::core::TypesClient::Kind> {
+    static constexpr std::array<Entry, 11> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"list", Value::List}, {"map", Value::Map}}};
 };
 
-template <> struct EnumNames<haylen::core::TypesClient::Access> {
-    using Value = haylen::core::TypesClient::Access;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"readWrite", Value::ReadWrite}, {"readOnly", Value::ReadOnly}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::core::TypesClient::Access> : EnumTable<haylen::core::TypesClient::Access> {
+    static constexpr std::array<Entry, 2> kNames{{{"readWrite", Value::ReadWrite}, {"readOnly", Value::ReadOnly}}};
 };
 
-template <> struct EnumNames<haylen::core::TypesClient::Mark> {
-    using Value = haylen::core::TypesClient::Mark;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"serialize", Value::Serialize}, {"animate", Value::Animate}, {"inspect", Value::Inspect}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::core::TypesClient::Mark> : EnumTable<haylen::core::TypesClient::Mark> {
+    static constexpr std::array<Entry, 3> kNames{{{"serialize", Value::Serialize}, {"animate", Value::Animate}, {"inspect", Value::Inspect}}};
 };
 
 } // namespace haylen::core

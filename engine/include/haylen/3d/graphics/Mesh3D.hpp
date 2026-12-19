@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/math/Box.hpp"
@@ -196,18 +196,8 @@ class Mesh3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::Mesh3D::Layout> {
-    using Value = haylen::graphics3d::Mesh3D::Layout;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"interleaved", Value::Interleaved}, {"separatePositions", Value::SeparatePositions}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Mesh3D::Layout> : EnumTable<haylen::graphics3d::Mesh3D::Layout> {
+    static constexpr std::array<Entry, 2> kNames{{{"interleaved", Value::Interleaved}, {"separatePositions", Value::SeparatePositions}}};
 };
 
 } // namespace haylen::core

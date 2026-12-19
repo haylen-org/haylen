@@ -11,7 +11,7 @@
 
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -107,28 +107,12 @@ class Trail3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::particles3d::Trail3D::Facing> {
-    using Value = haylen::particles3d::Trail3D::Facing;
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"camera", Value::Camera}, {"aligned", Value::Aligned}}};
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::particles3d::Trail3D::Facing> : EnumTable<haylen::particles3d::Trail3D::Facing> {
+    static constexpr std::array<Entry, 2> kNames{{{"camera", Value::Camera}, {"aligned", Value::Aligned}}};
 };
 
-template <> struct EnumNames<haylen::particles3d::Trail3D::TextureMode> {
-    using Value = haylen::particles3d::Trail3D::TextureMode;
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"stretch", Value::Stretch}, {"tile", Value::Tile}}};
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::particles3d::Trail3D::TextureMode> : EnumTable<haylen::particles3d::Trail3D::TextureMode> {
+    static constexpr std::array<Entry, 2> kNames{{{"stretch", Value::Stretch}, {"tile", Value::Tile}}};
 };
 
 } // namespace haylen::core

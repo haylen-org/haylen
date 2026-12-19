@@ -16,7 +16,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/OccluderInstance3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
@@ -485,32 +485,12 @@ class RenderWorld3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::ShadowFilter> {
-    using Value = haylen::graphics3d::RenderWorld3D::ShadowFilter;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"pcf", Value::Pcf}, {"pcss", Value::Pcss}, {"vsm", Value::Vsm}, {"evsm", Value::Evsm}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::ShadowFilter> : EnumTable<haylen::graphics3d::RenderWorld3D::ShadowFilter> {
+    static constexpr std::array<Entry, 4> kNames{{{"pcf", Value::Pcf}, {"pcss", Value::Pcss}, {"vsm", Value::Vsm}, {"evsm", Value::Evsm}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::LightType> {
-    using Value = haylen::graphics3d::RenderWorld3D::LightType;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 6> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}, {"ambient", Value::Ambient}, {"hemisphere", Value::Hemisphere}, {"rectangle", Value::Rectangle}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::LightType> : EnumTable<haylen::graphics3d::RenderWorld3D::LightType> {
+    static constexpr std::array<Entry, 6> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}, {"ambient", Value::Ambient}, {"hemisphere", Value::Hemisphere}, {"rectangle", Value::Rectangle}}};
 };
 
 } // namespace haylen::core

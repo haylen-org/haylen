@@ -6,8 +6,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/3d/gltf/NameTable.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -64,17 +63,8 @@ struct Material {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::gltf::Material::AlphaMode> {
-    using Value = haylen::gltf::Material::AlphaMode;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 3> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"blend", Value::Blend}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::Material::AlphaMode> : EnumTable<haylen::gltf::Material::AlphaMode> {
+    static constexpr std::array<Entry, 3> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"blend", Value::Blend}}};
 };
 
 } // namespace haylen::core

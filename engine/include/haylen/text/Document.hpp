@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::text {
 
@@ -153,18 +153,8 @@ class Document final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::text::Document::Unit> {
-    using Value = haylen::text::Document::Unit;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"byte", Value::Byte}, {"codePoint", Value::CodePoint}, {"utf16", Value::Utf16}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::text::Document::Unit> : EnumTable<haylen::text::Document::Unit> {
+    static constexpr std::array<Entry, 3> kNames{{{"byte", Value::Byte}, {"codePoint", Value::CodePoint}, {"utf16", Value::Utf16}}};
 };
 
 } // namespace haylen::core

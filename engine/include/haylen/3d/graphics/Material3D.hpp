@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -173,60 +173,20 @@ class Material3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::Material3D::Model> {
-    using Value = haylen::graphics3d::Material3D::Model;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"lit", Value::Lit}, {"unlit", Value::Unlit}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Material3D::Model> : EnumTable<haylen::graphics3d::Material3D::Model> {
+    static constexpr std::array<Entry, 2> kNames{{{"lit", Value::Lit}, {"unlit", Value::Unlit}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> {
-    using Value = haylen::graphics3d::Material3D::AlphaMode;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"hashed", Value::Hashed}, {"blend", Value::Blend}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> : EnumTable<haylen::graphics3d::Material3D::AlphaMode> {
+    static constexpr std::array<Entry, 4> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"hashed", Value::Hashed}, {"blend", Value::Blend}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Material3D::Refraction> {
-    using Value = haylen::graphics3d::Material3D::Refraction;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"thin", Value::Thin}, {"sphere", Value::Sphere}, {"planar", Value::Planar}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Material3D::Refraction> : EnumTable<haylen::graphics3d::Material3D::Refraction> {
+    static constexpr std::array<Entry, 3> kNames{{{"thin", Value::Thin}, {"sphere", Value::Sphere}, {"planar", Value::Planar}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Material3D::DepthWrite> {
-    using Value = haylen::graphics3d::Material3D::DepthWrite;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"auto", Value::Auto}, {"always", Value::Always}, {"never", Value::Never}, {"prepass", Value::Prepass}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Material3D::DepthWrite> : EnumTable<haylen::graphics3d::Material3D::DepthWrite> {
+    static constexpr std::array<Entry, 4> kNames{{{"auto", Value::Auto}, {"always", Value::Always}, {"never", Value::Never}, {"prepass", Value::Prepass}}};
 };
 
 } // namespace haylen::core

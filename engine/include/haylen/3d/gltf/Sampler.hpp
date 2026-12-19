@@ -5,8 +5,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/3d/gltf/NameTable.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::gltf {
@@ -43,30 +42,12 @@ struct Sampler {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::gltf::Sampler::Filter> {
-    using Value = haylen::gltf::Sampler::Filter;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 6> kNames{{{"nearest", Value::Nearest}, {"linear", Value::Linear}, {"nearestMipmapNearest", Value::NearestMipmapNearest}, {"linearMipmapNearest", Value::LinearMipmapNearest}, {"nearestMipmapLinear", Value::NearestMipmapLinear}, {"linearMipmapLinear", Value::LinearMipmapLinear}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::Sampler::Filter> : EnumTable<haylen::gltf::Sampler::Filter> {
+    static constexpr std::array<Entry, 6> kNames{{{"nearest", Value::Nearest}, {"linear", Value::Linear}, {"nearestMipmapNearest", Value::NearestMipmapNearest}, {"linearMipmapNearest", Value::LinearMipmapNearest}, {"nearestMipmapLinear", Value::NearestMipmapLinear}, {"linearMipmapLinear", Value::LinearMipmapLinear}}};
 };
 
-template <> struct EnumNames<haylen::gltf::Sampler::Wrap> {
-    using Value = haylen::gltf::Sampler::Wrap;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 3> kNames{{{"clampToEdge", Value::ClampToEdge}, {"mirroredRepeat", Value::MirroredRepeat}, {"repeat", Value::Repeat}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::Sampler::Wrap> : EnumTable<haylen::gltf::Sampler::Wrap> {
+    static constexpr std::array<Entry, 3> kNames{{{"clampToEdge", Value::ClampToEdge}, {"mirroredRepeat", Value::MirroredRepeat}, {"repeat", Value::Repeat}}};
 };
 
 } // namespace haylen::core

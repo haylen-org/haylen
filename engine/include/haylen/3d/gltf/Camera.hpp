@@ -5,8 +5,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/3d/gltf/NameTable.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::gltf {
@@ -46,17 +45,8 @@ struct Camera {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::gltf::Camera::Type> {
-    using Value = haylen::gltf::Camera::Type;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 2> kNames{{{"perspective", Value::Perspective}, {"orthographic", Value::Orthographic}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::Camera::Type> : EnumTable<haylen::gltf::Camera::Type> {
+    static constexpr std::array<Entry, 2> kNames{{{"perspective", Value::Perspective}, {"orthographic", Value::Orthographic}}};
 };
 
 } // namespace haylen::core

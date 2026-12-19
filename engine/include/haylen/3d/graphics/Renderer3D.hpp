@@ -23,7 +23,7 @@
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -232,18 +232,8 @@ class Renderer3D final : public graphics::FrameSource {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::Renderer3D::PanoramaLayout> {
-    using Value = haylen::graphics3d::Renderer3D::PanoramaLayout;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"cube", Value::Cube}, {"equirectangular", Value::Equirectangular}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Renderer3D::PanoramaLayout> : EnumTable<haylen::graphics3d::Renderer3D::PanoramaLayout> {
+    static constexpr std::array<Entry, 2> kNames{{{"cube", Value::Cube}, {"equirectangular", Value::Equirectangular}}};
 };
 
 } // namespace haylen::core

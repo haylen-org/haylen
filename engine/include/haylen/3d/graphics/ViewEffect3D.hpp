@@ -15,7 +15,7 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewTile3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -134,18 +134,8 @@ class ViewEffect3D {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::ViewEffect3D::Support::State> {
-    using Value = haylen::graphics3d::ViewEffect3D::Support::State;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"supported", Value::Supported}, {"fallback", Value::Fallback}, {"unsupported", Value::Unsupported}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::ViewEffect3D::Support::State> : EnumTable<haylen::graphics3d::ViewEffect3D::Support::State> {
+    static constexpr std::array<Entry, 3> kNames{{{"supported", Value::Supported}, {"fallback", Value::Fallback}, {"unsupported", Value::Unsupported}}};
 };
 
 } // namespace haylen::core

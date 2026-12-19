@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Sphere.hpp"
 #include "haylen/math/Spline3D.hpp"
@@ -227,32 +227,12 @@ class MeshTools3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::MeshTools3D::Subdivision> {
-    using Value = haylen::graphics3d::MeshTools3D::Subdivision;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"loop", Value::Loop}, {"catmullClark", Value::CatmullClark}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::MeshTools3D::Subdivision> : EnumTable<haylen::graphics3d::MeshTools3D::Subdivision> {
+    static constexpr std::array<Entry, 2> kNames{{{"loop", Value::Loop}, {"catmullClark", Value::CatmullClark}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::MeshTools3D::Brush> {
-    using Value = haylen::graphics3d::MeshTools3D::Brush;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"pull", Value::Pull}, {"smooth", Value::Smooth}, {"flatten", Value::Flatten}, {"inflate", Value::Inflate}, {"pinch", Value::Pinch}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::MeshTools3D::Brush> : EnumTable<haylen::graphics3d::MeshTools3D::Brush> {
+    static constexpr std::array<Entry, 5> kNames{{{"pull", Value::Pull}, {"smooth", Value::Smooth}, {"flatten", Value::Flatten}, {"inflate", Value::Inflate}, {"pinch", Value::Pinch}}};
 };
 
 } // namespace haylen::core

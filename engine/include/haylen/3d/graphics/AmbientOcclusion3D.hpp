@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::graphics3d {
 
@@ -62,18 +62,8 @@ class AmbientOcclusion3D final : public ViewEffect3D {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::AmbientOcclusion3D::Method> {
-    using Value = haylen::graphics3d::AmbientOcclusion3D::Method;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"horizons", Value::Horizons}, {"hemisphere", Value::Hemisphere}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::AmbientOcclusion3D::Method> : EnumTable<haylen::graphics3d::AmbientOcclusion3D::Method> {
+    static constexpr std::array<Entry, 2> kNames{{{"horizons", Value::Horizons}, {"hemisphere", Value::Hemisphere}}};
 };
 
 } // namespace haylen::core

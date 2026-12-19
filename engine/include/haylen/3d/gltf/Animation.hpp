@@ -7,8 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/gltf/NameTable.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::gltf {
@@ -60,30 +59,12 @@ struct Animation {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::gltf::Animation::Path> {
-    using Value = haylen::gltf::Animation::Path;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 4> kNames{{{"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::Animation::Path> : EnumTable<haylen::gltf::Animation::Path> {
+    static constexpr std::array<Entry, 4> kNames{{{"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}}};
 };
 
-template <> struct EnumNames<haylen::gltf::Animation::Interpolation> {
-    using Value = haylen::gltf::Animation::Interpolation;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 3> kNames{{{"step", Value::Step}, {"linear", Value::Linear}, {"cubicSpline", Value::CubicSpline}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::Animation::Interpolation> : EnumTable<haylen::gltf::Animation::Interpolation> {
+    static constexpr std::array<Entry, 3> kNames{{{"step", Value::Step}, {"linear", Value::Linear}, {"cubicSpline", Value::CubicSpline}}};
 };
 
 } // namespace haylen::core

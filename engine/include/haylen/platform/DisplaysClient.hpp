@@ -1,18 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `20264cb4bd7b6b44fbf038de384c3125ab968346e0d912893f906318c7593339`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a306e273196995094748adbc0bfd282ebdd204c89fde2bd5191926dfe8e236e1`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -190,74 +187,24 @@ class DisplaysClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::DisplaysClient::Appearance> {
-    using Value = haylen::platform::DisplaysClient::Appearance;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"unspecified", Value::Unspecified}, {"light", Value::Light}, {"dark", Value::Dark}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DisplaysClient::Appearance> : EnumTable<haylen::platform::DisplaysClient::Appearance> {
+    static constexpr std::array<Entry, 3> kNames{{{"unspecified", Value::Unspecified}, {"light", Value::Light}, {"dark", Value::Dark}}};
 };
 
-template <> struct EnumNames<haylen::platform::DisplaysClient::SurfaceKind> {
-    using Value = haylen::platform::DisplaysClient::SurfaceKind;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"metalLayer", Value::MetalLayer}, {"androidWindow", Value::AndroidWindow}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DisplaysClient::SurfaceKind> : EnumTable<haylen::platform::DisplaysClient::SurfaceKind> {
+    static constexpr std::array<Entry, 2> kNames{{{"metalLayer", Value::MetalLayer}, {"androidWindow", Value::AndroidWindow}}};
 };
 
-template <> struct EnumNames<haylen::platform::DisplaysClient::Presence> {
-    using Value = haylen::platform::DisplaysClient::Presence;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"foreground", Value::Foreground}, {"background", Value::Background}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DisplaysClient::Presence> : EnumTable<haylen::platform::DisplaysClient::Presence> {
+    static constexpr std::array<Entry, 2> kNames{{{"foreground", Value::Foreground}, {"background", Value::Background}}};
 };
 
-template <> struct EnumNames<haylen::platform::DisplaysClient::InputKind> {
-    using Value = haylen::platform::DisplaysClient::InputKind;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"scroll", Value::Scroll}, {"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DisplaysClient::InputKind> : EnumTable<haylen::platform::DisplaysClient::InputKind> {
+    static constexpr std::array<Entry, 3> kNames{{{"scroll", Value::Scroll}, {"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}}};
 };
 
-template <> struct EnumNames<haylen::platform::DisplaysClient::ScrollPhase> {
-    using Value = haylen::platform::DisplaysClient::ScrollPhase;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"none", Value::None}, {"began", Value::Began}, {"changed", Value::Changed}, {"ended", Value::Ended}, {"momentum", Value::Momentum}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DisplaysClient::ScrollPhase> : EnumTable<haylen::platform::DisplaysClient::ScrollPhase> {
+    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"began", Value::Began}, {"changed", Value::Changed}, {"ended", Value::Ended}, {"momentum", Value::Momentum}}};
 };
 
 } // namespace haylen::core

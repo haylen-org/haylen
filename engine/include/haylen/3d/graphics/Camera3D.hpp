@@ -11,7 +11,7 @@
 
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/audio/Listener.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -414,116 +414,36 @@ class Camera3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::Camera3D::Projection> {
-    using Value = haylen::graphics3d::Camera3D::Projection;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"perspective", Value::Perspective}, {"orthographic", Value::Orthographic}, {"frustum", Value::Frustum}, {"screen", Value::Screen}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Camera3D::Projection> : EnumTable<haylen::graphics3d::Camera3D::Projection> {
+    static constexpr std::array<Entry, 4> kNames{{{"perspective", Value::Perspective}, {"orthographic", Value::Orthographic}, {"frustum", Value::Frustum}, {"screen", Value::Screen}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Camera3D::FovAxis> {
-    using Value = haylen::graphics3d::Camera3D::FovAxis;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"vertical", Value::Vertical}, {"horizontal", Value::Horizontal}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Camera3D::FovAxis> : EnumTable<haylen::graphics3d::Camera3D::FovAxis> {
+    static constexpr std::array<Entry, 2> kNames{{{"vertical", Value::Vertical}, {"horizontal", Value::Horizontal}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Camera3D::Eye> {
-    using Value = haylen::graphics3d::Camera3D::Eye;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"left", Value::Left}, {"right", Value::Right}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Camera3D::Eye> : EnumTable<haylen::graphics3d::Camera3D::Eye> {
+    static constexpr std::array<Entry, 2> kNames{{{"left", Value::Left}, {"right", Value::Right}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Camera3D::StereoLayout> {
-    using Value = haylen::graphics3d::Camera3D::StereoLayout;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"sideBySide", Value::SideBySide}, {"topAndBottom", Value::TopAndBottom}, {"anaglyph", Value::Anaglyph}, {"parallaxBarrier", Value::ParallaxBarrier}, {"interlacedLines", Value::InterlacedLines}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Camera3D::StereoLayout> : EnumTable<haylen::graphics3d::Camera3D::StereoLayout> {
+    static constexpr std::array<Entry, 5> kNames{{{"sideBySide", Value::SideBySide}, {"topAndBottom", Value::TopAndBottom}, {"anaglyph", Value::Anaglyph}, {"parallaxBarrier", Value::ParallaxBarrier}, {"interlacedLines", Value::InterlacedLines}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Camera3D::AgxLook> {
-    using Value = haylen::graphics3d::Camera3D::AgxLook;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"base", Value::Base}, {"punchy", Value::Punchy}, {"golden", Value::Golden}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Camera3D::AgxLook> : EnumTable<haylen::graphics3d::Camera3D::AgxLook> {
+    static constexpr std::array<Entry, 3> kNames{{{"base", Value::Base}, {"punchy", Value::Punchy}, {"golden", Value::Golden}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Camera3D::Clear> {
-    using Value = haylen::graphics3d::Camera3D::Clear;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"color", Value::Color}, {"image", Value::Image}, {"depth", Value::Depth}, {"none", Value::None}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Camera3D::Clear> : EnumTable<haylen::graphics3d::Camera3D::Clear> {
+    static constexpr std::array<Entry, 4> kNames{{{"color", Value::Color}, {"image", Value::Image}, {"depth", Value::Depth}, {"none", Value::None}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Camera3D::Transparency> {
-    using Value = haylen::graphics3d::Camera3D::Transparency;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"sorted", Value::Sorted}, {"weighted", Value::Weighted}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Camera3D::Transparency> : EnumTable<haylen::graphics3d::Camera3D::Transparency> {
+    static constexpr std::array<Entry, 2> kNames{{{"sorted", Value::Sorted}, {"weighted", Value::Weighted}}};
 };
 
-template <> struct EnumNames<haylen::graphics3d::Camera3D::BackgroundFit> {
-    using Value = haylen::graphics3d::Camera3D::BackgroundFit;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"stretch", Value::Stretch}, {"cover", Value::Cover}, {"contain", Value::Contain}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Camera3D::BackgroundFit> : EnumTable<haylen::graphics3d::Camera3D::BackgroundFit> {
+    static constexpr std::array<Entry, 3> kNames{{{"stretch", Value::Stretch}, {"cover", Value::Cover}, {"contain", Value::Contain}}};
 };
 
 } // namespace haylen::core

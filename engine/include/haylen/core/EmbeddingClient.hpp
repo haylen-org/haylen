@@ -1,19 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fd75ae4054ab8c39a5d6a109858788d9763e626a94b95ee27757c043e7d84a14`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8e6c9c5bbcc6cfdf321e12edfc589f4207c822af111b13da4cd5263ca30ef721`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::core {
 
@@ -176,32 +173,12 @@ class EmbeddingClient final {
     void* self = nullptr;
 };
 
-template <> struct EnumNames<haylen::core::EmbeddingClient::ReportKind> {
-    using Value = haylen::core::EmbeddingClient::ReportKind;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"started", Value::Started}, {"startFailed", Value::StartFailed}, {"stopped", Value::Stopped}, {"frameFinished", Value::FrameFinished}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::core::EmbeddingClient::ReportKind> : EnumTable<haylen::core::EmbeddingClient::ReportKind> {
+    static constexpr std::array<Entry, 4> kNames{{{"started", Value::Started}, {"startFailed", Value::StartFailed}, {"stopped", Value::Stopped}, {"frameFinished", Value::FrameFinished}}};
 };
 
-template <> struct EnumNames<haylen::core::EmbeddingClient::Phase> {
-    using Value = haylen::core::EmbeddingClient::Phase;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"early", Value::Early}, {"platform", Value::Platform}, {"ready", Value::Ready}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::core::EmbeddingClient::Phase> : EnumTable<haylen::core::EmbeddingClient::Phase> {
+    static constexpr std::array<Entry, 3> kNames{{{"early", Value::Early}, {"platform", Value::Platform}, {"ready", Value::Ready}}};
 };
 
 } // namespace haylen::core

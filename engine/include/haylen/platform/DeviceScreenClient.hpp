@@ -1,21 +1,18 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `db1fbff3377ff01de2556993e624cad01001e791e2e85a7917302e52dcdd89b5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bb4637e3593ddb695f68e8cf55e74943968cae53cbd2b9c27e7db72772d41d2d`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/EdgeInsets.hpp"
 
@@ -200,74 +197,24 @@ class DeviceScreenClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::DeviceScreenClient::Orientation> {
-    using Value = haylen::platform::DeviceScreenClient::Orientation;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"landscape", Value::Landscape}, {"portrait", Value::Portrait}, {"any", Value::Any}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DeviceScreenClient::Orientation> : EnumTable<haylen::platform::DeviceScreenClient::Orientation> {
+    static constexpr std::array<Entry, 3> kNames{{{"landscape", Value::Landscape}, {"portrait", Value::Portrait}, {"any", Value::Any}}};
 };
 
-template <> struct EnumNames<haylen::platform::DeviceScreenClient::StatusBar> {
-    using Value = haylen::platform::DeviceScreenClient::StatusBar;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"hidden", Value::Hidden}, {"auto", Value::Auto}, {"light", Value::Light}, {"dark", Value::Dark}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DeviceScreenClient::StatusBar> : EnumTable<haylen::platform::DeviceScreenClient::StatusBar> {
+    static constexpr std::array<Entry, 4> kNames{{{"hidden", Value::Hidden}, {"auto", Value::Auto}, {"light", Value::Light}, {"dark", Value::Dark}}};
 };
 
-template <> struct EnumNames<haylen::platform::DeviceScreenClient::SystemGestures> {
-    using Value = haylen::platform::DeviceScreenClient::SystemGestures;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"system", Value::System}, {"deferred", Value::Deferred}, {"autoHideIndicator", Value::AutoHideIndicator}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DeviceScreenClient::SystemGestures> : EnumTable<haylen::platform::DeviceScreenClient::SystemGestures> {
+    static constexpr std::array<Entry, 3> kNames{{{"system", Value::System}, {"deferred", Value::Deferred}, {"autoHideIndicator", Value::AutoHideIndicator}}};
 };
 
-template <> struct EnumNames<haylen::platform::DeviceScreenClient::FoldAxis> {
-    using Value = haylen::platform::DeviceScreenClient::FoldAxis;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"vertical", Value::Vertical}, {"horizontal", Value::Horizontal}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DeviceScreenClient::FoldAxis> : EnumTable<haylen::platform::DeviceScreenClient::FoldAxis> {
+    static constexpr std::array<Entry, 2> kNames{{{"vertical", Value::Vertical}, {"horizontal", Value::Horizontal}}};
 };
 
-template <> struct EnumNames<haylen::platform::DeviceScreenClient::FoldState> {
-    using Value = haylen::platform::DeviceScreenClient::FoldState;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"flat", Value::Flat}, {"halfOpened", Value::HalfOpened}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::DeviceScreenClient::FoldState> : EnumTable<haylen::platform::DeviceScreenClient::FoldState> {
+    static constexpr std::array<Entry, 2> kNames{{{"flat", Value::Flat}, {"halfOpened", Value::HalfOpened}}};
 };
 
 } // namespace haylen::core

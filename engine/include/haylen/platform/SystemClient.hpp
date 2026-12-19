@@ -1,18 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `aaa3e373d200135887aedbeba407783550d2993df05a024ac4bce24310a1cdb9`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1c511c1bd93e4c05a27328300a7b382a4b5deb93b664ffa5451367d9fe06fcb2`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::platform {
 
@@ -123,32 +120,12 @@ class SystemClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::SystemClient::Os> {
-    using Value = haylen::platform::SystemClient::Os;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 9> kNames{{{"macOs", Value::MacOs}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"ios", Value::Ios}, {"ipadOs", Value::IpadOs}, {"tvOs", Value::TvOs}, {"android", Value::Android}, {"web", Value::Web}, {"port", Value::Port}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::SystemClient::Os> : EnumTable<haylen::platform::SystemClient::Os> {
+    static constexpr std::array<Entry, 9> kNames{{{"macOs", Value::MacOs}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"ios", Value::Ios}, {"ipadOs", Value::IpadOs}, {"tvOs", Value::TvOs}, {"android", Value::Android}, {"web", Value::Web}, {"port", Value::Port}}};
 };
 
-template <> struct EnumNames<haylen::platform::SystemClient::DeviceKind> {
-    using Value = haylen::platform::SystemClient::DeviceKind;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"browser", Value::Browser}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::SystemClient::DeviceKind> : EnumTable<haylen::platform::SystemClient::DeviceKind> {
+    static constexpr std::array<Entry, 5> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"browser", Value::Browser}}};
 };
 
 } // namespace haylen::core

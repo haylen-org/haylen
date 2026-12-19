@@ -7,7 +7,7 @@
 
 namespace haylen::core {
 
-// Enums cross the boundary as strings. Specializations provide the conversion both ways.
+// The names of the values of an enum, which Lua, the files of the engine and the plugin contract use. Each enum has one specialization in the header that declares it, which derives `EnumTable` and holds the names in `kNames`.
 template <typename T> struct EnumNames;
 
 template <typename T>

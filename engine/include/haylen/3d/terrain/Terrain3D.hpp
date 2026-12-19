@@ -12,7 +12,7 @@
 
 #include "haylen/3d/navigation/SourceGeometry.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
@@ -220,18 +220,8 @@ class Terrain3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::terrain3d::Terrain3D::BrushKind> {
-    using Value = haylen::terrain3d::Terrain3D::BrushKind;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 8> kNames{{{"raise", Value::Raise}, {"lower", Value::Lower}, {"smooth", Value::Smooth}, {"flatten", Value::Flatten}, {"paint", Value::Paint}, {"density", Value::Density}, {"hole", Value::Hole}, {"fill", Value::Fill}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::terrain3d::Terrain3D::BrushKind> : EnumTable<haylen::terrain3d::Terrain3D::BrushKind> {
+    static constexpr std::array<Entry, 8> kNames{{{"raise", Value::Raise}, {"lower", Value::Lower}, {"smooth", Value::Smooth}, {"flatten", Value::Flatten}, {"paint", Value::Paint}, {"density", Value::Density}, {"hole", Value::Hole}, {"fill", Value::Fill}}};
 };
 
 } // namespace haylen::core

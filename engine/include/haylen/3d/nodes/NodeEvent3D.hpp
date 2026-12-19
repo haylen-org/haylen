@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::nodes3d {
 
@@ -24,18 +24,8 @@ enum class NodeEvent3D : std::uint8_t {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::nodes3d::NodeEvent3D> {
-    using Value = haylen::nodes3d::NodeEvent3D;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"destroyed", Value::Destroyed}, {"parentChanged", Value::ParentChanged}, {"childAdded", Value::ChildAdded}, {"childRemoved", Value::ChildRemoved}, {"enabledChanged", Value::EnabledChanged}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::nodes3d::NodeEvent3D> : EnumTable<haylen::nodes3d::NodeEvent3D> {
+    static constexpr std::array<Entry, 5> kNames{{{"destroyed", Value::Destroyed}, {"parentChanged", Value::ParentChanged}, {"childAdded", Value::ChildAdded}, {"childRemoved", Value::ChildRemoved}, {"enabledChanged", Value::EnabledChanged}}};
 };
 
 } // namespace haylen::core

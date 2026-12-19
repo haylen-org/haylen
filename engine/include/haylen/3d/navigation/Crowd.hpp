@@ -14,7 +14,7 @@
 #include "haylen/3d/navigation/Link.hpp"
 #include "haylen/3d/navigation/NavMesh.hpp"
 #include "haylen/3d/navigation/QueryFilter.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
@@ -149,46 +149,16 @@ class Crowd final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<navigation3d::Crowd::AgentState> {
-    using AgentState = navigation3d::Crowd::AgentState;
-
-    static constexpr std::array<std::pair<std::string_view, AgentState>, 3> kNames{{{"walking", AgentState::Walking}, {"onLink", AgentState::OnLink}, {"invalid", AgentState::Invalid}}};
-
-    static std::optional<AgentState> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, AgentState>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(AgentState value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, AgentState>::second)->first;
-    }
+template <> struct EnumNames<navigation3d::Crowd::AgentState> : EnumTable<navigation3d::Crowd::AgentState> {
+    static constexpr std::array<Entry, 3> kNames{{{"walking", Value::Walking}, {"onLink", Value::OnLink}, {"invalid", Value::Invalid}}};
 };
 
-template <> struct EnumNames<navigation3d::Crowd::Avoidance> {
-    using Avoidance = navigation3d::Crowd::Avoidance;
-
-    static constexpr std::array<std::pair<std::string_view, Avoidance>, 4> kNames{{{"none", Avoidance::None}, {"low", Avoidance::Low}, {"medium", Avoidance::Medium}, {"high", Avoidance::High}}};
-
-    static std::optional<Avoidance> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Avoidance>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Avoidance value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Avoidance>::second)->first;
-    }
+template <> struct EnumNames<navigation3d::Crowd::Avoidance> : EnumTable<navigation3d::Crowd::Avoidance> {
+    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"low", Value::Low}, {"medium", Value::Medium}, {"high", Value::High}}};
 };
 
-template <> struct EnumNames<navigation3d::Crowd::LinkTraversal> {
-    using LinkTraversal = navigation3d::Crowd::LinkTraversal;
-
-    static constexpr std::array<std::pair<std::string_view, LinkTraversal>, 2> kNames{{{"automatic", LinkTraversal::Automatic}, {"manual", LinkTraversal::Manual}}};
-
-    static std::optional<LinkTraversal> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, LinkTraversal>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(LinkTraversal value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, LinkTraversal>::second)->first;
-    }
+template <> struct EnumNames<navigation3d::Crowd::LinkTraversal> : EnumTable<navigation3d::Crowd::LinkTraversal> {
+    static constexpr std::array<Entry, 2> kNames{{{"automatic", Value::Automatic}, {"manual", Value::Manual}}};
 };
 
 } // namespace haylen::core

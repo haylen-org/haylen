@@ -1,18 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4a1a08d22c2efcd7284ca23dfcd8f63760f2e222e19ea73b21261cabc192f6f0`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c70b56e07c555c7001ee6534a28426f6ce1af2a4a61946dd256440e136f0dd7a`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::core {
 
@@ -121,18 +118,8 @@ class LogClient final {
     void* self = nullptr;
 };
 
-template <> struct EnumNames<haylen::core::LogClient::Level> {
-    using Value = haylen::core::LogClient::Level;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"debug", Value::Debug}, {"info", Value::Info}, {"warning", Value::Warning}, {"error", Value::Error}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::core::LogClient::Level> : EnumTable<haylen::core::LogClient::Level> {
+    static constexpr std::array<Entry, 4> kNames{{{"debug", Value::Debug}, {"info", Value::Info}, {"warning", Value::Warning}, {"error", Value::Error}}};
 };
 
 } // namespace haylen::core
