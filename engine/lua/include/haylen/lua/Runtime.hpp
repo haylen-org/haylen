@@ -13,7 +13,7 @@ namespace haylen::core {
 class Engine;
 }
 
-namespace haylen::lua::debug {
+namespace haylen::lua::development {
 class Tracer;
 }
 
@@ -62,7 +62,7 @@ class Runtime final {
     friend class Environment;
     friend class ModuleGraph;
     friend class Task;
-    friend class lua::debug::Tracer;
+    friend class lua::development::Tracer;
 
     static constexpr const char* kEngineKey = "haylen.engine";
     static constexpr const char* kErrorType = "haylen.Error";

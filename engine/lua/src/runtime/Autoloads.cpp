@@ -8,12 +8,12 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/ScriptedScene.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "runtime/Owners.hpp"
-#include "runtime/ScriptedScene.hpp"
 
 namespace haylen::lua {
 
@@ -145,7 +145,7 @@ bool Autoloads::canProcess(haylen::core::Engine& engine, const Entry& entry) {
     // clang-format off
     Runtime::protectedRun(entry.table.getState(), [&](lua_State* L) {
         entry.table.push(L);
-        mode = ScriptedScene::readProcessMode(L, -1);
+        mode = lua::core::ScriptedScene::readProcessMode(L, -1);
         lua_pop(L, 1);
     });
     // clang-format on

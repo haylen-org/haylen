@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "core/ScriptedScene.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -17,7 +18,6 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
-#include "runtime/ScriptedScene.hpp"
 
 namespace haylen::lua::core {
 
@@ -51,7 +51,7 @@ int TimerBinding::start(lua_State* L, bool repeating) {
     }
 
     if (owner != 0 && options.processMode == haylen::core::ProcessMode::Inherit) {
-        options.parentMode = lua::ScriptedScene::followOwnerMode(L, owner);
+        options.parentMode = lua::core::ScriptedScene::followOwnerMode(L, owner);
     }
 
     auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);

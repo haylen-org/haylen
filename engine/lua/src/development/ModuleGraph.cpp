@@ -14,7 +14,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "runtime/Owners.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 void ModuleGraph::install(lua_State* L) {
     lua_pushlightuserdata(L, this);
@@ -569,4 +569,4 @@ int ModuleGraph::recordGlobal(lua_State* L) {
     return 0;
 }
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

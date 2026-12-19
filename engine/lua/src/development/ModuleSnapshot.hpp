@@ -4,7 +4,7 @@
 
 #include <string_view>
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 // What a module produced when it last loaded, which the next reload compares with the live state to tell the values the app changed from the literals the developer edited: its value, the variables its functions capture by name and the globals it wrote. Mergeable tables are copied, within a bound on their depth and entries, and every other value is kept as it is.
 class ModuleSnapshot final {
@@ -34,4 +34,4 @@ class ModuleSnapshot final {
     [[nodiscard]] static bool compare(lua_State* L, int live, int base, int visited, int depth, int& budget);
 };
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

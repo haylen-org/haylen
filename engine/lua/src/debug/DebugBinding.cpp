@@ -12,10 +12,10 @@
 
 #include "debug/ConsoleBinding.hpp"
 #include "debug/CrashBinding.hpp"
-#include "debug/Debugger.hpp"
 #include "debug/GpuCaptureBinding.hpp"
 #include "debug/InspectorBinding.hpp"
 #include "debug/TraceBinding.hpp"
+#include "development/Debugger.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/debug/DebugDraw.hpp"
@@ -475,7 +475,7 @@ int DebugBinding::recentLog(lua_State* L) {
 
 // Halts the app at the line that calls `breakpoint()` while a debugger is attached, and does nothing otherwise.
 int DebugBinding::breakpoint(lua_State* L) {
-    if (Debugger* debugger = Debugger::find(L)) {
+    if (development::Debugger* debugger = development::Debugger::find(L)) {
         debugger->breakHere(L);
     }
 

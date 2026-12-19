@@ -5,10 +5,10 @@
 
 #include "haylen/lua/Module.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 class ModuleGraph;
 class ModuleHotReload;
-} // namespace haylen::lua
+} // namespace haylen::lua::development
 
 namespace haylen::lua::modules {
 
@@ -31,10 +31,10 @@ class HotReloadModule final : public Module {
     void stop(haylen::core::Engine& engine) override;
 
     // The modules that the app loaded, which only an app in development records, or null.
-    [[nodiscard]] ModuleGraph* getGraph() noexcept;
+    [[nodiscard]] development::ModuleGraph* getGraph() noexcept;
 
   private:
-    std::unique_ptr<ModuleHotReload> reload;
+    std::unique_ptr<development::ModuleHotReload> reload;
 };
 
 } // namespace haylen::lua::modules

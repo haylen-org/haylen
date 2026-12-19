@@ -12,7 +12,7 @@
 
 #include "haylen/lua/Reference.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 // The Lua functions of one module file that some values reach, through the fields of mergeable tables and their metatables and through the variables those functions capture, together with the variables they capture by name. A reload joins the variables of the new functions to the ones of the old functions with the same names, so both share the state of the module.
 class ModuleClosures final {
@@ -53,4 +53,4 @@ class ModuleClosures final {
     std::map<std::string, std::vector<Cell>, std::less<>> cells;
 };
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

@@ -4,7 +4,7 @@
 
 #include <unordered_set>
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 // One walk of the Lua heap after a reload, from the registry through every table, closure, user value, metatable and coroutine stack it reaches, that puts the new functions where the old ones were and the live tables where the staging tables of the reload were, so callbacks the engine holds, copies in other modules and copied metamethods run the new code. It reads and writes raw values only, so it never runs a metamethod.
 class ValueRemap final {
@@ -38,4 +38,4 @@ class ValueRemap final {
     std::unordered_set<const void*> seen;
 };
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

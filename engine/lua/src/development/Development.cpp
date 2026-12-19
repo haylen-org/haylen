@@ -2,15 +2,15 @@
 
 #include <utility>
 
-#include "debug/Debugger.hpp"
-#include "debug/ExecutionBudget.hpp"
+#include "development/Debugger.hpp"
+#include "development/ExecutionBudget.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 // The debugger talks to its client through the connection of the session, and while it halts the app it pumps the connection itself, since no frame pumps it then.
-Development::Development(haylen::platform::DevelopmentSession& owner) : executionBudget(std::make_unique<lua::debug::ExecutionBudget>()) {
+Development::Development(haylen::platform::DevelopmentSession& owner) : executionBudget(std::make_unique<lua::development::ExecutionBudget>()) {
     // clang-format off
-    debugger = std::make_unique<lua::debug::Debugger>(owner, [&owner](const haylen::core::Json& message) {
+    debugger = std::make_unique<lua::development::Debugger>(owner, [&owner](const haylen::core::Json& message) {
         owner.sendDebug(message);
     }, [&owner] { owner.pump(); });
     // clang-format on
@@ -41,4 +41,4 @@ void Development::disconnect() {
     debugger->reset();
 }
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

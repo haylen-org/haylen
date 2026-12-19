@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "core/EventsBinding.hpp"
-#include "graphics/FontBinding.hpp"
+#include "core/ScriptedScene.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -52,7 +52,7 @@
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "runtime/Owners.hpp"
-#include "runtime/ScriptedScene.hpp"
+#include "text/FontBinding.hpp"
 #include "toolkit/StackScope.hpp"
 #include "ui/CollectionBinding.hpp"
 #include "ui/NavigationBinding.hpp"
@@ -478,7 +478,7 @@ int UiBinding::mount(lua_State* L) {
     const int userdata = lua_gettop(L);
 
     // A GUI owned by a scene of the stack belongs to that scene, so it shows and leaves with it.
-    const std::shared_ptr<const haylen::core::Scene> scene = owner != 0 ? lua::ScriptedScene::find(L, owner) : nullptr;
+    const std::shared_ptr<const haylen::core::Scene> scene = owner != 0 ? lua::core::ScriptedScene::find(L, owner) : nullptr;
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     getPlugin(L).mount(created, layer, scene, lifetime);
 
@@ -1284,7 +1284,7 @@ int UiBinding::addFont(lua_State* L) {
         return 0;
     }
 
-    getPlugin(L).addFontFamily(lua::Stack::read<std::string>(L, 1), lua::graphics::FontBinding::readFamily(L, 2));
+    getPlugin(L).addFontFamily(lua::Stack::read<std::string>(L, 1), lua::text::FontBinding::readFamily(L, 2));
     return 0;
 }
 

@@ -23,16 +23,16 @@ set(HAYLEN_LUA_SOURCES
   src/2d/graphics/SpriteBatchBinding.cpp
   src/2d/graphics/SpriteBinding.cpp
   src/2d/graphics/StrokeBinding.cpp
-  src/2d/graphics/TypeConverter2D.cpp
   src/2d/graphics/TileLayerBinding.cpp
+  src/2d/graphics/TypeConverter2D.cpp
   src/2d/lighting/LightBinding.cpp
   src/2d/lighting/Lighting2DBinding.cpp
   src/2d/lighting/OccluderBinding.cpp
   src/2d/navigation/AgentBinding.cpp
   src/2d/navigation/NavGraphBinding.cpp
   src/2d/navigation/NavGridBinding.cpp
-  src/2d/navigation/NavMeshBinding.cpp
   src/2d/navigation/Navigation2DBinding.cpp
+  src/2d/navigation/NavMeshBinding.cpp
   src/2d/nodes/Nodes2DBinding.cpp
   src/2d/particles/Particles2DBinding.cpp
   src/2d/physics/AssemblyBinding.cpp
@@ -72,8 +72,6 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/AmbientOcclusion3DBinding.cpp
   src/3d/graphics/Anchor3DBinding.cpp
   src/3d/graphics/Bloom3DBinding.cpp
-  src/3d/graphics/LensFlares3DBinding.cpp
-  src/3d/graphics/LightShafts3DBinding.cpp
   src/3d/graphics/Camera3DBinding.cpp
   src/3d/graphics/CameraControl3DBinding.cpp
   src/3d/graphics/CameraEffects3DBinding.cpp
@@ -81,13 +79,15 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/Fxaa3DBinding.cpp
   src/3d/graphics/Gizmo3DBinding.cpp
   src/3d/graphics/Graphics3DBinding.cpp
+  src/3d/graphics/LensFlares3DBinding.cpp
+  src/3d/graphics/LightShafts3DBinding.cpp
   src/3d/graphics/Material3DBinding.cpp
   src/3d/graphics/Mesh3DBinding.cpp
   src/3d/graphics/MeshData3DBinding.cpp
   src/3d/graphics/MeshTools3DBinding.cpp
   src/3d/graphics/PlanarCamera3DBinding.cpp
-  src/3d/graphics/PostMaterial3DBinding.cpp
   src/3d/graphics/PostEffects3D.cpp
+  src/3d/graphics/PostMaterial3DBinding.cpp
   src/3d/graphics/Primitives3DBinding.cpp
   src/3d/graphics/RenderWorld3DBinding.cpp
   src/3d/graphics/ScreenGlobalIllumination3DBinding.cpp
@@ -98,12 +98,14 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/ViewGizmo3DBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp
-  src/3d/navigation/NavMeshBinding.cpp
-  src/3d/navigation/NavVolumeBinding.cpp
   src/3d/navigation/Navigation3DBinding.cpp
   src/3d/navigation/NavigationOptions.cpp
+  src/3d/navigation/NavMeshBinding.cpp
+  src/3d/navigation/NavVolumeBinding.cpp
   src/3d/navigation/QueryFilterBinding.cpp
   src/3d/nodes/Nodes3DBinding.cpp
+  src/3d/particles/Emitter3DBinding.cpp
+  src/3d/particles/Trail3DBinding.cpp
   src/3d/physics/Boat3DBinding.cpp
   src/3d/physics/BodyBinding.cpp
   src/3d/physics/BodyList3DBinding.cpp
@@ -123,16 +125,14 @@ set(HAYLEN_LUA_SOURCES
   src/3d/physics/Senses3DBinding.cpp
   src/3d/physics/SoftBody3DBinding.cpp
   src/3d/physics/TrackedVehicle3DBinding.cpp
-  src/3d/physics/VehicleParts3DBinding.cpp
   src/3d/physics/Vehicle3DBinding.cpp
+  src/3d/physics/VehicleParts3DBinding.cpp
   src/3d/physics/WheeledVehicle3DBinding.cpp
   src/3d/physics/World3DQueryBinding.cpp
   src/3d/physics/WorldBinding.cpp
   src/3d/spatial/MeshBvhBinding.cpp
   src/3d/spatial/Spatial3DBinding.cpp
   src/3d/spatial/SpatialIndexBinding.cpp
-  src/3d/particles/Emitter3DBinding.cpp
-  src/3d/particles/Trail3DBinding.cpp
   src/3d/terrain/Terrain3DBinding.cpp
   src/3d/terrain/TerrainSurface3DBinding.cpp
   src/3d/terrain/TerrainTiles3DBinding.cpp
@@ -145,9 +145,9 @@ set(HAYLEN_LUA_SOURCES
   src/audio/AudioBinding.cpp
   src/audio/EffectBinding.cpp
   src/audio/TapBinding.cpp
-  src/content/ContentBinding.cpp
   src/content/BytecodeAbi.cpp
   src/content/BytecodeCompiler.cpp
+  src/content/ContentBinding.cpp
   src/content/ScriptedPackSource.cpp
   src/conversation/ConversationBinding.cpp
   src/core/ClassBinding.cpp
@@ -155,42 +155,47 @@ set(HAYLEN_LUA_SOURCES
   src/core/CoreBinding.cpp
   src/core/EventsBinding.cpp
   src/core/FloatBufferBinding.cpp
+  src/core/JobsBinding.cpp
   src/core/SceneBinding.cpp
+  src/core/ScriptedLoadingView.cpp
+  src/core/ScriptedScene.cpp
   src/core/ScriptedTrack.cpp
+  src/core/ScriptedTransition.cpp
   src/core/SignalBinding.cpp
   src/core/TimerBinding.cpp
   src/core/TweenBinding.cpp
   src/core/TypesBinding.cpp
-  src/debug/Breakpoints.cpp
   src/debug/ConsoleBinding.cpp
   src/debug/CrashBinding.cpp
   src/debug/DebugBinding.cpp
-  src/debug/Debugger.cpp
-  src/debug/Evaluation.cpp
-  src/debug/ExecutionBudget.cpp
   src/debug/GpuCaptureBinding.cpp
-  src/debug/HaltedStack.cpp
   src/debug/InspectorBinding.cpp
   src/debug/PickRegistry.cpp
   src/debug/ScriptInspector.cpp
-  src/debug/ThreadWalk.cpp
   src/debug/TraceBinding.cpp
-  src/debug/Tracer.cpp
+  src/development/Breakpoints.cpp
+  src/development/Debugger.cpp
+  src/development/DebuggerPlugin.cpp
   src/development/Development.cpp
+  src/development/Evaluation.cpp
+  src/development/ExecutionBudget.cpp
+  src/development/ExecutionBudgetPlugin.cpp
+  src/development/HaltedStack.cpp
   src/development/HotReloadBinding.cpp
   src/development/ModuleClosures.cpp
   src/development/ModuleGraph.cpp
   src/development/ModuleHotReload.cpp
   src/development/ModuleReloader.cpp
   src/development/ModuleSnapshot.cpp
+  src/development/ThreadWalk.cpp
+  src/development/Tracer.cpp
   src/development/ValueRemap.cpp
-  src/graphics/FontBinding.cpp
   src/graphics/GizmoContextBinding.cpp
   src/graphics/GizmoPointHandleBinding.cpp
   src/graphics/GraphicsBinding.cpp
-  src/graphics/ShaderValueBinding.cpp
   src/graphics/ImageBinding.cpp
   src/graphics/ScriptedGizmoHandle.cpp
+  src/graphics/ShaderValueBinding.cpp
   src/graphics/VideoBinding.cpp
   src/input/ActionMapBinding.cpp
   src/input/CommandBufferBinding.cpp
@@ -211,8 +216,8 @@ set(HAYLEN_LUA_SOURCES
   src/math/QuatBinding.cpp
   src/math/RaycastBinding.cpp
   src/math/SignalFilterBinding.cpp
-  src/math/Spline2DBinding.cpp
   src/math/SphericalBinding.cpp
+  src/math/Spline2DBinding.cpp
   src/math/SpringBinding.cpp
   src/math/Transform3DBinding.cpp
   src/math/VectorBinding.cpp
@@ -226,8 +231,8 @@ set(HAYLEN_LUA_SOURCES
   src/modules/CoreModule.cpp
   src/modules/DebugModule.cpp
   src/modules/GltfModule.cpp
-  src/modules/Graphics3DModule.cpp
   src/modules/Graphics2DModule.cpp
+  src/modules/Graphics3DModule.cpp
   src/modules/HotReloadModule.cpp
   src/modules/InputModule.cpp
   src/modules/JobsModule.cpp
@@ -256,32 +261,27 @@ set(HAYLEN_LUA_SOURCES
   src/net/NetBinding.cpp
   src/platform/AccessibilityBinding.cpp
   src/platform/DisplayBinding.cpp
+  src/platform/native/NativeBinding.cpp
+  src/platform/native/NativeCallbacks.cpp
   src/platform/OutputBinding.cpp
   src/platform/PlatformBinding.cpp
   src/platform/StreamsBinding.cpp
   src/platform/SystemAnswerBinding.cpp
   src/platform/SystemBinding.cpp
   src/platform/WindowBinding.cpp
-  src/platform/native/NativeBinding.cpp
-  src/platform/native/NativeCallbacks.cpp
-  src/plugins/DebuggerPlugin.cpp
-  src/plugins/ExecutionBudgetPlugin.cpp
   src/runtime/Autoloads.cpp
+  src/runtime/Config.cpp
   src/runtime/Environment.cpp
   src/runtime/ErrorReader.cpp
   src/runtime/Jobs.cpp
-  src/runtime/JobsBinding.cpp
-  src/runtime/Config.cpp
   src/runtime/Owners.cpp
-  src/runtime/ScriptedLoadingView.cpp
-  src/runtime/ScriptedScene.cpp
-  src/runtime/ScriptedTransition.cpp
   src/runtime/Task.cpp
   src/runtime/Warnings.cpp
   src/storage/PreferencesBinding.cpp
   src/storage/StorageBinding.cpp
   src/text/BufferBinding.cpp
   src/text/DocumentBinding.cpp
+  src/text/FontBinding.cpp
   src/text/HighlighterBinding.cpp
   src/text/LayoutBinding.cpp
   src/text/LineHeightsBinding.cpp
@@ -306,11 +306,11 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/WeakReference.cpp
   src/ui/CollectionBinding.cpp
   src/ui/ImGuiBinding.cpp
+  src/ui/NavigationBinding.cpp
+  src/ui/NodeBinding.cpp
   src/ui/ScriptedItemSource.cpp
   src/ui/ScriptedPageSource.cpp
-  src/ui/NavigationBinding.cpp
   src/ui/ScriptedScreen.cpp
-  src/ui/NodeBinding.cpp
   src/ui/TransformBinding.cpp
   src/ui/UiBinding.cpp
 )

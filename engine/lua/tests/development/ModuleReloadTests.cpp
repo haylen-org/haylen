@@ -26,7 +26,7 @@
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 // Starts apps in development and saves their files the way an editor does, one batch per save.
 class ModuleReloadTest : public ::testing::Test {
@@ -1162,4 +1162,4 @@ TEST_F(ModuleReloadTest, RestartsWhenASaveTouchesMoreModulesThanReloadInPlace) {
 }
 // clang-format on
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

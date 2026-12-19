@@ -1,6 +1,6 @@
 #include "development/ValueRemap.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 void ValueRemap::run(lua_State* L, int replacements, int skipped, int classes) {
     const int replacementsIndex = lua_absindex(L, replacements);
@@ -251,4 +251,4 @@ void ValueRemap::visitThread(int index) {
     }
 }
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

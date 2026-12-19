@@ -8,8 +8,8 @@
 #include <string>
 #include <vector>
 
-#include "debug/ExecutionBudget.hpp"
 #include "development/Development.hpp"
+#include "development/ExecutionBudget.hpp"
 #include "development/ModuleHotReload.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
@@ -59,7 +59,7 @@ ScriptPlugin::~ScriptPlugin() {
     runtime.reset();
 
     if (session != nullptr) {
-        Development::of(*session).getExecutionBudget().detach();
+        development::Development::of(*session).getExecutionBudget().detach();
     }
 }
 
@@ -74,7 +74,7 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     haylen::core::TypeRegistry& types = engine.getTypes();
     Autoloads::registerEvents(types);
     lua::storage::StorageBinding::registerEvents(types);
-    ModuleHotReload::registerEvents(types);
+    development::ModuleHotReload::registerEvents(types);
 
     lua_State* L = runtime->luaState();
     Environment::install(engine, L);
@@ -146,10 +146,10 @@ void ScriptPlugin::attachBudget(haylen::core::Engine& engine, lua_State* L) {
         return engine.getProfiler().getScopeName();
     };
     // clang-format on
-    Development::of(*session).getExecutionBudget().attach(L, {.time = config->executionBudget, .memory = config->memoryBudget}, cancel, stage);
+    development::Development::of(*session).getExecutionBudget().attach(L, {.time = config->executionBudget, .memory = config->memoryBudget}, cancel, stage);
 
-    lua::debug::ExecutionBudget::guardMessageHandlers(L);
-    lua::debug::ExecutionBudget::guardFinalizers(L);
+    lua::development::ExecutionBudget::guardMessageHandlers(L);
+    lua::development::ExecutionBudget::guardFinalizers(L);
     lua_getglobal(L, "debug");
     lua_pushcfunction(L, &refuseHook);
     lua_setfield(L, -2, "sethook");

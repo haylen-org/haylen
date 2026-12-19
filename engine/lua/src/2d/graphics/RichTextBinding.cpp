@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "graphics/FontBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -26,6 +25,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
+#include "text/FontBinding.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -45,7 +45,7 @@ haylen::text::RichTextOptions RichTextBinding::readOptions(lua_State* L, int ind
     // clang-format off
     lua::Table::readFields(L, index, kOptionFields, extraFields, [L, &options, fontNames](std::string_view key) {
         if (key == "family") {
-            options.family = lua::graphics::FontBinding::readFamily(L, lua_gettop(L));
+            options.family = lua::text::FontBinding::readFamily(L, lua_gettop(L));
         } else if (key == "size") {
             lua::Table::readValue(L, key, options.size);
         } else if (key == "bold") {
@@ -100,7 +100,7 @@ void RichTextBinding::readFonts(lua_State* L, std::vector<haylen::plugins::TextP
             luaL_error(L, "The \"fonts\" option maps font names to families, so its keys must be strings.");
         }
 
-        fontNames.emplace_back(lua::Stack::read<std::string_view>(L, -2), lua::graphics::FontBinding::readFamily(L, lua_gettop(L)));
+        fontNames.emplace_back(lua::Stack::read<std::string_view>(L, -2), lua::text::FontBinding::readFamily(L, lua_gettop(L)));
         lua_pop(L, 1);
     }
 
@@ -484,7 +484,7 @@ template <auto Option> int RichTextBinding::setOption(lua_State* L) {
 int RichTextBinding::setFamily(lua_State* L) {
     haylen::text::RichText& richText = lua::Userdata::check<haylen::text::RichText>(L, 1);
     haylen::text::RichTextOptions changed = richText.getOptions();
-    changed.family = lua::graphics::FontBinding::readFamily(L, 3);
+    changed.family = lua::text::FontBinding::readFamily(L, 3);
     richText.setOptions(std::move(changed));
     return 0;
 }
