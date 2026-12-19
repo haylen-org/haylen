@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 43 of the contract.
+The engine follows version 44 of the contract.
 
 ## The context core
 
@@ -515,7 +515,7 @@ How a listener hears the reports.
 
 ## The context input
 
-The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it.
+The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, and the users of a local multiplayer app with the devices that each one holds.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.input`.
 
@@ -635,6 +635,48 @@ A registry service. The filters that plugins add, which hear the input of the pl
 | --- | --- | --- | --- | --- |
 | `add(filter: object<Filter>, owner: owner)` | `handle<Filter>` | `frame` | `stale` | Adds a filter under an owner, whose end removes it, after the filters that are already there. |
 | `remove(filter: handle<Filter>)` | Nothing | `frame` | `stale` | Removes a filter. The presses it took stay away from the app until they are released. |
+
+### `haylen.input.Users`
+
+A singleton service. The players of a local multiplayer app, each paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own, which follows its pairing. A user whose gamepad disconnects is lost until a gamepad connects at the same place again. Users and gamepads count from 1. The C++ layer calls it through `input::UsersClient` and implements it through `input::UsersProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(pairing: struct<Pairing>, owner: owner)` | `u32` | `frame` | `invalid`, `stale`, `unsupported` | Adds a user paired with its devices under an owner, whose end removes it. |
+| `pair(user: u32, pairing: struct<Pairing>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Pairs a user with other devices, which its action map reads from the next update of the actions on. |
+| `remove(user: u32)` | Nothing | `frame` | None | Removes a user, which lets go of its devices. A user that is gone already changes nothing. |
+| `getGamepadUser(gamepad: u32)` | `u32` | `frame` | None | Returns the user paired with a gamepad. |
+| `isLost(user: u32)` | `bool` | `frame` | `stale` | Tells whether the gamepad of a user is disconnected. |
+
+#### The struct `Users.Pairing` of input
+
+The devices of a user.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `keyboard` | `bool` | Whether the user reads the keyboard. |
+| `mouse` | `bool` | Whether the user reads the mouse. |
+| `gamepad` | `u32` | The gamepad of the user, from 1, or 0 for none. |
+| `virtualControls` | `bool` | Whether the user reads the virtual controls, such as the touch controls of the UI. |
+| `virtualPrefix` | `string` | The text in front of the names of the virtual controls that the user reads, so two touch layouts on one screen drive two users, or an empty text for the names as they are. |
+
+#### The event `Users.UserDeviceLost` of input
+
+The gamepad of a user disconnected, in the stage `haylen.stage.input` of the frame that it left.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `user` | `u32` | The user. |
+| `gamepad` | `u32` | The gamepad that left. |
+
+#### The event `Users.UserDeviceRegained` of input
+
+A gamepad connected again where the gamepad of a lost user was, in the stage `haylen.stage.input` of the frame that it came back.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `user` | `u32` | The user. |
+| `gamepad` | `u32` | The gamepad that came back. |
 
 ## The context io
 
