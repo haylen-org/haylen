@@ -68,7 +68,11 @@ class Input final {
 
     // Hides the buttons of the gamepads that are down until they are let go, which the engine does in its first frame, so a press that began before the app, such as the buttons of the hold that left an app that another app launched, never reaches it.
     void hideHeldButtons() noexcept;
-    void updateTouchDurations(float deltaSeconds) noexcept;
+    // Moves the time of the input on by the seconds of a frame, which ages the touches and which the triggers of the action maps measure their holds and taps by, so the engine does it before the action maps update.
+    void advance(float seconds) noexcept;
+    [[nodiscard]] float getFrameSeconds() const noexcept {
+        return frameSeconds;
+    }
     void endFrame();
 
     // Releases every held key, modifier and mouse button and cancels every touch, which the engine does when the app loses focus or leaves the foreground.
@@ -242,6 +246,7 @@ class Input final {
     Filters filters;
     float deadzone = 0.2F;
     float scrollSpeed = 1.0F;
+    float frameSeconds = 0.0F;
     bool mouseInside = false;
     bool pointerCaptured = false;
     InputDevice lastDevice = InputDevice::KeyboardMouse;
