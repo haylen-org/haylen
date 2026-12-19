@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/ControlPath.hpp"
 #include "haylen/platform/Event.hpp"
 
 namespace haylen::input {
@@ -383,7 +384,88 @@ bool Input::isActive() const noexcept {
         }
     }
 
+    return std::ranges::any_of(devices, &Input::isDeviceActive);
+}
+
+// A device asks for the frames while a control holds a value or changes it.
+bool Input::isDeviceActive(const DeviceState& device) noexcept {
+    for (std::size_t index = 0; index < device.values.size(); ++index) {
+        if (!device.values[index].isZero() || device.values[index] != device.previousValues[index]) {
+            return true;
+        }
+    }
+
     return false;
+}
+
+void Input::addDevice(DeviceState device) {
+    device.values.assign(device.controls.size(), math::Vec4{});
+    device.previousValues.assign(device.controls.size(), math::Vec4{});
+    devices.push_back(std::move(device));
+}
+
+void Input::removeDevice(HaylenHandle id) noexcept {
+    std::erase_if(devices, [id](const DeviceState& device) { return device.id == id; });
+}
+
+void Input::updateDevice(HaylenHandle id, std::span<const math::Vec4> values) noexcept {
+    const auto found = std::ranges::find(devices, id, &DeviceState::id);
+    if (found == devices.end()) {
+        return;
+    }
+
+    found->previousValues.swap(found->values);
+    std::ranges::copy(values.first(std::min(values.size(), found->values.size())), found->values.begin());
+}
+
+const DeviceState* Input::findDevice(HaylenHandle id) const noexcept {
+    const auto found = std::ranges::find(devices, id, &DeviceState::id);
+    return found != devices.end() ? &*found : nullptr;
+}
+
+std::optional<Input::ControlValue> Input::findControl(std::string_view path) const {
+    return readControl(path).value;
+}
+
+bool Input::isControlDown(std::string_view path) const {
+    return readControl(path).down;
+}
+
+bool Input::isControlPressed(std::string_view path) const {
+    const ControlReading reading = readControl(path);
+    return reading.down && !reading.wasDown;
+}
+
+bool Input::isControlReleased(std::string_view path) const {
+    const ControlReading reading = readControl(path);
+    return !reading.down && reading.wasDown;
+}
+
+// Every device of the layout holds the control, so the reading takes the value that lies farthest from 0 and holds the control down while any device does.
+Input::ControlReading Input::readControl(std::string_view path) const {
+    const ControlPath parsed = ControlPath::parse(path);
+    ControlReading reading;
+    for (const DeviceState& device : devices) {
+        if (device.layout != parsed.layout) {
+            continue;
+        }
+
+        const auto control = std::ranges::find(device.controls, parsed.control, &DeviceState::Control::name);
+        if (control == device.controls.end()) {
+            continue;
+        }
+
+        const auto index = static_cast<std::size_t>(control - device.controls.begin());
+        const math::Vec4 value = device.values[index];
+        if (!reading.value || value.getLengthSquared() > reading.value->value.getLengthSquared()) {
+            reading.value = ControlValue{.kind = control->kind, .value = value};
+        }
+
+        reading.down = reading.down || value.getLength() >= kControlDownPoint;
+        reading.wasDown = reading.wasDown || device.previousValues[index].getLength() >= kControlDownPoint;
+    }
+
+    return reading;
 }
 
 bool Input::isGamepadActive(std::size_t index) const noexcept {

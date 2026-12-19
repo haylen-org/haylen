@@ -220,6 +220,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/WebpImageTests.cpp
   input/ActionMapTests.cpp
   input/CommandBufferTests.cpp
+  input/DevicesTests.cpp
   input/GestureTests.cpp
   input/InputRecordingTests.cpp
   input/InputPluginTests.cpp

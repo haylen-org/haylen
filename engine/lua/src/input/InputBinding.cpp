@@ -12,12 +12,16 @@
 #include "core/ScriptedScene.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
+#include "haylen/input/ControlKind.hpp"
 #include "haylen/input/Controls.hpp"
+#include "haylen/input/DeviceState.hpp"
+#include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/PointerEmulation.hpp"
@@ -319,21 +323,106 @@ int InputBinding::gamepadLabels(lua_State* L) {
     return 1;
 }
 
+InputBinding::Rumble InputBinding::readRumble(lua_State* L, int index) {
+    Rumble motors;
+    if (lua_isnoneornil(L, index)) {
+        return motors;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kRumbleOptions});
+    lua::Table::readField(L, index, "low", motors.low);
+    lua::Table::readField(L, index, "high", motors.high);
+    lua::Table::readField(L, index, "seconds", motors.seconds);
+    return motors;
+}
+
 // Runs the motors of a gamepad with `rumble(index, {low, high, seconds})`, where both motors at 0 stop it.
 int InputBinding::rumble(lua_State* L) {
     const std::size_t index = readGamepadIndex(L, 1);
-    float low = 0.0F;
-    float high = 0.0F;
-    float seconds = kRumbleSeconds;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kRumbleOptions});
-        lua::Table::readField(L, 2, "low", low);
-        lua::Table::readField(L, 2, "high", high);
-        lua::Table::readField(L, 2, "seconds", seconds);
+    const Rumble motors = readRumble(L, 2);
+    lua::Runtime::getEngine(L).getSystem().rumbleGamepad(index, motors.low, motors.high, motors.seconds);
+    return 0;
+}
+
+// Returns the devices that plugins added, each as `{id, layout, name, controls}` with every control as `{name, kind}`.
+int InputBinding::devices(lua_State* L) {
+    const std::span<const haylen::input::DeviceState> added = getInput(L).getDevices();
+    lua_createtable(L, static_cast<int>(added.size()), 0);
+    for (std::size_t index = 0; index < added.size(); ++index) {
+        const haylen::input::DeviceState& device = added[index];
+        lua_createtable(L, 0, 4);
+        lua::Stack::push(L, device.id);
+        lua_setfield(L, -2, "id");
+        lua::Stack::push(L, device.layout);
+        lua_setfield(L, -2, "layout");
+        lua::Stack::push(L, device.name);
+        lua_setfield(L, -2, "name");
+
+        lua_createtable(L, static_cast<int>(device.controls.size()), 0);
+        for (std::size_t slot = 0; slot < device.controls.size(); ++slot) {
+            lua_createtable(L, 0, 2);
+            lua::Stack::push(L, device.controls[slot].name);
+            lua_setfield(L, -2, "name");
+            lua::Stack::push(L, device.controls[slot].kind);
+            lua_setfield(L, -2, "kind");
+            lua_rawseti(L, -2, static_cast<lua_Integer>(slot + 1));
+        }
+
+        lua_setfield(L, -2, "controls");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
-    lua::Runtime::getEngine(L).getSystem().rumbleGamepad(index, low, high, seconds);
+    return 1;
+}
+
+// Returns the numbers that the control of a path such as `<wheel>/steer` uses by its kind, one for a button or an axis, two for a `vector2` and three for a `vector3`, or nil while no device of the layout has the control.
+int InputBinding::control(lua_State* L) {
+    const std::optional<haylen::input::Input::ControlValue> found = getInput(L).findControl(lua::Stack::read<std::string_view>(L, 1));
+    if (!found) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    const haylen::math::Vec4 value = found->value;
+    switch (found->kind) {
+    case haylen::input::ControlKind::Button:
+    case haylen::input::ControlKind::Axis:
+        lua::Stack::push(L, value.x);
+        return 1;
+    case haylen::input::ControlKind::Vector2:
+        return pushPair(L, {value.x, value.y});
+    case haylen::input::ControlKind::Vector3:
+        lua::Stack::push(L, value.x);
+        lua::Stack::push(L, value.y);
+        lua::Stack::push(L, value.z);
+        return 3;
+    }
+
+    return 0;
+}
+
+int InputBinding::controlDown(lua_State* L) {
+    lua::Stack::push(L, getInput(L).isControlDown(lua::Stack::read<std::string_view>(L, 1)));
+    return 1;
+}
+
+int InputBinding::controlPressed(lua_State* L) {
+    lua::Stack::push(L, getInput(L).isControlPressed(lua::Stack::read<std::string_view>(L, 1)));
+    return 1;
+}
+
+int InputBinding::controlReleased(lua_State* L) {
+    lua::Stack::push(L, getInput(L).isControlReleased(lua::Stack::read<std::string_view>(L, 1)));
+    return 1;
+}
+
+// Runs the motors of a device that a plugin added with `rumbleDevice(id, {low, high, seconds})`, through the plugin of the device.
+int InputBinding::rumbleDevice(lua_State* L) {
+    const auto id = lua::Stack::read<HaylenHandle>(L, 1);
+    const Rumble motors = readRumble(L, 2);
+    const haylen::input::DevicesClient registry(lua::Runtime::getEngine(L).findObject(haylen::core::Names::intern(haylen::input::DevicesClient::kName)));
+    registry.rumble(id, motors.low, motors.high, motors.seconds);
     return 0;
 }
 
@@ -576,7 +665,7 @@ void InputBinding::deliver(const lua::Owners::Function& function, const lua::Wea
 
 int InputBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"keyDown", &keyDown}, {"keyPressed", &keyPressed}, {"keyReleased", &keyReleased}, {"anyKeyPressed", &anyKeyPressed}, {"modifiers", &modifiers}, {"text", &text}, {"mouseDown", &mouseDown}, {"mousePressed", &mousePressed}, {"mouseReleased", &mouseReleased}, {"mousePosition", &mousePosition}, {"mouseFramebufferPosition", &mouseFramebufferPosition}, {"mouseDelta", &mouseDelta}, {"mouseScroll", &mouseScroll}, {"mouseInside", &mouseInside}, {"pointerCaptured", &pointerCaptured}, {"keyCaptured", &keyCaptured}, {"gamepadButtonCaptured", &gamepadButtonCaptured}, {"gamepadAxisCaptured", &gamepadAxisCaptured}, {"touches", &touches}, {"controlTouches", &controlTouches}, {"findTouch", &findTouch}, {"gestures", &lua::Binding::native<&gestures>}, {"setGestureSettings", &lua::Binding::native<&setGestureSettings>}, {"gestureSettings", &gestureSettings}, {"gamepadConnected", &gamepadConnected}, {"gamepadName", &gamepadName}, {"gamepadLabels", &gamepadLabels}, {"rumble", &lua::Binding::native<&rumble>}, {"gamepadDown", &gamepadDown}, {"gamepadPressed", &gamepadPressed}, {"gamepadReleased", &gamepadReleased}, {"gamepadAxis", &gamepadAxis}, {"gamepadStick", &gamepadStick}, {"setGamepadDeadzone", &lua::Binding::native<&setGamepadDeadzone>}, {"gamepadDeadzone", &gamepadDeadzone}, {"setScrollSpeed", &lua::Binding::native<&setScrollSpeed>}, {"scrollSpeed", &scrollSpeed}, {"lastDevice", &lastDevice}, {"editText", &lua::Binding::native<&editText>}, {"finishText", &finishText}, {"editingText", &editingText}, {"setMouseAsTouch", &setMouseAsTouch}, {"mouseAsTouch", &mouseAsTouch}, {"setTouchAsMouse", &setTouchAsMouse}, {"touchAsMouse", &touchAsMouse}, {"findGamepadPress", &findGamepadPress}, {"setVirtualButton", &setVirtualButton}, {"setVirtualStick", &setVirtualStick}, {"clearVirtual", &clearVirtual}, {"on", &lua::Binding::native<&on>}, {nullptr, nullptr},
+        {"keyDown", &keyDown}, {"keyPressed", &keyPressed}, {"keyReleased", &keyReleased}, {"anyKeyPressed", &anyKeyPressed}, {"modifiers", &modifiers}, {"text", &text}, {"mouseDown", &mouseDown}, {"mousePressed", &mousePressed}, {"mouseReleased", &mouseReleased}, {"mousePosition", &mousePosition}, {"mouseFramebufferPosition", &mouseFramebufferPosition}, {"mouseDelta", &mouseDelta}, {"mouseScroll", &mouseScroll}, {"mouseInside", &mouseInside}, {"pointerCaptured", &pointerCaptured}, {"keyCaptured", &keyCaptured}, {"gamepadButtonCaptured", &gamepadButtonCaptured}, {"gamepadAxisCaptured", &gamepadAxisCaptured}, {"touches", &touches}, {"controlTouches", &controlTouches}, {"findTouch", &findTouch}, {"gestures", &lua::Binding::native<&gestures>}, {"setGestureSettings", &lua::Binding::native<&setGestureSettings>}, {"gestureSettings", &gestureSettings}, {"gamepadConnected", &gamepadConnected}, {"gamepadName", &gamepadName}, {"gamepadLabels", &gamepadLabels}, {"rumble", &lua::Binding::native<&rumble>}, {"devices", &devices}, {"control", &lua::Binding::native<&control>}, {"controlDown", &lua::Binding::native<&controlDown>}, {"controlPressed", &lua::Binding::native<&controlPressed>}, {"controlReleased", &lua::Binding::native<&controlReleased>}, {"rumbleDevice", &lua::Binding::native<&rumbleDevice>}, {"gamepadDown", &gamepadDown}, {"gamepadPressed", &gamepadPressed}, {"gamepadReleased", &gamepadReleased}, {"gamepadAxis", &gamepadAxis}, {"gamepadStick", &gamepadStick}, {"setGamepadDeadzone", &lua::Binding::native<&setGamepadDeadzone>}, {"gamepadDeadzone", &gamepadDeadzone}, {"setScrollSpeed", &lua::Binding::native<&setScrollSpeed>}, {"scrollSpeed", &scrollSpeed}, {"lastDevice", &lastDevice}, {"editText", &lua::Binding::native<&editText>}, {"finishText", &finishText}, {"editingText", &editingText}, {"setMouseAsTouch", &setMouseAsTouch}, {"mouseAsTouch", &mouseAsTouch}, {"setTouchAsMouse", &setTouchAsMouse}, {"touchAsMouse", &touchAsMouse}, {"findGamepadPress", &findGamepadPress}, {"setVirtualButton", &setVirtualButton}, {"setVirtualStick", &setVirtualStick}, {"clearVirtual", &clearVirtual}, {"on", &lua::Binding::native<&on>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     ActionMapBinding::addFunctions(L);

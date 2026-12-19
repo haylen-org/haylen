@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 47 of the contract.
+The engine follows version 42 of the contract.
 
 ## The context core
 
@@ -512,6 +512,70 @@ How a listener hears the reports.
 | Field | Type | Description |
 | --- | --- | --- |
 | `owner` | `owner` | The owner whose end removes the listener, or 0 for a listener that lasts as long as the process. |
+
+## The context input
+
+The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.input`.
+
+#### The enum `ControlKind` of input
+
+What a control of a device reports, which says how many numbers of its value it uses.
+
+| Value | Description |
+| --- | --- |
+| `button` | A button, whose first number is 1 while it is down and 0 once it is let go, or how far it is pressed between them. |
+| `axis` | An axis, such as a pedal or a dial, whose first number is its position. |
+| `vector2` | Two axes that move together, such as a stick, in its first two numbers. |
+| `vector3` | Three axes that move together, such as the rotation of a sensor, in its first three numbers. |
+
+### `haylen.input.Device`
+
+An interface. A device that a plugin adds, which receives what the app sends it. The C++ layer calls it through `input::DeviceClient` and implements it through `input::DeviceProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `rumble(low: f32, high: f32, seconds: f32)` | Nothing | `frame` | `unsupported`, `failed` | Runs the motors of the device for a while, where both motors at 0 stop them. |
+
+### `haylen.input.Devices`
+
+A registry service. The devices that plugins add under a layout, which the paths of the input name, such as `wheel` in `<wheel>/steer`. A plugin writes the values of the controls of its device from any thread, and the app reads them from the next stage `haylen.stage.input` on. The C++ layer calls it through `input::DevicesClient` and implements it through `input::DevicesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(device: object<Device>, description: struct<Description>, owner: owner)` | `handle<Device>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a device under an owner, whose end removes it, and the app reads it from the next stage `haylen.stage.input` on with every control at 0. |
+| `remove(device: handle<Device>)` | Nothing | `frame` | `stale` | Removes a device, which the app stops reading from the next stage `haylen.stage.input` on. |
+| `write(device: handle<Device>, values: list<struct<Value>>)` | Nothing | `any` | `invalid`, `stale`, `unsupported` | Writes the values of controls of a device, which the app reads from the next stage `haylen.stage.input` on, while the controls that the call leaves out keep their values. |
+| `rumble(device: handle<Device>, low: f32, high: f32, seconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported`, `failed` | Runs the motors of a device for a while, where both motors at 0 stop them. |
+
+#### The struct `Devices.Control` of input
+
+A control of a device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the control in the paths of the input, a word in camel case such as `steer`, which no other control of the device takes. |
+| `kind` | `enum<ControlKind>` | What the control reports. |
+
+#### The struct `Devices.Description` of input
+
+What a device is and the controls it has.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `layout` | `string` | The layout of the device in the paths of the input, a word in camel case such as `wheel`, which every device of the same layout shares. |
+| `name` | `string` | The name of the device that people read, such as the name of its product. |
+| `controls` | `list<struct<Control>>` | The controls of the device, at least one. |
+
+#### The struct `Devices.Value` of input
+
+The value of one control of a device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `control` | `u32` | The place of the control in the controls of the description of the device. |
+| `value` | `vec4` | The value of the control, in as many of its numbers as the kind of the control uses. |
 
 ## The context io
 

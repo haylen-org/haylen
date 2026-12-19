@@ -978,6 +978,79 @@ local input = require('haylen.input')
 print(input.touchAsMouse())
 ```
 
+## Devices of plugins
+
+Plugins add input devices that the engine does not know, such as a racing wheel or a pair of pedals, each under a layout, a word that names its kind, such as `wheel`. A path names one control of a layout, the layout in angle brackets and the name of the control, such as `<wheel>/steer`, and reads every device of that layout as one, with the value of the device that moves the control the most. A device that a plugin adds or writes to reaches these functions from the next frame on. The [input guide](../input/input.md#devices-of-plugins) explains how a plugin adds a device. A path that is not in this form raises `The path "<path>" names no control. Write a path as "<layout>/control", such as "<wheel>/steer".`.
+
+### input.devices()
+
+Returns the list of the devices that plugins added, in the order they arrived. Each item is a table with these fields.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | integer | The id of the device, which `input.rumbleDevice` takes. |
+| `layout` | string | The layout of the device, such as `'wheel'`. |
+| `name` | string | The name that people read, such as `'Racing Wheel'`. |
+| `controls` | list | The controls of the device, each a table with its `name` and its `kind`: `'button'`, `'axis'`, `'vector2'` or `'vector3'`. |
+
+```lua
+local input = require('haylen.input')
+
+for _, device in ipairs(input.devices()) do
+    print(device.name .. ' has ' .. #device.controls .. ' controls.')
+end
+```
+
+### input.control(path)
+
+Returns the value of a control as numbers by its kind: one for a `button` or an `axis`, two for a `vector2` and three for a `vector3`. It returns `nil` while no device of the layout has the control.
+
+```lua
+local input = require('haylen.input')
+
+local steer = input.control('<wheel>/steer') or 0
+local x, y = input.control('<wheel>/shifter')
+```
+
+### input.controlDown(path)
+
+Returns `true` while the control is down, which is while the length of its value is at least `0.5`. A button is down while it is held, and an axis once it passes half its travel.
+
+### input.controlPressed(path)
+
+Returns `true` in the frame in which the control went down.
+
+### input.controlReleased(path)
+
+Returns `true` in the frame in which the control went up.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    update = function(self, dt)
+        if input.controlPressed('<wheel>/horn') then
+            self.honks = (self.honks or 0) + 1
+        end
+    end,
+})
+```
+
+### input.rumbleDevice(id, options)
+
+Runs the motors of a device that a plugin added, through that plugin. The table `options` takes the keys `low`, `high` and `seconds` of [`input.rumble`](#inputrumbleindex-options) with the same defaults and ranges. A device without motors raises the error of its plugin, and a device that left raises `The device <id> was removed or its owner ended.`.
+
+```lua
+local input = require('haylen.input')
+
+for _, device in ipairs(input.devices()) do
+    if device.layout == 'wheel' then
+        input.rumbleDevice(device.id, {low = 0.6, seconds = 0.3})
+    end
+end
+```
+
 ## Text fields of the app
 
 A GUI that the app draws itself, such as one written in Lua over `haylen.graphics2d`, can edit text through the native text input of the platform. It works as the text fields of `haylen.ui` do, and it gets the on-screen keyboard, autocorrection and the input methods that compose Japanese, Chinese or Korean text. The app keeps the text and draws it. The platform reports every edit as a `textEdited` event with the field id `4294967296`, and its actions as a `textAction` event. One field edits at a time, and a text field of `haylen.ui` that takes the focus takes the keyboard over. The [text input guide](../ui/text-input.md) describes what each platform does.
@@ -2213,13 +2286,15 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
 | `expected left or right` | The function `input.gamepadStick` got another side. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.rumble`, `input.startGamepadMotion`, `input.editText`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
 | `The option "<option>" of "<function>" is invalid: <reason>.` | The `lifetimes`, `directions` or `commands` of `input.newCommandBuffer` are not tables, such as `The option "commands" of "newCommandBuffer" is invalid: table expected, got string.`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |
 | `The scroll speed must be a positive number.` | The function `input.setScrollSpeed` got `0` or less. |
-| `The motors of a rumble run from 0 to 1.` | The `low` or `high` of `input.rumble` is out of range. |
-| `A rumble lasts a positive number of seconds.` | The `seconds` of `input.rumble` are not positive. |
+| `The motors of a rumble run from 0 to 1.` | The `low` or `high` of `input.rumble` or `input.rumbleDevice` is out of range. |
+| `A rumble lasts a positive number of seconds.` | The `seconds` of `input.rumble` or `input.rumbleDevice` are not positive. |
+| `The path "<path>" names no control. Write a path as "<layout>/control", such as "<wheel>/steer".` | A path of `input.control`, `input.controlDown`, `input.controlPressed` or `input.controlReleased` is not a layout in angle brackets and a control. |
+| `The device <id> was removed or its owner ended.` | The device of `input.rumbleDevice` left. |
 | `A text field needs its "text" as a string.` | The function `input.editText` got no `text` string. |
 | `The selection of a text field must run from 0 to the length of its text, with "selectionStart" not past "selectionEnd".` | The function `input.editText` got a bad selection. |
 | `The option "<option>" of a text field must be <names>.` | The `keyboard`, `returnKey` or `autocapitalize` of `input.editText` names an unknown value. |

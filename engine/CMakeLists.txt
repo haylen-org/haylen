@@ -634,6 +634,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/ActionMaps.cpp
   src/input/AppTextField.cpp
   src/input/CommandBuffer.cpp
+  src/input/ControlPath.cpp
   src/input/Controls.cpp
   src/input/Gesture.cpp
   src/input/GestureRecognizer.cpp
@@ -798,6 +799,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/ContentPlugin.cpp
   src/plugins/ConversationPlugin.cpp
   src/plugins/DebugPlugin.cpp
+  src/plugins/DevicesService.cpp
   src/plugins/EasingsService.cpp
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp
