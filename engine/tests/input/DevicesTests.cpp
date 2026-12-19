@@ -23,7 +23,7 @@
 namespace haylen::input {
 
 // The devices that plugins add through `haylen.input.Devices`, such as a wheel: the app reads their controls by the paths of the input once the next stage `haylen.stage.input` ran, whatever thread their plugin writes from, rumbles them and stops reading them once they leave.
-class DevicesTest : public ::testing::Test {
+class InputDevicesTest : public ::testing::Test {
   protected:
     // A wheel that records the rumbles that reach it.
     class Wheel final : public DeviceProvider {
@@ -93,7 +93,7 @@ class DevicesTest : public ::testing::Test {
 };
 
 // A plugin that writes from a thread of its own reaches the app in the next stage, and a button presses once, holds and lets go.
-TEST_F(DevicesTest, ReadsTheControlsThatAPluginWritesFromItsOwnThread) {
+TEST_F(InputDevicesTest, ReadsTheControlsThatAPluginWritesFromItsOwnThread) {
     const HaylenHandle id = addWheel();
     // clang-format off
     std::thread plugin([this, id] {
@@ -134,7 +134,7 @@ TEST_F(DevicesTest, ReadsTheControlsThatAPluginWritesFromItsOwnThread) {
 }
 
 // Two devices of one layout hold a control together: the value farthest from 0 wins, and either one holds a button down.
-TEST_F(DevicesTest, ReadsEveryDeviceOfALayoutAsOne) {
+TEST_F(InputDevicesTest, ReadsEveryDeviceOfALayoutAsOne) {
     const HaylenHandle first = addWheel();
     const HaylenHandle second = addWheel();
     const std::array<HaylenInputDevicesValue, 1> left{valueOf(kSteer, {-0.25F, 0.0F, 0.0F, 0.0F})};
@@ -149,7 +149,7 @@ TEST_F(DevicesTest, ReadsEveryDeviceOfALayoutAsOne) {
 }
 
 // The app runs the motors of a device through the registry, which hands them to the plugin of the device and refuses a rumble out of range.
-TEST_F(DevicesTest, RumblesTheDeviceThatTheAppNames) {
+TEST_F(InputDevicesTest, RumblesTheDeviceThatTheAppNames) {
     const HaylenHandle id = addWheel();
     devices.rumble(id, 0.25F, 1.0F, 0.5F);
     ASSERT_EQ(wheel.rumbles.size(), 1U);
@@ -163,7 +163,7 @@ TEST_F(DevicesTest, RumblesTheDeviceThatTheAppNames) {
 }
 
 // A device leaves the app in the next stage once its plugin removes it or its owner ends, and every later call with its handle fails as stale.
-TEST_F(DevicesTest, LetsGoOfADeviceThatLeft) {
+TEST_F(InputDevicesTest, LetsGoOfADeviceThatLeft) {
     const HaylenHandle removed = addWheel();
     const HaylenHandle owned = addWheel("pedals");
     fixture.frames(1);
@@ -184,7 +184,7 @@ TEST_F(DevicesTest, LetsGoOfADeviceThatLeft) {
 }
 
 // A device names its layout and its controls as the paths of the input write them, and its plugin writes finite values of the controls it has.
-TEST_F(DevicesTest, RefusesWhatThePathsCannotName) {
+TEST_F(InputDevicesTest, RefusesWhatThePathsCannotName) {
     const std::array<HaylenInputDevicesControl, 2> twice{DevicesClient::Control::toC({.name = "horn", .kind = ControlKind::Button}), DevicesClient::Control::toC({.name = "horn", .kind = ControlKind::Axis})};
     const std::array<HaylenInputDevicesControl, 1> unnamed{DevicesClient::Control::toC({.name = "Horn", .kind = ControlKind::Button})};
     EXPECT_EQ(resultOf([&] { (void)addWheel("Wheel"); }), HAYLEN_RESULT_INVALID);
