@@ -11,7 +11,7 @@
 
 namespace haylen::platform {
 
-// Text editing between the UI and the platform. The UI publishes the text field it focuses, and a platform that edits text natively, with a hidden field under the software keyboard and the input methods of the system, sends what the user types back as `TextEdited` and `TextAction` events and the commands of its edit menu as `TextCommand` events on the frame thread. Rectangles are in framebuffer pixels and text ranges count code points. Platforms without a native field type through key and character events and keep the defaults of this class.
+// Text editing between the UI and the platform. The UI publishes the text field it focuses, and a platform that edits text natively, with a hidden field under the software keyboard and the input methods of the system, sends what the user types back as `TextEdited` and `TextAction` events the commands of its edit menu as `TextCommand` events and the values that the system fills into the fields of a form as `TextAutofilled` events on the frame thread. Rectangles are in framebuffer pixels and text ranges count code points. Platforms without a native field type through key and character events and keep the defaults of this class.
 class TextInput {
   public:
     enum class Keyboard : std::uint8_t {
@@ -197,7 +197,7 @@ class TextInput {
     // Ends editing and hides the keyboard.
     virtual void finish() {}
 
-    // Lists the text fields on screen, so a platform that opens its keyboard only inside a user gesture can focus its native field as soon as one is tapped. A press taps a field only while it travels less than `tapSlop` framebuffer pixels, as the UI decides.
+    // Lists the text fields on screen, so a platform that opens its keyboard only inside a user gesture can focus its native field as soon as one is tapped, and a platform that fills the fields of a form fills those of the form at once, each as a `TextAutofilled` event. A press taps a field only while it travels less than `tapSlop` framebuffer pixels, as the UI decides.
     virtual void setVisibleFields(std::span<const Field>, float) {}
 
     // Tells the system that the person sent the form, so it offers to keep what the fields of the form hold. A system without such a service does nothing.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `84501a977a6cab4d30a445d7353c756f9a6c252e4bf39c2a82976851aab59a8e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d1f5dddffc754541fa1e50c6d803353cc198c6e3f9387e7e60cb762989e02d50`.
 #pragma once
 
 #include <algorithm>
@@ -20,7 +20,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.TextInput`, which calls the table of its provider. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, and the commands of its edit menu as `textCommand`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.
+// The client of the service `haylen.platform.TextInput`, which calls the table of its provider. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, the commands of its edit menu as `textCommand` and the values that it fills into the fields of a form as `textAutofilled`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.
 class TextInputClient final {
   public:
     // The keyboard that a field asks for.

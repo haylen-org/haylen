@@ -2154,6 +2154,7 @@ The listeners of [`input.on`](#inputontype-fn-options) receive every input of th
 | `'textEdited'` | The field `field` is the id of the text field, a field of the UI or the one of [`input.editText`](#inputedittextoptions). The field `text` is what its native field holds, `selectionStart` and `selectionEnd` are the selection in code points, and `compositionStart` and `compositionEnd` are the text that an input method still composes, present only while it composes. |
 | `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'cancel'` or `'dismissed'`. |
 | `'textCommand'` | The field `field` is the id of the text field, and `command` is the command that the person picked in the edit menu of the system: `'cut'`, `'copy'`, `'paste'` or `'selectAll'`. |
+| `'textAutofilled'` | The field `field` is the id of the text field, and `text` is the whole value that the system filled into it from what it keeps, such as a saved password. The field may not be editing. |
 | `'mouseEnter'`, `'mouseLeave'` | No other fields. |
 
 The name `repeat` is a word of Lua, so read it as `e['repeat']`.

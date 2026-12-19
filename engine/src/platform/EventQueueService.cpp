@@ -24,7 +24,7 @@ void EventQueueService::handle(const EventQueueClient::Event& event) {
 
 Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
     static_assert(core::EnumNames<EventQueueClient::Type>::kNames.size() == Event::kTypeNames.size());
-    static_assert(static_cast<int>(EventQueueClient::Type::TextCommand) == static_cast<int>(Event::Type::TextCommand));
+    static_assert(static_cast<int>(EventQueueClient::Type::TextAutofilled) == static_cast<int>(Event::Type::TextAutofilled));
     static_assert(static_cast<int>(EventQueueClient::MouseButton::Middle) == static_cast<int>(input::MouseButton::Middle));
     static_assert(static_cast<int>(DisplaysClient::ScrollPhase::Momentum) == static_cast<int>(Event::ScrollPhase::Momentum));
     static_assert(static_cast<int>(EventQueueClient::TextAction::Dismissed) == static_cast<int>(TextInput::Action::Dismissed));
