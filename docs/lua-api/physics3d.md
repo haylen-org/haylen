@@ -1304,7 +1304,7 @@ The properties of the `vehicle` component, which `node:addComponent('vehicle', o
 | `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering, in radians per second. |
 | `maxPitchRollAngle` | number | `math.pi` | How far the chassis pitches or rolls before the vehicle holds it, in radians. |
 
-A value of another kind raises a sentence that names the property and what it takes, such as `The vehicle property "drive" takes one of "wheels" or "tracks".`, and another key raises `A vehicle has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it.
+A value of another kind or a name that is no value of an enum raises the sentences of [`node:addComponent`](nodes3d.md#nodeaddcomponenttype-options), such as `The property "drive" of "VehicleComponent3D" has no value named "boat".`, and another key raises `The "vehicle" component has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it.
 
 ### The vehicleWheel component
 
@@ -1321,7 +1321,7 @@ The properties of the `vehicleWheel` component of a child of a vehicle node. The
 | `driven` | boolean | `false` | Whether the engine turns the wheel. A vehicle on tracks needs one driven wheel on each track. |
 | `track` | string | `'none'` | The track of the wheel of a vehicle on tracks, `'left'` or `'right'`. |
 
-Another key raises `A vehicle wheel has no property "<key>".`, and a friction that is neither a list nor a number raises `The vehicle wheel property "lateralFriction" takes a curve of {slip, friction} points for a tire, one number for a wheel of a track, or nil for the friction of a road tire or of a track.`. A tire whose friction is a number, or a wheel of a track whose friction is a list, does not build, with `The "lateralFriction" of a tire is a curve of {slip, friction} points, such as {{0, 0}, {0.05, 1.2}, {0.35, 1}}.` or `The "lateralFriction" of a wheel of a track is one number.` as the reason.
+Another key raises `The "vehicleWheel" component has no property "<key>".`, and a friction that is neither a list nor a number raises `The "vehicleWheel" component property "lateralFriction" takes a curve of {slip, friction} points for a tire, one number for a wheel of a track, or nil for the friction of a road tire or of a track.`. A tire whose friction is a number, or a wheel of a track whose friction is a list, does not build, with `The "lateralFriction" of a tire is a curve of {slip, friction} points, such as {{0, 0}, {0.05, 1.2}, {0.35, 1}}.` or `The "lateralFriction" of a wheel of a track is one number.` as the reason.
 
 ### Vehicle3D properties
 

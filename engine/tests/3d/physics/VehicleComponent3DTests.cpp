@@ -15,6 +15,8 @@
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/core/VariantJson.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -137,7 +139,7 @@ TEST_F(VehicleComponent3DTest, BuildsAgainWithItsSpeedAndLetsGoWithItsWorld) {
 
     // A new torque builds the car again where it drives, with its speed and its input.
     nodes3d::Component3D component = car.getComponent();
-    component.set("maxTorque", 900.0F);
+    component.set("maxTorque", core::Variant::fromNumber(900.0));
     app.frames(1, kStep);
     ASSERT_NE(car.getWheeled(), nullptr);
     EXPECT_EQ(car.getWheeled()->getOptions().engine.maxTorque, 900.0F);
@@ -200,7 +202,7 @@ TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsWheelsToTheVehicleItBuilds) 
     Vehicle3D car = addCar({0.0F, 1.0F, 0.0F});
     const nodes3d::Node3D node = car.getComponent().getNode();
     nodes3d::Component3D rearLeft = node.find("rearLeft").getComponents().front();
-    rearLeft.set("lateralFriction", core::Json::array({core::Json::array({0.0F, 0.0F}), core::Json::array({0.05F, 1.4F}), core::Json::array({0.35F, 1.2F})}));
+    rearLeft.set("lateralFriction", core::VariantJson::read(core::Json::array({core::Json::array({0.0F, 0.0F}), core::Json::array({0.05F, 1.4F}), core::Json::array({0.35F, 1.2F})})));
     physics().attachTree(tree, world);
     drive(1);
     ASSERT_NE(car.getWheeled(), nullptr);
@@ -210,10 +212,10 @@ TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsWheelsToTheVehicleItBuilds) 
     EXPECT_EQ(rear->lateralFriction, (std::vector<math::Vec2>{{0.0F, 0.0F}, {0.05F, 1.4F}, {0.35F, 1.2F}}));
     EXPECT_EQ(wheels.front().lateralFriction, WheeledVehicle3D::Wheel{}.lateralFriction);
     EXPECT_EQ(rearLeft.save().at("lateralFriction").size(), 3U);
-    EXPECT_FALSE(node.find("frontLeft").getComponents().front().save().contains("lateralFriction"));
+    EXPECT_TRUE(node.find("frontLeft").getComponents().front().save().at("lateralFriction").is_null());
 
     // A tire takes no single number, so the car does not build and the error names the property.
-    rearLeft.set("lateralFriction", 1.0F);
+    rearLeft.set("lateralFriction", core::Variant::fromNumber(1.0));
     drive(1);
     ASSERT_NE(app.engine().getError(), nullptr);
     EXPECT_NE(app.engine().getError()->getMessage().find("The \"lateralFriction\" of a tire is a curve of {slip, friction} points"), std::string::npos);
@@ -237,16 +239,16 @@ TEST_F(VehicleComponent3DTest, HandsTheFrictionOfItsTracksToTheTankItBuilds) {
 
 TEST_F(VehicleComponent3DTest, RefusesPropertiesAndInputsWithSentencesThatNameThem) {
     const nodes3d::Node3D car = tree->add({.name = "car"});
-    EXPECT_EQ(refusal(car, {{"drive", "boat"}}), "The vehicle property \"drive\" takes one of \"wheels\" or \"tracks\".");
-    EXPECT_EQ(refusal(car, {{"size", {1.0F, 2.0F}}}), "The vehicle property \"size\" takes a vector of three finite numbers.");
-    EXPECT_EQ(refusal(car, {{"gearbox", "sequential"}}), "The vehicle property \"gearbox\" takes one of \"automatic\" or \"manual\".");
-    EXPECT_EQ(refusal(car, {{"wings", 2}}), "A vehicle has no property \"wings\".");
+    EXPECT_EQ(refusal(car, {{"drive", "boat"}}), "The property \"drive\" of \"VehicleComponent3D\" has no value named \"boat\".");
+    EXPECT_EQ(refusal(car, {{"size", {1.0F, 2.0F}}}), "The property \"size\" of \"VehicleComponent3D\" takes an array of three numbers.");
+    EXPECT_EQ(refusal(car, {{"gearbox", "sequential"}}), "The property \"gearbox\" of \"VehicleComponent3D\" has no value named \"sequential\".");
+    EXPECT_EQ(refusal(car, {{"wings", 2}}), "The \"vehicle\" component has no property \"wings\".");
     EXPECT_THROW(car.add({.name = "wheel"}).addComponent(physics().getVehicleWheelType(), {{"track", "middle"}}), std::invalid_argument);
     try {
         car.add({.name = "slick"}).addComponent(physics().getVehicleWheelType(), {{"lateralFriction", "grippy"}});
         ADD_FAILURE() << "A friction of text was taken.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string(error.what()), "The vehicle wheel property \"lateralFriction\" takes a curve of {slip, friction} points for a tire, one number for a wheel of a track, or nil for the friction of a road tire or of a track.");
+        EXPECT_EQ(std::string(error.what()), "The \"vehicleWheel\" component property \"lateralFriction\" takes a curve of {slip, friction} points for a tire, one number for a wheel of a track, or nil for the friction of a road tire or of a track.");
     }
     EXPECT_THROW(Vehicle3D(car.add({.name = "plain"}).addComponent(physics().getVehicleWheelType())), std::invalid_argument);
 

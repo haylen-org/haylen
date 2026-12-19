@@ -18,7 +18,7 @@
 
 namespace haylen::plugins {
 
-Physics3DPlugin::Physics3DPlugin() : treeWorlds(std::make_shared<physics3d::TreeWorlds3D>()), vehicleWheel(std::make_shared<physics3d::VehicleWheelComponent3D>()), vehicle(std::make_shared<physics3d::VehicleComponent3D>(treeWorlds, vehicleWheel)) {}
+Physics3DPlugin::Physics3DPlugin() : treeWorlds(std::make_shared<physics3d::TreeWorlds3D>()) {}
 
 Physics3DPlugin::~Physics3DPlugin() = default;
 
@@ -36,6 +36,8 @@ void Physics3DPlugin::start(core::Engine& engine) {
     defaults.readSection(engine.getConfig().physics3d);
     categories.readSection(engine.getConfig().physics3d);
     backends.add(std::make_unique<physics3d::jolt::Backend>());
+    vehicleWheel = std::make_shared<physics3d::VehicleWheelComponent3D>(engine.getTypes());
+    vehicle = std::make_shared<physics3d::VehicleComponent3D>(engine.getTypes(), treeWorlds, vehicleWheel);
     vehicle->setClock(&engine.getClock());
     nodes3d::ComponentRegistry3D& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
     types.add(vehicle);

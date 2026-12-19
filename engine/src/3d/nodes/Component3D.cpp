@@ -8,11 +8,19 @@ bool Component3D::isValid() const noexcept {
     return type && node.isValid() && node.getTree().getComponents().has(node, *type);
 }
 
-core::Json Component3D::get(std::string_view property) const {
+core::Variant Component3D::get(std::string_view property) const {
+    return get(type->getProperty(property));
+}
+
+core::Variant Component3D::get(const core::TypeDescriptor::Property& property) const {
     return node.getTree().getComponents().get(node, *type, property);
 }
 
-void Component3D::set(std::string_view property, const core::Json& value) {
+void Component3D::set(std::string_view property, const core::Variant& value) {
+    set(type->getProperty(property), value);
+}
+
+void Component3D::set(const core::TypeDescriptor::Property& property, const core::Variant& value) {
     node.getTree().getComponents().set(node, *type, property, value);
 }
 
