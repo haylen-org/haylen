@@ -17,6 +17,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/FiltersClient.hpp"
+#include "haylen/input/RecognizersClient.hpp"
 #include "haylen/input/UsersClient.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 #include "platform/ContractGamepads.hpp"
@@ -36,6 +37,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(gamepadMotion);
     definition.provide(input::DevicesClient::kName, devices.getObject());
     definition.provide(input::FiltersClient::kName, filters.getObject());
+    definition.provide(input::RecognizersClient::kName, recognizers.getObject());
     definition.provide(input::UsersClient::kName, users.getObject());
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&InputPlugin::takeInput>(core::Stages::kInput);
@@ -47,7 +49,9 @@ void InputPlugin::start(core::Engine& owner) {
     engine = &owner;
     devices.start(owner.getKernel().getLifetimes());
     filters.start(owner);
+    recognizers.start(owner);
     users.start(owner);
+    addGestures();
     const core::TypesClient types(owner.findObject(core::Names::intern(core::TypesClient::kName)));
     actions.getUsers().start(types, core::EventsClient(owner.findObject(core::Names::intern(core::EventsClient::kName))));
     const core::AppConfig::Input& config = owner.getConfig().input;
@@ -110,7 +114,11 @@ void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContex
     const auto delta = static_cast<float>(owner.getClock().getUnscaledDelta());
     input.advance(delta);
     actions.update(input, virtualInput, blocked);
-    gestures.update(input, delta);
+    input.getRecognizers().update(input);
+    if (const std::exception_ptr failure = input.getRecognizers().takeFailure()) {
+        owner.runReporting([&failure] { std::rethrow_exception(failure); });
+    }
+
     publishGamepadChanges(owner);
     actions.getUsers().update(input);
 
@@ -174,11 +182,28 @@ void InputPlugin::publishGamepadChanges(core::Engine& owner) {
     }
 }
 
+// The taps, swipes and pinches of the engine join the recognizers of plugins through the same list, with the lifetime of the plugin.
+void InputPlugin::addGestures() {
+    input::Recognizers& list = input.getRecognizers();
+    // clang-format off
+    input::Recognizers::Recognizer recognizer{
+        .update = [this, &list](const input::Input& state) {
+            gestures.update(state, state.getFrameSeconds());
+            for (const input::Gesture& gesture : gestures.getGestures()) {
+                list.emit(gesture);
+            }
+        },
+        .cancel = [this] { gestures.cancel(); },
+    };
+    // clang-format on
+    (void)list.add(std::move(recognizer), input::Gesture::kBuiltInTypes, getLifetime());
+}
+
 void InputPlugin::releaseHeld() {
     input.releaseAll();
     input.getFilters().releaseAll();
     pointerEmulation.releaseAll();
-    gestures.cancel();
+    input.getRecognizers().cancel();
     virtualInput.clear();
 }
 

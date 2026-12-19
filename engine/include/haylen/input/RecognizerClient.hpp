@@ -1,0 +1,112 @@
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a0c4386bed81e7a156826e6b08e561f6ccc5522a018f9ed441b5ea73dff6fca3`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenInput.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/input/TouchPhase.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::input {
+
+// The client of the interface `haylen.input.Recognizer`, which calls the table of its provider. A recognizer of gestures that a plugin implements, which reads the fingers and the mouse of each frame and emits the gestures it recognizes through `haylen.input.Recognizers`.
+class RecognizerClient final {
+  public:
+    // A finger on the screen.
+    struct Finger {
+        std::uint64_t id{};
+        math::Vec2 position{};
+        math::Vec2 start{};
+        TouchPhase phase{};
+        float duration{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenInputRecognizerFinger toC(const Finger& value) noexcept {
+            HaylenInputRecognizerFinger result{};
+            result.header.type = HAYLEN_INPUT_RECOGNIZER_FINGER_TYPE;
+            result.header.next = value.next;
+            result.id = value.id;
+            result.position = core::ContractValues::toC(value.position);
+            result.start = core::ContractValues::toC(value.start);
+            result.phase = static_cast<std::uint32_t>(value.phase);
+            result.duration = value.duration;
+            return result;
+        }
+        [[nodiscard]] static Finger fromC(const HaylenInputRecognizerFinger& value) noexcept {
+            Finger result;
+            result.id = value.id;
+            result.position = core::ContractValues::fromC(value.position);
+            result.start = core::ContractValues::fromC(value.start);
+            result.phase = static_cast<TouchPhase>(value.phase);
+            result.duration = value.duration;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The input of a frame that a recognizer reads.
+    struct Frame {
+        float seconds{};
+        std::span<const HaylenInputRecognizerFinger> fingers{};
+        bool mouseDown{};
+        math::Vec2 mousePosition{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenInputRecognizerFrame toC(const Frame& value) noexcept {
+            HaylenInputRecognizerFrame result{};
+            result.header.type = HAYLEN_INPUT_RECOGNIZER_FRAME_TYPE;
+            result.header.next = value.next;
+            result.seconds = value.seconds;
+            result.fingers = value.fingers.data();
+            result.fingersCount = value.fingers.size();
+            result.mouseDown = value.mouseDown;
+            result.mousePosition = core::ContractValues::toC(value.mousePosition);
+            return result;
+        }
+        [[nodiscard]] static Frame fromC(const HaylenInputRecognizerFrame& value) noexcept {
+            Frame result;
+            result.seconds = value.seconds;
+            result.fingers = value.fingersCount == 0 ? std::span<const HaylenInputRecognizerFinger>() : std::span<const HaylenInputRecognizerFinger>(value.fingers, value.fingersCount);
+            result.mouseDown = value.mouseDown;
+            result.mousePosition = core::ContractValues::fromC(value.mousePosition);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.input.Recognizer";
+
+    RecognizerClient() = default;
+    explicit RecognizerClient(HaylenObject object) noexcept : table(static_cast<const HaylenInputRecognizerTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    void update(const RecognizerClient::Frame& frame) const {
+        const HaylenInputRecognizerFrame frameValue = RecognizerClient::Frame::toC(frame);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->update(self, &frameValue, failure.getError());
+        failure.check(code, kName, "update");
+    }
+
+    void cancel() const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->cancel(self, failure.getError());
+        failure.check(code, kName, "cancel");
+    }
+
+  private:
+    const HaylenInputRecognizerTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::input
