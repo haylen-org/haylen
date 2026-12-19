@@ -20,6 +20,15 @@ ControlPath ControlPath::parse(std::string_view path) {
     return parsed;
 }
 
+bool ControlPath::isPath(std::string_view text) noexcept {
+    const std::size_t close = text.find(">/");
+    if (!text.starts_with('<') || close == std::string_view::npos) {
+        return false;
+    }
+
+    return isName(text.substr(1, close - 1)) && isName(text.substr(close + 2));
+}
+
 bool ControlPath::isName(std::string_view name) noexcept {
     if (name.empty() || name.front() < 'a' || name.front() > 'z') {
         return false;
