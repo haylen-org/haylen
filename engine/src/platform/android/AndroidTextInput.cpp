@@ -18,14 +18,8 @@ TextInput& AndroidTextInput::getShared() {
     return input;
 }
 
-// The window counts pixels of the screen, while the framebuffer may be smaller when the app turns high DPI off. The options travel as the numbers of their enums.
 void AndroidTextInput::edit(const Field& value) {
-    const float scale = NativeWindow::getScale();
-    const Options& options = value.options;
-    const core::Json json = {
-        {"id", value.id}, {"revision", value.revision}, {"text", value.text}, {"selectionStart", value.selectionStart}, {"selectionEnd", value.selectionEnd}, {"x", std::lround(value.bounds.x / scale)}, {"y", std::lround(value.bounds.y / scale)}, {"width", std::lround(value.bounds.width / scale)}, {"height", std::lround(value.bounds.height / scale)}, {"keyboard", static_cast<int>(options.keyboard)}, {"returnKey", static_cast<int>(options.returnKey)}, {"capitalization", static_cast<int>(options.capitalization)}, {"autocorrect", options.autocorrect}, {"maxLength", options.maxLength},
-    };
-    JavaBridge::editText(json.dump(-1, ' ', false, core::Json::error_handler_t::replace));
+    JavaBridge::editText(toJson(value).dump(-1, ' ', false, core::Json::error_handler_t::replace));
     editing = value.id != kKeyboardField;
 }
 
@@ -34,12 +28,60 @@ void AndroidTextInput::finish() {
     editing = false;
 }
 
+// Only the autofill service of the system reads the fields on the screen, since Android opens the keyboard outside a tap of the person as well.
+void AndroidTextInput::setVisibleFields(std::span<const Field> fields, float) {
+    core::Json list = core::Json::array();
+    for (const Field& field : fields) {
+        list.push_back(toJson(field));
+    }
+
+    JavaBridge::setVisibleTextFields(list.dump(-1, ' ', false, core::Json::error_handler_t::replace));
+}
+
+// The autofill session of the activity holds every form on the screen, so the system keeps what all of them hold.
+void AndroidTextInput::submitForm(std::uint64_t) {
+    JavaBridge::submitForm();
+}
+
+void AndroidTextInput::showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) {
+    const float scale = NativeWindow::getScale();
+    core::Json numbers = core::Json::array();
+    for (const EditCommand command : commands) {
+        numbers.push_back(static_cast<int>(command));
+    }
+
+    const core::Json menu = {{"field", field}, {"x", std::lround(target.x / scale)}, {"y", std::lround(target.y / scale)}, {"width", std::lround(target.width / scale)}, {"height", std::lround(target.height / scale)}, {"commands", std::move(numbers)}};
+    JavaBridge::showEditMenu(menu.dump());
+}
+
+void AndroidTextInput::hideEditMenu() {
+    JavaBridge::hideEditMenu();
+}
+
 void AndroidTextInput::receiveEdit(JNIEnv& env, jlong field, jlong revision, jbyteArray text, jint selectionStart, jint selectionEnd, jint compositionStart, jint compositionEnd) {
     Player::postEvent({.type = Event::Type::TextEdited, .textEdit = {.field = static_cast<std::uint64_t>(field), .revision = static_cast<std::uint64_t>(revision), .text = JavaBridge::toString(env, text), .selectionStart = selectionStart, .selectionEnd = selectionEnd, .compositionStart = compositionStart, .compositionEnd = compositionEnd}});
 }
 
 void AndroidTextInput::receiveAction(jlong field, jint action) {
     Player::postEvent({.type = Event::Type::TextAction, .textEdit = {.field = static_cast<std::uint64_t>(field)}, .textAction = static_cast<Action>(action)});
+}
+
+// The menu offers only the commands that the engine handed it, as their numbers.
+void AndroidTextInput::receiveCommand(jlong field, jint command) {
+    Player::postEvent({.type = Event::Type::TextCommand, .textEdit = {.field = static_cast<std::uint64_t>(field)}, .textCommand = static_cast<EditCommand>(command)});
+}
+
+void AndroidTextInput::receiveAutofill(JNIEnv& env, jlong field, jbyteArray text) {
+    Player::postEvent({.type = Event::Type::TextAutofilled, .textEdit = {.field = static_cast<std::uint64_t>(field), .text = JavaBridge::toString(env, text)}});
+}
+
+// The window counts pixels of the screen, while the framebuffer may be smaller when the app turns high DPI off. The options travel as the numbers of their enums.
+core::Json AndroidTextInput::toJson(const Field& value) {
+    const float scale = NativeWindow::getScale();
+    const Options& options = value.options;
+    return {
+        {"id", value.id}, {"revision", value.revision}, {"text", value.text}, {"selectionStart", value.selectionStart}, {"selectionEnd", value.selectionEnd}, {"x", std::lround(value.bounds.x / scale)}, {"y", std::lround(value.bounds.y / scale)}, {"width", std::lround(value.bounds.width / scale)}, {"height", std::lround(value.bounds.height / scale)}, {"keyboard", static_cast<int>(options.keyboard)}, {"returnKey", static_cast<int>(options.returnKey)}, {"capitalization", static_cast<int>(options.capitalization)}, {"autocorrect", options.autocorrect}, {"maxLength", options.maxLength}, {"contentType", static_cast<int>(options.contentType)}, {"form", value.form},
+    };
 }
 
 // The frame arrives in pixels of the window.

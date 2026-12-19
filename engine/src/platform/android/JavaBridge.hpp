@@ -43,6 +43,14 @@ class JavaBridge final {
     static void editText(std::string_view fieldJson);
     static void finishText();
 
+    // Hands the text fields on the screen as a JSON list to the autofill service of the system, and tells it that the person sent a form.
+    static void setVisibleTextFields(std::string_view fieldsJson);
+    static void submitForm();
+
+    // Shows the floating edit menu of the system with the field, the target and the commands as JSON, or hides it.
+    static void showEditMenu(std::string_view menuJson);
+    static void hideEditMenu();
+
     // Takes 0 for landscape, 1 for portrait and 2 for any orientation.
     static void lockOrientation(int value);
 
@@ -156,6 +164,10 @@ class JavaBridge final {
     static jclass textInputClass;
     static jmethodID editMethod;
     static jmethodID finishMethod;
+    static jmethodID setVisibleFieldsMethod;
+    static jmethodID submitFormMethod;
+    static jmethodID showEditMenuMethod;
+    static jmethodID hideEditMenuMethod;
     static jclass activityClass;
     static jmethodID lockOrientationMethod;
     static jclass turnScreenClass;

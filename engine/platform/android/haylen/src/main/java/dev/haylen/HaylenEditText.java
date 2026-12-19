@@ -13,6 +13,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import java.nio.charset.StandardCharsets;
+import java.util.function.BiConsumer;
 import org.json.JSONObject;
 
 // One of the two hidden fields that edit the focused text field of the engine, which `HaylenTextInput` hands them. The activity adds it over the surface of the app, the engine places it over the field it edits, and the software keyboard, every input method and hardware keyboards type into it while it has the focus. After each change its text, selection and composing span go back to the engine. Touches pass through it to the app, which places the caret itself, the sticks of controllers reach the app wherever the focus is, and the keys it leaves alone go on to the app.
@@ -33,6 +34,7 @@ final class HaylenEditText extends EditText {
     private static final int[] CAPITALIZATIONS = {0, InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, InputType.TYPE_TEXT_FLAG_CAP_WORDS, InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS};
 
     private final InputMethodManager methods;
+    private final BiConsumer<Long, String> typed;
     private long field;
     private long revision;
     private boolean multiline;
@@ -40,9 +42,12 @@ final class HaylenEditText extends EditText {
     private boolean applying;
     private boolean reportPending;
 
-    HaylenEditText(Context context) {
+    // The editor tells the text that the person typed to the listener as well, which the autofill service hears through `HaylenAutofill` and not through the editor, so it sees each field once.
+    HaylenEditText(Context context, BiConsumer<Long, String> typed) {
         super(context);
         methods = context.getSystemService(InputMethodManager.class);
+        this.typed = typed;
+        setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO);
         setAlpha(0.0f);
         setBackground(null);
         setPadding(0, 0, 0, 0);
@@ -205,6 +210,7 @@ final class HaylenEditText extends EditText {
         int end = BaseInputConnection.getComposingSpanEnd(editable);
         boolean composing = start >= 0 && end > start;
         nativeTextEdited(field, revision, text.getBytes(StandardCharsets.UTF_8), toCodePoints(text, getSelectionStart()), toCodePoints(text, getSelectionEnd()), composing ? toCodePoints(text, start) : -1, composing ? toCodePoints(text, end) : -1);
+        typed.accept(field, text);
     }
 
     // Hardware keyboards press tab to move on, escape to cancel and return to submit a single line.

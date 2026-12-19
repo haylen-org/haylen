@@ -116,6 +116,14 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenEditText_nativeTextAction(JNIEnv*, 
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidTextInput::receiveAction(field, action); });
 }
 
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenEditMenu_nativeTextCommand(JNIEnv*, jclass, jlong field, jint command) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidTextInput::receiveCommand(field, command); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenAutofill_nativeTextAutofilled(JNIEnv* env, jclass, jlong field, jbyteArray text) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidTextInput::receiveAutofill(*env, field, text); });
+}
+
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenAudioFocus_nativeInterruption(JNIEnv*, jclass, jboolean began) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Player::postEvent({.type = began == JNI_TRUE ? haylen::platform::Event::Type::InterruptionBegan : haylen::platform::Event::Type::InterruptionEnded}); });
 }
