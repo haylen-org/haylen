@@ -6,9 +6,9 @@
 #include <imgui.h>
 
 #include "haylen/platform/AccessibilityElement.hpp"
-#include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Popup.hpp"

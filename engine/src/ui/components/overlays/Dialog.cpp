@@ -11,12 +11,12 @@
 
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/math/Insets.hpp"
-#include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"

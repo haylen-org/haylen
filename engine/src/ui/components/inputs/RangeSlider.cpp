@@ -8,12 +8,12 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
-#include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"

@@ -210,7 +210,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   text/DocumentLuaTests.cpp
   text/SystemFontTests.cpp
   text/TextLuaTests.cpp
-  ui/AccessibilityTreeTests.cpp
+  ui/accessibility/AccessibilityTreeTests.cpp
   ui/AnchorTests.cpp
   ui/CollectionLuaTests.cpp
   ui/ComponentTests.cpp

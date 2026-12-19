@@ -1,4 +1,4 @@
-#include "haylen/ui/AccessibilityTree.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 
 #include <array>
 #include <charconv>

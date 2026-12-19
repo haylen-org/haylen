@@ -8,12 +8,12 @@
 
 #include <imgui_internal.h>
 
-#include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/PointerRegion.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
