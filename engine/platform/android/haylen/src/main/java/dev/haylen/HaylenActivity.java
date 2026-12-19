@@ -83,6 +83,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private HaylenOverlayLayer overlays;
     private HaylenTurnScreen turnScreen;
     private HaylenTextInput textInput;
+    private HaylenKeyboardMotion keyboardMotion;
     private HaylenNetwork network;
     private HaylenFold fold;
     HaylenOutputs outputs;
@@ -136,6 +137,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         textInput = new HaylenTextInput(this, content);
         HaylenTextInput.attach(textInput);
         splash.show();
+        keyboardMotion = new HaylenKeyboardMotion(this, getWindow().getDecorView());
+        ViewCompat.setWindowInsetsAnimationCallback(getWindow().getDecorView(), keyboardMotion);
         ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), this::applyInsets);
         getWindow().getDecorView().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> layoutChanged());
         turnScreen.refresh();
@@ -637,11 +640,17 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         nativeCutouts(describeCutouts(insets.getDisplayCutout()));
         overlays.setSafeArea(safe);
 
-        boolean keyboardShown = insets.isVisible(WindowInsetsCompat.Type.ime());
-        int keyboardHeight = keyboardShown ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
-        nativeKeyboard(0, view.getHeight() - keyboardHeight, keyboardHeight > 0 ? view.getWidth() : 0, keyboardHeight);
-        textInput.setKeyboardShown(keyboardShown);
+        if (!keyboardMotion.isMoving()) {
+            reportKeyboard(view, HaylenKeyboardMotion.getRestingHeight(insets));
+        }
+
+        textInput.setKeyboardShown(insets.isVisible(WindowInsetsCompat.Type.ime()));
         return ViewCompat.onApplyWindowInsets(view, insets);
+    }
+
+    // The keyboard covers the bottom of the view up to its height in pixels, and a hidden keyboard covers nothing.
+    void reportKeyboard(View view, int height) {
+        nativeKeyboard(0, view.getHeight() - height, height > 0 ? view.getWidth() : 0, height);
     }
 
     // The bounding rectangle of each cutout, in pixels of the view, four numbers each, from the left and top edges to the right and bottom ones.
