@@ -18,50 +18,44 @@ namespace haylen::platform {
 HeadlessDevice::HeadlessDevice(std::filesystem::path directory, math::Vec2 size) : windowSize(size), frame{0.0F, 0.0F, size.x, size.y}, userData(std::move(directory), userDataRefusal) {}
 
 Process::Runtime HeadlessDevice::getRuntime(std::function<std::unique_ptr<core::Application>()> createApplication, std::function<void(core::PluginSet& set)> configureProcess) {
-    return {.name = "headless", .capabilities = {}, .createServices = [this] { return createServices(); }, .createApplication = std::move(createApplication), .configureProcess = std::move(configureProcess)};
+    // clang-format off
+    return {.name = "headless", .provide = [this](RuntimePlugin& runtime) { provide(runtime); }, .openBundledPackage = [this] { return openBundledPackage(); }, .createApplication = std::move(createApplication), .configureProcess = std::move(configureProcess)};
+    // clang-format on
 }
 
 // The device outlives every process that plays on it, so the process holds the device and its services without owning them.
-port::Services HeadlessDevice::createServices() {
+void HeadlessDevice::provide(RuntimePlugin& runtime) {
     gpu::Devices::add(gpu::Device::Api::Port, std::make_unique<GpuDevices>(*this), gpuOwner.getLifetime());
 
-    port::Services services{.platform = std::shared_ptr<port::PlatformService>(std::shared_ptr<void>(), this), .provisions = {}};
-    std::vector<port::Provision>& provisions = services.provisions;
-    provisions.push_back(borrow(windowService));
-    provisions.push_back(borrow(system));
-    provisions.push_back(borrow(userData));
-    provisions.push_back(borrow(systemDisplays));
-    provisions.push_back(borrow(deviceScreen));
-    provisions.push_back(borrow(desktop));
-    provisions.push_back(borrow(backgroundAudio));
-    provisions.push_back(borrow(crashReports));
-    provisions.push_back(borrow(network));
-    provisions.push_back(borrow(turnScreen));
-    provisions.push_back(borrow(screenReader));
-    provisions.push_back(borrow(fonts));
-    provisions.push_back(borrow(videos));
-    provisions.push_back(borrow(clipboardService));
-    provisions.push_back(borrow(gamepadsService));
-    provisions.push_back(borrow(textInputService));
-    provisions.push_back(borrow(outputsService));
+    runtime.provide(borrow(windowService));
+    runtime.provide(borrow(system));
+    runtime.provide(borrow(userData));
+    runtime.provide(borrow(systemDisplays));
+    runtime.provide(borrow(deviceScreen));
+    runtime.provide(borrow(desktop));
+    runtime.provide(borrow(backgroundAudio));
+    runtime.provide(borrow(crashReports));
+    runtime.provide(borrow(network));
+    runtime.provide(borrow(turnScreen));
+    runtime.provide(borrow(screenReader));
+    runtime.provide(borrow(fonts));
+    runtime.provide(borrow(videos));
+    runtime.provide(borrow(clipboardService));
+    runtime.provide(borrow(gamepadsService));
+    runtime.provide(borrow(textInputService));
+    runtime.provide(borrow(outputsService));
     if (nativeParts) {
-        provisions.push_back(borrow(nativeCalls));
-        provisions.push_back(borrow(screens));
+        runtime.provide(borrow(nativeCalls));
+        runtime.provide(borrow(screens));
     }
 
     if (audioOutput.isPresent()) {
-        provisions.push_back({.service = AudioOutputClient::kName, .object = audioOutput.getObject(), .provider = nullptr});
+        runtime.provide({.service = AudioOutputClient::kName, .object = audioOutput.getObject(), .provider = nullptr});
     }
 
-    return services;
-}
-
-void HeadlessDevice::initialize() {
-    NativeWindow::install(this);
-}
-
-void HeadlessDevice::shutdown() noexcept {
-    NativeWindow::install(nullptr);
+    // clang-format off
+    runtime.setFollowing({.start = [this] { NativeWindow::install(this); }, .stop = [] { NativeWindow::install(nullptr); }});
+    // clang-format on
 }
 
 std::shared_ptr<io::Package> HeadlessDevice::openBundledPackage() {
