@@ -18,6 +18,7 @@
 #include "haylen/input/ControlKind.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/DeviceState.hpp"
+#include "haylen/input/Filters.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/InputDevice.hpp"
 #include "haylen/input/KeyModifiers.hpp"
@@ -25,10 +26,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
-
-namespace haylen::platform {
-struct Event;
-}
+#include "haylen/platform/Event.hpp"
 
 namespace haylen::graphics {
 class Viewport;
@@ -183,6 +181,11 @@ class Input final {
     [[nodiscard]] bool isControlPressed(std::string_view path) const;
     [[nodiscard]] bool isControlReleased(std::string_view path) const;
 
+    // The filters that take input as it arrives, before this state, the UI and the app read it.
+    [[nodiscard]] Filters& getFilters() noexcept {
+        return filters;
+    }
+
     // Whether a key, a mouse button, a finger, a button of a gamepad or a finger on its touchpad is held or let go in the frame, or a stick or a trigger leans past the dead zone or comes back from it, so the frame carries input that the app reads even without an event, such as a long press or a stick held to one side.
     [[nodiscard]] bool isActive() const noexcept;
 
@@ -236,6 +239,7 @@ class Input final {
     math::Vec2 mouseScroll{};
     std::vector<DisplayScroll> displayScrolls;
     std::vector<DeviceState> devices;
+    Filters filters;
     float deadzone = 0.2F;
     float scrollSpeed = 1.0F;
     bool mouseInside = false;
