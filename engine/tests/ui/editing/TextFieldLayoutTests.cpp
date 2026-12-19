@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
@@ -20,6 +23,7 @@ class TextFieldLayoutTest : public ::testing::Test {
     std::shared_ptr<text::Font> thai = std::make_shared<text::TrueTypeFont>(fixture.engine().getGraphics(), test::FontCollection::setLineMetrics(test::FontCollection::read("noto-sans-thai-regular.ttf"), 300, -100, 0));
     std::string value = "กา\nที่ดี";
     std::u32string codePoints = core::Utf8::decode(value);
+    std::shared_ptr<text::FontFamily> hebrew = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = fixture.engine().getDefaultFont(), .fallbacks = {std::make_shared<text::TrueTypeFont>(fixture.engine().getGraphics(), test::FontCollection::read("noto-sans-hebrew-regular.ttf"))}});
 };
 
 // The caret, the boxes of a selection and the points that place the caret follow the box of each line, the taller line of stacked marks and the shorter one alike, and every line of a uniform field.
@@ -52,6 +56,26 @@ TEST_F(TextFieldLayoutTest, FollowsTheHeightOfEachLine) {
 
         EXPECT_GE(field.moveAlong(0, true), laid.lines[1].begin);
     }
+}
+
+// Where a right-to-left run meets a left-to-right one, the caret splits: the main caret stands where the next character starts and the second where the one before it ends, while a caret inside one run stands alone.
+TEST_F(TextFieldLayoutTest, SplitsTheCaretWhereTheDirectionChanges) {
+    const std::string mixed = "שלום abc";
+    const std::u32string mixedCodePoints = core::Utf8::decode(mixed);
+    const TextFieldLayout field(hebrew->layout(mixed, {.size = 30.0F}), mixedCodePoints);
+    const text::Layout& laid = field.getLayout();
+    ASSERT_TRUE(laid.lines[0].rightToLeft);
+
+    const std::optional<math::Rect> split = field.getSplitCaret(5);
+    ASSERT_TRUE(split);
+    const text::Layout::Character& lastLatin = *std::ranges::find(laid.characters, 8U, &text::Layout::Character::end);
+    const text::Layout::Character& firstLatin = *std::ranges::find(laid.characters, 5U, &text::Layout::Character::begin);
+    EXPECT_NEAR(field.getCaret(5).x, firstLatin.box.x, 0.5F);
+    EXPECT_NEAR(split->x, lastLatin.box.getRight(), 0.5F);
+
+    EXPECT_FALSE(field.getSplitCaret(2));
+    EXPECT_FALSE(field.getSplitCaret(6));
+    EXPECT_FALSE(field.getSplitCaret(0));
 }
 
 } // namespace haylen::ui
