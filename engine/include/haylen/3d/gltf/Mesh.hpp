@@ -7,8 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/gltf/NameTable.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::gltf {
@@ -62,17 +61,8 @@ struct Mesh {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::gltf::Mesh::Primitive::Mode> {
-    using Value = haylen::gltf::Mesh::Primitive::Mode;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 7> kNames{{{"points", Value::Points}, {"lines", Value::Lines}, {"lineLoop", Value::LineLoop}, {"lineStrip", Value::LineStrip}, {"triangles", Value::Triangles}, {"triangleStrip", Value::TriangleStrip}, {"triangleFan", Value::TriangleFan}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::Mesh::Primitive::Mode> : EnumTable<haylen::gltf::Mesh::Primitive::Mode> {
+    static constexpr std::array<Entry, 7> kNames{{{"points", Value::Points}, {"lines", Value::Lines}, {"lineLoop", Value::LineLoop}, {"lineStrip", Value::LineStrip}, {"triangles", Value::Triangles}, {"triangleStrip", Value::TriangleStrip}, {"triangleFan", Value::TriangleFan}}};
 };
 
 } // namespace haylen::core

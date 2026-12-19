@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/GizmoHandle.hpp"
 #include "haylen/graphics/GizmoMode.hpp"
 #include "haylen/graphics/GizmoPiece.hpp"
@@ -232,18 +232,8 @@ class Gizmo final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics::Gizmo::Space> {
-    using Value = haylen::graphics::Gizmo::Space;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"world", Value::World}, {"local", Value::Local}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics::Gizmo::Space> : EnumTable<haylen::graphics::Gizmo::Space> {
+    static constexpr std::array<Entry, 2> kNames{{{"world", Value::World}, {"local", Value::Local}}};
 };
 
 } // namespace haylen::core

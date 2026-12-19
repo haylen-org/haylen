@@ -12,49 +12,18 @@
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Spatialization.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 struct lua_State;
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::audio::Spatialization::Model> {
-    using Model = haylen::audio::Spatialization::Model;
-
-    static constexpr std::array<std::pair<std::string_view, Model>, 3> kNames{{{"linear", Model::Linear}, {"inverse", Model::Inverse}, {"exponential", Model::Exponential}}};
-
-    static std::optional<Model> fromName(std::string_view name) {
-        for (const auto& [candidate, model] : kNames) {
-            if (candidate == name) {
-                return model;
-            }
-        }
-
-        return std::nullopt;
-    }
-    static std::string_view name(Model value) {
-        for (const auto& [candidate, model] : kNames) {
-            if (model == value) {
-                return candidate;
-            }
-        }
-
-        return kNames.front().first;
-    }
+template <> struct EnumNames<haylen::audio::Spatialization::Model> : EnumTable<haylen::audio::Spatialization::Model> {
+    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"inverse", Value::Inverse}, {"exponential", Value::Exponential}}};
 };
 
-template <> struct EnumNames<haylen::audio::Emitter::Space> {
-    using Value = haylen::audio::Emitter::Space;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"plane", Value::Plane}, {"world", Value::World}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::audio::Emitter::Space> : EnumTable<haylen::audio::Emitter::Space> {
+    static constexpr std::array<Entry, 2> kNames{{{"plane", Value::Plane}, {"world", Value::World}}};
 };
 
 } // namespace haylen::core

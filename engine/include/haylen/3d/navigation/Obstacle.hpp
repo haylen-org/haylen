@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::navigation3d {
@@ -40,18 +40,8 @@ struct Obstacle {
 
 namespace haylen::core {
 
-template <> struct EnumNames<navigation3d::Obstacle::Shape> {
-    using Shape = navigation3d::Obstacle::Shape;
-
-    static constexpr std::array<std::pair<std::string_view, Shape>, 2> kNames{{{"cylinder", Shape::Cylinder}, {"box", Shape::Box}}};
-
-    static std::optional<Shape> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Shape>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Shape value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Shape>::second)->first;
-    }
+template <> struct EnumNames<navigation3d::Obstacle::Shape> : EnumTable<navigation3d::Obstacle::Shape> {
+    static constexpr std::array<Entry, 2> kNames{{{"cylinder", Value::Cylinder}, {"box", Value::Box}}};
 };
 
 } // namespace haylen::core

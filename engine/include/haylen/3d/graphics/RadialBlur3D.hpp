@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/PostEffect3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics3d {
@@ -61,19 +61,8 @@ class RadialBlur3D final : public PostEffect3D {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::RadialBlur3D::Mode> {
-    using Value = haylen::graphics3d::RadialBlur3D::Mode;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"spin", Value::Spin}, {"zoom", Value::Zoom}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::RadialBlur3D::Mode> : EnumTable<haylen::graphics3d::RadialBlur3D::Mode> {
+    static constexpr std::array<Entry, 2> kNames{{{"spin", Value::Spin}, {"zoom", Value::Zoom}}};
 };
 
 } // namespace haylen::core

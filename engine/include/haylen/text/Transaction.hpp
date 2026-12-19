@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/text/ChangeSet.hpp"
 #include "haylen/text/Selection.hpp"
 
@@ -34,18 +34,8 @@ struct Transaction {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::text::Transaction::Kind> {
-    using Value = haylen::text::Transaction::Kind;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"typing", Value::Typing}, {"deleting", Value::Deleting}, {"backspacing", Value::Backspacing}, {"pasting", Value::Pasting}, {"command", Value::Command}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::text::Transaction::Kind> : EnumTable<haylen::text::Transaction::Kind> {
+    static constexpr std::array<Entry, 5> kNames{{{"typing", Value::Typing}, {"deleting", Value::Deleting}, {"backspacing", Value::Backspacing}, {"pasting", Value::Pasting}, {"command", Value::Command}}};
 };
 
 } // namespace haylen::core

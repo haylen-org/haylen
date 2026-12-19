@@ -1,20 +1,17 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b38467661af5b28226e6bae8c86fd133d24d87dd0f5123d61972a09b3e8d12aa`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8c60de022e37fd17d83fad3881844731f18ad4cffd4e16e255d35cdc3e579de1`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::platform {
 
@@ -184,18 +181,8 @@ class VideoDecoderClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::VideoDecoderClient::Read> {
-    using Value = haylen::platform::VideoDecoderClient::Read;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"frame", Value::Frame}, {"waiting", Value::Waiting}, {"end", Value::End}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::VideoDecoderClient::Read> : EnumTable<haylen::platform::VideoDecoderClient::Read> {
+    static constexpr std::array<Entry, 3> kNames{{{"frame", Value::Frame}, {"waiting", Value::Waiting}, {"end", Value::End}}};
 };
 
 } // namespace haylen::core

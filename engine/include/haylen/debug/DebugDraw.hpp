@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -47,18 +47,8 @@ class DebugDraw {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::debug::DebugDraw::Destination> {
-    using Value = haylen::debug::DebugDraw::Destination;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"world", Value::World}, {"screen", Value::Screen}, {"target", Value::Target}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::debug::DebugDraw::Destination> : EnumTable<haylen::debug::DebugDraw::Destination> {
+    static constexpr std::array<Entry, 3> kNames{{{"world", Value::World}, {"screen", Value::Screen}, {"target", Value::Target}}};
 };
 
 } // namespace haylen::core

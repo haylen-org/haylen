@@ -18,7 +18,7 @@
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/ViewTile3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Mat4.hpp"
 
@@ -128,19 +128,8 @@ class PostEffect3D {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::PostEffect3D::Stage> {
-    using Value = haylen::graphics3d::PostEffect3D::Stage;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"scene", Value::Scene}, {"lens", Value::Lens}, {"display", Value::Display}, {"output", Value::Output}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::PostEffect3D::Stage> : EnumTable<haylen::graphics3d::PostEffect3D::Stage> {
+    static constexpr std::array<Entry, 4> kNames{{{"scene", Value::Scene}, {"lens", Value::Lens}, {"display", Value::Display}, {"output", Value::Output}}};
 };
 
 } // namespace haylen::core

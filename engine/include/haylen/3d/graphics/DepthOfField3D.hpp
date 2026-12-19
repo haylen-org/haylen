@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/PostEffect3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::graphics3d {
 
@@ -70,19 +70,8 @@ class DepthOfField3D final : public PostEffect3D {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::DepthOfField3D::Mode> {
-    using Value = haylen::graphics3d::DepthOfField3D::Mode;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"distance", Value::Distance}, {"physical", Value::Physical}, {"tiltShift", Value::TiltShift}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::DepthOfField3D::Mode> : EnumTable<haylen::graphics3d::DepthOfField3D::Mode> {
+    static constexpr std::array<Entry, 3> kNames{{{"distance", Value::Distance}, {"physical", Value::Physical}, {"tiltShift", Value::TiltShift}}};
 };
 
 } // namespace haylen::core

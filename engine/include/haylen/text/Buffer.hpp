@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/text/Document.hpp"
 #include "haylen/text/History.hpp"
@@ -74,18 +74,8 @@ class Buffer final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::text::Buffer::Source> {
-    using Value = haylen::text::Buffer::Source;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"edit", Value::Edit}, {"undo", Value::Undo}, {"redo", Value::Redo}, {"reset", Value::Reset}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::text::Buffer::Source> : EnumTable<haylen::text::Buffer::Source> {
+    static constexpr std::array<Entry, 4> kNames{{{"edit", Value::Edit}, {"undo", Value::Undo}, {"redo", Value::Redo}, {"reset", Value::Reset}}};
 };
 
 } // namespace haylen::core

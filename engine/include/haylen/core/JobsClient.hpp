@@ -1,19 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `291f365d7de3eeb4eae1785009ddb2ec05e57e2a039e9f12ffeea2c118bb7894`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `df36eaf908e116c3a1abd1c3632949af9d718177cbe397995fc577d5d1f60b43`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::core {
 
@@ -185,32 +182,12 @@ class JobsClient final {
     void* self = nullptr;
 };
 
-template <> struct EnumNames<haylen::core::JobsClient::Pool> {
-    using Value = haylen::core::JobsClient::Pool;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"task", Value::Task}, {"io", Value::Io}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::core::JobsClient::Pool> : EnumTable<haylen::core::JobsClient::Pool> {
+    static constexpr std::array<Entry, 2> kNames{{{"task", Value::Task}, {"io", Value::Io}}};
 };
 
-template <> struct EnumNames<haylen::core::JobsClient::Outcome> {
-    using Value = haylen::core::JobsClient::Outcome;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"completed", Value::Completed}, {"failed", Value::Failed}, {"cancelled", Value::Cancelled}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::core::JobsClient::Outcome> : EnumTable<haylen::core::JobsClient::Outcome> {
+    static constexpr std::array<Entry, 3> kNames{{{"completed", Value::Completed}, {"failed", Value::Failed}, {"cancelled", Value::Cancelled}}};
 };
 
 } // namespace haylen::core

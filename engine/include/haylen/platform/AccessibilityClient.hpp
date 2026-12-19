@@ -1,21 +1,18 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `14a2ed5c50196730eb22c105bfb4f996cc345e6564f6cd2e3af3ae4192b99576`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `15ac6bac64e5af9fb30f0e15f6dc49bfa78ad7a4b92b3f552c80b3d0132081ff`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -232,60 +229,20 @@ class AccessibilityClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::AccessibilityClient::Role> {
-    using Value = haylen::platform::AccessibilityClient::Role;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 23> kNames{{{"group", Value::Group}, {"text", Value::Text}, {"heading", Value::Heading}, {"image", Value::Image}, {"button", Value::Button}, {"checkBox", Value::CheckBox}, {"switch", Value::Switch}, {"radioGroup", Value::RadioGroup}, {"radioButton", Value::RadioButton}, {"tabList", Value::TabList}, {"tab", Value::Tab}, {"slider", Value::Slider}, {"textField", Value::TextField}, {"comboBox", Value::ComboBox}, {"progressBar", Value::ProgressBar}, {"list", Value::List}, {"menu", Value::Menu}, {"menuItem", Value::MenuItem}, {"scrollArea", Value::ScrollArea}, {"link", Value::Link}, {"dialog", Value::Dialog}, {"alert", Value::Alert}, {"playArea", Value::PlayArea}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::AccessibilityClient::Role> : EnumTable<haylen::platform::AccessibilityClient::Role> {
+    static constexpr std::array<Entry, 23> kNames{{{"group", Value::Group}, {"text", Value::Text}, {"heading", Value::Heading}, {"image", Value::Image}, {"button", Value::Button}, {"checkBox", Value::CheckBox}, {"switch", Value::Switch}, {"radioGroup", Value::RadioGroup}, {"radioButton", Value::RadioButton}, {"tabList", Value::TabList}, {"tab", Value::Tab}, {"slider", Value::Slider}, {"textField", Value::TextField}, {"comboBox", Value::ComboBox}, {"progressBar", Value::ProgressBar}, {"list", Value::List}, {"menu", Value::Menu}, {"menuItem", Value::MenuItem}, {"scrollArea", Value::ScrollArea}, {"link", Value::Link}, {"dialog", Value::Dialog}, {"alert", Value::Alert}, {"playArea", Value::PlayArea}}};
 };
 
-template <> struct EnumNames<haylen::platform::AccessibilityClient::State> {
-    using Value = haylen::platform::AccessibilityClient::State;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 8> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}, {"modal", Value::Modal}, {"clipsChildren", Value::ClipsChildren}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::AccessibilityClient::State> : EnumTable<haylen::platform::AccessibilityClient::State> {
+    static constexpr std::array<Entry, 8> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}, {"modal", Value::Modal}, {"clipsChildren", Value::ClipsChildren}}};
 };
 
-template <> struct EnumNames<haylen::platform::AccessibilityClient::Action> {
-    using Value = haylen::platform::AccessibilityClient::Action;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 10> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}, {"setSelection", Value::SetSelection}, {"replaceText", Value::ReplaceText}, {"scrollIntoView", Value::ScrollIntoView}, {"scrollForward", Value::ScrollForward}, {"scrollBackward", Value::ScrollBackward}, {"dismiss", Value::Dismiss}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::AccessibilityClient::Action> : EnumTable<haylen::platform::AccessibilityClient::Action> {
+    static constexpr std::array<Entry, 10> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}, {"setSelection", Value::SetSelection}, {"replaceText", Value::ReplaceText}, {"scrollIntoView", Value::ScrollIntoView}, {"scrollForward", Value::ScrollForward}, {"scrollBackward", Value::ScrollBackward}, {"dismiss", Value::Dismiss}}};
 };
 
-template <> struct EnumNames<haylen::platform::AccessibilityClient::Live> {
-    using Value = haylen::platform::AccessibilityClient::Live;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"off", Value::Off}, {"polite", Value::Polite}, {"assertive", Value::Assertive}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::AccessibilityClient::Live> : EnumTable<haylen::platform::AccessibilityClient::Live> {
+    static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"polite", Value::Polite}, {"assertive", Value::Assertive}}};
 };
 
 } // namespace haylen::core

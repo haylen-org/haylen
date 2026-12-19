@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box.hpp"
 
 namespace haylen::navigation3d {
@@ -83,18 +83,8 @@ struct BuildSettings {
 
 namespace haylen::core {
 
-template <> struct EnumNames<navigation3d::BuildSettings::Partition> {
-    using Partition = navigation3d::BuildSettings::Partition;
-
-    static constexpr std::array<std::pair<std::string_view, Partition>, 3> kNames{{{"watershed", Partition::Watershed}, {"monotone", Partition::Monotone}, {"layers", Partition::Layers}}};
-
-    static std::optional<Partition> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Partition>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Partition value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Partition>::second)->first;
-    }
+template <> struct EnumNames<navigation3d::BuildSettings::Partition> : EnumTable<navigation3d::BuildSettings::Partition> {
+    static constexpr std::array<Entry, 3> kNames{{{"watershed", Value::Watershed}, {"monotone", Value::Monotone}, {"layers", Value::Layers}}};
 };
 
 } // namespace haylen::core

@@ -6,8 +6,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/3d/gltf/NameTable.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::gltf {
@@ -34,17 +33,8 @@ struct BufferView {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::gltf::BufferView::Target> {
-    using Value = haylen::gltf::BufferView::Target;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 2> kNames{{{"arrayBuffer", Value::ArrayBuffer}, {"elementArrayBuffer", Value::ElementArrayBuffer}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::BufferView::Target> : EnumTable<haylen::gltf::BufferView::Target> {
+    static constexpr std::array<Entry, 2> kNames{{{"arrayBuffer", Value::ArrayBuffer}, {"elementArrayBuffer", Value::ElementArrayBuffer}}};
 };
 
 } // namespace haylen::core

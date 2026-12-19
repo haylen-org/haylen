@@ -12,7 +12,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -115,18 +115,8 @@ class Anchor3D final : public ui::GuiAnchor {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::Anchor3D::Occlusion> {
-    using Value = haylen::graphics3d::Anchor3D::Occlusion;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"none", Value::None}, {"hide", Value::Hide}, {"fade", Value::Fade}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Anchor3D::Occlusion> : EnumTable<haylen::graphics3d::Anchor3D::Occlusion> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"hide", Value::Hide}, {"fade", Value::Fade}}};
 };
 
 } // namespace haylen::core

@@ -1,14 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `b4db3f5fe2a0394db88953df65349995416ed0f9b77ceef41774a84fac84e805`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `c36cee62753b785ec33a2e2b2a7beecaa22374f823db7d552cd586d774cccf4c`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
-#include <string_view>
-#include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::scenes {
 // How a change of the stack ended.
@@ -22,18 +18,8 @@ enum class Outcome : std::uint32_t {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::scenes::Outcome> {
-    using Value = haylen::scenes::Outcome;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"completed", Value::Completed}, {"dropped", Value::Dropped}, {"failed", Value::Failed}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::scenes::Outcome> : EnumTable<haylen::scenes::Outcome> {
+    static constexpr std::array<Entry, 3> kNames{{{"completed", Value::Completed}, {"dropped", Value::Dropped}, {"failed", Value::Failed}}};
 };
 
 } // namespace haylen::core

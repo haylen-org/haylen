@@ -12,7 +12,7 @@
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/FloatRange.hpp"
 #include "haylen/math/Quat.hpp"
@@ -161,28 +161,12 @@ class Emitter3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::particles3d::Emitter3D::Shape> {
-    using Value = haylen::particles3d::Emitter3D::Shape;
-    static constexpr std::array<std::pair<std::string_view, Value>, 6> kNames{{{"point", Value::Point}, {"sphere", Value::Sphere}, {"hemisphere", Value::Hemisphere}, {"box", Value::Box}, {"cone", Value::Cone}, {"ring", Value::Ring}}};
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::particles3d::Emitter3D::Shape> : EnumTable<haylen::particles3d::Emitter3D::Shape> {
+    static constexpr std::array<Entry, 6> kNames{{{"point", Value::Point}, {"sphere", Value::Sphere}, {"hemisphere", Value::Hemisphere}, {"box", Value::Box}, {"cone", Value::Cone}, {"ring", Value::Ring}}};
 };
 
-template <> struct EnumNames<haylen::particles3d::Emitter3D::Space> {
-    using Value = haylen::particles3d::Emitter3D::Space;
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"world", Value::World}, {"local", Value::Local}}};
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::particles3d::Emitter3D::Space> : EnumTable<haylen::particles3d::Emitter3D::Space> {
+    static constexpr std::array<Entry, 2> kNames{{{"world", Value::World}, {"local", Value::Local}}};
 };
 
 } // namespace haylen::core

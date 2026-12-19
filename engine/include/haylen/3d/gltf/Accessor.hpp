@@ -7,8 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/gltf/NameTable.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::gltf {
@@ -132,30 +131,12 @@ struct Accessor {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::gltf::Accessor::ComponentType> {
-    using Value = haylen::gltf::Accessor::ComponentType;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 6> kNames{{{"byte", Value::Byte}, {"unsignedByte", Value::UnsignedByte}, {"short", Value::Short}, {"unsignedShort", Value::UnsignedShort}, {"unsignedInt", Value::UnsignedInt}, {"float", Value::Float}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::Accessor::ComponentType> : EnumTable<haylen::gltf::Accessor::ComponentType> {
+    static constexpr std::array<Entry, 6> kNames{{{"byte", Value::Byte}, {"unsignedByte", Value::UnsignedByte}, {"short", Value::Short}, {"unsignedShort", Value::UnsignedShort}, {"unsignedInt", Value::UnsignedInt}, {"float", Value::Float}}};
 };
 
-template <> struct EnumNames<haylen::gltf::Accessor::Type> {
-    using Value = haylen::gltf::Accessor::Type;
-
-    static constexpr haylen::gltf::NameTable::Entries<Value, 7> kNames{{{"scalar", Value::Scalar}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"mat2", Value::Mat2}, {"mat3", Value::Mat3}, {"mat4", Value::Mat4}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        return haylen::gltf::NameTable::find(kNames, name);
-    }
-    static std::string_view name(Value value) {
-        return haylen::gltf::NameTable::name(kNames, value);
-    }
+template <> struct EnumNames<haylen::gltf::Accessor::Type> : EnumTable<haylen::gltf::Accessor::Type> {
+    static constexpr std::array<Entry, 7> kNames{{{"scalar", Value::Scalar}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"mat2", Value::Mat2}, {"mat3", Value::Mat3}, {"mat4", Value::Mat4}}};
 };
 
 } // namespace haylen::core

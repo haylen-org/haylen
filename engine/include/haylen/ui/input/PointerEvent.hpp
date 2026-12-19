@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -64,20 +64,12 @@ struct PointerEvent {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::ui::PointerEvent::Device> {
-    using Value = haylen::ui::PointerEvent::Device;
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{
+template <> struct EnumNames<haylen::ui::PointerEvent::Device> : EnumTable<haylen::ui::PointerEvent::Device> {
+    static constexpr std::array<Entry, 3> kNames{{
         {"mouse", Value::Mouse},
         {"touch", Value::Touch},
         {"pen", Value::Pen},
     }};
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
 };
 
 } // namespace haylen::core

@@ -10,7 +10,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::nodes3d {
@@ -69,32 +69,12 @@ class ComponentType3D {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::nodes3d::ComponentType3D::Phase> {
-    using Value = haylen::nodes3d::ComponentType3D::Phase;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"fixedUpdate", Value::FixedUpdate}, {"update", Value::Update}, {"lateUpdate", Value::LateUpdate}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::nodes3d::ComponentType3D::Phase> : EnumTable<haylen::nodes3d::ComponentType3D::Phase> {
+    static constexpr std::array<Entry, 3> kNames{{{"fixedUpdate", Value::FixedUpdate}, {"update", Value::Update}, {"lateUpdate", Value::LateUpdate}}};
 };
 
-template <> struct EnumNames<haylen::nodes3d::ComponentType3D::Kind> {
-    using Value = haylen::nodes3d::ComponentType3D::Kind;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 7> kNames{{{"boolean", Value::Boolean}, {"number", Value::Number}, {"integer", Value::Integer}, {"string", Value::String}, {"vec3", Value::Vec3}, {"quat", Value::Quat}, {"json", Value::Json}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::nodes3d::ComponentType3D::Kind> : EnumTable<haylen::nodes3d::ComponentType3D::Kind> {
+    static constexpr std::array<Entry, 7> kNames{{{"boolean", Value::Boolean}, {"number", Value::Number}, {"integer", Value::Integer}, {"string", Value::String}, {"vec3", Value::Vec3}, {"quat", Value::Quat}, {"json", Value::Json}}};
 };
 
 } // namespace haylen::core

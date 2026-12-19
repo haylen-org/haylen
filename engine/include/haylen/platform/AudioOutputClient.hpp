@@ -1,19 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `eb80116f6de571c9cd2a4783b472ddb0f8523b22652c499bcc6f24af9568d095`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f8ad2832670dd9c8939c3dba4e7391f3091b2ff4bd5c783bb9afe2c1955c971f`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/platform/AudioMixClient.hpp"
 #include "haylen/platform/AudioPlaybackClient.hpp"
 
@@ -89,18 +86,8 @@ class AudioOutputClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::AudioOutputClient::Latency> {
-    using Value = haylen::platform::AudioOutputClient::Latency;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"low", Value::Low}, {"balanced", Value::Balanced}, {"powerSaving", Value::PowerSaving}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::AudioOutputClient::Latency> : EnumTable<haylen::platform::AudioOutputClient::Latency> {
+    static constexpr std::array<Entry, 3> kNames{{{"low", Value::Low}, {"balanced", Value::Balanced}, {"powerSaving", Value::PowerSaving}}};
 };
 
 } // namespace haylen::core

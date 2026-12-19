@@ -1,20 +1,17 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2f1f49c93add1ef8d12ab157a618de1abbc18ece69550b120f568d01ff7fd2af`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `77c2433d78e5550007fb41aba082143d388bf6af2cac21e301bf54dfbb46a2d6`.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::platform {
@@ -107,18 +104,8 @@ class TurnScreenClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::TurnScreenClient::Orientation> {
-    using Value = haylen::platform::TurnScreenClient::Orientation;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"landscape", Value::Landscape}, {"portrait", Value::Portrait}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::TurnScreenClient::Orientation> : EnumTable<haylen::platform::TurnScreenClient::Orientation> {
+    static constexpr std::array<Entry, 2> kNames{{{"landscape", Value::Landscape}, {"portrait", Value::Portrait}}};
 };
 
 } // namespace haylen::core

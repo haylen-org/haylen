@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::navigation3d {
@@ -35,18 +35,8 @@ struct Link {
 
 namespace haylen::core {
 
-template <> struct EnumNames<navigation3d::Link::Kind> {
-    using Kind = navigation3d::Link::Kind;
-
-    static constexpr std::array<std::pair<std::string_view, Kind>, 3> kNames{{{"jump", Kind::Jump}, {"ladder", Kind::Ladder}, {"teleport", Kind::Teleport}}};
-
-    static std::optional<Kind> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Kind>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Kind value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Kind>::second)->first;
-    }
+template <> struct EnumNames<navigation3d::Link::Kind> : EnumTable<navigation3d::Link::Kind> {
+    static constexpr std::array<Entry, 3> kNames{{{"jump", Value::Jump}, {"ladder", Value::Ladder}, {"teleport", Value::Teleport}}};
 };
 
 } // namespace haylen::core

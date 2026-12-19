@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::graphics3d {
 
@@ -21,18 +21,8 @@ enum class Tier3D : std::uint8_t {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::Tier3D> {
-    using Value = haylen::graphics3d::Tier3D;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"portable", Value::Portable}, {"modern", Value::Modern}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::Tier3D> : EnumTable<haylen::graphics3d::Tier3D> {
+    static constexpr std::array<Entry, 2> kNames{{{"portable", Value::Portable}, {"modern", Value::Modern}}};
 };
 
 } // namespace haylen::core

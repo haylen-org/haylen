@@ -83,7 +83,7 @@ class CppLayerWriter:
         lines = [
             "#pragma once",
             "",
-            *self.includes({"<algorithm>", "<array>", "<cstdint>", "<optional>", "<string_view>", "<utility>", '"haylen/core/EnumNames.hpp"'}),
+            *self.includes({"<array>", "<cstdint>", '"haylen/core/EnumTable.hpp"'}),
             "",
             f"namespace haylen::{context} {{",
         ]
@@ -109,7 +109,7 @@ class CppLayerWriter:
         for struct in holder.get("structs", []):
             uses |= self.struct_uses(context, name, struct)
         if holder.get("enums"):
-            uses |= {"<algorithm>", "<array>", "<cstdint>", "<optional>", "<utility>", '"haylen/core/EnumNames.hpp"'}
+            uses |= {"<array>", "<cstdint>", '"haylen/core/EnumTable.hpp"'}
         for function in holder.get("functions", []):
             uses |= self.function_uses(context, name, function)
         for event in holder.get("events", []):
@@ -244,18 +244,8 @@ class CppLayerWriter:
             pairs = ", ".join(f'{{"{value["name"]}", Value::{ContractNames.pascal(value["name"])}}}' for value in enum["values"])
             lines += [
                 "",
-                f"template <> struct EnumNames<{qualified}> {{",
-                f"    using Value = {qualified};",
-                "",
-                f"    static constexpr std::array<std::pair<std::string_view, Value>, {len(enum['values'])}> kNames{{{{{pairs}}}}};",
-                "",
-                "    static std::optional<Value> fromName(std::string_view name) {",
-                "        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);",
-                "        return found != kNames.end() ? std::optional(found->second) : std::nullopt;",
-                "    }",
-                "    static std::string_view name(Value value) {",
-                "        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;",
-                "    }",
+                f"template <> struct EnumNames<{qualified}> : EnumTable<{qualified}> {{",
+                f"    static constexpr std::array<Entry, {len(enum['values'])}> kNames{{{{{pairs}}}}};",
                 "};",
             ]
         return lines

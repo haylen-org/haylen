@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "haylen/3d/graphics/CameraControl3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -99,18 +99,8 @@ class OrbitControl3D final : public CameraControl3D {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics3d::OrbitControl3D::Mode> {
-    using Value = haylen::graphics3d::OrbitControl3D::Mode;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"orbit", Value::Orbit}, {"arcball", Value::Arcball}, {"trackball", Value::Trackball}, {"map", Value::Map}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
+template <> struct EnumNames<haylen::graphics3d::OrbitControl3D::Mode> : EnumTable<haylen::graphics3d::OrbitControl3D::Mode> {
+    static constexpr std::array<Entry, 4> kNames{{{"orbit", Value::Orbit}, {"arcball", Value::Arcball}, {"trackball", Value::Trackball}, {"map", Value::Map}}};
 };
 
 } // namespace haylen::core
