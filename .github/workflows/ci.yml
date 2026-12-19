@@ -759,12 +759,12 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV.
+  # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV. They run on a Mac of the project while the repository variable HAYLEN_MAC_RUNNER names its runners, each run of the tests under the lock of the simulators of that Mac, which the CarPlay UI tests and the runs by hand on it take too, while the test project builds outside the lock.
   apple-ui:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Apple UI tests
     needs: apple-simulator-sdk
-    runs-on: xcode-27
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 135
     steps:
       - name: Check out
@@ -783,10 +783,16 @@ jobs:
           name: apple-slice-tvos-simulator
       - name: Join the slices of the simulators
         run: uv run --locked haylen --verbose sdk join build/slices/ios-simulator build/slices/tvos-simulator
+      - name: Build for the iOS simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build samples/tests --target ios-simulator
+      - name: Build for the tvOS simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build samples/tests --target tvos-simulator
+      - name: Make the folder of the lock of the simulators
+        run: mkdir -p "$HOME/haylen-batch"
       - name: UI tests on the iOS simulator
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target ios-simulator
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target ios-simulator
       - name: UI tests on the tvOS simulator
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target tvos-simulator
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target tvos-simulator
       - name: Keep the results of the UI tests
         if: failure()
         uses: actions/upload-artifact@v7
