@@ -863,7 +863,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/SystemFonts.cpp
   src/text/TextFit.cpp
   src/text/TrueTypeFont.cpp
-  src/ui/AccessibilityTree.cpp
+  src/ui/accessibility/AccessibilityTree.cpp
   src/ui/AlertScreen.cpp
   src/ui/Anchor.cpp
   src/ui/AnchoredLayout.cpp
