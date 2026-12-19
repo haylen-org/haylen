@@ -1,29 +1,17 @@
 #include "support/RecordedEvent.hpp"
 
+#include <utility>
+
 #include "haylen/core/TypeDescriptor.hpp"
-#include "haylen/core/Variant.hpp"
 
 namespace haylen::test {
 
 RecordedEvent RecordedEvent::record(const ui::NodeEvent& event) {
     RecordedEvent recorded{.id = event.getId(), .name = std::string(event.getName())};
     for (const core::TypeDescriptor::Property& property : event.getType().getProperties()) {
-        const core::Variant value = property.read(event.getValue());
-        switch (value.getKind()) {
-        case core::Variant::Kind::Bool:
-            recorded.value[property.getName()] = value.getBool();
-            break;
-        case core::Variant::Kind::Integer:
-            recorded.value[property.getName()] = value.getInteger();
-            break;
-        case core::Variant::Kind::Number:
-            recorded.value[property.getName()] = value.getNumber();
-            break;
-        case core::Variant::Kind::String:
-            recorded.value[property.getName()] = value.getString();
-            break;
-        default:
-            break;
+        core::Json value = toJson(property.read(event.getValue()));
+        if (!value.is_null()) {
+            recorded.value[property.getName()] = std::move(value);
         }
     }
 
@@ -33,6 +21,29 @@ RecordedEvent RecordedEvent::record(const ui::NodeEvent& event) {
     }
 
     return recorded;
+}
+
+core::Json RecordedEvent::toJson(const core::Variant& value) {
+    switch (value.getKind()) {
+    case core::Variant::Kind::Bool:
+        return value.getBool();
+    case core::Variant::Kind::Integer:
+        return value.getInteger();
+    case core::Variant::Kind::Number:
+        return value.getNumber();
+    case core::Variant::Kind::String:
+        return value.getString();
+    case core::Variant::Kind::List: {
+        core::Json items = core::Json::array();
+        for (const core::Variant& item : value.getList()) {
+            items.push_back(toJson(item));
+        }
+
+        return items;
+    }
+    default:
+        return {};
+    }
 }
 
 } // namespace haylen::test
