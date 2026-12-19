@@ -10,7 +10,7 @@
 #include "modules/HotReloadModule.hpp"
 #include "runtime/Config.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 int HotReloadBinding::active(lua_State* L) {
     Stack::push(L, Runtime::getEngine(L).getService<haylen::plugins::HotReloadPlugin>().isActive());
@@ -69,4 +69,4 @@ void HotReloadBinding::install(lua_State* L) {
     Binding::preload(L, "haylen.hotReload", &open);
 }
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

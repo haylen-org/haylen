@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "core/ScriptedScene.hpp"
 #include "core/ScriptedTrack.hpp"
 #include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/Engine.hpp"
@@ -24,7 +25,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "runtime/ScriptedScene.hpp"
 #include "varn/async/Promise.h"
 
 namespace haylen::lua {
@@ -181,7 +181,7 @@ void TweenBinding::start(lua_State* L, const std::shared_ptr<haylen::core::Tween
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
 
     if (tween->getProcessMode() == haylen::core::ProcessMode::Inherit && owner != 0) {
-        tween->setParentMode(lua::ScriptedScene::followOwnerMode(L, owner));
+        tween->setParentMode(lua::core::ScriptedScene::followOwnerMode(L, owner));
     }
 
     engine.getService<haylen::core::TweenManager>().add(tween);

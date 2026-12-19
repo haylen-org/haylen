@@ -14,7 +14,7 @@
 
 struct lua_State;
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 // Reloads the Lua modules of an app in development for the hot reload plugin: its module graph replaces `require` of the Lua state, so it records every module that the app loads, and a changed module reloads in place with the state of the app, in the order the modules require each other.
 class ModuleHotReload final : public haylen::plugins::HotReloadPlugin::Scripts {
@@ -51,4 +51,4 @@ class ModuleHotReload final : public haylen::plugins::HotReloadPlugin::Scripts {
     ModuleGraph graph;
 };
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

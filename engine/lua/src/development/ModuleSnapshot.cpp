@@ -2,7 +2,7 @@
 
 #include "varn/json/JsonSerializer.h"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 bool ModuleSnapshot::isMergeable(lua_State* L, int index) {
     if (lua_type(L, index) != LUA_TTABLE) {
@@ -181,4 +181,4 @@ bool ModuleSnapshot::compare(lua_State* L, int live, int base, int visited, int 
     return count == 0;
 }
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

@@ -8,6 +8,7 @@
 #include <unordered_set>
 #include <utility>
 
+#include "core/ScriptedScene.hpp"
 #include "development/ModuleReloader.hpp"
 #include "development/ModuleSnapshot.hpp"
 #include "haylen/core/Engine.hpp"
@@ -20,9 +21,8 @@
 #include "runtime/Autoloads.hpp"
 #include "runtime/Config.hpp"
 #include "runtime/ErrorReader.hpp"
-#include "runtime/ScriptedScene.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 // The module graph replaces `require` before the app loads any module, because the script plugin installs the modules before the app starts.
 void ModuleHotReload::registerEvents(haylen::core::TypeRegistry& types) {
@@ -223,7 +223,7 @@ std::optional<haylen::core::AppError> ModuleHotReload::callHooks(haylen::core::E
 
     const std::vector<std::shared_ptr<haylen::core::Scene>> scenes(engine.getService<haylen::core::SceneManager>().begin(), engine.getService<haylen::core::SceneManager>().end());
     for (const std::shared_ptr<haylen::core::Scene>& scene : scenes) {
-        if (const auto* scripted = dynamic_cast<const ScriptedScene*>(scene.get())) {
+        if (const auto* scripted = dynamic_cast<const lua::core::ScriptedScene*>(scene.get())) {
             scripted->pushTable(L);
             call(lua_gettop(L));
             lua_pop(L, 1);
@@ -239,4 +239,4 @@ std::optional<haylen::core::AppError> ModuleHotReload::callHooks(haylen::core::E
     return failure;
 }
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

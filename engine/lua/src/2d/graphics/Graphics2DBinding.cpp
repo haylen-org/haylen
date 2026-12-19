@@ -31,7 +31,6 @@
 #include "2d/lighting/LightBinding.hpp"
 #include "2d/lighting/OccluderBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
-#include "graphics/FontBinding.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
@@ -50,6 +49,7 @@
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "math/PolygonBinding.hpp"
+#include "text/FontBinding.hpp"
 #include "text/LayoutBinding.hpp"
 
 namespace haylen::lua::graphics2d {

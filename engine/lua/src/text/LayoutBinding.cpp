@@ -6,7 +6,6 @@
 #include <string_view>
 #include <utility>
 
-#include "graphics/FontBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -17,6 +16,7 @@
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Style.hpp"
+#include "text/FontBinding.hpp"
 
 namespace haylen::lua::text {
 

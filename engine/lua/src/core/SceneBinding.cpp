@@ -13,6 +13,9 @@
 
 #include "core/ClassBinding.hpp"
 #include "core/EventsBinding.hpp"
+#include "core/ScriptedLoadingView.hpp"
+#include "core/ScriptedScene.hpp"
+#include "core/ScriptedTransition.hpp"
 #include "core/SignalBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -29,9 +32,6 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "runtime/Owners.hpp"
-#include "runtime/ScriptedLoadingView.hpp"
-#include "runtime/ScriptedScene.hpp"
-#include "runtime/ScriptedTransition.hpp"
 #include "runtime/Task.hpp"
 
 namespace haylen::lua {
@@ -67,7 +67,7 @@ haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L
             throw std::invalid_argument("A custom transition effect takes no color or direction.");
         }
 
-        transition.effect = std::make_shared<lua::ScriptedTransition>(L, -1);
+        transition.effect = std::make_shared<lua::core::ScriptedTransition>(L, -1);
         lua_pop(L, 1);
         return transition;
     }
@@ -117,7 +117,7 @@ haylen::core::SceneManager::Options SceneBinding::readOptions(lua_State* L, int 
 
     if (lua_getfield(L, index, "loading") != LUA_TNIL) {
         lua::Table::requireType(L, "loading", LUA_TTABLE);
-        options.loading = std::make_shared<lua::ScriptedLoadingView>(L, -1);
+        options.loading = std::make_shared<lua::core::ScriptedLoadingView>(L, -1);
     }
 
     lua_pop(L, 1);
@@ -176,7 +176,7 @@ haylen::core::SceneManager::Completion SceneBinding::pushCompletion(lua_State* L
 
 // Pushes the table of a Lua scene, or `false` for a scene pushed from C++, so positions in lists stay aligned.
 void SceneBinding::pushScene(lua_State* L, const haylen::core::Scene& scene) {
-    if (const auto* scripted = dynamic_cast<const lua::ScriptedScene*>(&scene)) {
+    if (const auto* scripted = dynamic_cast<const lua::core::ScriptedScene*>(&scene)) {
         scripted->pushTable(L);
         return;
     }
@@ -210,7 +210,7 @@ int SceneBinding::checkOptions(lua_State* L, int index, std::span<const std::str
 // Reads the change of a push or a replace, with the scene at index 1 and its options at index 2, and pushes the promise of the change.
 haylen::core::SceneManager::Options SceneBinding::readChange(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    (void)lua::ScriptedScene::readProcessMode(L, 1);
+    (void)lua::core::ScriptedScene::readProcessMode(L, 1);
     const int options = checkOptions(L, 2, kChangeFields);
     haylen::core::SceneManager::Options change = readOptions(L, options);
     change.completion = pushCompletion(L, options);
@@ -219,13 +219,13 @@ haylen::core::SceneManager::Options SceneBinding::readChange(lua_State* L) {
 
 int SceneBinding::push(lua_State* L) {
     haylen::core::SceneManager::Options change = readChange(L);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().push(lua::ScriptedScene::get(L, 1), std::move(change));
+    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().push(lua::core::ScriptedScene::get(L, 1), std::move(change));
     return 1;
 }
 
 int SceneBinding::replace(lua_State* L) {
     haylen::core::SceneManager::Options change = readChange(L);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().replace(lua::ScriptedScene::get(L, 1), std::move(change));
+    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().replace(lua::core::ScriptedScene::get(L, 1), std::move(change));
     return 1;
 }
 
@@ -257,16 +257,16 @@ int SceneBinding::popToRoot(lua_State* L) {
 // Starts loading a scene with `preload(scene, parameters)` and returns a promise that resolves with `true` once it loaded, or with `false` when the preload was cancelled.
 int SceneBinding::preload(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    (void)lua::ScriptedScene::readProcessMode(L, 1);
+    (void)lua::core::ScriptedScene::readProcessMode(L, 1);
     haylen::core::Variant parameters = lua::VariantConverter::read(L, 2);
     haylen::core::SceneManager::Completion completion = pushCompletion(L, 0);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().preload(lua::ScriptedScene::get(L, 1), std::move(parameters), std::move(completion));
+    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().preload(lua::core::ScriptedScene::get(L, 1), std::move(parameters), std::move(completion));
     return 1;
 }
 
 int SceneBinding::cancelPreload(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    const std::shared_ptr<lua::ScriptedScene> scene = lua::ScriptedScene::find(L, 1);
+    const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::find(L, 1);
     if (!scene) {
         throw std::invalid_argument("The scene is not preloaded.");
     }
@@ -287,7 +287,7 @@ int SceneBinding::size(lua_State* L) {
 
 int SceneBinding::top(lua_State* L) {
     const haylen::core::Scene* scene = lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().getTop();
-    if (scene == nullptr || dynamic_cast<const lua::ScriptedScene*>(scene) == nullptr) {
+    if (scene == nullptr || dynamic_cast<const lua::core::ScriptedScene*>(scene) == nullptr) {
         lua_pushnil(L);
         return 1;
     }
@@ -335,12 +335,12 @@ int SceneBinding::loadingViewOpacity(lua_State* L) {
 int SceneBinding::state(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
 
-    if (const std::shared_ptr<lua::ScriptedScene> scene = lua::ScriptedScene::find(L, 1)) {
+    if (const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::find(L, 1)) {
         lua::Stack::push(L, haylen::core::EnumNames<haylen::core::Scene::State>::name(scene->getState()));
         return 1;
     }
 
-    if (lua::ScriptedScene::wasScene(L, 1)) {
+    if (lua::core::ScriptedScene::wasScene(L, 1)) {
         lua::Stack::push(L, haylen::core::EnumNames<haylen::core::Scene::State>::name(haylen::core::Scene::State::Unloaded));
         return 1;
     }
@@ -352,7 +352,7 @@ int SceneBinding::state(lua_State* L) {
 // Returns the progress of the load of a scene and its message.
 int SceneBinding::sceneLoadProgress(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    const std::shared_ptr<lua::ScriptedScene> scene = lua::ScriptedScene::find(L, 1);
+    const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::find(L, 1);
     const haylen::core::SceneLoad::Progress current = scene ? scene->getLoadProgress() : haylen::core::SceneLoad::Progress{};
     lua_pushnumber(L, current.value);
     lua::Stack::push(L, current.message);

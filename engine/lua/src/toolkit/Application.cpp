@@ -3,13 +3,13 @@
 #include <memory>
 #include <string>
 
+#include "development/DebuggerPlugin.hpp"
+#include "development/ExecutionBudgetPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
-#include "plugins/DebuggerPlugin.hpp"
-#include "plugins/ExecutionBudgetPlugin.hpp"
 #include "runtime/Autoloads.hpp"
 #include "runtime/Config.hpp"
 #include "runtime/Environment.hpp"
@@ -25,8 +25,8 @@ void Application::configure(haylen::core::AppConfig& config) {
 // The tools of development follow the Lua state, so they start after the script plugin made it.
 void Application::configurePlugins(haylen::core::PluginSet& set) {
     set.addBuiltIn(std::make_unique<ScriptPlugin>());
-    set.addBuiltIn(std::make_unique<lua::plugins::ExecutionBudgetPlugin>());
-    set.addBuiltIn(std::make_unique<lua::plugins::DebuggerPlugin>());
+    set.addBuiltIn(std::make_unique<lua::development::ExecutionBudgetPlugin>());
+    set.addBuiltIn(std::make_unique<lua::development::DebuggerPlugin>());
 }
 
 void Application::start(haylen::core::Engine& engine) {

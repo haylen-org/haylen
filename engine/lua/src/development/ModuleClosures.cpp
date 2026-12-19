@@ -5,7 +5,7 @@
 
 #include "development/ModuleSnapshot.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 ModuleClosures::ModuleClosures(lua_State* L, std::string_view path, std::span<const int> roots) : source("@" + std::string(path)) {
     std::vector<int> indices;
@@ -113,4 +113,4 @@ void ModuleClosures::pushValues(lua_State* L) const {
     }
 }
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

@@ -11,7 +11,7 @@
 
 #include "haylen/lua/Reference.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 // The Lua modules of an app in development: the names and the source text each package module loaded with, which modules require which, and, in a table of the registry, the owner of what each module registered while it ran its top level, the values it kept with `hotReload.keep` together with the owners of what their `create` registered, and the snapshot of what it produced. It replaces `require` with a version that records all of this, which only development uses, so the modules of apps that ship load exactly as before.
 class ModuleGraph final {
@@ -120,4 +120,4 @@ class ModuleGraph final {
     std::set<std::string, std::less<>> requiredOutsideModules;
 };
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

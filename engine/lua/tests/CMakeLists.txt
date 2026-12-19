@@ -61,12 +61,13 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/SurfaceShaders3DLuaTests.cpp
   3d/navigation/Navigation3DLuaTests.cpp
   3d/nodes/NodeTree3DTests.cpp
+  3d/particles/Particles3DTests.cpp
   3d/physics/ChainTests.cpp
   3d/physics/CharacterTests.cpp
   3d/physics/ContactTests.cpp
+  3d/physics/FractureTests.cpp
   3d/physics/GltfPhysicsTests.cpp
   3d/physics/HelperLifetimeTests.cpp
-  3d/physics/FractureTests.cpp
   3d/physics/HelperTests.cpp
   3d/physics/Physics3DTests.cpp
   3d/physics/QueryTests.cpp
@@ -78,7 +79,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/VehicleTests.cpp
   3d/physics/WaterTests.cpp
   3d/spatial/Spatial3DLuaTests.cpp
-  3d/particles/Particles3DTests.cpp
   3d/terrain/Terrain3DLuaTests.cpp
   ai/DecisionLuaTests.cpp
   ai/PerceptionLuaTests.cpp
@@ -86,24 +86,24 @@ set(HAYLEN_LUA_TEST_SOURCES
   assets/AssetsLuaTests.cpp
   assets/AssetTests.cpp
   audio/AudioLuaTests.cpp
-  audio/AudioTapLuaTests.cpp
   audio/AudioOutputTests.cpp
+  audio/AudioTapLuaTests.cpp
   audio/MixerLuaTests.cpp
   content/BootstrapTests.cpp
   content/BootstrapWriterTests.cpp
+  content/BytecodeCompilerTests.cpp
   content/CatalogTests.cpp
   content/ChannelPublisherTests.cpp
   content/CollisionBakerTests.cpp
-  content/FractureBakerTests.cpp
   content/ContentLuaTests.cpp
   content/ContentManagerTests.cpp
   content/ContentPackTests.cpp
   content/ContentStartTests.cpp
   content/ContentToolTests.cpp
+  content/FractureBakerTests.cpp
   content/HostileInputTests.cpp
   content/HpakPackageTests.cpp
   content/KeyStoreTests.cpp
-  content/BytecodeCompilerTests.cpp
   content/ManifestTests.cpp
   content/ReleaseAcceptanceTests.cpp
   content/ReleaseBuilderTests.cpp
@@ -125,27 +125,27 @@ set(HAYLEN_LUA_TEST_SOURCES
   core/SceneLuaTests.cpp
   core/TweenLuaTests.cpp
   core/TypesLuaTests.cpp
-  debug/AssetReloadTests.cpp
   debug/ConsoleTests.cpp
   debug/DebugTests.cpp
-  debug/DebuggerConnectionTests.cpp
-  debug/DebuggerErrorTests.cpp
-  debug/DebuggerStepTests.cpp
-  debug/DebuggerTests.cpp
-  debug/DebuggerWebTests.cpp
   debug/DrawingTests.cpp
-  debug/EvaluationTests.cpp
-  debug/ExecutionBudgetTests.cpp
   debug/GpuCaptureTests.cpp
-  debug/HotReloadTests.cpp
   debug/InspectorTests.cpp
   debug/InspectorWindowTests.cpp
-  debug/PackageWatcherTests.cpp
   debug/PickingTests.cpp
   debug/StatsTests.cpp
-  debug/ThreadWalkTests.cpp
   debug/TraceRecorderTests.cpp
+  development/AssetReloadTests.cpp
+  development/DebuggerConnectionTests.cpp
+  development/DebuggerErrorTests.cpp
+  development/DebuggerStepTests.cpp
+  development/DebuggerTests.cpp
+  development/DebuggerWebTests.cpp
+  development/EvaluationTests.cpp
+  development/ExecutionBudgetTests.cpp
+  development/HotReloadTests.cpp
   development/ModuleReloadTests.cpp
+  development/PackageWatcherTests.cpp
+  development/ThreadWalkTests.cpp
   graphics/GradientTests.cpp
   graphics/GraphicsLuaTests.cpp
   graphics/ImageFiltersTests.cpp

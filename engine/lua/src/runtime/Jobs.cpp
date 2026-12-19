@@ -4,8 +4,8 @@
 #include <string>
 #include <utility>
 
+#include "core/JobsBinding.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "runtime/JobsBinding.hpp"
 #include "runtime/Owners.hpp"
 #include "varn/async/Promise.h"
 
@@ -82,7 +82,7 @@ bool Jobs::resume(Job& job) {
 
     // A job that waits for anything else ends there like a cancelled task of Varn, so a promise it waits for never resumes its code.
     if (status == LUA_YIELD) {
-        const bool paused = JobsBinding::isCheckpoint(job.state, results);
+        const bool paused = lua::core::JobsBinding::isCheckpoint(job.state, results);
         lua_pop(job.state, results);
 
         if (paused) {

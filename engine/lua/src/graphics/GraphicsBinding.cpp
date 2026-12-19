@@ -15,7 +15,6 @@
 #include <string_view>
 #include <vector>
 
-#include "graphics/FontBinding.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -34,6 +33,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Rect.hpp"
+#include "text/FontBinding.hpp"
 #include "varn/async/Promise.h"
 #include "varn/dataview/DataViewModule.h"
 
@@ -888,10 +888,10 @@ int GraphicsBinding::open(lua_State* L) {
         {"capabilities", &capabilities},
         {"formatSupport", &lua::Binding::native<&formatSupport>},
         {"depthRange", &depthRange},
-        {"newFontFamily", &lua::Binding::native<&FontBinding::newFontFamily>},
-        {"systemFonts", &FontBinding::systemFonts},
-        {"newBitmapFont", &lua::Binding::native<&FontBinding::newBitmapFont>},
-        {"newGridFont", &lua::Binding::native<&FontBinding::newGridFont>},
+        {"newFontFamily", &lua::Binding::native<&lua::text::FontBinding::newFontFamily>},
+        {"systemFonts", &lua::text::FontBinding::systemFonts},
+        {"newBitmapFont", &lua::Binding::native<&lua::text::FontBinding::newBitmapFont>},
+        {"newGridFont", &lua::Binding::native<&lua::text::FontBinding::newGridFont>},
         {nullptr, nullptr},
     };
     // clang-format on
@@ -952,7 +952,7 @@ void GraphicsBinding::install(lua_State* L) {
     // clang-format on
     lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).property("readUniforms", &shaderReadUniforms).property("properties", &shaderProperties).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
     lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterize", &lua::Binding::native<&rasterizeVector>).function("rasterizeImage", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
-    FontBinding::install(L);
+    lua::text::FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &open);
 }
 

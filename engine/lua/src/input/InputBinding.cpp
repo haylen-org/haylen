@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/ScriptedScene.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Utf8.hpp"
@@ -34,7 +35,6 @@
 #include "input/CommandBufferBinding.hpp"
 #include "input/GamepadMotionBinding.hpp"
 #include "input/InputRecordingBinding.hpp"
-#include "runtime/ScriptedScene.hpp"
 #include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua::input {
@@ -558,9 +558,9 @@ void InputBinding::deliver(const lua::Owners::Function& function, const lua::Wea
     // clang-format off
     lua::Runtime::protectedRun(L, [owner, &hearing](lua_State* thread) {
         if (owner == nullptr) {
-            hearing = lua::ScriptedScene::isHearingInput(thread, 0);
+            hearing = lua::core::ScriptedScene::isHearingInput(thread, 0);
         } else if (owner->push(thread)) {
-            hearing = lua::ScriptedScene::isHearingInput(thread, -1);
+            hearing = lua::core::ScriptedScene::isHearingInput(thread, -1);
             lua_pop(thread, 1);
         }
     });

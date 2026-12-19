@@ -13,7 +13,7 @@
 #include "runtime/ErrorReader.hpp"
 #include "runtime/Owners.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 ModuleReloader::ModuleReloader(lua_State* L, ModuleGraph& modules, const haylen::io::Package& source) : state(L), graph(modules), package(source) {
     lua_newtable(L);
@@ -609,4 +609,4 @@ void ModuleReloader::pushPreviousGlobals(int base) {
     lua_pop(state, 1);
 }
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

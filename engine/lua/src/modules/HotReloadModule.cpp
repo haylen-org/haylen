@@ -12,16 +12,16 @@ HotReloadModule::HotReloadModule() = default;
 HotReloadModule::~HotReloadModule() = default;
 
 void HotReloadModule::install(haylen::core::Engine& engine, lua_State* L) {
-    HotReloadBinding::install(L);
+    development::HotReloadBinding::install(L);
 
     haylen::plugins::HotReloadPlugin& plugin = engine.getService<haylen::plugins::HotReloadPlugin>();
     if (plugin.isActive()) {
-        reload = std::make_unique<ModuleHotReload>(L);
+        reload = std::make_unique<development::ModuleHotReload>(L);
         plugin.setScripts(reload.get());
     }
 }
 
-ModuleGraph* HotReloadModule::getGraph() noexcept {
+development::ModuleGraph* HotReloadModule::getGraph() noexcept {
     return reload ? &reload->getGraph() : nullptr;
 }
 

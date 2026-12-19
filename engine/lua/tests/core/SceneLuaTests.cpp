@@ -8,6 +8,7 @@
 #include <thread>
 #include <vector>
 
+#include "core/ScriptedScene.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -15,7 +16,6 @@
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
-#include "runtime/ScriptedScene.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/RecordingScene.hpp"
 #include "support/TestFiles.hpp"
@@ -565,7 +565,7 @@ TEST(SceneLuaTest, TakesTheParametersOfAChangeAsValues) {
     fixture.runLua("scene = require('haylen.scene') level = {enter = function(self, parameters) entered = parameters end}");
     lua_State* L = fixture.lua();
     lua_getglobal(L, "level");
-    const std::shared_ptr<lua::ScriptedScene> level = lua::ScriptedScene::get(L, -1);
+    const std::shared_ptr<lua::core::ScriptedScene> level = lua::core::ScriptedScene::get(L, -1);
     lua_pop(L, 1);
 
     const haylen::core::Variant waves = haylen::core::Variant::fromList({haylen::core::Variant::fromInteger(3), haylen::core::Variant::fromInteger(5)});

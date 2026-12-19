@@ -14,7 +14,7 @@ namespace haylen::io {
 class Package;
 }
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 class ModuleClosures;
 class ModuleGraph;
@@ -78,4 +78,4 @@ class ModuleReloader final {
     std::string name;
 };
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development

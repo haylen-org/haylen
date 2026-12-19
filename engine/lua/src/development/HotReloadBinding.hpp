@@ -2,7 +2,7 @@
 
 #include <lua.hpp>
 
-namespace haylen::lua {
+namespace haylen::lua::development {
 
 // The Lua module `haylen.hotReload`, which every app has: whether the app runs in development, how changed modules apply, values that a module keeps across its reloads, and modules that restart the app when they change. Apps that ship use the same calls, which then keep nothing and never reload.
 class HotReloadBinding final {
@@ -17,4 +17,4 @@ class HotReloadBinding final {
     static int restartOnChange(lua_State* L);
 };
 
-} // namespace haylen::lua
+} // namespace haylen::lua::development
