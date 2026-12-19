@@ -32,8 +32,9 @@ class SimulatorMenuTest:
     def test_a_menu_that_the_run_cannot_choose_fails_with_what_to_allow(self, tmp_path, monkeypatch):
         process = ToolingFixture(tmp_path).context.process
         monkeypatch.setattr(process, "attempt", lambda command, **options: Process.Answer(1, b"", b"Not authorized to send Apple events to System Events."))
-        with pytest.raises(BuildError, match="System & App Protection Override"):
+        with pytest.raises(BuildError, match="System & App Protection Override") as raised:
             SimulatorMenu(process).lock("iPhone 16 Pro")
+        assert raised.value.details == "Not authorized to send Apple events to System Events."
 
     @staticmethod
     def expire(command: list[object], **options: object) -> Process.Answer:
@@ -42,5 +43,6 @@ class SimulatorMenuTest:
     def test_a_menu_that_never_answers_fails_with_what_to_allow(self, tmp_path, monkeypatch):
         process = ToolingFixture(tmp_path).context.process
         monkeypatch.setattr(process, "attempt", SimulatorMenuTest.expire)
-        with pytest.raises(BuildError, match="session of the desktop"):
+        with pytest.raises(BuildError, match="session of the desktop") as raised:
             SimulatorMenu(process).connect_car_play("iPhone 16 Pro")
+        assert "osascript" in raised.value.details

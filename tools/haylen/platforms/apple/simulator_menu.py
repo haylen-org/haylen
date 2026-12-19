@@ -71,13 +71,16 @@ end run
     def choose(self, device: str, menu: str, submenu: str, item: str) -> None:
         command = ["osascript", "-e", SimulatorMenu.SCRIPT, device, menu, submenu, item]
         try:
-            chosen = self.process.attempt(command, seconds=SimulatorMenu.TIMEOUT_SECONDS).code == 0
-        except HaylenError:
-            chosen = False
-        if chosen:
-            return
+            answer = self.process.attempt(command, seconds=SimulatorMenu.TIMEOUT_SECONDS)
+        except HaylenError as error:
+            reason = "\n".join(part for part in (error.message, error.details) if part)
+        else:
+            if answer.code == 0:
+                return
+            reason = answer.error_text.strip()
         path = " > ".join(name for name in (menu, submenu, item) if name)
         raise BuildError(
             f'The run could not choose "{path}" in the menus of the Simulator app for the simulator "{device}". '
-            'Open that simulator in the Simulator app, with its CarPlay display for a test of CarPlay, and run "haylen" from the session of the desktop. In System Settings > Privacy & Security, let the app that runs it control "System Events" in Automation, and add it in System & App Protection Override with "Simulator" set to "Always", since macOS grants that permission for each app that the process controls.'
+            'Open that simulator in the Simulator app, with its CarPlay display for a test of CarPlay, and run "haylen" from the session of the desktop. In System Settings > Privacy & Security, let the app that runs it control "System Events" in Automation, and add it in System & App Protection Override with "Simulator" set to "Always", since macOS grants that permission for each app that the process controls. What macOS answered follows.',
+            details=reason,
         )
