@@ -1,0 +1,73 @@
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/text/Document.hpp"
+#include "haylen/text/Style.hpp"
+#include "ui/editing/TextFieldLayout.hpp"
+
+namespace haylen::ui {
+
+class Context;
+
+// The text of a field as it shows: one layout for each paragraph of its document, stacked from the top, where a secret shows one bullet for each character so positions stay the same. It finds the carets of a position, splits the caret where the direction of the text changes, hit tests points, moves the caret on screen across paragraphs and finds the boxes of a selection. Positions are code points of the document, and points are relative to the top-left of the text block.
+class TextView final {
+  public:
+    // The caret where the next character goes, and where the direction of the text changes the second caret at the end of the character before it.
+    struct Caret {
+        math::Rect main;
+        std::optional<math::Rect> split{};
+    };
+
+    // Lays the document out again in the style, or the bullets of a secret. The layouts of paragraphs whose text and style stay come from the cache of the text of the UI, so the caller lays the view out whenever the text, the style or the width changed.
+    void update(Context& context, const text::Document& document, const text::Style& style, bool secret);
+
+    [[nodiscard]] bool empty() const noexcept {
+        return codePoints.empty();
+    }
+    [[nodiscard]] math::Vec2 getSize() const noexcept {
+        return size;
+    }
+
+    // The direction of the first paragraph, which places a field of one line from the side its text starts.
+    [[nodiscard]] bool isRightToLeft() const noexcept;
+
+    [[nodiscard]] Caret getCaret(std::size_t position) const;
+    [[nodiscard]] std::size_t hitTest(math::Vec2 point) const;
+
+    // Returns the position one character to the left or the right on screen, which leaves a paragraph for the next one in reading order at its end.
+    [[nodiscard]] std::size_t moveAcross(std::size_t position, bool right) const;
+
+    // Returns the position on the line above or below whose caret stands nearest to the one of the position, in the paragraph before or after when the line is the first or the last of its paragraph.
+    [[nodiscard]] std::size_t moveAlong(std::size_t position, bool down) const;
+
+    // Appends the boxes a selection covers to storage that the caller reuses.
+    void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect>& boxes) const;
+
+  private:
+    // A paragraph, from the code point where it starts to the one where its line feed stands, and the top of its block.
+    struct Paragraph {
+        TextFieldLayout layout;
+        std::size_t begin = 0;
+        std::size_t end = 0;
+        float top = 0.0F;
+    };
+
+    static constexpr std::string_view kBullet = "\xE2\x80\xA2";
+
+    [[nodiscard]] static bool isRightToLeft(const Paragraph& paragraph) noexcept;
+    [[nodiscard]] std::size_t findParagraph(std::size_t position) const noexcept;
+
+    std::string shown;
+    std::u32string codePoints;
+    std::vector<Paragraph> paragraphs;
+    math::Vec2 size{};
+};
+
+} // namespace haylen::ui

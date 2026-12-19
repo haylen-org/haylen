@@ -955,6 +955,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/editing/TextEditor.cpp
   src/ui/editing/TextFieldLayout.cpp
   src/ui/editing/TextSession.cpp
+  src/ui/editing/TextView.cpp
   src/ui/editing/TextValue.cpp
   src/ui/EventQueue.cpp
   src/ui/FocusNavigator.cpp
