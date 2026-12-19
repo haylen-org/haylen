@@ -31,6 +31,9 @@ using haylen::platform::TextInput;
     std::array<HaylenTextField*, 2> textFields;
 #if !TARGET_OS_TV
     std::array<HaylenTextView*, 2> textViews;
+    UIView* keyboardTracker;
+    CADisplayLink* keyboardLink;
+    CGRect keyboardEnd;
 #endif
     UIView<UITextInput>* current;
     std::uint64_t field;
@@ -50,6 +53,10 @@ using haylen::platform::TextInput;
     for (HaylenTextView* __strong& view : textViews) {
         view = [self makeTextView];
     }
+
+    keyboardTracker = [[UIView alloc] initWithFrame:CGRectZero];
+    keyboardTracker.hidden = YES;
+    keyboardTracker.userInteractionEnabled = NO;
 
     NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillChangeFrameNotification object:nil];
@@ -327,26 +334,83 @@ using haylen::platform::TextInput;
     }
 }
 
-// The keyboard frame reaches the engine in framebuffer pixels of the view of the app, and a hidden keyboard covers nothing.
+// The notification tells where the keyboard stops with the duration and the curve of its animation. A hidden view of the root view animates to that frame with the same duration and curve, and a display link reports the frame of its presentation layer at every refresh until the animation ends, so the UI moves with each step of the keyboard.
 - (void)keyboardChanged:(NSNotification*)notification {
-    const CGRect frame = [self coveredFrame:notification];
+    UIView* host = [self keyboardHost];
+    keyboardEnd = [self coveredFrame:notification in:host];
+    const NSTimeInterval duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
+    if (host == nil || duration <= 0.0) {
+        [self finishKeyboard];
+        return;
+    }
+
+    if (keyboardLink == nil) {
+        [host addSubview:keyboardTracker];
+        keyboardTracker.frame = [self keyboardFrame:notification key:UIKeyboardFrameBeginUserInfoKey in:host];
+        keyboardLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(keyboardStepped:)];
+        [keyboardLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    }
+
+    // The keyboard moves on a curve that no constant of UIKit names, and the options of an animation take it shifted by 16 bits as they take the curves that UIKit names.
+    const NSUInteger curve = [notification.userInfo[UIKeyboardAnimationCurveUserInfoKey] unsignedIntegerValue];
+    const UIViewAnimationOptions options = UIViewAnimationOptionBeginFromCurrentState | (curve << 16);
+    const CGRect end = [self keyboardFrame:notification key:UIKeyboardFrameEndUserInfoKey in:host];
+    UIView* tracker = keyboardTracker;
+    // clang-format off
+    [UIView animateWithDuration:duration delay:0.0 options:options animations:^{
+        tracker.frame = end;
+    } completion:^(BOOL finished) {
+        if (finished) {
+            [self finishKeyboard];
+        }
+    }];
+    // clang-format on
+}
+
+- (void)keyboardStepped:(CADisplayLink*)link {
+    UIView* host = keyboardTracker.superview;
+    CALayer* presentation = keyboardTracker.layer.presentationLayer;
+    if (host != nil && presentation != nil) {
+        [self postKeyboard:CGRectIntersection(presentation.frame, host.bounds)];
+    }
+}
+
+- (void)finishKeyboard {
+    [keyboardLink invalidate];
+    keyboardLink = nil;
+    [keyboardTracker removeFromSuperview];
+    [self postKeyboard:keyboardEnd];
+}
+
+// The keyboard frame reaches the engine in framebuffer pixels of the view of the app, and a hidden keyboard covers nothing.
+- (void)postKeyboard:(CGRect)frame {
     const haylen::math::Rect area = CGRectIsNull(frame) || CGRectIsEmpty(frame) ? haylen::math::Rect{} : AppleTextInput::toPixels(frame);
     BoundaryGuard::run(__func__, [&] { haylen::platform::Player::postEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = area}); });
 }
 
-// The part of the view of the app that the keyboard covers, in points. The keyboard of visionOS floats apart from the window of the app and covers nothing of it.
-- (CGRect)coveredFrame:(NSNotification*)notification {
+// The root view of the app, which the keyboard covers. The keyboard of visionOS floats apart from the window of the app and covers nothing of it.
+- (UIView*)keyboardHost {
 #if TARGET_OS_VISION
-    return CGRectZero;
+    return nil;
 #else
     UIView* host = ((__bridge UIWindow*)haylen::platform::NativeWindow::getHandle()).rootViewController.view;
-    if ([notification.name isEqualToString:UIKeyboardWillHideNotification] || host.window == nil) {
+    return host.window != nil ? host : nil;
+#endif
+}
+
+// A frame of the keyboard that the notification holds under the key, in points of the view of the app.
+- (CGRect)keyboardFrame:(NSNotification*)notification key:(NSString*)key in:(UIView*)host {
+    const CGRect screen = [notification.userInfo[key] CGRectValue];
+    return [host convertRect:screen fromCoordinateSpace:host.window.windowScene.screen.coordinateSpace];
+}
+
+// The part of the view of the app that the keyboard covers once it stops, in points.
+- (CGRect)coveredFrame:(NSNotification*)notification in:(UIView*)host {
+    if (host == nil || [notification.name isEqualToString:UIKeyboardWillHideNotification]) {
         return CGRectZero;
     }
 
-    const CGRect screen = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    return CGRectIntersection([host convertRect:screen fromCoordinateSpace:host.window.windowScene.screen.coordinateSpace], host.bounds);
-#endif
+    return CGRectIntersection([self keyboardFrame:notification key:UIKeyboardFrameEndUserInfoKey in:host], host.bounds);
 }
 #endif
 
