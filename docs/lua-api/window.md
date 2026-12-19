@@ -884,7 +884,7 @@ window.place({anchor = 'topRight', display = 2, offset = {-16, 16}})
 
 ### window.startDrag()
 
-Moves the window with the mouse for as long as the left button that just went down stays down. So the player drags a window without a title bar by its content. Call it while the button is still down, such as from a `mouseDown` listener of [`input.on`](input.md#inputontype-fn-options) or from the `onPress` of a touch button of [`haylen.ui`](ui.md). Do not call it from `onClick`, which runs once the button is up. The system moves the window, and the app hears the release of the button once the drag ends. The function does nothing when the button is already up.
+Moves the window with the mouse for as long as the left button that just went down stays down. So the player drags a window without a title bar by its content. Call it while the button is still down, such as from a `mouseDown` listener of [`input.on`](input.md#inputontype-fn-options) or from the `onPress` of a touch button of [`haylen.ui`](ui.md). Do not call it from `onClick`, which runs once the button is up. The system moves the window, and the app hears the release of the button once the drag ends. In a Wayland session without X11 the compositor moves the window with that press, which it takes only while the button stays down. The function does nothing when the button is already up.
 
 ```lua
 local input = require('haylen.input')
@@ -994,7 +994,7 @@ These messages are raised by the functions of the module.
 | `A Wayland compositor lists every window in its taskbar, so the window of the app cannot leave the taskbar in a Wayland session.` | The function `window.setShowInTaskbar(false)` ran in a Wayland session without X11. |
 | `The Wayland compositor announced no compositor of surfaces, so the window cannot let clicks through.` | The function `window.setMousePassthrough` ran in a Wayland session whose compositor lacks the surfaces that take an input region. |
 | `The library of Wayland that the window system loaded lacks the functions of the input region of a window, so the window cannot let clicks through.` | The function `window.setMousePassthrough` ran in a Wayland session whose library of Wayland lacks the functions of the input region. |
-| `A Wayland compositor moves a window only with the press of the mouse that starts the move, which the window system keeps to itself, so the window of the app cannot follow the mouse in a Wayland session.` | The function `window.startDrag()` ran in a Wayland session without X11. |
+| `The library of Wayland that the window system loaded lacks the functions that move a window, so the window cannot follow the mouse.` | The function `window.startDrag()` ran in a Wayland session whose library of Wayland lacks the functions that move a window. |
 | `A window position is "center", a point with "x" and "y", or an object with an "anchor".` | The position of `window.place` has another form. |
 | `A window position has the unknown "<key>" <value>.` | The `anchor`, `area` or `fill` of a position has a value it does not take. |
 | `A window position needs a number for "<key>".` | The `x`, `y` or an item of `offset` is not a number. |

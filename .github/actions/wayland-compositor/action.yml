@@ -9,7 +9,7 @@ runs:
       run: |
         runtime="$RUNNER_TEMP/wayland"
         mkdir -p -m 0700 "$runtime"
-        XDG_RUNTIME_DIR="$runtime" weston --backend=headless --socket=haylen-tests --idle-time=0 > "$runtime/weston.log" 2>&1 &
+        XDG_RUNTIME_DIR="$runtime" weston --backend=headless --fake-seat --socket=haylen-tests --idle-time=0 > "$runtime/weston.log" 2>&1 &
         for attempt in $(seq 1 100); do
           if [ -S "$runtime/haylen-tests" ]; then
             echo "HAYLEN_TEST_WAYLAND_DISPLAY=$runtime/haylen-tests" >> "$GITHUB_ENV"
