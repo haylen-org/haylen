@@ -827,6 +827,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/TimersPlugin.cpp
   src/plugins/TimersService.cpp
   src/plugins/TweensPlugin.cpp
+  src/plugins/UsersService.cpp
   src/plugins/TweensService.cpp
   src/plugins/ViewportPlugin.cpp
   src/plugins/ViewportService.cpp
