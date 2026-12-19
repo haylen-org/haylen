@@ -64,6 +64,8 @@ class Runtime final {
         std::function<void(const core::AppConfig& config)> prepareWindow{};
         // Follows the runtime once its window opened, before the app starts, such as the application of AppKit or UIKit and the frame pacer of a Wayland session.
         std::function<void(Runtime& runtime)> start{};
+        // Lets go of what the platform holds of the window before it closes, such as the compositor of a Wayland session and the providers of UI Automation.
+        std::function<void()> releaseWindow{};
         // Follows every frame that played, such as the remote of an Apple TV.
         std::function<void()> followFrame{};
         // Follows the keyboard as it comes into the windows of the app or leaves them all, such as the screen readers of Linux.

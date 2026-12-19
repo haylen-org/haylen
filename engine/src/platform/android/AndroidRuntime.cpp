@@ -25,13 +25,14 @@
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/CrashReportsService.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
+#include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidDisplays.hpp"
 #include "platform/android/AndroidGamepads.hpp"
 #include "platform/android/AndroidInputEvents.hpp"
+#include "platform/android/AndroidMouseWheel.hpp"
 #include "platform/android/AndroidOutputs.hpp"
 #include "platform/android/AndroidServices.hpp"
 #include "platform/android/AndroidTextInput.hpp"
@@ -43,7 +44,7 @@ AndroidRuntime& AndroidRuntime::instance = *new AndroidRuntime();
 
 // The plugins of the process start as the library loads, and a process that ends before its first app closes the activity where that app would start. From then on every hold of the engine starts the app when no app runs.
 jint AndroidRuntime::load(JavaVM& vm) {
-    if (const std::optional<std::string_view> missing = Process::start({.name = "android", .capabilities = {&CrashReportsService::install}, .createServices = &AndroidServices::create})) {
+    if (const std::optional<std::string_view> missing = Process::start({.name = "android", .provide = &AndroidServices::provide, .openBundledPackage = &AndroidServices::openBundledPackage})) {
         core::Log::error("{}", *missing);
         return JNI_ERR;
     }
@@ -294,6 +295,11 @@ void AndroidRuntime::run() {
     // The activity keeps whether the app before it took back, so back goes to the app that starts until its first frame played.
     backReported = true;
     JavaBridge::captureBack(true);
+
+    // Every activity of the process starts the runtime anew, and the first one may have ended before, so each one holds its splash screen and reads the axes of its devices.
+    AndroidActivity::holdSplashScreen();
+    AndroidGamepads::enableAxes();
+    AndroidMouseWheel::enableAxes();
 
     // The audio library of the engine plays through the audio device of Android, the activity closes after a failure that no app recovers from, and the debugger may halt the frame thread, which runs apart from the UI thread of the activity.
     Player::create(static_cast<int>(argv.size()), argv.data(), std::make_unique<NativeHost>(), {.audioDevice = true, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true});

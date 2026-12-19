@@ -442,6 +442,15 @@ void Runtime::quit() noexcept {
         Player::cleanup();
     }
 
+    if (parts->releaseWindow) {
+        parts->releaseWindow();
+    }
+
+    // A page plays on after the entry returned, so the process ends with the runtime that the page disposes of.
+    if (parts->playsOnAfterReturn) {
+        Player::shutdownProcess();
+    }
+
     pacer.reset();
     for (SDL_Cursor*& cursor : cursors) {
         if (cursor != nullptr) {

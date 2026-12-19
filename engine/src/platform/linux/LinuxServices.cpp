@@ -12,6 +12,7 @@
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/ClipboardService.hpp"
+#include "platform/CrashReportsService.hpp"
 #include "platform/DesktopService.hpp"
 #include "platform/GamepadsService.hpp"
 #include "platform/NativeWindow.hpp"
@@ -38,8 +39,8 @@
 
 namespace haylen::platform {
 
-port::Services LinuxServices::create() {
-    const auto services = std::make_shared<LinuxServices>();
+void LinuxServices::provide(RuntimePlugin& runtime) {
+    CrashReportsService::install(runtime);
     // clang-format off
     const auto system = std::make_shared<SystemService>("linux", &LinuxSystem::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
@@ -65,10 +66,22 @@ port::Services LinuxServices::create() {
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
     const auto textInput = std::make_shared<TextInputService>(&sdl::Runtime::getPlayingTextInput);
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport});
-    return {.platform = services, .provisions = {port::Provision::of(window), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
+    runtime.provide(port::Provision::of(window));
+    runtime.provide(port::Provision::of(clipboard));
+    runtime.provide(port::Provision::of(gamepads));
+    runtime.provide(port::Provision::of(textInput));
+    runtime.provide(port::Provision::of(outputs));
+    runtime.provide(port::Provision::of(system));
+    runtime.provide(port::Provision::of(desktop));
+    runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(displays));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)));
+    runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)));
+    runtime.provide(port::Provision::of(std::make_shared<LinuxLinks>()));
+    runtime.setFollowing({.start = &LinuxServices::startFollowing, .stop = &LinuxServices::stopFollowing});
 }
 
-void LinuxServices::initialize() {
+void LinuxServices::startFollowing() {
     LinuxSystem::reportLanguages();
     LinuxBattery::observe();
     LinuxSettings::observe();
@@ -76,8 +89,7 @@ void LinuxServices::initialize() {
     LinuxAccessibility::start();
 }
 
-void LinuxServices::shutdown() noexcept {
-    sdl::LinuxDesktop::release();
+void LinuxServices::stopFollowing() {
     LinuxFonts::release();
 }
 
