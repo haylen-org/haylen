@@ -11,6 +11,7 @@
 #include "haylen/input/ControlKind.hpp"
 #include "haylen/input/DeviceProvider.hpp"
 #include "haylen/input/DevicesClient.hpp"
+#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
@@ -170,6 +171,27 @@ TEST_F(InputLuaTest, RecognizesTheGesturesOfTheApp) {
     EXPECT_NE(lua("input.emitGesture({type = 'shake', size = 1})").find("Unknown option \"size\"."), std::string::npos);
     lua("shake:disconnect()");
     EXPECT_NE(lua("input.emitGesture({type = 'shake'})").find("No recognizer emits"), std::string::npos);
+}
+
+// A set of glyphs of the app answers the pictures of the controls that it knows, with the labels of the gamepad that the prompt names.
+TEST_F(InputLuaTest, FindsTheGlyphsOfTheControls) {
+    fixture.host().setGamepad(1, {.connected = true, .name = "Pad", .labels = haylen::input::GamepadLabels::Shapes});
+    fixture.frames(1);
+    // clang-format off
+    lua(R"(
+        pads = input.addGlyphSet(function(request)
+            if request.binding == 'button:south' then
+                return 'glyphs/' .. request.labels .. '/south-' .. request.gamepad .. '.png'
+            end
+        end)
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return input.glyph('button:south', {gamepad = 2})"), "glyphs/shapes/south-2.png");
+    EXPECT_EQ(lua("return tostring(input.glyph('key:space'))"), "nil");
+    EXPECT_NE(lua("input.glyph('button:jump')").find("The input binding \"button:jump\" is invalid."), std::string::npos);
+    EXPECT_NE(lua("input.glyph('key:space', {pad = 1})").find("Unknown option \"pad\"."), std::string::npos);
+    lua("pads:disconnect()");
+    EXPECT_EQ(lua("return tostring(input.glyph('button:south', {gamepad = 2}))"), "nil");
 }
 
 // The actions take triggers and contexts from Lua: a hold presses its action once the key stayed down, and the context that is enabled with a higher priority takes the key from the other one.
