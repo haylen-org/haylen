@@ -72,6 +72,7 @@ void AllocationTracker::record(std::size_t size, const void* caller) noexcept {
 
     active->largest = std::max(active->largest, size);
     active->total += size;
+    ++active->allocations;
 }
 
 void AllocationTracker::keep(const void* block) noexcept {

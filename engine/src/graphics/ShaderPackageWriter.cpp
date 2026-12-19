@@ -59,7 +59,7 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
     for (const ShaderPackage::Feature& feature : contents.features) {
         index.writeString(feature.name);
         index.writeCount(feature.defines.size(), 1);
-        for (const std::string& define : feature.defines) {
+        for (const std::string_view define : feature.defines) {
             index.writeString(define);
         }
     }
@@ -74,7 +74,7 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
         }
 
         index.writeCount(property.options.size(), 1);
-        for (const std::string& option : property.options) {
+        for (const std::string_view option : property.options) {
             index.writeString(option);
         }
 
@@ -297,7 +297,7 @@ std::vector<std::size_t> ShaderPackageWriter::renumber(const std::vector<bool>& 
 
 // The kept items keep their order, so the codes of each target stay together, and only the chunks that hold the kept sources decode.
 ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& package, const std::function<bool(const ShaderPackage::Program& program)>& accepts) {
-    Contents kept{.name = package.getName(), .features = package.getFeatures(), .properties = package.getProperties(), .targets = package.getTargets()};
+    Contents kept{.name = std::string(package.getName()), .features = package.getFeatures(), .properties = package.getProperties(), .targets = package.getTargets()};
     std::ranges::copy_if(package.getPrograms(), std::back_inserter(kept.programs), accepts);
     if (kept.programs.empty()) {
         throw std::invalid_argument(std::format("The shader package \"{}\" keeps no program.", kept.name));

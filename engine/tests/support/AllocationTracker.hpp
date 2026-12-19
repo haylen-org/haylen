@@ -31,6 +31,9 @@ class AllocationTracker final {
     [[nodiscard]] std::size_t getTotal() const noexcept {
         return total;
     }
+    [[nodiscard]] std::size_t getAllocations() const noexcept {
+        return allocations;
+    }
 
     // Called by the global allocation functions of the test program for every allocation, with the address of the code that asked for it.
     static void record(std::size_t size, const void* caller) noexcept;
@@ -106,6 +109,7 @@ class AllocationTracker final {
     AllocationTracker* previous;
     std::size_t largest = 0;
     std::size_t total = 0;
+    std::size_t allocations = 0;
 };
 
 } // namespace haylen::test

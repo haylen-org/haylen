@@ -62,15 +62,18 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::material(std::string_vie
         contents.interfaces[0].storageBuffers.push_back({.slot = buffer.slot, .set = 0, .binding = buffer.slot});
     }
 
+    const std::string_view program = contents.names.emplace_back(name);
     for (std::size_t variant = 0; variant < graphics2d::Material::kVariants.size(); ++variant) {
-        graphics::ShaderPackage::Program made{.name = std::string(name), .program = std::string(name)};
+        graphics::ShaderPackage::Program made{.program = program};
         made.codes.push_back({.target = kGlsl430, .vertex = 0, .fragment = 0, .interface = 0});
+        std::string variantName(name);
         for (const std::string_view feature : graphics2d::Material::getFeatures(variant)) {
             const auto found = std::ranges::find(contents.features, feature, &graphics::ShaderPackage::Feature::name);
             made.key |= std::uint64_t{1} << static_cast<std::size_t>(found - contents.features.begin());
-            made.name += "_" + std::string(feature);
+            variantName += "_" + std::string(feature);
         }
 
+        made.name = contents.names.emplace_back(std::move(variantName));
         contents.programs.push_back(std::move(made));
     }
 

@@ -130,10 +130,10 @@ class Shader final {
     // The name of the variant of a program of the source that takes exactly the features, such as `ripple_batch_lit` for `ripple` with `batch` and `lit`, or nothing when the package holds no such variant.
     [[nodiscard]] std::optional<std::string> findVariant(std::string_view program, std::span<const std::string_view> features) const;
 
-    // The features that the variants of the package take, in the order the source declares them.
+    // The features that the variants of the package take, in the order the source declares them, as views that live as long as the contents of the shader, which `replace` changes.
     [[nodiscard]] std::vector<std::string_view> getFeatures() const;
 
-    // The features of a program of the package, in the order the source declares them.
+    // The features of a program of the package, in the order the source declares them, as views that live as long as the contents of the shader.
     [[nodiscard]] std::vector<std::string_view> getProgramFeatures(std::string_view program) const;
 
     // Whether every binding of the shader library that the code of the program for the device declares, each uniform block, storage buffer, texture and sampler whose name the library owns, is one that a program of one of the other shaders declares with the same slot, size and type, so a renderer tells a program compiled with another version of the library from one compiled with the library of its own shaders. Only the code that the device runs counts, since the library declares other bindings for a device without storage buffers, and the shaders of the engine carry only the languages of the devices of their build. Throws `std::invalid_argument` when the shader has no such program or no code of it for the device.
