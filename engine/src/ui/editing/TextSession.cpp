@@ -1,4 +1,4 @@
-#include "ui/TextSession.hpp"
+#include "ui/editing/TextSession.hpp"
 
 #include <algorithm>
 #include <cmath>

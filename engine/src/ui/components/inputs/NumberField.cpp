@@ -12,9 +12,9 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "haylen/ui/paint/Painter.hpp"
-#include "ui/TextEditor.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
+#include "ui/editing/TextEditor.hpp"
 
 namespace haylen::ui {
 

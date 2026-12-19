@@ -18,7 +18,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "support/FontCollection.hpp"
 #include "support/UiFixture.hpp"
-#include "ui/TextFieldLayout.hpp"
+#include "ui/editing/TextFieldLayout.hpp"
 
 namespace haylen::ui {
 

@@ -1,4 +1,4 @@
-#include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/editing/TextValue.hpp"
 
 #include <cmath>
 #include <stdexcept>

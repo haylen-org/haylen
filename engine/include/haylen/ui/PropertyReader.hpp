@@ -15,8 +15,8 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/text/Gradient.hpp"
 #include "haylen/ui/Invalidation.hpp"
-#include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/DirectionalInsets.hpp"
 
 namespace haylen::ui {

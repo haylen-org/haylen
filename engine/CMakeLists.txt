@@ -952,6 +952,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/CollectionItems.cpp
   src/ui/Context.cpp
   src/ui/DisplayList.cpp
+  src/ui/editing/TextEditor.cpp
+  src/ui/editing/TextFieldLayout.cpp
+  src/ui/editing/TextSession.cpp
+  src/ui/editing/TextValue.cpp
   src/ui/EventQueue.cpp
   src/ui/FocusNavigator.cpp
   src/ui/FocusSearch.cpp
@@ -1023,10 +1027,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/style/StyleResolver.cpp
   src/ui/style/TextStyle.cpp
   src/ui/Surfaces.cpp
-  src/ui/TextEditor.cpp
-  src/ui/TextFieldLayout.cpp
-  src/ui/TextSession.cpp
-  src/ui/TextValue.cpp
   src/ui/Theme.cpp
   src/ui/Typography.cpp
   src/ui/Widgets.cpp

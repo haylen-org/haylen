@@ -72,8 +72,8 @@
 #include "ui/MessageView.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
-#include "ui/TextSession.hpp"
 #include "ui/components/BuiltInComponents.hpp"
+#include "ui/editing/TextSession.hpp"
 #include "ui/layers/DebugLayer.hpp"
 #include "ui/layers/ImGuiLayer.hpp"
 

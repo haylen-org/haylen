@@ -9,7 +9,7 @@
 
 #include "haylen/ui/Message.hpp"
 #include "haylen/ui/MessageStack.hpp"
-#include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/editing/TextValue.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {

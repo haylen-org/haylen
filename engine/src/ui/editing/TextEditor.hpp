@@ -20,7 +20,7 @@
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "ui/ClampedScroll.hpp"
-#include "ui/TextFieldLayout.hpp"
+#include "ui/editing/TextFieldLayout.hpp"
 
 struct ImGuiInputTextState;
 

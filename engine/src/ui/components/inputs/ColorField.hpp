@@ -18,7 +18,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
-#include "ui/TextEditor.hpp"
+#include "ui/editing/TextEditor.hpp"
 
 namespace haylen::ui {
 

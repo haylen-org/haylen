@@ -9,7 +9,7 @@
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
-#include "ui/TextFieldLayout.hpp"
+#include "ui/editing/TextFieldLayout.hpp"
 
 namespace haylen::ui {
 

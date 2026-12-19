@@ -26,7 +26,7 @@
 #include "text/FontFile.hpp"
 #include "ui/ImGuiFontLoader.hpp"
 #include "ui/ScrollArbiter.hpp"
-#include "ui/TextSession.hpp"
+#include "ui/editing/TextSession.hpp"
 #include "ui/input/PointerQueue.hpp"
 
 namespace haylen::ui {
