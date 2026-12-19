@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d845cac50aae63702dab06e7089d73b48e5ee3d2958efcbd2ed5da4e855d6058`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `5cbf3e91bea693403bf9ed0750e0de9867500a0e52d378a927c6399c5bb2e747`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,10 +8,36 @@
 extern "C" {
 #endif
 
-// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`.
+// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it.
 
 // What a control of a device reports, which says how many numbers of its value it uses.
 enum HaylenInputControlKind { HAYLEN_INPUT_CONTROL_KIND_BUTTON = 0, HAYLEN_INPUT_CONTROL_KIND_AXIS = 1, HAYLEN_INPUT_CONTROL_KIND_VECTOR2 = 2, HAYLEN_INPUT_CONTROL_KIND_VECTOR3 = 3 };
+
+// The kind of an input of the player that a filter receives.
+enum HaylenInputEventType { HAYLEN_INPUT_EVENT_TYPE_KEY_DOWN = 0, HAYLEN_INPUT_EVENT_TYPE_KEY_UP = 1, HAYLEN_INPUT_EVENT_TYPE_CHARACTER = 2, HAYLEN_INPUT_EVENT_TYPE_MOUSE_DOWN = 3, HAYLEN_INPUT_EVENT_TYPE_MOUSE_UP = 4, HAYLEN_INPUT_EVENT_TYPE_MOUSE_MOVE = 5, HAYLEN_INPUT_EVENT_TYPE_MOUSE_SCROLL = 6, HAYLEN_INPUT_EVENT_TYPE_MOUSE_ENTER = 7, HAYLEN_INPUT_EVENT_TYPE_MOUSE_LEAVE = 8, HAYLEN_INPUT_EVENT_TYPE_TOUCH_BEGAN = 9, HAYLEN_INPUT_EVENT_TYPE_TOUCH_MOVED = 10, HAYLEN_INPUT_EVENT_TYPE_TOUCH_ENDED = 11, HAYLEN_INPUT_EVENT_TYPE_TOUCH_CANCELLED = 12 };
+
+// One input of the player, with the positions in the units of the design of the app, or in the points of a display that a plugin provides.
+typedef struct HaylenInputFilterInput {
+    HaylenStruct header;
+    uint32_t type;
+    HaylenString key;
+    bool repeat;
+    bool shift;
+    bool control;
+    bool alt;
+    bool super;
+    uint32_t character;
+    HaylenString button;
+    HaylenVec2 position;
+    HaylenVec2 delta;
+    HaylenVec2 scroll;
+    bool precise;
+    uint64_t touch;
+    HaylenString display;
+} HaylenInputFilterInput;
+
+// The id of the type of `HaylenInputFilterInput`, the hash of `haylen.input.Filter.Input`.
+static const uint64_t HAYLEN_INPUT_FILTER_INPUT_TYPE = 0x9A9966A4914ADAD0ULL;
 
 // A control of a device.
 typedef struct HaylenInputDevicesControl {
@@ -51,6 +77,12 @@ typedef struct HaylenInputDeviceTable {
     HaylenResult (*rumble)(void* self, float low, float high, float seconds, HaylenError* error);
 } HaylenInputDeviceTable;
 
+// A filter that a plugin adds, which hears the input of the player as it arrives, before the input, the UI and the app read it, and takes what it handles itself.
+typedef struct HaylenInputFilterTable {
+    // Hears one input and answers whether the filter takes it. A filter that takes a key, a mouse button or a finger as it goes down keeps it, so the moves and the release of that press reach that filter alone.
+    HaylenResult (*filter)(void* self, const HaylenInputFilterInput* input, bool* result, HaylenError* error);
+} HaylenInputFilterTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputDevicesTable`.
 static const char HAYLEN_INPUT_DEVICES_SERVICE[] = "haylen.input.Devices";
 
@@ -65,6 +97,17 @@ typedef struct HaylenInputDevicesTable {
     // Runs the motors of a device for a while, where both motors at 0 stop them.
     HaylenResult (*rumble)(void* self, HaylenHandle device, float low, float high, float seconds, HaylenError* error);
 } HaylenInputDevicesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputFiltersTable`.
+static const char HAYLEN_INPUT_FILTERS_SERVICE[] = "haylen.input.Filters";
+
+// The filters that plugins add, which hear the input of the player as it arrives, in the order they were added, before the input, the UI and the app read it, such as a plugin that turns the keys of a remote into commands of its own. The edits of native text fields reach their fields, and gamepads and the devices of plugins are read as state, so filters never receive them.
+typedef struct HaylenInputFiltersTable {
+    // Adds a filter under an owner, whose end removes it, after the filters that are already there.
+    HaylenResult (*add)(void* self, HaylenObject filter, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a filter. The presses it took stay away from the app until they are released.
+    HaylenResult (*remove)(void* self, HaylenHandle filter, HaylenError* error);
+} HaylenInputFiltersTable;
 
 #ifdef __cplusplus
 }

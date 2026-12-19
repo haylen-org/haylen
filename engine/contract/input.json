@@ -1,16 +1,88 @@
 {
   "context": "input",
-  "documentation": "The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`.",
-  "luaModules": ["haylen.input"],
+  "documentation": "The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it.",
+  "luaModules": [
+    "haylen.input"
+  ],
   "enums": [
     {
       "name": "ControlKind",
       "documentation": "What a control of a device reports, which says how many numbers of its value it uses.",
       "values": [
-        {"name": "button", "documentation": "A button, whose first number is 1 while it is down and 0 once it is let go, or how far it is pressed between them."},
-        {"name": "axis", "documentation": "An axis, such as a pedal or a dial, whose first number is its position."},
-        {"name": "vector2", "documentation": "Two axes that move together, such as a stick, in its first two numbers."},
-        {"name": "vector3", "documentation": "Three axes that move together, such as the rotation of a sensor, in its first three numbers."}
+        {
+          "name": "button",
+          "documentation": "A button, whose first number is 1 while it is down and 0 once it is let go, or how far it is pressed between them."
+        },
+        {
+          "name": "axis",
+          "documentation": "An axis, such as a pedal or a dial, whose first number is its position."
+        },
+        {
+          "name": "vector2",
+          "documentation": "Two axes that move together, such as a stick, in its first two numbers."
+        },
+        {
+          "name": "vector3",
+          "documentation": "Three axes that move together, such as the rotation of a sensor, in its first three numbers."
+        }
+      ]
+    },
+    {
+      "name": "EventType",
+      "documentation": "The kind of an input of the player that a filter receives.",
+      "values": [
+        {
+          "name": "keyDown",
+          "documentation": "A key went down, or repeats while it is held."
+        },
+        {
+          "name": "keyUp",
+          "documentation": "A key went up."
+        },
+        {
+          "name": "character",
+          "documentation": "A key typed a character."
+        },
+        {
+          "name": "mouseDown",
+          "documentation": "A mouse button went down."
+        },
+        {
+          "name": "mouseUp",
+          "documentation": "A mouse button went up."
+        },
+        {
+          "name": "mouseMove",
+          "documentation": "The mouse moved."
+        },
+        {
+          "name": "mouseScroll",
+          "documentation": "The wheel or the trackpad scrolled."
+        },
+        {
+          "name": "mouseEnter",
+          "documentation": "The pointer entered the window."
+        },
+        {
+          "name": "mouseLeave",
+          "documentation": "The pointer left the window."
+        },
+        {
+          "name": "touchBegan",
+          "documentation": "A finger touched the screen."
+        },
+        {
+          "name": "touchMoved",
+          "documentation": "A finger moved."
+        },
+        {
+          "name": "touchEnded",
+          "documentation": "A finger left the screen."
+        },
+        {
+          "name": "touchCancelled",
+          "documentation": "The system took a finger away from the app."
+        }
       ]
     }
   ],
@@ -23,12 +95,136 @@
           "name": "rumble",
           "documentation": "Runs the motors of the device for a while, where both motors at 0 stop them.",
           "thread": "frame",
-          "errors": ["unsupported", "failed"],
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
           "parameters": [
-            {"name": "low", "type": "f32", "documentation": "The strength of the low frequency motor, from 0 to 1."},
-            {"name": "high", "type": "f32", "documentation": "The strength of the high frequency motor, from 0 to 1."},
-            {"name": "seconds", "type": "f32", "documentation": "How long the motors run."}
+            {
+              "name": "low",
+              "type": "f32",
+              "documentation": "The strength of the low frequency motor, from 0 to 1."
+            },
+            {
+              "name": "high",
+              "type": "f32",
+              "documentation": "The strength of the high frequency motor, from 0 to 1."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "How long the motors run."
+            }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Filter",
+      "documentation": "A filter that a plugin adds, which hears the input of the player as it arrives, before the input, the UI and the app read it, and takes what it handles itself.",
+      "structs": [
+        {
+          "name": "Input",
+          "documentation": "One input of the player, with the positions in the units of the design of the app, or in the points of a display that a plugin provides.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "enum<EventType>",
+              "documentation": "The kind of the input."
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "documentation": "The name of the key of a key event, such as `space`, or an empty text."
+            },
+            {
+              "name": "repeat",
+              "type": "bool",
+              "documentation": "Whether a key down repeats a key that is held."
+            },
+            {
+              "name": "shift",
+              "type": "bool",
+              "documentation": "Whether a shift key is held."
+            },
+            {
+              "name": "control",
+              "type": "bool",
+              "documentation": "Whether a control key is held."
+            },
+            {
+              "name": "alt",
+              "type": "bool",
+              "documentation": "Whether an alt or option key is held."
+            },
+            {
+              "name": "super",
+              "type": "bool",
+              "documentation": "Whether a command, Windows or super key is held."
+            },
+            {
+              "name": "character",
+              "type": "u32",
+              "documentation": "The code point that a character event typed, or 0."
+            },
+            {
+              "name": "button",
+              "type": "string",
+              "documentation": "The name of the button of a mouse button event, such as `left`, or an empty text."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the pointer or the finger is."
+            },
+            {
+              "name": "delta",
+              "type": "vec2",
+              "documentation": "How far the mouse moved since its last move."
+            },
+            {
+              "name": "scroll",
+              "type": "vec2",
+              "documentation": "How far a scroll moves, positive up and to the left."
+            },
+            {
+              "name": "precise",
+              "type": "bool",
+              "documentation": "Whether a scroll comes in the points of a precise device, such as a trackpad, instead of steps of a wheel."
+            },
+            {
+              "name": "touch",
+              "type": "u64",
+              "documentation": "The id of the finger of a touch event, which stays the same while the finger is on the screen."
+            },
+            {
+              "name": "display",
+              "type": "string",
+              "documentation": "The display that a plugin provides and that received the input, or an empty text for the window of the app."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "filter",
+          "documentation": "Hears one input and answers whether the filter takes it. A filter that takes a key, a mouse button or a finger as it goes down keeps it, so the moves and the release of that press reach that filter alone.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "input",
+              "type": "struct<Input>",
+              "documentation": "The input."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the filter takes the input, which then reaches no later filter, the input, the UI or the app."
+          }
         }
       ]
     }
@@ -43,25 +239,53 @@
           "name": "Control",
           "documentation": "A control of a device.",
           "fields": [
-            {"name": "name", "type": "string", "documentation": "The name of the control in the paths of the input, a word in camel case such as `steer`, which no other control of the device takes."},
-            {"name": "kind", "type": "enum<ControlKind>", "documentation": "What the control reports."}
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the control in the paths of the input, a word in camel case such as `steer`, which no other control of the device takes."
+            },
+            {
+              "name": "kind",
+              "type": "enum<ControlKind>",
+              "documentation": "What the control reports."
+            }
           ]
         },
         {
           "name": "Description",
           "documentation": "What a device is and the controls it has.",
           "fields": [
-            {"name": "layout", "type": "string", "documentation": "The layout of the device in the paths of the input, a word in camel case such as `wheel`, which every device of the same layout shares."},
-            {"name": "name", "type": "string", "documentation": "The name of the device that people read, such as the name of its product."},
-            {"name": "controls", "type": "list<struct<Control>>", "documentation": "The controls of the device, at least one."}
+            {
+              "name": "layout",
+              "type": "string",
+              "documentation": "The layout of the device in the paths of the input, a word in camel case such as `wheel`, which every device of the same layout shares."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the device that people read, such as the name of its product."
+            },
+            {
+              "name": "controls",
+              "type": "list<struct<Control>>",
+              "documentation": "The controls of the device, at least one."
+            }
           ]
         },
         {
           "name": "Value",
           "documentation": "The value of one control of a device.",
           "fields": [
-            {"name": "control", "type": "u32", "documentation": "The place of the control in the controls of the description of the device."},
-            {"name": "value", "type": "vec4", "documentation": "The value of the control, in as many of its numbers as the kind of the control uses."}
+            {
+              "name": "control",
+              "type": "u32",
+              "documentation": "The place of the control in the controls of the description of the device."
+            },
+            {
+              "name": "value",
+              "type": "vec4",
+              "documentation": "The value of the control, in as many of its numbers as the kind of the control uses."
+            }
           ]
         }
       ],
@@ -70,43 +294,147 @@
           "name": "add",
           "documentation": "Adds a device under an owner, whose end removes it, and the app reads it from the next stage `haylen.stage.input` on with every control at 0.",
           "thread": "frame",
-          "errors": ["invalid", "stale", "unsupported"],
-          "parameters": [
-            {"name": "device", "type": "object<Device>", "documentation": "The device."},
-            {"name": "description", "type": "struct<Description>", "documentation": "What the device is and the controls it has."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the device, or 0 for a device that stays until it is removed."}
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
           ],
-          "returns": {"type": "handle<Device>", "documentation": "The handle of the device in the registry."}
+          "parameters": [
+            {
+              "name": "device",
+              "type": "object<Device>",
+              "documentation": "The device."
+            },
+            {
+              "name": "description",
+              "type": "struct<Description>",
+              "documentation": "What the device is and the controls it has."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the device, or 0 for a device that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Device>",
+            "documentation": "The handle of the device in the registry."
+          }
         },
         {
           "name": "remove",
           "documentation": "Removes a device, which the app stops reading from the next stage `haylen.stage.input` on.",
           "thread": "frame",
-          "errors": ["stale"],
+          "errors": [
+            "stale"
+          ],
           "parameters": [
-            {"name": "device", "type": "handle<Device>", "documentation": "The handle of the device."}
+            {
+              "name": "device",
+              "type": "handle<Device>",
+              "documentation": "The handle of the device."
+            }
           ]
         },
         {
           "name": "write",
           "documentation": "Writes the values of controls of a device, which the app reads from the next stage `haylen.stage.input` on, while the controls that the call leaves out keep their values.",
           "thread": "any",
-          "errors": ["invalid", "stale", "unsupported"],
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
           "parameters": [
-            {"name": "device", "type": "handle<Device>", "documentation": "The handle of the device."},
-            {"name": "values", "type": "list<struct<Value>>", "documentation": "The values, at most one for each control."}
+            {
+              "name": "device",
+              "type": "handle<Device>",
+              "documentation": "The handle of the device."
+            },
+            {
+              "name": "values",
+              "type": "list<struct<Value>>",
+              "documentation": "The values, at most one for each control."
+            }
           ]
         },
         {
           "name": "rumble",
           "documentation": "Runs the motors of a device for a while, where both motors at 0 stop them.",
           "thread": "frame",
-          "errors": ["invalid", "stale", "unsupported", "failed"],
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported",
+            "failed"
+          ],
           "parameters": [
-            {"name": "device", "type": "handle<Device>", "documentation": "The handle of the device."},
-            {"name": "low", "type": "f32", "documentation": "The strength of the low frequency motor, from 0 to 1."},
-            {"name": "high", "type": "f32", "documentation": "The strength of the high frequency motor, from 0 to 1."},
-            {"name": "seconds", "type": "f32", "documentation": "How long the motors run."}
+            {
+              "name": "device",
+              "type": "handle<Device>",
+              "documentation": "The handle of the device."
+            },
+            {
+              "name": "low",
+              "type": "f32",
+              "documentation": "The strength of the low frequency motor, from 0 to 1."
+            },
+            {
+              "name": "high",
+              "type": "f32",
+              "documentation": "The strength of the high frequency motor, from 0 to 1."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "How long the motors run."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Filters",
+      "kind": "registry",
+      "documentation": "The filters that plugins add, which hear the input of the player as it arrives, in the order they were added, before the input, the UI and the app read it, such as a plugin that turns the keys of a remote into commands of its own. The edits of native text fields reach their fields, and gamepads and the devices of plugins are read as state, so filters never receive them.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a filter under an owner, whose end removes it, after the filters that are already there.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "filter",
+              "type": "object<Filter>",
+              "documentation": "The filter."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the filter, or 0 for a filter that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Filter>",
+            "documentation": "The handle of the filter in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a filter. The presses it took stay away from the app until they are released.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "filter",
+              "type": "handle<Filter>",
+              "documentation": "The handle of the filter."
+            }
           ]
         }
       ]
