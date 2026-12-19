@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/ui/Placement.hpp"
 
 namespace haylen::core {
@@ -33,10 +34,6 @@ class Screen {
     };
 
     virtual ~Screen() = default;
-
-    // Resolves the state names `created`, `appearing`, `shown`, `disappearing`, `hidden` and `removed`.
-    [[nodiscard]] static std::optional<State> stateFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view stateName(State value) noexcept;
 
     // Builds the GUI of the screen, not mounted yet, with the placement that the navigation mounts it with, the first time the screen shows.
     [[nodiscard]] virtual std::shared_ptr<Gui> build(core::Engine& engine, Placement placement) = 0;
@@ -89,8 +86,6 @@ class Screen {
     friend class NavigationStack;
     friend class Presentation;
 
-    static const std::array<std::pair<std::string_view, State>, 6> kStateNames;
-
     State state = State::Created;
     std::shared_ptr<Gui> gui;
     std::weak_ptr<NavigationStack> stack;
@@ -98,3 +93,11 @@ class Screen {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Screen::State> : EnumTable<haylen::ui::Screen::State> {
+    static constexpr std::array<Entry, 6> kNames{{{"created", Value::Created}, {"appearing", Value::Appearing}, {"shown", Value::Shown}, {"disappearing", Value::Disappearing}, {"hidden", Value::Hidden}, {"removed", Value::Removed}}};
+};
+
+} // namespace haylen::core

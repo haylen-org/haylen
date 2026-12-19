@@ -16,7 +16,7 @@ namespace haylen::ui {
 void StatusIndicator::describe(KindBuilder<StatusIndicator>& builder) {
     builder.name("StatusIndicator").parts({"dot", "label"});
     builder.property<&StatusIndicator::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
-    builder.choice<Widgets::kTones, &StatusIndicator::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+    builder.choice<&StatusIndicator::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
 // The text draws on one line centered across the height of the indicator.

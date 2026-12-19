@@ -23,7 +23,7 @@ void PageHeader::describe(KindBuilder<PageHeader>& builder) {
     builder.property<&PageHeader::title>("title", {.invalidation = measured});
     builder.property<&PageHeader::caption>("caption", {.invalidation = measured});
     builder.property<&PageHeader::banner>("banner", {.invalidation = measured, .flags = inspected});
-    builder.choice<Typography::kAlignments, &PageHeader::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choiceOf<Typography::kAlignments, &PageHeader::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 
 // The header reports the baseline of the first line of its title, which draws from the top of its padding.

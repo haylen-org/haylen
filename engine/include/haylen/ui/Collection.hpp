@@ -14,6 +14,7 @@
 
 #include <imgui.h>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -194,13 +195,6 @@ class Collection : public Component {
     // Fills a cell after the declared bindings each time the cell receives an item, given the cell and the index of the item. Binders run before the GUIs draw, where Lua may run.
     using Binder = std::function<void(CollectionCell& cell, std::size_t index)>;
 
-    static constexpr std::array<std::pair<std::string_view, ScrollAlign>, 4> kScrollAligns{{
-        {"nearest", ScrollAlign::Nearest},
-        {"start", ScrollAlign::Start},
-        {"center", ScrollAlign::Center},
-        {"end", ScrollAlign::End},
-    }};
-
     Collection();
     ~Collection() override;
 
@@ -212,14 +206,14 @@ class Collection : public Component {
         builder.template event<Selected>().template event<ItemFocused>().template event<Reordered>().template event<DragStarted>().template event<Refreshed>().template event<VisibleChanged>().template event<EndReached>().template event<StartReached>().template event<ScrollEnded>();
         builder.template property<&Collection::padding>("padding", {.invalidation = Invalidation::kLayout});
         builder.template property<&Collection::stickToEnd>("stickToEnd", {.flags = inspected});
-        builder.template choice<kSnaps, &Collection::snap>("snap", {.flags = inspected});
+        builder.template choice<&Collection::snap>("snap", {.flags = inspected});
         builder.template property<&Collection::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template property<&Collection::prefetch>("prefetch", {.minimum = 0.0, .maximum = kMaxPrefetch, .flags = inspected});
         builder.template property<&Collection::poolSize>("poolSize", {.minimum = 0, .maximum = kMaxPool, .flags = inspected});
-        builder.template choice<kSelections, &Collection::selection>("selection", {.invalidation = Invalidation::kPaint, .flags = inspected});
+        builder.template choice<&Collection::selection>("selection", {.invalidation = Invalidation::kPaint, .flags = inspected});
         builder.template custom<&Collection::readSelected, &Collection::writeSelected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
         builder.template property<&Collection::selectionFollowsFocus>("selectionFollowsFocus", {.flags = inspected});
-        builder.template choice<kScrollAligns, &Collection::focusAlign>("focusAlign", {.flags = inspected});
+        builder.template choice<&Collection::focusAlign>("focusAlign", {.flags = inspected});
         builder.template property<&Collection::rememberFocus>("rememberFocus", {.flags = inspected});
         builder.template property<&Collection::refreshable>("refreshable", {.flags = inspected});
         builder.template property<&Collection::refreshing>("refreshing", {.invalidation = Invalidation::kLayout, .flags = inspected});
@@ -232,8 +226,8 @@ class Collection : public Component {
     template <typename Kind> static void describeItems(KindBuilder<Kind>& builder) {
         const core::TypeDescriptor::Flags inspected{.inspect = true};
         const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
-        builder.template choice<kAxes, &Collection::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
-        builder.template choice<kArrangements, &Collection::arrangement>("layout", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template choice<&Collection::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template choice<&Collection::arrangement>("layout", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template property<&Collection::lanes>("lanes", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = kMaxLanes, .flags = inspected});
         builder.template property<&Collection::minCellSize>("minCellSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = animated});
         builder.template property<&Collection::cellAspect>("cellAspect", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 100.0, .flags = animated});
@@ -408,11 +402,6 @@ class Collection : public Component {
     static constexpr float kFadeSpeed = 6.0F;
     static constexpr float kScrollbarFade = 0.4F;
     static constexpr std::size_t kNotReported = std::numeric_limits<std::size_t>::max();
-
-    static constexpr std::array<std::pair<std::string_view, Axis>, 2> kAxes{{{"vertical", Axis::Vertical}, {"horizontal", Axis::Horizontal}}};
-    static constexpr std::array<std::pair<std::string_view, Arrangement>, 2> kArrangements{{{"linear", Arrangement::Linear}, {"grid", Arrangement::Grid}}};
-    static constexpr std::array<std::pair<std::string_view, Selection>, 3> kSelections{{{"none", Selection::None}, {"single", Selection::Single}, {"multiple", Selection::Multiple}}};
-    static constexpr std::array<std::pair<std::string_view, Snap>, 4> kSnaps{{{"none", Snap::None}, {"item", Snap::Item}, {"center", Snap::Center}, {"page", Snap::Page}}};
 
     // The types keep the definitions they were read from, which the cell templates compile without a way back.
     void readTypeDefinitions(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -626,3 +615,32 @@ class Collection : public Component {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Collection::ScrollAlign> : EnumTable<haylen::ui::Collection::ScrollAlign> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"nearest", Value::Nearest},
+        {"start", Value::Start},
+        {"center", Value::Center},
+        {"end", Value::End},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::Collection::Axis> : EnumTable<haylen::ui::Collection::Axis> {
+    static constexpr std::array<Entry, 2> kNames{{{"vertical", Value::Vertical}, {"horizontal", Value::Horizontal}}};
+};
+
+template <> struct EnumNames<haylen::ui::Collection::Arrangement> : EnumTable<haylen::ui::Collection::Arrangement> {
+    static constexpr std::array<Entry, 2> kNames{{{"linear", Value::Linear}, {"grid", Value::Grid}}};
+};
+
+template <> struct EnumNames<haylen::ui::Collection::Selection> : EnumTable<haylen::ui::Collection::Selection> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"single", Value::Single}, {"multiple", Value::Multiple}}};
+};
+
+template <> struct EnumNames<haylen::ui::Collection::Snap> : EnumTable<haylen::ui::Collection::Snap> {
+    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"item", Value::Item}, {"center", Value::Center}, {"page", Value::Page}}};
+};
+
+} // namespace haylen::core

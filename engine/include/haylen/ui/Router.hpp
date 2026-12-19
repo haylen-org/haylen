@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/Signal.hpp"
@@ -123,8 +124,6 @@ class Router final : public std::enable_shared_from_this<Router> {
     // Tells about a link that no route matches, which the router logs as an error.
     core::Signal<const std::string&> unmatched;
 
-    static constexpr std::array<std::pair<std::string_view, Type>, 4> kTypeNames{{{"string", Type::String}, {"integer", Type::Integer}, {"number", Type::Number}, {"boolean", Type::Boolean}}};
-
   private:
     friend class Navigation;
 
@@ -200,3 +199,11 @@ class Router final : public std::enable_shared_from_this<Router> {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Router::Type> : EnumTable<haylen::ui::Router::Type> {
+    static constexpr std::array<Entry, 4> kNames{{{"string", Value::String}, {"integer", Value::Integer}, {"number", Value::Number}, {"boolean", Value::Boolean}}};
+};
+
+} // namespace haylen::core

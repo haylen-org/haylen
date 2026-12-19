@@ -466,12 +466,12 @@ int CollectionBinding::scrollTo(lua_State* L) {
         lua::Table::checkFields(L, 3, {kScrollFields});
         if (lua_getfield(L, 3, "align") != LUA_TNIL) {
             const std::string_view name = lua_type(L, -1) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, -1) : std::string_view();
-            const auto found = std::ranges::find(haylen::ui::Collection::kScrollAligns, name, &std::pair<std::string_view, haylen::ui::Collection::ScrollAlign>::first);
-            if (found == haylen::ui::Collection::kScrollAligns.end()) {
+            const std::optional<haylen::ui::Collection::ScrollAlign> found = haylen::core::EnumNames<haylen::ui::Collection::ScrollAlign>::fromName(name);
+            if (!found) {
                 return luaL_error(L, "The option \"align\" must be \"nearest\", \"start\", \"center\" or \"end\".");
             }
 
-            request.align = found->second;
+            request.align = *found;
         }
 
         lua_pop(L, 1);

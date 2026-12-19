@@ -23,7 +23,7 @@ void CircularProgress::describe(KindBuilder<CircularProgress>& builder) {
     builder.property<&CircularProgress::value>("value", {.invalidation = measured, .minimum = 0.0, .maximum = 1.0, .flags = animated});
     builder.property<&CircularProgress::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 2048.0, .flags = {.inspect = true}});
     builder.property<&CircularProgress::thickness>("thickness", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 512.0, .flags = animated});
-    builder.choice<Widgets::kTones, &CircularProgress::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choice<&CircularProgress::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&CircularProgress::text>("text", {.invalidation = measured});
     builder.property<&CircularProgress::image>("image", {.invalidation = measured, .flags = inspected});
 }

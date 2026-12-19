@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
@@ -19,6 +20,12 @@ namespace haylen::ui {
 
 class Image final : public Component {
   public:
+    enum class Fit : std::uint8_t {
+        Contain,
+        Cover,
+        Fill,
+    };
+
     static void describe(KindBuilder<Image>& builder);
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
@@ -33,18 +40,6 @@ class Image final : public Component {
     void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
-    enum class Fit : std::uint8_t {
-        Contain,
-        Cover,
-        Fill,
-    };
-
-    static constexpr std::array<std::pair<std::string_view, Fit>, 3> kFits{{
-        {"contain", Fit::Contain},
-        {"cover", Fit::Cover},
-        {"fill", Fit::Fill},
-    }};
-
     std::string image;
     Fit fit = Fit::Contain;
     float scale = 1.0F;
@@ -53,3 +48,15 @@ class Image final : public Component {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Image::Fit> : EnumTable<haylen::ui::Image::Fit> {
+    static constexpr std::array<Entry, 3> kNames{{
+        {"contain", Value::Contain},
+        {"cover", Value::Cover},
+        {"fill", Value::Fill},
+    }};
+};
+
+} // namespace haylen::core

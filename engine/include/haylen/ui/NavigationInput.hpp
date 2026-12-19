@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
@@ -31,7 +32,12 @@ class NavigationInput final {
     };
 
     static constexpr std::size_t kActionCount = 12;
-    static constexpr std::array<std::string_view, kActionCount> kNames{"uiAccept", "uiCancel", "uiLeft", "uiRight", "uiUp", "uiDown", "uiMenu", "uiFocus", "uiPagePrevious", "uiPageNext", "uiFirst", "uiLast"};
+
+    // The actions by the names that action maps give them, which an app defines to remap one.
+    class ActionNames final : public core::EnumTable<Action, ActionNames> {
+      public:
+        static constexpr std::array<Entry, kActionCount> kNames{{{"uiAccept", Value::Accept}, {"uiCancel", Value::Cancel}, {"uiLeft", Value::Left}, {"uiRight", Value::Right}, {"uiUp", Value::Up}, {"uiDown", Value::Down}, {"uiMenu", Value::Menu}, {"uiFocus", Value::Focus}, {"uiPagePrevious", Value::PagePrevious}, {"uiPageNext", Value::PageNext}, {"uiFirst", Value::First}, {"uiLast", Value::Last}}};
+    };
 
     NavigationInput();
 

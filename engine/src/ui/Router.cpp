@@ -142,12 +142,12 @@ std::vector<Router::Segment> Router::compile(const Route& route) {
         Segment segment{.text = std::string(name), .parameter = true};
         if (colon != std::string_view::npos) {
             const std::string_view type = inside.substr(colon + 1);
-            const auto found = std::ranges::find(kTypeNames, type, &std::pair<std::string_view, Type>::first);
-            if (found == kTypeNames.end()) {
+            const std::optional<Type> found = core::EnumNames<Type>::fromName(type);
+            if (!found) {
                 throw std::invalid_argument("The path of the route \"" + route.name + "\" has a parameter of the type \"" + std::string(type) + "\", which is not \"string\", \"integer\", \"number\" or \"boolean\".");
             }
 
-            segment.type = found->second;
+            segment.type = *found;
         }
 
         if (name.empty()) {
@@ -323,7 +323,7 @@ std::optional<Router::Match> Router::match(std::string_view link) const {
 
             std::optional<core::Json> value = read(given->second, type);
             if (!value) {
-                const auto typeName = std::ranges::find(kTypeNames, type, &std::pair<std::string_view, Type>::second)->first;
+                const auto typeName = core::EnumNames<Type>::name(type);
                 throw std::invalid_argument("The query parameter \"" + name + "\" of the link \"" + std::string(link) + "\" must be of the type \"" + std::string(typeName) + "\".");
             }
 

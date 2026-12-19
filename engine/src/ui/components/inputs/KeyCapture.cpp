@@ -126,7 +126,7 @@ void KeyCapture::readSources(PropertyReader& reader, std::string_view name, Inva
         return;
     }
 
-    if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string() && std::ranges::find(kSourceNames, entry.get<std::string>()) != kSourceNames.end(); })) {
+    if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string() && Sources::fromName(entry.get<std::string>()).has_value(); })) {
         reader.fail(name, "must list \"key\", \"mouse\", \"button\" or \"axis\"");
     }
 
@@ -244,7 +244,7 @@ void KeyCapture::drawingStopped(Context&) {
 }
 
 bool KeyCapture::accepts(Source source) const {
-    return sources.empty() || std::ranges::find(sources, kSourceNames[static_cast<std::size_t>(source)]) != sources.end();
+    return sources.empty() || std::ranges::find(sources, Sources::name(source)) != sources.end();
 }
 
 void KeyCapture::start(const input::Input& devices, std::uint64_t frame) {
@@ -300,8 +300,8 @@ void KeyCapture::finish(Context& context, const std::string& binding) {
     }
 
     const std::string_view kind = std::string_view(binding).substr(0, binding.find(':'));
-    const auto source = static_cast<Source>(std::ranges::find(kSourceNames, kind) - kSourceNames.begin());
-    if (!accepts(source)) {
+    const std::optional<Source> source = Sources::fromName(kind);
+    if (!source || !accepts(*source)) {
         return;
     }
 

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 
@@ -67,9 +68,6 @@ class Navigation final {
 
         // The width of an action sheet that points at its anchor, in UI units.
         static constexpr float kActionSheetWidth = 520.0F;
-
-        static constexpr std::array<std::pair<std::string_view, Style>, 2> kStyleNames{{{"alert", Style::Alert}, {"actionSheet", Style::ActionSheet}}};
-        static constexpr std::array<std::pair<std::string_view, Role>, 3> kRoleNames{{{"default", Role::Default}, {"cancel", Role::Cancel}, {"destructive", Role::Destructive}}};
 
         // The cancel action, which the person also chooses by dismissing the alert, or null for an alert that only its actions close.
         [[nodiscard]] const Action* findCancel() const noexcept;
@@ -257,3 +255,15 @@ class Navigation final {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Navigation::Alert::Style> : EnumTable<haylen::ui::Navigation::Alert::Style> {
+    static constexpr std::array<Entry, 2> kNames{{{"alert", Value::Alert}, {"actionSheet", Value::ActionSheet}}};
+};
+
+template <> struct EnumNames<haylen::ui::Navigation::Alert::Role> : EnumTable<haylen::ui::Navigation::Alert::Role> {
+    static constexpr std::array<Entry, 3> kNames{{{"default", Value::Default}, {"cancel", Value::Cancel}, {"destructive", Value::Destructive}}};
+};
+
+} // namespace haylen::core

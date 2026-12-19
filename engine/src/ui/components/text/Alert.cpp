@@ -18,7 +18,7 @@ namespace haylen::ui {
 void Alert::describe(KindBuilder<Alert>& builder) {
     const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
     builder.name("Alert").parts({"surface", "bar", "title", "message"});
-    builder.choice<Widgets::kTones, &Alert::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+    builder.choice<&Alert::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
     builder.property<&Alert::title>("title", {.invalidation = measured});
     builder.property<&Alert::message>("message", {.invalidation = measured});
 }

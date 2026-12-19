@@ -23,7 +23,7 @@ void Progress::describe(KindBuilder<Progress>& builder) {
     const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
     builder.name("Progress").parts({"track", "fill", "label"});
     builder.property<&Progress::value>("value", {.invalidation = measured, .minimum = 0.0, .maximum = 1.0, .flags = {.animate = true, .inspect = true}});
-    builder.choice<Widgets::kTones, &Progress::tone>("tone", {.invalidation = Invalidation::kStyle, .flags = {.inspect = true}});
+    builder.choice<&Progress::tone>("tone", {.invalidation = Invalidation::kStyle, .flags = {.inspect = true}});
     builder.property<&Progress::text>("text", {.invalidation = measured});
 }
 

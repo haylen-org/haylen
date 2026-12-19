@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/ui/Message.hpp"
 #include "haylen/ui/MessageStack.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
@@ -33,9 +34,6 @@ struct Message::Content {
         Progress,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Variant>, 3> kVariantNames{{{"solid", Variant::Solid}, {"soft", Variant::Soft}, {"outline", Variant::Outline}}};
-    static constexpr std::array<std::pair<std::string_view, Indicator>, 4> kIndicatorNames{{{"none", Indicator::None}, {"icon", Indicator::Icon}, {"busy", Indicator::Busy}, {"progress", Indicator::Progress}}};
-
     // Reads the properties of the content, leaving the others to the reader.
     void read(PropertyReader& reader);
 
@@ -60,3 +58,15 @@ struct Message::Content {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Message::Content::Variant> : EnumTable<haylen::ui::Message::Content::Variant> {
+    static constexpr std::array<Entry, 3> kNames{{{"solid", Value::Solid}, {"soft", Value::Soft}, {"outline", Value::Outline}}};
+};
+
+template <> struct EnumNames<haylen::ui::Message::Content::Indicator> : EnumTable<haylen::ui::Message::Content::Indicator> {
+    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"icon", Value::Icon}, {"busy", Value::Busy}, {"progress", Value::Progress}}};
+};
+
+} // namespace haylen::core

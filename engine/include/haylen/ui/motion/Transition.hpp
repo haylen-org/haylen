@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/ui/Theme.hpp"
 
 namespace haylen::ui {
@@ -42,23 +43,6 @@ struct Transition {
     };
 
     static constexpr std::size_t kPropertyCount = static_cast<std::size_t>(Property::Height) + 1;
-
-    static constexpr std::array<std::pair<std::string_view, Property>, kPropertyCount> kPropertyNames{{
-        {"background", Property::Background},
-        {"border", Property::Border},
-        {"radius", Property::Radius},
-        {"shadows", Property::Shadows},
-        {"outline", Property::Outline},
-        {"color", Property::Color},
-        {"opacity", Property::Opacity},
-        {"tint", Property::Tint},
-        {"transform", Property::Transform},
-        {"padding", Property::Padding},
-        {"margin", Property::Margin},
-        {"width", Property::Width},
-        {"height", Property::Height},
-    }};
-    static constexpr std::array<std::pair<std::string_view, Category>, 2> kCategoryNames{{{"decorative", Category::Decorative}, {"essential", Category::Essential}}};
 
     // The longest that an essential transition takes while the system asks for reduced motion, in seconds.
     static constexpr float kReducedDuration = 0.15F;
@@ -100,11 +84,33 @@ struct Transition {
     // Whether the values of a property move the geometry of the node rather than its colors.
     [[nodiscard]] static bool isGeometry(Property property) noexcept;
 
-    [[nodiscard]] static std::optional<Property> propertyFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view propertyName(Property value) noexcept;
-    [[nodiscard]] static std::optional<Category> categoryFromName(std::string_view name) noexcept;
-
     friend bool operator==(const Transition&, const Transition&) = default;
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Transition::Property> : EnumTable<haylen::ui::Transition::Property> {
+    static constexpr std::array<Entry, 13> kNames{{
+        {"background", Value::Background},
+        {"border", Value::Border},
+        {"radius", Value::Radius},
+        {"shadows", Value::Shadows},
+        {"outline", Value::Outline},
+        {"color", Value::Color},
+        {"opacity", Value::Opacity},
+        {"tint", Value::Tint},
+        {"transform", Value::Transform},
+        {"padding", Value::Padding},
+        {"margin", Value::Margin},
+        {"width", Value::Width},
+        {"height", Value::Height},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::Transition::Category> : EnumTable<haylen::ui::Transition::Category> {
+    static constexpr std::array<Entry, 2> kNames{{{"decorative", Value::Decorative}, {"essential", Value::Essential}}};
+};
+
+} // namespace haylen::core

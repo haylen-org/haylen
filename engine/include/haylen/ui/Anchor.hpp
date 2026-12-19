@@ -5,6 +5,7 @@
 #include <optional>
 #include <string_view>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
@@ -58,3 +59,11 @@ struct Anchor {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<ui::Anchor::Area> : EnumTable<ui::Anchor::Area> {
+    static constexpr std::array<Entry, 3> kNames{{{"safe", Value::Safe}, {"screen", Value::Screen}, {"parent", Value::Parent}}};
+};
+
+} // namespace haylen::core

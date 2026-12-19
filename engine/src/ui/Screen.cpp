@@ -4,17 +4,6 @@
 
 namespace haylen::ui {
 
-const std::array<std::pair<std::string_view, Screen::State>, 6> Screen::kStateNames{{{"created", State::Created}, {"appearing", State::Appearing}, {"shown", State::Shown}, {"disappearing", State::Disappearing}, {"hidden", State::Hidden}, {"removed", State::Removed}}};
-
-std::optional<Screen::State> Screen::stateFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kStateNames, name, &std::pair<std::string_view, State>::first);
-    return found != kStateNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Screen::stateName(State value) noexcept {
-    return std::ranges::find(kStateNames, value, &std::pair<std::string_view, State>::second)->first;
-}
-
 void Screen::appear(core::Engine&) {}
 
 void Screen::appeared(core::Engine&) {}

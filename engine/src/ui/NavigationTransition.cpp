@@ -14,13 +14,4 @@ NavigationTransition NavigationTransition::reduced(bool reducedMotion) const {
     return result;
 }
 
-std::optional<NavigationTransition::Effect> NavigationTransition::effectFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kEffectNames, name, &std::pair<std::string_view, Effect>::first);
-    return found != kEffectNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view NavigationTransition::effectName(Effect value) noexcept {
-    return std::ranges::find(kEffectNames, value, &std::pair<std::string_view, Effect>::second)->first;
-}
-
 } // namespace haylen::ui

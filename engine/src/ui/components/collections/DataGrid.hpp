@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -28,8 +29,6 @@ class DataGrid final : public GridCollection {
         Row,
         Cell,
     };
-
-    static constexpr std::array<std::pair<std::string_view, SelectionUnit>, 2> kSelectionUnits{{{"row", SelectionUnit::Row}, {"cell", SelectionUnit::Cell}}};
 
     // The column whose title the person pressed, by its key, and whether the rows go from the highest value down.
     struct Sorted {
@@ -122,3 +121,11 @@ class DataGrid final : public GridCollection {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::DataGrid::SelectionUnit> : EnumTable<haylen::ui::DataGrid::SelectionUnit> {
+    static constexpr std::array<Entry, 2> kNames{{{"row", Value::Row}, {"cell", Value::Cell}}};
+};
+
+} // namespace haylen::core

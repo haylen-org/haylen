@@ -13,6 +13,7 @@
 
 #include <imgui.h>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -69,25 +70,11 @@ class Painter;
 // A node of a retained tree. Its kind describes its properties, which arrive as JSON or Lua tables and which the inspector and tweens reach by name. The layout measures the node under the constraints its parent gives it and arranges it in a rectangle, both answered from a cache the node keeps until something in it changes, and the node then draws in that rectangle and reports its events on its own. Sizes are in design units.
 class Component {
   public:
-    // The names of the alignments, which nodes and their children take.
-    static constexpr std::array<std::pair<std::string_view, Alignment>, 5> kAlignments{{
-        {"start", Alignment::Start},
-        {"center", Alignment::Center},
-        {"end", Alignment::End},
-        {"stretch", Alignment::Stretch},
-        {"baseline", Alignment::Baseline},
-    }};
-
     // Whether a node takes its place in the flow of its container, or lies over the container where its inset puts it, out of the flow.
     enum class Position : std::uint8_t {
         Relative,
         Absolute,
     };
-
-    static constexpr std::array<std::pair<std::string_view, Position>, 2> kPositions{{
-        {"relative", Position::Relative},
-        {"absolute", Position::Absolute},
-    }};
 
     // What a node does with what it and its children draw past its bounds: draws it, or cuts it at its bounds.
     enum class Overflow : std::uint8_t {
@@ -95,21 +82,18 @@ class Component {
         Clip,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Overflow>, 2> kOverflows{{
-        {"visible", Overflow::Visible},
-        {"clip", Overflow::Clip},
-    }};
-
     // Whether a node takes the pointer as its kind does, or lets it through, with every node inside it, to what lies under it.
+    // The direction a node lays out itself and the nodes inside it in, or the direction of the node around it.
+    enum class Direction : std::uint8_t {
+        Inherit,
+        LeftToRight,
+        RightToLeft,
+    };
+
     enum class Pointer : std::uint8_t {
         Auto,
         None,
     };
-
-    static constexpr std::array<std::pair<std::string_view, Pointer>, 2> kPointers{{
-        {"auto", Pointer::Auto},
-        {"none", Pointer::None},
-    }};
 
     struct CommonProperties {
         bool visible = true;
@@ -148,7 +132,7 @@ class Component {
         std::array<std::string, 4> focusNeighbors;
 
         // The direction and language of the node and its children, which inherit those of the node around them when unset.
-        std::optional<text::Direction> direction;
+        Direction direction = Direction::Inherit;
         std::string language;
 
         // The largest share that the text scale of the system grows the text of the node and of the nodes inside it by, such as a label in a bar of fixed height.
@@ -189,9 +173,7 @@ class Component {
         Scroll,
     };
 
-    static constexpr std::array<std::string_view, 9> kNoticeNames{"mount", "unmount", "show", "hide", "hover", "press", "release", "drag", "scroll"};
-
-    // The events every kind reports while its node listens to them, which Lua hears by the names of `kNoticeNames`.
+    // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
     struct Mounted {
         static constexpr std::string_view kName = "mount";
 
@@ -315,7 +297,6 @@ class Component {
 
     // Returns where an extent of the given size starts when an alignment places it in the available span.
     [[nodiscard]] static float align(Alignment alignment, float start, float available, float size) noexcept;
-    [[nodiscard]] static std::optional<Notice> noticeFromName(std::string_view name) noexcept;
 
     // Describes the properties that every kind shares, such as `visible` and `margin`.
     static void describe(KindBuilder<Component>& builder);
@@ -658,23 +639,7 @@ class Component {
     static constexpr float kMaxAspectRatio = 100.0F;
     static constexpr int kMinZIndex = -1000000;
     static constexpr int kMaxZIndex = 1000000;
-    static constexpr std::array<std::pair<std::string_view, Anchor::Area>, 3> kAnchorAreas{{
-        {"safe", Anchor::Area::Safe},
-        {"screen", Anchor::Area::Screen},
-        {"parent", Anchor::Area::Parent},
-    }};
-    static constexpr std::array<std::pair<std::string_view, FocusWrap>, 4> kFocusWraps{{
-        {"none", FocusWrap::None},
-        {"horizontal", FocusWrap::Horizontal},
-        {"vertical", FocusWrap::Vertical},
-        {"both", FocusWrap::Both},
-    }};
     static constexpr std::array<std::string_view, 4> kNeighborKeys{"focusLeft", "focusRight", "focusUp", "focusDown"};
-    static constexpr std::array<std::pair<std::string_view, std::optional<text::Direction>>, 3> kDirections{{
-        {"inherit", std::nullopt},
-        {"leftToRight", text::Direction::LeftToRight},
-        {"rightToLeft", text::Direction::RightToLeft},
-    }};
 
     [[nodiscard]] static math::Rect fitAspect(const math::Rect& area, float ratio) noexcept;
     [[nodiscard]] static bool isPlaced(const std::unique_ptr<Component>& child) noexcept;
@@ -895,3 +860,36 @@ class Component {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Component::Position> : EnumTable<haylen::ui::Component::Position> {
+    static constexpr std::array<Entry, 2> kNames{{
+        {"relative", Value::Relative},
+        {"absolute", Value::Absolute},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::Component::Overflow> : EnumTable<haylen::ui::Component::Overflow> {
+    static constexpr std::array<Entry, 2> kNames{{
+        {"visible", Value::Visible},
+        {"clip", Value::Clip},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::Component::Pointer> : EnumTable<haylen::ui::Component::Pointer> {
+    static constexpr std::array<Entry, 2> kNames{{
+        {"auto", Value::Auto},
+        {"none", Value::None},
+    }};
+};
+
+template <> struct EnumNames<ui::Component::Direction> : EnumTable<ui::Component::Direction> {
+    static constexpr std::array<Entry, 3> kNames{{{"inherit", Value::Inherit}, {"leftToRight", Value::LeftToRight}, {"rightToLeft", Value::RightToLeft}}};
+};
+
+template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
+    static constexpr std::array<Entry, 9> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}}};
+};
+
+} // namespace haylen::core

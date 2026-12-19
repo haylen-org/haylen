@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -25,6 +26,13 @@ namespace haylen::ui {
 // Shows one child in an area that scrolls up and down or sideways. The wheel, a finger dragging the content and the scroll bar that the app asks for scroll it, with the motion of a `Scroller`, the focus scrolls to the focused control, the command `scrollTo` scrolls to an offset or to a node inside it, which every scroll around it brings into view too, and with snapping it settles on the start of the nearest item of its child. While the child is longer than the area, a bar that the app asks for takes a lane of its own beside it, and a scroll that fills stretches a shorter child to the length of the area.
 class Scroll final : public Component {
   public:
+    enum class Align : std::uint8_t {
+        Nearest,
+        Start,
+        Center,
+        End,
+    };
+
     static void describe(KindBuilder<Scroll>& builder);
 
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
@@ -55,13 +63,6 @@ class Scroll final : public Component {
     }
 
   private:
-    enum class Align : std::uint8_t {
-        Nearest,
-        Start,
-        Center,
-        End,
-    };
-
     // A scroll the app asked for, to an offset from the start of the content or to a node inside the scroll, which follows the node while it moves and ends when the player scrolls.
     struct Request {
         std::optional<float> offset;
@@ -70,12 +71,6 @@ class Scroll final : public Component {
         bool animated = true;
     };
 
-    static constexpr std::array<std::pair<std::string_view, Align>, 4> kAligns{{
-        {"nearest", Align::Nearest},
-        {"start", Align::Start},
-        {"center", Align::Center},
-        {"end", Align::End},
-    }};
     static constexpr float kSnapDelay = 0.12F;
     static constexpr double kSettleDistance = 0.5;
 
@@ -114,3 +109,16 @@ class Scroll final : public Component {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Scroll::Align> : EnumTable<haylen::ui::Scroll::Align> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"nearest", Value::Nearest},
+        {"start", Value::Start},
+        {"center", Value::Center},
+        {"end", Value::End},
+    }};
+};
+
+} // namespace haylen::core

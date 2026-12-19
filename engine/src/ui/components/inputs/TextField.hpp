@@ -24,15 +24,7 @@ class TextField final : public TextEntry {
 
   private:
     // Multiline and password keyboards belong to `textArea` and `secretField`.
-    static constexpr std::array<std::pair<std::string_view, platform::TextInput::Keyboard>, 7> kKeyboards{{
-        {"text", platform::TextInput::Keyboard::Text},
-        {"number", platform::TextInput::Keyboard::Number},
-        {"decimal", platform::TextInput::Keyboard::Decimal},
-        {"phone", platform::TextInput::Keyboard::Phone},
-        {"email", platform::TextInput::Keyboard::Email},
-        {"url", platform::TextInput::Keyboard::Url},
-        {"search", platform::TextInput::Keyboard::Search},
-    }};
+    static constexpr std::array<platform::TextInput::Keyboard, 7> kKeyboards{platform::TextInput::Keyboard::Text, platform::TextInput::Keyboard::Number, platform::TextInput::Keyboard::Decimal, platform::TextInput::Keyboard::Phone, platform::TextInput::Keyboard::Email, platform::TextInput::Keyboard::Url, platform::TextInput::Keyboard::Search};
 
     platform::TextInput::Keyboard keyboard = platform::TextInput::Keyboard::Text;
 };

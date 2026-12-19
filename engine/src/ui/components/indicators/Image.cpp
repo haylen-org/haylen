@@ -13,7 +13,7 @@ void Image::describe(KindBuilder<Image>& builder) {
     const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
     builder.name("Image");
     builder.property<&Image::image>("image", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = {.inspect = true}});
-    builder.choice<kFits, &Image::fit>("fit", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.choice<&Image::fit>("fit", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
     builder.property<&Image::scale>("scale", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 64.0, .flags = animated});
     builder.property<&Image::tint>("tint", {.invalidation = Invalidation::kPaint, .flags = animated});
     builder.property<&Image::radius>("radius", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = 4096.0, .flags = animated});

@@ -5,6 +5,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/text/Gradient.hpp"
@@ -31,14 +32,8 @@ class PropertyWriter final {
     [[nodiscard]] static core::Json toJson(Theme::Color value);
 
     // Writes the name of a value among the names of a choice.
-    template <typename T> [[nodiscard]] static core::Json toChoice(const T& value, std::span<const std::pair<std::string_view, T>> choices) {
-        for (const auto& [name, choice] : choices) {
-            if (choice == value) {
-                return std::string(name);
-            }
-        }
-
-        return nullptr;
+    template <typename T> [[nodiscard]] static core::Json toChoice(T value) {
+        return std::string(core::EnumNames<T>::name(value));
     }
 };
 

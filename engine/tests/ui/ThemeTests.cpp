@@ -45,15 +45,15 @@ TEST_F(ThemeTest, ReadsEveryRoleByName) {
     EXPECT_EQ(Theme::colorFromName("informationText"), Theme::Color::InformationText);
     EXPECT_EQ(Theme::metricFromName("pageIndicatorSize"), Theme::Metric::PageIndicatorSize);
     EXPECT_EQ(Theme::metricFromName("chipRadius"), Theme::Metric::ChipRadius);
-    EXPECT_EQ(Theme::fontFromName("monospace"), Theme::Font::Monospace);
-    EXPECT_EQ(Theme::surfaceFromName("buttonPrimaryPressed"), Theme::Surface::ButtonPrimaryPressed);
-    EXPECT_EQ(Theme::surfaceFromName("slotHighlighted"), Theme::Surface::SlotHighlighted);
-    EXPECT_EQ(Theme::soundFromName("type"), Theme::Sound::Type);
+    EXPECT_EQ(core::EnumNames<Theme::Font>::fromName("monospace"), Theme::Font::Monospace);
+    EXPECT_EQ(core::EnumNames<Theme::Surface>::fromName("buttonPrimaryPressed"), Theme::Surface::ButtonPrimaryPressed);
+    EXPECT_EQ(core::EnumNames<Theme::Surface>::fromName("slotHighlighted"), Theme::Surface::SlotHighlighted);
+    EXPECT_EQ(core::EnumNames<Theme::Sound>::fromName("type"), Theme::Sound::Type);
     EXPECT_FALSE(Theme::colorFromName("purple").has_value());
     EXPECT_FALSE(Theme::metricFromName("width").has_value());
-    EXPECT_FALSE(Theme::fontFromName("huge").has_value());
-    EXPECT_FALSE(Theme::surfaceFromName("floor").has_value());
-    EXPECT_FALSE(Theme::soundFromName("click").has_value());
+    EXPECT_FALSE(core::EnumNames<Theme::Font>::fromName("huge").has_value());
+    EXPECT_FALSE(core::EnumNames<Theme::Surface>::fromName("floor").has_value());
+    EXPECT_FALSE(core::EnumNames<Theme::Sound>::fromName("click").has_value());
 }
 
 TEST_F(ThemeTest, ShipsDarkAndLightThemes) {

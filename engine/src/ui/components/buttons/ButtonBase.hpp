@@ -42,8 +42,8 @@ class ButtonBase : public Component {
         builder.template property<&ButtonBase::text>("text", {.invalidation = measured});
         builder.template property<&ButtonBase::icon>("icon", {.invalidation = measured, .flags = inspected});
         builder.template custom<&ButtonBase::readIconColor, &ButtonBase::writeIconColor>("iconColor", {.invalidation = Invalidation::kPaint});
-        builder.template choice<Widgets::kIconPlacements, &ButtonBase::content, &Widgets::ButtonContent::iconPlacement>("iconPlacement", {.invalidation = Invalidation::kLayout, .flags = inspected});
-        builder.template choice<Typography::kAlignments, &ButtonBase::content, &Widgets::ButtonContent::justify>("justify", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template choice<&ButtonBase::content, &Widgets::ButtonContent::iconPlacement>("iconPlacement", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template choiceOf<Typography::kAlignments, &ButtonBase::content, &Widgets::ButtonContent::justify>("justify", {.invalidation = Invalidation::kLayout, .flags = inspected});
     }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;

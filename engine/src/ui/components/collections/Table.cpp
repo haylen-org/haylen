@@ -158,12 +158,12 @@ void Table::readColumns(PropertyReader& reader, std::string_view name, Invalidat
         }
 
         if (const auto align = entry.find("align"); align != entry.end()) {
-            const auto found = align->is_string() ? std::ranges::find(Typography::kAlignments, align->get<std::string>(), &std::pair<std::string_view, Alignment>::first) : Typography::kAlignments.end();
-            if (found == Typography::kAlignments.end()) {
+            const std::optional<Alignment> found = align->is_string() ? core::EnumNames<Alignment>::fromName(align->get_ref<const std::string&>()) : std::nullopt;
+            if (!found || std::ranges::find(Typography::kAlignments, *found) == Typography::kAlignments.end()) {
                 reader.fail(name, "has an \"align\" other than \"start\", \"center\" or \"end\"");
             }
 
-            column.align = found->second;
+            column.align = *found;
         }
 
         parsed.push_back(std::move(column));
@@ -175,7 +175,7 @@ void Table::readColumns(PropertyReader& reader, std::string_view name, Invalidat
 core::Json Table::writeColumns(std::string_view) const {
     core::Json list = core::Json::array();
     for (const Column& column : columns) {
-        core::Json entry{{"text", PropertyWriter::toJson(column.text)}, {"align", PropertyWriter::toChoice<Alignment>(column.align, Typography::kAlignments)}};
+        core::Json entry{{"text", PropertyWriter::toJson(column.text)}, {"align", PropertyWriter::toChoice(column.align)}};
         if (column.width) {
             entry["width"] = PropertyWriter::toJson(*column.width);
         }

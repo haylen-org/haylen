@@ -18,7 +18,7 @@ void TouchStick::describe(KindBuilder<TouchStick>& builder) {
     builder.property<&TouchStick::action>("action", {.invalidation = Invalidation::kNone, .flags = inspected});
     builder.property<&TouchStick::radius>("radius", {.invalidation = Invalidation::kPaint, .minimum = 8.0, .maximum = 2048.0, .flags = animated});
     builder.property<&TouchStick::deadZone>("deadZone", {.invalidation = Invalidation::kNone, .minimum = 0.0, .maximum = 0.95, .flags = animated});
-    builder.choice<kModes, &TouchStick::mode>("mode", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<&TouchStick::mode>("mode", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&TouchStick::touchOnly>("touchOnly", {.invalidation = Invalidation::kNone, .flags = inspected});
 }
 

@@ -90,7 +90,7 @@ void Style::readMetrics(Style& style, const core::Json& section, const std::stri
 // A surface is read whole once its image arrives, since images load when they first draw, so only its keys and the path of its image are checked here.
 void Style::readSurfaces(Style& style, const core::Json& section, const std::string& subject, const std::string& inside) {
     for (const auto& [key, surface] : section.items()) {
-        const std::optional<Theme::Surface> role = Theme::surfaceFromName(key);
+        const std::optional<Theme::Surface> role = core::EnumNames<Theme::Surface>::fromName(key);
         if (!role) {
             throw std::invalid_argument(subject + " has no surface named \"" + key + "\".");
         }
@@ -112,7 +112,7 @@ void Style::readSurfaces(Style& style, const core::Json& section, const std::str
 // A sound set to `false` plays nothing, whatever the theme gives the interaction.
 void Style::readSounds(Style& style, const core::Json& section, const std::string& subject, const std::string& inside) {
     for (const auto& [key, value] : section.items()) {
-        const std::optional<Theme::Sound> role = Theme::soundFromName(key);
+        const std::optional<Theme::Sound> role = core::EnumNames<Theme::Sound>::fromName(key);
         if (!role) {
             throw std::invalid_argument(subject + " has no sound named \"" + key + "\".");
         }
@@ -135,7 +135,7 @@ void Style::readSounds(Style& style, const core::Json& section, const std::strin
 
 void Style::readFonts(Style& style, const core::Json& section, const std::string& subject, const std::string& inside) {
     for (const auto& [key, value] : section.items()) {
-        const std::optional<Theme::Font> role = Theme::fontFromName(key);
+        const std::optional<Theme::Font> role = core::EnumNames<Theme::Font>::fromName(key);
         if (!role) {
             throw std::invalid_argument(subject + " has no font role named \"" + key + "\".");
         }

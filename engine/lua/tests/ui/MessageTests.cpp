@@ -412,7 +412,7 @@ TEST_F(MessageTest, UpdatesAndDismissesMessagesAndTellsWhyEachLeft) {
     // clang-format off
     static_cast<void>(upload->dismissed.connect([&heard](haylen::ui::Message& left) {
         ASSERT_TRUE(left.getReason().has_value());
-        heard.emplace_back(haylen::ui::Message::reasonName(*left.getReason()));
+        heard.emplace_back(haylen::core::EnumNames<haylen::ui::Message::Reason>::name(*left.getReason()));
     }));
     // clang-format on
     frames(getTransitionFrames());

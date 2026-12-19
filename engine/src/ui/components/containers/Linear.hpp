@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
@@ -23,6 +24,15 @@ namespace haylen::ui {
 // Lays children out in a line, down a column or across a row, sharing extra space among children that grow within their size bounds and placing the rest by `justify`. A row that wraps breaks its children into lines, which share the height of the row, and the children of a row that align by their baselines line up the first lines of their text.
 class Linear : public Component {
   public:
+    enum class Justify : std::uint8_t {
+        Start,
+        Center,
+        End,
+        SpaceBetween,
+        SpaceAround,
+        SpaceEvenly,
+    };
+
     explicit Linear(bool isHorizontal) : horizontal(isHorizontal) {}
 
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
@@ -35,8 +45,8 @@ class Linear : public Component {
         const core::TypeDescriptor::Flags inspected{.inspect = true};
         builder.template property<&Linear::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxGap, .flags = {.inspect = true}});
         builder.template property<&Linear::padding>("padding", {.invalidation = Invalidation::kLayout});
-        builder.template choice<kJustify, &Linear::justify>("justify", {.invalidation = Invalidation::kLayout, .flags = inspected});
-        builder.template choice<Component::kAlignments, &Linear::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template choice<&Linear::justify>("justify", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template choice<&Linear::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = inspected});
     }
 
     // Describes how a row wraps its children into lines, which only rows take, since a column has no height to wrap at until it is drawn.
@@ -62,15 +72,6 @@ class Linear : public Component {
     // How far a measured width may pass the width it was measured at and still count as fitting, which covers the rounding of the sums of a layout.
     static constexpr float kFitSlack = 0.01F;
 
-    enum class Justify : std::uint8_t {
-        Start,
-        Center,
-        End,
-        SpaceBetween,
-        SpaceAround,
-        SpaceEvenly,
-    };
-
     // A child on its way to its place: the length it starts from along the main axis, the length it takes and whether it still grows.
     struct Slot {
         Component* child = nullptr;
@@ -79,14 +80,6 @@ class Linear : public Component {
         bool growing = false;
     };
 
-    static constexpr std::array<std::pair<std::string_view, Justify>, 6> kJustify{{
-        {"start", Justify::Start},
-        {"center", Justify::Center},
-        {"end", Justify::End},
-        {"spaceBetween", Justify::SpaceBetween},
-        {"spaceAround", Justify::SpaceAround},
-        {"spaceEvenly", Justify::SpaceEvenly},
-    }};
     [[nodiscard]] float getLineGap(Context& context) const;
     [[nodiscard]] Alignment getChildAlignment(const Component& child) const noexcept;
     [[nodiscard]] bool isBaselineAligned(const Component& child) const noexcept;
@@ -123,3 +116,18 @@ class Linear : public Component {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Linear::Justify> : EnumTable<haylen::ui::Linear::Justify> {
+    static constexpr std::array<Entry, 6> kNames{{
+        {"start", Value::Start},
+        {"center", Value::Center},
+        {"end", Value::End},
+        {"spaceBetween", Value::SpaceBetween},
+        {"spaceAround", Value::SpaceAround},
+        {"spaceEvenly", Value::SpaceEvenly},
+    }};
+};
+
+} // namespace haylen::core

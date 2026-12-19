@@ -56,18 +56,4 @@ bool Transition::isGeometry(Property property) noexcept {
     return false;
 }
 
-std::optional<Transition::Property> Transition::propertyFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kPropertyNames, name, &std::pair<std::string_view, Property>::first);
-    return found != kPropertyNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Transition::propertyName(Property value) noexcept {
-    return kPropertyNames[static_cast<std::size_t>(value)].first;
-}
-
-std::optional<Transition::Category> Transition::categoryFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kCategoryNames, name, &std::pair<std::string_view, Category>::first);
-    return found != kCategoryNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
 } // namespace haylen::ui

@@ -18,7 +18,7 @@ void Grid::describe(KindBuilder<Grid>& builder) {
     builder.property<&Grid::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = {.inspect = true}});
     builder.property<&Grid::rowGap>("rowGap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = {.inspect = true}});
     builder.property<&Grid::padding>("padding", {.invalidation = Invalidation::kLayout});
-    builder.choice<Component::kAlignments, &Grid::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.choice<&Grid::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
 }
 
 // Only columns that the app names bound the count that a minimum column width fits, so the property reads back only once the app named it.

@@ -66,8 +66,8 @@ void ButtonBase::paint(PaintContext& paintContext, Painter& painter) {
 
 Widgets::ButtonVariant ButtonBase::getButtonVariant() const noexcept {
     const std::string_view name = getVariant();
-    const auto found = std::ranges::find_if(Widgets::kButtonVariants, [name](const auto& choice) { return choice.first == name; });
-    return found != Widgets::kButtonVariants.end() ? found->second : Widgets::ButtonVariant::Default;
+    const auto found = std::ranges::find_if(core::EnumNames<Widgets::ButtonVariant>::kNames, [name](const auto& choice) { return choice.first == name; });
+    return found != core::EnumNames<Widgets::ButtonVariant>::kNames.end() ? found->second : Widgets::ButtonVariant::Default;
 }
 
 void ButtonBase::writeDefaultStyle(Context& context, ComponentStyle& style) const {

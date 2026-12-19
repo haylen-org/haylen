@@ -56,10 +56,10 @@ class TextEntry : public Component {
         builder.template property<&TextEntry::value>("value", {.invalidation = measured, .flags = inspected, .player = true});
         builder.template property<&TextEntry::placeholder>("placeholder", {.invalidation = measured});
         builder.template property<&TextEntry::maxLength>("maxLength", {.invalidation = Invalidation::kLayout, .minimum = 0, .maximum = kMaxLengthLimit, .flags = inspected});
-        builder.template choice<platform::TextInput::kReturnKeys, &TextEntry::returnKey>("returnKey", {.invalidation = Invalidation::kNone, .flags = inspected});
+        builder.template choice<&TextEntry::returnKey>("returnKey", {.invalidation = Invalidation::kNone, .flags = inspected});
         builder.template property<&TextEntry::autocorrect>("autocorrect", {.invalidation = Invalidation::kNone, .flags = inspected});
-        builder.template choice<platform::TextInput::kCapitalizations, &TextEntry::capitalization>("autocapitalize", {.invalidation = Invalidation::kNone, .flags = inspected});
-        builder.template choice<core::EnumNames<platform::TextInput::ContentType>::kNames, &TextEntry::contentType>("contentType", {.invalidation = Invalidation::kNone, .flags = inspected});
+        builder.template choice<&TextEntry::capitalization>("autocapitalize", {.invalidation = Invalidation::kNone, .flags = inspected});
+        builder.template choice<&TextEntry::contentType>("contentType", {.invalidation = Invalidation::kNone, .flags = inspected});
     }
 
     // The keyboard the entry types with, which also tells an entry of many lines and a password.

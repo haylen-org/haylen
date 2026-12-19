@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ui {
@@ -22,13 +23,6 @@ struct Scaling {
     static constexpr float kMinimumShortSide = 480.0F;
     static constexpr float kMinimumFactor = 0.25F;
     static constexpr float kMaximumFactor = 4.0F;
-    static constexpr std::array<std::pair<std::string_view, Mode>, 2> kModes{{
-        {"design", Mode::Design},
-        {"physical", Mode::Physical},
-    }};
-
-    [[nodiscard]] static std::optional<Mode> modeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view modeName(Mode value) noexcept;
 
     // Returns the design units one UI unit spans on a screen with the given framebuffer pixels per design unit, framebuffer pixels per point and visible area in design units.
     [[nodiscard]] float resolve(float pixelsPerUnit, float pixelsPerPoint, math::Vec2 visibleSize) const noexcept;
@@ -38,3 +32,14 @@ struct Scaling {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Scaling::Mode> : EnumTable<haylen::ui::Scaling::Mode> {
+    static constexpr std::array<Entry, 2> kNames{{
+        {"design", Value::Design},
+        {"physical", Value::Physical},
+    }};
+};
+
+} // namespace haylen::core

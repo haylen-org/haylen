@@ -12,7 +12,7 @@ namespace haylen::ui {
 void Stack::describe(KindBuilder<Stack>& builder) {
     builder.name("Stack");
     builder.property<&Stack::padding>("padding", {.invalidation = Invalidation::kLayout});
-    builder.choice<Component::kAlignments, &Stack::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.choice<&Stack::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
 }
 
 math::Vec2 Stack::measureContent(LayoutContext& layout, const Constraints& constraints) {

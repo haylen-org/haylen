@@ -30,7 +30,7 @@ void DataGrid::describe(KindBuilder<DataGrid>& builder) {
     builder.event<Edited>();
     builder.property<&DataGrid::sortColumn>("sortColumn", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = inspected});
     builder.property<&DataGrid::sortDescending>("sortDescending", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = inspected});
-    builder.choice<kSelectionUnits, &DataGrid::unit>("selectionUnit", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choice<&DataGrid::unit>("selectionUnit", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&DataGrid::selectedColumn>("selectedColumn", {.invalidation = Invalidation::kPaint, .flags = inspected, .player = true});
 }
 

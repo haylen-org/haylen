@@ -72,77 +72,6 @@ template <> struct Type<haylen::ui::Router> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::ui::NavigationTransition::Effect> {
-    static std::optional<haylen::ui::NavigationTransition::Effect> fromName(std::string_view name) {
-        return haylen::ui::NavigationTransition::effectFromName(name);
-    }
-    static std::string_view name(haylen::ui::NavigationTransition::Effect value) {
-        return haylen::ui::NavigationTransition::effectName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::ui::Presentation::Style> {
-    static std::optional<haylen::ui::Presentation::Style> fromName(std::string_view name) {
-        return haylen::ui::Presentation::styleFromName(name);
-    }
-    static std::string_view name(haylen::ui::Presentation::Style value) {
-        return haylen::ui::Presentation::styleName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::ui::Router::Type> {
-    static std::optional<haylen::ui::Router::Type> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::ui::Router::kTypeNames, name, &std::pair<std::string_view, haylen::ui::Router::Type>::first);
-        return found != haylen::ui::Router::kTypeNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::ui::Router::Type value) {
-        return std::ranges::find(haylen::ui::Router::kTypeNames, value, &std::pair<std::string_view, haylen::ui::Router::Type>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::ui::Presentation::Size> {
-    static std::optional<haylen::ui::Presentation::Size> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::ui::Presentation::kSizeNames, name, &std::pair<std::string_view, haylen::ui::Presentation::Size>::first);
-        return found != haylen::ui::Presentation::kSizeNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::ui::Presentation::Size value) {
-        return std::ranges::find(haylen::ui::Presentation::kSizeNames, value, &std::pair<std::string_view, haylen::ui::Presentation::Size>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::ui::Navigation::Alert::Style> {
-    static std::optional<haylen::ui::Navigation::Alert::Style> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::ui::Navigation::Alert::kStyleNames, name, &std::pair<std::string_view, haylen::ui::Navigation::Alert::Style>::first);
-        return found != haylen::ui::Navigation::Alert::kStyleNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::ui::Navigation::Alert::Style value) {
-        return std::ranges::find(haylen::ui::Navigation::Alert::kStyleNames, value, &std::pair<std::string_view, haylen::ui::Navigation::Alert::Style>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::ui::Navigation::Alert::Role> {
-    static std::optional<haylen::ui::Navigation::Alert::Role> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::ui::Navigation::Alert::kRoleNames, name, &std::pair<std::string_view, haylen::ui::Navigation::Alert::Role>::first);
-        return found != haylen::ui::Navigation::Alert::kRoleNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::ui::Navigation::Alert::Role value) {
-        return std::ranges::find(haylen::ui::Navigation::Alert::kRoleNames, value, &std::pair<std::string_view, haylen::ui::Navigation::Alert::Role>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::ui::Screen::State> {
-    static std::optional<haylen::ui::Screen::State> fromName(std::string_view name) {
-        return haylen::ui::Screen::stateFromName(name);
-    }
-    static std::string_view name(haylen::ui::Screen::State value) {
-        return haylen::ui::Screen::stateName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::ui {
 
 haylen::ui::Navigation& NavigationBinding::getNavigation(lua_State* L) {
@@ -438,12 +367,12 @@ std::vector<haylen::ui::Presentation::Detent> NavigationBinding::readDetents(lua
         }
 
         const std::string_view name = lua_type(L, -1) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, -1) : std::string_view{};
-        const auto found = std::ranges::find(haylen::ui::Presentation::kDetentNames, name, &std::pair<std::string_view, haylen::ui::Presentation::Detent::Kind>::first);
-        if (found == haylen::ui::Presentation::kDetentNames.end()) {
+        const std::optional<haylen::ui::Presentation::Detent::Kind> kind = haylen::core::EnumNames<haylen::ui::Presentation::Detent::Kind>::fromName(name);
+        if (!kind || *kind == haylen::ui::Presentation::Detent::Kind::Height) {
             luaL_error(L, "A detent is \"medium\", \"large\", \"fit\" or a height in UI units, not %s.", luaL_tolstring(L, -1, nullptr));
         }
 
-        detents.push_back({.kind = found->second});
+        detents.push_back({.kind = *kind});
         lua_pop(L, 1);
     }
 
@@ -528,7 +457,7 @@ void NavigationBinding::settleResult(const lua::Promise& promise, const haylen::
         return;
     }
 
-    promise.resolve(std::string(haylen::ui::Message::reasonName(*message.getReason())));
+    promise.resolve(std::string(haylen::core::EnumNames<haylen::ui::Message::Reason>::name(*message.getReason())));
 }
 
 // The promise of the result lives in the userdata, so it lasts while Lua holds the object, and a userdata pushed again for an object that left makes a promise that already holds its result.
@@ -573,7 +502,7 @@ void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<h
                 lua_setfield(main, -2, "presentation");
                 lua::JsonConverter::push(main, left.getResult());
                 lua_setfield(main, -2, "result");
-                lua::Stack::push(main, haylen::ui::Presentation::reasonName(*left.getReason()));
+                lua::Stack::push(main, haylen::core::EnumNames<haylen::ui::Presentation::Reason>::name(*left.getReason()));
                 lua_setfield(main, -2, "reason");
                 lua::Runtime::protectedCall(main, 1, 0);
             });
@@ -712,7 +641,7 @@ void NavigationBinding::connectMessage(lua_State* L, haylen::core::Signal<haylen
             pushObject(main, message.shared_from_this());
             lua_setfield(main, -2, "message");
             if (message.getReason()) {
-                lua::Stack::push(main, haylen::ui::Message::reasonName(*message.getReason()));
+                lua::Stack::push(main, haylen::core::EnumNames<haylen::ui::Message::Reason>::name(*message.getReason()));
                 lua_setfield(main, -2, "reason");
             }
 
@@ -1178,7 +1107,7 @@ int NavigationBinding::presentationScreen(lua_State* L) {
 }
 
 int NavigationBinding::presentationStyle(lua_State* L) {
-    lua::Stack::push(L, haylen::ui::Presentation::styleName(lua::Userdata::check<haylen::ui::Presentation>(L, 1).getStyle()));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::Presentation::Style>::name(lua::Userdata::check<haylen::ui::Presentation>(L, 1).getStyle()));
     return 1;
 }
 
@@ -1235,7 +1164,7 @@ int NavigationBinding::messageDismiss(lua_State* L) {
 }
 
 int NavigationBinding::messageStyle(lua_State* L) {
-    lua::Stack::push(L, haylen::ui::Message::styleName(lua::Userdata::check<haylen::ui::Message>(L, 1).getStyle()));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::Message::Style>::name(lua::Userdata::check<haylen::ui::Message>(L, 1).getStyle()));
     return 1;
 }
 

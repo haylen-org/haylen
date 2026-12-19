@@ -356,14 +356,6 @@ TEST_F(NodeEventTest, KeepsThePressesOfTouchButtonsToThemselves) {
     EXPECT_TRUE(findLastEvent("press").value.empty());
 }
 
-TEST_F(NodeEventTest, NamesTheEventsEveryKindReports) {
-    for (std::size_t index = 0; index < haylen::ui::Component::kNoticeNames.size(); ++index) {
-        EXPECT_EQ(haylen::ui::Component::noticeFromName(haylen::ui::Component::kNoticeNames[index]), static_cast<Notice>(index));
-    }
-
-    EXPECT_FALSE(haylen::ui::Component::noticeFromName("click").has_value());
-}
-
 // A click reaches a C++ listener by its type and a Lua handler as the table of its fields, and once both heard a few clicks, a click costs no allocation more than a click on an empty spot.
 TEST_F(NodeEventTest, DeliversAClickWithoutAllocating) {
     // clang-format off

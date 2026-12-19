@@ -16,9 +16,9 @@ TEST(ScalingTest, ResolvesTheDesignUnitsOfAUiUnit) {
     EXPECT_FLOAT_EQ(scaling.resolve(2.0F, 2.0F, {1920.0F, 1080.0F}), 0.75F);
     EXPECT_FLOAT_EQ(scaling.resolve(1.0F, 2.0F, {1920.0F, 1080.0F}), 1.5F);
     EXPECT_FLOAT_EQ(scaling.resolve(0.5F, 3.0F, {2400.0F, 1080.0F}), 2.25F);
-    EXPECT_EQ(Scaling::modeFromName("physical"), Scaling::Mode::Physical);
-    EXPECT_EQ(Scaling::modeName(Scaling::Mode::Design), "design");
-    EXPECT_FALSE(Scaling::modeFromName("huge").has_value());
+    EXPECT_EQ(core::EnumNames<Scaling::Mode>::fromName("physical"), Scaling::Mode::Physical);
+    EXPECT_EQ(core::EnumNames<Scaling::Mode>::name(Scaling::Mode::Design), "design");
+    EXPECT_FALSE(core::EnumNames<Scaling::Mode>::fromName("huge").has_value());
 }
 
 } // namespace haylen::ui
