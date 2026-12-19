@@ -1,0 +1,114 @@
+#include "gpu/PipelineRules.hpp"
+
+#include "gpu/ImageInfo.hpp"
+#include "gpu/ImageRules.hpp"
+#include "haylen/gpu/ContractError.hpp"
+
+namespace haylen::gpu {
+
+PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc, const ProgramSlots::Description& program, const Device::Capabilities& capabilities) {
+    checkColorTargets(desc, capabilities);
+    checkDepthStencil(desc);
+    checkVertexLayout(desc);
+    checkSamples(desc, capabilities);
+
+    Description description{.program = program, .bufferCount = desc.buffers.size(), .indexType = desc.indexType};
+    for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
+        description.buffers[index] = desc.buffers[index];
+    }
+
+    Targets& targets = description.targets;
+    targets.swapchain = desc.swapchain;
+    if (desc.swapchain) {
+        return description;
+    }
+
+    for (const Device::ColorTarget& color : desc.colors) {
+        targets.colors[targets.colorCount++] = color.format;
+    }
+
+    targets.depthStencil = desc.depthStencil.format;
+    targets.sampleCount = desc.sampleCount;
+    return description;
+}
+
+// A device without independent blending applies the blend and the write mask of the first color to every color, so the engine never asks it for different ones.
+void PipelineRules::checkColorTargets(const Device::PipelineDesc& desc, const Device::Capabilities& capabilities) {
+    if (desc.colors.size() > Device::kMaxColorTargets || (desc.colors.empty() && !desc.depthStencil.format)) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+
+    for (const Device::ColorTarget& color : desc.colors) {
+        if (!capabilities.independentBlend && (color.blend != desc.colors.front().blend || color.writeMask != desc.colors.front().writeMask)) {
+            throw ContractError(ContractError::Rule::Pipeline);
+        }
+
+        if (desc.swapchain) {
+            continue;
+        }
+
+        if (ImageInfo::isDepth(color.format) || !capabilities.getFormat(color.format).render) {
+            throw ContractError(ContractError::Rule::Pipeline);
+        }
+
+        if (color.blend.enabled && !capabilities.getFormat(color.format).blend) {
+            throw ContractError(ContractError::Rule::Pipeline);
+        }
+    }
+}
+
+void PipelineRules::checkDepthStencil(const Device::PipelineDesc& desc) {
+    const Device::DepthStencil& state = desc.depthStencil;
+    if (state.format && !ImageInfo::isDepth(*state.format)) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+
+    if (!state.format && (state.depthWrite || state.depthCompare != Device::CompareFunction::Always || state.stencilEnabled)) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+
+    if (state.stencilEnabled && state.format && !ImageInfo::hasStencil(*state.format)) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+}
+
+void PipelineRules::checkVertexLayout(const Device::PipelineDesc& desc) {
+    if (desc.buffers.size() > Device::kMaxVertexBuffers || desc.attributes.size() > Device::kMaxAttributes) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+
+    for (const Device::VertexBufferLayout& layout : desc.buffers) {
+        if (layout.stride <= 0) {
+            throw ContractError(ContractError::Rule::Pipeline);
+        }
+    }
+
+    for (const Device::VertexAttribute& attribute : desc.attributes) {
+        if (attribute.buffer < 0 || attribute.buffer >= static_cast<int>(desc.buffers.size())) {
+            throw ContractError(ContractError::Rule::Pipeline);
+        }
+
+        if (attribute.location < 0 || attribute.location >= static_cast<int>(Device::kMaxAttributes) || attribute.offset < 0) {
+            throw ContractError(ContractError::Rule::Pipeline);
+        }
+    }
+}
+
+// An offscreen pipeline draws with the samples that every one of its attachments takes, while a pipeline of the swapchain takes the samples of the swapchain.
+void PipelineRules::checkSamples(const Device::PipelineDesc& desc, const Device::Capabilities& capabilities) {
+    if (desc.swapchain) {
+        return;
+    }
+
+    for (const Device::ColorTarget& color : desc.colors) {
+        if (!ImageRules::takesSamples(capabilities, color.format, desc.sampleCount)) {
+            throw ContractError(ContractError::Rule::Pipeline);
+        }
+    }
+
+    if (desc.depthStencil.format && !ImageRules::takesSamples(capabilities, *desc.depthStencil.format, desc.sampleCount)) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+}
+
+} // namespace haylen::gpu

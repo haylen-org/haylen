@@ -6,7 +6,7 @@
 
 namespace haylen::gpu {
 
-void SamplerRules::check(const Device::SamplerDesc& desc, const Device::Capabilities& capabilities) {
+SamplerRules::Description SamplerRules::check(const Device::SamplerDesc& desc, const Device::Capabilities& capabilities) {
     const bool linear = desc.minification == Device::Filter::Linear && desc.magnification == Device::Filter::Linear && desc.mipmap == Device::Filter::Linear;
     if (desc.maxAnisotropy < 1 || desc.maxAnisotropy > capabilities.maxAnisotropy || (desc.maxAnisotropy > 1 && !linear)) {
         throw ContractError(ContractError::Rule::Sampler);
@@ -18,6 +18,19 @@ void SamplerRules::check(const Device::SamplerDesc& desc, const Device::Capabili
 
     if (readsBorder(desc) && !capabilities.borderColors) {
         throw ContractError(ContractError::Rule::Sampler);
+    }
+
+    const bool filters = desc.minification == Device::Filter::Linear || desc.magnification == Device::Filter::Linear || desc.mipmap == Device::Filter::Linear;
+    return {.comparison = desc.compare.has_value(), .filters = filters};
+}
+
+void SamplerRules::checkBound(const Description& sampler, Device::SamplerType slot) {
+    if ((slot == Device::SamplerType::Comparison) != sampler.comparison) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+
+    if (slot == Device::SamplerType::NonFiltering && sampler.filters) {
+        throw ContractError(ContractError::Rule::Bindings);
     }
 }
 

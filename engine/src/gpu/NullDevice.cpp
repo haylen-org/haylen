@@ -7,7 +7,7 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
-#include "gpu/PassRules.hpp"
+#include "gpu/PipelineRules.hpp"
 #include "gpu/PixelConverter.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
@@ -120,22 +120,18 @@ Device::Image NullDevice::makeView(const ViewDesc& desc) {
 }
 
 Device::Sampler NullDevice::makeSampler(const SamplerDesc& desc) {
-    SamplerRules::check(desc, features);
+    const SamplerRules::Description description = SamplerRules::check(desc, features);
     requireRoom(samplers.size(), kSamplerPoolSize, "The graphics device has no room for another sampler. At most {} samplers can exist at once.");
     const std::uint64_t id = nextId++;
-    SamplerDesc kept = desc;
-    kept.label = {};
-    samplers.emplace(id, kept);
+    SamplerState state{.desc = desc, .description = description};
+    state.desc.label = {};
+    samplers.emplace(id, state);
     return {id};
 }
 
 Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
-    ProgramSlots::check(desc, features);
-    if (std::ranges::any_of(desc.blocks, [this](const BlockBinding& block) { return block.size > features.maxUniformBlockSize; })) {
-        throw ContractError(ContractError::Rule::Program);
-    }
-
-    ProgramRecord program{.blocks = {desc.blocks.begin(), desc.blocks.end()}, .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .vertexBytes = desc.vertex.bytecode.size(), .fragmentBytes = desc.fragment.bytecode.size()};
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, features);
+    ProgramRecord program{.blocks = {desc.blocks.begin(), desc.blocks.end()}, .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .vertexBytes = desc.vertex.bytecode.size(), .fragmentBytes = desc.fragment.bytecode.size(), .slots = slots};
 
     // SPIR-V comes as the words of a module, the language of a port as the bytes its shader tool wrote, and every other language as text.
     if (language == Language::Spirv && (desc.vertex.bytecode.empty() || desc.fragment.bytecode.empty() || desc.vertex.bytecode.size() % 4 != 0 || desc.fragment.bytecode.size() % 4 != 0)) {
@@ -156,107 +152,17 @@ Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
     return {id};
 }
 
-// A device without independent blending applies the blend and the write mask of the first color to every color, so the engine never asks it for different ones.
-void NullDevice::checkColorTargets(const PipelineDesc& desc) const {
-    if (desc.colors.size() > kMaxColorTargets || (desc.colors.empty() && !desc.depthStencil.format)) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-
-    for (const ColorTarget& color : desc.colors) {
-        if (!features.independentBlend && (color.blend != desc.colors.front().blend || color.writeMask != desc.colors.front().writeMask)) {
-            throw ContractError(ContractError::Rule::Pipeline);
-        }
-
-        if (desc.swapchain) {
-            continue;
-        }
-
-        if (ImageInfo::isDepth(color.format) || !features.getFormat(color.format).render) {
-            throw ContractError(ContractError::Rule::Pipeline);
-        }
-
-        if (color.blend.enabled && !features.getFormat(color.format).blend) {
-            throw ContractError(ContractError::Rule::Pipeline);
-        }
-    }
-}
-
-void NullDevice::checkDepthStencilState(const PipelineDesc& desc) {
-    const DepthStencil& state = desc.depthStencil;
-    if (state.format && !ImageInfo::isDepth(*state.format)) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-
-    if (!state.format && (state.depthWrite || state.depthCompare != CompareFunction::Always || state.stencilEnabled)) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-
-    if (state.stencilEnabled && state.format && !ImageInfo::hasStencil(*state.format)) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-}
-
-void NullDevice::checkVertexLayout(const PipelineDesc& desc) const {
-    if (desc.buffers.size() > kMaxVertexBuffers || desc.attributes.size() > kMaxAttributes) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-
-    for (const VertexBufferLayout& layout : desc.buffers) {
-        if (layout.stride <= 0) {
-            throw ContractError(ContractError::Rule::Pipeline);
-        }
-    }
-
-    for (const VertexAttribute& attribute : desc.attributes) {
-        if (attribute.buffer < 0 || attribute.buffer >= static_cast<int>(desc.buffers.size())) {
-            throw ContractError(ContractError::Rule::Pipeline);
-        }
-
-        if (attribute.location < 0 || attribute.location >= static_cast<int>(kMaxAttributes) || attribute.offset < 0) {
-            throw ContractError(ContractError::Rule::Pipeline);
-        }
-    }
-
-    if (desc.swapchain) {
-        return;
-    }
-
-    // An offscreen pipeline draws with the samples that every one of its attachments takes.
-    for (const ColorTarget& color : desc.colors) {
-        if (!ImageRules::takesSamples(features, color.format, desc.sampleCount)) {
-            throw ContractError(ContractError::Rule::Pipeline);
-        }
-    }
-
-    if (desc.depthStencil.format && !ImageRules::takesSamples(features, *desc.depthStencil.format, desc.sampleCount)) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-}
-
 Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
-    if (!programs.contains(desc.program.id)) {
+    const auto program = programs.find(desc.program.id);
+    if (program == programs.end()) {
         throw ContractError(ContractError::Rule::MissingObject);
     }
 
-    checkColorTargets(desc);
-    checkDepthStencilState(desc);
-    checkVertexLayout(desc);
-
-    PipelineState state{.program = desc.program, .buffers = {desc.buffers.begin(), desc.buffers.end()}, .indexType = desc.indexType};
-    state.firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask;
-    state.targets.swapchain = desc.swapchain;
-    if (!desc.swapchain) {
-        for (const ColorTarget& color : desc.colors) {
-            state.targets.colors[state.targets.colorCount++] = color.format;
-        }
-
-        state.targets.depthStencil = desc.depthStencil.format;
-        state.targets.sampleCount = desc.sampleCount;
-    }
+    const PipelineState state{.description = PipelineRules::check(desc, program->second.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask};
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
     const std::uint64_t id = nextId++;
-    pipelines.emplace(id, std::move(state));
+    pipelines.emplace(id, state);
     return {id};
 }
 
@@ -297,6 +203,7 @@ void NullDevice::destroy(Program program) noexcept {
 }
 
 void NullDevice::destroy(Pipeline pipeline) noexcept {
+    rules.destroy(pipeline);
     pipelines.erase(pipeline.id);
 }
 
@@ -318,46 +225,26 @@ const NullDevice::BufferState& NullDevice::getBuffer(Buffer buffer) const {
     return found->second;
 }
 
-const ImageRules::Description& NullDevice::getImage(Image image) const {
+const ImageRules::Description* NullDevice::findImage(Image image) const noexcept {
     const auto found = images.find(image.id);
-    if (found == images.end()) {
+    return found == images.end() ? nullptr : &found->second;
+}
+
+const ImageRules::Description& NullDevice::getImage(Image image) const {
+    const ImageRules::Description* description = findImage(image);
+    if (description == nullptr) {
         throw ContractError(ContractError::Rule::MissingObject);
     }
 
-    return found->second;
-}
-
-void NullDevice::requirePass() const {
-    if (!pass) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-}
-
-void NullDevice::requireNoPass(ContractError::Rule broken) const {
-    if (pass) {
-        throw ContractError(broken);
-    }
-}
-
-const NullDevice::PipelineState& NullDevice::getAppliedPipeline() const {
-    requirePass();
-
-    if (!applied.isValid()) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
-    return pipelines.at(applied.id);
+    return *description;
 }
 
 void NullDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
-    requireNoPass(ContractError::Rule::BufferWrite);
+    rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferState& state = getBuffer(buffer);
     BufferRules::checkWrite(state.description, offset, data.size());
-
-    // A device records the write into a dynamic buffer as a copy between the passes around it.
-    if (state.description.update == BufferUpdate::Dynamic) {
-        interruptedSincePass = true;
-    } else {
+    rules.writeBuffer(state.description.update);
+    if (state.description.update != BufferUpdate::Dynamic) {
         writeStream(state, offset, data.size());
     }
 
@@ -388,18 +275,14 @@ void NullDevice::writeStream(BufferState& state, std::size_t offset, std::size_t
 }
 
 void NullDevice::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
-    requireNoPass(ContractError::Rule::BufferWrite);
+    rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRules::checkCopy(source, getBuffer(source).description, sourceOffset, destination, getBuffer(destination).description, destinationOffset, size);
-    interruptedSincePass = true;
+    rules.copyBuffer();
     ++currentFrame.bufferCopies;
 }
 
 void NullDevice::writeImages(std::span<const ImageWrite> writes) {
-    if (pass || recordedPasses > 0 || mipmapsGenerated || imagesWritten) {
-        throw ContractError(ContractError::Rule::ImageWrite);
-    }
-
-    imagesWritten = true;
+    rules.writeImages();
 
     std::size_t bytes = 0;
     for (const ImageWrite& write : writes) {
@@ -426,40 +309,10 @@ void NullDevice::writeImages(std::span<const ImageWrite> writes) {
 }
 
 void NullDevice::generateMipmaps(Image image) {
-    requireNoPass(ContractError::Rule::Mipmaps);
+    rules.requireNoPass(ContractError::Rule::Mipmaps);
     ImageRules::checkMipmaps(getImage(image), features);
-    mipmapsGenerated = true;
-    interruptedSincePass = true;
+    rules.generateMipmaps();
     ++currentFrame.mipmapGenerations;
-}
-
-NullDevice::Targets NullDevice::describeOffscreenPass(const PassDesc& desc, OpenPass& opened) const {
-    const PassRules::Extent extent = PassRules::check(desc, features, [this](Image image) -> const ImageRules::Description& { return getImage(image); });
-
-    Targets targets;
-    std::size_t drawn = 0;
-    for (const ColorAttachment& color : desc.colors) {
-        opened.drawn[drawn++] = {.image = color.image, .mipLevel = color.mipLevel, .layer = color.layer};
-        if (color.resolve.isValid()) {
-            opened.drawn[drawn++] = {.image = color.resolve, .mipLevel = color.resolveMipLevel, .layer = color.resolveLayer};
-        }
-
-        targets.colors[targets.colorCount++] = getImage(color.image).format;
-    }
-
-    if (desc.depthStencil) {
-        const DepthStencilAttachment& depthStencil = *desc.depthStencil;
-        opened.drawn[drawn++] = {.image = depthStencil.image, .mipLevel = depthStencil.mipLevel, .layer = depthStencil.layer};
-        if (depthStencil.resolve.isValid()) {
-            opened.drawn[drawn++] = {.image = depthStencil.resolve, .mipLevel = depthStencil.resolveMipLevel, .layer = depthStencil.resolveLayer};
-        }
-
-        targets.depthStencil = getImage(depthStencil.image).format;
-    }
-
-    opened.drawnCount = drawn;
-    targets.sampleCount = extent.sampleCount;
-    return targets;
 }
 
 void NullDevice::recordPass(bool swapchain, int surface, Load load, math::Color clear, std::size_t colors) {
@@ -478,325 +331,79 @@ void NullDevice::recordPass(bool swapchain, int surface, Load load, math::Color 
     record.instances = 0;
 }
 
-// A device may present a surface once a pass into another surface leaves it, so the swapchain passes of a frame into one surface follow one another.
-void NullDevice::requireFollowingPasses(int surface) const {
-    bool left = false;
-    for (std::size_t index = recordedPasses; index > 0; --index) {
-        const PassRecord& record = currentFrame.passes[index - 1];
-        if (!record.swapchain) {
-            continue;
-        }
-
-        if (record.surface != surface) {
-            left = true;
-            continue;
-        }
-
-        if (left) {
-            throw ContractError(ContractError::Rule::Surface);
-        }
-
-        return;
-    }
-}
-
-// A multisampled window keeps no color across an offscreen pass or a debug group between its swapchain passes, so a swapchain pass that keeps what an earlier one of the frame drew follows it directly.
-void NullDevice::requireKeptSamples(int surface) const {
-    if (surfaceSamples == 1 || recordedPasses == 0) {
-        return;
-    }
-
-    const PassRecord& last = currentFrame.passes[recordedPasses - 1];
-    if (last.swapchain && last.surface == surface && !interruptedSincePass) {
-        return;
-    }
-
-    for (std::size_t index = 0; index < recordedPasses; ++index) {
-        const PassRecord& record = currentFrame.passes[index];
-        if (record.swapchain && record.surface == surface) {
-            throw ContractError(ContractError::Rule::Surface);
-        }
-    }
-}
-
 void NullDevice::beginPass(const PassDesc& desc) {
-    if (pass) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-
-    OpenPass opened{.debugGroups = debugGroups.size()};
-    const bool swapchain = desc.colors.empty() && !desc.depthStencil;
-    if (swapchain) {
-        if (desc.surface != 0 && !addedSurfaces.contains(desc.surface)) {
-            throw ContractError(ContractError::Rule::Surface);
-        }
-
-        requireFollowingPasses(desc.surface);
-
-        if (desc.load == Load::Keep) {
-            requireKeptSamples(desc.surface);
-        }
-
-        opened.targets.swapchain = true;
-    } else {
-        if (desc.surface != 0) {
-            throw ContractError(ContractError::Rule::Surface);
-        }
-
-        opened.targets = describeOffscreenPass(desc, opened);
-    }
-
-    pass = opened;
-    applied = {};
+    const bool added = desc.surface == 0 || addedSurfaces.contains(desc.surface);
+    const std::optional<int> samples = added ? std::optional<int>(surfaceSamples) : std::nullopt;
+    (void)rules.beginPass(desc, features, samples, [this](Image image) { return findImage(image); });
     appliedScissor = {};
     appliedUniforms.clear();
-    bindingsApplied = false;
-    interruptedSincePass = false;
 
     const bool firstColor = !desc.colors.empty();
-    recordPass(swapchain, desc.surface, firstColor ? desc.colors.front().load : desc.load, firstColor ? desc.colors.front().clear : desc.clear, desc.colors.size());
+    recordPass(desc.colors.empty() && !desc.depthStencil, desc.surface, firstColor ? desc.colors.front().load : desc.load, firstColor ? desc.colors.front().clear : desc.clear, desc.colors.size());
 }
 
 void NullDevice::applyViewport(const math::Rect& pixels) {
-    requirePass();
-
-    if (pixels.width < 0.0F || pixels.height < 0.0F) {
-        throw ContractError(ContractError::Rule::Draw);
-    }
+    rules.applyRectangle(pixels);
 }
 
 void NullDevice::applyScissor(const math::Rect& pixels) {
-    requirePass();
-
-    if (pixels.width < 0.0F || pixels.height < 0.0F) {
-        throw ContractError(ContractError::Rule::Draw);
-    }
-
+    rules.applyRectangle(pixels);
     appliedScissor = pixels;
 }
 
-// A pipeline draws into attachments of the formats and sample count of the pass, and a pipeline of the swapchain draws only into the swapchain.
 void NullDevice::applyPipeline(Pipeline pipeline) {
-    requirePass();
+    rules.requirePass();
     const auto found = pipelines.find(pipeline.id);
     if (found == pipelines.end()) {
         throw ContractError(ContractError::Rule::MissingObject);
     }
 
-    if (found->second.targets != pass->targets) {
-        throw ContractError(ContractError::Rule::PassAttachments);
-    }
-
-    applied = pipeline;
-    bindingsApplied = false;
-    appliedBlocks = 0;
-    bufferBlocks = 0;
+    rules.applyPipeline(pipeline, found->second.description);
     currentFrame.passes[recordedPasses - 1].masks.push_back(found->second.firstMask);
 }
 
-// A texture slot takes an image or a view of its type that the pass does not draw or resolve into at any mip level and layer the slot reads.
-void NullDevice::checkTexture(const TextureBinding& binding, Image image) const {
-    const ImageRules::Description& desc = getImage(image);
-    ImageRules::checkSampled(desc);
-    if (desc.type != binding.type || (desc.sampleCount > 1) != binding.multisampled) {
-        throw ContractError(ContractError::Rule::Bindings);
-    }
-
-    if (binding.multisampled && (features.getFormat(desc.format).sampledCounts & static_cast<unsigned>(desc.sampleCount)) == 0) {
-        throw ContractError(ContractError::Rule::Bindings);
-    }
-
-    if ((binding.sampleType == SampleType::Depth) != ImageInfo::isDepth(desc.format)) {
-        throw ContractError(ContractError::Rule::Bindings);
-    }
-
-    if (binding.sampleType == SampleType::Float && !features.getFormat(desc.format).filter) {
-        throw ContractError(ContractError::Rule::Bindings);
-    }
-
-    for (std::size_t index = 0; index < pass->drawnCount; ++index) {
-        const Subresource& drawn = pass->drawn[index];
-        if (ImageRules::reaches(image, desc, drawn.image, drawn.mipLevel, drawn.layer)) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-    }
-}
-
-void NullDevice::checkSampler(const SamplerBinding& binding, Sampler sampler) const {
-    const auto found = samplers.find(sampler.id);
-    if (found == samplers.end()) {
-        throw ContractError(ContractError::Rule::Bindings);
-    }
-
-    if ((binding.type == SamplerType::Comparison) != found->second.compare.has_value()) {
-        throw ContractError(ContractError::Rule::Bindings);
-    }
-
-    const SamplerDesc& desc = found->second;
-    const bool filters = desc.minification == Filter::Linear || desc.magnification == Filter::Linear || desc.mipmap == Filter::Linear;
-    if (binding.type == SamplerType::NonFiltering && filters) {
-        throw ContractError(ContractError::Rule::Bindings);
-    }
-}
-
+// A buffer that the bindings bind counts as bound in the frame, which no write of a stream buffer may follow.
 void NullDevice::applyBindings(const Bindings& bindings) {
-    const PipelineState& pipeline = getAppliedPipeline();
-    for (std::size_t index = 0; index < pipeline.buffers.size(); ++index) {
-        BufferState& buffer = getBuffer(bindings.vertexBuffers[index]);
-        BufferRules::checkVertex(buffer.description);
-        if (bindings.vertexOffsets[index] < 0 || static_cast<std::size_t>(bindings.vertexOffsets[index]) >= buffer.description.size) {
-            throw ContractError(ContractError::Rule::Bindings);
+    const auto bindBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
+        const auto found = buffers.find(buffer.id);
+        if (found == buffers.end()) {
+            return nullptr;
         }
 
-        buffer.boundFrame = frame;
-    }
-
-    if (pipeline.indexType != IndexType::None) {
-        BufferState& buffer = getBuffer(bindings.indexBuffer);
-        BufferRules::checkIndex(buffer.description);
-        if (bindings.indexOffset < 0) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
-        buffer.boundFrame = frame;
-    }
-
-    const ProgramRecord& program = programs.at(pipeline.program.id);
-    bufferBlocks = bindUniformBuffers(program, bindings);
-    for (const StorageBinding& storage : program.storageBuffers) {
-        const Buffer storageBuffer = bindings.storageBuffers[static_cast<std::size_t>(storage.slot)];
-        if (!storageBuffer.isValid()) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
-        BufferState& buffer = getBuffer(storageBuffer);
-        BufferRules::checkStorage(buffer.description, BufferRules::getStorageMinimum(storage));
-        buffer.boundFrame = frame;
-    }
-
-    for (const TextureBinding& texture : program.textures) {
-        checkTexture(texture, bindings.textures[static_cast<std::size_t>(texture.slot)]);
-    }
-
-    for (const SamplerBinding& sampler : program.samplers) {
-        checkSampler(sampler, bindings.samplers[static_cast<std::size_t>(sampler.slot)]);
-    }
-
-    bound = bindings;
-    bindingsApplied = true;
-}
-
-// A uniform block of the program reads the uniform buffer that the bindings name at its slot, which `applyUniforms` never fed since the pipeline, so no device has to choose between the two.
-std::uint32_t NullDevice::bindUniformBuffers(const ProgramRecord& program, const Bindings& bindings) {
-    std::uint32_t fed = 0;
-    for (const BlockBinding& block : program.blocks) {
-        const BufferRange& range = bindings.uniformBuffers[static_cast<std::size_t>(block.slot)];
-        if (!range.buffer.isValid()) {
-            continue;
-        }
-
-        const std::uint32_t bit = 1U << static_cast<unsigned>(block.slot);
-        if ((appliedBlocks & bit) != 0) {
-            throw ContractError(ContractError::Rule::Uniforms);
-        }
-
-        BufferState& buffer = getBuffer(range.buffer);
-        BufferRules::checkUniform(buffer.description, range.offset, block.size);
-        buffer.boundFrame = frame;
-        fed |= bit;
-    }
-
-    return fed;
+        found->second.boundFrame = frame;
+        return &found->second.description;
+    };
+    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
+        const auto found = samplers.find(sampler.id);
+        return found == samplers.end() ? nullptr : &found->second.description;
+    };
+    rules.applyBindings(bindings, features, bindBuffer, [this](Image image) { return findImage(image); }, findSampler);
 }
 
 void NullDevice::applyUniforms(int slot, std::span<const std::byte> data) {
-    const PipelineState& pipeline = getAppliedPipeline();
-    const ProgramRecord& program = programs.at(pipeline.program.id);
-    const auto block = std::ranges::find(program.blocks, slot, &BlockBinding::slot);
-    if (block == program.blocks.end()) {
-        throw ContractError(ContractError::Rule::Uniforms);
+    rules.applyUniforms(slot, data.size());
+    if (!recordingDraws) {
+        return;
     }
 
-    if (data.size() != block->size) {
-        throw ContractError(ContractError::Rule::Uniforms);
-    }
-
-    const std::uint32_t bit = 1U << static_cast<unsigned>(slot);
-    if ((bufferBlocks & bit) != 0) {
-        throw ContractError(ContractError::Rule::Uniforms);
-    }
-
-    appliedBlocks |= bit;
-
-    if (recordingDraws) {
-        const auto kept = std::ranges::find(appliedUniforms, slot, &std::pair<int, std::vector<std::byte>>::first);
-        if (kept == appliedUniforms.end()) {
-            appliedUniforms.emplace_back(slot, std::vector<std::byte>(data.begin(), data.end()));
-        } else {
-            kept->second.assign(data.begin(), data.end());
-        }
+    const auto kept = std::ranges::find(appliedUniforms, slot, &std::pair<int, std::vector<std::byte>>::first);
+    if (kept == appliedUniforms.end()) {
+        appliedUniforms.emplace_back(slot, std::vector<std::byte>(data.begin(), data.end()));
+    } else {
+        kept->second.assign(data.begin(), data.end());
     }
 }
 
 void NullDevice::applyStencilReference(std::uint8_t) {
-    requirePass();
+    rules.requirePass();
 }
 
 void NullDevice::applyBlendColor(math::Color) {
-    requirePass();
+    rules.requirePass();
 }
 
-void NullDevice::checkIndexRange(int first, int count) const {
-    const PipelineState& pipeline = pipelines.at(applied.id);
-    if (pipeline.indexType == IndexType::None) {
-        return;
-    }
-
-    const std::size_t indexSize = pipeline.indexType == IndexType::UInt16 ? 2 : 4;
-    const std::size_t end = static_cast<std::size_t>(bound.indexOffset) + (static_cast<std::size_t>(first) + static_cast<std::size_t>(count)) * indexSize;
-    if (end > getBuffer(bound.indexBuffer).description.size) {
-        throw ContractError(ContractError::Rule::Draw);
-    }
-}
-
-// Every buffer that steps once for each instance holds a record for each instance of the draw past its offset.
-void NullDevice::checkInstanceRange(int instances) const {
-    const PipelineState& pipeline = pipelines.at(applied.id);
-    for (std::size_t index = 0; index < pipeline.buffers.size(); ++index) {
-        const VertexBufferLayout& layout = pipeline.buffers[index];
-        if (!layout.perInstance) {
-            continue;
-        }
-
-        const std::size_t end = static_cast<std::size_t>(bound.vertexOffsets[index]) + static_cast<std::size_t>(instances) * static_cast<std::size_t>(layout.stride);
-        if (end > getBuffer(bound.vertexBuffers[index]).description.size) {
-            throw ContractError(ContractError::Rule::Draw);
-        }
-    }
-}
-
-// A draw reads the bindings and every uniform block of its program applied since its pipeline, which a device may otherwise hold from another pipeline.
 void NullDevice::draw(int first, int count, int instances) {
-    const PipelineState& pipeline = getAppliedPipeline();
-
-    if (first < 0 || count < 0 || instances < 0) {
-        throw ContractError(ContractError::Rule::Draw);
-    }
-
-    const ProgramRecord& program = programs.at(pipeline.program.id);
-    const bool needsBindings = !pipeline.buffers.empty() || pipeline.indexType != IndexType::None || !program.storageBuffers.empty() || !program.textures.empty() || !program.samplers.empty();
-    if (needsBindings && !bindingsApplied) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
-    for (const BlockBinding& block : program.blocks) {
-        if (((appliedBlocks | bufferBlocks) & (1U << static_cast<unsigned>(block.slot))) == 0) {
-            throw ContractError(ContractError::Rule::PipelineState);
-        }
-    }
-
-    checkIndexRange(first, count);
-    checkInstanceRange(instances);
+    rules.draw(first, count, instances);
     PassRecord& record = currentFrame.passes[recordedPasses - 1];
     ++record.draws;
     record.instances += instances;
@@ -807,44 +414,19 @@ void NullDevice::draw(int first, int count, int instances) {
 }
 
 void NullDevice::endPass() {
-    requirePass();
-
-    if (debugGroups.size() != pass->debugGroups) {
-        throw ContractError(ContractError::Rule::DebugGroup);
-    }
-
-    pass.reset();
+    rules.endPass();
 }
 
-// A group pushed inside a pass closes in that pass, and one pushed between passes closes between passes, the way every graphics API nests them.
 void NullDevice::pushDebugGroup(std::string_view name) {
-    if (name.empty()) {
-        throw ContractError(ContractError::Rule::DebugGroup);
-    }
-
-    debugGroups.push_back(pass.has_value());
-    interruptedSincePass = interruptedSincePass || !pass;
+    rules.pushDebugGroup(name);
 }
 
 void NullDevice::popDebugGroup() {
-    if (debugGroups.empty()) {
-        throw ContractError(ContractError::Rule::DebugGroup);
-    }
-
-    if (debugGroups.back() != pass.has_value() || (pass && debugGroups.size() <= pass->debugGroups)) {
-        throw ContractError(ContractError::Rule::DebugGroup);
-    }
-
-    debugGroups.pop_back();
-    interruptedSincePass = interruptedSincePass || !pass;
+    rules.popDebugGroup();
 }
 
 void NullDevice::commit() {
-    requireNoPass();
-
-    if (!debugGroups.empty()) {
-        throw ContractError(ContractError::Rule::DebugGroup);
-    }
+    rules.commit();
 
     // The records of both frames keep their storage, so a frame that repeats the one before it allocates nothing.
     lastFrame.passes.resize(recordedPasses);
@@ -869,8 +451,6 @@ void NullDevice::commit() {
     lastFrame.bufferCopies = std::exchange(currentFrame.bufferCopies, 0);
     lastFrame.mipmapGenerations = std::exchange(currentFrame.mipmapGenerations, 0);
     recordedPasses = 0;
-    imagesWritten = false;
-    mipmapsGenerated = false;
     std::swap(lastBufferWrites, bufferWrites);
     bufferWrites.clear();
     std::swap(lastDraws, draws);
@@ -879,7 +459,7 @@ void NullDevice::commit() {
 }
 
 bool NullDevice::paceWindow(int framesPerSecond, std::function<void()>) {
-    requireNoPass();
+    rules.requireNoPass();
 
     if (framesPerSecond < 0) {
         throw ContractError(ContractError::Rule::Surface);
@@ -890,7 +470,7 @@ bool NullDevice::paceWindow(int framesPerSecond, std::function<void()>) {
 
 // The platform waits between frames, where readbacks that it started after a commit may already have opened the next frame, so only a pass that is open breaks the contract.
 void NullDevice::waitForDisplay() {
-    requireNoPass();
+    rules.requireNoPass();
 
     ++displayWaits;
     if (std::exchange(presentedSinceWait, false)) {
@@ -904,13 +484,13 @@ bool NullDevice::canTakeFrame() const noexcept {
 }
 
 void NullDevice::resizeSurface(const Surface::Size& size) {
-    requireNoPass();
+    rules.requireNoPass();
     checkSize(size);
     surfaceSize = size;
 }
 
 void NullDevice::detachSurface() {
-    requireNoPass();
+    rules.requireNoPass();
 
     if (!surfaceAttached) {
         throw ContractError(ContractError::Rule::Surface);
@@ -936,7 +516,7 @@ void NullDevice::checkSize(const Surface::Size& size) {
 }
 
 void NullDevice::attachSurface(const Surface& surface) {
-    requireNoPass();
+    rules.requireNoPass();
 
     if (surfaceAttached) {
         throw ContractError(ContractError::Rule::Surface);
@@ -949,7 +529,7 @@ void NullDevice::attachSurface(const Surface& surface) {
 }
 
 int NullDevice::addSurface(const Surface& surface) {
-    requireNoPass();
+    rules.requireNoPass();
     checkSurface(surface);
     const int number = nextSurface++;
     addedSurfaces.emplace(number, surface);
@@ -957,7 +537,7 @@ int NullDevice::addSurface(const Surface& surface) {
 }
 
 void NullDevice::resizeSurface(int surface, const Surface::Size& size) {
-    requireNoPass();
+    rules.requireNoPass();
     const auto found = addedSurfaces.find(surface);
     if (found == addedSurfaces.end()) {
         throw ContractError(ContractError::Rule::Surface);
@@ -968,7 +548,7 @@ void NullDevice::resizeSurface(int surface, const Surface::Size& size) {
 }
 
 void NullDevice::removeSurface(int surface) {
-    requireNoPass();
+    rules.requireNoPass();
 
     if (addedSurfaces.erase(surface) == 0) {
         throw ContractError(ContractError::Rule::Surface);
@@ -976,13 +556,13 @@ void NullDevice::removeSurface(int surface) {
 }
 
 std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, int height, ReadbackLayout layout) {
-    requireNoPass();
+    rules.readImage();
     ImageRules::checkReadback(getImage(image), width, height);
     return std::make_unique<NullReadback>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * PixelConverter::getPixelBytes(layout));
 }
 
 std::unique_ptr<Device::Readback> NullDevice::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
-    requireNoPass(ContractError::Rule::Readback);
+    rules.readBuffer();
     BufferRules::checkRead(getBuffer(buffer).description, offset, size);
     return std::make_unique<NullReadback>(size);
 }
@@ -996,33 +576,25 @@ Device::CaptureSupport NullDevice::getCaptureSupport() const {
 }
 
 void NullDevice::trim() {
-    requireNoPass();
+    rules.requireNoPass();
     spare = 0;
     ++trims;
 }
 
 void NullDevice::beginCapture(const std::filesystem::path& path) {
-    requireNoPass();
+    rules.requireNoPass();
 
     if (captureTool == CaptureTool::None) {
         throw ContractError(ContractError::Rule::Capture);
     }
 
-    if (capturePath) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
+    rules.beginCapture();
     capturePath = path;
     captureFrame = frame;
 }
 
 std::filesystem::path NullDevice::endCapture() {
-    requireNoPass();
-
-    if (!capturePath) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
+    rules.endCapture();
     capturedFrames.push_back(frame - captureFrame);
     std::filesystem::path written = *std::exchange(capturePath, std::nullopt);
     written += ".capture";

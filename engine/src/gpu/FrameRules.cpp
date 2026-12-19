@@ -1,0 +1,287 @@
+#include "gpu/FrameRules.hpp"
+
+#include <algorithm>
+
+namespace haylen::gpu {
+
+// A device may present a surface once a pass into another surface leaves it, so the swapchain passes of a frame into one surface follow one another. A multisampled window keeps no color across an offscreen pass or a debug group between its swapchain passes, so a swapchain pass that keeps what an earlier one of the frame drew follows it directly.
+void FrameRules::beginSwapchainPass(const Device::PassDesc& desc, std::optional<int> surfaceSamples) const {
+    if (!surfaceSamples) {
+        throw ContractError(ContractError::Rule::Surface);
+    }
+
+    if (drewSurface(desc.surface) && lastSwapchainSurface != desc.surface) {
+        throw ContractError(ContractError::Rule::Surface);
+    }
+
+    if (desc.load != Device::Load::Keep || *surfaceSamples == 1 || passes == 0) {
+        return;
+    }
+
+    const bool follows = lastPassSwapchain && lastSwapchainSurface == desc.surface && !interrupted;
+    if (!follows && drewSurface(desc.surface)) {
+        throw ContractError(ContractError::Rule::Surface);
+    }
+}
+
+void FrameRules::open(const OpenPass& opened, bool swapchain, int surface) {
+    pass = opened;
+    pipeline.reset();
+    bindingsApplied = false;
+    interrupted = false;
+    ++passes;
+    lastPassSwapchain = swapchain;
+    if (!swapchain) {
+        return;
+    }
+
+    if (!drewSurface(surface)) {
+        swapchainSurfaces.push_back(surface);
+    }
+
+    lastSwapchainSurface = surface;
+}
+
+bool FrameRules::drewSurface(int surface) const noexcept {
+    return std::ranges::find(swapchainSurfaces, surface) != swapchainSurfaces.end();
+}
+
+void FrameRules::endPass() {
+    requirePass();
+
+    if (debugGroups.size() != pass->debugGroups) {
+        throw ContractError(ContractError::Rule::DebugGroup);
+    }
+
+    pass.reset();
+    pipeline.reset();
+}
+
+void FrameRules::requirePass() const {
+    if (!pass) {
+        throw ContractError(ContractError::Rule::PassOrder);
+    }
+}
+
+void FrameRules::requireNoPass(ContractError::Rule broken) const {
+    if (pass) {
+        throw ContractError(broken);
+    }
+}
+
+void FrameRules::applyRectangle(const math::Rect& pixels) const {
+    requirePass();
+
+    if (pixels.width < 0.0F || pixels.height < 0.0F) {
+        throw ContractError(ContractError::Rule::Draw);
+    }
+}
+
+void FrameRules::applyPipeline(Device::Pipeline handle, const PipelineRules::Description& applied) {
+    requirePass();
+
+    if (applied.targets != pass->targets) {
+        throw ContractError(ContractError::Rule::PassAttachments);
+    }
+
+    pipeline = applied;
+    appliedPipeline = handle;
+    bindingsApplied = false;
+    appliedBlocks = 0;
+    bufferBlocks = 0;
+}
+
+void FrameRules::destroy(Device::Pipeline handle) noexcept {
+    if (pipeline && handle == appliedPipeline) {
+        pipeline.reset();
+    }
+}
+
+const PipelineRules::Description& FrameRules::requirePipeline() const {
+    requirePass();
+
+    if (!pipeline) {
+        throw ContractError(ContractError::Rule::PipelineState);
+    }
+
+    return *pipeline;
+}
+
+void FrameRules::checkVertexOffset(int offset, std::size_t size) {
+    if (offset < 0 || static_cast<std::size_t>(offset) >= size) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+}
+
+void FrameRules::checkIndexOffset(int offset) {
+    if (offset < 0) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+}
+
+// A uniform block of the program reads the uniform buffer that the bindings name at its slot, which `applyUniforms` never fed since the pipeline, so no device has to choose between the two.
+void FrameRules::bindUniformBuffer(std::size_t slot, const BufferRules::Description& buffer, std::size_t offset) {
+    const std::uint32_t bit = 1U << slot;
+    if ((appliedBlocks & bit) != 0) {
+        throw ContractError(ContractError::Rule::Uniforms);
+    }
+
+    BufferRules::checkUniform(buffer, offset, pipeline->program.blockSizes[slot]);
+    bufferBlocks |= bit;
+}
+
+// A texture slot takes an image or a view that the pass does not draw or resolve into at any mip level and layer the slot reads.
+void FrameRules::checkTexture(Device::Image image, const ImageRules::Description& description, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities) const {
+    ImageRules::checkSampled(description, slot, capabilities);
+    for (std::size_t index = 0; index < pass->drawnCount; ++index) {
+        const Subresource& drawn = pass->drawn[index];
+        if (ImageRules::reaches(image, description, drawn.image, drawn.mipLevel, drawn.layer)) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+    }
+}
+
+void FrameRules::applyUniforms(int slot, std::size_t size) {
+    const PipelineRules::Description& applied = requirePipeline();
+    if (slot < 0 || slot >= static_cast<int>(Device::kMaxBlocks) || !readsBlock(applied.program, static_cast<std::size_t>(slot))) {
+        throw ContractError(ContractError::Rule::Uniforms);
+    }
+
+    const auto index = static_cast<std::size_t>(slot);
+    if (size != applied.program.blockSizes[index]) {
+        throw ContractError(ContractError::Rule::Uniforms);
+    }
+
+    const std::uint32_t bit = 1U << index;
+    if ((bufferBlocks & bit) != 0) {
+        throw ContractError(ContractError::Rule::Uniforms);
+    }
+
+    appliedBlocks |= bit;
+}
+
+// A draw reads the bindings and every uniform block of its program applied since its pipeline, which a device may otherwise hold from another pipeline, and every buffer that steps once for each instance holds a record for each instance of the draw past its offset.
+void FrameRules::draw(int first, int count, int instances) const {
+    const PipelineRules::Description& applied = requirePipeline();
+
+    if (first < 0 || count < 0 || instances < 0) {
+        throw ContractError(ContractError::Rule::Draw);
+    }
+
+    if (applied.readsBindings() && !bindingsApplied) {
+        throw ContractError(ContractError::Rule::PipelineState);
+    }
+
+    if ((applied.program.blocks & ~(appliedBlocks | bufferBlocks)) != 0) {
+        throw ContractError(ContractError::Rule::PipelineState);
+    }
+
+    if (applied.indexType != Device::IndexType::None) {
+        const std::size_t indexSize = applied.indexType == Device::IndexType::UInt16 ? 2 : 4;
+        const std::size_t end = indexOffset + ((static_cast<std::size_t>(first) + static_cast<std::size_t>(count)) * indexSize);
+        if (end > indexBytes) {
+            throw ContractError(ContractError::Rule::Draw);
+        }
+    }
+
+    for (std::size_t index = 0; index < applied.bufferCount; ++index) {
+        const Device::VertexBufferLayout& layout = applied.buffers[index];
+        if (layout.perInstance && static_cast<std::size_t>(instances) * static_cast<std::size_t>(layout.stride) > vertexBytes[index]) {
+            throw ContractError(ContractError::Rule::Draw);
+        }
+    }
+}
+
+// A group pushed inside a pass closes in that pass, and one pushed between passes closes between passes, the way every graphics API nests them.
+void FrameRules::pushDebugGroup(std::string_view name) {
+    if (name.empty()) {
+        throw ContractError(ContractError::Rule::DebugGroup);
+    }
+
+    debugGroups.push_back(pass.has_value());
+    interrupted = interrupted || !pass;
+}
+
+void FrameRules::popDebugGroup() {
+    if (debugGroups.empty()) {
+        throw ContractError(ContractError::Rule::DebugGroup);
+    }
+
+    if (debugGroups.back() != pass.has_value() || (pass && debugGroups.size() <= pass->debugGroups)) {
+        throw ContractError(ContractError::Rule::DebugGroup);
+    }
+
+    debugGroups.pop_back();
+    interrupted = interrupted || !pass;
+}
+
+void FrameRules::writeBuffer(Device::BufferUpdate update) {
+    requireNoPass(ContractError::Rule::BufferWrite);
+
+    if (update == Device::BufferUpdate::Dynamic) {
+        interrupted = true;
+    }
+}
+
+void FrameRules::copyBuffer() {
+    requireNoPass(ContractError::Rule::BufferWrite);
+    interrupted = true;
+}
+
+void FrameRules::writeImages() {
+    if (pass || passes > 0 || mipmapsGenerated || imagesWritten) {
+        throw ContractError(ContractError::Rule::ImageWrite);
+    }
+
+    imagesWritten = true;
+}
+
+void FrameRules::generateMipmaps() {
+    requireNoPass(ContractError::Rule::Mipmaps);
+    mipmapsGenerated = true;
+    interrupted = true;
+}
+
+void FrameRules::readImage() const {
+    requireNoPass();
+}
+
+void FrameRules::readBuffer() const {
+    requireNoPass(ContractError::Rule::Readback);
+}
+
+void FrameRules::commit() {
+    requireNoPass();
+
+    if (!debugGroups.empty()) {
+        throw ContractError(ContractError::Rule::DebugGroup);
+    }
+
+    passes = 0;
+    swapchainSurfaces.clear();
+    lastPassSwapchain = false;
+    imagesWritten = false;
+    mipmapsGenerated = false;
+}
+
+void FrameRules::beginCapture() {
+    requireNoPass();
+
+    if (capturing) {
+        throw ContractError(ContractError::Rule::Capture);
+    }
+
+    capturing = true;
+}
+
+void FrameRules::endCapture() {
+    requireNoPass();
+
+    if (!capturing) {
+        throw ContractError(ContractError::Rule::Capture);
+    }
+
+    capturing = false;
+}
+
+} // namespace haylen::gpu

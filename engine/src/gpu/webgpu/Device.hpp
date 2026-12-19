@@ -19,17 +19,20 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PipelineRules.hpp"
+#include "gpu/ProgramSlots.hpp"
+#include "gpu/SamplerRules.hpp"
 #include "gpu/webgpu/BindGroupCache.hpp"
 #include "gpu/webgpu/Connection.hpp"
 #include "gpu/webgpu/FrameTimer.hpp"
 #include "gpu/webgpu/MipmapGenerator.hpp"
 #include "gpu/webgpu/Swapchain.hpp"
 #include "gpu/webgpu/UploadRing.hpp"
-#include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/Surface.hpp"
 
@@ -145,6 +148,7 @@ class Device final : public gpu::Device {
 
     struct SamplerRecord {
         WGPUSampler sampler = nullptr;
+        SamplerRules::Description description{};
     };
 
     // The buffer that each block of a group of bind group 0 reads, in the order of the blocks of its layout: a uniform buffer by its id, or the chunk of the uniform ring where the id is zero. A group whose blocks all read uniform buffers names the first chunk, since it reads none.
@@ -184,6 +188,7 @@ class Device final : public gpu::Device {
         std::vector<StorageBinding> storageBuffers;
         std::vector<TextureBinding> textures;
         std::vector<SamplerBinding> samplers;
+        ProgramSlots::Description slots{};
     };
 
     // What a pipeline of the swapchain is made from, kept so that a surface of another format or sample count makes it again.
@@ -208,6 +213,7 @@ class Device final : public gpu::Device {
         WGPURenderPipeline pipeline = nullptr;
         std::uint64_t program = 0;
         WGPUIndexFormat indexFormat = WGPUIndexFormat_Undefined;
+        PipelineRules::Description description{};
         std::optional<SwapchainPipeline> swapchain{};
     };
 
@@ -264,20 +270,19 @@ class Device final : public gpu::Device {
     void rebuildSwapchainPipelines();
 
     void openEncoder();
-    void requireNoPass(ContractError::Rule rule) const;
     void writeStream(const BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
     void writeDynamic(const BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
     void beginSwapchainPass(const PassDesc& desc);
     [[nodiscard]] Swapchain& requireSwapchain(int surface);
     [[nodiscard]] std::unique_ptr<Swapchain>& requireAddedSurface(int surface);
-    void beginOffscreenPass(const PassDesc& desc);
+    void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
+    [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     void carryUniforms() noexcept;
-    [[nodiscard]] std::uint32_t bindUniformBuffers(const ProgramRecord& program, const Bindings& value);
+    [[nodiscard]] static std::uint32_t getBufferBlocks(const ProgramRecord& program, const Bindings& value) noexcept;
     void bindBlocks(const ProgramRecord& program);
     void bindImages(const ProgramRecord& program);
     void bindIndexBuffer(WGPUIndexFormat format);
     void holdRetirements(std::size_t count);
-    [[nodiscard]] bool isRecordingPass() const;
     void retire(Retired::Kind kind, void* handle) noexcept;
     void releaseRetired() noexcept;
     void countFinishedWork();
@@ -322,18 +327,16 @@ class Device final : public gpu::Device {
     std::size_t retirable = 0;
     std::vector<std::byte> padded;
 
+    // The order of the calls of the frame, and the encoder of the pass that records, which a swapchain pass of a frame without a canvas to draw into leaves empty.
+    FrameRules rules;
     WGPUCommandEncoder encoder = nullptr;
     WGPURenderPassEncoder pass = nullptr;
-    bool skipping = false;
     int passWidth = 0;
     int passHeight = 0;
-    int encoderGroups = 0;
-    int passGroups = 0;
     std::uint64_t currentPipeline = 0;
     Bindings bindings;
     std::array<UniformBlock, kMaxBlocks> uniforms{};
-    // The blocks that `applyUniforms` fed since the pipeline was applied, and those that the uniform buffers of the bindings feed, by bind slot.
-    std::uint32_t appliedBlocks = 0;
+    // The blocks that the uniform buffers of the bindings feed, by bind slot, while the others read what `applyUniforms` gave them.
     std::uint32_t bufferBlocks = 0;
     bool blocksDirty = true;
     bool imagesDirty = true;
