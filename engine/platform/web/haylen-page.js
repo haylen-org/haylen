@@ -627,6 +627,59 @@ class HaylenPlugins {
         this.plugins = new Map();
     }
 
+    // Holds the start of the app while the web modules of the plugins that the list at `address` names load, in the order of the list, which puts every plugin after the plugins it requires. A list that cannot be read, a module that fails to import or a `load` that fails keeps the app from starting and reports why.
+    holdStart(address) {
+        Module.addRunDependency("haylen-plugins");
+        this.load(new URL(address, document.baseURI)).then(
+            () => Module.removeRunDependency("haylen-plugins"),
+            (error) => this.page.reportError({ message: error.message, file: "", line: 0, traceback: "" }),
+        );
+    }
+
+    async load(address) {
+        const response = await fetch(address);
+        if (!response.ok) {
+            throw new Error("The list of the plugins \"" + address.href + "\" could not be downloaded, and the server answered " + response.status + ".");
+        }
+
+        const { plugins } = await response.json();
+        HaylenPlugins.mapModules(plugins, address);
+        const modules = await Promise.all(plugins.map((plugin) => HaylenPlugins.importModule(plugin, address)));
+        for (const { plugin, load } of modules) {
+            try {
+                await load(this.createContext(plugin.id, plugin.parameters));
+            } catch (error) {
+                throw new Error("The plugin \"" + plugin.id + "\" could not be loaded: " + (error.message || error));
+            }
+        }
+    }
+
+    // The web module of a plugin imports the module of a plugin it depends on as `haylen-plugin:<id>`, which this map of the page resolves to that module, so both share one instance of it. The page holds the map before it imports any module.
+    static mapModules(plugins, address) {
+        const imports = Object.fromEntries(plugins.map((plugin) => ["haylen-plugin:" + plugin.id, new URL(plugin.module, address).href]));
+        const map = document.createElement("script");
+        map.type = "importmap";
+        map.textContent = JSON.stringify({ imports });
+        document.head.appendChild(map);
+    }
+
+    // Imports the module of a plugin, whose path the list gives next to itself, and which exports its load function as its default export.
+    static async importModule(plugin, address) {
+        const url = new URL(plugin.module, address).href;
+        let module;
+        try {
+            module = await import(url);
+        } catch (error) {
+            throw new Error("The plugin \"" + plugin.id + "\" could not be imported from \"" + url + "\": " + (error.message || error));
+        }
+
+        if (typeof module.default !== "function") {
+            throw new Error("The plugin \"" + plugin.id + "\" does not export \"load(context)\" as the default export of \"" + url + "\".");
+        }
+
+        return { plugin, load: module.default };
+    }
+
     ids() {
         return [...this.plugins.keys()];
     }
@@ -649,8 +702,8 @@ class HaylenPlugins {
         }
     }
 
-    // Makes the context that the web module of a plugin receives in `load(context)`. Methods and events take the id of the plugin in front of their names, as the Lua handle of the plugin expects. The loader calls it for every plugin before the runtime starts.
-    createContext(id, config) {
+    // Makes the context that the web module of a plugin receives in `load(context)`, with the values of the parameters of the plugin. Methods and events take the id of the plugin in front of their names, as the Lua handle of the plugin expects. The page makes one for every plugin of its list before the runtime starts, and an editor makes one for a module of its own.
+    createContext(id, parameters) {
         if (this.plugins.has(id)) {
             throw new Error("The plugin \"" + id + "\" already has a context.");
         }
@@ -665,7 +718,7 @@ class HaylenPlugins {
 
         return {
             id,
-            config: config || {},
+            parameters: parameters || {},
             register: (method, handler) => page.bridge.register(id + "." + method, handler),
             registerScreen: (name, open) => page.pluginScreens.openers.set(id + "." + name, open),
             restoredScreen: page.pluginScreens.takeRestored(id),
@@ -3271,6 +3324,11 @@ class HaylenPage {
         this.wakeLock.follow();
         this.screenOrientation.follow();
 
+        // The web modules of the plugins of the list that the page names load while the start of the app holds, before the module starts on the page or the worker starts.
+        if (options.pluginList !== undefined) {
+            Module.preRun = [].concat(Module.preRun || [], () => this.plugins.holdStart(options.pluginList));
+        }
+
         if (this.worker !== null) {
             this.worker.start().catch((error) => this.reportError({ message: "The worker of the runtime could not start: " + error.message, file: "", line: 0, traceback: "" }));
             return;
@@ -3294,7 +3352,7 @@ class HaylenPage {
         haylen.unregister = (method) => this.bridge.unregister(method);
         haylen.emit = (event, payload, options) => this.bridge.emit(event, payload, options);
         haylen.openLink = (url) => this.bridge.openLink(url);
-        haylen.createPluginContext = (id, config) => this.plugins.createContext(id, config);
+        haylen.createPluginContext = (id, parameters) => this.plugins.createContext(id, parameters);
         haylen.nativePlugins = () => this.plugins.ids();
         haylen.editor = this.worker !== null ? new HaylenWorkerEditor(this.worker) : new HaylenEditor(this.engine);
     }

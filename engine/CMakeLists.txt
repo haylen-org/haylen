@@ -1319,6 +1319,7 @@ elseif(APPLE)
     src/platform/apple/AppleMain.cpp
     src/platform/apple/AppleNetwork.mm
     src/platform/apple/AppleOrientation.mm
+    src/platform/apple/ApplePluginList.cpp
     src/platform/apple/ApplePlugins.mm
     src/platform/apple/ApplePointer.mm
     src/platform/apple/ApplePowerSaving.mm

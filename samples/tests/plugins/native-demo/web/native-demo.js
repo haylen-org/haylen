@@ -375,7 +375,7 @@ export class NativeDemo {
             throw NativeDemoShared.failure("The native demo failed on purpose.", "demoFailure", { reason: "requested", language });
         });
         context.register("wait", (params, { signal }) => this.wait(params, signal));
-        context.register("config", () => context.config);
+        context.register("config", () => context.parameters);
         context.register("start", () => this.start());
         context.register("ticks", (params) => this.setTicks(params));
         context.register("showBanner", (params) => this.showBanner(params));
@@ -560,7 +560,7 @@ export class NativeDemo {
         if (this.banner) {
             this.banner.update(placement);
         } else {
-            this.bannerElement = NativeDemo.createBanner(this.context.config, () => this.bannerTapped());
+            this.bannerElement = NativeDemo.createBanner(this.context.parameters, () => this.bannerTapped());
             this.banner = this.context.overlay.add(this.bannerElement, placement);
         }
 
@@ -592,7 +592,7 @@ export class NativeDemo {
 
     // The modal screen covers the app while it shows, so the app stands still and stays silent until Close ends the cover.
     async showModal(params) {
-        const color = NativeDemo.bannerColor(this.context.config);
+        const color = NativeDemo.bannerColor(this.context.parameters);
         const started = performance.now();
         this.context.coverApp();
         try {
