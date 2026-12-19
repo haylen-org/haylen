@@ -110,7 +110,7 @@ local split = ui.navigationSplit{
 split:showDetail(Chat(person))
 ```
 
-The app decides when the split collapses, in the same place where it lays out its frame for the width of the window. It sets `split.collapsed` and hides the detail node of the frame when there is no room for it. A split can live inside a screen too: the screen holds the two areas, so a tab of a tablet shows a list and a detail while the tab bar stays.
+The app decides when the split collapses, in the same place where it lays out its frame for the width of the window. It sets `split.collapsed` and hides the detail node of the frame when there is no room for it. A [`splitter`](../lua-api/ui.md#uisplitterproperties) whose panes are the two areas does both with its `collapse` width: it reports `collapse` in the frame its width crosses that value and hides every pane but the first in the next frame, so its handler sets `split.collapsed` and the detail screens move in the frame the panes change. A split can live inside a screen too: the screen holds the two areas, so a tab of a tablet shows a list and a detail while the tab bar stays.
 
 ## Presentations open a new flow
 

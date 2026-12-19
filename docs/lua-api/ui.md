@@ -86,7 +86,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`slider`](#uisliderproperties) | [Inputs](#inputs) | A track with a knob that picks a number. |
 | [`slotGrid`](#uislotgridproperties) | [Lists and grids](#lists-and-grids) | Square slots of an inventory, a chest or a hotbar. |
 | [`spacer`](#uispacerproperties) | [Containers](#containers) | Empty room that pushes other nodes away. |
-| [`splitter`](#uisplitterproperties) | [Containers](#containers) | Two children with a handle between them. |
+| [`splitter`](#uisplitterproperties) | [Containers](#containers) | Panes with a handle between each two, which collapse to the first pane on a narrow screen. |
 | [`stack`](#uistackproperties) | [Containers](#containers) | Children on top of each other. |
 | [`statusIndicator`](#uistatusindicatorproperties) | [Indicators](#indicators) | A colored dot with optional text. |
 | [`stepper`](#uistepperproperties) | [Inputs](#inputs) | A value between two arrows that step it. |
@@ -449,24 +449,55 @@ ui.mount(ui.form{
 
 ### ui.splitter(properties)
 
-A splitter shows two children beside each other, or one above the other, with a handle between them. The player drags the handle. Without a `height`, a side-by-side splitter is as tall as its taller child at its share of the width. A stacked splitter is as tall as both children. Releasing the handle reports `resize`, with the new `ratio`. The handle takes the focus, and the arrows along the split move it by 0.05, each step reporting `resize`.
+A splitter shows panes beside each other, or one above the other, with a handle between each two panes. Each child is a pane. The person drags a handle with the mouse or a finger. On a phone or a tablet the area that takes the finger spans at least the theme `controlHeight` across the handle, whatever the drawn line, and elsewhere it is the gap between the panes. Releasing a handle reports `resize` with the new `sizes`. A handle takes the focus. The arrows along the axis move it by a twentieth of the room, each step reporting `resize`, and the arrows across the axis give the focus to the handle before or after it.
+
+Each pane takes its share of the room that the handles leave. The shares are weights, so `{1, 2, 1}` and `{0.25, 0.5, 0.25}` split the room alike. A pane past the end of `sizes` weighs as much as the average of the list, and without `sizes` every pane weighs the same. A pane never gets less than its minimum size while the room holds every minimum, and a room too small for them shrinks the panes by their minimum sizes alike. A move of a handle changes only the two panes beside it. Each pane cuts what it draws at its edges, so content wider than its pane never covers the next one.
+
+Without a `height`, a side-by-side splitter is as tall as its tallest pane at its share of the width, and a stacked splitter is as tall as its panes together.
+
+A splitter narrower than `collapse` shows its first pane alone, over its whole area, without handles. It reports `collapse` with `collapsed = true` in the frame its width crosses the value and changes its panes in the next frame, and it reports `collapsed = false` the same way when it grows again. The navigation moves between the screens of the panes: hand `collapsed` to a [split of the navigation](../ui/navigation.md#a-list-and-its-detail) whose areas are the panes, and its detail screens move onto the stack of the first pane in the same frame the other panes hide, with the slide and the system back of one stack.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `ratio` | number from 0.05 to 0.95 | `0.5` | The share of the space the first child takes. |
-| `vertical` | boolean | `false` | Stacks the children instead of placing them side by side. |
+| `sizes` | list of numbers above 0 | every pane alike | The share of each pane. A move of a handle sets it to the shares that the person chose, which add up to 1. |
+| `minSizes` | list of numbers from 0 | the `minWidth` or `minHeight` of each pane | The smallest length of each pane along the axis, in UI units. |
+| `axis` | `'horizontal'` or `'vertical'` | `'horizontal'` | Places the panes side by side, or stacks them. |
+| `collapse` | number | none | The width under which the splitter shows its first pane alone, in UI units. |
+| `handle` | `'line'` or `'grip'` | `'line'` | Draws each handle as a line, or as a line with a grip in its middle that shows a finger where to drag. |
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `resize` | `sizes` | The person released a handle, or an arrow moved one. |
+| `collapse` | `collapsed` | The width crossed `collapse`, and the panes change in the next frame. |
+
+The part `handle` paints the line and the grip of every handle, with the theme `borderStrong` color, and the `accent` color while the person drags one.
 
 ```lua
 local ui = require('haylen.ui')
 
-ui.mount(ui.splitter{
-    ratio = 0.3,
+local split
+local frame = ui.mount(ui.splitter{
+    id = 'panes',
+    sizes = {1, 3},
+    minSizes = {180, 240},
+    collapse = 600,
+    handle = 'grip',
     onResize = function(event)
-        print('Split at ' .. event.ratio .. '.')
+        print(string.format('The list takes %d%% of the width.', math.floor(event.sizes[1] * 100 + 0.5)))
     end,
-    ui.list{items = {{id = 'a', text = 'Alpha'}, {id = 'b', text = 'Beta'}}},
-    ui.label{text = 'Details'},
+    onCollapse = function(event)
+        split.collapsed = event.collapsed
+    end,
+    ui.column{id = 'list'},
+    ui.column{id = 'detail'},
 })
+
+split = ui.navigationSplit{
+    primary = {gui = frame, id = 'list'},
+    detail = {gui = frame, id = 'detail'},
+    root = Inbox(),
+    collapsed = false,
+}
 ```
 
 ### ui.safeArea(properties)
@@ -2689,6 +2720,7 @@ Any other key names a part of the kind and holds a table of values and blocks fo
 | `toggle` | `track`, `knob`, `label` |
 | `slider` | `track`, `fill`, `knob` |
 | `progress` | `track`, `fill`, `label` |
+| `splitter` | `handle` |
 
 The values at the top of a style paint the box of the node of every kind, and its text values pass to every node inside. A color, a shadow or a radius repaints the node, while a value that takes room, such as a padding, a margin, a size, a border width or a text size, lays it out again.
 
@@ -2870,7 +2902,7 @@ Metrics size the parts of the components. Both built-in themes share these value
 | `rowPadding` | `16` | The padding at the start and end of the rows of lists, trees, tables, popups and accordions. |
 | `checkRadius` | `8` | The corner radius of check boxes. |
 | `menuPadding` | `8` | The space between the edge of the popup of a combo, a menu button or a context menu and its rows. |
-| `splitterSize` | `10` | The thickness of the handle of splitters. |
+| `splitterSize` | `10` | The gap between the panes of a splitter, where its handle lies. |
 | `scrollLine` | `64` | The distance that one step of a mouse wheel scrolls a `scroll`, a `collection`, a `textArea`, a `dialog` and a popup. A trackpad scrolls them by the points it moves instead. |
 | `sliderValueWidth` | `96` | The least room a slider or a range slider keeps for the value it shows. So the tracks of the sliders of one column line up, whatever their ends. |
 | `scrollFade` | `32` | The length of the fade to transparent along an edge of a `scroll`, a `collection` or a `textArea` where the content continues past the area. The value `0` draws none. |
