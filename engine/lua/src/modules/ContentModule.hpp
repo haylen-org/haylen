@@ -12,6 +12,9 @@ class ContentModule final : public Module {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "haylen.content";
     }
+    [[nodiscard]] std::string_view getPlugin() const noexcept override {
+        return "haylen.content";
+    }
     void install(haylen::core::Engine& engine, lua_State* L) override;
 };
 

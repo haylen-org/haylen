@@ -20,6 +20,9 @@ class AssetsModule final : public Module {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "haylen.assets";
     }
+    [[nodiscard]] std::string_view getPlugin() const noexcept override {
+        return "haylen.lua";
+    }
     void install(haylen::core::Engine& engine, lua_State* L) override;
 
     // Registers how the assets of a type reach Lua, in place of what an earlier registration of the type did.

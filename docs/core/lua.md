@@ -751,7 +751,7 @@ A C++ project can add Lua modules of its own, backed by a plugin of its own, whi
 
 ### A module of your own
 
-A plugin of the engine knows nothing of Lua, so a project gives its plugin a Lua module of its own: a class that derives from `haylen::lua::Module` of `haylen/lua/Module.hpp`. The module names itself with `getName` and registers its Lua modules in `install` with `Binding::preload`. Then `require` builds the module table the first time a script asks for it. `Binding::preload` adds the module to the Varn runtime of the engine with `varn::runtime::Runtime::addModule`. A name that a module of Varn, such as `json`, or another module of the engine already has raises `std::runtime_error` with `The Lua module "<name>" cannot be added, because a built-in module, such as "json", or another module of the engine already has its name. Give the module another name.`, which the error screen shows. The application adds the module to the `lua::ScriptPlugin` with `ScriptPlugin::addModule`, which installs it at once in a Lua state that already runs.
+A plugin of the engine knows nothing of Lua, so a project gives its plugin a Lua module of its own: a class that derives from `haylen::lua::Module` of `haylen/lua/Module.hpp`. The module names itself with `getName`, names the plugin whose subsystem it gives to scripts with `getPlugin`, or `haylen.lua` when it needs no plugin besides the Lua layer, and registers its Lua modules in `install` with `Binding::preload`. The script plugin installs a module only when the plugin set of the engine holds its plugin. Otherwise `require` of the module raises `The Lua module "<name>" needs the plugin "<plugin>", which this app leaves out. Take "<plugin>" out of "engine.remove" in "haylen.json", or add the plugin in the application.`, so an app that removes a plugin of the engine in `engine.remove` loses its Lua module with it. Then `require` builds the module table the first time a script asks for it. `Binding::preload` adds the module to the Varn runtime of the engine with `varn::runtime::Runtime::addModule`. A name that a module of Varn, such as `json`, or another module of the engine already has raises `std::runtime_error` with `The Lua module "<name>" cannot be added, because a built-in module, such as "json", or another module of the engine already has its name. Give the module another name.`, which the error screen shows. The application adds the module to the `lua::ScriptPlugin` with `ScriptPlugin::addModule`, which installs it at once in a Lua state that already runs.
 
 This complete source file adds an `app.score` module to a Lua app. Like the built-in modules, the module keeps its Lua entry points as private static methods, and the plugin keeps the state that the module reaches through the engine as the service that its class names in `kService`, as the [plugins guide](plugins.md) describes.
 
@@ -802,6 +802,10 @@ class ScorePlugin final : public haylen::core::Plugin {
 class ScoreModule final : public haylen::lua::Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {
+        return "app.score";
+    }
+
+    [[nodiscard]] std::string_view getPlugin() const noexcept override {
         return "app.score";
     }
 
@@ -924,6 +928,10 @@ class EconomyModule final : public haylen::lua::Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "app.economy";
+    }
+
+    [[nodiscard]] std::string_view getPlugin() const noexcept override {
+        return "haylen.lua";
     }
 
     void install(haylen::core::Engine&, lua_State* L) override {

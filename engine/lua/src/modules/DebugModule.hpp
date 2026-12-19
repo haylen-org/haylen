@@ -25,6 +25,9 @@ class DebugModule final : public Module {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "haylen.debug";
     }
+    [[nodiscard]] std::string_view getPlugin() const noexcept override {
+        return "haylen.debug";
+    }
     void install(haylen::core::Engine& engine, lua_State* L) override;
     void stop(haylen::core::Engine& engine) override;
 
