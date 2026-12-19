@@ -41,7 +41,7 @@ void TextInputService::submitForm(std::uint64_t form) noexcept {
 void TextInputService::showEditMenu(std::uint64_t field, math::Rect target, std::span<const std::uint32_t> commands) {
     commandList.clear();
     for (const std::uint32_t command : commands) {
-        if (command >= TextInput::kEditCommands.size()) {
+        if (command >= core::EnumNames<TextInput::EditCommand>::kNames.size()) {
             throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The edit menu lists the command {}, which is none of the commands of the contract. List \"cut\", \"copy\", \"paste\" or \"selectAll\".", command));
         }
 

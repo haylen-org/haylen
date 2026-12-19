@@ -15,7 +15,7 @@
 #include "haylen/audio/Listener.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/TransitionEffect.hpp"
@@ -387,76 +387,3 @@ template <> struct Converter<haylen::audio::Listener> {
 };
 
 } // namespace haylen::lua
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::platform::Window::StatusBar> {
-    static std::optional<haylen::platform::Window::StatusBar> fromName(std::string_view name) {
-        return haylen::platform::Window::statusBarFromName(name);
-    }
-    static std::string_view name(haylen::platform::Window::StatusBar value) {
-        return haylen::platform::Window::statusBarName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::platform::Window::SystemGestures> {
-    static std::optional<haylen::platform::Window::SystemGestures> fromName(std::string_view name) {
-        return haylen::platform::Window::systemGesturesFromName(name);
-    }
-    static std::string_view name(haylen::platform::Window::SystemGestures value) {
-        return haylen::platform::Window::systemGesturesName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::platform::Window::Redraw> {
-    static std::optional<haylen::platform::Window::Redraw> fromName(std::string_view name) {
-        return haylen::platform::Window::redrawFromName(name);
-    }
-    static std::string_view name(haylen::platform::Window::Redraw value) {
-        return haylen::platform::Window::redrawName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::platform::TextInput::EditCommand> : EnumTable<haylen::platform::TextInput::EditCommand> {
-    static constexpr std::array<Entry, 4> kNames = haylen::platform::TextInput::kEditCommands;
-};
-
-template <> struct EnumNames<haylen::platform::Window::Cursor> {
-    static std::optional<haylen::platform::Window::Cursor> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::platform::Window::kCursorNames, name, &std::pair<std::string_view, haylen::platform::Window::Cursor>::first);
-        return found != haylen::platform::Window::kCursorNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::platform::Window::Cursor value) {
-        return std::ranges::find(haylen::platform::Window::kCursorNames, value, &std::pair<std::string_view, haylen::platform::Window::Cursor>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::platform::Window::MouseMode> {
-    static std::optional<haylen::platform::Window::MouseMode> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::platform::Window::kMouseModeNames, name, &std::pair<std::string_view, haylen::platform::Window::MouseMode>::first);
-        return found != haylen::platform::Window::kMouseModeNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::platform::Window::MouseMode value) {
-        return std::ranges::find(haylen::platform::Window::kMouseModeNames, value, &std::pair<std::string_view, haylen::platform::Window::MouseMode>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::platform::Event::Type> {
-    static std::optional<haylen::platform::Event::Type> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::platform::Event::kTypeNames, name, &std::pair<std::string_view, haylen::platform::Event::Type>::first);
-        return found != haylen::platform::Event::kTypeNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::platform::Event::Type value) {
-        return std::ranges::find(haylen::platform::Event::kTypeNames, value, &std::pair<std::string_view, haylen::platform::Event::Type>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::platform::Window::Passthrough> : EnumTable<haylen::platform::Window::Passthrough> {
-    static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"whole", Value::Whole}, {"regions", Value::Regions}}};
-};
-
-template <> struct EnumNames<haylen::platform::TextInput::Action> : EnumTable<haylen::platform::TextInput::Action> {
-    static constexpr std::array<Entry, 4> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}}};
-};
-
-} // namespace haylen::core

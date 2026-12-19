@@ -20,15 +20,6 @@ TextCurve TextCurve::uniform(float factor) noexcept {
     return curve;
 }
 
-std::optional<TextCurve::Family> TextCurve::familyFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFamilyNames, name, &std::pair<std::string_view, Family>::first);
-    return found != kFamilyNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view TextCurve::familyName(Family family) noexcept {
-    return kFamilyNames[static_cast<std::size_t>(family)].first;
-}
-
 void TextCurve::setSize(Family family, std::size_t sample, float points) noexcept {
     sizes[static_cast<std::size_t>(family)][sample] = points > 0.0F && std::isfinite(points) ? points : kSampleSizes[sample];
 }

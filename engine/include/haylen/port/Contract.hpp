@@ -2,8 +2,8 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
-#include <string_view>
+
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::port {
 
@@ -19,11 +19,6 @@ class Contract final {
         Processes,
     };
 
-    static constexpr std::array<std::string_view, 3> kCapabilityNames{"dynamicLibraries", "executableMemory", "processes"};
-
-    [[nodiscard]] static std::string_view getCapabilityName(Capability value) noexcept;
-    [[nodiscard]] static std::optional<Capability> findCapability(std::string_view name) noexcept;
-
     // Whether the platform of this build allows the capability, as its port declares it or as the engine knows it of its own platforms.
     [[nodiscard]] static bool allows(Capability value) noexcept;
 
@@ -32,3 +27,11 @@ class Contract final {
 };
 
 } // namespace haylen::port
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::port::Contract::Capability> : EnumTable<haylen::port::Contract::Capability> {
+    static constexpr std::array<Entry, 3> kNames{{{"dynamicLibraries", Value::DynamicLibraries}, {"executableMemory", Value::ExecutableMemory}, {"processes", Value::Processes}}};
+};
+
+} // namespace haylen::core

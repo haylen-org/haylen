@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Theme.hpp"
 
@@ -20,8 +21,6 @@ struct Display {
         System,
         Plugin,
     };
-
-    static constexpr std::array<std::pair<std::string_view, Origin>, 2> kOriginNames{{{"system", Origin::System}, {"plugin", Origin::Plugin}}};
 
     // A mode that the display can run in for exclusive fullscreen, in pixels.
     struct Mode {
@@ -57,3 +56,11 @@ struct Display {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::Display::Origin> : EnumTable<haylen::platform::Display::Origin> {
+    static constexpr std::array<Entry, 2> kNames{{{"system", Value::System}, {"plugin", Value::Plugin}}};
+};
+
+} // namespace haylen::core

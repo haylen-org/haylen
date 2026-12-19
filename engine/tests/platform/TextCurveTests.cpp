@@ -19,10 +19,10 @@ TEST(TextCurveTest, DrawsTextAtItsSizeByDefault) {
 TEST(TextCurveTest, GrowsEverySizeOfEveryFamilyAlikeWhenUniform) {
     const TextCurve curve = TextCurve::uniform(1.5F);
     EXPECT_FLOAT_EQ(curve.getFactor(), 1.5F);
-    for (const auto& entry : TextCurve::kFamilyNames) {
-        EXPECT_FLOAT_EQ(curve.apply(entry.second, 6.0F), 9.0F);
-        EXPECT_FLOAT_EQ(curve.apply(entry.second, 15.0F), 22.5F);
-        EXPECT_FLOAT_EQ(curve.apply(entry.second, 120.0F), 180.0F);
+    for (const TextCurve::Family family : core::EnumNames<TextCurve::Family>::values()) {
+        EXPECT_FLOAT_EQ(curve.apply(family, 6.0F), 9.0F);
+        EXPECT_FLOAT_EQ(curve.apply(family, 15.0F), 22.5F);
+        EXPECT_FLOAT_EQ(curve.apply(family, 120.0F), 180.0F);
     }
 
     // A factor that is no size keeps text at its size.
@@ -58,13 +58,13 @@ TEST(TextCurveTest, FollowsTheSamplesOfAFamily) {
 }
 
 TEST(TextCurveTest, NamesEveryFamily) {
-    for (const auto& [name, family] : TextCurve::kFamilyNames) {
-        EXPECT_EQ(TextCurve::familyName(family), name);
-        EXPECT_EQ(TextCurve::familyFromName(name), family);
+    for (const auto& [name, family] : core::EnumNames<TextCurve::Family>::kNames) {
+        EXPECT_EQ(core::EnumNames<TextCurve::Family>::name(family), name);
+        EXPECT_EQ(core::EnumNames<TextCurve::Family>::fromName(name), family);
     }
 
-    EXPECT_EQ(TextCurve::familyFromName("headline"), TextCurve::Family::Headline);
-    EXPECT_FALSE(TextCurve::familyFromName("Body").has_value());
+    EXPECT_EQ(core::EnumNames<TextCurve::Family>::fromName("headline"), TextCurve::Family::Headline);
+    EXPECT_FALSE(core::EnumNames<TextCurve::Family>::fromName("Body").has_value());
 }
 
 } // namespace haylen::platform

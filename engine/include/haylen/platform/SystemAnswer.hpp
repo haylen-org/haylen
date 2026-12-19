@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::platform {
@@ -39,14 +40,17 @@ struct SystemAnswer {
     [[nodiscard]] static SystemAnswer fromJson(const core::Json& value);
     [[nodiscard]] core::Json missingToJson() const;
 
-    [[nodiscard]] static std::string_view stateName(State value) noexcept;
-    [[nodiscard]] static std::optional<State> stateFromName(std::string_view name) noexcept;
-
   private:
     // Returns the text of a key of a JSON object, or an empty text when it holds something else.
     [[nodiscard]] static std::string readText(const core::Json& object, const char* key);
-
-    static const std::array<std::pair<std::string_view, State>, 4> kStateNames;
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::SystemAnswer::State> : EnumTable<haylen::platform::SystemAnswer::State> {
+    static constexpr std::array<Entry, 4> kNames{{{"granted", Value::Granted}, {"prompt", Value::Prompt}, {"denied", Value::Denied}, {"unsupported", Value::Unsupported}}};
+};
+
+} // namespace haylen::core

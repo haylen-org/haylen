@@ -38,7 +38,7 @@ AccessibilitySettings WindowsSettings::readAccessibility() {
 // The system colors are those of the contrast theme while one is on, where `GetSysColor` answers each one as red, green and blue in its lowest bytes.
 SystemColors WindowsSettings::readSystemColors() {
     SystemColors colors;
-    for (const auto& entry : SystemColors::kRoleNames) {
+    for (const auto& entry : core::EnumNames<SystemColors::Role>::kNames) {
         const DWORD color = GetSysColor(getSystemColorIndex(entry.second));
         const auto red = static_cast<std::uint8_t>(color & 0xFFU);
         const auto green = static_cast<std::uint8_t>((color >> 8U) & 0xFFU);

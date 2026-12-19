@@ -173,7 +173,7 @@ TEST_F(WindowContractTest, HandsTheRefusalOfAMouseModeBackToTheEngine) {
 }
 
 TEST_F(WindowContractTest, KeepsEveryCursorThroughTheContract) {
-    for (const auto& [name, cursor] : Window::kCursorNames) {
+    for (const auto& [name, cursor] : core::EnumNames<Window::Cursor>::kNames) {
         client.setCursor(ContractWindow::write(cursor));
 
         EXPECT_EQ(window.cursor, cursor) << name;

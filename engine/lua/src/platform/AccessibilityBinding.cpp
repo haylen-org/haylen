@@ -40,7 +40,7 @@ void AccessibilityBinding::pushSettings(lua_State* L, const haylen::platform::Ac
     }
 
     lua_createtable(L, 0, static_cast<int>(haylen::platform::SystemColors::kRoleCount));
-    for (const auto& [name, role] : haylen::platform::SystemColors::kRoleNames) {
+    for (const auto& [name, role] : haylen::core::EnumNames<haylen::platform::SystemColors::Role>::kNames) {
         lua::Stack::push(L, value.forcedColors->get(role));
         lua_setfield(L, -2, std::string(name).c_str());
     }
@@ -92,7 +92,7 @@ void AccessibilityBinding::pushElement(lua_State* L, const haylen::platform::Acc
     lua_setfield(L, -2, "id");
     lua::Stack::push(L, element.parent);
     lua_setfield(L, -2, "parent");
-    lua::Stack::push(L, haylen::platform::AccessibilityElement::roleName(element.role));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::AccessibilityElement::Role>::name(element.role));
     lua_setfield(L, -2, "role");
     for (const auto& [name, text] : {std::pair{"label", &element.label}, std::pair{"value", &element.value}, std::pair{"hint", &element.hint}}) {
         lua::Stack::push(L, *text);
@@ -102,14 +102,14 @@ void AccessibilityBinding::pushElement(lua_State* L, const haylen::platform::Acc
     const haylen::math::Rect bounds = haylen::math::Rect::fromMinMax(viewport.toDesign(element.bounds.getMin()), viewport.toDesign(element.bounds.getMax()));
     lua::Stack::push(L, bounds);
     lua_setfield(L, -2, "bounds");
-    for (const auto& [name, state] : haylen::platform::AccessibilityElement::kStateNames) {
+    for (const auto& [name, state] : haylen::core::EnumNames<haylen::platform::AccessibilityElement::State>::kNames) {
         lua::Stack::push(L, element.has(state));
         lua_setfield(L, -2, std::string(name).c_str());
     }
 
     lua_createtable(L, 4, 0);
     lua_Integer count = 0;
-    for (const auto& [name, action] : haylen::platform::AccessibilityElement::kActionNames) {
+    for (const auto& [name, action] : haylen::core::EnumNames<haylen::platform::AccessibilityElement::Action>::kNames) {
         if (element.can(action)) {
             lua::Stack::push(L, name);
             lua_rawseti(L, -2, ++count);
@@ -146,7 +146,7 @@ int AccessibilityBinding::focused(lua_State* L) {
 int AccessibilityBinding::perform(lua_State* L) {
     const auto id = lua::Stack::read<std::uint64_t>(L, 1);
     const auto name = lua::Stack::read<std::string_view>(L, 2);
-    const std::optional<haylen::platform::AccessibilityElement::Action> action = haylen::platform::AccessibilityElement::actionFromName(name);
+    const std::optional<haylen::platform::AccessibilityElement::Action> action = haylen::core::EnumNames<haylen::platform::AccessibilityElement::Action>::fromName(name);
     if (!action) {
         return luaL_error(L, "The accessibility action \"%s\" is unknown. It is \"focus\", \"activate\", \"increment\" or \"decrement\".", std::string(name).c_str());
     }

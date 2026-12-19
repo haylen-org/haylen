@@ -179,7 +179,7 @@ TEST_F(DisplaysTest, HandsTheInputOfADisplayToTheInputWithTheIdOfTheDisplay) {
     fixture.frames(1);
     std::vector<std::string> heard;
     core::LifetimeSource owner;
-    const core::Connection listening = fixture.engine().getService<input::Input>().listen([&heard](const Event& event) { heard.push_back(std::string(Event::kTypeNames[static_cast<std::size_t>(event.type)].first) + " " + event.display); }, owner.getLifetime());
+    const core::Connection listening = fixture.engine().getService<input::Input>().listen([&heard](const Event& event) { heard.push_back(std::string(core::EnumNames<Event::Type>::kNames[static_cast<std::size_t>(event.type)].first) + " " + event.display); }, owner.getLifetime());
 
     // A pan of the display adds up apart from the scroll of the window, and its keys join the keyboard of the app, such as the directions of a knob.
     provider->client().postInput("test.car.dash", {.kind = DisplaysClient::InputKind::Scroll, .position = {400.0F, 240.0F}, .scroll = {0.0F, 120.0F}, .precise = true, .phase = DisplaysClient::ScrollPhase::Changed, .key = {}, .next = nullptr});

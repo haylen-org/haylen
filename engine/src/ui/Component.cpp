@@ -100,7 +100,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.custom<&Component::readStyle, &Component::writeStyle>("style", {.invalidation = Invalidation::kPaint});
     builder.custom<&Component::readAnimateLayout, &Component::writeAnimateLayout>("animateLayout");
     builder.property<&Component::common, &Common::transitionId>("transitionId", {.flags = inspected});
-    builder.choice<platform::Window::kCursorNames, &Component::common, &Common::cursor>("cursor", {.flags = inspected});
+    builder.choice<core::EnumNames<platform::Window::Cursor>::kNames, &Component::common, &Common::cursor>("cursor", {.flags = inspected});
     builder.property<&Component::common, &Common::focusable>("focusable", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.property<&Component::common, &Common::autofocus>("autofocus", {.flags = inspected});
     builder.property<&Component::common, &Common::focusScope>("focusScope", {.flags = inspected});
@@ -113,7 +113,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::accessibilityLabel>("accessibilityLabel", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHint>("accessibilityHint", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.choice<platform::AccessibilityElement::kRoleNames, &Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
+    builder.choice<core::EnumNames<platform::AccessibilityElement::Role>::kNames, &Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<Focused>().event<Blurred>().event<Cancelled>();
 }
 

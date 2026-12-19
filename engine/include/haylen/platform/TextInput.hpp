@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 
 namespace haylen::platform {
@@ -79,59 +80,6 @@ class TextInput {
         Cancel,
         Dismissed,
     };
-
-    static constexpr std::array<std::pair<std::string_view, Keyboard>, 9> kKeyboards{{
-        {"text", Keyboard::Text},
-        {"multiline", Keyboard::Multiline},
-        {"number", Keyboard::Number},
-        {"decimal", Keyboard::Decimal},
-        {"phone", Keyboard::Phone},
-        {"email", Keyboard::Email},
-        {"url", Keyboard::Url},
-        {"search", Keyboard::Search},
-        {"password", Keyboard::Password},
-    }};
-    static constexpr std::array<std::pair<std::string_view, ReturnKey>, 6> kReturnKeys{{
-        {"default", ReturnKey::Default},
-        {"done", ReturnKey::Done},
-        {"go", ReturnKey::Go},
-        {"next", ReturnKey::Next},
-        {"search", ReturnKey::Search},
-        {"send", ReturnKey::Send},
-    }};
-    static constexpr std::array<std::pair<std::string_view, Capitalization>, 4> kCapitalizations{{
-        {"none", Capitalization::None},
-        {"sentences", Capitalization::Sentences},
-        {"words", Capitalization::Words},
-        {"characters", Capitalization::Characters},
-    }};
-
-    static constexpr std::array<std::pair<std::string_view, ContentType>, 18> kContentTypes{{
-        {"none", ContentType::None},
-        {"username", ContentType::Username},
-        {"password", ContentType::Password},
-        {"newPassword", ContentType::NewPassword},
-        {"oneTimeCode", ContentType::OneTimeCode},
-        {"email", ContentType::Email},
-        {"phone", ContentType::Phone},
-        {"name", ContentType::Name},
-        {"givenName", ContentType::GivenName},
-        {"familyName", ContentType::FamilyName},
-        {"streetAddress", ContentType::StreetAddress},
-        {"postalCode", ContentType::PostalCode},
-        {"city", ContentType::City},
-        {"country", ContentType::Country},
-        {"creditCardNumber", ContentType::CreditCardNumber},
-        {"creditCardExpiration", ContentType::CreditCardExpiration},
-        {"creditCardSecurityCode", ContentType::CreditCardSecurityCode},
-        {"url", ContentType::Url},
-    }};
-    static constexpr std::array<std::pair<std::string_view, EditCommand>, 4> kEditCommands{{
-        {"cut", EditCommand::Cut},
-        {"copy", EditCommand::Copy},
-        {"paste", EditCommand::Paste},
-        {"selectAll", EditCommand::SelectAll},
-    }};
 
     struct Options {
         Keyboard keyboard = Keyboard::Text;
@@ -211,3 +159,77 @@ class TextInput {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::TextInput::Keyboard> : EnumTable<haylen::platform::TextInput::Keyboard> {
+    static constexpr std::array<Entry, 9> kNames{{
+        {"text", Value::Text},
+        {"multiline", Value::Multiline},
+        {"number", Value::Number},
+        {"decimal", Value::Decimal},
+        {"phone", Value::Phone},
+        {"email", Value::Email},
+        {"url", Value::Url},
+        {"search", Value::Search},
+        {"password", Value::Password},
+    }};
+};
+
+template <> struct EnumNames<haylen::platform::TextInput::ReturnKey> : EnumTable<haylen::platform::TextInput::ReturnKey> {
+    static constexpr std::array<Entry, 6> kNames{{
+        {"default", Value::Default},
+        {"done", Value::Done},
+        {"go", Value::Go},
+        {"next", Value::Next},
+        {"search", Value::Search},
+        {"send", Value::Send},
+    }};
+};
+
+template <> struct EnumNames<haylen::platform::TextInput::Capitalization> : EnumTable<haylen::platform::TextInput::Capitalization> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"none", Value::None},
+        {"sentences", Value::Sentences},
+        {"words", Value::Words},
+        {"characters", Value::Characters},
+    }};
+};
+
+template <> struct EnumNames<haylen::platform::TextInput::ContentType> : EnumTable<haylen::platform::TextInput::ContentType> {
+    static constexpr std::array<Entry, 18> kNames{{
+        {"none", Value::None},
+        {"username", Value::Username},
+        {"password", Value::Password},
+        {"newPassword", Value::NewPassword},
+        {"oneTimeCode", Value::OneTimeCode},
+        {"email", Value::Email},
+        {"phone", Value::Phone},
+        {"name", Value::Name},
+        {"givenName", Value::GivenName},
+        {"familyName", Value::FamilyName},
+        {"streetAddress", Value::StreetAddress},
+        {"postalCode", Value::PostalCode},
+        {"city", Value::City},
+        {"country", Value::Country},
+        {"creditCardNumber", Value::CreditCardNumber},
+        {"creditCardExpiration", Value::CreditCardExpiration},
+        {"creditCardSecurityCode", Value::CreditCardSecurityCode},
+        {"url", Value::Url},
+    }};
+};
+
+template <> struct EnumNames<haylen::platform::TextInput::EditCommand> : EnumTable<haylen::platform::TextInput::EditCommand> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"cut", Value::Cut},
+        {"copy", Value::Copy},
+        {"paste", Value::Paste},
+        {"selectAll", Value::SelectAll},
+    }};
+};
+
+template <> struct EnumNames<platform::TextInput::Action> : EnumTable<platform::TextInput::Action> {
+    static constexpr std::array<Entry, 4> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}}};
+};
+
+} // namespace haylen::core

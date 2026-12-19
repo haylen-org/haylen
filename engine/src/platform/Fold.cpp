@@ -4,18 +4,6 @@
 
 namespace haylen::platform {
 
-std::string_view Fold::axisName(Axis value) noexcept {
-    return std::ranges::find(kAxisNames, value, &std::pair<std::string_view, Axis>::second)->first;
-}
-
-std::string_view Fold::stateName(State value) noexcept {
-    return std::ranges::find(kStateNames, value, &std::pair<std::string_view, State>::second)->first;
-}
-
-std::string_view Fold::postureName(Posture value) noexcept {
-    return std::ranges::find(kPostureNames, value, &std::pair<std::string_view, Posture>::second)->first;
-}
-
 Fold::Posture Fold::getPosture() const noexcept {
     if (state != State::HalfOpened) {
         return Posture::Flat;

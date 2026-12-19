@@ -32,7 +32,7 @@ class SystemTest : public ::testing::Test {
     static void recordChanges(haylen::core::Engine& engine, std::vector<std::string>& log) {
         // clang-format off
         engine.getEvents().on<System::SystemThemeChanged>([&log](const System::SystemThemeChanged& changed, haylen::core::EventBus::Event&) {
-            log.push_back("systemThemeChanged " + std::string(System::themeName(changed.theme)));
+            log.push_back("systemThemeChanged " + std::string(core::EnumNames<platform::Theme>::name(changed.theme)));
         });
         engine.getEvents().on<System::BatteryChanged>([&log](const System::BatteryChanged& changed, haylen::core::EventBus::Event&) {
             log.push_back("batteryChanged " + changed.battery.toJson().dump());
@@ -107,7 +107,7 @@ TEST_F(SystemTest, WritesOnlyWhatThePlatformReportsAsJson) {
 
     EXPECT_EQ(Battery{}.toJson(), (haylen::core::Json{{"charging", false}, {"state", "unknown"}}));
     EXPECT_EQ((Battery{.level = 0.6F, .charging = true, .state = Battery::State::Charging}.toJson()), (haylen::core::Json{{"level", 0.6}, {"charging", true}, {"state", "charging"}}));
-    EXPECT_EQ(Battery::stateName(Battery::State::None), "none");
+    EXPECT_EQ(core::EnumNames<Battery::State>::name(Battery::State::None), "none");
 }
 
 TEST_F(SystemTest, PublishesEveryChangeOfThemeAndBatteryOnce) {
@@ -173,7 +173,7 @@ TEST_F(SystemTest, PublishesEveryChangeOfPowerSavingAndTimeZoneOnce) {
 TEST_F(SystemTest, PublishesEveryChangeOfTheThermalStateOnce) {
     test::EngineFixture fixture;
     std::vector<std::string> log;
-    fixture.engine().getEvents().on<System::ThermalStateChanged>([&log](const System::ThermalStateChanged& changed, haylen::core::EventBus::Event&) { log.emplace_back(System::thermalStateName(changed.state)); });
+    fixture.engine().getEvents().on<System::ThermalStateChanged>([&log](const System::ThermalStateChanged& changed, haylen::core::EventBus::Event&) { log.emplace_back(core::EnumNames<platform::ThermalState>::name(changed.state)); });
 
     System& system = fixture.engine().getSystem();
     EXPECT_EQ(system.getThermalState(), ThermalState::Unknown);
@@ -186,11 +186,11 @@ TEST_F(SystemTest, PublishesEveryChangeOfTheThermalStateOnce) {
     fixture.frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{"nominal", "serious", "fair"}));
     EXPECT_EQ(system.getThermalState(), ThermalState::Fair);
-    EXPECT_EQ(System::thermalStateName(ThermalState::Unknown), "unknown");
+    EXPECT_EQ(core::EnumNames<platform::ThermalState>::name(ThermalState::Unknown), "unknown");
 
     fixture.restart();
     std::vector<std::string> restarted;
-    fixture.engine().getEvents().on<System::ThermalStateChanged>([&restarted](const System::ThermalStateChanged& changed, haylen::core::EventBus::Event&) { restarted.emplace_back(System::thermalStateName(changed.state)); });
+    fixture.engine().getEvents().on<System::ThermalStateChanged>([&restarted](const System::ThermalStateChanged& changed, haylen::core::EventBus::Event&) { restarted.emplace_back(core::EnumNames<platform::ThermalState>::name(changed.state)); });
     fixture.frames(1);
     EXPECT_TRUE(restarted.empty());
     EXPECT_EQ(fixture.engine().getSystem().getThermalState(), ThermalState::Fair);
@@ -272,14 +272,14 @@ TEST_F(SystemTest, WritesAndReadsTheClipboardWithAnswersOnALaterFrame) {
     test::EngineFixture fixture;
     System& system = fixture.engine().getSystem();
     std::vector<std::string> answers;
-    system.setClipboard("Island seed: 184467", [&answers](SystemAnswer answer) { answers.emplace_back(SystemAnswer::stateName(answer.state)); });
-    system.readClipboard([&answers](SystemAnswer answer, std::string text) { answers.push_back(std::string(SystemAnswer::stateName(answer.state)) + " " + text); });
+    system.setClipboard("Island seed: 184467", [&answers](SystemAnswer answer) { answers.emplace_back(core::EnumNames<SystemAnswer::State>::name(answer.state)); });
+    system.readClipboard([&answers](SystemAnswer answer, std::string text) { answers.push_back(std::string(core::EnumNames<SystemAnswer::State>::name(answer.state)) + " " + text); });
     EXPECT_EQ(system.getClipboard(), "Island seed: 184467");
 
     // A refused write leaves the clipboard as it was, the way a browser refuses a page without a recent input of the person, and a refused read brings no text.
     fixture.device().setClipboardAnswer({.state = SystemAnswer::State::Denied, .message = "The person has not allowed the app to read the clipboard."});
-    system.setClipboard("Refused", [&answers](SystemAnswer answer) { answers.emplace_back(SystemAnswer::stateName(answer.state)); });
-    system.readClipboard([&answers](SystemAnswer answer, std::string text) { answers.push_back(std::string(SystemAnswer::stateName(answer.state)) + " " + text); });
+    system.setClipboard("Refused", [&answers](SystemAnswer answer) { answers.emplace_back(core::EnumNames<SystemAnswer::State>::name(answer.state)); });
+    system.readClipboard([&answers](SystemAnswer answer, std::string text) { answers.push_back(std::string(core::EnumNames<SystemAnswer::State>::name(answer.state)) + " " + text); });
     EXPECT_TRUE(answers.empty());
 
     fixture.frames(1);

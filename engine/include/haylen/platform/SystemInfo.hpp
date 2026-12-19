@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::platform {
@@ -82,11 +83,22 @@ struct SystemInfo {
 #error "The engine does not know the processor architecture of this build."
 #endif
     }
-
-  private:
-    static const std::array<std::pair<std::string_view, Os>, 9> kOsNames;
-    static const std::array<std::pair<std::string_view, DeviceKind>, 5> kDeviceKindNames;
-    static const std::array<std::pair<std::string_view, Architecture>, 6> kArchitectureNames;
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::SystemInfo::Os> : EnumTable<haylen::platform::SystemInfo::Os> {
+    static constexpr std::array<Entry, 9> kNames{{{"macOs", Value::MacOs}, {"windows", Value::Windows}, {"linux", Value::Linux}, {"ios", Value::Ios}, {"ipadOs", Value::IpadOs}, {"tvOs", Value::TvOs}, {"android", Value::Android}, {"web", Value::Web}, {"port", Value::Port}}};
+};
+
+template <> struct EnumNames<haylen::platform::SystemInfo::DeviceKind> : EnumTable<haylen::platform::SystemInfo::DeviceKind> {
+    static constexpr std::array<Entry, 5> kNames{{{"desktop", Value::Desktop}, {"phone", Value::Phone}, {"tablet", Value::Tablet}, {"tv", Value::Tv}, {"browser", Value::Browser}}};
+};
+
+template <> struct EnumNames<haylen::platform::SystemInfo::Architecture> : EnumTable<haylen::platform::SystemInfo::Architecture> {
+    static constexpr std::array<Entry, 6> kNames{{{"arm64", Value::Arm64}, {"arm", Value::Arm}, {"x64", Value::X64}, {"x86", Value::X86}, {"wasm32", Value::Wasm32}, {"wasm64", Value::Wasm64}}};
+};
+
+} // namespace haylen::core

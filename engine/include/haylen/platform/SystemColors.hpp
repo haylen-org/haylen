@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::platform {
@@ -28,21 +28,6 @@ class SystemColors final {
 
     static constexpr std::size_t kRoleCount = 8;
 
-    // The names of the roles, which are those of the system colors of CSS.
-    static constexpr std::array<std::pair<std::string_view, Role>, kRoleCount> kRoleNames{{
-        {"canvas", Role::Canvas},
-        {"canvasText", Role::CanvasText},
-        {"linkText", Role::LinkText},
-        {"grayText", Role::GrayText},
-        {"highlight", Role::Highlight},
-        {"highlightText", Role::HighlightText},
-        {"buttonFace", Role::ButtonFace},
-        {"buttonText", Role::ButtonText},
-    }};
-
-    [[nodiscard]] static std::optional<Role> roleFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view roleName(Role role) noexcept;
-
     [[nodiscard]] math::Color get(Role role) const noexcept {
         return colors[static_cast<std::size_t>(role)];
     }
@@ -60,13 +45,17 @@ class SystemColors final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<platform::SystemColors::Role> {
-    static std::optional<platform::SystemColors::Role> fromName(std::string_view name) {
-        return platform::SystemColors::roleFromName(name);
-    }
-    static std::string_view name(platform::SystemColors::Role value) {
-        return platform::SystemColors::roleName(value);
-    }
+template <> struct EnumNames<haylen::platform::SystemColors::Role> : EnumTable<haylen::platform::SystemColors::Role> {
+    static constexpr std::array<Entry, 8> kNames{{
+        {"canvas", Value::Canvas},
+        {"canvasText", Value::CanvasText},
+        {"linkText", Value::LinkText},
+        {"grayText", Value::GrayText},
+        {"highlight", Value::Highlight},
+        {"highlightText", Value::HighlightText},
+        {"buttonFace", Value::ButtonFace},
+        {"buttonText", Value::ButtonText},
+    }};
 };
 
 } // namespace haylen::core

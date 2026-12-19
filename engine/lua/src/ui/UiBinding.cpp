@@ -1471,7 +1471,7 @@ int UiBinding::setForcedColors(lua_State* L) {
     }
 
     haylen::platform::SystemColors colors;
-    for (const auto& [name, role] : haylen::platform::SystemColors::kRoleNames) {
+    for (const auto& [name, role] : haylen::core::EnumNames<haylen::platform::SystemColors::Role>::kNames) {
         const std::string field(name);
         if (lua_getfield(L, 1, field.c_str()) == LUA_TNIL) {
             return luaL_error(L, "The forced colors of the UI need the color \"%s\".", field.c_str());

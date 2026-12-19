@@ -85,7 +85,7 @@ TEST_F(TextInputServiceTest, RefusesTheEditMenuOfASystemWithoutOne) {
 
 TEST_F(TextInputServiceTest, RefusesACommandThatTheContractDoesNotDescribe) {
     native = true;
-    const std::array<std::uint32_t, 1> unknown{static_cast<std::uint32_t>(TextInput::kEditCommands.size())};
+    const std::array<std::uint32_t, 1> unknown{static_cast<std::uint32_t>(core::EnumNames<TextInput::EditCommand>::kNames.size())};
 
     EXPECT_THROW(service.getClient().showEditMenu(7, {}, unknown), core::ContractError);
     EXPECT_FALSE(system.getEditMenu().has_value());

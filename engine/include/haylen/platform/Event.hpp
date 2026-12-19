@@ -9,7 +9,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/MouseButton.hpp"
@@ -74,12 +74,6 @@ struct Event {
         Critical,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Type>, 34> kTypeNames{{
-        {"keyDown", Type::KeyDown}, {"keyUp", Type::KeyUp}, {"character", Type::Character}, {"mouseDown", Type::MouseDown}, {"mouseUp", Type::MouseUp}, {"mouseMove", Type::MouseMove}, {"mouseScroll", Type::MouseScroll}, {"mouseEnter", Type::MouseEnter}, {"mouseLeave", Type::MouseLeave}, {"touchBegan", Type::TouchBegan}, {"touchMoved", Type::TouchMoved}, {"touchEnded", Type::TouchEnded}, {"touchCancelled", Type::TouchCancelled}, {"resized", Type::Resized}, {"suspended", Type::Suspended}, {"resumed", Type::Resumed}, {"focusGained", Type::FocusGained}, {"focusLost", Type::FocusLost}, {"quitRequested", Type::QuitRequested}, {"lowMemory", Type::LowMemory}, {"textEdited", Type::TextEdited}, {"textAction", Type::TextAction}, {"keyboardChanged", Type::KeyboardChanged}, {"networkChanged", Type::NetworkChanged}, {"interruptionBegan", Type::InterruptionBegan}, {"interruptionEnded", Type::InterruptionEnded}, {"windowMoved", Type::WindowMoved}, {"displaysChanged", Type::DisplaysChanged}, {"outputChanged", Type::OutputChanged}, {"audioServicesReset", Type::AudioServicesReset}, {"windowAttached", Type::WindowAttached}, {"windowDetached", Type::WindowDetached}, {"textCommand", Type::TextCommand}, {"textAutofilled", Type::TextAutofilled},
-    }};
-
-    static constexpr std::array<std::pair<std::string_view, MemoryLevel>, 2> kMemoryLevelNames{{{"warning", MemoryLevel::Warning}, {"critical", MemoryLevel::Critical}}};
-
     static constexpr std::size_t kMaxTouchPoints = 10;
 
     Type type = Type::KeyDown;
@@ -122,14 +116,6 @@ struct Event {
 
     // The display that a plugin provides and that received the input, such as the car display of CarPlay, or an empty text for the window of the app. The input of such a display reaches the app with the input of the window, its keys join the keyboard and its pointer keeps positions in the points of its display.
     std::string display{};
-
-    [[nodiscard]] static std::string_view memoryLevelName(MemoryLevel value) noexcept {
-        return std::ranges::find(kMemoryLevelNames, value, &std::pair<std::string_view, MemoryLevel>::second)->first;
-    }
-    [[nodiscard]] static std::optional<MemoryLevel> memoryLevelFromName(std::string_view name) noexcept {
-        const auto found = std::ranges::find(kMemoryLevelNames, name, &std::pair<std::string_view, MemoryLevel>::first);
-        return found != kMemoryLevelNames.end() ? std::optional(found->second) : std::nullopt;
-    }
 
     // Returns whether the event is player input: keys, text, mouse buttons, movement and scrolling, the pointer entering or leaving the window, touches and the edits of native text fields. Every other event is a fact of the window or the system, which the engine publishes on its event bus.
     [[nodiscard]] bool isInput() const noexcept {
@@ -186,13 +172,14 @@ struct Event {
 
 namespace haylen::core {
 
-template <> struct EnumNames<platform::Event::MemoryLevel> {
-    static std::optional<platform::Event::MemoryLevel> fromName(std::string_view name) {
-        return platform::Event::memoryLevelFromName(name);
-    }
-    static std::string_view name(platform::Event::MemoryLevel value) {
-        return platform::Event::memoryLevelName(value);
-    }
+template <> struct EnumNames<haylen::platform::Event::Type> : EnumTable<haylen::platform::Event::Type> {
+    static constexpr std::array<Entry, 34> kNames{{
+        {"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}, {"resized", Value::Resized}, {"suspended", Value::Suspended}, {"resumed", Value::Resumed}, {"focusGained", Value::FocusGained}, {"focusLost", Value::FocusLost}, {"quitRequested", Value::QuitRequested}, {"lowMemory", Value::LowMemory}, {"textEdited", Value::TextEdited}, {"textAction", Value::TextAction}, {"keyboardChanged", Value::KeyboardChanged}, {"networkChanged", Value::NetworkChanged}, {"interruptionBegan", Value::InterruptionBegan}, {"interruptionEnded", Value::InterruptionEnded}, {"windowMoved", Value::WindowMoved}, {"displaysChanged", Value::DisplaysChanged}, {"outputChanged", Value::OutputChanged}, {"audioServicesReset", Value::AudioServicesReset}, {"windowAttached", Value::WindowAttached}, {"windowDetached", Value::WindowDetached}, {"textCommand", Value::TextCommand}, {"textAutofilled", Value::TextAutofilled},
+    }};
+};
+
+template <> struct EnumNames<haylen::platform::Event::MemoryLevel> : EnumTable<haylen::platform::Event::MemoryLevel> {
+    static constexpr std::array<Entry, 2> kNames{{{"warning", Value::Warning}, {"critical", Value::Critical}}};
 };
 
 } // namespace haylen::core

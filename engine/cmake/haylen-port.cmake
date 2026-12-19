@@ -6,8 +6,8 @@ file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../include/haylen/port/Contract.hpp" hay
 string(REGEX MATCH "kVersion = ([0-9]+)" haylen_port_contract_match "${haylen_port_contract_line}")
 set(HAYLEN_PORT_CONTRACT_VERSION "${CMAKE_MATCH_1}")
 
-# What the platform of a port allows apps to do, which `port::Contract::kCapabilityNames` names and the SDK of the port records for plugins and the tooling: loading libraries at run time, writing code into memory and starting other processes.
-file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../include/haylen/port/Contract.hpp" haylen_port_capability_line REGEX "kCapabilityNames\\{")
+# What the platform of a port allows apps to do, which the `EnumNames` of `port::Contract::Capability` names and the SDK of the port records for plugins and the tooling: loading libraries at run time, writing code into memory and starting other processes.
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../include/haylen/port/Contract.hpp" haylen_port_capability_line REGEX "kNames\\{")
 string(REGEX MATCHALL "\"[A-Za-z]+\"" haylen_port_capability_names "${haylen_port_capability_line}")
 string(REPLACE "\"" "" HAYLEN_PORT_CAPABILITY_NAMES "${haylen_port_capability_names}")
 
