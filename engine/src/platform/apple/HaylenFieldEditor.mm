@@ -19,6 +19,8 @@ using haylen::platform::TextInput;
     std::uint64_t revision;
     BOOL multiline;
     BOOL applying;
+    NSMenu* menu;
+    std::uint64_t menuField;
 }
 
 // The view is invisible, so it never corrects, completes, predicts or rewrites what the user types, since the system shows those changes in the view itself or in panels over it that the user would answer without seeing the text they change.
@@ -82,6 +84,7 @@ using haylen::platform::TextInput;
     // Passwords type with Roman input sources only, like secure text fields.
     const BOOL secure = value.options.keyboard == TextInput::Keyboard::Password;
     self.inputContext.allowedInputSourceLocales = secure ? @[ NSAllRomanInputSourcesLocaleIdentifier ] : nil;
+    self.contentType = [HaylenFieldEditor contentType:value.options.contentType];
 
     if (value.id != field || value.revision != revision) {
         field = value.id;
@@ -99,14 +102,122 @@ using haylen::platform::TextInput;
     }
 }
 
-- (void)finish {
-    NSWindow* window = (__bridge NSWindow*)haylen::platform::NativeWindow::getHandle();
-    if (window.firstResponder == self) {
-        [window makeFirstResponder:window.contentView];
+// The kind of text that the password and autofill services of the system offer for the field.
++ (NSTextContentType)contentType:(TextInput::ContentType)type {
+    switch (type) {
+    case TextInput::ContentType::Username:
+        return NSTextContentTypeUsername;
+    case TextInput::ContentType::Password:
+        return NSTextContentTypePassword;
+    case TextInput::ContentType::NewPassword:
+        return NSTextContentTypeNewPassword;
+    case TextInput::ContentType::OneTimeCode:
+        return NSTextContentTypeOneTimeCode;
+    case TextInput::ContentType::Email:
+        return NSTextContentTypeEmailAddress;
+    case TextInput::ContentType::Phone:
+        return NSTextContentTypeTelephoneNumber;
+    case TextInput::ContentType::Name:
+        return NSTextContentTypeName;
+    case TextInput::ContentType::GivenName:
+        return NSTextContentTypeGivenName;
+    case TextInput::ContentType::FamilyName:
+        return NSTextContentTypeFamilyName;
+    case TextInput::ContentType::StreetAddress:
+        return NSTextContentTypeFullStreetAddress;
+    case TextInput::ContentType::PostalCode:
+        return NSTextContentTypePostalCode;
+    case TextInput::ContentType::City:
+        return NSTextContentTypeAddressCity;
+    case TextInput::ContentType::Country:
+        return NSTextContentTypeCountryName;
+    case TextInput::ContentType::CreditCardNumber:
+        return NSTextContentTypeCreditCardNumber;
+    case TextInput::ContentType::CreditCardExpiration:
+        return NSTextContentTypeCreditCardExpiration;
+    case TextInput::ContentType::CreditCardSecurityCode:
+        return NSTextContentTypeCreditCardSecurityCode;
+    case TextInput::ContentType::Url:
+        return NSTextContentTypeURL;
+    case TextInput::ContentType::None:
+        return nil;
     }
 
-    field = TextInput::kKeyboardField;
-    revision = 0;
+    return nil;
+}
+
+// The items take the titles of the commands from the main menu of the app, and the menu opens once the frame that asked for it ended, since AppKit tracks a menu in a loop of its own, in which the app goes on playing its frames.
+- (BOOL)showMenu:(std::uint64_t)edited target:(const haylen::math::Rect&)target commands:(std::span<const TextInput::EditCommand>)commands {
+    NSMenu* shown = [[NSMenu alloc] initWithTitle:@""];
+    shown.autoenablesItems = NO;
+    for (const TextInput::EditCommand command : commands) {
+        NSMenuItem* main = [HaylenFieldEditor findItem:AppleTextInput::getSelector(command) in:NSApp.mainMenu];
+        if (main == nil) {
+            return NO;
+        }
+
+        NSMenuItem* item = [[NSMenuItem alloc] initWithTitle:main.title action:@selector(pickCommand:) keyEquivalent:@""];
+        item.target = self;
+        item.tag = static_cast<NSInteger>(command);
+        [shown addItem:item];
+    }
+
+    [menu cancelTracking];
+    menu = shown;
+    menuField = edited;
+
+    // The view of the app counts from the bottom left, and the menu opens under the target.
+    NSWindow* window = (__bridge NSWindow*)haylen::platform::NativeWindow::getHandle();
+    NSView* host = window.contentView;
+    const CGRect bounds = AppleTextInput::toPoints(target);
+    const NSPoint location = NSMakePoint(bounds.origin.x, host.bounds.size.height - bounds.origin.y - bounds.size.height);
+    // clang-format off
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self->menu != shown) {
+            return;
+        }
+
+        [shown popUpMenuPositioningItem:nil atLocation:location inView:host];
+        if (self->menu == shown) {
+            self->menu = nil;
+        }
+    });
+    // clang-format on
+    return YES;
+}
+
+- (void)hideMenu {
+    [menu cancelTracking];
+    menu = nil;
+}
+
+- (void)pickCommand:(NSMenuItem*)item {
+    const auto command = static_cast<TextInput::EditCommand>(item.tag);
+    BoundaryGuard::run(__func__, [&] { AppleTextInput::command(menuField, command); });
+}
+
++ (NSMenuItem*)findItem:(SEL)action in:(NSMenu*)parent {
+    for (NSMenuItem* item in parent.itemArray) {
+        if (item.action == action) {
+            return item;
+        }
+
+        NSMenuItem* found = item.hasSubmenu ? [self findItem:action in:item.submenu] : nil;
+        if (found != nil) {
+            return found;
+        }
+    }
+
+    return nil;
+}
+
+NSWindow* window = (__bridge NSWindow*)haylen::platform::NativeWindow::getHandle();
+if (window.firstResponder == self) {
+    [window makeFirstResponder:window.contentView];
+}
+
+field = TextInput::kKeyboardField;
+revision = 0;
 }
 
 - (void)report {

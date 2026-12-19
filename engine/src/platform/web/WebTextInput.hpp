@@ -9,7 +9,7 @@
 
 namespace haylen::platform {
 
-// Text input of the web runtime. A hidden textarea, or a password input, lies over the focused field next to the canvas and edits it, which brings the software keyboard of phones, the input methods of every browser and native paste, copy and undo. The `HaylenTextFields` of `platform/web/haylen-page.js` hold the fields of the page.
+// Text input of the web runtime. A hidden textarea lies over the focused field next to the canvas and edits it, or an input for a password and for a single line with a content type, whose `autocomplete` the autofill of the browser reads. It brings the software keyboard of phones, the input methods of every browser and native paste, copy and undo. A page has no edit menu that a script opens, so the UI shows its own. The `HaylenTextFields` of `platform/web/haylen-page.js` hold the fields of the page.
 class WebTextInput final : public TextInput {
   public:
     // The text input of the process, which lives as long as it, since the system may still report edits while the process exits.
@@ -28,11 +28,12 @@ class WebTextInput final : public TextInput {
     static void receiveKeyboard(float x, float y, float width, float height);
 
   private:
-    // Describes a field with the attributes of its element: `inputmode`, `enterkeyhint`, `autocapitalize`, `autocorrect` and `maxlength`.
+    // Describes a field with the attributes of its element: `inputmode`, `enterkeyhint`, `autocapitalize`, `autocorrect`, `autocomplete` and `maxlength`.
     [[nodiscard]] static core::Json toJson(const Field& field);
     [[nodiscard]] static std::string_view getInputMode(Keyboard keyboard) noexcept;
     [[nodiscard]] static std::string_view getEnterKeyHint(ReturnKey key) noexcept;
     [[nodiscard]] static std::string_view getCapitalization(Capitalization capitalization) noexcept;
+    [[nodiscard]] static std::string_view getAutocomplete(ContentType type) noexcept;
 };
 
 } // namespace haylen::platform

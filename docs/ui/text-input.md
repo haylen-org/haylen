@@ -78,10 +78,11 @@ The platform has one native text input, and the engine shares it between its edi
 
 The page side of the web runtime, the `HaylenTextFields` of `engine/platform/web/haylen-page.js`, edits through fields of the browser, also in the [Worker mode](../tools/build.md#hosting-the-runtime), where it posts the edits to the worker:
 
-- A hidden `<textarea>` edits text, text areas and every keyboard except passwords. A hidden `<input type="password">` edits passwords.
-- Both are siblings of the canvas. On a desktop the element lies over the field, with framebuffer pixels scaled to the box of the canvas on the page, so input methods open their candidate windows next to the field. A phone or a tablet scrolls its page to show the caret of the element that has the focus, while the engine itself lifts the field over the keyboard, and the two would chase each other. So on a phone or a tablet the element lies at the top left of the visible viewport, as large as the field within it, follows the visible viewport and gives the browser nothing to show, and the page never scrolls while a field edits.
+- A hidden `<textarea>` edits text, text areas and every keyboard except passwords. A hidden `<input type="password">` edits passwords, and a hidden `<input>` edits a single line with a content type, since browsers offer their autofill on inputs alone.
+- They are siblings of the canvas. On a desktop the element lies over the field, with framebuffer pixels scaled to the box of the canvas on the page, so input methods open their candidate windows next to the field. A phone or a tablet scrolls its page to show the caret of the element that has the focus, while the engine itself lifts the field over the keyboard, and the two would chase each other. So on a phone or a tablet the element lies at the top left of the visible viewport, as large as the field within it, follows the visible viewport and gives the browser nothing to show, and the page never scrolls while a field edits.
 - They have opacity 0, a transparent caret and a font of 16 pixels, which keeps Safari on iOS from zooming into the page.
-- The element gets `inputmode`, `enterkeyhint`, `autocapitalize`, `autocorrect`, `spellcheck` and `maxlength` from the options of the field.
+- The element gets `inputmode`, `enterkeyhint`, `autocapitalize`, `autocorrect`, `spellcheck` and `maxlength` from the options of the field, and `autocomplete` from its content type, such as `current-password`, `one-time-code` or `postal-code`, or `off` for a field of no content type.
+- A page has no edit menu of the browser that a script opens, so `showEditMenu` answers `unsupported` and the UI shows its own menu. A long press or a right click on the element still opens the menu of the browser, whose commands stay native.
 
 The element reports its text on `input`, its composition on `compositionstart`, `compositionupdate` and `compositionend`, and its selection on `selectionchange`. Enter of a single line, Tab and Escape become the submit, next and cancel actions. Paste, copy, cut and undo stay native.
 
@@ -125,6 +126,8 @@ Android 16 and 17 have a defect that can leave the keyboard off the screen after
 The runtime adds a hidden `UITextField` for single lines and a hidden `UITextView` for text areas to the root view. It places them over the field in points, with alpha 0, so touches still reach the view of the app.
 
 - They get `keyboardType`, `returnKeyType`, `secureTextEntry`, `autocorrectionType`, `spellCheckingType` and `autocapitalizationType` from the field. Autocorrection offers its words in the bar of the keyboard.
+- They get `textContentType` from the content type of the field, so the keyboard offers the passwords, codes and addresses of the system. Before iOS and tvOS 17, UIKit has no content type for the expiry and the security code of a card, and those fields get none.
+- On iOS, iPadOS and visionOS, `showEditMenu` presents the edit menu of the system through a `UIEditMenuInteraction` of the root view, which points at the target. UIKit gathers the commands of the menu from the first responder, so the hidden view offers the commands of the field alone while the menu shows, and the menu keeps the titles and images of the system in the language of the person. Each command that the person picks reaches the UI as a `textCommand` event. The menu shows only for the field that edits, and `showEditMenu` answers `unsupported` for any other field, so the UI shows its own. UIKit presents no edit menu of an app on tvOS and Mac Catalyst, so `showEditMenu` answers `unsupported` there too.
 - Smart quotes, dashes and insertion, inline predictions, math completion and the writing tools stay off, since they change text inside the hidden field.
 - The editing changed event and `textFieldDidChangeSelection`, or their equivalents of the text view, send the text, the selection and the `markedTextRange` of the input method. The runtime converts them from UTF-16 offsets to code points.
 - Return sends the submit action. Tab and escape of a hardware keyboard send next and cancel. A field that stops editing on its own sends the dismissed action.
@@ -142,6 +145,8 @@ While a field edits, an invisible `NSTextView` over it is the first responder of
 - The selector `insertNewline:` submits a single line, `insertTab:` moves on, and `cancelOperation:` cancels.
 - Clicks pass through it to the view of the app, which places the caret itself. When the editing ends, the view of the app becomes the first responder again.
 - Password fields accept only Roman input sources, like the secure text fields of the system.
+- The view gets `contentType` from the content type of the field, so the password and autofill services of the system offer to fill it.
+- The method `showEditMenu` opens an `NSMenu` under the target with the commands of the field. Its items take their titles from the items of the main menu of the app with the same actions, and each one the person picks reaches the UI as a `textCommand` event. AppKit tracks the menu in a loop of its own, so the menu opens once the frame that asked for it ended, and the app goes on playing its frames meanwhile.
 
 ## Windows and Linux
 
