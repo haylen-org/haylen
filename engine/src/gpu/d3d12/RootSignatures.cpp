@@ -3,7 +3,6 @@
 #include <format>
 #include <stdexcept>
 
-#include "gpu/BufferRules.hpp"
 #include "gpu/direct3d/HResult.hpp"
 
 namespace haylen::gpu::d3d12 {
@@ -29,7 +28,6 @@ RootSignatures::Layout RootSignatures::make(const Device::ProgramDesc& desc) {
         parameter.Descriptor = {.ShaderRegister = static_cast<UINT>(block.binding), .RegisterSpace = 0, .Flags = D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE};
         parameter.ShaderVisibility = toVisibility(block.stage == Device::Stage::Vertex ? 0 : 1);
         layout.blockParameters[static_cast<std::size_t>(block.slot)] = static_cast<int>(parameters.size());
-        layout.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
         parameters.push_back(parameter);
     }
 
@@ -40,7 +38,6 @@ RootSignatures::Layout RootSignatures::make(const Device::ProgramDesc& desc) {
         parameter.Descriptor = {.ShaderRegister = static_cast<UINT>(storage.binding), .RegisterSpace = 0, .Flags = D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE};
         parameter.ShaderVisibility = toVisibility(storage.stage == Device::Stage::Vertex ? 0 : 1);
         layout.storageParameters[static_cast<std::size_t>(storage.slot)] = static_cast<int>(parameters.size());
-        layout.storageMinimums[static_cast<std::size_t>(storage.slot)] = BufferRules::getStorageMinimum(storage);
         parameters.push_back(parameter);
     }
 

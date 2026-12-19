@@ -19,9 +19,13 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PipelineRules.hpp"
+#include "gpu/ProgramSlots.hpp"
+#include "gpu/SamplerRules.hpp"
 #include "gpu/d3d12/BufferArena.hpp"
 #include "gpu/d3d12/DescriptorHeap.hpp"
 #include "gpu/d3d12/DescriptorRing.hpp"
@@ -168,25 +172,31 @@ class Device final : public gpu::Device {
         D3D12_RESOURCE_STATES home = kShaderResource;
     };
 
+    struct SamplerRecord {
+        D3D12_CPU_DESCRIPTOR_HANDLE handle{};
+        SamplerRules::Description description{};
+    };
+
     struct ProgramRecord {
         RootSignatures::Layout layout{};
+        ProgramSlots::Description slots{};
         Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
         Microsoft::WRL::ComPtr<ID3DBlob> fragmentCode{};
     };
 
-    // A pipeline that draws into the swapchain keeps its description, so it is made again when the window takes another sample count.
+    // A pipeline that draws into the swapchain keeps the description of its state, so it is made again when the window takes another sample count.
     struct PipelineRecord {
         Microsoft::WRL::ComPtr<ID3D12PipelineState> state{};
         RootSignatures::Layout layout{};
+        PipelineRules::Description description{};
         D3D12_PRIMITIVE_TOPOLOGY topology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
         std::array<UINT, kMaxVertexBuffers> strides{};
-        UINT bufferCount = 0;
         DXGI_FORMAT indexFormat = DXGI_FORMAT_UNKNOWN;
         bool swapchain = false;
         Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
         Microsoft::WRL::ComPtr<ID3DBlob> fragmentCode{};
         std::vector<D3D12_INPUT_ELEMENT_DESC> elements{};
-        D3D12_GRAPHICS_PIPELINE_STATE_DESC description{};
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC stateDescription{};
     };
 
     struct Frame {
@@ -279,6 +289,7 @@ class Device final : public gpu::Device {
     void setHeaps();
     [[nodiscard]] int getSwapchainSampleCount() const noexcept;
     [[nodiscard]] std::unique_ptr<SurfaceChain> makeChain(const std::optional<Surface>& target);
+    [[nodiscard]] SurfaceChain* findChain(int number) const noexcept;
     [[nodiscard]] SurfaceChain& requireChain(int number) const;
     [[nodiscard]] SurfaceChain& requireAddedChain(int number) const;
     [[nodiscard]] bool prepareSwapchain(SurfaceChain& chain);
@@ -286,8 +297,10 @@ class Device final : public gpu::Device {
     static void releaseSwapchainTargets(SurfaceChain& chain);
     void releaseChainViews(const SurfaceChain& chain);
     void rebuildSwapchainPipelines();
+    [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
+    void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
     void beginSwapchainPass(const PassDesc& desc);
-    void beginOffscreenPass(const PassDesc& desc);
+    void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
     void resolveDepth();
     void setViewportAndScissor(int width, int height);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getAttachment(ImageRecord& image, int mipLevel, int layer);
@@ -311,6 +324,8 @@ class Device final : public gpu::Device {
     void bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
     [[nodiscard]] DescriptorRing* applyTables(const PipelineRecord& pipeline, const Bindings& bindings);
     [[nodiscard]] bool applyTable(std::size_t table, int parameter, std::span<const D3D12_CPU_DESCRIPTOR_HANDLE> handles);
+    void beginMarker(std::string_view name);
+    void endMarker();
     void drainMessages();
     static D3D12_RESOURCE_BARRIER makeTransition(ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after, UINT subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES) noexcept;
     static void setName(ID3D12Object& object, std::string_view label);
@@ -349,7 +364,7 @@ class Device final : public gpu::Device {
 
     HandleTable<BufferRecord> buffers{"buffer"};
     HandleTable<ImageRecord> images{"image"};
-    HandleTable<D3D12_CPU_DESCRIPTOR_HANDLE> samplers{"sampler"};
+    HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
     // The entries in the order of their fences, with room for one more entry for every object that lives.
@@ -369,11 +384,8 @@ class Device final : public gpu::Device {
     int pipelineSampleCount = 1;
 
     ListState bound;
-    // The uniform blocks that `applyUniforms` fed since the pipeline, and the blocks that the uniform buffers of the last bindings feed.
-    std::array<bool, kMaxBlocks> blocksApplied{};
-    std::array<bool, kMaxBlocks> blocksFromBuffers{};
+    FrameRules rules;
     PassState pass;
-    bool passOpen = false;
     // A pass into the swapchain of a window without a drawable, such as a minimized one, records nothing.
     bool skipping = false;
     std::array<float, 4> blendColor{};

@@ -52,9 +52,6 @@ class ImageRules final {
     // Throws `ContractError` of the rule `Mipmaps` for an image that does not generate its mip levels: a view, a texture, a depth stencil image, an image of one mip level or of several samples, or one of a format whose `FormatSupport::mipmaps` the device lacks.
     static void checkMipmaps(const Description& image, const Device::Capabilities& capabilities);
 
-    // Throws `ContractError` of the rule `Bindings` for a transient image, which no draw samples.
-    static void checkSampled(const Description& image);
-
     // Throws `ContractError` of the rule `Bindings` for an image that the texture slot does not take: a transient image, which no draw samples, an image or a view of another type, a multisampled image for a slot of one sample or the reverse, a multisampled image of a format that the device does not read the samples of, a depth image for a slot that reads no depth or the reverse, and an image of a format that the device does not filter for a slot that filters.
     static void checkSampled(const Description& image, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities);
 

@@ -19,9 +19,13 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PipelineRules.hpp"
+#include "gpu/ProgramSlots.hpp"
+#include "gpu/SamplerRules.hpp"
 #include "gpu/d3d11/DynamicRing.hpp"
 #include "gpu/d3d11/FrameTimer.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
@@ -156,12 +160,17 @@ class Device final : public gpu::Device {
         std::vector<std::uint64_t> views{};
     };
 
-    // Where a uniform block, a storage buffer, a texture or a sampler of a program binds: its stage, its register and the bytes it reads, all of a block and at least those of a storage buffer.
+    // Where a uniform block, a storage buffer, a texture or a sampler of a program binds: its stage, its register and, for a block, its bytes.
     struct Register {
         int slot = 0;
         std::size_t stage = 0;
         UINT number = 0;
         UINT size = 0;
+    };
+
+    struct SamplerRecord {
+        Microsoft::WRL::ComPtr<ID3D11SamplerState> state{};
+        SamplerRules::Description description{};
     };
 
     struct ProgramRecord {
@@ -172,6 +181,7 @@ class Device final : public gpu::Device {
         std::vector<Register> storageBuffers{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
+        ProgramSlots::Description slots{};
     };
 
     // A pipeline holds its program's shaders and registers itself, so it outlives a program destroyed before it.
@@ -184,12 +194,12 @@ class Device final : public gpu::Device {
         Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depthStencil{};
         D3D11_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
         std::array<UINT, kMaxVertexBuffers> strides{};
-        UINT bufferCount = 0;
         DXGI_FORMAT indexFormat = DXGI_FORMAT_UNKNOWN;
         std::array<std::optional<Register>, kMaxBlocks> blocks{};
         std::vector<Register> storageBuffers{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
+        PipelineRules::Description description{};
     };
 
     // The state that the context holds, so a call that would set what it holds already is skipped. Bound objects stay alive in the context, so no other object takes the address of one of them while it is bound.
@@ -249,6 +259,7 @@ class Device final : public gpu::Device {
     void readCapabilities();
     void openFrame();
     void loseDevice(HRESULT reason);
+    [[nodiscard]] SurfaceChain* findChain(int number) const noexcept;
     [[nodiscard]] SurfaceChain& requireChain(int number) const;
     [[nodiscard]] SurfaceChain& requireAddedChain(int number) const;
     [[nodiscard]] bool prepareSwapchain(SurfaceChain& chain);
@@ -257,8 +268,10 @@ class Device final : public gpu::Device {
     void releaseChain(SurfaceChain& chain);
     void unbindTextures();
     void setViewportAndScissor(int width, int height);
+    [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
+    void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
     void beginSwapchainPass(const PassDesc& desc);
-    void beginOffscreenPass(const PassDesc& desc);
+    void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
     [[nodiscard]] Attachment& getAttachment(ImageRecord& image, int mipLevel, int layer);
     [[nodiscard]] Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> makeTextureView(ID3D11Resource& resource, const ImageRules::Description& description, std::string_view label);
     [[nodiscard]] static UINT getSubresource(const ImageRules::Description& description, int mipLevel, int layer) noexcept;
@@ -295,16 +308,15 @@ class Device final : public gpu::Device {
 
     HandleTable<BufferRecord> buffers{"buffer"};
     HandleTable<ImageRecord> images{"image"};
-    HandleTable<Microsoft::WRL::ComPtr<ID3D11SamplerState>> samplers{"sampler"};
+    HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
 
     std::unique_ptr<DynamicRing> uniforms;
     std::unique_ptr<DynamicRing> uploads;
-    // The bytes of the uniform blocks applied since the pipeline, which the blocks take again when the ring starts over, and the blocks that the uniform buffers of the last bindings feed.
+    // The bytes of the uniform blocks applied since the pipeline, which the blocks take again when the ring starts over.
     std::array<std::vector<std::byte>, kMaxBlocks> blockBytes;
     std::array<bool, kMaxBlocks> blocksApplied{};
-    std::array<bool, kMaxBlocks> blocksFromBuffers{};
     std::unique_ptr<FrameTimer> timer;
     // The fence that the context signals at the end of each frame, with the value that each frame in flight signaled.
     Microsoft::WRL::ComPtr<ID3D11Fence> fence;
@@ -320,8 +332,8 @@ class Device final : public gpu::Device {
     int swapchainSampleCount = 1;
 
     ContextState bound;
+    FrameRules rules;
     PassState pass;
-    bool passOpen = false;
     // A pass into the swapchain of a window without a drawable, such as a minimized one, records nothing.
     bool skipping = false;
     std::array<float, 4> blendColor{};

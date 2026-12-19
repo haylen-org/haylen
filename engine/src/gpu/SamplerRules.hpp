@@ -16,7 +16,7 @@ class SamplerRules final {
     SamplerRules() = delete;
 
     // Throws `ContractError` of the rule `Sampler` for a description that breaks the contract or reaches past the capabilities, and returns what a device keeps of it.
-    static Description check(const Device::SamplerDesc& desc, const Device::Capabilities& capabilities);
+    [[nodiscard]] static Description check(const Device::SamplerDesc& desc, const Device::Capabilities& capabilities);
 
     // Throws `ContractError` of the rule `Bindings` for a sampler bound to a slot of another type: a comparison sampler to a slot that does not compare or the reverse, and a sampler that filters to a slot that does not filter.
     static void checkBound(const Description& sampler, Device::SamplerType slot);

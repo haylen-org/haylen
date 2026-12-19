@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <span>
 
+#include "gpu/ProgramSlots.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::direct3d {
@@ -15,8 +16,8 @@ class ShaderRegisters final {
 
     ShaderRegisters() = delete;
 
-    // Throws `ContractError` of the rule `Program` for the slots that `ProgramSlots` refuses, for two bindings of one kind and one stage at one register and for a texture or a storage buffer outside its registers.
-    static void check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities);
+    // Throws `ContractError` of the rule `Program` for the slots that `ProgramSlots` refuses, for two bindings of one kind and one stage at one register and for a texture or a storage buffer outside its registers, and returns the slots of the program.
+    [[nodiscard]] static ProgramSlots::Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities);
 
   private:
     template <typename Binding> [[nodiscard]] static bool shareRegisters(std::span<const Binding> bindings) noexcept {

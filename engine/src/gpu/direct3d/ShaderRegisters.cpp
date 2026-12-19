@@ -1,12 +1,11 @@
 #include "gpu/direct3d/ShaderRegisters.hpp"
 
-#include "gpu/ProgramSlots.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu::direct3d {
 
-void ShaderRegisters::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities) {
-    ProgramSlots::check(desc, capabilities);
+ProgramSlots::Description ShaderRegisters::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities) {
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities);
 
     if (shareRegisters(desc.blocks) || shareRegisters(desc.storageBuffers) || shareRegisters(desc.textures) || shareRegisters(desc.samplers)) {
         throw ContractError(ContractError::Rule::Program);
@@ -23,6 +22,8 @@ void ShaderRegisters::check(const Device::ProgramDesc& desc, const Device::Capab
             throw ContractError(ContractError::Rule::Program);
         }
     }
+
+    return slots;
 }
 
 } // namespace haylen::gpu::direct3d

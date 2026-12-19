@@ -12,8 +12,6 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
-#include "gpu/PassRules.hpp"
-#include "gpu/SamplerRules.hpp"
 #include "gpu/d3d11/BufferReadback.hpp"
 #include "gpu/d3d11/ImageReadback.hpp"
 #include "gpu/d3d11/StagingCopy.hpp"
@@ -425,10 +423,10 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
-    SamplerRules::check(desc, capabilities);
+    const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     ComPtr<ID3D11SamplerState> sampler = StateObjects::makeSampler(*device.Get(), desc);
     setName(*sampler.Get(), desc.label);
-    return {samplers.add(std::move(sampler))};
+    return {samplers.add({.state = std::move(sampler), .description = description})};
 }
 
 // The context keeps the views it binds by their registers, as many as the slots of the device.
@@ -448,7 +446,7 @@ std::vector<Device::Register> Device::readRegisters(std::span<const TextureBindi
 std::vector<Device::Register> Device::readRegisters(std::span<const StorageBinding> storageBuffers) {
     std::vector<Register> registers;
     for (const StorageBinding& storage : storageBuffers) {
-        registers.push_back({.slot = storage.slot, .stage = storage.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(storage.binding), .size = BufferRules::getStorageMinimum(storage)});
+        registers.push_back({.slot = storage.slot, .stage = storage.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(storage.binding)});
     }
 
     return registers;
@@ -468,11 +466,9 @@ std::vector<Device::Register> Device::readRegisters(std::span<const SamplerBindi
 }
 
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
-    direct3d::ShaderRegisters::check(desc, capabilities);
-
-    ProgramRecord record;
+    ProgramRecord record{.slots = direct3d::ShaderRegisters::check(desc, capabilities)};
     for (const BlockBinding& block : desc.blocks) {
-        if (block.size > capabilities.maxUniformBlockSize || block.binding >= D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT) {
+        if (block.binding >= D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT) {
             throw ContractError(ContractError::Rule::Program);
         }
 
@@ -498,22 +494,15 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const ProgramRecord& program = programs.get(desc.program.id);
-
-    if ((desc.colors.empty() && !desc.depthStencil.format) || desc.colors.size() > kMaxColorTargets || desc.buffers.size() > kMaxVertexBuffers) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
+    const PipelineRules::Description description = PipelineRules::check(desc, program.slots, capabilities);
 
     std::vector<D3D11_INPUT_ELEMENT_DESC> elements;
     for (const VertexAttribute& attribute : desc.attributes) {
-        if (attribute.buffer < 0 || attribute.buffer >= static_cast<int>(desc.buffers.size())) {
-            throw ContractError(ContractError::Rule::Pipeline);
-        }
-
         const bool instanced = desc.buffers[static_cast<std::size_t>(attribute.buffer)].perInstance;
         elements.push_back({.SemanticName = "TEXCOORD", .SemanticIndex = static_cast<UINT>(attribute.location), .Format = Formats::getVertexFormat(attribute.format), .InputSlot = static_cast<UINT>(attribute.buffer), .AlignedByteOffset = static_cast<UINT>(attribute.offset), .InputSlotClass = instanced ? D3D11_INPUT_PER_INSTANCE_DATA : D3D11_INPUT_PER_VERTEX_DATA, .InstanceDataStepRate = instanced ? 1U : 0U});
     }
 
-    PipelineRecord record{.vertex = program.vertex, .fragment = program.fragment, .blocks = program.blocks, .storageBuffers = program.storageBuffers, .textures = program.textures, .samplers = program.samplers};
+    PipelineRecord record{.vertex = program.vertex, .fragment = program.fragment, .blocks = program.blocks, .storageBuffers = program.storageBuffers, .textures = program.textures, .samplers = program.samplers, .description = description};
     if (!elements.empty()) {
         HResult::check(device->CreateInputLayout(elements.data(), static_cast<UINT>(elements.size()), program.vertexCode->GetBufferPointer(), program.vertexCode->GetBufferSize(), record.layout.GetAddressOf()), std::format("create the vertex layout of the pipeline \"{}\"", desc.label));
         setName(*record.layout.Get(), desc.label);
@@ -523,7 +512,6 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     record.rasterizer = StateObjects::makeRasterizer(*device.Get(), desc);
     record.depthStencil = StateObjects::makeDepthStencil(*device.Get(), desc);
     record.topology = StateObjects::toTopology(desc.primitive);
-    record.bufferCount = static_cast<UINT>(desc.buffers.size());
     for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
         record.strides[index] = static_cast<UINT>(desc.buffers[index].stride);
     }
@@ -566,6 +554,7 @@ void Device::destroy(Program program) noexcept {
 }
 
 void Device::destroy(Pipeline pipeline) noexcept {
+    rules.destroy(pipeline);
     pipelines.remove(pipeline.id);
 
     if (bound.pipeline == pipeline.id) {
@@ -574,12 +563,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
 }
 
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
-    if (passOpen) {
-        throw ContractError(ContractError::Rule::BufferWrite);
-    }
-
+    rules.requireNoPass(ContractError::Rule::BufferWrite);
     BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
+    rules.writeBuffer(record.description.update);
     if (data.empty()) {
         return;
     }
@@ -627,13 +614,11 @@ void Device::writeCopied(const BufferRecord& record, std::size_t offset, std::sp
 
 // The context orders the copy with the passes, writes and copies around it.
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
-    if (passOpen) {
-        throw ContractError(ContractError::Rule::BufferWrite);
-    }
-
+    rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
+    rules.copyBuffer();
     openFrame();
 
     const D3D11_BOX box{.left = static_cast<UINT>(sourceOffset), .top = 0, .front = 0, .right = static_cast<UINT>(sourceOffset + size), .bottom = 1, .back = 1};
@@ -642,6 +627,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
 
 // Direct3D 11 copies no buffer into a texture, so the driver stages the pixels of the box in the subresource of the mip level and layer, or in the slice of a volume, and a write of the whole of an image of one subresource lets it hand the GPU a fresh copy instead of waiting for the frames that read the old one.
 void Device::writeImages(std::span<const ImageWrite> writes) {
+    rules.writeImages();
     for (const ImageWrite& write : writes) {
         ImageRules::checkWrite(images.get(write.image.id).description, write);
     }
@@ -666,12 +652,10 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
 // The driver fills the smaller mip levels from the first one through the view of the whole image, at this point of the commands of the context.
 void Device::generateMipmaps(Image image) {
-    if (passOpen) {
-        throw ContractError(ContractError::Rule::Mipmaps);
-    }
-
+    rules.requireNoPass(ContractError::Rule::Mipmaps);
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkMipmaps(record.description, capabilities);
+    rules.generateMipmaps();
     openFrame();
     context->GenerateMips(record.view.Get());
 }
@@ -775,12 +759,21 @@ void Device::releaseChain(SurfaceChain& chain) {
     context->Flush();
 }
 
+Device::SurfaceChain* Device::findChain(int number) const noexcept {
+    if (number < 0 || static_cast<std::size_t>(number) >= chains.size()) {
+        return nullptr;
+    }
+
+    return chains[static_cast<std::size_t>(number)].get();
+}
+
 Device::SurfaceChain& Device::requireChain(int number) const {
-    if (number < 0 || static_cast<std::size_t>(number) >= chains.size() || chains[static_cast<std::size_t>(number)] == nullptr) {
+    SurfaceChain* chain = findChain(number);
+    if (chain == nullptr) {
         throw ContractError(ContractError::Rule::Surface);
     }
 
-    return *chains[static_cast<std::size_t>(number)];
+    return *chain;
 }
 
 Device::SurfaceChain& Device::requireAddedChain(int number) const {
@@ -813,23 +806,34 @@ void Device::setViewportAndScissor(int width, int height) {
     context->RSSetScissorRects(1, &scissor);
 }
 
-// The pass opens once its attachments are bound, so a pass that fails to begin leaves no pass open.
+// The rules check the pass before the device records anything, and a pass whose recording fails closes again, so it leaves no pass open. The surfaces beyond the window draw with the samples of the window.
 void Device::beginPass(const PassDesc& desc) {
-    if (passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
+    const std::optional<int> samples = findChain(desc.surface) != nullptr ? std::optional<int>(swapchainSampleCount) : std::nullopt;
+    const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
+    try {
+        recordPass(desc, extent);
+    } catch (...) {
+        rules.abandonPass();
+        throw;
     }
+}
 
+const ImageRules::Description* Device::findImage(Image image) const noexcept {
+    const ImageRecord* record = images.find(image.id);
+    return record == nullptr ? nullptr : &record->description;
+}
+
+void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     openFrame();
     pass = {};
+    skipping = false;
     unbindTextures();
 
     if (desc.colors.empty() && !desc.depthStencil) {
         beginSwapchainPass(desc);
     } else {
-        beginOffscreenPass(desc);
+        beginOffscreenPass(desc, extent);
     }
-
-    passOpen = true;
 
     if (annotation != nullptr && !desc.label.empty()) {
         annotation->BeginEvent(markerText.convert(desc.label));
@@ -862,9 +866,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     setViewportAndScissor(chain.swapchain->getSize().width, chain.swapchain->getSize().height);
 }
 
-void Device::beginOffscreenPass(const PassDesc& desc) {
-    const PassRules::Extent extent = PassRules::check(desc, capabilities, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
-
+void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
     for (std::size_t index = 0; index < desc.colors.size(); ++index) {
         const ColorAttachment& color = desc.colors[index];
         ImageRecord& image = images.get(color.image.id);
@@ -972,6 +974,7 @@ Device::Attachment& Device::getAttachment(ImageRecord& image, int mipLevel, int 
 }
 
 void Device::applyViewport(const math::Rect& pixels) {
+    rules.applyRectangle(pixels);
     if (skipping) {
         return;
     }
@@ -981,6 +984,7 @@ void Device::applyViewport(const math::Rect& pixels) {
 }
 
 void Device::applyScissor(const math::Rect& pixels) {
+    rules.applyRectangle(pixels);
     if (skipping) {
         return;
     }
@@ -990,14 +994,15 @@ void Device::applyScissor(const math::Rect& pixels) {
 }
 
 void Device::applyPipeline(Pipeline pipeline) {
+    rules.requirePass();
+    const PipelineRecord& record = pipelines.get(pipeline.id);
+    rules.applyPipeline(pipeline, record.description);
     blocksApplied = {};
-    blocksFromBuffers = {};
 
     if (skipping || bound.pipeline == pipeline.id) {
         return;
     }
 
-    const PipelineRecord& record = pipelines.get(pipeline.id);
     bound.pipeline = pipeline.id;
     bound.indexed = record.indexFormat != DXGI_FORMAT_UNKNOWN;
 
@@ -1038,25 +1043,36 @@ void Device::applyPipeline(Pipeline pipeline) {
 }
 
 void Device::applyBindings(const Bindings& bindings) {
+    // clang-format off
+    const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
+        const BufferRecord* record = buffers.find(buffer.id);
+        return record == nullptr ? nullptr : &record->description;
+    };
+    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
+        const SamplerRecord* record = samplers.find(sampler.id);
+        return record == nullptr ? nullptr : &record->description;
+    };
+    // clang-format on
+    rules.applyBindings(bindings, capabilities, findBuffer, [this](Image image) { return findImage(image); }, findSampler);
     if (skipping) {
         return;
     }
 
     const PipelineRecord& pipeline = pipelines.get(bound.pipeline);
+    const auto bufferCount = static_cast<UINT>(pipeline.description.bufferCount);
 
     std::array<ID3D11Buffer*, kMaxVertexBuffers> vertexBuffers{};
     std::array<UINT, kMaxVertexBuffers> offsets{};
     bool changed = false;
-    for (std::size_t index = 0; index < pipeline.bufferCount; ++index) {
+    for (std::size_t index = 0; index < bufferCount; ++index) {
         const BufferRecord& buffer = buffers.get(bindings.vertexBuffers[index].id);
-        BufferRules::checkVertex(buffer.description);
         vertexBuffers[index] = buffer.buffer.Get();
         offsets[index] = static_cast<UINT>(bindings.vertexOffsets[index]);
         changed = changed || vertexBuffers[index] != bound.vertexBuffers[index] || offsets[index] != bound.vertexOffsets[index] || pipeline.strides[index] != bound.vertexStrides[index];
     }
 
     if (changed) {
-        context->IASetVertexBuffers(0, pipeline.bufferCount, vertexBuffers.data(), pipeline.strides.data(), offsets.data());
+        context->IASetVertexBuffers(0, bufferCount, vertexBuffers.data(), pipeline.strides.data(), offsets.data());
         bound.vertexBuffers = vertexBuffers;
         bound.vertexOffsets = offsets;
         bound.vertexStrides = pipeline.strides;
@@ -1064,7 +1080,6 @@ void Device::applyBindings(const Bindings& bindings) {
 
     if (pipeline.indexFormat != DXGI_FORMAT_UNKNOWN) {
         const BufferRecord& buffer = buffers.get(bindings.indexBuffer.id);
-        BufferRules::checkIndex(buffer.description);
         ID3D11Buffer* index = buffer.buffer.Get();
         const auto offset = static_cast<UINT>(bindings.indexOffset);
         if (index != bound.indexBuffer || offset != bound.indexOffset || pipeline.indexFormat != bound.indexFormat) {
@@ -1087,31 +1102,18 @@ void Device::bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& 
         const std::optional<Register>& block = pipeline.blocks[slot];
         const BufferRange& range = bindings.uniformBuffers[slot];
         if (!block || !range.buffer.isValid()) {
-            blocksFromBuffers[slot] = false;
             continue;
         }
 
-        if (blocksApplied[slot]) {
-            throw ContractError(ContractError::Rule::Uniforms);
-        }
-
         const BufferRecord& buffer = buffers.get(range.buffer.id);
-        BufferRules::checkUniform(buffer.description, range.offset, block->size);
         bindBlock(*block, buffer.buffer.Get(), static_cast<UINT>(range.offset));
-        blocksFromBuffers[slot] = true;
     }
 }
 
 // A storage buffer is never a stream, so its raw view reads its one buffer whole.
 void Device::applyStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings) {
     for (const Register& storage : pipeline.storageBuffers) {
-        const Buffer buffer = bindings.storageBuffers[static_cast<std::size_t>(storage.slot)];
-        if (!buffer.isValid()) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
-        const BufferRecord& record = buffers.get(buffer.id);
-        BufferRules::checkStorage(record.description, storage.size);
+        const BufferRecord& record = buffers.get(bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id);
         bindShaderResource(storage, record.storageView.Get());
     }
 }
@@ -1119,7 +1121,6 @@ void Device::applyStorageBuffers(const PipelineRecord& pipeline, const Bindings&
 void Device::applyTextures(const PipelineRecord& pipeline, const Bindings& bindings) {
     for (const Register& texture : pipeline.textures) {
         const ImageRecord& image = images.get(bindings.textures[static_cast<std::size_t>(texture.slot)].id);
-        ImageRules::checkSampled(image.description);
         bindShaderResource(texture, image.view.Get());
     }
 }
@@ -1142,7 +1143,7 @@ void Device::bindShaderResource(const Register& resource, ID3D11ShaderResourceVi
 
 void Device::applySamplers(const PipelineRecord& pipeline, const Bindings& bindings) {
     for (const Register& sampler : pipeline.samplers) {
-        ID3D11SamplerState* state = samplers.get(bindings.samplers[static_cast<std::size_t>(sampler.slot)].id).Get();
+        ID3D11SamplerState* state = samplers.get(bindings.samplers[static_cast<std::size_t>(sampler.slot)].id).state.Get();
         ID3D11SamplerState*& held = bound.samplers[sampler.stage][sampler.number];
         if (held == state) {
             continue;
@@ -1160,21 +1161,13 @@ void Device::applySamplers(const PipelineRecord& pipeline, const Bindings& bindi
 
 // Each draw reads its uniforms from its own window of the ring.
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
+    rules.applyUniforms(slot, data.size());
     if (skipping) {
         return;
     }
 
     const PipelineRecord& pipeline = pipelines.get(bound.pipeline);
-    const bool known = slot >= 0 && slot < static_cast<int>(kMaxBlocks) && pipeline.blocks[static_cast<std::size_t>(slot)].has_value();
-    if (!known || data.size() != pipeline.blocks[static_cast<std::size_t>(slot)]->size) {
-        throw ContractError(ContractError::Rule::Uniforms);
-    }
-
     const auto index = static_cast<std::size_t>(slot);
-    if (blocksFromBuffers[index]) {
-        throw ContractError(ContractError::Rule::Uniforms);
-    }
-
     blockBytes[index].assign(data.begin(), data.end());
     blocksApplied[index] = true;
 
@@ -1220,6 +1213,7 @@ void Device::rewriteBlocks(const PipelineRecord& pipeline, std::size_t written) 
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
+    rules.requirePass();
     stencilReference = value;
     if (!skipping && bound.depthStencil != nullptr) {
         context->OMSetDepthStencilState(bound.depthStencil, stencilReference);
@@ -1227,6 +1221,7 @@ void Device::applyStencilReference(std::uint8_t value) {
 }
 
 void Device::applyBlendColor(math::Color value) {
+    rules.requirePass();
     blendColor = {value.r, value.g, value.b, value.a};
     if (!skipping && bound.blend != nullptr) {
         context->OMSetBlendState(bound.blend, blendColor.data(), D3D11_DEFAULT_SAMPLE_MASK);
@@ -1234,11 +1229,8 @@ void Device::applyBlendColor(math::Color value) {
 }
 
 void Device::draw(int first, int count, int instances) {
-    if (!passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-
-    if (skipping || count <= 0 || instances <= 0) {
+    rules.draw(first, count, instances);
+    if (skipping || count == 0 || instances == 0) {
         return;
     }
 
@@ -1252,10 +1244,7 @@ void Device::draw(int first, int count, int instances) {
 
 // Resolving reads the multisampled attachment, so the discards that tile GPUs skip writing back come after it.
 void Device::endPass() {
-    if (!passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-
+    rules.endPass();
     if (!skipping) {
         for (UINT index = 0; index < pass.colorCount; ++index) {
             const PassState::Resolve& resolve = pass.resolves[index];
@@ -1277,27 +1266,25 @@ void Device::endPass() {
         annotation->EndEvent();
     }
 
-    passOpen = false;
     skipping = false;
 }
 
 void Device::pushDebugGroup(std::string_view name) {
+    rules.pushDebugGroup(name);
     if (annotation != nullptr) {
         annotation->BeginEvent(markerText.convert(name));
     }
 }
 
 void Device::popDebugGroup() {
+    rules.popDebugGroup();
     if (annotation != nullptr) {
         annotation->EndEvent();
     }
 }
 
 void Device::commit() {
-    if (passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-
+    rules.commit();
     openFrame();
 
     for (const std::unique_ptr<SurfaceChain>& chain : chains) {
@@ -1361,15 +1348,13 @@ std::optional<double> Device::getInputAge() const noexcept {
 }
 
 bool Device::paceWindow(int, std::function<void()>) {
+    rules.requireNoPass();
     return false;
 }
 
 // Every surface that presented waits on its frame latency waitable object, so the platform reads the input of the next frame only once the displays took the frames before it, and the swapchains note that moment for the age of the input.
 void Device::waitForDisplay() {
-    if (passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-
+    rules.requireNoPass();
     for (const std::unique_ptr<SurfaceChain>& chain : chains) {
         if (chain == nullptr || !std::exchange(chain->presented, false) || lost) {
             continue;
@@ -1393,10 +1378,7 @@ bool Device::canTakeFrame() const noexcept {
 
 // The driver gives back only what no object of the context holds, so the context lets go of every bound object first, and the next draws bind their state again.
 void Device::trim() {
-    if (passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-
+    rules.requireNoPass();
     if (lost) {
         return;
     }
@@ -1416,6 +1398,7 @@ void Device::drainMessages() {
 }
 
 void Device::resizeSurface(const Surface::Size& size) {
+    rules.requireNoPass();
     SurfaceChain& window = *chains.front();
     if (window.surface) {
         window.surface->size = size;
@@ -1423,6 +1406,7 @@ void Device::resizeSurface(const Surface::Size& size) {
 }
 
 void Device::detachSurface() {
+    rules.requireNoPass();
     SurfaceChain& window = *chains.front();
     releaseChain(window);
     window.surface.reset();
@@ -1430,6 +1414,7 @@ void Device::detachSurface() {
 
 // A window that comes back with another sample count makes the attachments of every surface beyond it again, which the context let go of as the window went.
 void Device::attachSurface(const Surface& target) {
+    rules.requireNoPass();
     detachSurface();
     chains.front()->surface = target;
 
@@ -1449,6 +1434,7 @@ void Device::attachSurface(const Surface& target) {
 
 // A copy keeps the dimension of its source, so the first slice of a volume reaches a staging volume of one slice.
 std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    rules.readImage();
     const ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
     ImageRules::checkReadback(description, width, height);
@@ -1489,10 +1475,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
 // The copy follows the commands that the context holds, which hold the frames committed before it.
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
-    if (passOpen) {
-        throw ContractError(ContractError::Rule::Readback);
-    }
-
+    rules.readBuffer();
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkRead(record.description, offset, size);
     openFrame();
@@ -1511,6 +1494,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
 
 // A surface beyond the window draws through the pipelines of the swapchain, so its attachments take the samples of the window, and it makes its swapchain now, so a surface that Direct3D 11 cannot draw into fails at once.
 int Device::addSurface(const Surface& added) {
+    rules.requireNoPass();
     auto chain = std::make_unique<SurfaceChain>(SurfaceChain{.surface = added});
     if (added.size.width > 0 && added.size.height > 0) {
         chain->swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *device.Get(), added);
@@ -1528,11 +1512,13 @@ int Device::addSurface(const Surface& added) {
 }
 
 void Device::resizeSurface(int number, const Surface::Size& size) {
+    rules.requireNoPass();
     SurfaceChain& chain = requireAddedChain(number);
     chain.surface->size = size;
 }
 
 void Device::removeSurface(int number) {
+    rules.requireNoPass();
     SurfaceChain& chain = requireAddedChain(number);
     if (chain.presentPending) {
         throw ContractError(ContractError::Rule::Surface);
@@ -1551,22 +1537,17 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {
-    if (passOpen) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
+    rules.requireNoPass();
     if (!renderDoc) {
         throw std::logic_error(std::string(renderdoc::Capturer::kMissing));
     }
 
+    rules.beginCapture();
     renderDoc->begin(device.Get(), path);
 }
 
 std::filesystem::path Device::endCapture() {
-    if (!renderDoc) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
+    rules.endCapture();
     return renderDoc->end(device.Get());
 }
 
