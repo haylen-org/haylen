@@ -597,7 +597,7 @@ void Device::validateSamples(gpu::Device::PixelFormat format, int samples) const
 }
 
 std::string_view Device::getDepthResolveName(gpu::Device::DepthResolve mode) noexcept {
-    return core::EnumNames<gpu::Device::DepthResolve>::name(mode);
+    return std::ranges::find(gpu::Device::kDepthResolveNames, mode, &std::pair<std::string_view, gpu::Device::DepthResolve>::second)->first;
 }
 
 void Device::setTextureLabel(const Texture& texture, std::string_view label) {

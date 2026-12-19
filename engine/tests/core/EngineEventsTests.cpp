@@ -44,7 +44,7 @@ class EngineEventsTest : public ::testing::Test {
             // clang-format off
             engine.getService<input::Input>().listen([this](const platform::Event& event) {
                 ++events;
-                log.emplace_back(core::EnumNames<platform::Event::Type>::name(event.type));
+                log.emplace_back(std::ranges::find(platform::Event::kTypeNames, event.type, &std::pair<std::string_view, platform::Event::Type>::second)->first);
             }, getLifetime());
             // clang-format on
         }
