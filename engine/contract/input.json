@@ -1,6 +1,6 @@
 {
   "context": "input",
-  "documentation": "The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, and the users of a local multiplayer app with the devices that each one holds.",
+  "documentation": "The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, and the users of a local multiplayer app with the devices that each one holds.",
   "luaModules": [
     "haylen.input"
   ],
@@ -82,6 +82,32 @@
         {
           "name": "touchCancelled",
           "documentation": "The system took a finger away from the app."
+        }
+      ]
+    },
+    {
+      "name": "TouchPhase",
+      "documentation": "Where a finger is in its touch.",
+      "values": [
+        {
+          "name": "began",
+          "documentation": "The finger touched the screen in this frame."
+        },
+        {
+          "name": "moved",
+          "documentation": "The finger moved in this frame."
+        },
+        {
+          "name": "stationary",
+          "documentation": "The finger stayed where it was in this frame."
+        },
+        {
+          "name": "ended",
+          "documentation": "The finger left the screen in this frame."
+        },
+        {
+          "name": "cancelled",
+          "documentation": "The system took the finger in this frame, such as for a gesture of its own."
         }
       ]
     }
@@ -225,6 +251,96 @@
             "type": "bool",
             "documentation": "Whether the filter takes the input, which then reaches no later filter, the input, the UI or the app."
           }
+        }
+      ]
+    },
+    {
+      "name": "Recognizer",
+      "documentation": "A recognizer of gestures that a plugin implements, which reads the fingers and the mouse of each frame and emits the gestures it recognizes through `haylen.input.Recognizers`.",
+      "structs": [
+        {
+          "name": "Finger",
+          "documentation": "A finger on the screen.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "u64",
+              "documentation": "The id of the finger, which stays the same while it touches."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the finger is, in the units of the design of the app."
+            },
+            {
+              "name": "start",
+              "type": "vec2",
+              "documentation": "Where the finger touched the screen, in the units of the design of the app."
+            },
+            {
+              "name": "phase",
+              "type": "enum<TouchPhase>",
+              "documentation": "Where the finger is in its touch."
+            },
+            {
+              "name": "duration",
+              "type": "f32",
+              "documentation": "The seconds since the finger touched the screen."
+            }
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "The input of a frame that a recognizer reads.",
+          "fields": [
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The seconds since the last frame."
+            },
+            {
+              "name": "fingers",
+              "type": "list<struct<Finger>>",
+              "documentation": "The fingers on the screen, in the order they touched it."
+            },
+            {
+              "name": "mouseDown",
+              "type": "bool",
+              "documentation": "Whether the left mouse button is down."
+            },
+            {
+              "name": "mousePosition",
+              "type": "vec2",
+              "documentation": "Where the mouse is, in the units of the design of the app."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "update",
+          "documentation": "Reads the input of a frame in the stage `haylen.stage.input` and emits the gestures that it recognizes in that frame.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "struct<Frame>",
+              "documentation": "The input of the frame."
+            }
+          ]
+        },
+        {
+          "name": "cancel",
+          "documentation": "Drops what the recognizer tracks without recognizing it, when the window loses the focus or the app leaves the foreground.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
         }
       ]
     }
@@ -607,6 +723,113 @@
             "type": "bool",
             "documentation": "Whether the user waits for its gamepad."
           }
+        }
+      ]
+    },
+    {
+      "name": "Recognizers",
+      "kind": "registry",
+      "documentation": "The recognizers of gestures that plugins add, which run in each frame after the recognizer of the taps, double taps, long presses, swipes and pinches of the engine, and whose gestures the app reads in that frame next to those of the engine. Each recognizer names the types of the gestures that it emits, which no other recognizer names.",
+      "structs": [
+        {
+          "name": "Gesture",
+          "documentation": "A recognized gesture.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The type of the gesture, a word in camel case that its recognizer names, such as `circle`."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the gesture happened, in the units of the design of the app."
+            },
+            {
+              "name": "delta",
+              "type": "vec2",
+              "documentation": "How far the gesture moved, in the units of the design of the app, or 0."
+            },
+            {
+              "name": "scale",
+              "type": "f32",
+              "documentation": "How much the gesture scales, or 1."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "How much the gesture turns in radians, or 0."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a recognizer under an owner, whose end removes it, after the recognizers that are already there. It runs from the next frame on.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "recognizer",
+              "type": "object<Recognizer>",
+              "documentation": "The recognizer."
+            },
+            {
+              "name": "types",
+              "type": "list<string>",
+              "documentation": "The types of the gestures that the recognizer emits, at least one."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the recognizer, or 0 for a recognizer that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Recognizer>",
+            "documentation": "The handle of the recognizer in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a recognizer, which runs no more from the next frame on.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "recognizer",
+              "type": "handle<Recognizer>",
+              "documentation": "The handle of the recognizer."
+            }
+          ]
+        },
+        {
+          "name": "emit",
+          "documentation": "Adds a gesture to the gestures of the frame that the recognizers update now, or of the next frame outside of an update, such as for a gesture that a native view of the plugin recognized.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "recognizer",
+              "type": "handle<Recognizer>",
+              "documentation": "The handle of the recognizer that names the type of the gesture."
+            },
+            {
+              "name": "gesture",
+              "type": "struct<Gesture>",
+              "documentation": "The gesture."
+            }
+          ]
         }
       ]
     }

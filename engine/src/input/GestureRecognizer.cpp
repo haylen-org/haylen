@@ -50,7 +50,7 @@ void GestureRecognizer::update(const Input& input, float deltaSeconds) {
     const auto pressLong = [this](Pointer& pointer) {
         if (!pointer.longPressed && !pointer.travelled && pointer.duration >= settings.longPressDuration) {
             pointer.longPressed = true;
-            gestures.push_back({.type = Gesture::Type::LongPress, .position = pointer.position});
+            gestures.push_back({.type = Gesture::kLongPress, .position = pointer.position});
         }
     };
     // clang-format on
@@ -114,10 +114,10 @@ void GestureRecognizer::finish(const Pointer& pointer) {
     const math::Vec2 delta = pointer.position - pointer.start;
     const float moved = delta.getLength();
     if (!pointer.longPressed && !pointer.travelled && pointer.duration <= settings.tapMaxDuration) {
-        gestures.push_back({.type = Gesture::Type::Tap, .position = pointer.position});
+        gestures.push_back({.type = Gesture::kTap, .position = pointer.position});
         const bool twice = lastTap && time - lastTap->first <= settings.doubleTapInterval && math::Vec2::distance(lastTap->second, pointer.position) <= settings.doubleTapDistance;
         if (twice) {
-            gestures.push_back({.type = Gesture::Type::DoubleTap, .position = pointer.position});
+            gestures.push_back({.type = Gesture::kDoubleTap, .position = pointer.position});
             lastTap.reset();
         } else {
             lastTap = std::pair{time, pointer.position};
@@ -127,7 +127,7 @@ void GestureRecognizer::finish(const Pointer& pointer) {
     }
 
     if (moved >= settings.swipeMinDistance && pointer.duration <= settings.swipeMaxDuration) {
-        gestures.push_back({.type = Gesture::Type::Swipe, .position = pointer.position, .delta = delta});
+        gestures.push_back({.type = Gesture::kSwipe, .position = pointer.position, .delta = delta});
     }
 }
 
@@ -166,7 +166,7 @@ void GestureRecognizer::recognizePinch(const Input& input) {
     const bool moved = lead.phase == TouchPhase::Moved || other.phase == TouchPhase::Moved;
     if (moved && pinchStart->spread > 0.0F) {
         const float rotation = std::remainder(angle - pinchStart->angle, 2.0F * std::numbers::pi_v<float>);
-        gestures.push_back({.type = Gesture::Type::Pinch, .position = center, .delta = center - pinchStart->center, .scale = spread / pinchStart->spread, .rotation = rotation});
+        gestures.push_back({.type = Gesture::kPinch, .position = center, .delta = center - pinchStart->center, .scale = spread / pinchStart->spread, .rotation = rotation});
     }
 }
 

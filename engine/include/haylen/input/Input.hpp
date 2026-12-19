@@ -22,6 +22,7 @@
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/InputDevice.hpp"
 #include "haylen/input/KeyModifiers.hpp"
+#include "haylen/input/Recognizers.hpp"
 #include "haylen/input/Touch.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -190,6 +191,14 @@ class Input final {
         return filters;
     }
 
+    // The recognizers that turn the input of each frame into gestures.
+    [[nodiscard]] Recognizers& getRecognizers() noexcept {
+        return recognizers;
+    }
+    [[nodiscard]] const Recognizers& getRecognizers() const noexcept {
+        return recognizers;
+    }
+
     // Whether a key, a mouse button, a finger, a button of a gamepad or a finger on its touchpad is held or let go in the frame, or a stick or a trigger leans past the dead zone or comes back from it, so the frame carries input that the app reads even without an event, such as a long press or a stick held to one side.
     [[nodiscard]] bool isActive() const noexcept;
 
@@ -244,6 +253,7 @@ class Input final {
     std::vector<DisplayScroll> displayScrolls;
     std::vector<DeviceState> devices;
     Filters filters;
+    Recognizers recognizers;
     float deadzone = 0.2F;
     float scrollSpeed = 1.0F;
     float frameSeconds = 0.0F;

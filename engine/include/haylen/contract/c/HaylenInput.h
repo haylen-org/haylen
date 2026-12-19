@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a34ac633636397d515e1a8851474c6b94eb56590e90d256becd59fdec1756d3b`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `cf3d5b5614ba83b311aeee618a2fe93dcb5121a6a8e6820cb3f0cc94bd12a696`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,13 +8,16 @@
 extern "C" {
 #endif
 
-// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, and the users of a local multiplayer app with the devices that each one holds.
+// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, and the users of a local multiplayer app with the devices that each one holds.
 
 // What a control of a device reports, which says how many numbers of its value it uses.
 enum HaylenInputControlKind { HAYLEN_INPUT_CONTROL_KIND_BUTTON = 0, HAYLEN_INPUT_CONTROL_KIND_AXIS = 1, HAYLEN_INPUT_CONTROL_KIND_VECTOR2 = 2, HAYLEN_INPUT_CONTROL_KIND_VECTOR3 = 3 };
 
 // The kind of an input of the player that a filter receives.
 enum HaylenInputEventType { HAYLEN_INPUT_EVENT_TYPE_KEY_DOWN = 0, HAYLEN_INPUT_EVENT_TYPE_KEY_UP = 1, HAYLEN_INPUT_EVENT_TYPE_CHARACTER = 2, HAYLEN_INPUT_EVENT_TYPE_MOUSE_DOWN = 3, HAYLEN_INPUT_EVENT_TYPE_MOUSE_UP = 4, HAYLEN_INPUT_EVENT_TYPE_MOUSE_MOVE = 5, HAYLEN_INPUT_EVENT_TYPE_MOUSE_SCROLL = 6, HAYLEN_INPUT_EVENT_TYPE_MOUSE_ENTER = 7, HAYLEN_INPUT_EVENT_TYPE_MOUSE_LEAVE = 8, HAYLEN_INPUT_EVENT_TYPE_TOUCH_BEGAN = 9, HAYLEN_INPUT_EVENT_TYPE_TOUCH_MOVED = 10, HAYLEN_INPUT_EVENT_TYPE_TOUCH_ENDED = 11, HAYLEN_INPUT_EVENT_TYPE_TOUCH_CANCELLED = 12 };
+
+// Where a finger is in its touch.
+enum HaylenInputTouchPhase { HAYLEN_INPUT_TOUCH_PHASE_BEGAN = 0, HAYLEN_INPUT_TOUCH_PHASE_MOVED = 1, HAYLEN_INPUT_TOUCH_PHASE_STATIONARY = 2, HAYLEN_INPUT_TOUCH_PHASE_ENDED = 3, HAYLEN_INPUT_TOUCH_PHASE_CANCELLED = 4 };
 
 // One input of the player, with the positions in the units of the design of the app, or in the points of a display that a plugin provides.
 typedef struct HaylenInputFilterInput {
@@ -38,6 +41,32 @@ typedef struct HaylenInputFilterInput {
 
 // The id of the type of `HaylenInputFilterInput`, the hash of `haylen.input.Filter.Input`.
 static const uint64_t HAYLEN_INPUT_FILTER_INPUT_TYPE = 0x9A9966A4914ADAD0ULL;
+
+// A finger on the screen.
+typedef struct HaylenInputRecognizerFinger {
+    HaylenStruct header;
+    uint64_t id;
+    HaylenVec2 position;
+    HaylenVec2 start;
+    uint32_t phase;
+    float duration;
+} HaylenInputRecognizerFinger;
+
+// The id of the type of `HaylenInputRecognizerFinger`, the hash of `haylen.input.Recognizer.Finger`.
+static const uint64_t HAYLEN_INPUT_RECOGNIZER_FINGER_TYPE = 0x5FFF4EB74063DD49ULL;
+
+// The input of a frame that a recognizer reads.
+typedef struct HaylenInputRecognizerFrame {
+    HaylenStruct header;
+    float seconds;
+    const HaylenInputRecognizerFinger* fingers;
+    size_t fingersCount;
+    bool mouseDown;
+    HaylenVec2 mousePosition;
+} HaylenInputRecognizerFrame;
+
+// The id of the type of `HaylenInputRecognizerFrame`, the hash of `haylen.input.Recognizer.Frame`.
+static const uint64_t HAYLEN_INPUT_RECOGNIZER_FRAME_TYPE = 0xD0A21BBA0BCCE41DULL;
 
 // A control of a device.
 typedef struct HaylenInputDevicesControl {
@@ -110,6 +139,19 @@ static const uint64_t HAYLEN_INPUT_USERS_USER_DEVICE_REGAINED_TYPE = 0xA0553A4C1
 // The name of the type of `HaylenInputUsersUserDeviceRegained` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
 static const char HAYLEN_INPUT_USERS_USER_DEVICE_REGAINED_NAME[] = "UserDeviceRegained";
 
+// A recognized gesture.
+typedef struct HaylenInputRecognizersGesture {
+    HaylenStruct header;
+    HaylenString type;
+    HaylenVec2 position;
+    HaylenVec2 delta;
+    float scale;
+    float rotation;
+} HaylenInputRecognizersGesture;
+
+// The id of the type of `HaylenInputRecognizersGesture`, the hash of `haylen.input.Recognizers.Gesture`.
+static const uint64_t HAYLEN_INPUT_RECOGNIZERS_GESTURE_TYPE = 0x94B01C1443CCAE0AULL;
+
 // A device that a plugin adds, which receives what the app sends it.
 typedef struct HaylenInputDeviceTable {
     // Runs the motors of the device for a while, where both motors at 0 stop them.
@@ -121,6 +163,14 @@ typedef struct HaylenInputFilterTable {
     // Hears one input and answers whether the filter takes it. A filter that takes a key, a mouse button or a finger as it goes down keeps it, so the moves and the release of that press reach that filter alone.
     HaylenResult (*filter)(void* self, const HaylenInputFilterInput* input, bool* result, HaylenError* error);
 } HaylenInputFilterTable;
+
+// A recognizer of gestures that a plugin implements, which reads the fingers and the mouse of each frame and emits the gestures it recognizes through `haylen.input.Recognizers`.
+typedef struct HaylenInputRecognizerTable {
+    // Reads the input of a frame in the stage `haylen.stage.input` and emits the gestures that it recognizes in that frame.
+    HaylenResult (*update)(void* self, const HaylenInputRecognizerFrame* frame, HaylenError* error);
+    // Drops what the recognizer tracks without recognizing it, when the window loses the focus or the app leaves the foreground.
+    HaylenResult (*cancel)(void* self, HaylenError* error);
+} HaylenInputRecognizerTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputDevicesTable`.
 static const char HAYLEN_INPUT_DEVICES_SERVICE[] = "haylen.input.Devices";
@@ -164,6 +214,19 @@ typedef struct HaylenInputUsersTable {
     // Tells whether the gamepad of a user is disconnected.
     HaylenResult (*isLost)(void* self, uint32_t user, bool* result, HaylenError* error);
 } HaylenInputUsersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputRecognizersTable`.
+static const char HAYLEN_INPUT_RECOGNIZERS_SERVICE[] = "haylen.input.Recognizers";
+
+// The recognizers of gestures that plugins add, which run in each frame after the recognizer of the taps, double taps, long presses, swipes and pinches of the engine, and whose gestures the app reads in that frame next to those of the engine. Each recognizer names the types of the gestures that it emits, which no other recognizer names.
+typedef struct HaylenInputRecognizersTable {
+    // Adds a recognizer under an owner, whose end removes it, after the recognizers that are already there. It runs from the next frame on.
+    HaylenResult (*add)(void* self, HaylenObject recognizer, const HaylenString* types, size_t typesCount, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a recognizer, which runs no more from the next frame on.
+    HaylenResult (*remove)(void* self, HaylenHandle recognizer, HaylenError* error);
+    // Adds a gesture to the gestures of the frame that the recognizers update now, or of the next frame outside of an update, such as for a gesture that a native view of the plugin recognized.
+    HaylenResult (*emit)(void* self, HaylenHandle recognizer, const HaylenInputRecognizersGesture* gesture, HaylenError* error);
+} HaylenInputRecognizersTable;
 
 #ifdef __cplusplus
 }
