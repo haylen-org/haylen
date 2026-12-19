@@ -1530,7 +1530,16 @@ class HaylenTextFields {
     }
 
     isElement(target) {
-        return target === this.elements.textarea || target === this.elements.password;
+        return Object.values(this.elements).includes(target);
+    }
+
+    // The kind of element that edits a field: a password input, an input for a single line with a content type, whose autofill browsers offer on inputs alone, or a textarea.
+    static kindOf(field) {
+        if (field.password) {
+            return "password";
+        }
+
+        return field.multiline || field.autocomplete === "off" ? "textarea" : "line";
     }
 
     // The limit of a field counts code points, as on every platform, so the page cuts the text itself instead of with "maxlength", which counts UTF-16 units. A composition is cut once it ends.
@@ -1646,20 +1655,18 @@ class HaylenTextFields {
         }
     }
 
-    element(password) {
-        const kind = password ? "password" : "textarea";
+    element(kind) {
         if (this.elements[kind]) {
             return this.elements[kind];
         }
 
-        const target = document.createElement(password ? "input" : "textarea");
-        if (password) {
+        const target = document.createElement(kind === "textarea" ? "textarea" : "input");
+        if (kind === "password") {
             target.type = "password";
         }
 
         // A font of 16 pixels keeps Safari on iOS from zooming into the page when the element takes the focus.
         target.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;color:transparent;caret-color:transparent;background:transparent;border:0;margin:0;padding:0;outline:none;resize:none;overflow:hidden;font-size:16px;pointer-events:none;z-index:1;";
-        target.setAttribute("autocomplete", "off");
         target.addEventListener("input", () => this.report(target));
         target.addEventListener("selectionchange", () => this.report(target));
         target.addEventListener("compositionstart", () => {
@@ -1694,6 +1701,7 @@ class HaylenTextFields {
         }
 
         target.setAttribute("autocapitalize", field.autocapitalize);
+        target.setAttribute("autocomplete", field.autocomplete);
         target.setAttribute("autocorrect", field.autocorrect ? "on" : "off");
         target.spellcheck = field.autocorrect;
         this.place(target, field);
@@ -1755,7 +1763,7 @@ class HaylenTextFields {
 
     // Starts editing a field, or follows it. The text and the selection change only with a new revision, so an open composition survives. What the person typed into the element since a tap handed it to the field goes in place of the selection of the field, with its composition, and reaches the engine with the revision of the editing, and so does an action of a key typed meanwhile.
     edit(field) {
-        const target = this.element(field.password);
+        const target = this.element(HaylenTextFields.kindOf(field));
         const keyboardOpen = this.isElement(document.activeElement);
         if (this.active !== target) {
             this.blurActive();
@@ -1855,7 +1863,7 @@ class HaylenTextFields {
             return;
         }
 
-        const target = this.element(field.password);
+        const target = this.element(HaylenTextFields.kindOf(field));
         this.configure(target, field);
 
         if (document.activeElement === target) {
