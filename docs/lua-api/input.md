@@ -982,6 +982,33 @@ scene.push({
 })
 ```
 
+### input.glyph(binding, options)
+
+Returns the path of the image asset of the glyph of a control, the picture that a prompt shows for it, or `nil` when no set of glyphs has one. The `binding` names the control in the forms of [Bindings](#bindings), such as `'button:south'`, `'key:space'` or `'<wheel>/horn'`. The option `gamepad`, from `1` and `1` by default, names the gamepad whose labels and name the sets read. The sets answer from the one added last, so a set of the app covers the glyphs of a plugin. A binding in another form raises the error of a bad binding of the action map, an unknown key raises `Unknown option "<key>".`, and another gamepad raises a bad argument error with `gamepad index out of range`.
+
+```lua
+local assets = require('haylen.assets')
+local input = require('haylen.input')
+
+local path = input.glyph(input.actionDefinition('jump').bindings[1])
+local picture = path and assets.texture(path)
+```
+
+### input.addGlyphSet(fn, options)
+
+Adds a set of glyphs of the app and returns a [`Connection`](signal.md#connection) of `haylen.signal` that removes it. The function `fn(request)` returns the path of the image asset of the glyph of a control, or `nil` when the set has none. The table `request` holds the `binding` of the control, the `gamepad` that the prompt names, its `labels`, one of the values of [`input.gamepadLabels`](#inputgamepadlabelsindex), and its `gamepadName`. The table `options` is optional and takes the key `owner`, which ends the set with its owner. Plugins add their sets through `haylen.input.GlyphSets` of the contract.
+
+```lua
+local input = require('haylen.input')
+
+input.addGlyphSet(function(request)
+    local button = request.binding:match('^button:(%a+)$')
+    if button and request.labels ~= 'unknown' then
+        return 'prompts/' .. request.labels .. '/' .. button .. '.png'
+    end
+end)
+```
+
 ### input.setMouseAsTouch(enabled)
 
 Makes the mouse act as a finger, so an app made for touch screens runs with a mouse. A desktop build that tests touch controls is the usual use. The key `input.mouseAsTouch` of `haylen.json` sets it at start.
@@ -2558,7 +2585,7 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
 | `expected left or right` | The function `input.gamepadStick` got another side. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.setContext`, `map:setContext`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.setContext`, `map:setContext`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
 | `The option "<option>" of "<function>" is invalid: <reason>.` | The `lifetimes`, `directions` or `commands` of `input.newCommandBuffer` are not tables, such as `The option "commands" of "newCommandBuffer" is invalid: table expected, got string.`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |

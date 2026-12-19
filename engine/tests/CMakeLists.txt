@@ -223,6 +223,7 @@ set(HAYLEN_TEST_SOURCES
   input/DevicesTests.cpp
   input/FiltersTests.cpp
   input/GestureTests.cpp
+  input/GlyphSetsTests.cpp
   input/InputRecordingTests.cpp
   input/InputPluginTests.cpp
   input/InputTests.cpp

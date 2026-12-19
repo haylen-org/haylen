@@ -638,6 +638,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/Controls.cpp
   src/input/Filters.cpp
   src/input/GestureRecognizer.cpp
+  src/input/GlyphSets.cpp
   src/input/Input.cpp
   src/input/InputPlayback.cpp
   src/input/InputRecording.cpp
@@ -803,6 +804,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/DebugPlugin.cpp
   src/plugins/DevicesService.cpp
   src/plugins/FiltersService.cpp
+  src/plugins/GlyphSetsService.cpp
   src/plugins/EasingsService.cpp
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp

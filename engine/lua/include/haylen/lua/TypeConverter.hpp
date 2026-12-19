@@ -550,10 +550,6 @@ template <> struct EnumNames<haylen::input::InputDevice> : EnumTable<haylen::inp
     static constexpr std::array<Entry, 3> kNames{{{"keyboardMouse", Value::KeyboardMouse}, {"touch", Value::Touch}, {"gamepad", Value::Gamepad}}};
 };
 
-template <> struct EnumNames<haylen::input::GamepadLabels> : EnumTable<haylen::input::GamepadLabels> {
-    static constexpr std::array<Entry, 4> kNames{{{"unknown", Value::Unknown}, {"letters", Value::Letters}, {"swappedLetters", Value::SwappedLetters}, {"shapes", Value::Shapes}}};
-};
-
 template <> struct EnumNames<haylen::platform::Window::Passthrough> : EnumTable<haylen::platform::Window::Passthrough> {
     static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"whole", Value::Whole}, {"regions", Value::Regions}}};
 };
