@@ -62,7 +62,7 @@ void Body::requireShape(const std::shared_ptr<const CollisionShape3D>& shape, Ty
     }
 
     if (type == Type::Dynamic && !shape->isSolid()) {
-        throw std::invalid_argument(std::format("A dynamic 3D body needs a shape with a volume, and a {} has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.", CollisionShape3D::kindName(shape->getKind())));
+        throw std::invalid_argument(std::format("A dynamic 3D body needs a shape with a volume, and a {} has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.", core::EnumNames<CollisionShape3D::Kind>::name(shape->getKind())));
     }
 }
 

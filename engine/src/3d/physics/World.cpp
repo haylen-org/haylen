@@ -257,7 +257,7 @@ void World::checkJointBodies(Joint::Type type, const Body& first, const std::opt
 
     const bool needsSecond = type == Joint::Type::Path || type == Joint::Type::Gear || type == Joint::Type::RackAndPinion || type == Joint::Type::Pulley;
     if (needsSecond && !second) {
-        throw std::invalid_argument(std::format("A joint of the type \"{}\" needs a second body.", Joint::typeName(type)));
+        throw std::invalid_argument(std::format("A joint of the type \"{}\" needs a second body.", core::EnumNames<Joint::Type>::name(type)));
     }
 
     if (type != Joint::Type::Gear && type != Joint::Type::RackAndPinion) {
@@ -269,7 +269,7 @@ void World::checkJointBodies(Joint::Type type, const Body& first, const std::opt
         const Joint& joint = options.joints[index];
         const Joint::Type expected = index == 0 ? Joint::Type::Hinge : secondType;
         if (joint.getWorldKey() != key || !simulation->isJointValid(joint.getId()) || simulation->getJointType(joint.getId()) != expected) {
-            throw std::invalid_argument(std::format("A joint of the type \"{}\" takes as its joints {} of its own world.", Joint::typeName(type), type == Joint::Type::Gear ? "two live hinges" : "a live hinge and a live slider"));
+            throw std::invalid_argument(std::format("A joint of the type \"{}\" takes as its joints {} of its own world.", core::EnumNames<Joint::Type>::name(type), type == Joint::Type::Gear ? "two live hinges" : "a live hinge and a live slider"));
         }
     }
 }

@@ -32,7 +32,7 @@ void CharacterChecks3D::checkShape(const World& world, const std::shared_ptr<con
     }
 
     if (!shape->isSolid()) {
-        throw std::invalid_argument(std::format("A 3D character needs a shape with a volume, and a {} has none. Give it a capsule or a compound of convex shapes.", CollisionShape3D::kindName(shape->getKind())));
+        throw std::invalid_argument(std::format("A 3D character needs a shape with a volume, and a {} has none. Give it a capsule or a compound of convex shapes.", core::EnumNames<CollisionShape3D::Kind>::name(shape->getKind())));
     }
 }
 

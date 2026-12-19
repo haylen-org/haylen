@@ -542,7 +542,7 @@ TEST_F(PhysicsWorld2DTest, ReportsTheGeometryAndOutlinesOfShapes) {
     EXPECT_FALSE(open.closed);
     EXPECT_EQ(open.points, std::vector<haylen::math::Vec2>({{0.0F, 200.0F}, {50.0F, 200.0F}, {100.0F, 210.0F}, {150.0F, 200.0F}, {200.0F, 200.0F}}));
 
-    EXPECT_EQ(Shape::kindName(Shape::Kind::ChainSegment), "chainSegment");
+    EXPECT_EQ(core::EnumNames<Shape::Kind>::name(Shape::Kind::ChainSegment), "chainSegment");
     EXPECT_EQ(core::EnumNames<Shape::Kind>::fromName("capsule"), Shape::Kind::Capsule);
     EXPECT_FALSE(core::EnumNames<Shape::Kind>::fromName("triangle").has_value());
 }
@@ -598,7 +598,7 @@ TEST_F(PhysicsWorld2DTest, ConnectsBodiesWithJoints) {
     simulate(world, 1.0F);
     EXPECT_GT(ghost.getPosition().y, 300.0F);
     EXPECT_LT(solid.getPosition().y, 200.0F);
-    EXPECT_EQ(Joint::typeFromName("filter"), Joint::Type::Filter);
+    EXPECT_EQ(core::EnumNames<Joint::Type>::fromName("filter"), Joint::Type::Filter);
 
     World other;
     const Body stranger = other.createBody();
@@ -613,12 +613,12 @@ TEST_F(PhysicsWorld2DTest, ConnectsBodiesWithJoints) {
     EXPECT_THROW(world.createJoint(Joint::Type::Wheel, anchor, ghost, {.lower = 10.0F, .upper = -10.0F}), std::invalid_argument);
     EXPECT_THROW(world.createJoint(Joint::Type::Prismatic, anchor, ghost, {.axis = {}}), std::invalid_argument);
     EXPECT_TRUE(world.createJoint(Joint::Type::Revolute, anchor, ghost, {.lower = -3.1F, .upper = 3.1F}).isValid());
-    EXPECT_EQ(Joint::typeFromName("wheel"), Joint::Type::Wheel);
-    EXPECT_EQ(Joint::typeName(Joint::Type::Motor), "motor");
-    EXPECT_FALSE(Joint::typeFromName("rope").has_value());
-    EXPECT_EQ(Body::typeFromName("kinematic"), Body::Type::Kinematic);
-    EXPECT_EQ(Body::typeName(Body::Type::Static), "static");
-    EXPECT_FALSE(Body::typeFromName("ghost").has_value());
+    EXPECT_EQ(core::EnumNames<Joint::Type>::fromName("wheel"), Joint::Type::Wheel);
+    EXPECT_EQ(core::EnumNames<Joint::Type>::name(Joint::Type::Motor), "motor");
+    EXPECT_FALSE(core::EnumNames<Joint::Type>::fromName("rope").has_value());
+    EXPECT_EQ(core::EnumNames<Body::Type>::fromName("kinematic"), Body::Type::Kinematic);
+    EXPECT_EQ(core::EnumNames<Body::Type>::name(Body::Type::Static), "static");
+    EXPECT_FALSE(core::EnumNames<Body::Type>::fromName("ghost").has_value());
 }
 
 TEST_F(PhysicsWorld2DTest, MeasuresJointAnglesFromThePoseAtCreation) {

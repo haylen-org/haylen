@@ -661,11 +661,11 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
     builtInCommands.push_back(console.addCommand({.name = "stats", .help = "Shows the statistics in the mode \"off\", \"compact\" or \"full\", or in the next mode when the line names none.", .parameters = {{.kind = Kind::String, .optional = true}}, .handler = [this](const core::Json& arguments) {
         if (arguments.empty()) {
             cycleStatsMode();
-            return std::format("The statistics are \"{}\".", debug::StatsDisplay::modeName(statsMode));
+            return std::format("The statistics are \"{}\".", core::EnumNames<debug::StatsDisplay::Mode>::name(statsMode));
         }
 
         const std::string& name = arguments[0].get_ref<const std::string&>();
-        const std::optional<debug::StatsDisplay::Mode> mode = debug::StatsDisplay::modeFromName(name);
+        const std::optional<debug::StatsDisplay::Mode> mode = core::EnumNames<debug::StatsDisplay::Mode>::fromName(name);
         if (!mode) {
             throw std::invalid_argument(std::format("The statistics mode \"{}\" is unknown. It is \"off\", \"compact\" or \"full\".", name));
         }
