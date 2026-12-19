@@ -100,6 +100,20 @@ TEST(VariantTest, HoldsListsAndMapsOfValues) {
     EXPECT_EQ(core::EnumNames<Variant::Kind>::name(Variant::Kind::Map), "map");
 }
 
+// A vector of values of a kind is a list, so a field of a type that holds several numbers, such as the sizes of the panes of a splitter, reads and writes through the type registry.
+TEST(VariantTest, HoldsVectorsAsLists) {
+    static_assert(Variant::kindOf<std::vector<float>>() == Variant::Kind::List);
+    static_assert(!Variant::kindOf<std::vector<std::vector<void*>>>().has_value());
+
+    const Variant sizes = Variant::of(std::vector<float>{0.25F, 0.75F});
+    ASSERT_EQ(sizes.getKind(), Variant::Kind::List);
+    ASSERT_EQ(sizes.getList().size(), 2U);
+    EXPECT_DOUBLE_EQ(sizes.getList()[1].getNumber(), 0.75);
+    EXPECT_EQ(sizes.to<std::vector<float>>(), (std::vector<float>{0.25F, 0.75F}));
+    EXPECT_EQ(Variant::fromList({Variant::fromString("a"), Variant::fromString("b")}).to<std::vector<std::string>>(), (std::vector<std::string>{"a", "b"}));
+    EXPECT_THROW((void)Variant::fromList({Variant::fromString("a")}).to<std::vector<float>>(), std::invalid_argument);
+}
+
 // Tools copy values of every kind many times a frame, so only making a text, a list or a map allocates.
 TEST(VariantTest, CopiesValuesWithoutAllocating) {
     const Variant list = Variant::fromList({Variant::fromNumber(1.0), Variant::fromString("a text longer than the inline room of a string")});

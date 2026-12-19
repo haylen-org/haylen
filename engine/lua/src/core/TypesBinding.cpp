@@ -15,11 +15,22 @@
 
 namespace haylen::lua::core {
 
+std::string_view TypesBinding::describeKind(const haylen::core::TypeDescriptor::Property& property) noexcept {
+    if (property.isEnum()) {
+        return "enum";
+    }
+    if (property.isAny()) {
+        return "any";
+    }
+
+    return haylen::core::EnumNames<haylen::core::Variant::Kind>::name(property.getKind());
+}
+
 void TypesBinding::pushProperty(lua_State* L, const haylen::core::TypeDescriptor::Property& property) {
     lua_createtable(L, 0, 11);
     lua::Stack::push(L, property.getName());
     lua_setfield(L, -2, "name");
-    lua::Stack::push(L, property.isEnum() ? std::string_view("enum") : haylen::core::EnumNames<haylen::core::Variant::Kind>::name(property.getKind()));
+    lua::Stack::push(L, describeKind(property));
     lua_setfield(L, -2, "kind");
     lua::Stack::push(L, property.isReadOnly());
     lua_setfield(L, -2, "readOnly");
