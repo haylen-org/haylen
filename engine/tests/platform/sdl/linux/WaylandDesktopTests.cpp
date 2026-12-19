@@ -9,6 +9,7 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_video.h>
@@ -112,12 +113,32 @@ class WaylandDesktopTest : public ::testing::Test {
         ASSERT_TRUE(isConnectionSound());
     }
 
-    // Moves the virtual pointer to the middle of the output, where the compositor centers the window of the test, which floats since the person cannot resize it, and presses or releases its left button.
+    // Moves the virtual pointer to the middle of the output, where the compositor centers the window of the test, which floats since the person cannot resize it, until the window has the pointer. The compositor shows a window that it placed only once the window draws at its place or a short wait passes, so the pointer reaches the window within a bound.
+    [[nodiscard]] bool pointAtWindow() {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        std::uint32_t nudge = 0;
+        while (std::chrono::steady_clock::now() < deadline) {
+            library.marshal(pointer, kPointerMotionAbsolute, nullptr, kPointerVersion, 0, ++eventTime, kExtent / 2 + nudge, kExtent / 2, kExtent, kExtent);
+            library.marshal(pointer, kPointerFrame, nullptr, kPointerVersion, 0);
+            if (library.roundtripQueue(getDisplay(), queue) < 0) {
+                return false;
+            }
+
+            SDL_PumpEvents();
+            if (SDL_GetMouseFocus() == window) {
+                return true;
+            }
+
+            nudge = 1 - nudge;
+            SDL_Delay(10);
+        }
+
+        return false;
+    }
+
+    // Presses or releases the left button of the virtual pointer.
     void press(bool down) {
         static constexpr std::uint32_t kLeftButton = 0x110;
-        static constexpr std::uint32_t kExtent = 1000;
-        library.marshal(pointer, kPointerMotionAbsolute, nullptr, kPointerVersion, 0, ++eventTime, kExtent / 2, kExtent / 2, kExtent, kExtent);
-        library.marshal(pointer, kPointerFrame, nullptr, kPointerVersion, 0);
         library.marshal(pointer, kPointerButton, nullptr, kPointerVersion, 0, ++eventTime, kLeftButton, down ? 1U : 0U);
         library.marshal(pointer, kPointerFrame, nullptr, kPointerVersion, 0);
         ASSERT_GE(library.roundtripQueue(getDisplay(), queue), 0);
@@ -205,6 +226,7 @@ class WaylandDesktopTest : public ::testing::Test {
     static constexpr std::uint32_t kPointerButton = 2;
     static constexpr std::uint32_t kPointerFrame = 4;
     static constexpr std::uint32_t kPointerDestroy = 8;
+    static constexpr std::uint32_t kExtent = 1000;
 
     // The requests of the virtual pointers of wlroots, whose protocol no package of the system describes for its clients. A request names the interfaces of its objects only when it creates one, so the others take no types.
     static inline const wl_interface* pointerTypes[4]{};
@@ -361,6 +383,7 @@ TEST_F(WaylandDesktopTest, MovesTheWindowWithThePressOfTheLeftButton) {
     ASSERT_NO_FATAL_FAILURE(openWindow(display, 0));
     ASSERT_NO_FATAL_FAILURE(bindGlobals());
     ASSERT_NO_FATAL_FAILURE(showSurface());
+    ASSERT_TRUE(pointAtWindow()) << "The pointer never reached the window.";
 
     ASSERT_NO_FATAL_FAILURE(press(true));
     ASSERT_TRUE(waitForPress(true)) << "The press of the left button never reached the window.";
