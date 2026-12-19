@@ -34,13 +34,13 @@ void Shaders3D::preload() const {
             continue;
         }
 
-        // The index of the package reads on the I/O pool, and the code of its programs stays compressed until a view asks for them.
+        // The header and the index of the package read by range on the I/O pool, and the code of its programs stays in the file until a view asks for them.
         // clang-format off
         entry.task = jobs.schedule([shared = state, &source = package, path, key = std::string(name)] {
             graphics::Shader shader;
             std::string failure;
             try {
-                shader = graphics::Shader::parse(source.read(path), path);
+                shader = graphics::Shader::open(source.openReader(path), path);
             } catch (const std::exception& exception) {
                 failure = exception.what();
             }

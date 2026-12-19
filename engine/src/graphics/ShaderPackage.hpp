@@ -12,10 +12,11 @@
 #include <vector>
 
 #include "haylen/graphics/ShaderPackageError.hpp"
+#include "haylen/io/PackageReader.hpp"
 
 namespace haylen::graphics {
 
-// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: its index is read whole, with each reflection and interface once, and its chunks of code decode one at a time, the first time a source they hold is asked for. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
+// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: it reads its header and its index by range from the reader of its file, with each reflection and interface once, and reads and decodes its chunks of code one at a time, the first time a source they hold is asked for, so it never holds the whole file. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
@@ -174,7 +175,9 @@ class ShaderPackage final {
         std::span<const std::byte> library;
     };
 
-    // Reads the header and the index of a package and checks them against themselves. Throws `ShaderPackageError`.
+    // Reads the header and the index of a package through the reader of its file, which the package keeps to read its chunks, and checks them against themselves. Throws `ShaderPackageError`.
+    [[nodiscard]] static std::shared_ptr<const ShaderPackage> open(std::unique_ptr<io::PackageReader> file);
+    // Reads a package from bytes in memory, which it keeps.
     [[nodiscard]] static std::shared_ptr<const ShaderPackage> read(std::vector<std::uint8_t> bytes);
 
     [[nodiscard]] const std::string& getName() const noexcept {
@@ -205,7 +208,7 @@ class ShaderPackage final {
         return chunks.size();
     }
 
-    // Decodes the chunk of the source the first time one of its sources is asked for. Throws `ShaderPackageError` for a chunk that does not decompress to the size it declares.
+    // Reads and decodes the chunk of the source the first time one of its sources is asked for. Throws `ShaderPackageError` for a chunk that does not decompress to the size it declares.
     [[nodiscard]] SourceBytes getSource(std::size_t index) const;
 
     // The number of chunks decoded so far.
@@ -242,6 +245,7 @@ class ShaderPackage final {
     ShaderPackage() = default;
 
     [[nodiscard]] static std::vector<std::byte> decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit);
+    [[nodiscard]] std::vector<std::uint8_t> readRange(std::uint64_t offset, std::size_t size) const;
     [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
     [[nodiscard]] static std::vector<Member> readMembers(Cursor& index);
     [[nodiscard]] static Layout readLayout(Cursor& index);
@@ -249,10 +253,10 @@ class ShaderPackage final {
     [[nodiscard]] static Property readProperty(Cursor& index);
     [[nodiscard]] Program readProgram(Cursor& index) const;
     [[nodiscard]] std::size_t readSource(Cursor& index, std::uint8_t target) const;
-    void readIndex(std::span<const std::uint8_t> index, std::size_t area);
+    void readIndex(std::span<const std::uint8_t> index, std::uint64_t area);
 
-    std::vector<std::uint8_t> bytes;
-    std::size_t chunkArea = 0;
+    std::unique_ptr<io::PackageReader> reader;
+    std::uint64_t chunkArea = 0;
     std::string name;
     std::vector<Feature> features;
     std::vector<Property> properties;

@@ -6,6 +6,8 @@
 
 #include <zstd.h>
 
+#include "haylen/io/MemoryReader.hpp"
+
 namespace haylen::graphics {
 
 std::uint8_t ShaderPackage::Cursor::readByte() {
@@ -50,33 +52,51 @@ std::span<const std::uint8_t> ShaderPackage::Cursor::readBytes(std::size_t count
     return read;
 }
 
-std::shared_ptr<const ShaderPackage> ShaderPackage::read(std::vector<std::uint8_t> bytes) {
-    if (bytes.size() < kHeaderSize || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin(), [](char expected, std::uint8_t found) { return static_cast<std::uint8_t>(expected) == found; })) {
+std::shared_ptr<const ShaderPackage> ShaderPackage::open(std::unique_ptr<io::PackageReader> file) {
+    std::shared_ptr<ShaderPackage> package(new ShaderPackage());
+    package->reader = std::move(file);
+    const std::uint64_t size = package->reader->getSize();
+    if (size < kHeaderSize) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
-    Cursor header(std::span<const std::uint8_t>(bytes).subspan(kMagic.size(), kHeaderSize - kMagic.size()));
+    const std::vector<std::uint8_t> head = package->readRange(0, kHeaderSize);
+    if (!std::equal(kMagic.begin(), kMagic.end(), head.begin(), [](char expected, std::uint8_t found) { return static_cast<std::uint8_t>(expected) == found; })) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    Cursor header(std::span<const std::uint8_t>(head).subspan(kMagic.size()));
     if (header.readWord() != kVersion) {
         throw ShaderPackageError(ShaderPackageError::Problem::Version);
     }
 
     const std::uint32_t packedSize = header.readWord();
     const std::uint32_t indexLength = header.readWord();
-    if (packedSize > bytes.size() - kHeaderSize) {
+    if (packedSize > size - kHeaderSize) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
-    std::shared_ptr<ShaderPackage> package(new ShaderPackage());
-    const std::vector<std::byte> index = decompress(std::span<const std::uint8_t>(bytes).subspan(kHeaderSize, packedSize), indexLength, kMaxIndexLength);
-    package->readIndex({reinterpret_cast<const std::uint8_t*>(index.data()), index.size()}, bytes.size() - kHeaderSize - packedSize);
+    // Only the header and the packed index are read now, and the area of the chunks stays in the file until a source asks for its chunk.
+    const std::vector<std::byte> index = decompress(package->readRange(kHeaderSize, packedSize), indexLength, kMaxIndexLength);
+    const std::uint64_t area = size - kHeaderSize - packedSize;
+    package->readIndex({reinterpret_cast<const std::uint8_t*>(index.data()), index.size()}, area);
     package->chunkArea = kHeaderSize + packedSize;
-    package->bytes = std::move(bytes);
     package->decoded.resize(package->chunks.size());
     return package;
 }
 
+std::shared_ptr<const ShaderPackage> ShaderPackage::read(std::vector<std::uint8_t> bytes) {
+    return open(std::make_unique<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes))));
+}
+
+std::vector<std::uint8_t> ShaderPackage::readRange(std::uint64_t offset, std::size_t size) const {
+    std::vector<std::uint8_t> bytes(size);
+    reader->readExactly(offset, bytes);
+    return bytes;
+}
+
 // A count never asks for more items than the bytes left could hold, so a hostile count never allocates.
-void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::size_t area) {
+void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::uint64_t area) {
     Cursor cursor(index);
     name = cursor.readString();
     const std::uint8_t featureCount = cursor.readByte();
@@ -327,7 +347,7 @@ ShaderPackage::SourceBytes ShaderPackage::getSource(std::size_t index) const {
     // Two threads that ask for one chunk at once may both decode it, and the first one keeps it.
     if (!chunk) {
         const Chunk& place = chunks[source.chunk];
-        auto made = std::make_shared<const std::vector<std::byte>>(decompress(std::span<const std::uint8_t>(bytes).subspan(chunkArea + place.offset, place.size), place.length, kMaxChunkLength));
+        auto made = std::make_shared<const std::vector<std::byte>>(decompress(readRange(chunkArea + place.offset, place.size), place.length, kMaxChunkLength));
         const std::scoped_lock lock(decoding);
         if (!decoded[source.chunk]) {
             decoded[source.chunk] = std::move(made);
