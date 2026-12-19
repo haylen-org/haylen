@@ -280,6 +280,10 @@ class GamePlatformModule final : public haylen::lua::Module {
         return "game.platform";
     }
 
+    [[nodiscard]] std::string_view getPlugin() const noexcept override {
+        return "game.platform";
+    }
+
     void install(haylen::core::Engine&, lua_State* L) override {
         haylen::lua::Binding::preload(L, "game.platform", &GamePlatformModule::open);
     }

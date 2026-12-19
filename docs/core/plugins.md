@@ -242,7 +242,7 @@ An app removes plugins of the engine and chooses providers in the `engine` secti
 }
 ```
 
-A removal of a plugin that neither the engine nor the app adds stops the app with a sentence that names `engine.remove`, and a choice of a plugin that does not provide the service fails the check of the set with the problem `Choice`. Scripts read the section as `haylen.config.engine`, and the [manifest reference](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins) lists its keys. A built app still links every plugin of the engine.
+A removal of a plugin that neither the engine nor the app adds stops the app with a sentence that names `engine.remove`, and a choice of a plugin that does not provide the service fails the check of the set with the problem `Choice`. The Lua module of a removed plugin is left out with it, so `require('haylen.video')` in an app that removes `haylen.video` raises an error that names the plugin. Scripts read the section as `haylen.config.engine`, and the [manifest reference](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins) lists its keys. A built app still links every plugin of the engine.
 
 Plugins start after the plugins that provide what they require, and otherwise in the order of the set, and they stop in reverse. The engine publishes `pluginStarted` with the id of each plugin after it started and `pluginStopped` after it stopped, so a plugin that started earlier hears the plugins that start after it.
 
