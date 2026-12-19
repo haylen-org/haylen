@@ -9,14 +9,12 @@
 
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/Log.hpp"
-#include "haylen/viewport/ViewportClient.hpp"
 
 struct lua_State;
 
 namespace haylen::lua::core {
 
-// Installs the `haylen` module with the engine version, platform and configuration, the clock, the pause, the app state, the lifecycle options, autoloads and classes, and `haylen.log` and `haylen.viewport`.
+// Installs the `haylen` module with the engine version, platform and configuration, the clock, the pause, the app state, the lifecycle options, autoloads and classes.
 class CoreBinding final {
   public:
     static void install(lua_State* L);
@@ -42,11 +40,8 @@ class CoreBinding final {
     static constexpr std::array<std::string_view, 5> kReturnOverlayFields{"panel", "border", "text", "track", "progress"};
     static constexpr std::array<std::string_view, 3> kLifecycleFields{"pauseOnBackground", "pauseOnFocusLoss", "muteOnFocusLoss"};
 
-    [[nodiscard]] static std::string joinArguments(lua_State* L);
     [[nodiscard]] static PackageInfo readPackageInfo(const std::filesystem::path& path);
     static void pushPackageInfo(lua_State* L, const PackageInfo& info);
-    template <haylen::core::Log::Level Level> static int logMessage(lua_State* L);
-    static int openLog(lua_State* L);
 
     static int rootQuit(lua_State* L);
     static int rootLaunch(lua_State* L);
@@ -79,23 +74,6 @@ class CoreBinding final {
     static int rootSetLifecycle(lua_State* L);
     static int rootAutoload(lua_State* L);
     static int openRoot(lua_State* L);
-
-    static int viewportDesignSize(lua_State* L);
-    static int viewportVisibleRect(lua_State* L);
-    static int viewportSafeRect(lua_State* L);
-    static int viewportCutouts(lua_State* L);
-    static int viewportReservedInsets(lua_State* L);
-    static int viewportPixelRect(lua_State* L);
-    static int viewportPixelsPerUnit(lua_State* L);
-    static int viewportToDesign(lua_State* L);
-    static int viewportToFramebuffer(lua_State* L);
-    static int viewportScaling(lua_State* L);
-    [[nodiscard]] static haylen::viewport::ViewportClient getViewport(lua_State* L);
-    static int viewportSetScaling(lua_State* L);
-    static int viewportSetDesignSize(lua_State* L);
-    static int viewportSafeAreaSimulation(lua_State* L);
-    static int viewportSetSafeAreaSimulation(lua_State* L);
-    static int openViewport(lua_State* L);
 };
 
 } // namespace haylen::lua::core

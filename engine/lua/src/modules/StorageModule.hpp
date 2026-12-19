@@ -6,7 +6,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.storage` and `haylen.preferences`.
+// Installs `haylen.storage`, which reads and writes the files of the app.
 class StorageModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {

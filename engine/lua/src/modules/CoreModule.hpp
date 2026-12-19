@@ -6,7 +6,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs the Lua modules of the engine core: `haylen`, `haylen.log`, `haylen.viewport`, `haylen.window`, `haylen.display`, `haylen.collections`, `haylen.timer`, `haylen.scene`, `haylen.signal`, `haylen.events`, `haylen.math`, `haylen.tween` and `haylen.ai`.
+// Installs `haylen`, the root module with the version, the platform, the configuration, the clock, the pause, the state of the app, its lifecycle options, its autoloads and its classes.
 class CoreModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {

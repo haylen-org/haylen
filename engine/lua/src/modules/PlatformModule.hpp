@@ -6,7 +6,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.platform`, `haylen.system` and `haylen.accessibility`.
+// Installs `haylen.platform`, which calls the native parts of plugins and hears their events.
 class PlatformModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {

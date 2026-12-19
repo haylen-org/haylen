@@ -188,20 +188,14 @@ A Lua app runs as a `lua::Application`, which adds the plugins of the Lua layer 
 
 A Lua module derives from `haylen::lua::Module` in `haylen/lua/Module.hpp`, returns the name that Lua requires it by from `getName`, such as `haylen.ui`, and the id of the plugin whose subsystem it gives to scripts from `getPlugin`, such as `haylen.ui`, or `haylen.lua` for a module that needs no plugin besides the Lua layer, and installs itself into the Lua state in `install(core::Engine&, lua_State*)`, usually with `lua::Binding::preload`, which adds it to `package.preload` through the Varn runtime. Its `stop` lets go of the Lua values that it keeps when the app stops. The script plugin keeps its modules in a `lua::Modules`, and `lua::modules::BuiltInModules` registers the modules of the engine in the order they depend on each other. The script plugin installs them in that order once every plugin of the engine started, so a module reaches the plugin of its subsystem, and it installs only the modules whose plugin the plugin set holds, so `require` of the module of a plugin that the app removes raises an error that names the plugin. `ScriptPlugin::addModule` adds the module of a project that extends the engine after them, and installs it at once when the Lua state already runs.
 
-| Module | Lua modules | Other duties |
+Every Lua module of the engine has exactly one module class, named after it in `lua::modules`, such as `TimerModule` for `haylen.timer`, `Lighting2DModule` for `haylen.lighting2d` and `CoreModule` for the root module `haylen`, which the tests `LuaModulesTest` of `tools/tests/repository/test_lua_modules.py` check. Most of them only install their binding, and these do more.
+
+| Module | Lua module | Other duties |
 | --- | --- | --- |
-| `CoreModule` | `haylen`, `haylen.log`, `haylen.viewport`, `haylen.window`, `haylen.display`, `haylen.collections`, `haylen.timer`, `haylen.scene`, `haylen.signal`, `haylen.events`, `haylen.math`, `haylen.tween`, `haylen.ai` | |
-| `JobsModule` | `haylen.jobs` | |
-| `InputModule` | `haylen.input` | |
-| `Graphics2DModule` | `haylen.graphics`, `haylen.graphics2d`, `haylen.lighting2d` | |
 | `AssetsModule` | `haylen.assets` | Keeps how the assets of every type reach Lua, which the other modules register with `AssetsModule::registerPusher`, and pushes textures, images, fonts, shaders, vector images and JSON itself. |
-| `ContentModule` | `haylen.content` | |
-| `Animation2DModule`, `Particles2DModule`, `AudioModule`, `TiledModule`, `Nodes2DModule`, `ConversationModule` | `haylen.animation2d`, `haylen.particles2d`, `haylen.audio`, `haylen.tiled`, `haylen.nodes2d`, `haylen.conversation` | Register how the assets of their plugins reach Lua. |
-| `VideoModule`, `Spatial2DModule`, `Procedural2DModule`, `Navigation2DModule`, `LocalizationModule`, `DebugModule`, `Physics2DModule`, `Physics3DModule`, `NetModule` | `haylen.video`, `haylen.spatial2d`, `haylen.procedural2d`, `haylen.navigation2d`, `haylen.localization`, `haylen.debug`, `haylen.physics2d`, `haylen.physics3d`, `haylen.net` | |
-| `StorageModule` | `haylen.storage`, `haylen.preferences` | |
+| `Animation2DModule`, `Particles2DModule`, `AudioModule`, `TiledModule`, `Nodes2DModule`, `ConversationModule`, `Navigation3DModule` | `haylen.animation2d`, `haylen.particles2d`, `haylen.audio`, `haylen.tiled`, `haylen.nodes2d`, `haylen.conversation`, `haylen.navigation3d` | Register how the assets of their plugins reach Lua. |
 | `HotReloadModule` | `haylen.hotReload` | Gives the hot reload plugin the Lua state, whose `require` its module graph replaces in development. |
-| `UiModule` | `haylen.ui`, `haylen.imgui` | Hands the events of the GUIs to the handlers of their nodes after every listener of the GUI, and lets go of what Lua keeps of a GUI once it unmounted. |
-| `PlatformModule` | `haylen.platform`, `haylen.system`, `haylen.accessibility` | |
+| `UiModule` | `haylen.ui` | Hands the events of the GUIs to the handlers of their nodes after every listener of the GUI, and lets go of what Lua keeps of a GUI once it unmounted. |
 | `NativeModule` | `haylen.native` | Gives `ffi.C` the symbols of the libraries linked into the app, keeps the Lua functions of the native callbacks of the app and drops them when it stops. |
 
 ### Adding a plugin

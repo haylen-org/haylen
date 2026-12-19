@@ -200,8 +200,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   platform/WindowLuaTests.cpp
   platform/WindowTests.cpp
   runtime/ConfigTests.cpp
-  runtime/ObjectEventsTests.cpp
-  runtime/ToolkitTests.cpp
   runtime/YieldTests.cpp
   storage/StorageTests.cpp
   support/ContentAppFixture.cpp
@@ -210,6 +208,8 @@ set(HAYLEN_LUA_TEST_SOURCES
   text/DocumentLuaTests.cpp
   text/SystemFontTests.cpp
   text/TextLuaTests.cpp
+  toolkit/ObjectEventsTests.cpp
+  toolkit/ToolkitTests.cpp
   ui/accessibility/AccessibilityTreeTests.cpp
   ui/AnchorTests.cpp
   ui/CollectionLuaTests.cpp
@@ -229,6 +229,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/TransformTests.cpp
   ui/UiLuaFontTests.cpp
   ui/UiLuaTests.cpp
+  viewport/ViewportLuaTests.cpp
 )
 
 add_executable(haylen-lua-tests ${HAYLEN_LUA_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/platform/headless/HeadlessPlayer.cpp")

@@ -9,7 +9,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "runtime/Probe.hpp"
+#include "toolkit/Probe.hpp"
 
 namespace haylen::lua {
 

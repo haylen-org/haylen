@@ -4,20 +4,30 @@
 
 #include "haylen/lua/Modules.hpp"
 #include "haylen/lua/modules/AssetsModule.hpp"
+#include "modules/AccessibilityModule.hpp"
+#include "modules/AiModule.hpp"
 #include "modules/Animation2DModule.hpp"
 #include "modules/Animation3DModule.hpp"
 #include "modules/AudioModule.hpp"
+#include "modules/CollectionsModule.hpp"
 #include "modules/ContentModule.hpp"
 #include "modules/ConversationModule.hpp"
 #include "modules/CoreModule.hpp"
 #include "modules/DebugModule.hpp"
+#include "modules/DisplayModule.hpp"
+#include "modules/EventsModule.hpp"
 #include "modules/GltfModule.hpp"
 #include "modules/Graphics2DModule.hpp"
 #include "modules/Graphics3DModule.hpp"
+#include "modules/GraphicsModule.hpp"
 #include "modules/HotReloadModule.hpp"
+#include "modules/ImGuiModule.hpp"
 #include "modules/InputModule.hpp"
 #include "modules/JobsModule.hpp"
+#include "modules/Lighting2DModule.hpp"
 #include "modules/LocalizationModule.hpp"
+#include "modules/LogModule.hpp"
+#include "modules/MathModule.hpp"
 #include "modules/NativeModule.hpp"
 #include "modules/Navigation2DModule.hpp"
 #include "modules/Navigation3DModule.hpp"
@@ -29,23 +39,47 @@
 #include "modules/Physics2DModule.hpp"
 #include "modules/Physics3DModule.hpp"
 #include "modules/PlatformModule.hpp"
+#include "modules/PreferencesModule.hpp"
 #include "modules/Procedural2DModule.hpp"
+#include "modules/SceneModule.hpp"
+#include "modules/SignalModule.hpp"
 #include "modules/Spatial2DModule.hpp"
 #include "modules/Spatial3DModule.hpp"
 #include "modules/StorageModule.hpp"
+#include "modules/SystemModule.hpp"
 #include "modules/Terrain3DModule.hpp"
 #include "modules/TextModule.hpp"
 #include "modules/TiledModule.hpp"
+#include "modules/TimerModule.hpp"
+#include "modules/TweenModule.hpp"
+#include "modules/TypesModule.hpp"
 #include "modules/UiModule.hpp"
 #include "modules/VideoModule.hpp"
+#include "modules/ViewportModule.hpp"
+#include "modules/WindowModule.hpp"
 
 namespace haylen::lua::modules {
 
 void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<CoreModule>());
+    modules.add(std::make_unique<LogModule>());
+    modules.add(std::make_unique<ViewportModule>());
+    modules.add(std::make_unique<WindowModule>());
+    modules.add(std::make_unique<DisplayModule>());
+    modules.add(std::make_unique<CollectionsModule>());
+    modules.add(std::make_unique<TimerModule>());
+    modules.add(std::make_unique<SceneModule>());
+    modules.add(std::make_unique<SignalModule>());
+    modules.add(std::make_unique<EventsModule>());
+    modules.add(std::make_unique<TypesModule>());
+    modules.add(std::make_unique<MathModule>());
+    modules.add(std::make_unique<TweenModule>());
+    modules.add(std::make_unique<AiModule>());
     modules.add(std::make_unique<JobsModule>());
     modules.add(std::make_unique<InputModule>());
+    modules.add(std::make_unique<GraphicsModule>());
     modules.add(std::make_unique<Graphics2DModule>());
+    modules.add(std::make_unique<Lighting2DModule>());
     modules.add(std::make_unique<TextModule>());
     modules.add(std::make_unique<AssetsModule>());
     modules.add(std::make_unique<ContentModule>());
@@ -67,6 +101,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<LocalizationModule>());
     modules.add(std::make_unique<ConversationModule>());
     modules.add(std::make_unique<StorageModule>());
+    modules.add(std::make_unique<PreferencesModule>());
     modules.add(std::make_unique<DebugModule>());
     modules.add(std::make_unique<HotReloadModule>());
     modules.add(std::make_unique<Physics2DModule>());
@@ -74,8 +109,11 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<Terrain3DModule>());
     modules.add(std::make_unique<Particles3DModule>());
     modules.add(std::make_unique<UiModule>());
+    modules.add(std::make_unique<ImGuiModule>());
     modules.add(std::make_unique<NetModule>());
     modules.add(std::make_unique<PlatformModule>());
+    modules.add(std::make_unique<SystemModule>());
+    modules.add(std::make_unique<AccessibilityModule>());
     modules.add(std::make_unique<NativeModule>());
 }
 

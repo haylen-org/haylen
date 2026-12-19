@@ -43,36 +43,6 @@
 
 namespace haylen::lua::core {
 
-std::string CoreBinding::joinArguments(lua_State* L) {
-    std::string line;
-    const int count = lua_gettop(L);
-    for (int index = 1; index <= count; ++index) {
-        if (index > 1) {
-            line.push_back('\t');
-        }
-
-        std::size_t length = 0;
-        const char* text = luaL_tolstring(L, index, &length);
-        line.append(text, length);
-        lua_pop(L, 1);
-    }
-
-    return line;
-}
-
-template <haylen::core::Log::Level Level> int CoreBinding::logMessage(lua_State* L) {
-    haylen::core::Log::write(Level, joinArguments(L));
-    return 0;
-}
-
-int CoreBinding::openLog(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"debug", &logMessage<haylen::core::Log::Level::Debug>}, {"info", &logMessage<haylen::core::Log::Level::Info>}, {"warning", &logMessage<haylen::core::Log::Level::Warning>}, {"error", &logMessage<haylen::core::Log::Level::Error>}, {"level", &lua::Binding::function<&haylen::core::Log::getLevel>}, {"setLevel", &lua::Binding::function<&haylen::core::Log::setLevel>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
-    return 1;
-}
-
 // Stops the app with `haylen.quit(options)`, whose `status` option is the exit status of the process, 0 by default.
 int CoreBinding::rootQuit(lua_State* L) {
     std::uint8_t status = 0;
@@ -366,125 +336,6 @@ int CoreBinding::openRoot(lua_State* L) {
     return 1;
 }
 
-int CoreBinding::viewportDesignSize(lua_State* L) {
-    const haylen::math::Vec2 size = lua::Runtime::getEngine(L).getViewport().getDesignSize();
-    lua::Stack::push(L, size.x);
-    lua::Stack::push(L, size.y);
-    return 2;
-}
-
-int CoreBinding::viewportVisibleRect(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getViewport().getVisibleRect());
-    return 1;
-}
-
-int CoreBinding::viewportSafeRect(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getViewport().getSafeRect());
-    return 1;
-}
-
-// Returns the edges that native views reserve as a table of design units, which the safe rectangle already leaves out.
-int CoreBinding::viewportReservedInsets(lua_State* L) {
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const haylen::math::Insets& pixels = engine.getReservedInsets();
-    const haylen::math::Vec2 scale = engine.getViewport().getPixelsPerUnit();
-    lua::Stack::push(L, haylen::math::Insets{.left = pixels.left / scale.x, .top = pixels.top / scale.y, .right = pixels.right / scale.x, .bottom = pixels.bottom / scale.y});
-    return 1;
-}
-
-// Returns the cutouts of the screen over the window as a list of rectangles of design units.
-int CoreBinding::viewportCutouts(lua_State* L) {
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const haylen::graphics::Viewport& viewport = engine.getViewport();
-    const std::span<const haylen::math::Rect> cutouts = engine.getCutouts();
-    lua_createtable(L, static_cast<int>(cutouts.size()), 0);
-    for (std::size_t index = 0; index < cutouts.size(); ++index) {
-        lua::Stack::push(L, haylen::math::Rect::fromMinMax(viewport.toDesign(cutouts[index].getMin()), viewport.toDesign(cutouts[index].getMax())));
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index) + 1);
-    }
-
-    return 1;
-}
-
-int CoreBinding::viewportPixelRect(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getViewport().getPixelRect());
-    return 1;
-}
-
-int CoreBinding::viewportPixelsPerUnit(lua_State* L) {
-    const haylen::math::Vec2 scale = lua::Runtime::getEngine(L).getViewport().getPixelsPerUnit();
-    lua::Stack::push(L, scale.x);
-    lua::Stack::push(L, scale.y);
-    return 2;
-}
-
-int CoreBinding::viewportToDesign(lua_State* L) {
-    const haylen::math::Vec2 point = lua::Runtime::getEngine(L).getViewport().toDesign({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
-    lua::Stack::push(L, point.x);
-    lua::Stack::push(L, point.y);
-    return 2;
-}
-
-int CoreBinding::viewportToFramebuffer(lua_State* L) {
-    const haylen::math::Vec2 point = lua::Runtime::getEngine(L).getViewport().toFramebuffer({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
-    lua::Stack::push(L, point.x);
-    lua::Stack::push(L, point.y);
-    return 2;
-}
-
-// The scaling and the design size change through the service of the contract, which maps the viewport again at once.
-haylen::viewport::ViewportClient CoreBinding::getViewport(lua_State* L) {
-    static const HaylenName name = haylen::core::Names::intern(haylen::viewport::ViewportClient::kName);
-    return haylen::viewport::ViewportClient(lua::Runtime::getEngine(L).findObject(name));
-}
-
-int CoreBinding::viewportScaling(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getViewport().getScaling());
-    return 1;
-}
-
-int CoreBinding::viewportSetScaling(lua_State* L) {
-    getViewport(L).setScaling(lua::Stack::read<haylen::viewport::ScalingPolicy>(L, 1));
-    return 0;
-}
-
-int CoreBinding::viewportSetDesignSize(lua_State* L) {
-    getViewport(L).setDesignSize({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)});
-    return 0;
-}
-
-// Returns the simulated safe area as a device name or insets from the top clockwise, or `nil` while the device reports its own.
-int CoreBinding::viewportSafeAreaSimulation(lua_State* L) {
-    const std::optional<haylen::platform::SafeAreaSimulation>& simulation = lua::Runtime::getEngine(L).getSafeAreaSimulation();
-    if (!simulation) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua::JsonConverter::push(L, simulation->toJson());
-    return 1;
-}
-
-// Simulates the safe area of a device by name or of insets in window points with `setSafeAreaSimulation(value)`, and `nil` goes back to the safe area of the device.
-int CoreBinding::viewportSetSafeAreaSimulation(lua_State* L) {
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    if (lua_isnoneornil(L, 1)) {
-        engine.setSafeAreaSimulation(std::nullopt);
-        return 0;
-    }
-
-    engine.setSafeAreaSimulation(haylen::platform::SafeAreaSimulation::fromJson(lua::JsonConverter::read(L, 1)));
-    return 0;
-}
-
-int CoreBinding::openViewport(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"designSize", &viewportDesignSize}, {"visibleRect", &viewportVisibleRect}, {"safeRect", &viewportSafeRect}, {"reservedInsets", &viewportReservedInsets}, {"cutouts", &viewportCutouts}, {"pixelRect", &viewportPixelRect}, {"pixelsPerUnit", &viewportPixelsPerUnit}, {"toDesign", &viewportToDesign}, {"toFramebuffer", &viewportToFramebuffer}, {"scaling", &viewportScaling}, {"setScaling", &viewportSetScaling}, {"setDesignSize", &lua::Binding::native<&viewportSetDesignSize>}, {"safeAreaSimulation", &viewportSafeAreaSimulation}, {"setSafeAreaSimulation", &lua::Binding::native<&viewportSetSafeAreaSimulation>}, {nullptr, nullptr},
-    };
-    lua::Binding::newModule(L, functions);
-    return 1;
-}
-
 void CoreBinding::pushErrorRecord(lua_State* L, const haylen::core::AppError& error, std::string_view phase) {
     haylen::core::Json record = error.toJson();
     record["phase"] = phase;
@@ -511,8 +362,6 @@ void CoreBinding::install(lua_State* L) {
     EventsBinding::addPayload<haylen::core::Engine::AppRecovered>(&pushErrorEvent<haylen::core::Engine::AppRecovered>);
     EventsBinding::addPayload<haylen::core::Engine::PackageChanged>(&pushPackageChanged);
     lua::Binding::preload(L, "haylen", &lua::Binding::native<&openRoot>);
-    lua::Binding::preload(L, "haylen.log", &openLog);
-    lua::Binding::preload(L, "haylen.viewport", &openViewport);
 }
 
 } // namespace haylen::lua::core

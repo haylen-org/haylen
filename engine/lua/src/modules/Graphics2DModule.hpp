@@ -6,7 +6,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.graphics`, `haylen.graphics2d` and `haylen.lighting2d`.
+// Installs `haylen.graphics2d`, which draws the canvases of 2D.
 class Graphics2DModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {

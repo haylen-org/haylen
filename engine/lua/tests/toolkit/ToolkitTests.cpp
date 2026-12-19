@@ -29,13 +29,13 @@
 #include "haylen/lua/VariantConverter.hpp"
 #include "runtime/ErrorReader.hpp"
 #include "runtime/Owners.hpp"
-#include "runtime/Probe.hpp"
-#include "runtime/ProbeLua.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EnumNamesCheck.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
+#include "toolkit/Probe.hpp"
+#include "toolkit/ProbeLua.hpp"
 #include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua {
