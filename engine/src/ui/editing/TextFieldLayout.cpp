@@ -58,6 +58,28 @@ math::Rect TextFieldLayout::getCaret(std::size_t position) const {
     return {getCaretX(line, position), line.box.y, 0.0F, line.box.height};
 }
 
+// Inside a line, the character that ends at the position and the one that starts there read in different directions when the caret splits, and the second caret stands where the character before it ends.
+std::optional<math::Rect> TextFieldLayout::getSplitCaret(std::size_t position) const {
+    const text::Layout::Line& line = layout->lines[findLine(position)];
+    if (position <= line.begin || position >= line.end) {
+        return std::nullopt;
+    }
+
+    const auto characters = std::span(layout->characters).subspan(line.firstCharacter, line.endCharacter - line.firstCharacter);
+    const auto before = std::ranges::find(characters, position, &text::Layout::Character::end);
+    const auto after = std::ranges::find(characters, position, &text::Layout::Character::begin);
+    if (before == characters.end() || after == characters.end() || before->rightToLeft == after->rightToLeft) {
+        return std::nullopt;
+    }
+
+    const float x = before->rightToLeft ? before->box.x : before->box.getRight();
+    if (std::abs(x - getCaretX(line, position)) < 0.5F) {
+        return std::nullopt;
+    }
+
+    return math::Rect{x, line.box.y, 0.0F, line.box.height};
+}
+
 // A point on the first half of a character puts the caret on that side of it, and a point past either end of the line puts it at that end of the line.
 std::size_t TextFieldLayout::hitLine(const text::Layout::Line& line, float x) const {
     const auto characters = std::span(layout->characters).subspan(line.firstCharacter, line.endCharacter - line.firstCharacter);
@@ -134,7 +156,6 @@ std::size_t TextFieldLayout::moveAlong(std::size_t position, bool down) const {
 
 // The boxes of the characters of each line go after the boxes of the lines above, run from left to right and join where they touch.
 void TextFieldLayout::getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect>& boxes) const {
-    boxes.clear();
     for (const text::Layout::Line& line : layout->lines) {
         const std::size_t lineStart = boxes.size();
         for (std::size_t index = line.firstCharacter; index < line.endCharacter; ++index) {
