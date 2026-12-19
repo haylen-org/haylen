@@ -28,6 +28,10 @@ jmethodID JavaBridge::reportErrorMethod = nullptr;
 jclass JavaBridge::textInputClass = nullptr;
 jmethodID JavaBridge::editMethod = nullptr;
 jmethodID JavaBridge::finishMethod = nullptr;
+jmethodID JavaBridge::setVisibleFieldsMethod = nullptr;
+jmethodID JavaBridge::submitFormMethod = nullptr;
+jmethodID JavaBridge::showEditMenuMethod = nullptr;
+jmethodID JavaBridge::hideEditMenuMethod = nullptr;
 jclass JavaBridge::activityClass = nullptr;
 jmethodID JavaBridge::lockOrientationMethod = nullptr;
 jclass JavaBridge::turnScreenClass = nullptr;
@@ -88,6 +92,10 @@ jint JavaBridge::load(JavaVM* vm) {
     reportErrorMethod = findMethod(*env, pluginsClass, "reportError", "([B)V");
     editMethod = findMethod(*env, textInputClass, "edit", "([B)V");
     finishMethod = findMethod(*env, textInputClass, "finish", "()V");
+    setVisibleFieldsMethod = findMethod(*env, textInputClass, "setVisibleFields", "([B)V");
+    submitFormMethod = findMethod(*env, textInputClass, "submitForm", "()V");
+    showEditMenuMethod = findMethod(*env, textInputClass, "showEditMenu", "([B)V");
+    hideEditMenuMethod = findMethod(*env, textInputClass, "hideEditMenu", "()V");
     lockOrientationMethod = findMethod(*env, activityClass, "lockOrientation", "(I)V");
     setStatusBarMethod = findMethod(*env, activityClass, "setStatusBar", "(I)V");
     setSystemGesturesMethod = findMethod(*env, activityClass, "setSystemGestures", "(I)V");
@@ -115,7 +123,7 @@ jint JavaBridge::load(JavaVM* vm) {
     const jmethodID idsMethod = findMethod(*env, pluginsClass, "ids", "()[B");
     const jmethodID attachNativeMethod = findMethod(*env, bridgeClass, "attachNative", "()V");
 
-    for (const jmethodID method : {dispatchMethod, cancelMethod, reportErrorMethod, editMethod, finishMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, localNetworkAllowedMethod, relaunchingMethod, openOutputMethod, closeOutputMethod, showTurnScreenMethod, hideTurnScreenMethod, idsMethod, attachNativeMethod}) {
+    for (const jmethodID method : {dispatchMethod, cancelMethod, reportErrorMethod, editMethod, finishMethod, setVisibleFieldsMethod, submitFormMethod, showEditMenuMethod, hideEditMenuMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, localNetworkAllowedMethod, relaunchingMethod, openOutputMethod, closeOutputMethod, showTurnScreenMethod, hideTurnScreenMethod, idsMethod, attachNativeMethod}) {
         if (method == nullptr) {
             return JNI_ERR;
         }
@@ -207,6 +215,30 @@ void JavaBridge::editText(std::string_view fieldJson) {
 void JavaBridge::finishText() {
     JNIEnv& env = getEnv();
     env.CallStaticVoidMethod(textInputClass, finishMethod);
+    clearException(env);
+}
+
+void JavaBridge::setVisibleTextFields(std::string_view fieldsJson) {
+    JNIEnv& env = getEnv();
+    env.CallStaticVoidMethod(textInputClass, setVisibleFieldsMethod, toBytes(env, fieldsJson).get());
+    clearException(env);
+}
+
+void JavaBridge::submitForm() {
+    JNIEnv& env = getEnv();
+    env.CallStaticVoidMethod(textInputClass, submitFormMethod);
+    clearException(env);
+}
+
+void JavaBridge::showEditMenu(std::string_view menuJson) {
+    JNIEnv& env = getEnv();
+    env.CallStaticVoidMethod(textInputClass, showEditMenuMethod, toBytes(env, menuJson).get());
+    clearException(env);
+}
+
+void JavaBridge::hideEditMenu() {
+    JNIEnv& env = getEnv();
+    env.CallStaticVoidMethod(textInputClass, hideEditMenuMethod);
     clearException(env);
 }
 

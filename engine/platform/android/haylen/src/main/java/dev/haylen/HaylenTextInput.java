@@ -1,26 +1,39 @@
 package dev.haylen;
 
 import android.content.Context;
+import android.graphics.Rect;
+import android.view.autofill.AutofillManager;
 import android.widget.FrameLayout;
 import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// The text input of the activity, which edits the focused text field of the engine through two hidden editors that take turns. A field that starts editing, or that asks for another keyboard or return key, goes to the editor that the input method does not serve, which takes the field whole before it takes the focus, as the focus moves between the fields of a form. So the input method starts once on each field and never reads a field through a connection that a second start already closed.
+// The text input of the activity, which edits the focused text field of the engine through two hidden editors that take turns. A field that starts editing, or that asks for another keyboard or return key, goes to the editor that the input method does not serve, which takes the field whole before it takes the focus, as the focus moves between the fields of a form. So the input method starts once on each field and never reads a field through a connection that a second start already closed. The autofill service of the system sees the fields on the screen through `HaylenAutofill`, on a device that has one, and the floating edit menu of the system shows over a field through `HaylenEditMenu`.
 final class HaylenTextInput {
     // The text input that edits, which the main thread sets and the frame thread reads.
     private static volatile HaylenTextInput current;
 
     private final HaylenEditText[] editors;
+    private final HaylenAutofill autofill;
+    private final HaylenEditMenu editMenu;
     private HaylenEditText active;
     private boolean keyboardShown;
 
     HaylenTextInput(Context context, FrameLayout content) {
-        editors = new HaylenEditText[] {new HaylenEditText(context), new HaylenEditText(context)};
+        AutofillManager manager = context.getSystemService(AutofillManager.class);
+        autofill = manager != null ? new HaylenAutofill(context, manager) : null;
+        if (autofill != null) {
+            content.addView(autofill, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
+
+        editors = new HaylenEditText[] {new HaylenEditText(context, this::typed), new HaylenEditText(context, this::typed)};
         for (HaylenEditText editor : editors) {
             content.addView(editor, new FrameLayout.LayoutParams(1, 1));
         }
+
+        editMenu = new HaylenEditMenu(content);
     }
 
     static void attach(HaylenTextInput input) {
@@ -48,6 +61,44 @@ final class HaylenTextInput {
         onUiThread(HaylenTextInput::stop);
     }
 
+    // Called from the frame thread of the engine with the fields on the screen as a JSON list.
+    static void setVisibleFields(byte[] json) {
+        try {
+            JSONArray fields = new JSONArray(new String(json, StandardCharsets.UTF_8));
+            onUiThread(input -> input.setFields(fields));
+        } catch (JSONException error) {
+            throw new IllegalArgumentException("The engine sent text fields that are not JSON.", error);
+        }
+    }
+
+    static void submitForm() {
+        onUiThread(HaylenTextInput::commit);
+    }
+
+    // Called from the frame thread of the engine with the field, the target in pixels of the window and the commands as the numbers of `TextInput::EditCommand`, as JSON.
+    static void showEditMenu(byte[] json) {
+        try {
+            JSONObject menu = new JSONObject(new String(json, StandardCharsets.UTF_8));
+            int x = menu.getInt("x");
+            int y = menu.getInt("y");
+            Rect target = new Rect(x, y, x + menu.getInt("width"), y + menu.getInt("height"));
+            JSONArray list = menu.getJSONArray("commands");
+            int[] commands = new int[list.length()];
+            for (int index = 0; index < commands.length; ++index) {
+                commands[index] = list.getInt(index);
+            }
+
+            long field = menu.getLong("field");
+            onUiThread(input -> input.editMenu.show(field, target, commands));
+        } catch (JSONException error) {
+            throw new IllegalArgumentException("The engine sent an edit menu that is not JSON.", error);
+        }
+    }
+
+    static void hideEditMenu() {
+        onUiThread(input -> input.editMenu.hide());
+    }
+
     // Lets the field being edited go, as the back button does, and returns whether a field was being edited.
     boolean dismiss() {
         return active != null && active.dismiss();
@@ -68,6 +119,10 @@ final class HaylenTextInput {
 
     // The editor that edits lets the field go only once the next editor took the focus from it, so the focus never leaves the editors in between.
     private void apply(JSONObject field) {
+        if (autofill != null) {
+            autofill.edit(field);
+        }
+
         if (active != null && active.edits(field)) {
             active.update(field, keyboardShown);
             return;
@@ -84,11 +139,33 @@ final class HaylenTextInput {
     }
 
     private void stop() {
+        if (autofill != null) {
+            autofill.exit();
+        }
+
         if (active == null) {
             return;
         }
 
         active.stop();
         active = null;
+    }
+
+    private void setFields(JSONArray fields) {
+        if (autofill != null) {
+            autofill.setFields(fields);
+        }
+    }
+
+    private void commit() {
+        if (autofill != null) {
+            autofill.commit();
+        }
+    }
+
+    private void typed(long field, String text) {
+        if (autofill != null) {
+            autofill.changed(field, text);
+        }
     }
 }

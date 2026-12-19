@@ -19,6 +19,10 @@
 -keep class dev.haylen.HaylenTextInput {
     static void edit(byte[]);
     static void finish();
+    static void setVisibleFields(byte[]);
+    static void submitForm();
+    static void showEditMenu(byte[]);
+    static void hideEditMenu();
 }
 
 -keep class dev.haylen.HaylenActivity {
