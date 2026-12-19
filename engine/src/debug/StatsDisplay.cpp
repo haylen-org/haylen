@@ -23,26 +23,6 @@
 
 namespace haylen::debug {
 
-const std::array<std::pair<std::string_view, StatsDisplay::Mode>, 3> StatsDisplay::kModeNames{{{"off", Mode::Off}, {"compact", Mode::Compact}, {"full", Mode::Full}}};
-
-std::optional<StatsDisplay::Mode> StatsDisplay::modeFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kModeNames, name, &std::pair<std::string_view, Mode>::first);
-    return found != kModeNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view StatsDisplay::modeName(Mode value) noexcept {
-    return std::ranges::find(kModeNames, value, &std::pair<std::string_view, Mode>::second)->first;
-}
-
-std::optional<StatsDisplay::Item> StatsDisplay::itemFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kItemNames, name, &std::pair<std::string_view, Item>::first);
-    return found != kItemNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view StatsDisplay::itemName(Item value) noexcept {
-    return std::ranges::find(kItemNames, value, &std::pair<std::string_view, Item>::second)->first;
-}
-
 std::vector<StatsDisplay::Item> StatsDisplay::getDefaultItems() {
     return {Item::FrameRate, Item::DrawCalls, Item::Geometry};
 }
@@ -53,14 +33,14 @@ void StatsDisplay::setShowing(Item item, bool value) noexcept {
 }
 
 void StatsDisplay::setItems(const std::vector<Item>& items) noexcept {
-    for (const auto& [name, item] : kItemNames) {
+    for (const auto& [name, item] : core::EnumNames<Item>::kNames) {
         setShowing(item, std::ranges::find(items, item) != items.end());
     }
 }
 
 std::vector<StatsDisplay::Item> StatsDisplay::getItems() const {
     std::vector<Item> items;
-    for (const auto& [name, item] : kItemNames) {
+    for (const auto& [name, item] : core::EnumNames<Item>::kNames) {
         if (isShowing(item)) {
             items.push_back(item);
         }
@@ -77,7 +57,7 @@ std::uint64_t StatsDisplay::countAlive(std::string_view counter) {
 // The strings keep their capacity, so the numbers format in place.
 void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
     lineCount = 0;
-    for (const auto& [name, item] : kItemNames) {
+    for (const auto& [name, item] : core::EnumNames<Item>::kNames) {
         if (!isShowing(item)) {
             continue;
         }

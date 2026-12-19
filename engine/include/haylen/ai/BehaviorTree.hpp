@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/ai/Blackboard.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::ai {
 
@@ -75,9 +76,6 @@ class BehaviorTree final {
     [[nodiscard]] static Node condition(ConditionFunction predicate);
     [[nodiscard]] static Node action(ActionFunction function);
 
-    [[nodiscard]] static std::optional<Status> statusFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view statusName(Status value) noexcept;
-
     // Throws `std::invalid_argument` for decorators without exactly one child, leaves without a function, a parallel node whose success count does not fit its children or a repeater or a retry with a negative count.
     explicit BehaviorTree(Node root);
 
@@ -100,8 +98,6 @@ class BehaviorTree final {
     }
 
   private:
-    static const std::array<std::pair<std::string_view, Status>, 3> kStatusNames;
-
     struct State {
         Kind kind = Kind::Sequence;
         std::vector<std::uint32_t> children{};
@@ -131,3 +127,11 @@ class BehaviorTree final {
 };
 
 } // namespace haylen::ai
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ai::BehaviorTree::Status> : EnumTable<haylen::ai::BehaviorTree::Status> {
+    static constexpr std::array<Entry, 3> kNames{{{"success", Value::Success}, {"failure", Value::Failure}, {"running", Value::Running}}};
+};
+
+} // namespace haylen::core

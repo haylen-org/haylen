@@ -10,6 +10,7 @@
 
 #include "haylen/2d/physics/ContactManifold.hpp"
 #include "haylen/2d/physics/Shape.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -67,9 +68,6 @@ class Body final {
     Body() = default;
     // A handle remembers the generation of its world, so it turns invalid once that world is destroyed, even after a new world reuses its slot.
     Body(World* owner, std::uint64_t handle) noexcept;
-
-    [[nodiscard]] static std::optional<Type> typeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view typeName(Type value) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
     [[nodiscard]] Type getType() const;
@@ -168,8 +166,6 @@ class Body final {
     }
 
   private:
-    static const std::array<std::pair<std::string_view, Type>, 3> kTypeNames;
-
     [[nodiscard]] std::uint64_t checkedId() const;
     // Applies the options that Box2D sets after a shape exists.
     [[nodiscard]] Shape finishShape(std::uint64_t shapeId, const Shape::Options& options);
@@ -185,3 +181,11 @@ class Body final {
 };
 
 } // namespace haylen::physics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics2d::Body::Type> : EnumTable<haylen::physics2d::Body::Type> {
+    static constexpr std::array<Entry, 3> kNames{{{"static", Value::Static}, {"kinematic", Value::Kinematic}, {"dynamic", Value::Dynamic}}};
+};
+
+} // namespace haylen::core

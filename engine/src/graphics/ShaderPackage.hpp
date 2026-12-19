@@ -22,8 +22,8 @@ class ShaderPackage final {
     static constexpr std::uint32_t kVersion = 10;
     static constexpr std::size_t kHeaderSize = 20;
 
-    // The targets in the order the format numbers them, the last one written by the shader tool of a port.
-    static constexpr std::array<std::string_view, 10> kTargetNames{"msl-macos", "msl-ios", "msl-ios-simulator", "hlsl5", "glsl430", "glsl300es", "glsl310es", "wgsl", "spirv", "port"};
+    // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
+    static constexpr std::size_t kTargetCount = 10;
     static constexpr std::size_t kMaxFeatures = 64;
 
     // The largest index and chunk a package declares, past which the reader refuses it before it allocates their bytes.

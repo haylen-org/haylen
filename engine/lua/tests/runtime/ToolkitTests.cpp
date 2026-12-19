@@ -930,7 +930,7 @@ TEST(VariantConverterTest, MovesListsAndMapsBetweenLuaAndValues) {
     lua_pushcfunction(L, [](lua_State* state) -> int {
         const haylen::core::Variant value = VariantConverter::read(state, 1);
         VariantConverter::push(state, value);
-        lua::Stack::push(state, haylen::core::Variant::kindName(value.getKind()));
+        lua::Stack::push(state, haylen::core::EnumNames<haylen::core::Variant::Kind>::name(value.getKind()));
         return 2;
     });
     // clang-format on

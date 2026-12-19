@@ -6,7 +6,7 @@
 
 namespace haylen::graphics3d {
 
-Features3D::Features3D() noexcept : kept((std::uint32_t{1} << kNames.size()) - 1U) {}
+Features3D::Features3D() noexcept : kept((std::uint32_t{1} << kFeatures.size()) - 1U) {}
 
 Features3D Features3D::readSection(const core::Json& section) {
     Features3D features;
@@ -40,7 +40,7 @@ Features3D Features3D::readSection(const core::Json& section) {
 
         const std::uint32_t bit = std::uint32_t{1} << *place;
         if ((features.kept & bit) != 0) {
-            throw std::invalid_argument(std::format("The feature \"{}\" appears twice in \"graphics3d.features\" in \"haylen.json\".", kNames[*place]));
+            throw std::invalid_argument(std::format("The feature \"{}\" appears twice in \"graphics3d.features\" in \"haylen.json\".", kFeatures[*place]));
         }
 
         features.kept |= bit;
@@ -50,8 +50,8 @@ Features3D Features3D::readSection(const core::Json& section) {
 }
 
 std::optional<std::size_t> Features3D::find(std::string_view feature) noexcept {
-    const auto found = std::ranges::find(kNames, feature);
-    return found == kNames.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - kNames.begin()));
+    const auto found = std::ranges::find(kFeatures, feature);
+    return found == kFeatures.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - kFeatures.begin()));
 }
 
 bool Features3D::has(std::string_view feature) const noexcept {

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 
@@ -50,11 +51,6 @@ class Noise3D final {
 
     explicit Noise3D(std::uint64_t seed = 0) noexcept;
 
-    [[nodiscard]] static std::optional<Basis> basisFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view basisName(Basis value) noexcept;
-    [[nodiscard]] static std::optional<Fractal> fractalFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view fractalName(Fractal value) noexcept;
-
     [[nodiscard]] float perlin(Vec3 point) const noexcept;
     [[nodiscard]] float perlin(Vec4 point) const noexcept;
     [[nodiscard]] float simplex(Vec3 point) const noexcept;
@@ -74,9 +70,6 @@ class Noise3D final {
     [[nodiscard]] Vec3 warp(Vec3 point, float amplitude, float frequency = 1.0F, int octaves = 3) const;
 
   private:
-    static const std::array<std::pair<std::string_view, Basis>, 3> kBasisNames;
-    static const std::array<std::pair<std::string_view, Fractal>, 4> kFractalNames;
-
     // The twelve edges of a cube, the gradients of 3D noise.
     static constexpr std::array<std::array<float, 3>, 12> kGradients3{{
         {1.0F, 1.0F, 0.0F},
@@ -113,3 +106,15 @@ class Noise3D final {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Noise3D::Basis> : EnumTable<haylen::math::Noise3D::Basis> {
+    static constexpr std::array<Entry, 3> kNames{{{"perlin", Value::Perlin}, {"simplex", Value::Simplex}, {"value", Value::Value}}};
+};
+
+template <> struct EnumNames<haylen::math::Noise3D::Fractal> : EnumTable<haylen::math::Noise3D::Fractal> {
+    static constexpr std::array<Entry, 4> kNames{{{"fbm", Value::Fbm}, {"billow", Value::Billow}, {"ridged", Value::Ridged}, {"pingPong", Value::PingPong}}};
+};
+
+} // namespace haylen::core

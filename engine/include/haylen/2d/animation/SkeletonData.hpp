@@ -11,6 +11,7 @@
 
 #include "haylen/2d/animation/SkeletonAnimation.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/math/Color.hpp"
@@ -162,3 +163,11 @@ class SkeletonData final {
 };
 
 } // namespace haylen::animation2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::animation2d::SkeletonData::Attachment::Kind> : EnumTable<haylen::animation2d::SkeletonData::Attachment::Kind> {
+    static constexpr std::array<Entry, 4> kNames{{{"region", Value::Region}, {"mesh", Value::Mesh}, {"point", Value::Point}, {"boundingBox", Value::BoundingBox}}};
+};
+
+} // namespace haylen::core

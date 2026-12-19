@@ -12,19 +12,6 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Math.hpp"
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::math::Spline3D::Kind> {
-    static std::optional<haylen::math::Spline3D::Kind> fromName(std::string_view name) {
-        return haylen::math::Spline3D::kindFromName(name);
-    }
-    static std::string_view name(haylen::math::Spline3D::Kind value) {
-        return haylen::math::Spline3D::kindName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::math {
 
 // Creates a spline with `spline3d(points, {kind = 'catmullRom', closed = false})`, where a Catmull-Rom spline also takes `alpha` and `tension` and a NURBS spline `weights`, `knots` and `degree`.
@@ -345,7 +332,7 @@ int Curve3DBinding::pathJoins(lua_State* L) {
     const std::vector<haylen::math::CurvePath3D::Continuity>& joins = lua::Userdata::check<haylen::math::CurvePath3D>(L, 1).getJoins();
     lua_createtable(L, static_cast<int>(joins.size()), 0);
     for (std::size_t index = 0; index < joins.size(); ++index) {
-        const std::string_view name = haylen::math::CurvePath3D::continuityName(joins[index]);
+        const std::string_view name = haylen::core::EnumNames<haylen::math::CurvePath3D::Continuity>::name(joins[index]);
         lua_pushlstring(L, name.data(), name.size());
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }

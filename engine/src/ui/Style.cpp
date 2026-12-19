@@ -205,7 +205,7 @@ const Theme::Image* Style::findSurface(Theme::Surface role, const Theme::Texture
     if (!surface->image) {
         graphics::Texture::Options options;
         if (const auto filter = surface->definition.find("filter"); filter != surface->definition.end() && filter->is_string()) {
-            options.filter = graphics::Texture::filterFromName(filter->get_ref<const std::string&>()).value_or(options.filter);
+            options.filter = core::EnumNames<graphics::Texture::Filter>::fromName(filter->get_ref<const std::string&>()).value_or(options.filter);
         }
 
         const std::string& path = surface->definition.at("image").get_ref<const std::string&>();

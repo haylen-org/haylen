@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
+
 namespace haylen::navigation2d {
 
 // A walkability grid with per-cell costs for path finding, laid out like the maps of Tiled. Cells start walkable with cost 1, and cells outside the grid are blocked. Cells are addressed by column and row like Tiled cells, so the cells of a hexagonal or staggered map are its offset coordinates.
@@ -135,14 +137,7 @@ class Grid final {
     // Keeps the start, the goal and every cell where the path must turn, dropping in place the cells a straight walk can skip. Smoothing looks at walkability only, so it may cross costly cells.
     void smoothPath(std::vector<Cell>& path) const;
 
-    [[nodiscard]] static std::optional<Topology> topologyFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view topologyName(Topology value) noexcept;
-    [[nodiscard]] static std::optional<Heuristic> heuristicFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view heuristicName(Heuristic value) noexcept;
-
   private:
-    static const std::array<std::pair<std::string_view, Topology>, 3> kTopologyNames;
-    static const std::array<std::pair<std::string_view, Heuristic>, 4> kHeuristicNames;
     static const Layout kDefaultLayout;
     static constexpr std::array<Cell, 8> kLatticeDirections{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}};
     static constexpr std::array<Cell, 6> kHexDirections{{{1, 0}, {1, -1}, {0, -1}, {-1, 0}, {-1, 1}, {0, 1}}};
@@ -172,3 +167,15 @@ class Grid final {
 };
 
 } // namespace haylen::navigation2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::navigation2d::Grid::Topology> : EnumTable<haylen::navigation2d::Grid::Topology> {
+    static constexpr std::array<Entry, 3> kNames{{{"square", Value::Square}, {"hexagonal", Value::Hexagonal}, {"staggered", Value::Staggered}}};
+};
+
+template <> struct EnumNames<haylen::navigation2d::Grid::Heuristic> : EnumTable<haylen::navigation2d::Grid::Heuristic> {
+    static constexpr std::array<Entry, 4> kNames{{{"manhattan", Value::Manhattan}, {"octile", Value::Octile}, {"euclidean", Value::Euclidean}, {"chebyshev", Value::Chebyshev}}};
+};
+
+} // namespace haylen::core

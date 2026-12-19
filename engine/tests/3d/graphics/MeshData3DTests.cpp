@@ -148,7 +148,7 @@ TEST_F(MeshData3DTest, ReadsInterleavedVerticesAndIndicesFromBytes) {
 
     MeshData3D mesh;
     mesh.readVertices(std::as_bytes(std::span(vertices)), 20, streams);
-    mesh.readIndices(std::as_bytes(std::span(indices)), gpu::Device::IndexType::UInt16);
+    mesh.readIndices(std::as_bytes(std::span(indices)), gpu::Device::IndexType::Uint16);
 
     EXPECT_EQ(mesh.positions, (std::vector<math::Vec3>{{1.0F, 2.0F, 3.0F}, {4.0F, 5.0F, 6.0F}}));
     EXPECT_EQ(mesh.uv0, (std::vector<math::Vec2>{{0.25F, 0.75F}, {0.5F, 1.0F}}));

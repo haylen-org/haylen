@@ -19,13 +19,6 @@
 
 namespace haylen::lua {
 
-const TypeConverter::NameTable<haylen::input::InputDevice, 3> TypeConverter::kDevices = {{{"keyboardMouse", haylen::input::InputDevice::KeyboardMouse}, {"touch", haylen::input::InputDevice::Touch}, {"gamepad", haylen::input::InputDevice::Gamepad}}};
-const TypeConverter::NameTable<haylen::input::GamepadLabels, 4> TypeConverter::kGamepadLabels = {{{"unknown", haylen::input::GamepadLabels::Unknown}, {"letters", haylen::input::GamepadLabels::Letters}, {"swappedLetters", haylen::input::GamepadLabels::SwappedLetters}, {"shapes", haylen::input::GamepadLabels::Shapes}}};
-const TypeConverter::NameTable<haylen::input::TouchPhase, 5> TypeConverter::kPhases = {{{"began", haylen::input::TouchPhase::Began}, {"moved", haylen::input::TouchPhase::Moved}, {"stationary", haylen::input::TouchPhase::Stationary}, {"ended", haylen::input::TouchPhase::Ended}, {"cancelled", haylen::input::TouchPhase::Cancelled}}};
-const TypeConverter::NameTable<haylen::platform::Window::Passthrough, 3> TypeConverter::kPassthroughs = {{{"off", haylen::platform::Window::Passthrough::Off}, {"whole", haylen::platform::Window::Passthrough::Whole}, {"regions", haylen::platform::Window::Passthrough::Regions}}};
-const TypeConverter::NameTable<haylen::platform::TextInput::Action, 4> TypeConverter::kTextActions = {{{"submit", haylen::platform::TextInput::Action::Submit}, {"next", haylen::platform::TextInput::Action::Next}, {"cancel", haylen::platform::TextInput::Action::Cancel}, {"dismissed", haylen::platform::TextInput::Action::Dismissed}}};
-const TypeConverter::NameTable<haylen::core::MotionReduction, 3> TypeConverter::kMotionReductions = {{{"keep", haylen::core::MotionReduction::Keep}, {"shorten", haylen::core::MotionReduction::Shorten}, {"skip", haylen::core::MotionReduction::Skip}}};
-
 void TypeConverter::pushComponent(lua_State* L, int table, const char* name, lua_Integer position) {
     if (lua_getfield(L, table, name) == LUA_TNIL) {
         lua_pop(L, 1);

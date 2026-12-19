@@ -14,23 +14,12 @@
 
 namespace haylen::procedural2d {
 
-const std::array<std::pair<std::string_view, Maze::Algorithm>, 3> Maze::kAlgorithmNames{{{"backtracker", Algorithm::Backtracker}, {"prim", Algorithm::Prim}, {"kruskal", Algorithm::Kruskal}}};
-
 Maze::Maze(int columns, int rows) : width(columns), height(rows) {
     if (columns < 1 || rows < 1 || (2 * std::int64_t{columns} + 1) * (2 * std::int64_t{rows} + 1) > spatial2d::CellGrid::kMaxCells) {
         throw std::invalid_argument("A maze needs at least one cell on each side and a tile grid of at most " + std::to_string(spatial2d::CellGrid::kMaxCells) + " cells.");
     }
 
     openings.assign(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows), 0);
-}
-
-std::optional<Maze::Algorithm> Maze::algorithmFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kAlgorithmNames, name, &std::pair<std::string_view, Algorithm>::first);
-    return found != kAlgorithmNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Maze::algorithmName(Algorithm value) noexcept {
-    return std::ranges::find(kAlgorithmNames, value, &std::pair<std::string_view, Algorithm>::second)->first;
 }
 
 int Maze::stepX(std::uint8_t side) noexcept {

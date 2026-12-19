@@ -14,28 +14,6 @@
 
 namespace haylen::physics2d {
 
-const std::array<std::pair<std::string_view, Body::Type>, 3> Body::kTypeNames{{{"static", Type::Static}, {"kinematic", Type::Kinematic}, {"dynamic", Type::Dynamic}}};
-
-std::optional<Body::Type> Body::typeFromName(std::string_view name) noexcept {
-    for (const auto& [text, type] : kTypeNames) {
-        if (text == name) {
-            return type;
-        }
-    }
-
-    return std::nullopt;
-}
-
-std::string_view Body::typeName(Type value) noexcept {
-    for (const auto& [text, type] : kTypeNames) {
-        if (type == value) {
-            return text;
-        }
-    }
-
-    return kTypeNames.back().first;
-}
-
 Body::Body(World* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
 
 std::uint64_t Body::checkedId() const {

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::core {
@@ -55,13 +56,16 @@ struct Config {
     [[nodiscard]] static Config fromConfig(const haylen::core::AppConfig& config);
     [[nodiscard]] haylen::core::Json toJson() const;
 
-    [[nodiscard]] static std::optional<Reload> reloadFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view reloadName(Reload value) noexcept;
-
   private:
-    static const std::array<std::pair<std::string_view, Reload>, 2> kReloadNames;
-
     [[nodiscard]] static bool isWithin(const haylen::core::Json& value, double minimum, double maximum) noexcept;
 };
 
 } // namespace haylen::lua
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::Config::Reload> : EnumTable<haylen::lua::Config::Reload> {
+    static constexpr std::array<Entry, 2> kNames{{{"module", Value::Module}, {"restart", Value::Restart}}};
+};
+
+} // namespace haylen::core

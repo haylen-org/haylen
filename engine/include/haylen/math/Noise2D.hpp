@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
@@ -34,13 +35,6 @@ class Noise2D final {
         float gain = 0.5F;
     };
 
-    static constexpr std::array<std::pair<std::string_view, Kind>, 4> kKinds{{
-        {"perlin", Kind::Perlin},
-        {"simplex", Kind::Simplex},
-        {"fractal", Kind::Fractal},
-        {"worley", Kind::Worley},
-    }};
-
     // Distances run in cell units from the nearest and second nearest feature points, and `cell` tells the region of the nearest point apart with a value in [0, 1).
     struct Cellular {
         float nearest = 0.0F;
@@ -59,8 +53,6 @@ class Noise2D final {
 
     // Moves the point by fractal noise sampled at `frequency`, up to `amplitude` away, so sampling any noise at the result bends its patterns.
     [[nodiscard]] Vec2 warp(float x, float y, float amplitude, float frequency = 1.0F, int octaves = 3) const noexcept;
-
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
 
     [[nodiscard]] float sample(Kind kind, float x, float y, int octaves = 4, float lacunarity = 2.0F, float gain = 0.5F) const noexcept;
 
@@ -86,3 +78,16 @@ class Noise2D final {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Noise2D::Kind> : EnumTable<haylen::math::Noise2D::Kind> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"perlin", Value::Perlin},
+        {"simplex", Value::Simplex},
+        {"fractal", Value::Fractal},
+        {"worley", Value::Worley},
+    }};
+};
+
+} // namespace haylen::core

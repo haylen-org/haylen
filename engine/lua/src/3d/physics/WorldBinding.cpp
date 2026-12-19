@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <type_traits>
 
 #include "3d/physics/Boat3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
@@ -49,7 +50,7 @@ void WorldBinding::resetState(lua_State* L, int index) {
     lua_createtable(L, 0, 3);
     lua_newtable(L);
     lua_setfield(L, -2, "data");
-    lua::Userdata::emplace<lua::ObjectEvents>(L, "3D physics world", kEventNames);
+    lua::Userdata::emplace<lua::ObjectEvents>(L, "3D physics world", std::type_identity<Event>{});
     lua_setfield(L, -2, "events");
     lua::Userdata::emplace<ScriptedStepHooks3D>(L);
     lua_setfield(L, -2, "stepHooks");
@@ -267,7 +268,7 @@ void WorldBinding::dispatchEvents(lua_State* L, int worldIndex) {
     dispatchContacts(L, worldIndex, Event::ContactBegin, world.getContactBegins());
     dispatchContacts(L, worldIndex, Event::ContactPersist, world.getContactPersists());
     dispatchContacts(L, worldIndex, Event::ContactEnd, world.getContactEnds());
-    dispatchContacts(L, worldIndex, Event::ContactHit, world.getContactHits());
+    dispatchContacts(L, worldIndex, Event::Hit, world.getContactHits());
     dispatchSensors(L, worldIndex, Event::SensorBegin, world.getSensorBegins());
     dispatchSensors(L, worldIndex, Event::SensorEnd, world.getSensorEnds());
     dispatchBodies(L, worldIndex, Event::BodyWake, world.getWokenBodies());

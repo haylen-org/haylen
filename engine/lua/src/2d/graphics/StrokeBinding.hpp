@@ -12,37 +12,6 @@
 
 struct lua_State;
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics2d::Stroke::Join> {
-    static std::optional<haylen::graphics2d::Stroke::Join> fromName(std::string_view name) {
-        return haylen::graphics2d::Stroke::joinFromName(name);
-    }
-    static std::string_view name(haylen::graphics2d::Stroke::Join value) {
-        return haylen::graphics2d::Stroke::joinName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics2d::Stroke::Cap> {
-    static std::optional<haylen::graphics2d::Stroke::Cap> fromName(std::string_view name) {
-        return haylen::graphics2d::Stroke::capFromName(name);
-    }
-    static std::string_view name(haylen::graphics2d::Stroke::Cap value) {
-        return haylen::graphics2d::Stroke::capName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics2d::Stroke::TextureMode> {
-    static std::optional<haylen::graphics2d::Stroke::TextureMode> fromName(std::string_view name) {
-        return haylen::graphics2d::Stroke::textureModeFromName(name);
-    }
-    static std::string_view name(haylen::graphics2d::Stroke::TextureMode value) {
-        return haylen::graphics2d::Stroke::textureModeName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::graphics2d {
 
 // The function `graphics2d.drawStroke(points, options)`, whose points, widths and dashes come from flat lists of numbers or float buffers.

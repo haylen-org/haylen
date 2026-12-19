@@ -94,9 +94,9 @@ TEST_F(AssemblyTest, RagdollsFallAsOneFigure) {
 
     EXPECT_LT(math::Vec2::distance(ragdoll.getBody(Ragdoll::Part::Head).getPosition(), ragdoll.getBody(Ragdoll::Part::Chest).getPosition()), 64.0F);
 
-    EXPECT_EQ(Ragdoll::partFromName("lowerLegRight"), Ragdoll::Part::LowerLegRight);
-    EXPECT_EQ(Ragdoll::partName(Ragdoll::Part::Chest), "chest");
-    EXPECT_FALSE(Ragdoll::partFromName("tail").has_value());
+    EXPECT_EQ(core::EnumNames<Ragdoll::Part>::fromName("lowerLegRight"), Ragdoll::Part::LowerLegRight);
+    EXPECT_EQ(core::EnumNames<Ragdoll::Part>::name(Ragdoll::Part::Chest), "chest");
+    EXPECT_FALSE(core::EnumNames<Ragdoll::Part>::fromName("tail").has_value());
     ragdoll.destroy();
     EXPECT_FALSE(ragdoll.isValid());
     EXPECT_THROW((void)Ragdoll::create(world, {.filter = {.group = 1}}), std::invalid_argument);

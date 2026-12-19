@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/ObjectEvents.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -22,17 +23,12 @@ class ObjectEventsTest : public ::testing::Test {
         End,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Event>, 2> kNames{{
-        {"begin", Event::Begin},
-        {"end", Event::End},
-    }};
-
     void SetUp() override {
         lua_State* L = fixture.lua();
         lua_register(L, "listen", &listen);
         lua_register(L, "report", &report);
         lua_register(L, "heard", &heard);
-        Userdata::emplace<ObjectEvents>(L, "test object", kNames);
+        Userdata::emplace<ObjectEvents>(L, "test object", haylen::core::EnumNames<Event>::kNames);
         lua_setglobal(L, "events");
     }
 
@@ -128,3 +124,14 @@ TEST_F(ObjectEventsTest, PassesTheErrorOfAListenerToTheCaller) {
 }
 
 } // namespace haylen::lua
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::ObjectEventsTest::Event> : EnumTable<haylen::lua::ObjectEventsTest::Event> {
+    static constexpr std::array<Entry, 2> haylen::core::EnumNames<Event>::kNames{{
+        {"begin", Value::Begin},
+        {"end", Value::End},
+    }};
+};
+
+} // namespace haylen::core

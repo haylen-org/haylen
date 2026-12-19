@@ -21,15 +21,6 @@ struct lua_State;
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics2d::Shape::Kind> {
-    static std::optional<haylen::graphics2d::Shape::Kind> fromName(std::string_view name) {
-        return haylen::graphics2d::Shape::kindFromName(name);
-    }
-    static std::string_view name(haylen::graphics2d::Shape::Kind value) {
-        return haylen::graphics2d::Shape::kindName(value);
-    }
-};
-
 class FloatBuffer;
 } // namespace haylen::core
 

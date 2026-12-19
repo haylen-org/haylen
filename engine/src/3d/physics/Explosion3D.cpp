@@ -8,17 +8,6 @@
 
 namespace haylen::physics3d {
 
-const std::array<std::pair<std::string_view, Explosion3D::Falloff>, 3> Explosion3D::kFalloffNames{{{"none", Falloff::None}, {"linear", Falloff::Linear}, {"quadratic", Falloff::Quadratic}}};
-
-std::optional<Explosion3D::Falloff> Explosion3D::falloffFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFalloffNames, name, &std::pair<std::string_view, Falloff>::first);
-    return found != kFalloffNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Explosion3D::falloffName(Falloff value) noexcept {
-    return std::ranges::find(kFalloffNames, value, &std::pair<std::string_view, Falloff>::second)->first;
-}
-
 float Explosion3D::fade(Falloff falloff, float share) noexcept {
     const float left = std::max(0.0F, 1.0F - share);
     switch (falloff) {

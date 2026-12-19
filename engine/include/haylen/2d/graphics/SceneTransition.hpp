@@ -9,6 +9,7 @@
 
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -74,11 +75,6 @@ class SceneTransition final : public core::TransitionEffect {
         Pixelate,
     };
 
-    // The name of every kind, under which the 2D graphics plugin offers it to the scene manager.
-    static constexpr std::array<std::pair<std::string_view, Kind>, 24> kKindNames{{
-        {"fade", Kind::Fade}, {"crossFade", Kind::CrossFade}, {"moveIn", Kind::MoveIn}, {"slideIn", Kind::SlideIn}, {"push", Kind::Push}, {"shrinkGrow", Kind::ShrinkGrow}, {"flipX", Kind::FlipX}, {"flipY", Kind::FlipY}, {"zoomFlip", Kind::ZoomFlip}, {"rotoZoom", Kind::RotoZoom}, {"jumpZoom", Kind::JumpZoom}, {"splitColumns", Kind::SplitColumns}, {"splitRows", Kind::SplitRows}, {"turnOffTiles", Kind::TurnOffTiles}, {"fadeTiles", Kind::FadeTiles}, {"pageTurn", Kind::PageTurn}, {"radialClockwise", Kind::RadialClockwise}, {"radialCounterclockwise", Kind::RadialCounterclockwise}, {"wipe", Kind::Wipe}, {"inOut", Kind::InOut}, {"outIn", Kind::OutIn}, {"iris", Kind::Iris}, {"dissolve", Kind::Dissolve}, {"pixelate", Kind::Pixelate},
-    }};
-
     // An effect of the kind that moves toward the direction of the options and passes through their color.
     SceneTransition(Kind value, const Options& look) noexcept : kind(value), options(look) {}
 
@@ -137,3 +133,13 @@ class SceneTransition final : public core::TransitionEffect {
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::SceneTransition::Kind> : EnumTable<haylen::graphics2d::SceneTransition::Kind> {
+    static constexpr std::array<Entry, 24> kNames{{
+        {"fade", Value::Fade}, {"crossFade", Value::CrossFade}, {"moveIn", Value::MoveIn}, {"slideIn", Value::SlideIn}, {"push", Value::Push}, {"shrinkGrow", Value::ShrinkGrow}, {"flipX", Value::FlipX}, {"flipY", Value::FlipY}, {"zoomFlip", Value::ZoomFlip}, {"rotoZoom", Value::RotoZoom}, {"jumpZoom", Value::JumpZoom}, {"splitColumns", Value::SplitColumns}, {"splitRows", Value::SplitRows}, {"turnOffTiles", Value::TurnOffTiles}, {"fadeTiles", Value::FadeTiles}, {"pageTurn", Value::PageTurn}, {"radialClockwise", Value::RadialClockwise}, {"radialCounterclockwise", Value::RadialCounterclockwise}, {"wipe", Value::Wipe}, {"inOut", Value::InOut}, {"outIn", Value::OutIn}, {"iris", Value::Iris}, {"dissolve", Value::Dissolve}, {"pixelate", Value::Pixelate},
+    }};
+};
+
+} // namespace haylen::core

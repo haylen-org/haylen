@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/CollisionFilter.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -54,9 +55,6 @@ class Shape final {
     Shape() = default;
     // A handle remembers the generation of its world, so it turns invalid once that world is destroyed, even after a new world reuses its slot.
     Shape(World* owner, std::uint64_t handle) noexcept;
-
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
     [[nodiscard]] Body getBody() const;
@@ -119,8 +117,6 @@ class Shape final {
     }
 
   private:
-    static const std::array<std::pair<std::string_view, Kind>, 5> kKindNames;
-
     // Round outlines take one step for every two world units of radius, within these bounds for a whole turn.
     static constexpr int kMinimumTurnSteps = 16;
     static constexpr int kMaximumTurnSteps = 96;
@@ -135,3 +131,11 @@ class Shape final {
 };
 
 } // namespace haylen::physics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics2d::Shape::Kind> : EnumTable<haylen::physics2d::Shape::Kind> {
+    static constexpr std::array<Entry, 5> kNames{{{"circle", Value::Circle}, {"capsule", Value::Capsule}, {"segment", Value::Segment}, {"polygon", Value::Polygon}, {"chainSegment", Value::ChainSegment}}};
+};
+
+} // namespace haylen::core

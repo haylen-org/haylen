@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Plane.hpp"
@@ -31,9 +32,6 @@ class Frustum final {
     // Returns the frustum of `projection * view`, for the range of depth the projection was built with. A projection without a far end gives five planes.
     [[nodiscard]] static Frustum fromMatrix(const Mat4& viewProjection, Mat4::DepthRange depthRange);
 
-    [[nodiscard]] static std::optional<Containment> containmentFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view containmentName(Containment value) noexcept;
-
     // Returns the planes in the order left, right, bottom, top, near and far.
     [[nodiscard]] std::span<const Plane> getPlanes() const noexcept {
         return std::span<const Plane>(planes).first(planeCount);
@@ -49,8 +47,6 @@ class Frustum final {
     std::size_t cull(std::span<const Box> boxes, std::span<std::uint32_t> visible, float tolerance = kTolerance) const;
 
   private:
-    static const std::array<std::pair<std::string_view, Containment>, 3> kContainmentNames;
-
     [[nodiscard]] Containment classify(Vec3 center, Vec3 halfExtents, float radius, float tolerance) const noexcept;
 
     std::array<Plane, 6> planes{};
@@ -58,3 +54,11 @@ class Frustum final {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Frustum::Containment> : EnumTable<haylen::math::Frustum::Containment> {
+    static constexpr std::array<Entry, 3> kNames{{{"outside", Value::Outside}, {"intersecting", Value::Intersecting}, {"inside", Value::Inside}}};
+};
+
+} // namespace haylen::core

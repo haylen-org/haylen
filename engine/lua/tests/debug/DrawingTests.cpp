@@ -288,8 +288,8 @@ TEST(DebugDrawingConfigTest, NamesScriptedScenesAfterTheirClass) {
     EXPECT_EQ(scenes.at(0).getName(), "Menu");
     EXPECT_EQ(scenes.at(1).getName(), "pause");
     EXPECT_EQ(scenes.at(2).getName(), "Scene");
-    EXPECT_EQ(haylen::core::Scene::stateName(scenes.at(2).getState()), "active");
-    EXPECT_EQ(haylen::core::Scene::stateFromName("covered"), haylen::core::Scene::State::Covered);
+    EXPECT_EQ(haylen::core::EnumNames<haylen::core::Scene::State>::name(scenes.at(2).getState()), "active");
+    EXPECT_EQ(haylen::core::EnumNames<haylen::core::Scene::State>::fromName("covered"), haylen::core::Scene::State::Covered);
 }
 
 } // namespace haylen::lua::debug

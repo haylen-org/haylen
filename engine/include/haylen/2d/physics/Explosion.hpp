@@ -9,6 +9,7 @@
 
 #include "haylen/2d/physics/Body.hpp"
 #include "haylen/2d/physics/CollisionFilter.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -43,13 +44,16 @@ class Explosion final {
     // Returns the bodies it pushed with the impulses they took. Throws `std::invalid_argument` when the radius is not positive.
     static std::vector<Hit> apply(World& world, const Options& options);
 
-    [[nodiscard]] static std::optional<Falloff> falloffFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view falloffName(Falloff value) noexcept;
-
   private:
-    static const std::array<std::pair<std::string_view, Falloff>, 3> kFalloffNames;
-
     [[nodiscard]] static float scaleAt(const Options& options, float distance) noexcept;
 };
 
 } // namespace haylen::physics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics2d::Explosion::Falloff> : EnumTable<haylen::physics2d::Explosion::Falloff> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"linear", Value::Linear}, {"quadratic", Value::Quadratic}}};
+};
+
+} // namespace haylen::core

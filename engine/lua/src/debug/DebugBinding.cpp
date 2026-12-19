@@ -33,28 +33,6 @@
 #include "haylen/ui/layout/LayoutStats.hpp"
 #include "runtime/Owners.hpp"
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::debug::StatsDisplay::Mode> {
-    static std::optional<haylen::debug::StatsDisplay::Mode> fromName(std::string_view name) {
-        return haylen::debug::StatsDisplay::modeFromName(name);
-    }
-    static std::string_view name(haylen::debug::StatsDisplay::Mode value) {
-        return haylen::debug::StatsDisplay::modeName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::debug::StatsDisplay::Item> {
-    static std::optional<haylen::debug::StatsDisplay::Item> fromName(std::string_view name) {
-        return haylen::debug::StatsDisplay::itemFromName(name);
-    }
-    static std::string_view name(haylen::debug::StatsDisplay::Item value) {
-        return haylen::debug::StatsDisplay::itemName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::debug {
 
 haylen::plugins::DebugPlugin& DebugBinding::getPlugin(lua_State* L) {
@@ -485,7 +463,7 @@ int DebugBinding::recentLog(lua_State* L) {
     lua_createtable(L, static_cast<int>(lines.size() - first), 0);
     for (std::size_t index = first; index < lines.size(); ++index) {
         lua_createtable(L, 0, 2);
-        lua::Stack::push(L, haylen::plugins::DebugPlugin::kLevelNames[static_cast<std::size_t>(lines[index].level)]);
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::core::Log::Level>::name(lines[index].level));
         lua_setfield(L, -2, "level");
         lua::Stack::push(L, lines[index].text);
         lua_setfield(L, -2, "text");

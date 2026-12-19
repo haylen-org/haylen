@@ -10,6 +10,7 @@
 
 #include "haylen/2d/graphics/SpriteData.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::graphics2d {
 
@@ -43,10 +44,6 @@ class SpriteLayout final {
     // Throws `std::invalid_argument` without fields or with a field that comes twice.
     explicit SpriteLayout(std::span<const Field> layoutFields, const SpriteInstance& sprite = {}, const SpriteData& data = {});
 
-    // Resolves the names `x`, `y`, `width`, `height`, `rotation`, `tilt`, `pivotX`, `pivotY`, `red`, `green`, `blue`, `alpha`, `sourceX`, `sourceY`, `sourceWidth`, `sourceHeight`, `texture`, `data1`, `data2`, `data3` and `data4`.
-    [[nodiscard]] static std::optional<Field> fieldFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view fieldName(Field value) noexcept;
-
     [[nodiscard]] std::size_t getStride() const noexcept {
         return fieldCount;
     }
@@ -75,10 +72,6 @@ class SpriteLayout final {
     void store(const SpriteInstance& sprite, const SpriteData& data, std::span<float> values, std::size_t index) const noexcept;
 
   private:
-    static constexpr std::array<std::pair<std::string_view, Field>, 21> kFieldNames{{
-        {"x", Field::X}, {"y", Field::Y}, {"width", Field::Width}, {"height", Field::Height}, {"rotation", Field::Rotation}, {"tilt", Field::Tilt}, {"pivotX", Field::PivotX}, {"pivotY", Field::PivotY}, {"red", Field::Red}, {"green", Field::Green}, {"blue", Field::Blue}, {"alpha", Field::Alpha}, {"sourceX", Field::SourceX}, {"sourceY", Field::SourceY}, {"sourceWidth", Field::SourceWidth}, {"sourceHeight", Field::SourceHeight}, {"texture", Field::Texture}, {"data1", Field::Data1}, {"data2", Field::Data2}, {"data3", Field::Data3}, {"data4", Field::Data4},
-    }};
-
     [[nodiscard]] static bool isDataField(Field field) noexcept {
         return field >= Field::Texture;
     }
@@ -139,3 +132,13 @@ class SpriteLayout final {
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::SpriteLayout::Field> : EnumTable<haylen::graphics2d::SpriteLayout::Field> {
+    static constexpr std::array<Entry, 21> kNames{{
+        {"x", Value::X}, {"y", Value::Y}, {"width", Value::Width}, {"height", Value::Height}, {"rotation", Value::Rotation}, {"tilt", Value::Tilt}, {"pivotX", Value::PivotX}, {"pivotY", Value::PivotY}, {"red", Value::Red}, {"green", Value::Green}, {"blue", Value::Blue}, {"alpha", Value::Alpha}, {"sourceX", Value::SourceX}, {"sourceY", Value::SourceY}, {"sourceWidth", Value::SourceWidth}, {"sourceHeight", Value::SourceHeight}, {"texture", Value::Texture}, {"data1", Value::Data1}, {"data2", Value::Data2}, {"data3", Value::Data3}, {"data4", Value::Data4},
+    }};
+};
+
+} // namespace haylen::core

@@ -1,15 +1,14 @@
 #pragma once
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
 #include <optional>
 #include <string_view>
-#include <utility>
 
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -144,19 +143,6 @@ class Joint final {
     // A handle names its world by the key of its slot and generation and its joint by the id of the simulation.
     Joint(World* owner, std::uint64_t worldKey, std::uint32_t jointId) noexcept : world(owner), key(worldKey), id(jointId) {}
 
-    [[nodiscard]] static std::optional<Type> typeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view typeName(Type value) noexcept;
-    [[nodiscard]] static std::optional<AxisMode> axisModeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view axisModeName(AxisMode value) noexcept;
-    [[nodiscard]] static std::optional<Axis> axisFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view axisName(Axis value) noexcept;
-    [[nodiscard]] static std::optional<SpringMode> springModeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view springModeName(SpringMode value) noexcept;
-    [[nodiscard]] static std::optional<MotorState> motorStateFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view motorStateName(MotorState value) noexcept;
-    [[nodiscard]] static std::optional<PathRotation> pathRotationFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view pathRotationName(PathRotation value) noexcept;
-
     [[nodiscard]] bool isValid() const noexcept;
 
     // Destroys the joint. Destroying a destroyed joint does nothing.
@@ -240,16 +226,6 @@ class Joint final {
     }
 
   private:
-    static const std::array<std::pair<std::string_view, Type>, 12> kTypeNames;
-    static const std::array<std::pair<std::string_view, AxisMode>, 3> kAxisModeNames;
-    static const std::array<std::pair<std::string_view, Axis>, 6> kAxisNames;
-    static const std::array<std::pair<std::string_view, SpringMode>, 2> kSpringModeNames;
-    static const std::array<std::pair<std::string_view, MotorState>, 3> kMotorStateNames;
-    static const std::array<std::pair<std::string_view, PathRotation>, 6> kPathRotationNames;
-
-    template <typename Enum, std::size_t Count> [[nodiscard]] static std::optional<Enum> fromName(const std::array<std::pair<std::string_view, Enum>, Count>& names, std::string_view name) noexcept;
-    template <typename Enum, std::size_t Count> [[nodiscard]] static std::string_view nameOf(const std::array<std::pair<std::string_view, Enum>, Count>& names, Enum value) noexcept;
-
     // Returns the world of a live joint. Throws `std::logic_error` once the world or the joint is destroyed.
     [[nodiscard]] World& checkedWorld() const;
 
@@ -296,3 +272,44 @@ struct Joint::Options {
 };
 
 } // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::Joint::Type> : EnumTable<haylen::physics3d::Joint::Type> {
+    static constexpr std::array<Entry, 12> kNames{{
+        {"fixed", Value::Fixed},
+        {"point", Value::Point},
+        {"distance", Value::Distance},
+        {"hinge", Value::Hinge},
+        {"slider", Value::Slider},
+        {"cone", Value::Cone},
+        {"swingTwist", Value::SwingTwist},
+        {"sixDof", Value::SixDof},
+        {"path", Value::Path},
+        {"gear", Value::Gear},
+        {"rackAndPinion", Value::RackAndPinion},
+        {"pulley", Value::Pulley},
+    }};
+};
+
+template <> struct EnumNames<haylen::physics3d::Joint::AxisMode> : EnumTable<haylen::physics3d::Joint::AxisMode> {
+    static constexpr std::array<Entry, 3> kNames{{{"free", Value::Free}, {"limited", Value::Limited}, {"fixed", Value::Fixed}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::Joint::Axis> : EnumTable<haylen::physics3d::Joint::Axis> {
+    static constexpr std::array<Entry, 6> kNames{{{"x", Value::X}, {"y", Value::Y}, {"z", Value::Z}, {"rotationX", Value::RotationX}, {"rotationY", Value::RotationY}, {"rotationZ", Value::RotationZ}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::Joint::SpringMode> : EnumTable<haylen::physics3d::Joint::SpringMode> {
+    static constexpr std::array<Entry, 2> kNames{{{"frequency", Value::Frequency}, {"stiffness", Value::Stiffness}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::Joint::MotorState> : EnumTable<haylen::physics3d::Joint::MotorState> {
+    static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"velocity", Value::Velocity}, {"position", Value::Position}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::Joint::PathRotation> : EnumTable<haylen::physics3d::Joint::PathRotation> {
+    static constexpr std::array<Entry, 6> kNames{{{"free", Value::Free}, {"aroundTangent", Value::AroundTangent}, {"aroundNormal", Value::AroundNormal}, {"aroundBinormal", Value::AroundBinormal}, {"withPath", Value::WithPath}, {"fixed", Value::Fixed}}};
+};
+
+} // namespace haylen::core

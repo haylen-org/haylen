@@ -43,19 +43,6 @@ template <> struct Type<haylen::core::SceneLoad> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<Scene::State> {
-    static std::optional<Scene::State> fromName(std::string_view name) {
-        return Scene::stateFromName(name);
-    }
-    static std::string_view name(Scene::State value) {
-        return Scene::stateName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::core {
 
 // A transition with a duration draws the effect that `effect` names, with its direction and color, or a custom effect table, and fades through its color, black by default, without one.

@@ -6,6 +6,8 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
+
 namespace haylen::ai {
 
 // Turns an input from 0 to 1 into a utility from 0 to 1, with the curve shapes of the infinite axis utility system. Inputs and results are clamped to that range.
@@ -26,12 +28,14 @@ struct ResponseCurve {
     float offset = 0.0F;
 
     [[nodiscard]] float evaluate(float input) const noexcept;
-
-    [[nodiscard]] static std::optional<Shape> shapeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view shapeName(Shape value) noexcept;
-
-  private:
-    static const std::array<std::pair<std::string_view, Shape>, 5> kShapeNames;
 };
 
 } // namespace haylen::ai
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ai::ResponseCurve::Shape> : EnumTable<haylen::ai::ResponseCurve::Shape> {
+    static constexpr std::array<Entry, 5> kNames{{{"linear", Value::Linear}, {"polynomial", Value::Polynomial}, {"logistic", Value::Logistic}, {"logit", Value::Logit}, {"normal", Value::Normal}}};
+};
+
+} // namespace haylen::core

@@ -11,19 +11,6 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Spline2D.hpp"
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::math::Spline2D::Kind> {
-    static std::optional<haylen::math::Spline2D::Kind> fromName(std::string_view name) {
-        return haylen::math::Spline2D::kindFromName(name);
-    }
-    static std::string_view name(haylen::math::Spline2D::Kind value) {
-        return haylen::math::Spline2D::kindName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::math {
 
 // Creates a spline with `spline2d(points, {kind = 'catmullRom', closed = false})`.

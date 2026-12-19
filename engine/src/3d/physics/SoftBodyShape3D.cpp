@@ -9,38 +9,7 @@
 
 namespace haylen::physics3d {
 
-const std::array<std::pair<std::string_view, SoftBodyShape3D::Bend>, 3> SoftBodyShape3D::kBendNames{{{"none", Bend::None}, {"distance", Bend::Distance}, {"dihedral", Bend::Dihedral}}};
-const std::array<std::pair<std::string_view, SoftBodyShape3D::Tether>, 3> SoftBodyShape3D::kTetherNames{{{"none", Tether::None}, {"straight", Tether::Straight}, {"geodesic", Tether::Geodesic}}};
-const std::array<std::pair<std::string_view, SoftBodyShape3D::Cloth::Pin>, 5> SoftBodyShape3D::kPinNames{{{"none", Cloth::Pin::None}, {"topEdge", Cloth::Pin::TopEdge}, {"topCorners", Cloth::Pin::TopCorners}, {"corners", Cloth::Pin::Corners}, {"leftEdge", Cloth::Pin::LeftEdge}}};
-
 SoftBodyShape3D::SoftBodyShape3D(std::vector<math::Vec3> restVertices, std::vector<std::array<std::uint32_t, 3>> restFaces, std::vector<std::uint32_t> pinnedVertices, std::size_t jointCount) noexcept : vertices(std::move(restVertices)), faces(std::move(restFaces)), pinned(std::move(pinnedVertices)), joints(jointCount) {}
-
-std::optional<SoftBodyShape3D::Bend> SoftBodyShape3D::bendFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kBendNames, name, &std::pair<std::string_view, Bend>::first);
-    return found != kBendNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view SoftBodyShape3D::bendName(Bend value) noexcept {
-    return std::ranges::find(kBendNames, value, &std::pair<std::string_view, Bend>::second)->first;
-}
-
-std::optional<SoftBodyShape3D::Tether> SoftBodyShape3D::tetherFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kTetherNames, name, &std::pair<std::string_view, Tether>::first);
-    return found != kTetherNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view SoftBodyShape3D::tetherName(Tether value) noexcept {
-    return std::ranges::find(kTetherNames, value, &std::pair<std::string_view, Tether>::second)->first;
-}
-
-std::optional<SoftBodyShape3D::Cloth::Pin> SoftBodyShape3D::pinFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kPinNames, name, &std::pair<std::string_view, Cloth::Pin>::first);
-    return found != kPinNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view SoftBodyShape3D::pinName(Cloth::Pin value) noexcept {
-    return std::ranges::find(kPinNames, value, &std::pair<std::string_view, Cloth::Pin>::second)->first;
-}
 
 math::Box SoftBodyShape3D::getBounds() const noexcept {
     math::Box bounds{vertices.front(), vertices.front()};

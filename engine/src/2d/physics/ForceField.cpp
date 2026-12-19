@@ -33,27 +33,6 @@ class ForceField::Overlap final {
     }
 };
 
-const std::array<std::pair<std::string_view, ForceField::Kind>, 5> ForceField::kKindNames{{{"radial", Kind::Radial}, {"directional", Kind::Directional}, {"vortex", Kind::Vortex}, {"buoyancy", Kind::Buoyancy}, {"wind", Kind::Wind}}};
-const std::array<std::pair<std::string_view, ForceField::Falloff>, 3> ForceField::kFalloffNames{{{"none", Falloff::None}, {"linear", Falloff::Linear}, {"inverseSquare", Falloff::InverseSquare}}};
-
-std::optional<ForceField::Kind> ForceField::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKindNames, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKindNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view ForceField::kindName(Kind value) noexcept {
-    return std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second)->first;
-}
-
-std::optional<ForceField::Falloff> ForceField::falloffFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFalloffNames, name, &std::pair<std::string_view, Falloff>::first);
-    return found != kFalloffNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view ForceField::falloffName(Falloff value) noexcept {
-    return std::ranges::find(kFalloffNames, value, &std::pair<std::string_view, Falloff>::second)->first;
-}
-
 ForceField::ForceField(World& owner, const Options& settings) : world(owner), options(settings) {
     if (options.radius <= 0.0F && options.size.x > 0.0F && options.size.y > 0.0F) {
         const math::Vec2 half = options.size * 0.5F;

@@ -148,12 +148,12 @@ haylen::graphics2d::PostProcess Graphics2DBinding::readPostProcess(lua_State* L,
 
 haylen::graphics2d::PostProcess::ColorVision Graphics2DBinding::readColorVision(lua_State* L) {
     const auto name = lua::Stack::read<std::string_view>(L, -1);
-    const auto found = std::ranges::find(haylen::graphics2d::PostProcess::kColorVisionNames, name, &std::pair<std::string_view, haylen::graphics2d::PostProcess::ColorVision>::first);
-    if (found == haylen::graphics2d::PostProcess::kColorVisionNames.end()) {
+    const std::optional<haylen::graphics2d::PostProcess::ColorVision> found = haylen::core::EnumNames<haylen::graphics2d::PostProcess::ColorVision>::fromName(name);
+    if (!found) {
         luaL_error(L, "The color vision \"%s\" is unknown. It is \"normal\", \"protanopia\", \"deuteranopia\" or \"tritanopia\".", std::string(name).c_str());
     }
 
-    return found->second;
+    return *found;
 }
 
 void Graphics2DBinding::assignFields(lua_State* L, int options) {

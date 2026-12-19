@@ -59,6 +59,7 @@ class SelectionOverlay final {
 
     // Puts the windows of the debug tools with the titles back over the surface, in the order they had.
     static void raise(std::span<const char* const> titles);
+    [[nodiscard]] static const char* getModeLabel(graphics::GizmoMode mode) noexcept;
 
   private:
     // The view of the plane of the selection, whose units are the design units of the screen, through its frame over the visible area.

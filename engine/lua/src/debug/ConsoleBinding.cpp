@@ -34,12 +34,12 @@ haylen::debug::Console::Parameter ConsoleBinding::readParameter(lua_State* L, in
         name.remove_suffix(1);
     }
 
-    const auto found = std::ranges::find(haylen::debug::Console::kKindNames, name, &std::pair<std::string_view, haylen::debug::Console::Kind>::first);
-    if (found == haylen::debug::Console::kKindNames.end()) {
+    const std::optional<haylen::debug::Console::Kind> found = haylen::core::EnumNames<haylen::debug::Console::Kind>::fromName(name);
+    if (!found) {
         throw std::invalid_argument(std::format("The argument kind \"{}\" is unknown. It is \"integer\", \"number\", \"string\", \"boolean\" or \"text\", with \"?\" after it for an optional argument.", name));
     }
 
-    return {.kind = found->second, .optional = optional};
+    return {.kind = *found, .optional = optional};
 }
 
 // Adds a command with `addCommand(name, fn, {help, args, owner})`, where `fn` receives the converted arguments and returns the text to print, and returns its connection. An owner holds the function and removes the command when it ends.

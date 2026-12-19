@@ -21,37 +21,6 @@ template <> struct Type<lua::physics3d::ScriptedHelper3D<haylen::physics3d::Forc
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::physics3d::ForceField3D::Kind> {
-    static std::optional<haylen::physics3d::ForceField3D::Kind> fromName(std::string_view name) {
-        return haylen::physics3d::ForceField3D::kindFromName(name);
-    }
-    static std::string_view name(haylen::physics3d::ForceField3D::Kind value) {
-        return haylen::physics3d::ForceField3D::kindName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::physics3d::ForceField3D::Falloff> {
-    static std::optional<haylen::physics3d::ForceField3D::Falloff> fromName(std::string_view name) {
-        return haylen::physics3d::ForceField3D::falloffFromName(name);
-    }
-    static std::string_view name(haylen::physics3d::ForceField3D::Falloff value) {
-        return haylen::physics3d::ForceField3D::falloffName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::physics3d::Explosion3D::Falloff> {
-    static std::optional<haylen::physics3d::Explosion3D::Falloff> fromName(std::string_view name) {
-        return haylen::physics3d::Explosion3D::falloffFromName(name);
-    }
-    static std::string_view name(haylen::physics3d::Explosion3D::Falloff value) {
-        return haylen::physics3d::Explosion3D::falloffName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::physics3d {
 
 // Installs the `ForceField3D` class of `haylen.physics3d`, areas that pull, push, swirl, blow and float the bodies inside them before every step, and the method `world:explode` of `PhysicsWorld3D`.

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
@@ -46,3 +47,11 @@ struct ImageBlend {
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<graphics2d::ImageBlend::Pattern> : EnumTable<graphics2d::ImageBlend::Pattern> {
+    static constexpr std::array<Entry, 6> kNames{{{"dissolve", Value::Dissolve}, {"pixelate", Value::Pixelate}, {"radial", Value::Radial}, {"iris", Value::Iris}, {"pageTurn", Value::PageTurn}, {"mask", Value::Mask}}};
+};
+
+} // namespace haylen::core

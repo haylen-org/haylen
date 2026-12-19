@@ -150,7 +150,7 @@ haylen::ai::BehaviorTree::Status BehaviorTreeBinding::callLeaf(Scripted& self, l
     if (deltaSeconds == nullptr || type == LUA_TBOOLEAN) {
         status = lua_toboolean(L, -1) != 0 ? haylen::ai::BehaviorTree::Status::Success : haylen::ai::BehaviorTree::Status::Failure;
     } else if (type == LUA_TSTRING) {
-        const std::optional<haylen::ai::BehaviorTree::Status> named = haylen::ai::BehaviorTree::statusFromName(lua_tostring(L, -1));
+        const std::optional<haylen::ai::BehaviorTree::Status> named = haylen::core::EnumNames<haylen::ai::BehaviorTree::Status>::fromName(lua_tostring(L, -1));
         if (!named) {
             luaL_error(L, "A behavior tree action returned the unknown status \"%s\".", lua_tostring(L, -1));
         }
@@ -298,7 +298,7 @@ int BehaviorTreeBinding::tick(lua_State* L) {
             owner.caller = outer;
         }
     } scope{self, std::exchange(self.caller, L)};
-    lua::Stack::push(L, haylen::ai::BehaviorTree::statusName(self.tree->tick(deltaSeconds)));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::ai::BehaviorTree::Status>::name(self.tree->tick(deltaSeconds)));
     return 1;
 }
 
@@ -308,7 +308,7 @@ int BehaviorTreeBinding::reset(lua_State* L) {
 }
 
 int BehaviorTreeBinding::getStatus(lua_State* L) {
-    lua::Stack::push(L, haylen::ai::BehaviorTree::statusName(lua::Userdata::check<Scripted>(L, 1).tree->getStatus()));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::ai::BehaviorTree::Status>::name(lua::Userdata::check<Scripted>(L, 1).tree->getStatus()));
     return 1;
 }
 

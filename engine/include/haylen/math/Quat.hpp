@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -48,9 +49,6 @@ struct Quat {
 
     // Returns the rotation that turns `Vec3::forward()` onto `direction` and keeps the up axis as close to `up` as it can, like a camera that looks along `direction`. Throws `std::invalid_argument` when `direction` has no direction or runs along `up`.
     [[nodiscard]] static Quat lookRotation(Vec3 direction, Vec3 up = Vec3::up());
-
-    [[nodiscard]] static std::optional<EulerOrder> eulerOrderFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view eulerOrderName(EulerOrder value) noexcept;
 
     [[nodiscard]] constexpr bool operator==(const Quat&) const noexcept = default;
 
@@ -107,8 +105,6 @@ struct Quat {
     [[nodiscard]] static bool approximately(const Quat& lhs, const Quat& rhs, float epsilon = 1e-5F) noexcept;
 
   private:
-    static const std::array<std::pair<std::string_view, EulerOrder>, 6> kEulerOrderNames;
-
     [[nodiscard]] static Quat fromAxis(char axis, float angle) noexcept;
     [[nodiscard]] Quat getShortestTo(const Quat& other) const noexcept;
 };
@@ -119,3 +115,11 @@ struct Quat::SwingTwist {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Quat::EulerOrder> : EnumTable<haylen::math::Quat::EulerOrder> {
+    static constexpr std::array<Entry, 6> kNames{{{"xyz", Value::Xyz}, {"xzy", Value::Xzy}, {"yxz", Value::Yxz}, {"yzx", Value::Yzx}, {"zxy", Value::Zxy}, {"zyx", Value::Zyx}}};
+};
+
+} // namespace haylen::core

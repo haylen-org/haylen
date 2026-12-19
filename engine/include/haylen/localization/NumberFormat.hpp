@@ -7,6 +7,8 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
+
 namespace haylen::localization {
 
 // Writes numbers with the decimal mark, the grouping, the percent sign, the currency place and the short scales of a language: decimals, percentages of a ratio, amounts of a currency by its ISO code and compact numbers such as `1.2K` or `1,2 Mio.`. The language is a tag in the canonical form that `Catalog::normalizeTag` returns.
@@ -31,12 +33,8 @@ class NumberFormat final {
     // Throws `std::invalid_argument` for a number that is not finite and for fraction digits outside 0 to 20 or a minimum above the maximum.
     [[nodiscard]] static std::string format(std::string_view language, double value, const Options& options);
 
-    [[nodiscard]] static std::optional<Style> styleFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view styleName(Style value) noexcept;
-
   private:
     static constexpr int kMaxFractionDigits = 20;
-    static const std::array<std::pair<std::string_view, Style>, 4> kStyleNames;
     static const std::array<std::pair<std::string_view, std::string_view>, 21> kCurrencySymbols;
 
     [[nodiscard]] static std::string_view getCurrencySymbol(std::string_view code) noexcept;
@@ -48,3 +46,11 @@ class NumberFormat final {
 };
 
 } // namespace haylen::localization
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::localization::NumberFormat::Style> : EnumTable<haylen::localization::NumberFormat::Style> {
+    static constexpr std::array<Entry, 4> kNames{{{"decimal", Value::Decimal}, {"percent", Value::Percent}, {"currency", Value::Currency}, {"compact", Value::Compact}}};
+};
+
+} // namespace haylen::core

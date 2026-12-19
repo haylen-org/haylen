@@ -9,20 +9,9 @@
 
 namespace haylen::localization {
 
-const std::array<std::pair<std::string_view, NumberFormat::Style>, 4> NumberFormat::kStyleNames{{{"decimal", Style::Decimal}, {"percent", Style::Percent}, {"currency", Style::Currency}, {"compact", Style::Compact}}};
-
 const std::array<std::pair<std::string_view, std::string_view>, 21> NumberFormat::kCurrencySymbols{{
     {"USD", "$"}, {"EUR", "€"}, {"GBP", "£"}, {"JPY", "¥"}, {"CNY", "¥"}, {"KRW", "₩"}, {"BRL", "R$"}, {"INR", "₹"}, {"RUB", "₽"}, {"CAD", "CA$"}, {"AUD", "A$"}, {"MXN", "MX$"}, {"CHF", "CHF"}, {"SEK", "kr"}, {"NOK", "kr"}, {"DKK", "kr."}, {"PLN", "zł"}, {"CZK", "Kč"}, {"TRY", "₺"}, {"ILS", "₪"}, {"UAH", "₴"},
 }};
-
-std::optional<NumberFormat::Style> NumberFormat::styleFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kStyleNames, name, &std::pair<std::string_view, Style>::first);
-    return found != kStyleNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view NumberFormat::styleName(Style value) noexcept {
-    return std::ranges::find(kStyleNames, value, &std::pair<std::string_view, Style>::second)->first;
-}
 
 std::string_view NumberFormat::getCurrencySymbol(std::string_view code) noexcept {
     const auto found = std::ranges::find(kCurrencySymbols, code, &std::pair<std::string_view, std::string_view>::first);

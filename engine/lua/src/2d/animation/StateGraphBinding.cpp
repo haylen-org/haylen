@@ -41,7 +41,7 @@ int StateGraphBinding::states(lua_State* L) {
 int StateGraphBinding::parameters(lua_State* L) {
     lua_newtable(L);
     for (const haylen::animation2d::StateGraph::Parameter& parameter : lua::Userdata::check<haylen::animation2d::StateGraph>(L, 1).getParameters()) {
-        lua::Stack::push(L, haylen::animation2d::StateGraph::kindName(parameter.kind));
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::animation2d::StateGraph::Kind>::name(parameter.kind));
         lua_setfield(L, -2, parameter.name.c_str());
     }
 

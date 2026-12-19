@@ -9,6 +9,7 @@
 #include "haylen/2d/physics/Body.hpp"
 #include "haylen/2d/physics/CollisionFilter.hpp"
 #include "haylen/2d/physics/Joint.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -55,9 +56,6 @@ class Vehicle final {
     Vehicle(const Vehicle&) = delete;
     Vehicle& operator=(const Vehicle&) = delete;
 
-    [[nodiscard]] static std::optional<Drive> driveFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view driveName(Drive value) noexcept;
-
     // The throttle runs from -1, full reverse, to 1, full ahead, and 0 lets the car roll. The brake runs from 0 to 1 and holds the wheels with that share of the brake. Values outside are clamped.
     void setThrottle(float value);
     [[nodiscard]] float getThrottle() const noexcept {
@@ -93,8 +91,6 @@ class Vehicle final {
     void destroy();
 
   private:
-    static const std::array<std::pair<std::string_view, Drive>, 3> kDriveNames;
-
     void build();
     [[nodiscard]] bool isDriven(std::size_t wheel) const noexcept;
     // Sets the motors from the throttle and the brake.
@@ -117,3 +113,11 @@ class Vehicle final {
 };
 
 } // namespace haylen::physics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics2d::Vehicle::Drive> : EnumTable<haylen::physics2d::Vehicle::Drive> {
+    static constexpr std::array<Entry, 3> kNames{{{"rear", Value::Rear}, {"front", Value::Front}, {"all", Value::All}}};
+};
+
+} // namespace haylen::core

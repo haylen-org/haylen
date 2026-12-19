@@ -9,6 +9,7 @@
 
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/audio/Listener.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -149,11 +150,7 @@ class Camera final {
     // Draws the view, the limits and the area where the target moves without moving the view, in world coordinates with lines two units of the destination thick, so a world canvas of any camera shows them.
     void drawDebug(Renderer2D& renderer, const math::Rect& screen, const DrawOrder& order = {}) const;
 
-    [[nodiscard]] static std::optional<Anchor> anchorFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view anchorName(Anchor value) noexcept;
-
   private:
-    static const std::array<std::pair<std::string_view, Anchor>, 2> kAnchorNames;
     static constexpr float kDebugThickness = 2.0F;
 
     [[nodiscard]] static const math::Noise2D& getShakeNoise();
@@ -193,3 +190,11 @@ class Camera final {
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::Camera::Anchor> : EnumTable<haylen::graphics2d::Camera::Anchor> {
+    static constexpr std::array<Entry, 2> kNames{{{"center", Value::Center}, {"topLeft", Value::TopLeft}}};
+};
+
+} // namespace haylen::core

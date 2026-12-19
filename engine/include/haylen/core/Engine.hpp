@@ -16,6 +16,7 @@
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -98,7 +99,6 @@ class Engine final {
         Inactive,
         Background,
     };
-    static constexpr std::array<std::string_view, 3> kAppStateNames = {"active", "inactive", "background"};
 
     // Whether the device reaches the network, as the platform last reported it. Browsers, Android and Apple platforms report it from the start, and the state stays Unknown on the others.
     enum class NetworkState : std::uint8_t {
@@ -106,7 +106,6 @@ class Engine final {
         Online,
         Offline,
     };
-    static constexpr std::array<std::string_view, 3> kNetworkStateNames = {"unknown", "online", "offline"};
 
     // Where the code that may fail runs, which decides whether a fixed error can resume the app. Frame code, such as updates, renders, events, timers, tweens and listeners, runs again in the next frame, and a reload in development changed nothing when it failed, so both can resume. A lifecycle step, such as the start of the app, a scene hook that loads, enters, exits, unloads, pauses or resumes, the start or stop of an autoload, or a task that cannot come back, stopped half way, so only a restart starts it cleanly.
     enum class Phase : std::uint8_t {
@@ -114,7 +113,6 @@ class Engine final {
         Lifecycle,
         Reload,
     };
-    static constexpr std::array<std::string_view, 3> kPhaseNames = {"frame", "lifecycle", "reload"};
 
     // Sets the phase for its lifetime and restores the previous one. An error that leaves a lifecycle scope counts as a lifecycle error wherever the engine reports it.
     class PhaseScope final {
@@ -677,6 +675,18 @@ class Engine final {
 
     Claim claim;
     std::unique_ptr<EngineState> state;
+};
+
+template <> struct EnumNames<haylen::core::Engine::AppState> : EnumTable<haylen::core::Engine::AppState> {
+    static constexpr std::array<Entry, 3> kNames{{{"active", Value::Active}, {"inactive", Value::Inactive}, {"background", Value::Background}}};
+};
+
+template <> struct EnumNames<haylen::core::Engine::NetworkState> : EnumTable<haylen::core::Engine::NetworkState> {
+    static constexpr std::array<Entry, 3> kNames{{{"unknown", Value::Unknown}, {"online", Value::Online}, {"offline", Value::Offline}}};
+};
+
+template <> struct EnumNames<haylen::core::Engine::Phase> : EnumTable<haylen::core::Engine::Phase> {
+    static constexpr std::array<Entry, 3> kNames{{{"frame", Value::Frame}, {"lifecycle", Value::Lifecycle}, {"reload", Value::Reload}}};
 };
 
 } // namespace haylen::core

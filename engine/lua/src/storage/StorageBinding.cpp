@@ -186,7 +186,7 @@ int StorageBinding::importSlot(lua_State* L) {
         std::string name;
         lua::Table::readField(L, 3, "policy", name);
         if (!name.empty()) {
-            const std::optional<haylen::storage::SaveSlots::ImportPolicy> found = haylen::storage::SaveSlots::importPolicyFromName(name);
+            const std::optional<haylen::storage::SaveSlots::ImportPolicy> found = haylen::core::EnumNames<haylen::storage::SaveSlots::ImportPolicy>::fromName(name);
             if (!found) {
                 return luaL_error(L, "The policy of an imported save slot must be \"replace\" or \"keepNewer\".");
             }

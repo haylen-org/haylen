@@ -7,49 +7,8 @@
 
 namespace haylen::graphics {
 
-const std::array<std::pair<std::string_view, Texture::Filter>, 2> Texture::kFilterNames{{{"nearest", Filter::Nearest}, {"linear", Filter::Linear}}};
-const std::array<std::pair<std::string_view, Texture::Wrap>, 4> Texture::kWrapNames{{{"clamp", Wrap::Clamp}, {"repeat", Wrap::Repeat}, {"mirror", Wrap::Mirror}, {"border", Wrap::Border}}};
-const std::array<std::pair<std::string_view, Texture::BorderColor>, 3> Texture::kBorderColorNames{{{"transparentBlack", BorderColor::TransparentBlack}, {"opaqueBlack", BorderColor::OpaqueBlack}, {"opaqueWhite", BorderColor::OpaqueWhite}}};
-const std::array<std::pair<std::string_view, Texture::ColorSpace>, 3> Texture::kColorSpaceNames{{{"srgb", ColorSpace::Srgb}, {"displayP3", ColorSpace::DisplayP3}, {"linear", ColorSpace::Linear}}};
-
-std::optional<Texture::Filter> Texture::filterFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFilterNames, name, &std::pair<std::string_view, Filter>::first);
-    return found != kFilterNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Texture::filterName(Filter value) noexcept {
-    return std::ranges::find(kFilterNames, value, &std::pair<std::string_view, Filter>::second)->first;
-}
-
-std::optional<Texture::Wrap> Texture::wrapFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kWrapNames, name, &std::pair<std::string_view, Wrap>::first);
-    return found != kWrapNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Texture::wrapName(Wrap value) noexcept {
-    return std::ranges::find(kWrapNames, value, &std::pair<std::string_view, Wrap>::second)->first;
-}
-
-std::optional<Texture::BorderColor> Texture::borderColorFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kBorderColorNames, name, &std::pair<std::string_view, BorderColor>::first);
-    return found != kBorderColorNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Texture::borderColorName(BorderColor value) noexcept {
-    return std::ranges::find(kBorderColorNames, value, &std::pair<std::string_view, BorderColor>::second)->first;
-}
-
-std::optional<Texture::ColorSpace> Texture::colorSpaceFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kColorSpaceNames, name, &std::pair<std::string_view, ColorSpace>::first);
-    return found != kColorSpaceNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Texture::colorSpaceName(ColorSpace value) noexcept {
-    return std::ranges::find(kColorSpaceNames, value, &std::pair<std::string_view, ColorSpace>::second)->first;
-}
-
 std::string_view Texture::typeName(gpu::Device::TextureType value) noexcept {
-    return std::ranges::find(gpu::Device::kTextureTypeNames, value, &std::pair<std::string_view, gpu::Device::TextureType>::second)->first;
+    return core::EnumNames<gpu::Device::TextureType>::name(value);
 }
 
 int Texture::getWidth() const noexcept {

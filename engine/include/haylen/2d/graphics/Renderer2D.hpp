@@ -30,6 +30,7 @@
 #include "haylen/2d/graphics/SpriteLayout.hpp"
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/Gradient.hpp"
@@ -334,9 +335,6 @@ class Renderer2D final : public graphics::FrameSource {
     void endMaskShape();
     void popMask();
 
-    [[nodiscard]] static std::optional<MaskMode> maskModeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view maskModeName(MaskMode value) noexcept;
-
     // Fades the alpha of the following draws of the current canvas out toward the edges of a rectangle in canvas coordinates until popped, so what lies below them shows through. A fade does not clip, and draws past an edge that fades fade further, down to nothing. Nested fades multiply, and a draw takes the edges of the fades around it whose fade reaches into its clip, at most `kMaxFadeEdges`, past which it throws `std::length_error`. Throws `std::invalid_argument` for a negative length or a strength outside 0 to 1.
     void pushFade(const math::Rect& rect, const Fade& fade);
     void popFade();
@@ -372,7 +370,6 @@ class Renderer2D final : public graphics::FrameSource {
 
   private:
     static const CanvasOptions kDefaultCanvas;
-    static const std::array<std::pair<std::string_view, CanvasKind>, 3> kCanvasKindNames;
     static const MetaballStyle kDefaultMetaballs;
 
     // A soft circle whose kernel spans this many radii reaches the threshold of 0.5 at its radius, since `(1 - d^2)^2` is 0.5 at `d = sqrt(1 - sqrt(0.5))`.
@@ -392,8 +389,6 @@ class Renderer2D final : public graphics::FrameSource {
     // Adds a clip of the scissor of the GPU, a rectangle in canvas coordinates inside the clips around it.
     void openScissor(const math::Rect& rect);
     void addMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, const math::Transform2D* transform, bool fadeEdges);
-
-    static constexpr std::array<std::pair<std::string_view, MaskMode>, 2> kMaskModeNames{{{"inside", MaskMode::Inside}, {"outside", MaskMode::Outside}}};
 
     // Opens the canvas of a group over the open canvas, and closes it again, moving its draws ahead of those of the canvas it drew over, which then opens again, and returns its image.
     void openGroup(GroupScope scope);
@@ -425,3 +420,19 @@ class Renderer2D final : public graphics::FrameSource {
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::Renderer2D::MaskMode> : EnumTable<haylen::graphics2d::Renderer2D::MaskMode> {
+    static constexpr std::array<Entry, 2> kNames{{{"inside", Value::Inside}, {"outside", Value::Outside}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::Renderer2D::CanvasKind> : EnumTable<haylen::graphics2d::Renderer2D::CanvasKind> {
+    static constexpr std::array<Entry, 3> kNames{{{"world", Value::World}, {"screen", Value::Screen}, {"target", Value::Target}}};
+};
+
+template <> struct EnumNames<graphics2d::Renderer2D::SortMode> : EnumTable<graphics2d::Renderer2D::SortMode> {
+    static constexpr std::array<Entry, 3> kNames{{{"layer", Value::Layer}, {"depth", Value::Depth}, {"y", Value::Y}}};
+};
+
+} // namespace haylen::core

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::content {
 
@@ -87,11 +87,8 @@ class Error final : public std::runtime_error {
 
     // The name of a code as Lua and events read it, such as `networkOffline`.
     [[nodiscard]] static std::string_view getCodeName(Code value) noexcept;
-    [[nodiscard]] static std::optional<Code> findCode(std::string_view name) noexcept;
 
   private:
-    static const std::array<std::pair<std::string_view, Code>, 34> kCodeNames;
-
     Code code;
     Details details;
 };
@@ -100,13 +97,10 @@ class Error final : public std::runtime_error {
 
 namespace haylen::core {
 
-template <> struct EnumNames<content::Error::Code> {
-    static std::optional<content::Error::Code> fromName(std::string_view name) {
-        return content::Error::findCode(name);
-    }
-    static std::string_view name(content::Error::Code value) {
-        return content::Error::getCodeName(value);
-    }
+template <> struct EnumNames<haylen::content::Error::Code> : EnumTable<haylen::content::Error::Code> {
+    static constexpr std::array<Entry, 34> kNames{{
+        {"unsupportedFormat", Value::UnsupportedFormat}, {"unsupportedVersion", Value::UnsupportedVersion}, {"corruptHeader", Value::CorruptHeader}, {"corruptIndex", Value::CorruptIndex}, {"corruptChunk", Value::CorruptChunk}, {"corruptCatalog", Value::CorruptCatalog}, {"corruptManifest", Value::CorruptManifest}, {"invalidOffset", Value::InvalidOffset}, {"chunkAuthenticationFailed", Value::ChunkAuthenticationFailed}, {"chunkHashMismatch", Value::ChunkHashMismatch}, {"catalogAuthenticationFailed", Value::CatalogAuthenticationFailed}, {"manifestSignatureInvalid", Value::ManifestSignatureInvalid}, {"manifestIncompatible", Value::ManifestIncompatible}, {"manifestRollbackRejected", Value::ManifestRollbackRejected}, {"unknownKeyId", Value::UnknownKeyId}, {"keyUnavailable", Value::KeyUnavailable}, {"missingChunk", Value::MissingChunk}, {"missingShard", Value::MissingShard}, {"missingManifest", Value::MissingManifest}, {"luaBytecodeIncompatible", Value::LuaBytecodeIncompatible}, {"networkOffline", Value::NetworkOffline}, {"networkTimeout", Value::NetworkTimeout}, {"networkCancelled", Value::NetworkCancelled}, {"networkFailed", Value::NetworkFailed}, {"tlsFailed", Value::TlsFailed}, {"rangeUnsupported", Value::RangeUnsupported}, {"unexpectedHttpStatus", Value::UnexpectedHttpStatus}, {"updateInterrupted", Value::UpdateInterrupted}, {"diskFull", Value::DiskFull}, {"quotaExceeded", Value::QuotaExceeded}, {"permissionDenied", Value::PermissionDenied}, {"cacheCorrupt", Value::CacheCorrupt}, {"insufficientStorage", Value::InsufficientStorage}, {"storeAssetUnavailable", Value::StoreAssetUnavailable},
+    }};
 };
 
 } // namespace haylen::core

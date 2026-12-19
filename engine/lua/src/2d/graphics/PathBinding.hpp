@@ -22,19 +22,6 @@ template <> struct Type<haylen::graphics2d::Path> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics2d::Path::FillRule> {
-    static std::optional<haylen::graphics2d::Path::FillRule> fromName(std::string_view name) {
-        return haylen::graphics2d::Path::fillRuleFromName(name);
-    }
-    static std::string_view name(haylen::graphics2d::Path::FillRule value) {
-        return haylen::graphics2d::Path::fillRuleName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::graphics2d {
 
 // Installs the `Path` class of `haylen.graphics2d`, whose commands return the path so they chain, and which fills and strokes itself at a place with a rotation and a scale.

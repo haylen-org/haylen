@@ -12,21 +12,8 @@
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Spatialization.hpp"
-#include "haylen/core/EnumTable.hpp"
 
 struct lua_State;
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::audio::Spatialization::Model> : EnumTable<haylen::audio::Spatialization::Model> {
-    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"inverse", Value::Inverse}, {"exponential", Value::Exponential}}};
-};
-
-template <> struct EnumNames<haylen::audio::Emitter::Space> : EnumTable<haylen::audio::Emitter::Space> {
-    static constexpr std::array<Entry, 2> kNames{{{"plane", Value::Plane}, {"world", Value::World}}};
-};
-
-} // namespace haylen::core
 
 namespace haylen::lua::audio {
 

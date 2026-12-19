@@ -15,7 +15,7 @@
 #include "haylen/audio/Listener.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/TransitionEffect.hpp"
@@ -91,30 +91,11 @@ class TypeConverter final {
     // Reads the bytes of a Lua string, of a float buffer, whose floats are four bytes each, or of a live data view of Varn, which share their memory instead of copying it, valid while the value stays on the stack. Throws `std::invalid_argument` for any other value.
     [[nodiscard]] static std::string_view readBytes(lua_State* L, int index);
 
-    // A table of the names of the values of an enum, and the lookups in both directions, where every value of the enum has its name in the table.
-    template <typename T, std::size_t Size> using NameTable = std::array<std::pair<std::string_view, T>, Size>;
-
-    template <typename T, std::size_t Size> [[nodiscard]] static std::optional<T> fromTable(const NameTable<T, Size>& names, std::string_view name) {
-        const auto found = std::ranges::find(names, name, &std::pair<std::string_view, T>::first);
-        return found != names.end() ? std::optional(found->second) : std::nullopt;
-    }
-
-    template <typename T, std::size_t Size> [[nodiscard]] static std::string_view toName(const NameTable<T, Size>& names, T value) {
-        return std::ranges::find(names, value, &std::pair<std::string_view, T>::second)->first;
-    }
-
   private:
     template <typename T> friend struct Converter;
-    template <typename T> friend struct haylen::core::EnumNames;
 
     [[nodiscard]] static std::size_t readTextGradientStops(lua_State* L, std::string_view key, std::array<haylen::text::Gradient::Stop, haylen::text::Gradient::kMaxStops>& stops);
 
-    static const NameTable<haylen::input::InputDevice, 3> kDevices;
-    static const NameTable<haylen::input::GamepadLabels, 4> kGamepadLabels;
-    static const NameTable<haylen::input::TouchPhase, 5> kPhases;
-    static const NameTable<haylen::platform::Window::Passthrough, 3> kPassthroughs;
-    static const NameTable<haylen::platform::TextInput::Action, 4> kTextActions;
-    static const NameTable<haylen::core::MotionReduction, 3> kMotionReductions;
     static constexpr std::array<std::string_view, 8> kEasingFields{"curve", "overshoot", "amplitude", "period", "steps", "position", "cubicBezier", "points"};
 
     // Reads a named component, or the positional one when the name is absent, so `{x = 1, y = 2}` and `{1, 2}` both work.
@@ -409,87 +390,6 @@ template <> struct Converter<haylen::audio::Listener> {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::graphics::BlendMode::Type> {
-    static std::optional<haylen::graphics::BlendMode::Type> fromName(std::string_view name) {
-        return haylen::graphics::BlendMode::parse(name);
-    }
-    static std::string_view name(haylen::graphics::BlendMode::Type value) {
-        return haylen::graphics::BlendMode::name(value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics::Texture::Filter> {
-    static std::optional<haylen::graphics::Texture::Filter> fromName(std::string_view name) {
-        return haylen::graphics::Texture::filterFromName(name);
-    }
-    static std::string_view name(haylen::graphics::Texture::Filter value) {
-        return haylen::graphics::Texture::filterName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics::Texture::BorderColor> {
-    static std::optional<haylen::graphics::Texture::BorderColor> fromName(std::string_view name) {
-        return haylen::graphics::Texture::borderColorFromName(name);
-    }
-    static std::string_view name(haylen::graphics::Texture::BorderColor value) {
-        return haylen::graphics::Texture::borderColorName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics::Texture::ColorSpace> {
-    static std::optional<haylen::graphics::Texture::ColorSpace> fromName(std::string_view name) {
-        return haylen::graphics::Texture::colorSpaceFromName(name);
-    }
-    static std::string_view name(haylen::graphics::Texture::ColorSpace value) {
-        return haylen::graphics::Texture::colorSpaceName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics::Texture::Wrap> {
-    static std::optional<haylen::graphics::Texture::Wrap> fromName(std::string_view name) {
-        return haylen::graphics::Texture::wrapFromName(name);
-    }
-    static std::string_view name(haylen::graphics::Texture::Wrap value) {
-        return haylen::graphics::Texture::wrapName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::text::Alignment> {
-    static std::optional<haylen::text::Alignment> fromName(std::string_view name) {
-        return haylen::text::Style::alignmentFromName(name);
-    }
-    static std::string_view name(haylen::text::Alignment value) {
-        return haylen::text::Style::alignmentName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::text::Direction> {
-    static std::optional<haylen::text::Direction> fromName(std::string_view name) {
-        return haylen::text::Style::directionFromName(name);
-    }
-    static std::string_view name(haylen::text::Direction value) {
-        return haylen::text::Style::directionName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::text::Balance> {
-    static std::optional<haylen::text::Balance> fromName(std::string_view name) {
-        return haylen::text::Style::balanceFromName(name);
-    }
-    static std::string_view name(haylen::text::Balance value) {
-        return haylen::text::Style::balanceName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::text::LineHeight> {
-    static std::optional<haylen::text::LineHeight> fromName(std::string_view name) {
-        return haylen::text::Style::lineHeightFromName(name);
-    }
-    static std::string_view name(haylen::text::LineHeight value) {
-        return haylen::text::Style::lineHeightName(value);
-    }
-};
-
 template <> struct EnumNames<haylen::gpu::Device::BufferUpdate> {
     static std::optional<haylen::gpu::Device::BufferUpdate> fromName(std::string_view name) {
         const auto found = std::ranges::find(haylen::gpu::Device::kBufferUpdateNames, name, &std::pair<std::string_view, haylen::gpu::Device::BufferUpdate>::first);
@@ -540,132 +440,6 @@ template <> struct EnumNames<haylen::gpu::Device::DepthResolve> {
     }
 };
 
-template <> struct EnumNames<haylen::math::Mat4::DepthRange> {
-    static std::optional<haylen::math::Mat4::DepthRange> fromName(std::string_view name) {
-        return haylen::math::Mat4::depthRangeFromName(name);
-    }
-    static std::string_view name(haylen::math::Mat4::DepthRange value) {
-        return haylen::math::Mat4::depthRangeName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::math::Quat::EulerOrder> {
-    static std::optional<haylen::math::Quat::EulerOrder> fromName(std::string_view name) {
-        return haylen::math::Quat::eulerOrderFromName(name);
-    }
-    static std::string_view name(haylen::math::Quat::EulerOrder value) {
-        return haylen::math::Quat::eulerOrderName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::math::ColorSpace::Kind> {
-    static std::optional<haylen::math::ColorSpace::Kind> fromName(std::string_view name) {
-        return haylen::math::ColorSpace::kindFromName(name);
-    }
-    static std::string_view name(haylen::math::ColorSpace::Kind value) {
-        return haylen::math::ColorSpace::kindName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::math::Frustum::Containment> {
-    static std::optional<haylen::math::Frustum::Containment> fromName(std::string_view name) {
-        return haylen::math::Frustum::containmentFromName(name);
-    }
-    static std::string_view name(haylen::math::Frustum::Containment value) {
-        return haylen::math::Frustum::containmentName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::math::Easing::Type> {
-    static std::optional<haylen::math::Easing::Type> fromName(std::string_view name) {
-        return haylen::math::Easing::parse(name);
-    }
-    static std::string_view name(haylen::math::Easing::Type value) {
-        return haylen::math::Easing::name(value);
-    }
-};
-
-template <> struct EnumNames<haylen::math::Easing::StepPosition> {
-    static std::optional<haylen::math::Easing::StepPosition> fromName(std::string_view name) {
-        return haylen::math::Easing::parseStepPosition(name);
-    }
-    static std::string_view name(haylen::math::Easing::StepPosition value) {
-        return haylen::math::Easing::stepPositionName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::core::TransitionEffect::Direction> {
-    static std::optional<haylen::core::TransitionEffect::Direction> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(haylen::core::TransitionEffect::kDirectionNames, name);
-    }
-    static std::string_view name(haylen::core::TransitionEffect::Direction value) {
-        return lua::TypeConverter::toName(haylen::core::TransitionEffect::kDirectionNames, value);
-    }
-};
-
-template <> struct EnumNames<haylen::core::MotionReduction> {
-    static std::optional<haylen::core::MotionReduction> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter::kMotionReductions, name);
-    }
-    static std::string_view name(haylen::core::MotionReduction value) {
-        return lua::TypeConverter::toName(lua::TypeConverter::kMotionReductions, value);
-    }
-};
-
-template <> struct EnumNames<haylen::platform::Window::Cursor> {
-    static std::optional<haylen::platform::Window::Cursor> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(haylen::platform::Window::kCursorNames, name);
-    }
-    static std::string_view name(haylen::platform::Window::Cursor value) {
-        return lua::TypeConverter::toName(haylen::platform::Window::kCursorNames, value);
-    }
-};
-
-template <> struct EnumNames<haylen::platform::Window::MouseMode> {
-    static std::optional<haylen::platform::Window::MouseMode> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(haylen::platform::Window::kMouseModeNames, name);
-    }
-    static std::string_view name(haylen::platform::Window::MouseMode value) {
-        return lua::TypeConverter::toName(haylen::platform::Window::kMouseModeNames, value);
-    }
-};
-
-template <> struct EnumNames<haylen::platform::Window::Passthrough> {
-    static std::optional<haylen::platform::Window::Passthrough> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter::kPassthroughs, name);
-    }
-    static std::string_view name(haylen::platform::Window::Passthrough value) {
-        return lua::TypeConverter::toName(lua::TypeConverter::kPassthroughs, value);
-    }
-};
-
-template <> struct EnumNames<haylen::input::InputDevice> {
-    static std::optional<haylen::input::InputDevice> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter::kDevices, name);
-    }
-    static std::string_view name(haylen::input::InputDevice value) {
-        return lua::TypeConverter::toName(lua::TypeConverter::kDevices, value);
-    }
-};
-
-template <> struct EnumNames<haylen::input::GamepadLabels> {
-    static std::optional<haylen::input::GamepadLabels> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter::kGamepadLabels, name);
-    }
-    static std::string_view name(haylen::input::GamepadLabels value) {
-        return lua::TypeConverter::toName(lua::TypeConverter::kGamepadLabels, value);
-    }
-};
-
-template <> struct EnumNames<haylen::input::TouchPhase> {
-    static std::optional<haylen::input::TouchPhase> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter::kPhases, name);
-    }
-    static std::string_view name(haylen::input::TouchPhase value) {
-        return lua::TypeConverter::toName(lua::TypeConverter::kPhases, value);
-    }
-};
-
 template <> struct EnumNames<haylen::input::Key> {
     static std::optional<haylen::input::Key> fromName(std::string_view name) {
         return haylen::input::Controls::keyFromName(name);
@@ -711,15 +485,6 @@ template <> struct EnumNames<haylen::input::MotionSensor> {
     }
 };
 
-template <> struct EnumNames<haylen::platform::Event::Type> {
-    static std::optional<haylen::platform::Event::Type> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(haylen::platform::Event::kTypeNames, name);
-    }
-    static std::string_view name(haylen::platform::Event::Type value) {
-        return lua::TypeConverter::toName(haylen::platform::Event::kTypeNames, value);
-    }
-};
-
 template <> struct EnumNames<haylen::platform::Window::StatusBar> {
     static std::optional<haylen::platform::Window::StatusBar> fromName(std::string_view name) {
         return haylen::platform::Window::statusBarFromName(name);
@@ -747,22 +512,58 @@ template <> struct EnumNames<haylen::platform::Window::Redraw> {
     }
 };
 
-template <> struct EnumNames<haylen::platform::TextInput::EditCommand> {
-    static std::optional<haylen::platform::TextInput::EditCommand> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(haylen::platform::TextInput::kEditCommands, name);
+template <> struct EnumNames<haylen::platform::TextInput::EditCommand> : EnumTable<haylen::platform::TextInput::EditCommand> {
+    static constexpr std::array<Entry, 4> kNames = haylen::platform::TextInput::kEditCommands;
+};
+
+template <> struct EnumNames<haylen::platform::Window::Cursor> {
+    static std::optional<haylen::platform::Window::Cursor> fromName(std::string_view name) {
+        const auto found = std::ranges::find(haylen::platform::Window::kCursorNames, name, &std::pair<std::string_view, haylen::platform::Window::Cursor>::first);
+        return found != haylen::platform::Window::kCursorNames.end() ? std::optional(found->second) : std::nullopt;
     }
-    static std::string_view name(haylen::platform::TextInput::EditCommand value) {
-        return lua::TypeConverter::toName(haylen::platform::TextInput::kEditCommands, value);
+    static std::string_view name(haylen::platform::Window::Cursor value) {
+        return std::ranges::find(haylen::platform::Window::kCursorNames, value, &std::pair<std::string_view, haylen::platform::Window::Cursor>::second)->first;
     }
 };
 
-template <> struct EnumNames<haylen::platform::TextInput::Action> {
-    static std::optional<haylen::platform::TextInput::Action> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter::kTextActions, name);
+template <> struct EnumNames<haylen::platform::Window::MouseMode> {
+    static std::optional<haylen::platform::Window::MouseMode> fromName(std::string_view name) {
+        const auto found = std::ranges::find(haylen::platform::Window::kMouseModeNames, name, &std::pair<std::string_view, haylen::platform::Window::MouseMode>::first);
+        return found != haylen::platform::Window::kMouseModeNames.end() ? std::optional(found->second) : std::nullopt;
     }
-    static std::string_view name(haylen::platform::TextInput::Action value) {
-        return lua::TypeConverter::toName(lua::TypeConverter::kTextActions, value);
+    static std::string_view name(haylen::platform::Window::MouseMode value) {
+        return std::ranges::find(haylen::platform::Window::kMouseModeNames, value, &std::pair<std::string_view, haylen::platform::Window::MouseMode>::second)->first;
     }
+};
+
+template <> struct EnumNames<haylen::platform::Event::Type> {
+    static std::optional<haylen::platform::Event::Type> fromName(std::string_view name) {
+        const auto found = std::ranges::find(haylen::platform::Event::kTypeNames, name, &std::pair<std::string_view, haylen::platform::Event::Type>::first);
+        return found != haylen::platform::Event::kTypeNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(haylen::platform::Event::Type value) {
+        return std::ranges::find(haylen::platform::Event::kTypeNames, value, &std::pair<std::string_view, haylen::platform::Event::Type>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::input::InputDevice> : EnumTable<haylen::input::InputDevice> {
+    static constexpr std::array<Entry, 3> kNames{{{"keyboardMouse", Value::KeyboardMouse}, {"touch", Value::Touch}, {"gamepad", Value::Gamepad}}};
+};
+
+template <> struct EnumNames<haylen::input::GamepadLabels> : EnumTable<haylen::input::GamepadLabels> {
+    static constexpr std::array<Entry, 4> kNames{{{"unknown", Value::Unknown}, {"letters", Value::Letters}, {"swappedLetters", Value::SwappedLetters}, {"shapes", Value::Shapes}}};
+};
+
+template <> struct EnumNames<haylen::input::TouchPhase> : EnumTable<haylen::input::TouchPhase> {
+    static constexpr std::array<Entry, 5> kNames{{{"began", Value::Began}, {"moved", Value::Moved}, {"stationary", Value::Stationary}, {"ended", Value::Ended}, {"cancelled", Value::Cancelled}}};
+};
+
+template <> struct EnumNames<haylen::platform::Window::Passthrough> : EnumTable<haylen::platform::Window::Passthrough> {
+    static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"whole", Value::Whole}, {"regions", Value::Regions}}};
+};
+
+template <> struct EnumNames<haylen::platform::TextInput::Action> : EnumTable<haylen::platform::TextInput::Action> {
+    static constexpr std::array<Entry, 4> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}}};
 };
 
 } // namespace haylen::core

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/spatial/CellGrid.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::math {
 class Random;
@@ -34,8 +35,6 @@ class Maze final {
     Maze(int columns, int rows);
 
     [[nodiscard]] static Maze generate(int columns, int rows, Algorithm algorithm, math::Random& random);
-    [[nodiscard]] static std::optional<Algorithm> algorithmFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view algorithmName(Algorithm value) noexcept;
 
     [[nodiscard]] int getWidth() const noexcept {
         return width;
@@ -54,8 +53,6 @@ class Maze final {
     [[nodiscard]] spatial2d::CellGrid toGrid() const;
 
   private:
-    static const std::array<std::pair<std::string_view, Algorithm>, 3> kAlgorithmNames;
-
     struct Wall {
         int x = 0;
         int y = 0;
@@ -80,3 +77,11 @@ class Maze final {
 };
 
 } // namespace haylen::procedural2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::procedural2d::Maze::Algorithm> : EnumTable<haylen::procedural2d::Maze::Algorithm> {
+    static constexpr std::array<Entry, 3> kNames{{{"backtracker", Value::Backtracker}, {"prim", Value::Prim}, {"kruskal", Value::Kruskal}}};
+};
+
+} // namespace haylen::core

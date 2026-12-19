@@ -39,10 +39,10 @@ std::string AppError::getTraceback() const {
 Json AppError::toJson() const {
     Json stack = Json::array();
     for (const Frame& frame : frames) {
-        stack.push_back({{"source", frame.source}, {"line", frame.line}, {"function", frame.function}, {"kind", Frame::kKindNames[static_cast<std::size_t>(frame.kind)]}});
+        stack.push_back({{"source", frame.source}, {"line", frame.line}, {"function", frame.function}, {"kind", EnumNames<Frame::Kind>::name(frame.kind)}});
     }
 
-    Json json{{"code", kCodeNames[static_cast<std::size_t>(code)]}, {"message", message}, {"file", file}, {"line", line}, {"traceback", getTraceback()}, {"frames", std::move(stack)}};
+    Json json{{"code", EnumNames<Code>::name(code)}, {"message", message}, {"file", file}, {"line", line}, {"traceback", getTraceback()}, {"frames", std::move(stack)}};
     if (!callback.empty()) {
         json["callback"] = callback;
     }

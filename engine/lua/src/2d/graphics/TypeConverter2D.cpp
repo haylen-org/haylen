@@ -8,9 +8,6 @@
 
 namespace haylen::lua {
 
-const TypeConverter::NameTable<haylen::graphics2d::Renderer2D::SortMode, 3> TypeConverter2D::kSortModes = {{{"layer", haylen::graphics2d::Renderer2D::SortMode::Layer}, {"depth", haylen::graphics2d::Renderer2D::SortMode::Depth}, {"y", haylen::graphics2d::Renderer2D::SortMode::Y}}};
-const TypeConverter::NameTable<haylen::graphics2d::ImageBlend::Pattern, 6> TypeConverter2D::kBlendPatterns = {{{"dissolve", haylen::graphics2d::ImageBlend::Pattern::Dissolve}, {"pixelate", haylen::graphics2d::ImageBlend::Pattern::Pixelate}, {"radial", haylen::graphics2d::ImageBlend::Pattern::Radial}, {"iris", haylen::graphics2d::ImageBlend::Pattern::Iris}, {"pageTurn", haylen::graphics2d::ImageBlend::Pattern::PageTurn}, {"mask", haylen::graphics2d::ImageBlend::Pattern::Mask}}};
-
 void Converter<haylen::graphics2d::PartColors>::push(lua_State* L, const haylen::graphics2d::PartColors& value) {
     lua_createtable(L, 0, 4);
     Stack::push(L, value.red);

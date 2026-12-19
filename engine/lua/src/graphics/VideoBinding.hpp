@@ -47,7 +47,6 @@ class VideoBinding final {
 
     static constexpr std::array<std::string_view, 8> kLoadOptions{"bus", "volume", "muted", "loop", "rate", "autoplay", "processMode", "owner"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
-    static constexpr std::array<std::string_view, 3> kStateNames{"loading", "ready", "failed"};
 
     [[nodiscard]] static std::shared_ptr<haylen::graphics::Video> create(lua_State* L);
 

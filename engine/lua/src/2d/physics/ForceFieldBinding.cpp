@@ -25,30 +25,6 @@ template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::ForceFi
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::physics2d::ForceField::Kind> {
-    static std::optional<haylen::physics2d::ForceField::Kind> fromName(std::string_view name) {
-        return haylen::physics2d::ForceField::kindFromName(name);
-    }
-
-    static std::string_view name(haylen::physics2d::ForceField::Kind value) {
-        return haylen::physics2d::ForceField::kindName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::physics2d::ForceField::Falloff> {
-    static std::optional<haylen::physics2d::ForceField::Falloff> fromName(std::string_view name) {
-        return haylen::physics2d::ForceField::falloffFromName(name);
-    }
-
-    static std::string_view name(haylen::physics2d::ForceField::Falloff value) {
-        return haylen::physics2d::ForceField::falloffName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::physics2d {
 
 haylen::physics2d::ForceField& ForceFieldBinding::check(lua_State* L) {

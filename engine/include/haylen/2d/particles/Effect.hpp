@@ -106,7 +106,7 @@ struct Effect {
     [[nodiscard]] static math::EasingCurve readCurve(const core::Json& value, std::string_view key);
     [[nodiscard]] static const core::Json& requireObject(const core::Json& value, std::string_view key, std::span<const std::string_view> fields);
 
-    template <typename Enum, std::size_t Size> [[nodiscard]] static Enum readName(const core::Json& value, std::string_view key, const std::array<std::pair<std::string_view, Enum>, Size>& names);
+    template <typename Enum> [[nodiscard]] static Enum readName(const core::Json& value, std::string_view key);
 
     static void applyTextures(EmitterConfig& config, const Files& files, const TextureMaker& make);
     static void collectTextures(const Files& files, std::vector<TextureFile>& found);

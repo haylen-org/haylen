@@ -21,19 +21,6 @@ template <> struct Type<haylen::ai::InfluenceMap> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::ai::InfluenceMap::Falloff> {
-    static std::optional<haylen::ai::InfluenceMap::Falloff> fromName(std::string_view name) {
-        return haylen::ai::InfluenceMap::falloffFromName(name);
-    }
-    static std::string_view name(haylen::ai::InfluenceMap::Falloff value) {
-        return haylen::ai::InfluenceMap::falloffName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::ai {
 
 // Creates a map with `newInfluenceMap({columns, rows, cellSize = 32, x = 0, y = 0})`.

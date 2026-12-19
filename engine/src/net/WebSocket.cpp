@@ -22,10 +22,8 @@ struct WebSocket::Inbox {
 
 const WebSocket::Options& WebSocket::kDefaultOptions = *new const Options();
 
-const std::array<std::pair<std::string_view, WebSocket::State>, 5> WebSocket::kStateNames{{{"connecting", State::Connecting}, {"open", State::Open}, {"closing", State::Closing}, {"closed", State::Closed}, {"reconnecting", State::Reconnecting}}};
-
 std::string_view WebSocket::stateName(State value) noexcept {
-    return std::ranges::find(kStateNames, value, &std::pair<std::string_view, State>::second)->first;
+    return core::EnumNames<State>::name(value);
 }
 
 float WebSocket::getBackoff(const Reconnect& settings, int number) noexcept {

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/text/RichTextDocument.hpp"
 
@@ -28,6 +29,12 @@ class MarkupParser final {
     [[nodiscard]] static bool isTag(std::string_view name) noexcept;
 
   private:
+    // The numbers of ordered lists by the values of the `type` of `[ol]`, such as `a` for lowercase letters.
+    class ListTypes final : public core::EnumTable<RichTextDocument::ListKind, ListTypes> {
+      public:
+        static constexpr std::array<Entry, 5> kNames{{{"1", Value::Decimal}, {"a", Value::LowerAlpha}, {"A", Value::UpperAlpha}, {"i", Value::LowerRoman}, {"I", Value::UpperRoman}}};
+    };
+
     enum class TagKind : std::uint8_t {
         Inline,
         Link,

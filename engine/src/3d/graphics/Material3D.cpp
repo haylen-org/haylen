@@ -277,7 +277,7 @@ bool Material3D::isRawShader(const graphics::Shader& shader) {
 // The metallic share, the roughness, the normal and the occlusion are values that a surface reads as they are, so a texture of colors would bend them by the curve of sRGB.
 void Material3D::checkData(const graphics::Texture& texture, std::string_view role) {
     if (texture.isValid() && texture.getColorSpace() != graphics::Texture::ColorSpace::Linear) {
-        throw std::invalid_argument(std::format("The {} texture of a material holds values, not colors, so it takes a texture of the color space \"linear\", such as one loaded with the option colorSpace = \"linear\", not one of \"{}\".", role, graphics::Texture::colorSpaceName(texture.getColorSpace())));
+        throw std::invalid_argument(std::format("The {} texture of a material holds values, not colors, so it takes a texture of the color space \"linear\", such as one loaded with the option colorSpace = \"linear\", not one of \"{}\".", role, core::EnumNames<graphics::Texture::ColorSpace>::name(texture.getColorSpace())));
     }
 }
 

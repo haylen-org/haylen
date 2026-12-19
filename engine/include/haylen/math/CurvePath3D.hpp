@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/CurveFrame.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -32,9 +33,6 @@ class CurvePath3D final {
 
     // Throws `std::invalid_argument` for a path without curves or with a curve that starts away from the end of the curve before it, or the first curve away from the end of the last when the path is closed.
     explicit CurvePath3D(std::vector<Spline3D> pathCurves, bool loop = false);
-
-    [[nodiscard]] static std::optional<Continuity> continuityFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view continuityName(Continuity value) noexcept;
 
     [[nodiscard]] const std::vector<Spline3D>& getCurves() const noexcept {
         return curves;
@@ -65,8 +63,6 @@ class CurvePath3D final {
     [[nodiscard]] std::vector<CurveFrame> getFrames(std::size_t count, Vec3 up = Vec3::up()) const;
 
   private:
-    static const std::array<std::pair<std::string_view, Continuity>, 3> kContinuityNames;
-
     [[nodiscard]] static Continuity measureJoin(const Spline3D& before, const Spline3D& after);
     [[nodiscard]] std::pair<std::size_t, float> locate(float distance) const noexcept;
     [[nodiscard]] float wrap(float distance) const noexcept;
@@ -78,3 +74,11 @@ class CurvePath3D final {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::CurvePath3D::Continuity> : EnumTable<haylen::math::CurvePath3D::Continuity> {
+    static constexpr std::array<Entry, 3> kNames{{{"position", Value::Position}, {"tangent", Value::Tangent}, {"velocity", Value::Velocity}}};
+};
+
+} // namespace haylen::core

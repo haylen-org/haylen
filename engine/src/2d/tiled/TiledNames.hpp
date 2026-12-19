@@ -1,0 +1,38 @@
+#pragma once
+
+#include <array>
+
+#include "haylen/2d/tiled/AutoMapper.hpp"
+#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/graphics/BlendMode.hpp"
+
+namespace haylen::tiled {
+
+// The names that the JSON files of Tiled give the values of the engine, which the reader and the writer of maps use.
+class TiledNames final {
+  public:
+    class Orientations final : public core::EnumTable<Map::Orientation, Orientations> {
+      public:
+        static constexpr std::array<Entry, 5> kNames{{{"orthogonal", Value::Orthogonal}, {"isometric", Value::Isometric}, {"staggered", Value::Staggered}, {"hexagonal", Value::Hexagonal}, {"oblique", Value::Oblique}}};
+    };
+
+    class RenderOrders final : public core::EnumTable<Map::RenderOrder, RenderOrders> {
+      public:
+        static constexpr std::array<Entry, 4> kNames{{{"right-down", Value::RightDown}, {"right-up", Value::RightUp}, {"left-down", Value::LeftDown}, {"left-up", Value::LeftUp}}};
+    };
+
+    // The blend modes of layers, where Tiled has no premultiplied or opaque mode.
+    class BlendModes final : public core::EnumTable<graphics::BlendMode::Type, BlendModes> {
+      public:
+        static constexpr std::array<Entry, 13> kNames{{{"normal", Value::Alpha}, {"add", Value::Additive}, {"multiply", Value::Multiply}, {"screen", Value::Screen}, {"overlay", Value::Overlay}, {"darken", Value::Darken}, {"lighten", Value::Lighten}, {"color-dodge", Value::ColorDodge}, {"color-burn", Value::ColorBurn}, {"hard-light", Value::HardLight}, {"soft-light", Value::SoftLight}, {"difference", Value::Difference}, {"exclusion", Value::Exclusion}}};
+    };
+
+    // The `MatchType` of the tiles of automapping rules.
+    class MatchTypes final : public core::EnumTable<AutoMapper::Match, MatchTypes> {
+      public:
+        static constexpr std::array<Entry, 5> kNames{{{"Empty", Value::Empty}, {"Ignore", Value::Ignore}, {"NonEmpty", Value::NonEmpty}, {"Other", Value::Other}, {"Negate", Value::Negate}}};
+    };
+};
+
+} // namespace haylen::tiled

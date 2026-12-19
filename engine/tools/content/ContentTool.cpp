@@ -29,9 +29,6 @@
 
 namespace haylen::content {
 
-const std::array<std::pair<std::string_view, Catalog::Kind>, 2> ContentTool::kKindNames{{{"data", Catalog::Kind::File}, {"Lua bytecode", Catalog::Kind::LuaBytecode}}};
-const std::array<std::pair<std::string_view, Manifest::Domain>, 2> ContentTool::kDomainNames{{{"app", Manifest::Domain::App}, {"content", Manifest::Domain::Content}}};
-
 ContentTool::Arguments::Arguments(std::span<const std::string> words) {
     for (std::size_t index = 0; index < words.size(); ++index) {
         const std::string& word = words[index];
@@ -249,10 +246,10 @@ void ContentTool::runBuild(Arguments& arguments) {
 }
 
 void ContentTool::printStatistics(Manifest::Domain domain, const ContentBuilder::Statistics& statistics) {
-    output << std::format("The {} domain stores {} new chunks of {} bytes in {} bytes, {} of them from the build cache, and reuses {} chunks of {} bytes, while {} earlier shards leave it.\n", getDomainName(domain), statistics.newChunks, statistics.newBytes, statistics.storedBytes, statistics.cachedChunks, statistics.reusedChunks, statistics.reusedBytes, statistics.droppedShards);
+    output << std::format("The {} domain stores {} new chunks of {} bytes in {} bytes, {} of them from the build cache, and reuses {} chunks of {} bytes, while {} earlier shards leave it.\n", core::EnumNames<Manifest::Domain>::name(domain), statistics.newChunks, statistics.newBytes, statistics.storedBytes, statistics.cachedChunks, statistics.reusedChunks, statistics.reusedBytes, statistics.droppedShards);
 
     if (statistics.missingShards > 0) {
-        output << std::format("The folder of the previous release lacks {} of its shards of the {} domain, so their content was built again.\n", statistics.missingShards, getDomainName(domain));
+        output << std::format("The folder of the previous release lacks {} of its shards of the {} domain, so their content was built again.\n", statistics.missingShards, core::EnumNames<Manifest::Domain>::name(domain));
     }
 }
 
@@ -304,7 +301,7 @@ void ContentTool::runInspect(Arguments& arguments) {
 
 void ContentTool::printDomain(const ReleaseInspector::Domain& domain, bool chunks) {
     const Manifest::Envelope& envelope = domain.envelope;
-    output << std::format("The {} domain has the manifest \"{}\", generation {} of the profile \"{}\" for app builds {} to {}, with {} shards.\n", getDomainName(envelope.domain), domain.manifest.toHex(), envelope.generation, envelope.profile, envelope.minimumAppBuild, envelope.maximumAppBuild, envelope.shards.size());
+    output << std::format("The {} domain has the manifest \"{}\", generation {} of the profile \"{}\" for app builds {} to {}, with {} shards.\n", core::EnumNames<Manifest::Domain>::name(envelope.domain), domain.manifest.toHex(), envelope.generation, envelope.profile, envelope.minimumAppBuild, envelope.maximumAppBuild, envelope.shards.size());
 
     if (!envelope.luaAbi.empty()) {
         output << "  Its Lua bytecode has the ABI \"" << envelope.luaAbi << "\".\n";
@@ -330,7 +327,7 @@ void ContentTool::printDomain(const ReleaseInspector::Domain& domain, bool chunk
             places += (places.empty() ? "" : ", ") + std::to_string(shard);
         }
 
-        output << std::format("  File \"{}\" holds {} bytes of {}, {}, in {} chunks stored in {} bytes{}.\n", file.path, file.size, getKindName(file.kind), core::AppConfig::deliveryName(file.delivery), file.chunks.size(), stored, places.empty() ? "" : " in shard " + places);
+        output << std::format("  File \"{}\" holds {} bytes of {}, {}, in {} chunks stored in {} bytes{}.\n", file.path, file.size, describeKind(file.kind), core::EnumNames<content::Delivery>::name(file.delivery), file.chunks.size(), stored, places.empty() ? "" : " in shard " + places);
 
         if (!chunks) {
             continue;
@@ -358,7 +355,7 @@ void ContentTool::runDiff(Arguments& arguments) {
     std::uint64_t download = 0;
     for (const auto& [older, newer] : {std::pair{&earlier.app, &later.app}, std::pair{&earlier.content, &later.content}}) {
         const ReleaseInspector::Difference difference = ReleaseInspector::compare(*older, *newer);
-        output << std::format("The {} domain adds {} chunks of {} bytes, reuses {} chunks of {} bytes and drops {} chunks of {} bytes, with {} new shards and {} added, {} changed and {} removed files.\n", getDomainName(newer->envelope.domain), difference.newChunks, difference.newBytes, difference.reusedChunks, difference.reusedBytes, difference.removedChunks, difference.removedBytes, difference.newShards.size(), difference.addedFiles.size(), difference.changedFiles.size(), difference.removedFiles.size());
+        output << std::format("The {} domain adds {} chunks of {} bytes, reuses {} chunks of {} bytes and drops {} chunks of {} bytes, with {} new shards and {} added, {} changed and {} removed files.\n", core::EnumNames<Manifest::Domain>::name(newer->envelope.domain), difference.newChunks, difference.newBytes, difference.reusedChunks, difference.reusedBytes, difference.removedChunks, difference.removedBytes, difference.newShards.size(), difference.addedFiles.size(), difference.changedFiles.size(), difference.removedFiles.size());
 
         for (const auto& [label, paths] : {std::pair{"Added", &difference.addedFiles}, std::pair{"Changed", &difference.changedFiles}, std::pair{"Removed", &difference.removedFiles}}) {
             for (const std::string& path : *paths) {
@@ -367,7 +364,7 @@ void ContentTool::runDiff(Arguments& arguments) {
         }
 
         for (const ReleaseInspector::Redelivery& file : difference.redeliveredFiles) {
-            output << std::format("  Delivered \"{}\" as \"{}\" instead of \"{}\".\n", file.path, core::AppConfig::deliveryName(file.after), core::AppConfig::deliveryName(file.before));
+            output << std::format("  Delivered \"{}\" as \"{}\" instead of \"{}\".\n", file.path, core::EnumNames<content::Delivery>::name(file.after), core::EnumNames<content::Delivery>::name(file.before));
         }
 
         download += difference.downloadBytes + std::filesystem::file_size(after / ReleasePackage::getManifestFile(newer->envelope.domain));
@@ -517,12 +514,15 @@ std::string ContentTool::describeFileSystem(const std::filesystem::filesystem_er
     return "The file system refused to work with \"" + error.path1().generic_string() + "\": " + reason + ".";
 }
 
-std::string_view ContentTool::getKindName(Catalog::Kind kind) noexcept {
-    return std::ranges::find(kKindNames, kind, &std::pair<std::string_view, Catalog::Kind>::second)->first;
-}
+std::string_view ContentTool::describeKind(Catalog::Kind kind) noexcept {
+    switch (kind) {
+    case Catalog::Kind::File:
+        return "data";
+    case Catalog::Kind::LuaBytecode:
+        return "Lua bytecode";
+    }
 
-std::string_view ContentTool::getDomainName(Manifest::Domain domain) noexcept {
-    return std::ranges::find(kDomainNames, domain, &std::pair<std::string_view, Manifest::Domain>::second)->first;
+    return "data";
 }
 
 } // namespace haylen::content

@@ -39,7 +39,7 @@ core::Json HotReloadPlugin::Report::toJson() const {
     core::Json rejections = core::Json::array();
     for (const Rejection& rejection : rejected) {
         core::Json error = rejection.error.toJson();
-        error["phase"] = core::Engine::kPhaseNames[static_cast<std::size_t>(core::Engine::Phase::Reload)];
+        error["phase"] = core::EnumNames<core::Engine::Phase>::name(core::Engine::Phase::Reload);
         rejections.push_back({{"path", rejection.path}, {"error", std::move(error)}});
     }
     return {{"restarted", false}, {"files", std::move(changes)}, {"modules", modules}, {"restored", restored}, {"assets", assets}, {"rejected", std::move(rejections)}, {"resumed", resumed}, {"milliseconds", milliseconds}};

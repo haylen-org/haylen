@@ -854,23 +854,23 @@ TEST(ViewportTest, LandsOnWholePixels) {
 
 // Each enum keeps its names in one place, which Lua, asset options and `haylen.json` all read, and every value reads back as the name it came from.
 TEST(GraphicsNamesTest, ParsesAndNamesBlendFilterWrapAndScalingValues) {
-    EXPECT_EQ(graphics::BlendMode::parse("additive"), graphics::BlendMode::Type::Additive);
-    EXPECT_EQ(graphics::BlendMode::name(graphics::BlendMode::Type::Screen), "screen");
-    EXPECT_FALSE(graphics::BlendMode::parse("burn").has_value());
-    EXPECT_FALSE(graphics::Texture::filterFromName("cubic").has_value());
-    EXPECT_FALSE(graphics::Texture::wrapFromName("diagonal").has_value());
+    EXPECT_EQ(core::EnumNames<graphics::BlendMode::Type>::fromName("additive"), graphics::BlendMode::Type::Additive);
+    EXPECT_EQ(core::EnumNames<graphics::BlendMode::Type>::name(graphics::BlendMode::Type::Screen), "screen");
+    EXPECT_FALSE(core::EnumNames<graphics::BlendMode::Type>::fromName("burn").has_value());
+    EXPECT_FALSE(core::EnumNames<graphics::Texture::Filter>::fromName("cubic").has_value());
+    EXPECT_FALSE(core::EnumNames<graphics::Texture::Wrap>::fromName("diagonal").has_value());
     EXPECT_FALSE(core::EnumNames<viewport::ScalingPolicy>::fromName("zoom").has_value());
 
     for (const std::string_view name : {"nearest", "linear"}) {
-        const std::optional<graphics::Texture::Filter> filter = graphics::Texture::filterFromName(name);
+        const std::optional<graphics::Texture::Filter> filter = core::EnumNames<graphics::Texture::Filter>::fromName(name);
         ASSERT_TRUE(filter.has_value()) << name;
-        EXPECT_EQ(graphics::Texture::filterName(*filter), name);
+        EXPECT_EQ(core::EnumNames<graphics::Texture::Filter>::name(*filter), name);
     }
 
     for (const std::string_view name : {"clamp", "repeat", "mirror", "border"}) {
-        const std::optional<graphics::Texture::Wrap> wrap = graphics::Texture::wrapFromName(name);
+        const std::optional<graphics::Texture::Wrap> wrap = core::EnumNames<graphics::Texture::Wrap>::fromName(name);
         ASSERT_TRUE(wrap.has_value()) << name;
-        EXPECT_EQ(graphics::Texture::wrapName(*wrap), name);
+        EXPECT_EQ(core::EnumNames<graphics::Texture::Wrap>::name(*wrap), name);
     }
 
     for (const std::string_view name : {"fit", "fill", "stretch", "expand", "pixelPerfect"}) {
@@ -879,8 +879,8 @@ TEST(GraphicsNamesTest, ParsesAndNamesBlendFilterWrapAndScalingValues) {
         EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::name(*policy), name);
     }
 
-    EXPECT_EQ(graphics::Texture::filterFromName("linear"), graphics::Texture::Filter::Linear);
-    EXPECT_EQ(graphics::Texture::wrapFromName("mirror"), graphics::Texture::Wrap::Mirror);
+    EXPECT_EQ(core::EnumNames<graphics::Texture::Filter>::fromName("linear"), graphics::Texture::Filter::Linear);
+    EXPECT_EQ(core::EnumNames<graphics::Texture::Wrap>::fromName("mirror"), graphics::Texture::Wrap::Mirror);
     EXPECT_EQ(core::EnumNames<viewport::ScalingPolicy>::fromName("pixelPerfect"), viewport::ScalingPolicy::PixelPerfect);
 }
 

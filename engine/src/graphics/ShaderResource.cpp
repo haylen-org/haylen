@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "graphics/ShaderPackageUniformTypes.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
 #include "haylen/port/Contract.hpp"
@@ -285,7 +286,7 @@ void ShaderResource::readMaterialBlocks(const ShaderPackage::Layout& layout) {
 
         blocks.push_back({.name = std::string(block.name), .slot = readSlot(block.slot, gpu::Device::kMaxBlocks), .size = readBlockSize(block.size)});
         for (const ShaderPackage::Member& member : block.members) {
-            const std::optional<Shader::UniformType> type = Shader::uniformTypeFromName(member.type);
+            const std::optional<Shader::UniformType> type = ShaderPackageUniformTypes::fromName(member.type);
             if (!type) {
                 throw ShaderPackageError(ShaderPackageError::Problem::UniformType);
             }
@@ -575,7 +576,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
 
     const ProgramInfo& info = getInfo(program);
     const gpu::Device::Capabilities& capabilities = device.getCapabilities();
-    const std::string_view api = std::ranges::find(gpu::Device::kApiNames, device.getApi(), &std::pair<std::string_view, gpu::Device::Api>::second)->first;
+    const std::string_view api = core::EnumNames<gpu::Device::Api>::name(device.getApi());
     const LayoutInfo& layout = getLayout(program, device);
     const bool samplesCubeArrays = std::ranges::find(layout.textures, gpu::Device::TextureType::CubeArray, &TextureInfo::type) != layout.textures.end();
     if (samplesCubeArrays && !capabilities.cubeArrays) {

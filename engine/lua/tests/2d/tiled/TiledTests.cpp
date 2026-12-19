@@ -137,7 +137,7 @@ TEST(TiledLuaTest, ExposesMapTilesetLayerAndPropertyDetails) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
     fixture.runLua("tiled = require('haylen.tiled') assets = require('haylen.assets') map = tiled.newMapRenderer(assets.load('maps/island.tmj')) endless = tiled.newMapRenderer(assets.load('maps/infinite.tmj'))");
 
-    EXPECT_EQ(fixture.lua("return tostring(map.infinite) .. ' ' .. map.renderOrder .. ' ' .. map.hexSideLength .. ' ' .. tostring(map.staggerX) .. ' ' .. tostring(map.staggerEven) .. ' ' .. map.parallaxOrigin.x .. ' ' .. tostring(endless.infinite)"), "false right-down 0 false false 0.0 true");
+    EXPECT_EQ(fixture.lua("return tostring(map.infinite) .. ' ' .. map.renderOrder .. ' ' .. map.hexSideLength .. ' ' .. tostring(map.staggerX) .. ' ' .. tostring(map.staggerEven) .. ' ' .. map.parallaxOrigin.x .. ' ' .. tostring(endless.infinite)"), "false rightDown 0 false false 0.0 true");
     EXPECT_EQ(fixture.lua("local types = map.propertyTypes return types.spawn .. ' ' .. tostring(types.title)"), "Spawn nil");
     EXPECT_EQ(fixture.lua("local loot = map.properties.loot return #loot .. ' ' .. loot[1] .. ' ' .. loot[2]:toHex() .. ' ' .. loot[3] .. ' ' .. tostring(loot[4][1]) .. ' ' .. loot[4][2] .. ' ' .. loot[5].kind"), "5 3 #FF00FF00 audio/coin.ogg true maps/gem.png bat");
 

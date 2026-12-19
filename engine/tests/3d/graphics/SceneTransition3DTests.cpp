@@ -73,7 +73,7 @@ class SceneTransition3DTest : public ::testing::Test {
 // The 3D graphics plugin offers every kind to the scene manager under its own name, each one showing both scenes throughout with images whose depth takes the format of 3D views.
 TEST_F(SceneTransition3DTest, OffersEveryKindToTheSceneManagerByItsName) {
     std::set<SceneTransition3D::Kind> kinds;
-    for (const auto& [name, kind] : SceneTransition3D::kKindNames) {
+    for (const auto& [name, kind] : core::EnumNames<SceneTransition3D::Kind>::kNames) {
         kinds.insert(kind);
         const std::shared_ptr<core::TransitionEffect> effect = fixture.engine().getService<core::SceneManager>().makeEffect(name, {});
         ASSERT_NE(effect, nullptr) << name;
@@ -85,7 +85,7 @@ TEST_F(SceneTransition3DTest, OffersEveryKindToTheSceneManagerByItsName) {
         EXPECT_EQ(effect->getDepthFormat(), std::optional(getRenderer().getDepthFormat())) << name;
     }
 
-    EXPECT_EQ(kinds.size(), SceneTransition3D::kKindNames.size());
+    EXPECT_EQ(kinds.size(), core::EnumNames<SceneTransition3D::Kind>::kNames.size());
 }
 
 // A change through a transition of 3D makes images that keep the depth of their 3D views in a texture, while a transition of 2D makes images of colors alone.
@@ -108,7 +108,7 @@ TEST_F(SceneTransition3DTest, MakesTheImagesOfAChangeWithTheDepthThatItsEffectRe
 
 // Every kind draws one triangle over the screen, after the views of both scenes wrote their depths into the images, and the screen shows nothing else of the scenes.
 TEST_F(SceneTransition3DTest, DrawsEachFrameOfTheTransitionWithOneTriangleOverTheScreen) {
-    for (const auto& [name, kind] : SceneTransition3D::kKindNames) {
+    for (const auto& [name, kind] : core::EnumNames<SceneTransition3D::Kind>::kNames) {
         change(std::string(name));
         fixture.frames(3, 0.1);
         const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();

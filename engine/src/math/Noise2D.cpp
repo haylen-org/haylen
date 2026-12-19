@@ -122,11 +122,6 @@ Noise2D::Cellular Noise2D::worley(float x, float y) const noexcept {
     return result;
 }
 
-std::optional<Noise2D::Kind> Noise2D::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKinds, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKinds.end() ? std::optional<Kind>(found->second) : std::nullopt;
-}
-
 float Noise2D::sample(Kind kind, float x, float y, int octaves, float lacunarity, float gain) const noexcept {
     switch (kind) {
     case Kind::Perlin:

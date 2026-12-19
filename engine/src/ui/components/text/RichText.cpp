@@ -31,7 +31,7 @@ void RichText::describe(KindBuilder<RichText>& builder) {
     builder.property<&RichText::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
     builder.choice<Theme::kFontNames, &RichText::font>("font", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&RichText::color>("color", {.invalidation = Invalidation::kPaint, .flags = inspected});
-    builder.choice<text::Style::kAlignmentNames, &RichText::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choice<&RichText::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&RichText::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&RichText::revealSpeed>("revealSpeed", {.invalidation = Invalidation::kNone, .minimum = 0.0, .flags = animated});
     builder.property<&RichText::visibleCharacters>("visibleCharacters", {.invalidation = Invalidation::kPaint, .minimum = -1, .flags = animated});

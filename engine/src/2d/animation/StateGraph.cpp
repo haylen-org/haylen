@@ -1,5 +1,6 @@
 #include "haylen/2d/animation/StateGraph.hpp"
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/JsonNumber.hpp"
 
 #include <algorithm>
@@ -11,36 +12,6 @@
 #include <stdexcept>
 
 namespace haylen::animation2d {
-
-const std::array<std::pair<std::string_view, StateGraph::Kind>, 4> StateGraph::kKindNames{{{"number", Kind::Number}, {"boolean", Kind::Boolean}, {"trigger", Kind::Trigger}, {"vector", Kind::Vector}}};
-const std::array<std::pair<std::string_view, StateGraph::Direction>, 8> StateGraph::kDirectionNames{{
-    {"right", Direction::Right},
-    {"downRight", Direction::DownRight},
-    {"down", Direction::Down},
-    {"downLeft", Direction::DownLeft},
-    {"left", Direction::Left},
-    {"upLeft", Direction::UpLeft},
-    {"up", Direction::Up},
-    {"upRight", Direction::UpRight},
-}};
-
-std::optional<StateGraph::Kind> StateGraph::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKindNames, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKindNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view StateGraph::kindName(Kind value) noexcept {
-    return std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second)->first;
-}
-
-std::optional<StateGraph::Direction> StateGraph::directionFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kDirectionNames, name, &std::pair<std::string_view, Direction>::first);
-    return found != kDirectionNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view StateGraph::directionName(Direction value) noexcept {
-    return std::ranges::find(kDirectionNames, value, &std::pair<std::string_view, Direction>::second)->first;
-}
 
 // Parses `expression := disjunction`, `disjunction := conjunction ("or" conjunction)*`, `conjunction := negation ("and" negation)*`, `negation := "not" negation | comparison` and `comparison := operand (operator operand)?`, where an operand is a number, `true`, `false`, a parameter, `name.x`, `name.y` or an expression in parentheses.
 class StateGraph::Parser final {
@@ -61,6 +32,12 @@ class StateGraph::Parser final {
     std::vector<std::size_t> triggers;
 
   private:
+    // The operators of a comparison by their symbols, a longer symbol before a shorter one that starts it, so `<=` reads before `<`, and both `~=` and `!=` compare for a difference.
+    class Operators final : public core::EnumTable<Term::Op, Operators> {
+      public:
+        static constexpr std::array<Entry, 7> kNames{{{"==", Value::Equal}, {"~=", Value::NotEqual}, {"!=", Value::NotEqual}, {"<=", Value::LessEqual}, {">=", Value::GreaterEqual}, {"<", Value::Less}, {">", Value::Greater}}};
+    };
+
     [[noreturn]] void fail(const std::string& problem) const {
         throw std::invalid_argument("The condition \"" + std::string(text) + "\" of " + std::string(context) + " " + problem + ".");
     }
@@ -124,8 +101,7 @@ class StateGraph::Parser final {
     std::size_t comparison() {
         const std::size_t left = operand();
         skipSpaces();
-        static constexpr std::array<std::pair<std::string_view, Term::Op>, 7> kOperators{{{"==", Term::Op::Equal}, {"~=", Term::Op::NotEqual}, {"!=", Term::Op::NotEqual}, {"<=", Term::Op::LessEqual}, {">=", Term::Op::GreaterEqual}, {"<", Term::Op::Less}, {">", Term::Op::Greater}}};
-        for (const auto& [symbol, op] : kOperators) {
+        for (const auto& [symbol, op] : Operators::kNames) {
             if (text.substr(position, symbol.size()) == symbol) {
                 position += symbol.size();
                 return add({.op = op, .left = left, .right = operand()});
@@ -273,7 +249,7 @@ StateGraph StateGraph::parse(const core::Json& description) {
 
             state.by = by->slot;
             for (const auto& [direction, animation] : set.items()) {
-                const std::optional<Direction> found = directionFromName(direction);
+                const std::optional<Direction> found = core::EnumNames<Direction>::fromName(direction);
                 if (!found || !animation.is_string()) {
                     throw std::invalid_argument("The state \"" + name + "\" names the direction \"" + direction + "\". Directions are \"right\", \"down\", \"left\" and \"up\", with \"downRight\", \"downLeft\", \"upLeft\" and \"upRight\" for eight, each with the name of an animation.");
                 }

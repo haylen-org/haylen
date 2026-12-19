@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/CurveFrame.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -63,9 +64,6 @@ class Spline3D final {
     // Returns the exact NURBS curve of the arc of the circle through three points, from `start` through `through` to `end`. Throws `std::invalid_argument` for points that are not finite or that lie on one line.
     [[nodiscard]] static Spline3D arcThrough(Vec3 start, Vec3 through, Vec3 end);
 
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
-
     [[nodiscard]] const std::vector<Vec3>& getPoints() const noexcept {
         return points;
     }
@@ -113,7 +111,6 @@ class Spline3D final {
     [[nodiscard]] std::vector<CurveFrame> getFrames(std::size_t count, Vec3 up = Vec3::up()) const;
 
   private:
-    static const std::array<std::pair<std::string_view, Kind>, 6> kKindNames;
     static constexpr std::size_t kStepsPerSegment = 32;
     static constexpr double kWholeTurn = 6.283185307179586;
     static constexpr double kTurnTolerance = 1e-6;
@@ -144,3 +141,11 @@ class Spline3D final {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Spline3D::Kind> : EnumTable<haylen::math::Spline3D::Kind> {
+    static constexpr std::array<Entry, 6> kNames{{{"linear", Value::Linear}, {"catmullRom", Value::CatmullRom}, {"quadraticBezier", Value::QuadraticBezier}, {"bezier", Value::Bezier}, {"bSpline", Value::BSpline}, {"nurbs", Value::Nurbs}}};
+};
+
+} // namespace haylen::core

@@ -8,17 +8,6 @@
 
 namespace haylen::localization {
 
-const std::array<std::pair<std::string_view, PluralRules::Category>, 6> PluralRules::kCategoryNames{{{"zero", Category::Zero}, {"one", Category::One}, {"two", Category::Two}, {"few", Category::Few}, {"many", Category::Many}, {"other", Category::Other}}};
-
-std::optional<PluralRules::Category> PluralRules::categoryFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kCategoryNames, name, &std::pair<std::string_view, Category>::first);
-    return found != kCategoryNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view PluralRules::categoryName(Category value) noexcept {
-    return std::ranges::find(kCategoryNames, value, &std::pair<std::string_view, Category>::second)->first;
-}
-
 // A rule such as `n % 10 = 2..4` holds only for whole numbers.
 bool PluralRules::Operands::isIntegerIn(std::uint64_t modulo, std::uint64_t low, std::uint64_t high) const noexcept {
     return integral && inRange(modulo == 0 ? i : i % modulo, low, high);

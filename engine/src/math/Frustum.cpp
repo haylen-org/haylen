@@ -10,17 +10,6 @@
 
 namespace haylen::math {
 
-const std::array<std::pair<std::string_view, Frustum::Containment>, 3> Frustum::kContainmentNames{{{"outside", Containment::Outside}, {"intersecting", Containment::Intersecting}, {"inside", Containment::Inside}}};
-
-std::optional<Frustum::Containment> Frustum::containmentFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kContainmentNames, name, &std::pair<std::string_view, Containment>::first);
-    return found != kContainmentNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Frustum::containmentName(Containment value) noexcept {
-    return std::ranges::find(kContainmentNames, value, &std::pair<std::string_view, Containment>::second)->first;
-}
-
 // A point is inside when its clip coordinates lie within `-w` and `w` across the view and within the range of depth along it, and each of those conditions is a plane made of the rows of the matrix. A projection without a far end gives a plane of depth with no normal, which holds every point, so the frustum leaves it out.
 Frustum Frustum::fromMatrix(const Mat4& viewProjection, Mat4::DepthRange depthRange) {
     const Vec4 x = viewProjection.getRow(0);

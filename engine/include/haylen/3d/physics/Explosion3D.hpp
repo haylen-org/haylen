@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -41,16 +42,19 @@ class Explosion3D final {
         math::Vec3 impulse{};
     };
 
-    [[nodiscard]] static std::optional<Falloff> falloffFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view falloffName(Falloff value) noexcept;
-
     // Pushes every awake or sleeping dynamic body whose shape reaches into the sphere of the blast at the point of its surface that faces the center, so a body hit off its middle spins, and returns what it pushed. Throws `std::invalid_argument` for a center that a query refuses, a radius that is not positive and finite or an impulse that is not finite, and `std::logic_error` once the world is destroyed.
     [[nodiscard]] static std::vector<Hit> explode(World& world, const Options& options);
 
   private:
-    static const std::array<std::pair<std::string_view, Falloff>, 3> kFalloffNames;
-
     [[nodiscard]] static float fade(Falloff falloff, float share) noexcept;
 };
 
 } // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::Explosion3D::Falloff> : EnumTable<haylen::physics3d::Explosion3D::Falloff> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"linear", Value::Linear}, {"quadratic", Value::Quadratic}}};
+};
+
+} // namespace haylen::core

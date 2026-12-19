@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -34,9 +35,6 @@ class Gradient final {
 
     // Spreads the colors evenly from 0 to 1. Throws `std::invalid_argument` without colors.
     [[nodiscard]] static Gradient fromColors(std::span<const math::Color> colors, Kind gradientKind = Kind::Linear);
-
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
 
     [[nodiscard]] Kind getKind() const noexcept {
         return kind;
@@ -77,8 +75,6 @@ class Gradient final {
     // Replaces the pixels of the area inside the image with the gradient laid over the whole area.
     void paint(Image& image, const Image::Area& area) const;
 
-    static constexpr std::array<std::pair<std::string_view, Kind>, 3> kKindNames{{{"linear", Kind::Linear}, {"radial", Kind::Radial}, {"conic", Kind::Conic}}};
-
   private:
     static constexpr std::array<float, 16> kDither{0.0F, 8.0F, 2.0F, 10.0F, 12.0F, 4.0F, 14.0F, 6.0F, 3.0F, 11.0F, 1.0F, 9.0F, 15.0F, 7.0F, 13.0F, 5.0F};
 
@@ -93,3 +89,11 @@ class Gradient final {
 };
 
 } // namespace haylen::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics::Gradient::Kind> : EnumTable<haylen::graphics::Gradient::Kind> {
+    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"radial", Value::Radial}, {"conic", Value::Conic}}};
+};
+
+} // namespace haylen::core

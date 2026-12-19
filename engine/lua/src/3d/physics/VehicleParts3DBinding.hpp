@@ -22,19 +22,6 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Vec3.hpp"
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::physics3d::VehicleGearbox3D::Mode> {
-    static std::optional<haylen::physics3d::VehicleGearbox3D::Mode> fromName(std::string_view name) {
-        return haylen::physics3d::VehicleGearbox3D::modeFromName(name);
-    }
-    static std::string_view name(haylen::physics3d::VehicleGearbox3D::Mode value) {
-        return haylen::physics3d::VehicleGearbox3D::modeName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::physics3d {
 
 // The parts that the vehicles of `haylen.physics3d` share in Lua: the options of the chassis, of every wheel, of the engine and of the gearbox, lists of numbers, the tables of the states of wheels and the members that every vehicle has, for the scripted helper of each vehicle type.

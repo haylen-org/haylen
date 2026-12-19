@@ -5,42 +5,6 @@
 namespace haylen::content {
 
 // clang-format off
-const std::array<std::pair<std::string_view, Error::Code>, 34> Error::kCodeNames{{
-    {"unsupportedFormat", Code::UnsupportedFormat},
-    {"unsupportedVersion", Code::UnsupportedVersion},
-    {"corruptHeader", Code::CorruptHeader},
-    {"corruptIndex", Code::CorruptIndex},
-    {"corruptChunk", Code::CorruptChunk},
-    {"corruptCatalog", Code::CorruptCatalog},
-    {"corruptManifest", Code::CorruptManifest},
-    {"invalidOffset", Code::InvalidOffset},
-    {"chunkAuthenticationFailed", Code::ChunkAuthenticationFailed},
-    {"chunkHashMismatch", Code::ChunkHashMismatch},
-    {"catalogAuthenticationFailed", Code::CatalogAuthenticationFailed},
-    {"manifestSignatureInvalid", Code::ManifestSignatureInvalid},
-    {"manifestIncompatible", Code::ManifestIncompatible},
-    {"manifestRollbackRejected", Code::ManifestRollbackRejected},
-    {"unknownKeyId", Code::UnknownKeyId},
-    {"keyUnavailable", Code::KeyUnavailable},
-    {"missingChunk", Code::MissingChunk},
-    {"missingShard", Code::MissingShard},
-    {"missingManifest", Code::MissingManifest},
-    {"luaBytecodeIncompatible", Code::LuaBytecodeIncompatible},
-    {"networkOffline", Code::NetworkOffline},
-    {"networkTimeout", Code::NetworkTimeout},
-    {"networkCancelled", Code::NetworkCancelled},
-    {"networkFailed", Code::NetworkFailed},
-    {"tlsFailed", Code::TlsFailed},
-    {"rangeUnsupported", Code::RangeUnsupported},
-    {"unexpectedHttpStatus", Code::UnexpectedHttpStatus},
-    {"updateInterrupted", Code::UpdateInterrupted},
-    {"diskFull", Code::DiskFull},
-    {"quotaExceeded", Code::QuotaExceeded},
-    {"permissionDenied", Code::PermissionDenied},
-    {"cacheCorrupt", Code::CacheCorrupt},
-    {"insufficientStorage", Code::InsufficientStorage},
-    {"storeAssetUnavailable", Code::StoreAssetUnavailable},
-}};
 // clang-format on
 
 Error::Error(Code errorCode, const std::string& message) : std::runtime_error(message), code(errorCode) {}
@@ -69,12 +33,7 @@ bool Error::isRetryable() const noexcept {
 }
 
 std::string_view Error::getCodeName(Code value) noexcept {
-    return std::ranges::find(kCodeNames, value, &std::pair<std::string_view, Code>::second)->first;
-}
-
-std::optional<Error::Code> Error::findCode(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kCodeNames, name, &std::pair<std::string_view, Code>::first);
-    return found != kCodeNames.end() ? std::optional(found->second) : std::nullopt;
+    return core::EnumNames<Code>::name(value);
 }
 
 } // namespace haylen::content

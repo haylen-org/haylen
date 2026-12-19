@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -50,22 +50,6 @@ class Variant final {
 
         [[nodiscard]] bool operator==(const Object&) const noexcept = default;
     };
-
-    static constexpr std::array<std::pair<std::string_view, Kind>, 13> kKindNames{{
-        {"null", Kind::Null},
-        {"bool", Kind::Bool},
-        {"integer", Kind::Integer},
-        {"number", Kind::Number},
-        {"string", Kind::String},
-        {"vec2", Kind::Vec2},
-        {"vec3", Kind::Vec3},
-        {"vec4", Kind::Vec4},
-        {"quat", Kind::Quat},
-        {"color", Kind::Color},
-        {"object", Kind::Object},
-        {"list", Kind::List},
-        {"map", Kind::Map},
-    }};
 
     Variant() = default;
 
@@ -224,9 +208,6 @@ class Variant final {
         }
     }
 
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-
     [[nodiscard]] bool operator==(const Variant&) const = default;
 
   private:
@@ -289,13 +270,22 @@ class Variant final {
     Data data;
 };
 
-template <> struct EnumNames<Variant::Kind> {
-    static std::optional<Variant::Kind> fromName(std::string_view name) {
-        return Variant::kindFromName(name);
-    }
-    static std::string_view name(Variant::Kind value) {
-        return Variant::kindName(value);
-    }
+template <> struct EnumNames<haylen::core::Variant::Kind> : EnumTable<haylen::core::Variant::Kind> {
+    static constexpr std::array<Entry, 13> kNames{{
+        {"null", Value::Null},
+        {"bool", Value::Bool},
+        {"integer", Value::Integer},
+        {"number", Value::Number},
+        {"string", Value::String},
+        {"vec2", Value::Vec2},
+        {"vec3", Value::Vec3},
+        {"vec4", Value::Vec4},
+        {"quat", Value::Quat},
+        {"color", Value::Color},
+        {"object", Value::Object},
+        {"list", Value::List},
+        {"map", Value::Map},
+    }};
 };
 
 } // namespace haylen::core

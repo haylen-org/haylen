@@ -123,7 +123,7 @@ void StyleReader::readBox(PropertyReader& reader, BoxStyle& box) {
         readBorder(reader, "border", *value, box.border);
     }
 
-    reader.readChoice<graphics2d::Box2D::BorderAlign>("borderAlign", none, box.borderAlign, graphics2d::Box2D::kBorderAlignNames);
+    reader.readChoice<graphics2d::Box2D::BorderAlign>("borderAlign", none, box.borderAlign);
 
     if (const core::Json* value = reader.take("radius", none)) {
         box.radius = readCorners(reader, "radius", *value, slots(box, BoxStyle::Slot::RadiusTopStart));
@@ -288,7 +288,7 @@ Effects::FilterFunction StyleReader::readFilterFunction(const PropertyReader& re
 
     const std::string name = value.begin().key();
     const core::Json& argument = value.begin().value();
-    const std::optional<graphics2d::Filter2D::Kind> kind = graphics2d::Filter2D::kindFromName(name);
+    const std::optional<graphics2d::Filter2D::Kind> kind = core::EnumNames<graphics2d::Filter2D::Kind>::fromName(name);
     if (!kind) {
         reader.fail(key, kProblem);
     }
@@ -388,7 +388,7 @@ Effects::Mask StyleReader::readMask(const PropertyReader& reader, const core::Js
     core::Json shape = value;
     if (shape.contains("mode")) {
         const core::Json& mode = shape.at("mode");
-        const std::optional<graphics2d::Renderer2D::MaskMode> found = mode.is_string() ? graphics2d::Renderer2D::maskModeFromName(mode.get_ref<const std::string&>()) : std::nullopt;
+        const std::optional<graphics2d::Renderer2D::MaskMode> found = mode.is_string() ? core::EnumNames<graphics2d::Renderer2D::MaskMode>::fromName(mode.get_ref<const std::string&>()) : std::nullopt;
         if (!found) {
             reader.fail("mask", kProblem);
         }
@@ -819,7 +819,7 @@ Paint::Gradient StyleReader::readGradient(const PropertyReader& reader, std::str
     requireKeys(reader, key, value, {"gradient", "angle", "center", "radius", "stops"});
     Paint::Gradient gradient;
     const core::Json& kind = value.at("gradient");
-    const std::optional<graphics::Gradient::Kind> found = kind.is_string() ? graphics::Gradient::kindFromName(kind.get_ref<const std::string&>()) : std::nullopt;
+    const std::optional<graphics::Gradient::Kind> found = kind.is_string() ? core::EnumNames<graphics::Gradient::Kind>::fromName(kind.get_ref<const std::string&>()) : std::nullopt;
     if (!found) {
         reader.fail(key, "must name its gradient \"linear\", \"radial\" or \"conic\"");
     }
@@ -1078,7 +1078,7 @@ void StyleReader::readCornerShape(PropertyReader& reader, BoxStyle& box) {
         return;
     }
 
-    const std::optional<graphics2d::Box2D::CornerShape> found = shape->is_string() ? graphics2d::Box2D::cornerShapeFromName(shape->get_ref<const std::string&>()) : std::nullopt;
+    const std::optional<graphics2d::Box2D::CornerShape> found = shape->is_string() ? core::EnumNames<graphics2d::Box2D::CornerShape>::fromName(shape->get_ref<const std::string&>()) : std::nullopt;
     if (!found) {
         reader.fail("cornerShape", kProblem);
     }
@@ -1221,7 +1221,7 @@ float StyleReader::readNumber(const PropertyReader& reader, std::string_view key
 }
 
 graphics2d::Box2D::BorderStyle StyleReader::readBorderStyle(const PropertyReader& reader, std::string_view key, const core::Json& value) {
-    const std::optional<graphics2d::Box2D::BorderStyle> style = value.is_string() ? graphics2d::Box2D::borderStyleFromName(value.get_ref<const std::string&>()) : std::nullopt;
+    const std::optional<graphics2d::Box2D::BorderStyle> style = value.is_string() ? core::EnumNames<graphics2d::Box2D::BorderStyle>::fromName(value.get_ref<const std::string&>()) : std::nullopt;
     if (!style) {
         reader.fail(key, "must give its style as \"solid\", \"dashed\" or \"dotted\"");
     }

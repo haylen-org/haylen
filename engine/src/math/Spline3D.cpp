@@ -10,8 +10,6 @@
 
 namespace haylen::math {
 
-const std::array<std::pair<std::string_view, Spline3D::Kind>, 6> Spline3D::kKindNames{{{"linear", Kind::Linear}, {"catmullRom", Kind::CatmullRom}, {"quadraticBezier", Kind::QuadraticBezier}, {"bezier", Kind::Bezier}, {"bSpline", Kind::BSpline}, {"nurbs", Kind::Nurbs}}};
-
 Spline3D::Spline3D(std::vector<Vec3> controlPoints) : Spline3D(std::move(controlPoints), Options{}) {}
 
 Spline3D::Spline3D(std::vector<Vec3> controlPoints, const Options& options) : points(std::move(controlPoints)), kind(options.kind), closed(options.closed) {
@@ -53,15 +51,6 @@ Spline3D::Spline3D(std::vector<Vec3> controlPoints, const Options& options) : po
     }
 
     measure();
-}
-
-std::optional<Spline3D::Kind> Spline3D::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKindNames, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKindNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Spline3D::kindName(Kind value) noexcept {
-    return std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second)->first;
 }
 
 // The ellipse is an affine image of the unit circle, which rational quadratic Bezier pieces of at most a quarter turn draw exactly: the middle point of each piece lies where the tangents at its ends cross, with the cosine of half its turn as its weight.

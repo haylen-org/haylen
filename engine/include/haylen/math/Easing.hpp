@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 namespace haylen::math {
 
 // The standard easing curves, which map progress from 0 to 1 onto an eased 0 to 1.
@@ -110,9 +111,25 @@ class Easing final {
     [[nodiscard]] static float circIn(float t) noexcept;
     [[nodiscard]] static float bounceIn(float t) noexcept;
     [[nodiscard]] static float bounceOut(float t) noexcept;
-
-    static const std::array<std::pair<std::string_view, Type>, 31> kNames;
-    static const std::array<std::pair<std::string_view, StepPosition>, 4> kStepPositions;
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Easing::Type> : EnumTable<haylen::math::Easing::Type> {
+    static constexpr std::array<Entry, 31> core::EnumNames<Type>::kNames{{
+        {"linear", Value::Linear}, {"sineIn", Value::SineIn}, {"sineOut", Value::SineOut}, {"sineInOut", Value::SineInOut}, {"quadIn", Value::QuadIn}, {"quadOut", Value::QuadOut}, {"quadInOut", Value::QuadInOut}, {"cubicIn", Value::CubicIn}, {"cubicOut", Value::CubicOut}, {"cubicInOut", Value::CubicInOut}, {"quartIn", Value::QuartIn}, {"quartOut", Value::QuartOut}, {"quartInOut", Value::QuartInOut}, {"quintIn", Value::QuintIn}, {"quintOut", Value::QuintOut}, {"quintInOut", Value::QuintInOut}, {"expoIn", Value::ExpoIn}, {"expoOut", Value::ExpoOut}, {"expoInOut", Value::ExpoInOut}, {"circIn", Value::CircIn}, {"circOut", Value::CircOut}, {"circInOut", Value::CircInOut}, {"backIn", Value::BackIn}, {"backOut", Value::BackOut}, {"backInOut", Value::BackInOut}, {"elasticIn", Value::ElasticIn}, {"elasticOut", Value::ElasticOut}, {"elasticInOut", Value::ElasticInOut}, {"bounceIn", Value::BounceIn}, {"bounceOut", Value::BounceOut}, {"bounceInOut", Value::BounceInOut},
+    }};
+};
+
+template <> struct EnumNames<haylen::math::Easing::StepPosition> : EnumTable<haylen::math::Easing::StepPosition> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"start", Value::Start},
+        {"end", Value::End},
+        {"both", Value::Both},
+        {"none", Value::None},
+    }};
+};
+
+} // namespace haylen::core

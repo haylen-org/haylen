@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/debug/Counters.hpp"
 
 namespace haylen::core {
@@ -40,10 +41,6 @@ class StatsDisplay final {
 
     static constexpr std::size_t kItemCount = 8;
 
-    [[nodiscard]] static std::optional<Mode> modeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view modeName(Mode value) noexcept;
-    [[nodiscard]] static std::optional<Item> itemFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view itemName(Item value) noexcept;
     [[nodiscard]] static std::vector<Item> getDefaultItems();
 
     [[nodiscard]] bool isShowing(Item item) const noexcept {
@@ -58,10 +55,7 @@ class StatsDisplay final {
     // Draws the lines in the bottom left corner of the safe area above everything else, sized in points so they read the same at any design resolution. The text takes new numbers a few times per second, so they stay readable, and right away when the display did not draw the frame before or its items changed.
     void drawCompact(core::Engine& engine, const Counters& rendering);
 
-    static constexpr std::array<std::pair<std::string_view, Item>, kItemCount> kItemNames{{{"frameRate", Item::FrameRate}, {"drawCalls", Item::DrawCalls}, {"geometry", Item::Geometry}, {"memory", Item::Memory}, {"counters", Item::Counters}, {"physics", Item::Physics}, {"particles", Item::Particles}, {"audio", Item::Audio}}};
-
   private:
-    static const std::array<std::pair<std::string_view, Mode>, 3> kModeNames;
     static constexpr double kRefreshSeconds = 0.25;
     static constexpr float kTextSize = 13.0F;
     static constexpr float kPadding = 6.0F;
@@ -80,3 +74,15 @@ class StatsDisplay final {
 };
 
 } // namespace haylen::debug
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::debug::StatsDisplay::Mode> : EnumTable<haylen::debug::StatsDisplay::Mode> {
+    static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"compact", Value::Compact}, {"full", Value::Full}}};
+};
+
+template <> struct EnumNames<haylen::debug::StatsDisplay::Item> : EnumTable<haylen::debug::StatsDisplay::Item> {
+    static constexpr std::array<Entry, 8> kNames{{{"frameRate", Value::FrameRate}, {"drawCalls", Value::DrawCalls}, {"geometry", Value::Geometry}, {"memory", Value::Memory}, {"counters", Value::Counters}, {"physics", Value::Physics}, {"particles", Value::Particles}, {"audio", Value::Audio}}};
+};
+
+} // namespace haylen::core

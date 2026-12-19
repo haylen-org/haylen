@@ -119,10 +119,10 @@ void BoxBinding::readBorder(lua_State* L, Box2D::Border& border) {
         side = {.width = width, .color = color};
     }
 
-    for (std::size_t index = 0; index < kSideNames.size(); ++index) {
-        lua_getfield(L, table, kSideNames[index].data());
+    for (std::size_t index = 0; index < kSideKeys.size(); ++index) {
+        lua_getfield(L, table, kSideKeys[index].data());
         if (!lua_isnil(L, -1)) {
-            readSide(L, kSideNames[index], border.sides[index]);
+            readSide(L, kSideKeys[index], border.sides[index]);
         }
 
         lua_pop(L, 1);

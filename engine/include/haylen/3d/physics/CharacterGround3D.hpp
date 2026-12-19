@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -38,14 +39,16 @@ struct CharacterGround3D {
     math::Vec3 velocity{};
     std::optional<Body> body{};
 
-    [[nodiscard]] static std::optional<State> stateFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view stateName(State value) noexcept;
-
     // The ground that a backend found, with the body of the world under it, or no body when it is gone.
     [[nodiscard]] static CharacterGround3D resolve(World& world, const Found& found);
-
-  private:
-    static const std::array<std::pair<std::string_view, State>, 4> kStateNames;
 };
 
 } // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::CharacterGround3D::State> : EnumTable<haylen::physics3d::CharacterGround3D::State> {
+    static constexpr std::array<Entry, 4> kNames{{{"onGround", Value::OnGround}, {"onSteepGround", Value::OnSteepGround}, {"notSupported", Value::NotSupported}, {"inAir", Value::InAir}}};
+};
+
+} // namespace haylen::core

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "haylen/audio/Effect.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::audio {
 
@@ -88,3 +89,11 @@ class Filter final : public Effect {
 };
 
 } // namespace haylen::audio
+
+namespace haylen::core {
+
+template <> struct EnumNames<audio::Filter::Kind> : EnumTable<audio::Filter::Kind> {
+    static constexpr std::array<Entry, 7> kNames{{{"lowpass", Value::Lowpass}, {"highpass", Value::Highpass}, {"bandpass", Value::Bandpass}, {"notch", Value::Notch}, {"peak", Value::Peak}, {"lowShelf", Value::LowShelf}, {"highShelf", Value::HighShelf}}};
+};
+
+} // namespace haylen::core

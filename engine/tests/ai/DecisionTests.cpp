@@ -177,8 +177,8 @@ TEST_F(BehaviorTreeTest, RejectsMalformedTrees) {
     EXPECT_THROW(BehaviorTree(BehaviorTree::parallel({BehaviorTree::wait(1.0F)}, 2)), std::invalid_argument);
     EXPECT_THROW(BehaviorTree(BehaviorTree::repeater(BehaviorTree::wait(1.0F), -1)), std::invalid_argument);
     EXPECT_THROW(BehaviorTree(BehaviorTree::retry(BehaviorTree::wait(1.0F), -2)), std::invalid_argument);
-    EXPECT_EQ(BehaviorTree::statusFromName("running"), Status::Running);
-    EXPECT_EQ(BehaviorTree::statusName(Status::Failure), "failure");
+    EXPECT_EQ(core::EnumNames<BehaviorTree::Status>::fromName("running"), Status::Running);
+    EXPECT_EQ(core::EnumNames<BehaviorTree::Status>::name(Status::Failure), "failure");
 }
 
 TEST(UtilitySelectorTest, PicksTheOptionWithTheBestScore) {
@@ -247,8 +247,8 @@ TEST(ResponseCurveTest, ShapesStayWithinZeroAndOne) {
     EXPECT_NEAR((ResponseCurve{.shape = ResponseCurve::Shape::Logistic, .slope = 10.0F, .shift = 0.5F}).evaluate(0.5F), 0.5F, 1e-5F);
     EXPECT_NEAR((ResponseCurve{.shape = ResponseCurve::Shape::Logit, .slope = 1.0F}).evaluate(0.5F), 0.5F, 1e-5F);
     EXPECT_NEAR((ResponseCurve{.shape = ResponseCurve::Shape::Normal, .slope = 1.0F, .exponent = 10.0F, .shift = 0.5F}).evaluate(0.5F), 1.0F, 1e-5F);
-    EXPECT_EQ(ResponseCurve::shapeFromName("logit"), ResponseCurve::Shape::Logit);
-    EXPECT_EQ(ResponseCurve::shapeName(ResponseCurve::Shape::Normal), "normal");
+    EXPECT_EQ(core::EnumNames<ResponseCurve::Shape>::fromName("logit"), ResponseCurve::Shape::Logit);
+    EXPECT_EQ(core::EnumNames<ResponseCurve::Shape>::name(ResponseCurve::Shape::Normal), "normal");
 }
 
 TEST(InfluenceMapTest, StampsSpreadsAndFindsExtremes) {
@@ -283,8 +283,8 @@ TEST(InfluenceMapTest, StampsSpreadsAndFindsExtremes) {
     EXPECT_THROW(allies.add(InfluenceMap(2, 2, 1.0F)), std::invalid_argument);
     EXPECT_THROW((void)allies.get(20, 0), std::out_of_range);
     EXPECT_THROW(InfluenceMap(0, 1, 1.0F), std::invalid_argument);
-    EXPECT_EQ(InfluenceMap::falloffFromName("quadratic"), InfluenceMap::Falloff::Quadratic);
-    EXPECT_EQ(InfluenceMap::falloffName(InfluenceMap::Falloff::Constant), "constant");
+    EXPECT_EQ(core::EnumNames<InfluenceMap::Falloff>::fromName("quadratic"), InfluenceMap::Falloff::Quadratic);
+    EXPECT_EQ(core::EnumNames<InfluenceMap::Falloff>::name(InfluenceMap::Falloff::Constant), "constant");
 }
 
 // A stamp without a radius reaches no cell, not even the one whose center it sits on.

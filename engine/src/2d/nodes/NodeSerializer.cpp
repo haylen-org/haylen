@@ -133,7 +133,7 @@ math::Rect NodeSerializer::rect(const core::Json& object, std::string_view key, 
 graphics::Texture::Options NodeSerializer::textureOptions(const core::Json& object, std::string_view node, std::string_view part) {
     graphics::Texture::Options options;
     if (const std::string filter = text(object, "filter", node, part); !filter.empty()) {
-        const auto found = graphics::Texture::filterFromName(filter);
+        const auto found = core::EnumNames<graphics::Texture::Filter>::fromName(filter);
         if (!found) {
             throw std::invalid_argument(describe(node, part, "filter") + " must be \"nearest\" or \"linear\".");
         }
@@ -142,7 +142,7 @@ graphics::Texture::Options NodeSerializer::textureOptions(const core::Json& obje
     }
 
     if (const std::string wrap = text(object, "wrap", node, part); !wrap.empty()) {
-        const auto found = graphics::Texture::wrapFromName(wrap);
+        const auto found = core::EnumNames<graphics::Texture::Wrap>::fromName(wrap);
         if (!found) {
             throw std::invalid_argument(describe(node, part, "wrap") + " must be \"clamp\", \"repeat\", \"mirror\" or \"border\".");
         }
@@ -255,7 +255,7 @@ NodeContent NodeSerializer::readContent(const core::Json& description, const std
         }
 
         if (const std::string align = text(*found, "align", path, "text"); !align.empty()) {
-            const auto alignment = text::Style::alignmentFromName(align);
+            const auto alignment = core::EnumNames<text::Alignment>::fromName(align);
             if (!alignment) {
                 throw std::invalid_argument(describe(path, "text", "align") + " must be \"start\", \"end\", \"left\", \"center\", \"right\" or \"fill\".");
             }
@@ -264,7 +264,7 @@ NodeContent NodeSerializer::readContent(const core::Json& description, const std
         }
 
         if (const std::string lineHeight = text(*found, "lineHeight", path, "text"); !lineHeight.empty()) {
-            const auto height = text::Style::lineHeightFromName(lineHeight);
+            const auto height = core::EnumNames<text::LineHeight>::fromName(lineHeight);
             if (!height) {
                 throw std::invalid_argument(describe(path, "text", "lineHeight") + " must be \"natural\" or \"uniform\".");
             }
@@ -301,7 +301,7 @@ NodeContent NodeSerializer::readContent(const core::Json& description, const std
         const math::Rect source = rect(*found, "source", path, "frame");
         graphics2d::NineSlice::Fill fill = graphics2d::NineSlice::Fill::Stretch;
         if (const std::string name = text(*found, "fill", path, "frame"); !name.empty()) {
-            const auto parsed = graphics2d::NineSlice::fillFromName(name);
+            const auto parsed = core::EnumNames<graphics2d::NineSlice::Fill>::fromName(name);
             if (!parsed) {
                 throw std::invalid_argument(describe(path, "frame", "fill") + " must be \"stretch\" or \"tile\".");
             }
@@ -379,11 +379,11 @@ void NodeSerializer::writeTexture(core::Json& object, const graphics::Texture& t
     object["texture"] = texturePath(texture, node);
     const graphics::Texture::Options options = texture.getOptions();
     if (options.filter != graphics::Texture::Filter::Nearest) {
-        object["filter"] = graphics::Texture::filterName(options.filter);
+        object["filter"] = core::EnumNames<graphics::Texture::Filter>::name(options.filter);
     }
 
     if (options.wrapU != graphics::Texture::Wrap::Clamp) {
-        object["wrap"] = graphics::Texture::wrapName(options.wrapU);
+        object["wrap"] = core::EnumNames<graphics::Texture::Wrap>::name(options.wrapU);
     }
 }
 
@@ -502,7 +502,7 @@ void NodeSerializer::writeContent(core::Json& object, const Node& node, const st
         put("shadowBlur", style.shadowBlur, 0.0F);
 
         if (style.align != text::Alignment::Start) {
-            part["align"] = text::Style::alignmentName(style.align);
+            part["align"] = core::EnumNames<text::Alignment>::name(style.align);
         }
 
         put("maxWidth", style.maxWidth, 0.0F);
@@ -512,7 +512,7 @@ void NodeSerializer::writeContent(core::Json& object, const Node& node, const st
         put("lineSpacing", style.lineSpacing, 1.2F);
 
         if (style.lineHeight != text::LineHeight::Natural) {
-            part["lineHeight"] = text::Style::lineHeightName(style.lineHeight);
+            part["lineHeight"] = core::EnumNames<text::LineHeight>::name(style.lineHeight);
         }
 
         if (!style.anchor.isZero()) {
@@ -534,7 +534,7 @@ void NodeSerializer::writeContent(core::Json& object, const Node& node, const st
         part["borders"] = {borders.left, borders.top, borders.right, borders.bottom};
 
         if (frame->slice.fill != graphics2d::NineSlice::Fill::Stretch) {
-            part["fill"] = graphics2d::NineSlice::fillName(frame->slice.fill);
+            part["fill"] = core::EnumNames<graphics2d::NineSlice::Fill>::name(frame->slice.fill);
         }
 
         put("width", frame->size.x, 0.0F);

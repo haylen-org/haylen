@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "debug/Breakpoints.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Reference.hpp"
 
 namespace haylen::lua::debug {
@@ -34,7 +35,12 @@ class Tracer final {
         Pause,
         Error,
     };
-    static constexpr std::array<std::string_view, 4> kReasonNames = {"breakpoint", "step", "pause", "exception"};
+
+    // The reasons of a halt by the names that the Debug Adapter Protocol gives them.
+    class ProtocolReasons final : public haylen::core::EnumTable<Reason, ProtocolReasons> {
+      public:
+        static constexpr std::array<Entry, 4> kNames{{{"breakpoint", Value::Breakpoint}, {"step", Value::Step}, {"pause", Value::Pause}, {"exception", Value::Error}}};
+    };
 
     // A halt: the coroutine, the level of its stack where the code of the app starts, why it halts, a text that explains it and the ids of the breakpoints that halted it.
     struct Halt {

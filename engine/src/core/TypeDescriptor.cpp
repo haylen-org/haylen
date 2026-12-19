@@ -207,24 +207,4 @@ void* TypeDescriptor::toOwner(void* object, const TypeDescriptor& owner) const {
     return current;
 }
 
-std::string_view TypeDescriptor::categoryName(Category value) noexcept {
-    const auto found = std::ranges::find(kCategoryNames, value, &std::pair<std::string_view, Category>::second);
-    return found != kCategoryNames.end() ? found->first : std::string_view{};
-}
-
-std::optional<TypeDescriptor::Category> TypeDescriptor::categoryFromName(std::string_view value) noexcept {
-    const auto found = std::ranges::find(kCategoryNames, value, &std::pair<std::string_view, Category>::first);
-    return found != kCategoryNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view TypeDescriptor::originName(Origin value) noexcept {
-    const auto found = std::ranges::find(kOriginNames, value, &std::pair<std::string_view, Origin>::second);
-    return found != kOriginNames.end() ? found->first : std::string_view{};
-}
-
-std::optional<TypeDescriptor::Origin> TypeDescriptor::originFromName(std::string_view value) noexcept {
-    const auto found = std::ranges::find(kOriginNames, value, &std::pair<std::string_view, Origin>::first);
-    return found != kOriginNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
 } // namespace haylen::core

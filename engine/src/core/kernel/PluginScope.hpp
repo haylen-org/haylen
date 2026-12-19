@@ -71,7 +71,7 @@ class PluginScope final {
     void stopProcess(Member& member);
 
     // Runs the hooks of a launch phase of the started plugins of the process, until one of them asks to end the process.
-    void runLaunch(std::string_view phase, const std::optional<Kernel::Exit>& exit);
+    void runLaunch(Kernel::Phase phase, const std::optional<Kernel::Exit>& exit);
 
     // Runs the hooks of the started plugins in a stage of the frame, with the stages that plugins add inside it in their places.
     void runStage(Stage stage, HaylenStageContext context);

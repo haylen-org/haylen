@@ -12,6 +12,7 @@
 
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/ObjectEvents.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -22,6 +23,19 @@ namespace haylen::lua::physics3d {
 // Installs the `PhysicsWorld3D` class of `haylen.physics3d`.
 class WorldBinding final {
   public:
+    // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced.
+    enum class Event : std::uint8_t {
+        ContactBegin,
+        ContactPersist,
+        ContactEnd,
+        Hit,
+        SensorBegin,
+        SensorEnd,
+        BodyWake,
+        BodySleep,
+        JointBreak,
+    };
+
     static void install(lua_State* L);
 
     // Gives the Lua world object at the index its state table, which keeps the data of its bodies.
@@ -35,31 +49,6 @@ class WorldBinding final {
     static void releaseHelper(lua_State* L, int worldIndex, int helperIndex);
 
   private:
-    // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced.
-    enum class Event : std::uint8_t {
-        ContactBegin,
-        ContactPersist,
-        ContactEnd,
-        ContactHit,
-        SensorBegin,
-        SensorEnd,
-        BodyWake,
-        BodySleep,
-        JointBreak,
-    };
-
-    static constexpr std::array<std::pair<std::string_view, Event>, 9> kEventNames{{
-        {"contactBegin", Event::ContactBegin},
-        {"contactPersist", Event::ContactPersist},
-        {"contactEnd", Event::ContactEnd},
-        {"hit", Event::ContactHit},
-        {"sensorBegin", Event::SensorBegin},
-        {"sensorEnd", Event::SensorEnd},
-        {"bodyWake", Event::BodyWake},
-        {"bodySleep", Event::BodySleep},
-        {"jointBreak", Event::JointBreak},
-    }};
-
     // A property that reads a getter of the world.
     template <auto Getter> static int get(lua_State* L) {
         lua::Stack::push(L, (check(L).*Getter)());
@@ -132,3 +121,21 @@ class WorldBinding final {
 };
 
 } // namespace haylen::lua::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::physics3d::WorldBinding::Event> : EnumTable<haylen::lua::physics3d::WorldBinding::Event> {
+    static constexpr std::array<Entry, 9> kNames{{
+        {"contactBegin", Value::ContactBegin},
+        {"contactPersist", Value::ContactPersist},
+        {"contactEnd", Value::ContactEnd},
+        {"hit", Value::Hit},
+        {"sensorBegin", Value::SensorBegin},
+        {"sensorEnd", Value::SensorEnd},
+        {"bodyWake", Value::BodyWake},
+        {"bodySleep", Value::BodySleep},
+        {"jointBreak", Value::JointBreak},
+    }};
+};
+
+} // namespace haylen::core

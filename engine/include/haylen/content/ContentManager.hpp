@@ -18,6 +18,7 @@
 #include "haylen/content/PackSource.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
@@ -208,7 +209,6 @@ class ContentManager final {
     [[nodiscard]] static std::string_view getStatusName(Status value) noexcept;
 
   private:
-    static const std::array<std::pair<std::string_view, Status>, 5> kStatusNames;
     static constexpr std::chrono::milliseconds kRateInterval{500};
     static constexpr std::chrono::milliseconds kSurveyInterval{1000};
 
@@ -323,3 +323,11 @@ class ContentManager final {
 };
 
 } // namespace haylen::content
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::content::ContentManager::Status> : EnumTable<haylen::content::ContentManager::Status> {
+    static constexpr std::array<Entry, 5> kNames{{{"idle", Value::Idle}, {"checking", Value::Checking}, {"downloading", Value::Downloading}, {"ready", Value::Ready}, {"failed", Value::Failed}}};
+};
+
+} // namespace haylen::core

@@ -29,19 +29,6 @@ template <> struct Type<haylen::graphics::Image> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics::Gradient::Kind> {
-    static std::optional<haylen::graphics::Gradient::Kind> fromName(std::string_view name) {
-        return haylen::graphics::Gradient::kindFromName(name);
-    }
-    static std::string_view name(haylen::graphics::Gradient::Kind value) {
-        return haylen::graphics::Gradient::kindName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::graphics {
 
 // Installs the `Image` class of `haylen.graphics`, pixels on the CPU. An image that work on the task pool still reads is copied before Lua changes it, so that work never sees a change, and Lua never waits for it.

@@ -43,14 +43,14 @@ TEST_F(SceneTransitionTest, DrawsNothingOfAnImageWithNoSizeLeft) {
 // The 2D graphics plugin offers every kind to the scene manager under its own name, which the scene manager gives back while the plugin runs.
 TEST_F(SceneTransitionTest, OffersEveryKindToTheSceneManagerByItsName) {
     std::set<SceneTransition::Kind> kinds;
-    for (const auto& [name, kind] : SceneTransition::kKindNames) {
+    for (const auto& [name, kind] : core::EnumNames<SceneTransition::Kind>::kNames) {
         kinds.insert(kind);
         const std::shared_ptr<core::TransitionEffect> effect = fixture.engine().getService<core::SceneManager>().makeEffect(name, {.direction = SceneTransition::Direction::Up});
         ASSERT_NE(effect, nullptr) << name;
         EXPECT_NE(dynamic_cast<SceneTransition*>(effect.get()), nullptr) << name;
     }
 
-    EXPECT_EQ(kinds.size(), SceneTransition::kKindNames.size());
+    EXPECT_EQ(kinds.size(), core::EnumNames<SceneTransition::Kind>::kNames.size());
     EXPECT_EQ(static_cast<int>(*kinds.rbegin()), static_cast<int>(SceneTransition::Kind::Pixelate));
     EXPECT_EQ(fixture.engine().getService<core::SceneManager>().makeEffect("swirl", {}), nullptr);
 }

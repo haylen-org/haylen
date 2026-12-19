@@ -9,19 +9,6 @@
 
 struct lua_State;
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics2d::Renderer2D::MaskMode> {
-    static std::optional<haylen::graphics2d::Renderer2D::MaskMode> fromName(std::string_view name) {
-        return haylen::graphics2d::Renderer2D::maskModeFromName(name);
-    }
-    static std::string_view name(haylen::graphics2d::Renderer2D::MaskMode value) {
-        return haylen::graphics2d::Renderer2D::maskModeName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::graphics2d {
 
 // The functions of `haylen.graphics2d` that draw groups as one image and masks of any shape.

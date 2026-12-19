@@ -8,27 +8,6 @@
 
 namespace haylen::physics3d {
 
-const std::array<std::pair<std::string_view, ForceField3D::Kind>, 5> ForceField3D::kKindNames{{{"radial", Kind::Radial}, {"directional", Kind::Directional}, {"vortex", Kind::Vortex}, {"wind", Kind::Wind}, {"buoyancy", Kind::Buoyancy}}};
-const std::array<std::pair<std::string_view, ForceField3D::Falloff>, 3> ForceField3D::kFalloffNames{{{"none", Falloff::None}, {"linear", Falloff::Linear}, {"inverseSquare", Falloff::InverseSquare}}};
-
-std::optional<ForceField3D::Kind> ForceField3D::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKindNames, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKindNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view ForceField3D::kindName(Kind value) noexcept {
-    return std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second)->first;
-}
-
-std::optional<ForceField3D::Falloff> ForceField3D::falloffFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFalloffNames, name, &std::pair<std::string_view, Falloff>::first);
-    return found != kFalloffNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view ForceField3D::falloffName(Falloff value) noexcept {
-    return std::ranges::find(kFalloffNames, value, &std::pair<std::string_view, Falloff>::second)->first;
-}
-
 ForceField3D::ForceField3D(World& owner, const Options& settings) : world(owner), options(settings) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");

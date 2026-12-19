@@ -7,6 +7,8 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
+
 namespace varn::log {
 enum class Level;
 }
@@ -75,6 +77,10 @@ class Log final {
     [[nodiscard]] static Level fromVarnLevel(varn::log::Level value) noexcept;
     [[nodiscard]] static varn::log::Level toVarnLevel(Level value) noexcept;
     static void dispatch(varn::log::Level level, std::string_view line);
+};
+
+template <> struct EnumNames<Log::Level> : EnumTable<Log::Level> {
+    static constexpr std::array<Entry, 4> kNames{{{"debug", Value::Debug}, {"info", Value::Info}, {"warning", Value::Warning}, {"error", Value::Error}}};
 };
 
 } // namespace haylen::core

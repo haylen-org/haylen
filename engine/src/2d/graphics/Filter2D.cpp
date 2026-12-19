@@ -48,7 +48,7 @@ void Filter2D::add(const Function& function) {
     const bool unit = function.kind == Kind::Grayscale || function.kind == Kind::Invert || function.kind == Kind::Sepia;
     const bool signedAmount = function.kind == Kind::HueRotate || function.kind == Kind::ColorMatrix;
     if (!std::isfinite(function.amount) || (!signedAmount && function.amount < 0.0F) || (unit && function.amount > 1.0F)) {
-        throw std::invalid_argument(std::format("The filter function \"{}\" needs an amount of zero or more{}.", kindName(function.kind), unit ? ", up to 1" : ""));
+        throw std::invalid_argument(std::format("The filter function \"{}\" needs an amount of zero or more{}.", core::EnumNames<Kind>::name(function.kind), unit ? ", up to 1" : ""));
     }
 
     if (function.kind == Kind::Blur) {
@@ -122,16 +122,6 @@ Filter2D::ColorMatrix Filter2D::getMatrix(const Function& function) noexcept {
     }
 
     return {};
-}
-
-std::optional<Filter2D::Kind> Filter2D::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKindNames, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKindNames.end() ? std::optional<Kind>(found->second) : std::nullopt;
-}
-
-std::string_view Filter2D::kindName(Kind value) noexcept {
-    const auto found = std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second);
-    return found != kKindNames.end() ? found->first : std::string_view{};
 }
 
 } // namespace haylen::graphics2d

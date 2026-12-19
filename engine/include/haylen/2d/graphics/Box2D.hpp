@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -103,17 +104,22 @@ struct Box2D {
 
     // Sets one width and one color for every side of the border.
     void setBorder(float width, math::Color color) noexcept;
-
-    [[nodiscard]] static std::optional<CornerShape> cornerShapeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view cornerShapeName(CornerShape value) noexcept;
-    [[nodiscard]] static std::optional<BorderStyle> borderStyleFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view borderStyleName(BorderStyle value) noexcept;
-    [[nodiscard]] static std::optional<BorderAlign> borderAlignFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view borderAlignName(BorderAlign value) noexcept;
-
-    static constexpr std::array<std::pair<std::string_view, CornerShape>, 4> kCornerShapeNames{{{"round", CornerShape::Round}, {"cut", CornerShape::Cut}, {"superellipse", CornerShape::Superellipse}, {"continuous", CornerShape::Continuous}}};
-    static constexpr std::array<std::pair<std::string_view, BorderStyle>, 3> kBorderStyleNames{{{"solid", BorderStyle::Solid}, {"dashed", BorderStyle::Dashed}, {"dotted", BorderStyle::Dotted}}};
-    static constexpr std::array<std::pair<std::string_view, BorderAlign>, 3> kBorderAlignNames{{{"inside", BorderAlign::Inside}, {"center", BorderAlign::Center}, {"outside", BorderAlign::Outside}}};
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::Box2D::CornerShape> : EnumTable<haylen::graphics2d::Box2D::CornerShape> {
+    static constexpr std::array<Entry, 4> kNames{{{"round", Value::Round}, {"cut", Value::Cut}, {"superellipse", Value::Superellipse}, {"continuous", Value::Continuous}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::Box2D::BorderStyle> : EnumTable<haylen::graphics2d::Box2D::BorderStyle> {
+    static constexpr std::array<Entry, 3> kNames{{{"solid", Value::Solid}, {"dashed", Value::Dashed}, {"dotted", Value::Dotted}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::Box2D::BorderAlign> : EnumTable<haylen::graphics2d::Box2D::BorderAlign> {
+    static constexpr std::array<Entry, 3> kNames{{{"inside", Value::Inside}, {"center", Value::Center}, {"outside", Value::Outside}}};
+};
+
+} // namespace haylen::core

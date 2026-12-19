@@ -274,7 +274,7 @@ void DocumentParser::readAccessors() {
         accessor.componentType = *component;
         accessor.count = readInteger(require(object, "count", owner), "count", owner, 1, std::numeric_limits<std::uint64_t>::max());
         const std::string type = readString(object, "type", owner);
-        const std::optional<Accessor::Type> found = FormatNames::findAccessorType(type);
+        const std::optional<Accessor::Type> found = FormatNames::AccessorTypes::fromName(type);
         if (!found) {
             diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("type", owner) + " holds \"" + type + "\", which is none of \"SCALAR\", \"VEC2\", \"VEC3\", \"VEC4\", \"MAT2\", \"MAT3\" and \"MAT4\"");
         }
@@ -613,7 +613,7 @@ void DocumentParser::readMaterials() {
         }
 
         if (const std::optional<std::string> mode = readOptionalString(object, "alphaMode", owner)) {
-            const std::optional<Material::AlphaMode> alphaMode = FormatNames::findAlphaMode(*mode);
+            const std::optional<Material::AlphaMode> alphaMode = FormatNames::AlphaModes::fromName(*mode);
             if (!alphaMode) {
                 diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("alphaMode", owner) + " holds \"" + *mode + "\", which is none of \"OPAQUE\", \"MASK\" and \"BLEND\"");
             }
@@ -832,7 +832,7 @@ void DocumentParser::readCameras() {
         Camera camera;
         camera.name = readOptionalString(object, "name", owner).value_or("");
         const std::string type = readString(object, "type", owner);
-        const std::optional<Camera::Type> found = FormatNames::findCameraType(type);
+        const std::optional<Camera::Type> found = FormatNames::CameraTypes::fromName(type);
         if (!found) {
             diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("type", owner) + " holds \"" + type + "\", which is neither \"perspective\" nor \"orthographic\"");
         }
@@ -909,7 +909,7 @@ Animation DocumentParser::readAnimation(const core::Json& object, const std::str
         sampler.input = readIndex(entry, "input", samplerOwner, counts.accessors, "accessor");
         sampler.output = readIndex(entry, "output", samplerOwner, counts.accessors, "accessor");
         if (const std::optional<std::string> interpolation = readOptionalString(entry, "interpolation", samplerOwner)) {
-            const std::optional<Animation::Interpolation> found = FormatNames::findInterpolation(*interpolation);
+            const std::optional<Animation::Interpolation> found = FormatNames::Interpolations::fromName(*interpolation);
             if (!found) {
                 diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("interpolation", samplerOwner) + " holds \"" + *interpolation + "\", which is none of \"STEP\", \"LINEAR\" and \"CUBICSPLINE\"");
             }
@@ -936,7 +936,7 @@ Animation DocumentParser::readAnimation(const core::Json& object, const std::str
 
         channel.node = readOptionalIndex(*target, "node", targetOwner, counts.nodes, "node");
         const std::string path = readString(*target, "path", targetOwner);
-        const std::optional<Animation::Path> found = FormatNames::findPath(path);
+        const std::optional<Animation::Path> found = FormatNames::Paths::fromName(path);
         channel.targetExtras = readExtras(*target);
         channel.targetExtensions = readExtensions(*target, targetOwner);
         channel.extras = readExtras(entry);

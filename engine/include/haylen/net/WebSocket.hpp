@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Random.hpp"
 
@@ -124,7 +125,6 @@ class WebSocket final {
     struct Inbox;
 
     static const Options& kDefaultOptions;
-    static const std::array<std::pair<std::string_view, State>, 5> kStateNames;
     static constexpr float kMaxConnectTimeout = 3600.0F;
     static constexpr std::size_t kMaxPingPayload = 125;
     static constexpr int kAbnormalClosure = 1006;
@@ -164,3 +164,11 @@ class WebSocket final {
 };
 
 } // namespace haylen::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::net::WebSocket::State> : EnumTable<haylen::net::WebSocket::State> {
+    static constexpr std::array<Entry, 5> kNames{{{"connecting", Value::Connecting}, {"open", Value::Open}, {"closing", Value::Closing}, {"closed", Value::Closed}, {"reconnecting", Value::Reconnecting}}};
+};
+
+} // namespace haylen::core

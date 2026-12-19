@@ -11,6 +11,7 @@
 
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/lighting/Light.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
@@ -275,40 +276,58 @@ struct EmitterConfig {
     std::optional<Light> light{};
     std::optional<ParticleLights> particleLights{};
     graphics2d::DrawOrder order{};
-
-    // Every enum has one table of its names, which effect files and Lua read and write through `fromName` and `nameOf`.
-    static constexpr std::array<std::pair<std::string_view, Shape>, 11> kShapeNames{{{"point", Shape::Point}, {"circle", Shape::Circle}, {"ring", Shape::Ring}, {"rectangle", Shape::Rectangle}, {"cone", Shape::Cone}, {"ellipse", Shape::Ellipse}, {"rectangleEdge", Shape::RectangleEdge}, {"arc", Shape::Arc}, {"polygon", Shape::Polygon}, {"polyline", Shape::Polyline}, {"image", Shape::Image}}};
-    static constexpr std::array<std::pair<std::string_view, DirectionMode>, 4> kDirectionModeNames{{{"fixed", DirectionMode::Fixed}, {"outward", DirectionMode::Outward}, {"inward", DirectionMode::Inward}, {"tangent", DirectionMode::Tangent}}};
-    static constexpr std::array<std::pair<std::string_view, ColorBlend>, 2> kColorBlendNames{{{"smooth", ColorBlend::Smooth}, {"steps", ColorBlend::Steps}}};
-    static constexpr std::array<std::pair<std::string_view, TintMode>, 3> kTintModeNames{{{"random", TintMode::Random}, {"cycle", TintMode::Cycle}, {"cycleTime", TintMode::CycleTime}}};
-    static constexpr std::array<std::pair<std::string_view, FrameMode>, 4> kFrameModeNames{{{"overLife", FrameMode::OverLife}, {"loop", FrameMode::Loop}, {"loopRandomStart", FrameMode::LoopRandomStart}, {"random", FrameMode::Random}}};
-    static constexpr std::array<std::pair<std::string_view, ParticleOrder>, 2> kParticleOrderNames{{{"oldestFirst", ParticleOrder::OldestFirst}, {"newestFirst", ParticleOrder::NewestFirst}}};
-    static constexpr std::array<std::pair<std::string_view, BoundsMode>, 2> kBoundsModeNames{{{"kill", BoundsMode::Kill}, {"wrap", BoundsMode::Wrap}}};
-    static constexpr std::array<std::pair<std::string_view, Attractor::Space>, 2> kSpaceNames{{{"emitter", Attractor::Space::Emitter}, {"world", Attractor::Space::World}}};
-    static constexpr std::array<std::pair<std::string_view, Collision::Type>, 4> kCollisionTypeNames{{{"none", Collision::Type::None}, {"floor", Collision::Type::Floor}, {"bounds", Collision::Type::Bounds}, {"world", Collision::Type::World}}};
-    static constexpr std::array<std::pair<std::string_view, Collision::Result>, 3> kCollisionResultNames{{{"bounce", Collision::Result::Bounce}, {"stick", Collision::Result::Stick}, {"die", Collision::Result::Die}}};
-    static constexpr std::array<std::pair<std::string_view, SubEmitter::Trigger>, 4> kTriggerNames{{{"birth", SubEmitter::Trigger::Birth}, {"death", SubEmitter::Trigger::Death}, {"collision", SubEmitter::Trigger::Collision}, {"alive", SubEmitter::Trigger::Alive}}};
-    static constexpr std::array<std::pair<std::string_view, Light::Fade>, 3> kFadeNames{{{"none", Light::Fade::None}, {"cycle", Light::Fade::Cycle}, {"count", Light::Fade::Count}}};
-
-    template <typename Enum, std::size_t Size> [[nodiscard]] static constexpr std::optional<Enum> fromName(const std::array<std::pair<std::string_view, Enum>, Size>& names, std::string_view name) noexcept {
-        for (const auto& [text, value] : names) {
-            if (text == name) {
-                return value;
-            }
-        }
-
-        return std::nullopt;
-    }
-
-    template <typename Enum, std::size_t Size> [[nodiscard]] static constexpr std::string_view nameOf(const std::array<std::pair<std::string_view, Enum>, Size>& names, Enum value) noexcept {
-        for (const auto& [text, candidate] : names) {
-            if (candidate == value) {
-                return text;
-            }
-        }
-
-        return names.front().first;
-    }
 };
 
 } // namespace haylen::particles2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::Shape> : EnumTable<haylen::particles2d::EmitterConfig::Shape> {
+    static constexpr std::array<Entry, 11> kNames{{{"point", Value::Point}, {"circle", Value::Circle}, {"ring", Value::Ring}, {"rectangle", Value::Rectangle}, {"cone", Value::Cone}, {"ellipse", Value::Ellipse}, {"rectangleEdge", Value::RectangleEdge}, {"arc", Value::Arc}, {"polygon", Value::Polygon}, {"polyline", Value::Polyline}, {"image", Value::Image}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::DirectionMode> : EnumTable<haylen::particles2d::EmitterConfig::DirectionMode> {
+    static constexpr std::array<Entry, 4> kNames{{{"fixed", Value::Fixed}, {"outward", Value::Outward}, {"inward", Value::Inward}, {"tangent", Value::Tangent}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::ColorBlend> : EnumTable<haylen::particles2d::EmitterConfig::ColorBlend> {
+    static constexpr std::array<Entry, 2> kNames{{{"smooth", Value::Smooth}, {"steps", Value::Steps}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::TintMode> : EnumTable<haylen::particles2d::EmitterConfig::TintMode> {
+    static constexpr std::array<Entry, 3> kNames{{{"random", Value::Random}, {"cycle", Value::Cycle}, {"cycleTime", Value::CycleTime}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::FrameMode> : EnumTable<haylen::particles2d::EmitterConfig::FrameMode> {
+    static constexpr std::array<Entry, 4> kNames{{{"overLife", Value::OverLife}, {"loop", Value::Loop}, {"loopRandomStart", Value::LoopRandomStart}, {"random", Value::Random}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::ParticleOrder> : EnumTable<haylen::particles2d::EmitterConfig::ParticleOrder> {
+    static constexpr std::array<Entry, 2> kNames{{{"oldestFirst", Value::OldestFirst}, {"newestFirst", Value::NewestFirst}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::BoundsMode> : EnumTable<haylen::particles2d::EmitterConfig::BoundsMode> {
+    static constexpr std::array<Entry, 2> kNames{{{"kill", Value::Kill}, {"wrap", Value::Wrap}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::Attractor::Space> : EnumTable<haylen::particles2d::EmitterConfig::Attractor::Space> {
+    static constexpr std::array<Entry, 2> kNames{{{"emitter", Value::Emitter}, {"world", Value::World}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::Collision::Type> : EnumTable<haylen::particles2d::EmitterConfig::Collision::Type> {
+    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"floor", Value::Floor}, {"bounds", Value::Bounds}, {"world", Value::World}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::Collision::Result> : EnumTable<haylen::particles2d::EmitterConfig::Collision::Result> {
+    static constexpr std::array<Entry, 3> kNames{{{"bounce", Value::Bounce}, {"stick", Value::Stick}, {"die", Value::Die}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::SubEmitter::Trigger> : EnumTable<haylen::particles2d::EmitterConfig::SubEmitter::Trigger> {
+    static constexpr std::array<Entry, 4> kNames{{{"birth", Value::Birth}, {"death", Value::Death}, {"collision", Value::Collision}, {"alive", Value::Alive}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::Light::Fade> : EnumTable<haylen::particles2d::EmitterConfig::Light::Fade> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"cycle", Value::Cycle}, {"count", Value::Count}}};
+};
+
+} // namespace haylen::core

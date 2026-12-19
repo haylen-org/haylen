@@ -18,7 +18,7 @@ SpriteLayout::SpriteLayout(std::span<const Field> layoutFields, const SpriteInst
     for (const Field field : layoutFields) {
         const auto named = fields.begin() + static_cast<std::ptrdiff_t>(fieldCount);
         if (std::find(fields.begin(), named, field) != named) {
-            throw std::invalid_argument(std::format("A sprite layout names each field once, and \"{}\" comes twice.", fieldName(field)));
+            throw std::invalid_argument(std::format("A sprite layout names each field once, and \"{}\" comes twice.", core::EnumNames<Field>::name(field)));
         }
 
         fields[fieldCount] = field;
@@ -26,16 +26,6 @@ SpriteLayout::SpriteLayout(std::span<const Field> layoutFields, const SpriteInst
     }
 
     dataFields = std::any_of(fields.begin(), fields.begin() + static_cast<std::ptrdiff_t>(fieldCount), &SpriteLayout::isDataField);
-}
-
-std::optional<SpriteLayout::Field> SpriteLayout::fieldFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFieldNames, name, &std::pair<std::string_view, Field>::first);
-    return found != kFieldNames.end() ? std::optional<Field>(found->second) : std::nullopt;
-}
-
-std::string_view SpriteLayout::fieldName(Field value) noexcept {
-    const auto found = std::ranges::find(kFieldNames, value, &std::pair<std::string_view, Field>::second);
-    return found != kFieldNames.end() ? found->first : std::string_view{};
 }
 
 SpriteInstance SpriteLayout::makeSprite(std::span<const float> values, std::size_t index) const noexcept {

@@ -12,37 +12,6 @@
 
 namespace haylen::animation3d {
 
-const std::array<std::pair<std::string_view, Track3D::Type>, 9> Track3D::kTypeNames{{{"number", Type::Number}, {"vec2", Type::Vec2}, {"vec3", Type::Vec3}, {"vec4", Type::Vec4}, {"quat", Type::Quat}, {"color", Type::Color}, {"weights", Type::Weights}, {"boolean", Type::Boolean}, {"string", Type::String}}};
-const std::array<std::pair<std::string_view, Track3D::Interpolation>, 4> Track3D::kInterpolationNames{{{"step", Interpolation::Step}, {"linear", Interpolation::Linear}, {"cubicSpline", Interpolation::CubicSpline}, {"bezier", Interpolation::Bezier}}};
-const std::array<std::pair<std::string_view, Track3D::Storage>, 2> Track3D::kStorageNames{{{"float", Storage::Float}, {"quantized", Storage::Quantized}}};
-
-std::optional<Track3D::Type> Track3D::typeFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kTypeNames, name, &std::pair<std::string_view, Type>::first);
-    return found != kTypeNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Track3D::typeName(Type value) noexcept {
-    return std::ranges::find(kTypeNames, value, &std::pair<std::string_view, Type>::second)->first;
-}
-
-std::optional<Track3D::Interpolation> Track3D::interpolationFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kInterpolationNames, name, &std::pair<std::string_view, Interpolation>::first);
-    return found != kInterpolationNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Track3D::interpolationName(Interpolation value) noexcept {
-    return std::ranges::find(kInterpolationNames, value, &std::pair<std::string_view, Interpolation>::second)->first;
-}
-
-std::optional<Track3D::Storage> Track3D::storageFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kStorageNames, name, &std::pair<std::string_view, Storage>::first);
-    return found != kStorageNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Track3D::storageName(Storage value) noexcept {
-    return std::ranges::find(kStorageNames, value, &std::pair<std::string_view, Storage>::second)->first;
-}
-
 Track3D::Track3D(Description description) : target(std::move(description.target)), property(std::move(description.property)), type(description.type), interpolation(description.interpolation), times(std::move(description.times)), values(std::move(description.values)), handles(std::move(description.handles)), strings(std::move(description.strings)) {
     validate();
 }
@@ -73,7 +42,7 @@ void Track3D::validate() {
     validateTimes();
     const bool onlySteps = type == Type::Boolean || type == Type::String;
     if (onlySteps && interpolation != Interpolation::Step) {
-        fail(std::format("holds {} values, which change only by steps, so its interpolation is \"step\"", typeName(type)));
+        fail(std::format("holds {} values, which change only by steps, so its interpolation is \"step\"", core::EnumNames<Type>::name(type)));
     }
 
     if (type == Type::Quat && interpolation == Interpolation::Bezier) {

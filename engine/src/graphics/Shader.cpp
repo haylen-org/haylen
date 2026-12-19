@@ -19,17 +19,6 @@
 
 namespace haylen::graphics {
 
-const std::array<std::string_view, 9> Shader::kUniformTypeNames = {"float", "vec2", "vec3", "vec4", "int", "ivec2", "ivec3", "ivec4", "mat4"};
-
-std::optional<Shader::UniformType> Shader::uniformTypeFromName(std::string_view name) noexcept {
-    const auto found = std::find(kUniformTypeNames.begin(), kUniformTypeNames.end(), name);
-    return found == kUniformTypeNames.end() ? std::nullopt : std::optional(static_cast<UniformType>(found - kUniformTypeNames.begin()));
-}
-
-std::string_view Shader::uniformTypeName(UniformType type) noexcept {
-    return kUniformTypeNames[static_cast<std::size_t>(type)];
-}
-
 std::uint32_t Shader::getArrayStride(UniformType type) noexcept {
     const auto bytes = static_cast<std::uint32_t>(getComponentCount(type)) * 4U;
     return (bytes + 15U) / 16U * 16U;

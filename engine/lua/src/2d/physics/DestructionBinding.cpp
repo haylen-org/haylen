@@ -28,20 +28,6 @@ template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Terrain
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::physics2d::Explosion::Falloff> {
-    static std::optional<haylen::physics2d::Explosion::Falloff> fromName(std::string_view name) {
-        return haylen::physics2d::Explosion::falloffFromName(name);
-    }
-
-    static std::string_view name(haylen::physics2d::Explosion::Falloff value) {
-        return haylen::physics2d::Explosion::falloffName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::physics2d {
 
 haylen::physics2d::Explosion::Options DestructionBinding::readExplosion(lua_State* L, int index, haylen::physics2d::Explosion::Options options) {

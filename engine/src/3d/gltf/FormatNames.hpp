@@ -14,6 +14,7 @@
 #include "haylen/3d/gltf/Camera.hpp"
 #include "haylen/3d/gltf/Material.hpp"
 #include "haylen/3d/gltf/Sampler.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::gltf {
 
@@ -24,15 +25,40 @@ class FormatNames final {
     static constexpr double kUnitLengthThresholdVec3 = 0.00674;
     static constexpr double kUnitLengthThresholdVec4 = 0.00769;
 
+    // The types of accessors, such as `VEC3`.
+    class AccessorTypes final : public core::EnumTable<Accessor::Type, AccessorTypes> {
+      public:
+        static constexpr std::array<Entry, 7> kNames{{{"SCALAR", Value::Scalar}, {"VEC2", Value::Vec2}, {"VEC3", Value::Vec3}, {"VEC4", Value::Vec4}, {"MAT2", Value::Mat2}, {"MAT3", Value::Mat3}, {"MAT4", Value::Mat4}}};
+    };
+
+    // The alpha modes of materials, such as `MASK`.
+    class AlphaModes final : public core::EnumTable<Material::AlphaMode, AlphaModes> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"OPAQUE", Value::Opaque}, {"MASK", Value::Mask}, {"BLEND", Value::Blend}}};
+    };
+
+    // The types of cameras.
+    class CameraTypes final : public core::EnumTable<Camera::Type, CameraTypes> {
+      public:
+        static constexpr std::array<Entry, 2> kNames{{{"perspective", Value::Perspective}, {"orthographic", Value::Orthographic}}};
+    };
+
+    // The interpolations of the samplers of animations, such as `CUBICSPLINE`.
+    class Interpolations final : public core::EnumTable<Animation::Interpolation, Interpolations> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"STEP", Value::Step}, {"LINEAR", Value::Linear}, {"CUBICSPLINE", Value::CubicSpline}}};
+    };
+
+    // The properties of nodes that the channels of animations move.
+    class Paths final : public core::EnumTable<Animation::Path, Paths> {
+      public:
+        static constexpr std::array<Entry, 4> kNames{{{"translation", Value::Translation}, {"rotation", Value::Rotation}, {"scale", Value::Scale}, {"weights", Value::Weights}}};
+    };
+
     [[nodiscard]] static std::optional<Accessor::ComponentType> findComponentType(std::uint64_t value) noexcept;
-    [[nodiscard]] static std::optional<Accessor::Type> findAccessorType(std::string_view name) noexcept;
     [[nodiscard]] static std::optional<BufferView::Target> findTarget(std::uint64_t value) noexcept;
     [[nodiscard]] static std::optional<Sampler::Filter> findFilter(std::uint64_t value) noexcept;
     [[nodiscard]] static std::optional<Sampler::Wrap> findWrap(std::uint64_t value) noexcept;
-    [[nodiscard]] static std::optional<Material::AlphaMode> findAlphaMode(std::string_view name) noexcept;
-    [[nodiscard]] static std::optional<Camera::Type> findCameraType(std::string_view name) noexcept;
-    [[nodiscard]] static std::optional<Animation::Interpolation> findInterpolation(std::string_view name) noexcept;
-    [[nodiscard]] static std::optional<Animation::Path> findPath(std::string_view name) noexcept;
 
     // Names a type of accessor and a type of its components as the format writes them, such as `VEC3` of unsigned shorts, for messages.
     [[nodiscard]] static std::string describeFormat(Accessor::Type type, Accessor::ComponentType componentType, bool normalized);
@@ -45,13 +71,8 @@ class FormatNames final {
 
   private:
     static const std::array<std::pair<std::uint64_t, Accessor::ComponentType>, 6> kComponentTypes;
-    static const std::array<std::pair<std::string_view, Accessor::Type>, 7> kAccessorTypes;
     static const std::array<std::pair<std::uint64_t, Sampler::Filter>, 6> kFilters;
     static const std::array<std::pair<std::uint64_t, Sampler::Wrap>, 3> kWraps;
-    static const std::array<std::pair<std::string_view, Material::AlphaMode>, 3> kAlphaModes;
-    static const std::array<std::pair<std::string_view, Camera::Type>, 2> kCameraTypes;
-    static const std::array<std::pair<std::string_view, Animation::Interpolation>, 3> kInterpolations;
-    static const std::array<std::pair<std::string_view, Animation::Path>, 4> kPaths;
     static const std::array<std::pair<std::string_view, std::string_view>, 3> kImageExtensions;
 
     template <typename Key, typename Value, std::size_t Size> [[nodiscard]] static std::optional<Value> lookUp(const std::array<std::pair<Key, Value>, Size>& table, Key key) noexcept {

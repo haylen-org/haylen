@@ -14,6 +14,7 @@
 #include "haylen/audio/OutputSettings.hpp"
 #include "haylen/audio/Session.hpp"
 #include "haylen/content/Delivery.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/StatsDisplay.hpp"
@@ -36,6 +37,20 @@ namespace haylen::core {
 
 // App settings read from `haylen.json` before any script runs, because the window exists before `source/main.lua`.
 struct AppConfig {
+    // The category of the app in the stores and the app menus of the systems, which the tooling maps to the category of each platform.
+    enum class Category : std::uint8_t {
+        Game,
+        Entertainment,
+        Education,
+        Productivity,
+        Utility,
+        Graphics,
+        Music,
+        Video,
+        Social,
+        Developer,
+    };
+
     // A transparent window opens able to let the desktop show through its transparent pixels, which it keeps for the whole run, and clears to transparent unless `clearColor` says otherwise. The desktop options change at run time through the window, and `position` places the window when it opens. The status bar of phones and tablets launches as `statusBar` says, and the engine paints `statusBarColor` behind it while it shows. The system gestures at the edges of phones and tablets follow `systemGestures`.
     struct Window {
         std::string title = "Haylen";
@@ -242,16 +257,11 @@ struct AppConfig {
     [[nodiscard]] static EnginePlugins readEnginePlugins(const io::Package& package);
     [[nodiscard]] Json toJson() const;
 
-    [[nodiscard]] static std::optional<content::Delivery> deliveryFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view deliveryName(content::Delivery value) noexcept;
-
     // The largest build number, the largest version code that Google Play takes.
     static constexpr std::uint32_t kMaxBuild = 2'100'000'000;
 
   private:
     static const std::array<std::string_view, 32> kKeys;
-    static const std::array<std::pair<std::string_view, content::Delivery>, 3> kDeliveryNames;
-    static const std::array<std::string_view, 10> kCategoryNames;
 
     template <typename T> static void readValue(const Json& object, std::string_view section, const char* key, T& target);
     [[nodiscard]] static std::string readName(const Json& document);
@@ -285,6 +295,10 @@ struct AppConfig {
     [[nodiscard]] static bool isPluginId(std::string_view text) noexcept;
     [[nodiscard]] static platform::Orientation orientationFromName(const std::string& text);
     [[nodiscard]] static audio::Session::Category sessionCategoryFromName(const std::string& text);
+};
+
+template <> struct EnumNames<haylen::core::AppConfig::Category> : EnumTable<haylen::core::AppConfig::Category> {
+    static constexpr std::array<Entry, 10> kNames{{{"game", Value::Game}, {"entertainment", Value::Entertainment}, {"education", Value::Education}, {"productivity", Value::Productivity}, {"utility", Value::Utility}, {"graphics", Value::Graphics}, {"music", Value::Music}, {"video", Value::Video}, {"social", Value::Social}, {"developer", Value::Developer}}};
 };
 
 } // namespace haylen::core

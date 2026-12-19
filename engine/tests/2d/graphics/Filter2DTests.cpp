@@ -78,11 +78,11 @@ TEST_F(Filter2DTest, CombinesBlursAndKeepsTheDropShadowApart) {
 
 TEST_F(Filter2DTest, NamesEveryFunction) {
     for (const auto& [name, kind] : Filter2D::kKindNames) {
-        EXPECT_EQ(Filter2D::kindFromName(name), kind);
-        EXPECT_EQ(Filter2D::kindName(kind), name);
+        EXPECT_EQ(core::EnumNames<Filter2D::Kind>::fromName(name), kind);
+        EXPECT_EQ(core::EnumNames<Filter2D::Kind>::name(kind), name);
     }
 
-    EXPECT_FALSE(Filter2D::kindFromName("glow"));
+    EXPECT_FALSE(core::EnumNames<Filter2D::Kind>::fromName("glow"));
 }
 
 TEST_F(Filter2DTest, RejectsAmountsItCannotDraw) {

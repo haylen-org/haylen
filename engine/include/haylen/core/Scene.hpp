@@ -10,6 +10,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ProcessMode.hpp"
@@ -37,10 +38,6 @@ class Scene {
     };
 
     virtual ~Scene() = default;
-
-    // Resolves the state names `created`, `loading`, `loaded`, `entering`, `active`, `covered`, `exiting`, `exited` and `unloaded`.
-    [[nodiscard]] static std::optional<State> stateFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view stateName(State value) noexcept;
 
     // The name the debug overlay shows the scene by, `Scene` unless the scene gives one.
     [[nodiscard]] virtual std::string getName() const;
@@ -110,12 +107,14 @@ class Scene {
   private:
     friend class SceneManager;
 
-    static const std::array<std::pair<std::string_view, State>, 9> kStateNames;
-
     State state = State::Created;
     std::shared_ptr<SceneLoad> loading;
     ConnectionScope connections;
     LifetimeSource lifetime;
+};
+
+template <> struct EnumNames<haylen::core::Scene::State> : EnumTable<haylen::core::Scene::State> {
+    static constexpr std::array<Entry, 9> kNames{{{"created", Value::Created}, {"loading", Value::Loading}, {"loaded", Value::Loaded}, {"entering", Value::Entering}, {"active", Value::Active}, {"covered", Value::Covered}, {"exiting", Value::Exiting}, {"exited", Value::Exited}, {"unloaded", Value::Unloaded}}};
 };
 
 } // namespace haylen::core

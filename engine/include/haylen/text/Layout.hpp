@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Color.hpp"
@@ -136,3 +137,11 @@ struct Layout {
 };
 
 } // namespace haylen::text
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::text::Layout::Box::Kind> : EnumTable<haylen::text::Layout::Box::Kind> {
+    static constexpr std::array<Entry, 6> kNames{{{"background", Value::Background}, {"underline", Value::Underline}, {"strike", Value::Strike}, {"rule", Value::Rule}, {"cellBackground", Value::CellBackground}, {"cellBorder", Value::CellBorder}}};
+};
+
+} // namespace haylen::core

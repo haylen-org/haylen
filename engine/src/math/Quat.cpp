@@ -7,17 +7,6 @@
 
 namespace haylen::math {
 
-const std::array<std::pair<std::string_view, Quat::EulerOrder>, 6> Quat::kEulerOrderNames{{{"xyz", EulerOrder::Xyz}, {"xzy", EulerOrder::Xzy}, {"yxz", EulerOrder::Yxz}, {"yzx", EulerOrder::Yzx}, {"zxy", EulerOrder::Zxy}, {"zyx", EulerOrder::Zyx}}};
-
-std::optional<Quat::EulerOrder> Quat::eulerOrderFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kEulerOrderNames, name, &std::pair<std::string_view, EulerOrder>::first);
-    return found != kEulerOrderNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Quat::eulerOrderName(EulerOrder value) noexcept {
-    return std::ranges::find(kEulerOrderNames, value, &std::pair<std::string_view, EulerOrder>::second)->first;
-}
-
 Quat Quat::fromAxisAngle(Vec3 axis, float angle) {
     const Vec3 direction = axis.getNormalized() * Math::sin(angle * 0.5F);
     return {direction.x, direction.y, direction.z, Math::cos(angle * 0.5F)};
@@ -39,7 +28,7 @@ Quat Quat::fromAxis(char axis, float angle) noexcept {
 
 // The name of the order spells the axes from the outer turn to the inner one, so the product follows it from left to right.
 Quat Quat::fromEuler(Vec3 angles, EulerOrder order) {
-    const std::string_view axes = eulerOrderName(order);
+    const std::string_view axes = core::EnumNames<EulerOrder>::name(order);
     Quat rotation;
     for (const char axis : axes) {
         const float angle = axis == 'x' ? angles.x : (axis == 'y' ? angles.y : angles.z);

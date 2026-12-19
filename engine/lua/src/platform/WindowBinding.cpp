@@ -95,7 +95,7 @@ void WindowBinding::pushFoldChanged(lua_State* L, const haylen::core::Engine::Wi
     const std::vector<haylen::math::Rect> areas = value ? value->getSegments(size) : std::vector<haylen::math::Rect>{{0.0F, 0.0F, size.x, size.y}};
 
     lua_createtable(L, 0, 3);
-    lua::Stack::push(L, haylen::platform::Fold::postureName(value ? value->getPosture() : haylen::platform::Fold::Posture::Flat));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Fold::Posture>::name(value ? value->getPosture() : haylen::platform::Fold::Posture::Flat));
     lua_setfield(L, -2, "posture");
     lua_createtable(L, static_cast<int>(areas.size()), 0);
     for (std::size_t index = 0; index < areas.size(); ++index) {
@@ -109,9 +109,9 @@ void WindowBinding::pushFoldChanged(lua_State* L, const haylen::core::Engine::Wi
     }
 
     pushArea(L, viewport, value->bounds);
-    lua::Stack::push(L, haylen::platform::Fold::axisName(value->axis));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Fold::Axis>::name(value->axis));
     lua_setfield(L, -2, "axis");
-    lua::Stack::push(L, haylen::platform::Fold::stateName(value->state));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Fold::State>::name(value->state));
     lua_setfield(L, -2, "state");
     lua::Stack::push(L, value->separating);
     lua_setfield(L, -2, "separating");
@@ -262,9 +262,9 @@ int WindowBinding::fold(lua_State* L) {
     lua_createtable(L, 0, 5);
     lua::Stack::push(L, toDesign(engine.getViewport(), value->bounds));
     lua_setfield(L, -2, "bounds");
-    lua::Stack::push(L, haylen::platform::Fold::axisName(value->axis));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Fold::Axis>::name(value->axis));
     lua_setfield(L, -2, "axis");
-    lua::Stack::push(L, haylen::platform::Fold::stateName(value->state));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Fold::State>::name(value->state));
     lua_setfield(L, -2, "state");
     lua::Stack::push(L, value->separating);
     lua_setfield(L, -2, "separating");
@@ -275,7 +275,7 @@ int WindowBinding::fold(lua_State* L) {
 
 int WindowBinding::posture(lua_State* L) {
     const std::optional<haylen::platform::Fold> value = lua::Runtime::getEngine(L).getFold();
-    lua::Stack::push(L, haylen::platform::Fold::postureName(value ? value->getPosture() : haylen::platform::Fold::Posture::Flat));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Fold::Posture>::name(value ? value->getPosture() : haylen::platform::Fold::Posture::Flat));
     return 1;
 }
 

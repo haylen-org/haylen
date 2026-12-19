@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::text {
@@ -47,8 +48,12 @@ class HighlightRules final {
         std::uint32_t followedToken = 0;
     };
 
-    // The built-in rules `lua`, `json` and `shader`, for Lua, JSON and the Haylen shader language.
-    static const std::array<std::string_view, 3> kBuiltInNames;
+    // The built-in rules, for Lua, JSON and the Haylen shader language.
+    enum class BuiltIn : std::uint8_t {
+        Lua,
+        Json,
+        Shader,
+    };
 
     static constexpr std::size_t kMaxTokens = 256;
     static constexpr std::size_t kMaxRegions = 64;
@@ -119,3 +124,11 @@ class HighlightRules final {
 };
 
 } // namespace haylen::text
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::text::HighlightRules::BuiltIn> : EnumTable<haylen::text::HighlightRules::BuiltIn> {
+    static constexpr std::array<Entry, 3> kNames{{{"lua", Value::Lua}, {"json", Value::Json}, {"shader", Value::Shader}}};
+};
+
+} // namespace haylen::core

@@ -14,18 +14,7 @@
 
 namespace haylen::storage {
 
-const std::array<std::pair<std::string_view, SaveSlots::ImportPolicy>, 2> SaveSlots::kImportPolicyNames{{{"replace", ImportPolicy::Replace}, {"keepNewer", ImportPolicy::KeepNewer}}};
-
 SaveSlots::SaveSlots(UserStorage& storage, std::string folder, Clock now) : userStorage(storage), directory(std::move(folder)), clock(now ? std::move(now) : Clock(&unixSeconds)) {}
-
-std::optional<SaveSlots::ImportPolicy> SaveSlots::importPolicyFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kImportPolicyNames, name, &std::pair<std::string_view, ImportPolicy>::first);
-    return found != kImportPolicyNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view SaveSlots::importPolicyName(ImportPolicy value) noexcept {
-    return std::ranges::find(kImportPolicyNames, value, &std::pair<std::string_view, ImportPolicy>::second)->first;
-}
 
 bool SaveSlots::isValidSlot(std::string_view slot) noexcept {
     const auto allowed = [](char character) { return std::isalnum(static_cast<unsigned char>(character)) != 0 || character == '-' || character == '_'; };

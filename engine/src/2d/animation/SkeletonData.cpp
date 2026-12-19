@@ -180,7 +180,7 @@ class SkeletonData::Reader final {
 
             Slot parsed{.name = name, .bone = bone(text(entry, "bone", where), "The slot \"" + name + "\""), .color = color(entry, "color", where), .attachment = text(entry, "attachment", where)};
             if (const std::string blend = text(entry, "blend", where); !blend.empty()) {
-                const std::optional<graphics::BlendMode::Type> found = graphics::BlendMode::parse(blend);
+                const std::optional<graphics::BlendMode::Type> found = core::EnumNames<graphics::BlendMode::Type>::fromName(blend);
                 if (!found) {
                     throw std::invalid_argument("The slot \"" + name + "\" has the unknown blend mode \"" + blend + "\".");
                 }
@@ -224,15 +224,14 @@ class SkeletonData::Reader final {
 
     [[nodiscard]] Attachment readAttachment(const std::string& name, const core::Json& entry, const std::string& where) const {
         requireObject(entry, "The description of " + where);
-        static const std::array<std::pair<std::string_view, Attachment::Kind>, 4> kKinds{{{"region", Attachment::Kind::Region}, {"mesh", Attachment::Kind::Mesh}, {"point", Attachment::Kind::Point}, {"boundingBox", Attachment::Kind::BoundingBox}}};
         const std::string type = text(entry, "type", where);
-        const auto kind = std::ranges::find(kKinds, type.empty() ? std::string_view("region") : std::string_view(type), &std::pair<std::string_view, Attachment::Kind>::first);
-        if (kind == kKinds.end()) {
+        const std::optional<Attachment::Kind> kind = core::EnumNames<Attachment::Kind>::fromName(type.empty() ? std::string_view("region") : std::string_view(type));
+        if (!kind) {
             throw std::invalid_argument("The type of " + where + " must be \"region\", \"mesh\", \"point\" or \"boundingBox\".");
         }
 
         Attachment attachment{
-            .kind = kind->second,
+            .kind = *kind,
             .name = name,
             .frame = text(entry, "frame", where),
             .position = {number(entry, "x", 0.0F, where), number(entry, "y", 0.0F, where)},

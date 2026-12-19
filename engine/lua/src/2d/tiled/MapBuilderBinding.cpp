@@ -29,7 +29,7 @@ int MapBuilderBinding::newMap(lua_State* L) {
     lua::Table::checkFields(L, 1, {kMapFields});
     auto map = std::make_shared<haylen::tiled::Map>();
     std::string orientation = "orthogonal";
-    std::string renderOrder = "right-down";
+    std::string renderOrder = "rightDown";
     std::string staggerAxis = "y";
     std::string staggerIndex = "odd";
     lua::Table::readField(L, 1, "orientation", orientation);
@@ -48,10 +48,10 @@ int MapBuilderBinding::newMap(lua_State* L) {
 
     lua_pop(L, 1);
 
-    const std::optional<haylen::tiled::Map::Orientation> parsedOrientation = haylen::tiled::Map::orientationFromName(orientation);
-    const std::optional<haylen::tiled::Map::RenderOrder> parsedOrder = haylen::tiled::Map::renderOrderFromName(renderOrder);
+    const std::optional<haylen::tiled::Map::Orientation> parsedOrientation = haylen::core::EnumNames<haylen::tiled::Map::Orientation>::fromName(orientation);
+    const std::optional<haylen::tiled::Map::RenderOrder> parsedOrder = haylen::core::EnumNames<haylen::tiled::Map::RenderOrder>::fromName(renderOrder);
     if (!parsedOrientation || !parsedOrder) {
-        return luaL_error(L, "A map has the orientation \"orthogonal\", \"isometric\", \"staggered\", \"hexagonal\" or \"oblique\" and the render order \"right-down\", \"right-up\", \"left-down\" or \"left-up\".");
+        return luaL_error(L, "A map has the orientation \"orthogonal\", \"isometric\", \"staggered\", \"hexagonal\" or \"oblique\" and the render order \"rightDown\", \"rightUp\", \"leftDown\" or \"leftUp\".");
     }
 
     if ((!map->infinite && (map->width < 1 || map->height < 1)) || !(map->tileSize.x > 0.0F && map->tileSize.y > 0.0F)) {

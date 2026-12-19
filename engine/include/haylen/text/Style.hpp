@@ -50,21 +50,6 @@ struct Style {
     bool pixelSnap = false;
     bool ligatures = true;
     bool code = false;
-
-    // The alignment names `start`, `end`, `left`, `center`, `right` and `fill`, the direction names `auto`, `leftToRight` and `rightToLeft`, the balance names `none`, `lastLine` and `allLines`, and the line height names `natural` and `uniform`, which Lua, markup and GUIs share.
-    static const std::array<std::pair<std::string_view, Alignment>, 6> kAlignmentNames;
-    static const std::array<std::pair<std::string_view, Direction>, 3> kDirectionNames;
-    static const std::array<std::pair<std::string_view, Balance>, 3> kBalanceNames;
-    static const std::array<std::pair<std::string_view, LineHeight>, 2> kLineHeightNames;
-
-    [[nodiscard]] static std::optional<Alignment> alignmentFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view alignmentName(Alignment value) noexcept;
-    [[nodiscard]] static std::optional<Direction> directionFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view directionName(Direction value) noexcept;
-    [[nodiscard]] static std::optional<Balance> balanceFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view balanceName(Balance value) noexcept;
-    [[nodiscard]] static std::optional<LineHeight> lineHeightFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view lineHeightName(LineHeight value) noexcept;
 };
 
 } // namespace haylen::text

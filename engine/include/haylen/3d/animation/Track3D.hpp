@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::animation3d {
 
@@ -143,13 +143,6 @@ class Track3D final {
     // Describes the track in messages, such as `the "rotation" track of "Hips"`.
     [[nodiscard]] std::string describe() const;
 
-    [[nodiscard]] static std::optional<Type> typeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view typeName(Type value) noexcept;
-    [[nodiscard]] static std::optional<Interpolation> interpolationFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view interpolationName(Interpolation value) noexcept;
-    [[nodiscard]] static std::optional<Storage> storageFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view storageName(Storage value) noexcept;
-
   private:
     // The range of one column of quantized values: the value of step zero and the size of one step.
     struct Range {
@@ -163,10 +156,6 @@ class Track3D final {
         Value,
         Out,
     };
-
-    static const std::array<std::pair<std::string_view, Type>, 9> kTypeNames;
-    static const std::array<std::pair<std::string_view, Interpolation>, 4> kInterpolationNames;
-    static const std::array<std::pair<std::string_view, Storage>, 2> kStorageNames;
 
     [[nodiscard]] std::size_t getSlotCount() const noexcept {
         return interpolation == Interpolation::CubicSpline ? 3 : 1;
@@ -222,31 +211,16 @@ class Track3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<animation3d::Track3D::Type> {
-    static std::optional<animation3d::Track3D::Type> fromName(std::string_view name) {
-        return animation3d::Track3D::typeFromName(name);
-    }
-    static std::string_view name(animation3d::Track3D::Type value) {
-        return animation3d::Track3D::typeName(value);
-    }
+template <> struct EnumNames<haylen::animation3d::Track3D::Type> : EnumTable<haylen::animation3d::Track3D::Type> {
+    static constexpr std::array<Entry, 9> kNames{{{"number", Value::Number}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"weights", Value::Weights}, {"boolean", Value::Boolean}, {"string", Value::String}}};
 };
 
-template <> struct EnumNames<animation3d::Track3D::Interpolation> {
-    static std::optional<animation3d::Track3D::Interpolation> fromName(std::string_view name) {
-        return animation3d::Track3D::interpolationFromName(name);
-    }
-    static std::string_view name(animation3d::Track3D::Interpolation value) {
-        return animation3d::Track3D::interpolationName(value);
-    }
+template <> struct EnumNames<haylen::animation3d::Track3D::Interpolation> : EnumTable<haylen::animation3d::Track3D::Interpolation> {
+    static constexpr std::array<Entry, 4> kNames{{{"step", Value::Step}, {"linear", Value::Linear}, {"cubicSpline", Value::CubicSpline}, {"bezier", Value::Bezier}}};
 };
 
-template <> struct EnumNames<animation3d::Track3D::Storage> {
-    static std::optional<animation3d::Track3D::Storage> fromName(std::string_view name) {
-        return animation3d::Track3D::storageFromName(name);
-    }
-    static std::string_view name(animation3d::Track3D::Storage value) {
-        return animation3d::Track3D::storageName(value);
-    }
+template <> struct EnumNames<haylen::animation3d::Track3D::Storage> : EnumTable<haylen::animation3d::Track3D::Storage> {
+    static constexpr std::array<Entry, 2> kNames{{{"float", Value::Float}, {"quantized", Value::Quantized}}};
 };
 
 } // namespace haylen::core

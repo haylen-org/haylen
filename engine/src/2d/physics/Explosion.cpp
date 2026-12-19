@@ -12,17 +12,6 @@
 
 namespace haylen::physics2d {
 
-const std::array<std::pair<std::string_view, Explosion::Falloff>, 3> Explosion::kFalloffNames{{{"none", Falloff::None}, {"linear", Falloff::Linear}, {"quadratic", Falloff::Quadratic}}};
-
-std::optional<Explosion::Falloff> Explosion::falloffFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFalloffNames, name, &std::pair<std::string_view, Falloff>::first);
-    return found != kFalloffNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Explosion::falloffName(Falloff value) noexcept {
-    return std::ranges::find(kFalloffNames, value, &std::pair<std::string_view, Falloff>::second)->first;
-}
-
 float Explosion::scaleAt(const Options& options, float distance) noexcept {
     const float remaining = math::Math::saturate(1.0F - distance / options.radius);
     switch (options.falloff) {

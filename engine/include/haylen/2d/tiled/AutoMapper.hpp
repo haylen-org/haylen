@@ -51,6 +51,8 @@ class AutoMapper final {
     Result apply(Map& map, math::Random& random) const;
 
   private:
+    friend class TiledNames;
+
     // The flips and rotation a layer of input ignores when it compares tiles, as gid flag bits.
     static constexpr std::uint32_t kAllFlags = Map::kFlagMask;
 

@@ -10,29 +10,7 @@
 
 namespace haylen::math {
 
-const std::array<std::pair<std::string_view, Noise3D::Basis>, 3> Noise3D::kBasisNames{{{"perlin", Basis::Perlin}, {"simplex", Basis::Simplex}, {"value", Basis::Value}}};
-
-const std::array<std::pair<std::string_view, Noise3D::Fractal>, 4> Noise3D::kFractalNames{{{"fbm", Fractal::Fbm}, {"billow", Fractal::Billow}, {"ridged", Fractal::Ridged}, {"pingPong", Fractal::PingPong}}};
-
 Noise3D::Noise3D(std::uint64_t seed) noexcept : permutation(NoiseHelper::makePermutation(seed)) {}
-
-std::optional<Noise3D::Basis> Noise3D::basisFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kBasisNames, name, &std::pair<std::string_view, Basis>::first);
-    return found != kBasisNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Noise3D::basisName(Basis value) noexcept {
-    return std::ranges::find(kBasisNames, value, &std::pair<std::string_view, Basis>::second)->first;
-}
-
-std::optional<Noise3D::Fractal> Noise3D::fractalFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFractalNames, name, &std::pair<std::string_view, Fractal>::first);
-    return found != kFractalNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Noise3D::fractalName(Fractal value) noexcept {
-    return std::ranges::find(kFractalNames, value, &std::pair<std::string_view, Fractal>::second)->first;
-}
 
 std::uint8_t Noise3D::hash(int x, int y, int z) const noexcept {
     const std::uint8_t xy = permutation[permutation[static_cast<std::size_t>(x & 255)] + static_cast<std::size_t>(y & 255)];

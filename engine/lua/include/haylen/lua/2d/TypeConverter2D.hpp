@@ -33,16 +33,13 @@
 
 namespace haylen::lua {
 
-// Reads the option tables of the types of 2D and holds the name tables of their enums, which the bindings of every 2D module share.
+// Reads the option tables of the types of 2D which the bindings of every 2D module share.
 class TypeConverter2D final {
   public:
     static constexpr std::array<std::string_view, 15> kDrawOrderFields{"layer", "depth", "sortOffset", "sortId", "visibility", "blend", "material", "partMask", "normalMap", "specular", "shininess", "emission", "lightMask", "unshaded", "distortion"};
     static constexpr std::array<std::string_view, 8> kSpriteEffectFields{"dissolve", "dissolveEdge", "dissolveSize", "dissolveColor", "outlineWidth", "outlineColor", "glowSize", "glowColor"};
     static constexpr std::array<std::string_view, 14> kSpriteInstanceFields{"x", "y", "width", "height", "source", "pivotX", "pivotY", "rotation", "tilt", "color", "flash", "flipHorizontal", "flipVertical", "flipDiagonal"};
     static constexpr std::array<std::string_view, 4> kPartColorFields{"red", "green", "blue", "yellow"};
-
-    static const TypeConverter::NameTable<haylen::graphics2d::Renderer2D::SortMode, 3> kSortModes;
-    static const TypeConverter::NameTable<haylen::graphics2d::ImageBlend::Pattern, 6> kBlendPatterns;
 
     // Option readers accept `nil` for the defaults and reject keys outside their own fields and the extra fields the caller reads from the same table.
     [[nodiscard]] static haylen::graphics2d::DrawOrder readDrawOrder(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields = {});
@@ -114,52 +111,3 @@ template <> struct Converter<haylen::graphics2d::SpriteEffect> {
 };
 
 } // namespace haylen::lua
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::animation2d::Animation::Loop> {
-    static std::optional<haylen::animation2d::Animation::Loop> fromName(std::string_view name) {
-        return haylen::animation2d::Animation::loopFromName(name);
-    }
-    static std::string_view name(haylen::animation2d::Animation::Loop value) {
-        return haylen::animation2d::Animation::loopName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics2d::Renderer2D::SortMode> {
-    static std::optional<haylen::graphics2d::Renderer2D::SortMode> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter2D::kSortModes, name);
-    }
-    static std::string_view name(haylen::graphics2d::Renderer2D::SortMode value) {
-        return lua::TypeConverter::toName(lua::TypeConverter2D::kSortModes, value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics2d::Camera::Anchor> {
-    static std::optional<haylen::graphics2d::Camera::Anchor> fromName(std::string_view name) {
-        return haylen::graphics2d::Camera::anchorFromName(name);
-    }
-    static std::string_view name(haylen::graphics2d::Camera::Anchor value) {
-        return haylen::graphics2d::Camera::anchorName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics2d::ImageBlend::Pattern> {
-    static std::optional<haylen::graphics2d::ImageBlend::Pattern> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter2D::kBlendPatterns, name);
-    }
-    static std::string_view name(haylen::graphics2d::ImageBlend::Pattern value) {
-        return lua::TypeConverter::toName(lua::TypeConverter2D::kBlendPatterns, value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics2d::NineSlice::Fill> {
-    static std::optional<haylen::graphics2d::NineSlice::Fill> fromName(std::string_view name) {
-        return haylen::graphics2d::NineSlice::fillFromName(name);
-    }
-    static std::string_view name(haylen::graphics2d::NineSlice::Fill value) {
-        return haylen::graphics2d::NineSlice::fillName(value);
-    }
-};
-
-} // namespace haylen::core

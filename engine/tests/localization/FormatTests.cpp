@@ -21,7 +21,7 @@ class PluralRulesTest : public ::testing::Test {
         std::string names;
         for (const double count : counts) {
             const PluralRules::Category category = ordinal ? PluralRules::selectOrdinal(language, count) : PluralRules::select(language, count);
-            names += (names.empty() ? "" : " ") + std::string(PluralRules::categoryName(category));
+            names += (names.empty() ? "" : " ") + std::string(core::EnumNames<PluralRules::Category>::name(category));
         }
 
         return names;
@@ -53,8 +53,8 @@ TEST_F(PluralRulesTest, PicksOrdinalCategories) {
     EXPECT_EQ(categories("fr", {1, 2}, true), "one other");
     EXPECT_EQ(categories("it", {8, 11, 9}, true), "many many other");
     EXPECT_EQ(categories("de", {1}, true), "other");
-    EXPECT_EQ(PluralRules::categoryFromName("few"), PluralRules::Category::Few);
-    EXPECT_FALSE(PluralRules::categoryFromName("several").has_value());
+    EXPECT_EQ(core::EnumNames<PluralRules::Category>::fromName("few"), PluralRules::Category::Few);
+    EXPECT_FALSE(core::EnumNames<PluralRules::Category>::fromName("several").has_value());
 }
 
 TEST(NumberFormatTest, WritesNumbersWithTheMarksOfALanguage) {

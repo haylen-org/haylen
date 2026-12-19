@@ -17,7 +17,7 @@ class Features3D final {
     // The keys of the `graphics3d` section of `haylen.json`.
     static constexpr std::array<std::string_view, 1> kKeys{"features"};
 
-    static constexpr std::array<std::string_view, 13> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "skinning", "softShadows", "transmission", "transparentViews", "vertexColors", "weightedTransparency"};
+    static constexpr std::array<std::string_view, 13> kFeatures{"alphaMask", "logarithmicDepth", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "skinning", "softShadows", "transmission", "transparentViews", "vertexColors", "weightedTransparency"};
 
     // A feature of the shaders of 3D with the features of an app that keep it, any one of them, such as the G-buffer, which the effects of the screen and the transmissive surfaces both read. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
     struct ShaderFeature {
@@ -42,7 +42,7 @@ class Features3D final {
     // The features of an app without the key, which keeps every feature.
     Features3D() noexcept;
 
-    // Reads the `graphics3d` section of `haylen.json`. Throws `std::invalid_argument` with the key as `haylen.json` writes it for a value that is no list of the names of `kNames`, or a name given twice.
+    // Reads the `graphics3d` section of `haylen.json`. Throws `std::invalid_argument` with the key as `haylen.json` writes it for a value that is no list of the names of `kFeatures`, or a name given twice.
     [[nodiscard]] static Features3D readSection(const core::Json& section);
 
     [[nodiscard]] bool has(std::string_view feature) const noexcept;

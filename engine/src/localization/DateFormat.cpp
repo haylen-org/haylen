@@ -11,17 +11,6 @@
 
 namespace haylen::localization {
 
-const std::array<std::pair<std::string_view, DateFormat::Style>, 4> DateFormat::kStyleNames{{{"short", Style::Short}, {"medium", Style::Medium}, {"long", Style::Long}, {"full", Style::Full}}};
-
-std::optional<DateFormat::Style> DateFormat::styleFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kStyleNames, name, &std::pair<std::string_view, Style>::first);
-    return found != kStyleNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view DateFormat::styleName(Style value) noexcept {
-    return std::ranges::find(kStyleNames, value, &std::pair<std::string_view, Style>::second)->first;
-}
-
 // The civil date of a day count since 1970, by the algorithm of the proleptic Gregorian calendar that the C++ library uses for its own dates.
 DateFormat::Fields DateFormat::fromUtc(std::int64_t seconds) noexcept {
     std::int64_t days = seconds / 86400;

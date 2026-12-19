@@ -13,7 +13,7 @@ namespace haylen::graphics {
 TransformHandle::TransformHandle(Gizmo& owner, Part value) : gizmo(owner), part(value) {}
 
 std::string_view TransformHandle::getName() const noexcept {
-    return kNames[static_cast<std::size_t>(part)];
+    return core::EnumNames<Part>::name(part);
 }
 
 GizmoMode TransformHandle::getMode() const noexcept {

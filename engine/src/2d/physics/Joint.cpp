@@ -13,28 +13,6 @@
 
 namespace haylen::physics2d {
 
-const std::array<std::pair<std::string_view, Joint::Type>, 8> Joint::kTypeNames{{{"distance", Type::Distance}, {"revolute", Type::Revolute}, {"prismatic", Type::Prismatic}, {"weld", Type::Weld}, {"wheel", Type::Wheel}, {"mouse", Type::Mouse}, {"motor", Type::Motor}, {"filter", Type::Filter}}};
-
-std::optional<Joint::Type> Joint::typeFromName(std::string_view name) noexcept {
-    for (const auto& [text, type] : kTypeNames) {
-        if (text == name) {
-            return type;
-        }
-    }
-
-    return std::nullopt;
-}
-
-std::string_view Joint::typeName(Type value) noexcept {
-    for (const auto& [text, type] : kTypeNames) {
-        if (type == value) {
-            return text;
-        }
-    }
-
-    return kTypeNames.front().first;
-}
-
 Joint::Joint(World* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
 
 std::uint64_t Joint::checkedId() const {

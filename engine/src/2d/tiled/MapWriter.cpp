@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "2d/tiled/MapParser.hpp"
+#include "2d/tiled/TiledNames.hpp"
 #include "haylen/2d/tiled/Layer.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/2d/tiled/Properties.hpp"
@@ -320,7 +321,7 @@ void MapWriter::collectIds(const Layer& layer, std::uint32_t& layerId, std::uint
 core::Json MapWriter::write(const Map& map, std::string_view file) {
     const std::string directory(io::Path::directory(file));
     core::Json document{
-        {"type", "map"}, {"version", "1.10"}, {"class", map.type}, {"orientation", Map::orientationName(map.orientation)}, {"renderorder", Map::renderOrderName(map.renderOrder)}, {"width", map.width}, {"height", map.height}, {"tilewidth", map.tileSize.x}, {"tileheight", map.tileSize.y}, {"infinite", map.infinite}, {"parallaxoriginx", map.parallaxOrigin.x}, {"parallaxoriginy", map.parallaxOrigin.y},
+        {"type", "map"}, {"version", "1.10"}, {"class", map.type}, {"orientation", TiledNames::Orientations::name(map.orientation)}, {"renderorder", TiledNames::RenderOrders::name(map.renderOrder)}, {"width", map.width}, {"height", map.height}, {"tilewidth", map.tileSize.x}, {"tileheight", map.tileSize.y}, {"infinite", map.infinite}, {"parallaxoriginx", map.parallaxOrigin.x}, {"parallaxoriginy", map.parallaxOrigin.y},
     };
 
     if (map.orientation == Map::Orientation::Staggered || map.orientation == Map::Orientation::Hexagonal) {

@@ -11,6 +11,7 @@
 
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -142,8 +143,6 @@ class GltfPhysicsParser3D final {
     [[nodiscard]] Description parse() const;
 
   private:
-    static const std::array<std::pair<std::string_view, ImplicitShape::Kind>, 5> kShapeKinds;
-
     // Reads the list of shapes that `KHR_implicit_shapes` keeps, which the core of glTF 2.1 holds as its `shapes`.
     [[nodiscard]] std::vector<ImplicitShape> readShapes(const core::Json& list) const;
     [[nodiscard]] ImplicitShape readShape(const core::Json& value, std::size_t index) const;
@@ -176,3 +175,11 @@ class GltfPhysicsParser3D final {
 };
 
 } // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::GltfPhysicsParser3D::ImplicitShape::Kind> : EnumTable<haylen::physics3d::GltfPhysicsParser3D::ImplicitShape::Kind> {
+    static constexpr std::array<Entry, 5> kNames{{{"sphere", Value::Sphere}, {"box", Value::Box}, {"capsule", Value::Capsule}, {"cylinder", Value::Cylinder}, {"plane", Value::Plane}}};
+};
+
+} // namespace haylen::core

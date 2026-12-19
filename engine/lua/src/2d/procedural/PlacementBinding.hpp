@@ -9,28 +9,6 @@
 #include "haylen/2d/procedural/Placement.hpp"
 #include "haylen/core/EnumNames.hpp"
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::procedural2d::Placement::Shape::Kind> {
-    static std::optional<haylen::procedural2d::Placement::Shape::Kind> fromName(std::string_view name) {
-        return haylen::procedural2d::Placement::shapeKindFromName(name);
-    }
-    static std::string_view name(haylen::procedural2d::Placement::Shape::Kind value) {
-        return haylen::procedural2d::Placement::shapeKindName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::procedural2d::Placement::Order> {
-    static std::optional<haylen::procedural2d::Placement::Order> fromName(std::string_view name) {
-        return haylen::procedural2d::Placement::orderFromName(name);
-    }
-    static std::string_view name(haylen::procedural2d::Placement::Order value) {
-        return haylen::procedural2d::Placement::orderName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::procedural2d {
 
 // Adds `place` and `placeAsync` to `haylen.procedural2d`, which place counts of entities of several kinds by the shapes they occupy, with the kinds counted from 1.

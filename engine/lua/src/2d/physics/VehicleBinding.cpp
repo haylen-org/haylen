@@ -31,20 +31,6 @@ template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::TopDown
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::physics2d::Vehicle::Drive> {
-    static std::optional<haylen::physics2d::Vehicle::Drive> fromName(std::string_view name) {
-        return haylen::physics2d::Vehicle::driveFromName(name);
-    }
-
-    static std::string_view name(haylen::physics2d::Vehicle::Drive value) {
-        return haylen::physics2d::Vehicle::driveName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::physics2d {
 
 haylen::physics2d::Vehicle& VehicleBinding::checkVehicle(lua_State* L) {

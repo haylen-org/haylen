@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::storage {
@@ -80,15 +81,11 @@ class SaveSlots final {
     // Takes a file that `exportSlot` returned and returns whether it replaced the slot. Throws `std::invalid_argument` for bytes that are not a whole slot.
     bool importSlot(std::string_view slot, std::string_view bytes, ImportPolicy policy);
 
-    [[nodiscard]] static std::optional<ImportPolicy> importPolicyFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view importPolicyName(ImportPolicy value) noexcept;
-
   private:
     static constexpr std::string_view kExtension = ".json";
     static constexpr std::string_view kBackupExtension = ".backup.json";
     static constexpr std::uint64_t kChecksumOffset = 14695981039346656037ULL;
     static constexpr std::uint64_t kChecksumPrime = 1099511628211ULL;
-    static const std::array<std::pair<std::string_view, ImportPolicy>, 2> kImportPolicyNames;
 
     [[nodiscard]] static bool isValidSlot(std::string_view slot) noexcept;
     [[nodiscard]] static std::int64_t unixSeconds();
@@ -115,3 +112,11 @@ class SaveSlots final {
 };
 
 } // namespace haylen::storage
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::storage::SaveSlots::ImportPolicy> : EnumTable<haylen::storage::SaveSlots::ImportPolicy> {
+    static constexpr std::array<Entry, 2> kNames{{{"replace", Value::Replace}, {"keepNewer", Value::KeepNewer}}};
+};
+
+} // namespace haylen::core

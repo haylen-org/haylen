@@ -2385,7 +2385,7 @@ TEST_P(GpuRenderer3DTest, BringsTheNearestSurfacesOfTheIncomingSceneInFirst) {
     const graphics::Image third = read(graphics3d::SceneTransition3D::Kind::DepthBlend, 0.3F);
     expectColor(third, kSize / 4, kSize / 2, green);
     expectColor(third, kSize * 3 / 4, kSize / 2, red);
-    for (const auto& [name, kind] : graphics3d::SceneTransition3D::kKindNames) {
+    for (const auto& [name, kind] : core::EnumNames<graphics3d::SceneTransition3D::Kind>::kNames) {
         const graphics::Image start = read(kind, 0.0F);
         expectColor(start, kSize / 4, kSize / 2, red);
         expectColor(start, kSize * 3 / 4, kSize / 2, red);
