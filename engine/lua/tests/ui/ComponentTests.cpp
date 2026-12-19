@@ -227,7 +227,7 @@ TEST_F(ComponentTest, SelectsInContainersAndCollections) {
     pointer(haylen::platform::Event::Type::MouseUp, {split.x + split.width * 0.25F, split.getCenter().y});
     frames(2);
     EXPECT_EQ(getLastEvent().name, "resize");
-    EXPECT_LT(getLastEvent().value.at("ratio").get<double>(), 0.4);
+    EXPECT_LT(getLastEvent().value.at("sizes").at(0).get<double>(), 0.4);
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"tabs:select", "list:select", "tree:toggle", "tree:select", "table:select", "split:resize"}));
 
     for (const double width : {std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), 1e300}) {
@@ -506,7 +506,7 @@ TEST_F(ComponentTest, MeasuresSplitterChildrenAtTheirShares) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [
         {"kind": "splitter", "id": "split", "children": [{"kind": "label", "id": "left", "text": ")" + text + R"("}, {"kind": "label", "text": "Short"}]},
-        {"kind": "splitter", "vertical": true, "children": [{"kind": "label", "id": "top", "text": "Top"}, {"kind": "label", "id": "bottom", "text": "Bottom"}]}
+        {"kind": "splitter", "axis": "vertical", "children": [{"kind": "label", "id": "top", "text": "Top"}, {"kind": "label", "id": "bottom", "text": "Bottom"}]}
     ]})");
     // clang-format on
     frames();
