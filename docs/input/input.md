@@ -625,6 +625,72 @@ scene.push({
 
 The same devices drive both the UI and the game. The mouse clicks buttons of the HUD and swings swords. The arrows, the gamepad and the remote move the focus of a menu and walk the hero. Two rules decide which side hears a press, so the two never fight over the same input. The pointer goes to what is under it. The keyboard, gamepads and remotes go to what has the focus.
 
+### The order of the input
+
+Every input of the player passes the same steps in a fixed order, and a press stays with the step that took it until it is released:
+
+1. The platform reports the input, and the engine turns the mouse into fingers or the fingers into the mouse when the app asks for it.
+2. The filters hear it as it arrives, in the order they were added. The first filter that takes an input keeps it from every later step.
+3. The state of the devices takes what the filters left at once, and the listeners of `input.on` hear it at the start of the next frame, the UI first and then the app.
+4. The UI answers the presses it captures, as the next sections explain.
+5. The action map reads what is left once per frame.
+
+A filter suits a plugin or an app that turns some input into something of its own before anything else sees it, such as the keys of a remote that drive a camera or a debug key that must never reach the game. The function `input.addFilter(fn, {owner})` adds one, which hears each key, character, movement of the mouse, scroll and finger as a table, with the fields of the [input events](../lua-api/input.md#events), and returns `true` to take it. A filter hears one finger at a time, so it can take one finger and leave the others to the app. A filter that takes a key, a mouse button or a finger as it goes down keeps that press: its repeats, the moves of the mouse while the button is held and its release reach that filter alone, even when the filter was removed in between. The edits of native text fields always reach their fields, and gamepads and the devices of plugins are state, so filters never hear them. A filter that fails lets the input pass and shows its error on the error screen. The filter ends with its owner or with the `Connection` it returns.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        -- F1 toggles the overlay of the app, and no scene, GUI or action ever sees it.
+        input.addFilter(function(event)
+            if event.key ~= 'f1' then
+                return false
+            end
+
+            if event.type == 'keyDown' and not event['repeat'] then
+                self.overlay = not self.overlay
+            end
+
+            return true
+        end, {owner = self})
+    end,
+})
+```
+
+A plugin of any language adds a filter through the service `haylen.input.Filters` of the [contract](../reference/contract.md), with an object that answers `filter`. Its positions are in the units of the design of the app, or in the points of a display that a plugin provides. A plugin of C++ derives from `haylen::input::FilterProvider`:
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/input/FilterProvider.hpp"
+#include "haylen/input/FiltersClient.hpp"
+
+// Takes F12, which saves a picture of the screen, so the app never hears it.
+class ScreenshotKey final : public haylen::input::FilterProvider {
+  public:
+    bool filter(const haylen::input::FilterClient::Input& input) override {
+        if (input.key != "f12") {
+            return false;
+        }
+
+        if (input.type == haylen::input::EventType::KeyDown && !input.repeat) {
+            saveScreenshot();
+        }
+
+        return true;
+    }
+};
+
+HaylenHandle addScreenshotKey(haylen::core::Engine& engine, ScreenshotKey& key, HaylenOwner owner) {
+    using haylen::input::FiltersClient;
+
+    const FiltersClient filters(engine.findObject(haylen::core::Names::intern(FiltersClient::kName)));
+    return filters.add(key.getClient(), owner);
+}
+```
+
 ### The pointer
 
 The action map reads `mouse:` bindings as released for a press that went down while the UI owned the pointer, until the button is released. So an action bound to `mouse:left` never goes down when the player clicks a HUD button. A drag that started in the game keeps its action down while it crosses the UI. The mouse functions of `haylen.input` still report every click.
