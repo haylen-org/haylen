@@ -31,12 +31,12 @@
 #include "runtime/Owners.hpp"
 #include "runtime/Probe.hpp"
 #include "runtime/ProbeLua.hpp"
-#include "runtime/WeakReference.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EnumNamesCheck.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
+#include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua {
 

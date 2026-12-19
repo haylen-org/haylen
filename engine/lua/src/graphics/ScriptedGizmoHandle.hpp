@@ -16,7 +16,7 @@
 #include "haylen/graphics/GizmoView.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "runtime/WeakReference.hpp"
+#include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua::graphics {
 

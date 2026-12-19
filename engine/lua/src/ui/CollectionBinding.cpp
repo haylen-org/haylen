@@ -21,7 +21,7 @@
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "runtime/StackScope.hpp"
+#include "toolkit/StackScope.hpp"
 #include "ui/ScriptedItemSource.hpp"
 #include "ui/ScriptedPageSource.hpp"
 #include "ui/TransformBinding.hpp"

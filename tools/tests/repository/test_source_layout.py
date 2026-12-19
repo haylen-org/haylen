@@ -7,7 +7,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class SourceLayoutTest:
-    """The sources sit where a reader looks for them and reach only what their layer allows: the source of a public header mirrors its folder, the engine names no folder of the samples or the templates, apps include only the public headers of the engine, and a macro only configures a dependency."""
+    """The sources sit where a reader looks for them and reach only what their layer allows: the source of a public header mirrors its folder, the source of a header of the Lua toolkit sits in `toolkit/` or in the folder of its header, the engine names no folder of the samples or the templates, apps include only the public headers of the engine, and a macro only configures a dependency."""
 
     # The folders that hold one implementation of a capability among others, of which the build picks one by the system interface or by what the platform allows.
     VARIANTS = frozenset({"libffi", "posix", "unavailable", "windows"})
@@ -34,6 +34,19 @@ class SourceLayoutTest:
         return f"haylen/{own.group(1)}"
 
     @staticmethod
+    def misplaced_toolkit_source(name: str, text: str) -> str | None:
+        """The header of the toolkit of `engine/lua/include/haylen/lua/` that a source of `engine/lua/src` implements when the source lies outside its folder, or nothing. The sources of the headers at the top of the toolkit sit in `toolkit/`, and those of a folder of the toolkit, such as `2d/` or `modules/`, under the folder of that name."""
+        own = SourceLayoutTest.OWN_HEADER.search(text)
+        source = PurePosixPath(name).relative_to("engine/lua/src")
+        if not own or not own.group(1).startswith("lua/") or PurePosixPath(own.group(1)).stem != source.stem:
+            return None
+        header = PurePosixPath(own.group(1)).relative_to("lua").parent
+        folder = PurePosixPath("toolkit") if header == PurePosixPath(".") else PurePosixPath(header.parts[0])
+        if source.parts[: len(folder.parts)] == folder.parts:
+            return None
+        return f"haylen/{own.group(1)}"
+
+    @staticmethod
     def repository_folders() -> re.Pattern[str]:
         """The paths of the folders of the samples and the templates, such as `samples/tests/` or `templates/lua/`, which name the content of the repository rather than a folder of an app."""
         folders = sorted({"/".join(PurePosixPath(name).parts[:2]) for name in TrackedFiles.names("samples", "templates")})
@@ -54,6 +67,22 @@ class SourceLayoutTest:
                 if header:
                     misplaced.append(f"{name} implements {header}")
         assert misplaced == []
+
+    def test_the_source_of_a_header_of_the_lua_toolkit_sits_in_its_folder(self):
+        misplaced = []
+        for name, text in EngineSources.read().items():
+            if name.startswith("engine/lua/src/") and not name.endswith((".h", ".hpp")):
+                header = SourceLayoutTest.misplaced_toolkit_source(name, text)
+                if header:
+                    misplaced.append(f"{name} implements {header}")
+        assert misplaced == []
+
+    def test_the_scan_finds_a_source_of_the_lua_toolkit_outside_its_folder(self):
+        assert SourceLayoutTest.misplaced_toolkit_source("engine/lua/src/runtime/Promise.cpp", '#include "haylen/lua/Promise.hpp"') == "haylen/lua/Promise.hpp"
+        assert SourceLayoutTest.misplaced_toolkit_source("engine/lua/src/toolkit/Promise.cpp", '#include "haylen/lua/Promise.hpp"') is None
+        assert SourceLayoutTest.misplaced_toolkit_source("engine/lua/src/2d/graphics/TypeConverter2D.cpp", '#include "haylen/lua/2d/TypeConverter2D.hpp"') is None
+        assert SourceLayoutTest.misplaced_toolkit_source("engine/lua/src/toolkit/AssetsModule.cpp", '#include "haylen/lua/modules/AssetsModule.hpp"') == "haylen/lua/modules/AssetsModule.hpp"
+        assert SourceLayoutTest.misplaced_toolkit_source("engine/lua/src/runtime/Autoloads.cpp", '#include "runtime/Autoloads.hpp"') is None
 
     def test_the_scan_finds_a_source_outside_the_folder_of_its_header(self):
         assert SourceLayoutTest.misplaced_source("engine/src/platform/native/NativeLibraries.cpp", '#include "haylen/platform/NativeLibraries.hpp"') == "haylen/platform/NativeLibraries.hpp"

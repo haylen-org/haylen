@@ -53,7 +53,7 @@
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/ScriptedScene.hpp"
-#include "runtime/StackScope.hpp"
+#include "toolkit/StackScope.hpp"
 #include "ui/CollectionBinding.hpp"
 #include "ui/NavigationBinding.hpp"
 #include "ui/NodeBinding.hpp"

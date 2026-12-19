@@ -15,8 +15,8 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionDiff.hpp"
-#include "runtime/StackScope.hpp"
 #include "runtime/Task.hpp"
+#include "toolkit/StackScope.hpp"
 #include "ui/CollectionBinding.hpp"
 
 namespace haylen::lua::ui {
