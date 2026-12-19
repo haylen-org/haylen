@@ -15,6 +15,7 @@
 #include "haylen/3d/nodes/Component3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
@@ -79,12 +80,12 @@ TEST_F(Animator3DTest, PlaysTheClipItNamesOnTheNodesOfItsSubtree) {
     EXPECT_NEAR(hinge.getPosition().y, 0.5F, 1e-3F);
     EXPECT_NEAR(outside.getPosition().y, 0.0F, 1e-6F);
     EXPECT_NEAR(animator.getTime(), 0.5F, 1e-3F);
-    EXPECT_EQ(animator.getComponent().get("clip"), "open");
+    EXPECT_EQ(animator.getComponent().get("clip").getString(), "open");
 
     // The properties of the component are those of the handle.
-    componentOf(animator).set("speed", -1.0F);
+    componentOf(animator).set("speed", core::Variant::fromNumber(-1.0));
     EXPECT_EQ(animator.getSpeed(), -1.0F);
-    componentOf(animator).set("paused", true);
+    componentOf(animator).set("paused", core::Variant::fromBool(true));
     app.frames(10, 1.0 / 60.0);
     EXPECT_NEAR(animator.getTime(), 0.5F, 1e-3F);
 
@@ -205,9 +206,9 @@ TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW(animator.addClip(rise("")), std::invalid_argument);
     EXPECT_THROW(animator.addClip(nullptr), std::invalid_argument);
     EXPECT_THROW(animator.setClip("close"), std::invalid_argument);
-    EXPECT_THROW(componentOf(animator).set("clip", "close"), std::invalid_argument);
-    EXPECT_THROW(componentOf(animator).set("loop", "twice"), std::invalid_argument);
-    EXPECT_THROW(componentOf(animator).set("speed", "fast"), std::invalid_argument);
+    EXPECT_THROW(componentOf(animator).set("clip", core::Variant::fromString("close")), std::invalid_argument);
+    EXPECT_THROW(componentOf(animator).set("loop", core::Variant::fromString("twice")), std::invalid_argument);
+    EXPECT_THROW(componentOf(animator).set("speed", core::Variant::fromString("fast")), std::invalid_argument);
     EXPECT_THROW((void)animator.getComponent().get("volume"), std::invalid_argument);
     EXPECT_THROW((void)door.addComponent(plugin().getAnimatorType()), std::invalid_argument);
     EXPECT_THROW((void)tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}}), std::invalid_argument);
@@ -215,7 +216,7 @@ TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW(animator.setTime(2.0F), std::invalid_argument);
 
     const nodes3d::Node3D wheel = tree->add({.name = "Wheel"});
-    EXPECT_THROW((void)Animator3D(wheel.addComponent(std::make_shared<test::SpinnerComponent3D>())), std::invalid_argument);
+    EXPECT_THROW((void)Animator3D(wheel.addComponent(std::make_shared<test::SpinnerComponent3D>(app.engine().getTypes()))), std::invalid_argument);
 }
 
 } // namespace haylen::animation3d
