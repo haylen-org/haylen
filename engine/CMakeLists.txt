@@ -918,6 +918,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/indicators/StatusIndicator.cpp
   src/ui/components/inputs/ColorField.cpp
   src/ui/components/inputs/FilterField.cpp
+  src/ui/components/inputs/Form.cpp
   src/ui/components/inputs/KeyCapture.cpp
   src/ui/components/inputs/NumberField.cpp
   src/ui/components/inputs/PlayArea.cpp

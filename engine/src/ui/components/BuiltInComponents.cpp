@@ -40,6 +40,7 @@
 #include "ui/components/indicators/StatusIndicator.hpp"
 #include "ui/components/inputs/ColorField.hpp"
 #include "ui/components/inputs/FilterField.hpp"
+#include "ui/components/inputs/Form.hpp"
 #include "ui/components/inputs/KeyCapture.hpp"
 #include "ui/components/inputs/NumberField.hpp"
 #include "ui/components/inputs/PlayArea.hpp"
@@ -77,6 +78,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<Spacer>("spacer");
     registry.add<Divider>("divider");
     registry.add<Tabs>("tabs");
+    registry.add<Form>("form");
     registry.add<FormField>("formField");
     registry.add<Splitter>("splitter");
     registry.add<SafeArea>("safeArea");

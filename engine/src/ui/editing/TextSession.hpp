@@ -54,6 +54,27 @@ class TextSession final {
     // Declares a text field drawn this frame before its `InputText` call, whose callback synchronizes it, with the keyboard lift that moved it up from where its GUI laid it out.
     void addField(ImGuiID id, const math::Rect& bounds, float lift, const platform::TextInput::Options& options);
 
+    // Groups the fields drawn until `leaveForm` in a form, so the platform fills them together and keeps what they hold when the form is sent. Returns the form that held the fields before, which `leaveForm` brings back.
+    [[nodiscard]] std::uint64_t enterForm(std::uint64_t id) noexcept {
+        return std::exchange(currentForm, id);
+    }
+    void leaveForm(std::uint64_t previous) noexcept {
+        currentForm = previous;
+    }
+
+    // Sends the form of a field that the person submitted, which the platform hears so it offers to keep what the fields of the form hold.
+    void submit(ImGuiID id);
+
+    // Returns whether a field of a form was submitted in this frame, once.
+    [[nodiscard]] bool takeSubmit(std::uint64_t id) noexcept {
+        if (id == 0 || id != submittedForm) {
+            return false;
+        }
+
+        submittedForm = 0;
+        return true;
+    }
+
     // Applies an edit of the native field and publishes what ImGui changed, called from the ImGui callback of the focused field.
     void synchronize(ImGuiInputTextCallbackData& data);
 
@@ -113,6 +134,7 @@ class TextSession final {
         math::Rect bounds;
         float lift = 0.0F;
         platform::TextInput::Options options;
+        std::uint64_t form = 0;
     };
 
     static constexpr float kKeyboardMargin = 16.0F;
@@ -160,6 +182,9 @@ class TextSession final {
     float fieldLift = 0.0F;
     math::Rect caretRect;
     platform::TextInput::Options options;
+    std::uint64_t form = 0;
+    std::uint64_t currentForm = 0;
+    std::uint64_t submittedForm = 0;
     math::Rect keyboard;
     bool keyboardMoved = false;
     float keyboardLift = 0.0F;

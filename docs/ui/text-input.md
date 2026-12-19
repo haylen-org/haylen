@@ -74,6 +74,22 @@ The platform has one native text input, and the engine shares it between its edi
 - Every plain keyboard that opens starts with an empty field and a revision of its own. Calling `window.setKeyboardVisible(true)` again shows it again, such as after the player closed it.
 - A text field of the UI and the field of `input.editText` take turns too: the field of the UI takes the input while it edits, and the field of the app gets it back once the UI lets go.
 
+## Content types and forms
+
+A field names what it holds with `contentType`, such as `username`, `password`, `newPassword`, `oneTimeCode` or the parts of an address, and the UI hands that type to the native field of the platform with the options of the field. So the password and autofill services of the system know which field takes a saved password, a code that arrived in a message or the address of the person.
+
+A `form` groups the fields that draw inside it. Each field of a form reaches the platform with the id of its form, so the system fills the fields of one form together. When the person submits a field of a form, the UI sends the form to the platform with `TextInput::submitForm`, so the system offers to keep what the fields hold, and the form reports `submit` to the app.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.form{
+    onSubmit = function(event) print('Signing in.') end,
+    ui.textField{placeholder = 'Email', keyboard = 'email', contentType = 'username', returnKey = 'next'},
+    ui.secretField{placeholder = 'Password', contentType = 'password', returnKey = 'go'},
+})
+```
+
 ## Web
 
 The page side of the web runtime, the `HaylenTextFields` of `engine/platform/web/haylen-page.js`, edits through fields of the browser, also in the [Worker mode](../tools/build.md#hosting-the-runtime), where it posts the edits to the worker:

@@ -58,6 +58,7 @@ class TextEntry : public Component {
         builder.template choice<platform::TextInput::kReturnKeys, &TextEntry::returnKey>("returnKey", {.invalidation = Invalidation::kNone, .flags = inspected});
         builder.template property<&TextEntry::autocorrect>("autocorrect", {.invalidation = Invalidation::kNone, .flags = inspected});
         builder.template choice<platform::TextInput::kCapitalizations, &TextEntry::capitalization>("autocapitalize", {.invalidation = Invalidation::kNone, .flags = inspected});
+        builder.template choice<platform::TextInput::kContentTypes, &TextEntry::contentType>("contentType", {.invalidation = Invalidation::kNone, .flags = inspected});
     }
 
     // The keyboard the entry types with, which also tells an entry of many lines and a password.
@@ -88,6 +89,7 @@ class TextEntry : public Component {
     platform::TextInput::ReturnKey returnKey = platform::TextInput::ReturnKey::Default;
     std::optional<platform::TextInput::Capitalization> capitalization;
     bool autocorrect = false;
+    platform::TextInput::ContentType contentType = platform::TextInput::ContentType::None;
 };
 
 } // namespace haylen::ui

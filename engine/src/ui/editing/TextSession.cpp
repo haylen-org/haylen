@@ -79,6 +79,7 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
     origin = frameViewport.getVisibleRect().getMin();
     scale = uiScale;
     fields.clear();
+    submittedForm = 0;
     activeThisFrame = false;
     focusRequested = false;
 
@@ -109,7 +110,17 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
 }
 
 void TextSession::addField(ImGuiID id, const math::Rect& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions) {
-    fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions});
+    fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions, .form = currentForm});
+}
+
+void TextSession::submit(ImGuiID id) {
+    const auto entry = std::ranges::find(fields, id, &Entry::id);
+    if (entry == fields.end() || entry->form == 0) {
+        return;
+    }
+
+    submittedForm = entry->form;
+    input.submitForm(entry->form);
 }
 
 void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
@@ -132,6 +143,7 @@ void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
     }
 
     options = entry->options;
+    form = entry->form;
     bounds = entry->bounds;
     fieldLift = entry->lift;
     activeThisFrame = true;
@@ -213,9 +225,9 @@ void TextSession::publish(bool plainKeyboard) {
         const math::Rect fieldBounds = toFramebuffer(bounds);
         const math::Rect caret = toFramebuffer(caretRect);
         const bool sameText = published && published->id == active && published->revision == revision && published->text == text && published->selectionStart == selectionStart && published->selectionEnd == selectionEnd;
-        const bool same = sameText && published->bounds == fieldBounds && published->caret == caret && published->options == options;
+        const bool same = sameText && published->bounds == fieldBounds && published->caret == caret && published->options == options && published->form == form;
         if (!same) {
-            platform::TextInput::Field field{.id = active, .revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .bounds = fieldBounds, .caret = caret, .options = options};
+            platform::TextInput::Field field{.id = active, .revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .bounds = fieldBounds, .caret = caret, .options = options, .form = form};
             input.edit(field);
             published = std::move(field);
         }
@@ -238,7 +250,7 @@ math::Rect TextSession::toFramebuffer(const math::Rect& rect) const noexcept {
 void TextSession::publishVisibleFields() {
     visibleFields.clear();
     for (const Entry& entry : fields) {
-        visibleFields.push_back({.id = entry.id, .bounds = toFramebuffer(entry.bounds), .options = entry.options});
+        visibleFields.push_back({.id = entry.id, .bounds = toFramebuffer(entry.bounds), .options = entry.options, .form = entry.form});
     }
 
     const float tapSlop = toFramebuffer({0.0F, 0.0F, slop, 0.0F}).width;

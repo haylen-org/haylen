@@ -29,7 +29,7 @@ scene.push({
 
 ## Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 62 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 63 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -53,6 +53,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`divider`](#uidividerproperties) | [Containers](#containers) | A thin line between parts of a layout. |
 | [`emptyState`](#uiemptystateproperties) | [Text](#text) | A placeholder for a view with nothing to show yet. |
 | [`filterField`](#uifilterfieldproperties) | [Inputs](#inputs) | A search field with a clear button. |
+| [`form`](#uiformproperties) | [Containers](#containers) | A column of fields that the system fills and keeps together, which reports `submit`. |
 | [`formField`](#uiformfieldproperties) | [Containers](#containers) | A label above a control, with a help or error line. |
 | [`grid`](#uigridproperties) | [Containers](#containers) | Children in cells of equal width. |
 | [`icon`](#uiiconproperties) | [Indicators](#indicators) | A small square picture that a theme color can tint. |
@@ -422,6 +423,21 @@ ui.mount(ui.formField{
     ui.textField{placeholder = 'Your name', onChange = function(event)
         event.gui:set('nameField', {error = #event.value < 3 and 'Too short' or ''})
     end},
+})
+```
+
+### ui.form(properties)
+
+A form is a column of fields that belong together, such as the fields of a sign in or of an address. The system fills the fields of a form together from its password and autofill services, by the `contentType` of each field. When the person submits a field of the form, with Enter or the return key of the on-screen keyboard, the form reports `submit`, and the system offers to keep what the fields hold, such as a new password. A form takes the properties of a [`column`](#uicolumnproperties).
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.form{
+    gap = 12,
+    onSubmit = function(event) print('Signing in.') end,
+    ui.textField{id = 'user', placeholder = 'Email', keyboard = 'email', contentType = 'username', returnKey = 'next'},
+    ui.secretField{id = 'password', placeholder = 'Password', contentType = 'password', returnKey = 'go'},
 })
 ```
 
@@ -847,6 +863,7 @@ The focused field edits through the native text input of the platform. On phones
 | `returnKey` | string | `'default'` | The label of the return key of the on-screen keyboard: `'default'`, `'done'`, `'go'`, `'next'`, `'search'` or `'send'`. With `'next'`, the return key moves the focus to the next field, like Tab, instead of reporting `submit`. |
 | `autocorrect` | boolean | `false` | Whether the on-screen keyboard corrects spelling and offers suggestions in its bar. Inline predictions never show, and macOS never corrects a field, since the hidden native field would change text the user does not see. A field without autocorrection asks the keyboard for no suggestions, and some keyboards of Android, such as Gboard, still show their candidates, whose tap types into the field like any key. |
 | `autocapitalize` | string | `'sentences'` for `'text'` and text areas, `'none'` otherwise | Which letters the keyboard capitalizes on its own: `'none'`, `'sentences'`, `'words'` or `'characters'`. |
+| `contentType` | string | `'none'` | What the field holds, so the system offers to fill it from its password and autofill services, such as a saved password, a code that arrived in a message or the address of the person: `'none'`, `'username'`, `'password'`, `'newPassword'`, `'oneTimeCode'`, `'email'`, `'phone'`, `'name'`, `'givenName'`, `'familyName'`, `'streetAddress'`, `'postalCode'`, `'city'`, `'country'`, `'creditCardNumber'`, `'creditCardExpiration'`, `'creditCardSecurityCode'`, `'url'`. |
 
 Escape brings back the text the field had when it took the focus, and lets the focus go. So does the escape key of a hardware keyboard on a phone. Closing the on-screen keyboard, or leaving the field, lets the focus go and keeps the text.
 
@@ -3770,7 +3787,7 @@ ui.mount(card)
 
 ### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 62 kinds of this page, and the kinds that C++ plugins register.
+Returns a sorted list of the names of every component kind: the 63 kinds of this page, and the kinds that C++ plugins register.
 
 ```lua
 local ui = require('haylen.ui')
