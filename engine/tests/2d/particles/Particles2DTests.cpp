@@ -101,11 +101,11 @@ TEST_F(ParticlesTest, DrawsEveryShapeAndColorRamp) {
 
     EXPECT_EQ(drawFrame(drawn).sprites, 40U);
 
-    EXPECT_EQ(EmitterConfig::fromName(EmitterConfig::kShapeNames, "ring"), EmitterConfig::Shape::Ring);
-    EXPECT_EQ(EmitterConfig::fromName(EmitterConfig::kShapeNames, "rectangleEdge"), EmitterConfig::Shape::RectangleEdge);
-    EXPECT_FALSE(EmitterConfig::fromName(EmitterConfig::kShapeNames, "fan").has_value());
-    EXPECT_EQ(EmitterConfig::nameOf(EmitterConfig::kShapeNames, EmitterConfig::Shape::Rectangle), "rectangle");
-    EXPECT_EQ(EmitterConfig::nameOf(EmitterConfig::kFrameModeNames, EmitterConfig::FrameMode::LoopRandomStart), "loopRandomStart");
+    EXPECT_EQ(core::EnumNames<EmitterConfig::Shape>::fromName("ring"), EmitterConfig::Shape::Ring);
+    EXPECT_EQ(core::EnumNames<EmitterConfig::Shape>::fromName("rectangleEdge"), EmitterConfig::Shape::RectangleEdge);
+    EXPECT_FALSE(core::EnumNames<EmitterConfig::Shape>::fromName("fan").has_value());
+    EXPECT_EQ(core::EnumNames<EmitterConfig::Shape>::name(EmitterConfig::Shape::Rectangle), "rectangle");
+    EXPECT_EQ(core::EnumNames<EmitterConfig::FrameMode>::name(EmitterConfig::FrameMode::LoopRandomStart), "loopRandomStart");
     EXPECT_THROW(Emitter({.texture = sheet, .lifetime = {0.0F, 1.0F}}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = sheet, .colors = {}}), std::invalid_argument);
 }

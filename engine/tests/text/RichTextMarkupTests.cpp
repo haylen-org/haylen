@@ -29,12 +29,12 @@ class RichTextMarkupTest : public ::testing::Test {
 
 // Paragraph markup reads the alignment and direction names that Lua and GUIs use, from the one table the text style keeps.
 TEST_F(RichTextMarkupTest, ReadsTheAlignmentAndDirectionNamesOfTheTextStyle) {
-    for (const auto& [name, alignment] : Style::kAlignmentNames) {
+    for (const auto& [name, alignment] : core::EnumNames<Alignment>::kNames) {
         EXPECT_EQ(RichText::parse("[p align=" + std::string(name) + "]x[/p]").paragraphs[0].align, alignment);
         EXPECT_EQ(core::EnumNames<text::Alignment>::name(alignment), name);
     }
 
-    for (const auto& [name, direction] : Style::kDirectionNames) {
+    for (const auto& [name, direction] : core::EnumNames<Direction>::kNames) {
         EXPECT_EQ(RichText::parse("[p dir=" + std::string(name) + "]x[/p]").paragraphs[0].direction, direction);
         EXPECT_EQ(core::EnumNames<text::Direction>::name(direction), name);
     }

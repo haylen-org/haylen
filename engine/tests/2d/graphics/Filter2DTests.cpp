@@ -77,7 +77,7 @@ TEST_F(Filter2DTest, CombinesBlursAndKeepsTheDropShadowApart) {
 }
 
 TEST_F(Filter2DTest, NamesEveryFunction) {
-    for (const auto& [name, kind] : Filter2D::kKindNames) {
+    for (const auto& [name, kind] : core::EnumNames<Filter2D::Kind>::kNames) {
         EXPECT_EQ(core::EnumNames<Filter2D::Kind>::fromName(name), kind);
         EXPECT_EQ(core::EnumNames<Filter2D::Kind>::name(kind), name);
     }
