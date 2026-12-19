@@ -23,6 +23,7 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
@@ -938,6 +939,54 @@ TEST_F(GameComponentTest, PicksAColorWithThePointerThatHoldsTheSquareOfThePicker
     drag(corner + math::Vec2{-8.0F, 8.0F}, corner + math::Vec2{2000.0F, -2000.0F});
     frames();
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0000"}}));
+}
+
+// The text field of the picker changes the color once its text reads as a color, keeps the color and shows as invalid while it does not, and shows the color again once the editing ends.
+TEST_F(GameComponentTest, TypesTheColorIntoTheTextFieldOfThePicker) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "colorField", "id": "tint", "value": "#FFFF0000"}]})");
+    frames(2);
+    click(*gui, "tint");
+    frames(3);
+
+    // The swatch and the text field of the picker both write the color, and the text field lies below the swatch.
+    const DrawListPlayer::Drawn opened = inspect(getUi());
+    std::optional<math::Vec2> written;
+    for (const DrawListPlayer::DrawnText& drawn : opened.texts) {
+        if (drawn.content == "#FFFF0000" && (!written || drawn.origin.y > written->y)) {
+            written = drawn.origin;
+        }
+    }
+
+    ASSERT_TRUE(written.has_value());
+    click(*written + math::Vec2{4.0F, 4.0F});
+
+    // A letter in front keeps every text on the way to an empty field from reading as a color.
+    key(input::Key::Home);
+    type(U"x");
+    for (int index = 0; index < 9; ++index) {
+        key(input::Key::Delete);
+    }
+
+    key(input::Key::Backspace);
+    type(U"#3366");
+    frames();
+    const math::Color danger = getUi().getContext().getColor(Theme::Color::DangerText);
+    const DrawListPlayer::Drawn partial = inspect(getUi());
+    EXPECT_TRUE(std::ranges::any_of(partial.texts, [&danger](const DrawListPlayer::DrawnText& drawn) { return drawn.content == "#3366" && drawn.style.color == danger; }));
+    EXPECT_TRUE(std::ranges::any_of(partial.texts, [](const DrawListPlayer::DrawnText& drawn) { return drawn.content == "#FFFF0000"; }));
+    EXPECT_EQ(std::ranges::count(getEventNames(), "tint:change"), 0);
+
+    type(U"99");
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FF336699"}}));
+
+    type(U"x");
+    key(input::Key::Enter);
+    frames(2);
+    const DrawListPlayer::Drawn ended = inspect(getUi());
+    EXPECT_FALSE(std::ranges::any_of(ended.texts, [](const DrawListPlayer::DrawnText& drawn) { return drawn.content == "#336699x"; }));
+    EXPECT_EQ(std::ranges::count(ended.texts, std::string("#FF336699"), &DrawListPlayer::DrawnText::content), 2);
+    EXPECT_EQ(std::ranges::count(getEventNames(), "tint:change"), 1);
 }
 
 } // namespace haylen::ui

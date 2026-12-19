@@ -10,6 +10,7 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/input/PointerState.hpp"
@@ -17,6 +18,7 @@
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/TextEditor.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -45,15 +47,16 @@ void ColorField::render(Context& context, const math::Rect&) {
 
     if (state.clicked) {
         ImGui::OpenPopup("##picker");
+        writeColor(entry, value, alpha);
     }
 
     if (!ImGui::IsPopupOpen("##picker")) {
         return;
     }
 
-    followValue();
     const float padding = context.getMetric(Theme::Metric::PanelPadding);
-    const std::optional<math::Rect> box = popup.begin(context, "##picker", ImGuiWindowFlags_None, padding, {kPickerWidth, measurePicker(context)}, field, kPickerWidth);
+    const float height = measureSquare(context) + context.getMetric(Theme::Metric::ItemSpacing) + context.getMetric(Theme::Metric::ControlHeight);
+    const std::optional<math::Rect> box = popup.begin(context, "##picker", ImGuiWindowFlags_None, padding, {kPickerWidth, height}, field, kPickerWidth);
     if (!box) {
         return;
     }
@@ -65,7 +68,10 @@ void ColorField::render(Context& context, const math::Rect&) {
         context.addPointerPart(*parts.opacity, kOpacityPart, true);
     }
 
-    if (pick(parts)) {
+    const bool typed = type(context, parts.text);
+    followValue();
+    const bool pressed = pick(parts);
+    if (typed || pressed) {
         invalidatePaint();
         context.emit(*this, Changed{.value = value.toHex()});
     }
@@ -74,14 +80,15 @@ void ColorField::render(Context& context, const math::Rect&) {
     popup.end(context);
 }
 
-// The square is as tall as it is wide, beside the bars, which are as wide as the knob of a slider, in the order of reading.
+// The square is as tall as it is wide, beside the bars, which are as wide as the knob of a slider, in the order of reading, and the field of the text spans the picker under them.
 ColorField::Parts ColorField::place(Context& context, const math::Rect& box) const {
     const float bar = context.getMetric(Theme::Metric::SliderKnobSize);
     const float gap = context.getMetric(Theme::Metric::ItemSpacing);
-    const float side = measurePicker(context);
+    const float side = measureSquare(context);
     const math::Rect square{box.x, box.y, side, side};
     const math::Rect hue{square.getRight() + gap, box.y, bar, side};
-    Parts parts{.square = context.mirror(square, box), .hue = context.mirror(hue, box)};
+    const math::Rect field{box.x, square.getBottom() + gap, box.width, context.getMetric(Theme::Metric::ControlHeight)};
+    Parts parts{.square = context.mirror(square, box), .hue = context.mirror(hue, box), .opacity = std::nullopt, .text = context.mirror(field, box)};
     if (alpha) {
         parts.opacity = context.mirror({hue.getRight() + gap, box.y, bar, side}, box);
     }
@@ -89,7 +96,7 @@ ColorField::Parts ColorField::place(Context& context, const math::Rect& box) con
     return parts;
 }
 
-float ColorField::measurePicker(Context& context) const {
+float ColorField::measureSquare(Context& context) const {
     const float bars = alpha ? 2.0F : 1.0F;
     const float bar = context.getMetric(Theme::Metric::SliderKnobSize) + context.getMetric(Theme::Metric::ItemSpacing);
     return std::max(bar, kPickerWidth - bars * bar);
@@ -112,6 +119,39 @@ void ColorField::followValue() {
     }
 
     pickedColor = value;
+}
+
+// The text follows the color while the person does not edit it. A text that reads as a color changes the color as the person types, and one that does not keeps the color and shows as invalid until the editing ends.
+bool ColorField::type(Context& context, const math::Rect& field) {
+    const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Text, .returnKey = platform::TextInput::ReturnKey::Done, .capitalization = platform::TextInput::Capitalization::None};
+    const TextEditor::Result typed = TextEditor::update(context, field, {}, entry, {.input = input, .invalid = entryInvalid}, entryLook);
+    const bool editing = ImGui::IsItemActive();
+    bool changed = false;
+    if (typed.changed) {
+        context.playSound(Theme::Sound::Type);
+        const std::optional<math::Color> read = math::Color::parse(entry);
+        entryInvalid = !read;
+        if (read) {
+            const math::Color next = alpha ? *read : read->withAlpha(1.0F);
+            changed = next != value;
+            value = next;
+        }
+    }
+
+    if (!editing) {
+        entryInvalid = false;
+        writeColor(entry, value, alpha);
+    }
+
+    return changed;
+}
+
+// A field without opacity writes the color as "#RRGGBB", since its opacity is always full.
+void ColorField::writeColor(std::string& written, math::Color color, bool opacity) {
+    written = color.toHex();
+    if (!opacity) {
+        written.erase(1, 2);
+    }
 }
 
 // Each part follows the pointer that pressed it wherever the pointer goes, clamped to the part: the square sets the saturation along its width and the value up its height, the bar of hue the hue down its height and the bar of opacity the opacity up its height.
@@ -202,6 +242,7 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
         paintMarker(painter, *parts.opacity, 1.0F - picked.alpha);
     }
 
+    TextEditor::paintAlone(painter, context, entryLook);
     context.play(list);
 }
 
@@ -220,12 +261,8 @@ void ColorField::paint(PaintContext& paintContext, Painter& painter) {
     const float radius = context.getMetric(Theme::Metric::ControlRadius) * 0.5F;
     painter.drawShape({.bounds = swatch, .radii = {radius, radius, radius, radius}, .color = value, .borderWidth = 1.0F, .borderColor = context.getColor(Theme::Color::BorderStrong)});
 
-    // A field without opacity writes the color as "#RRGGBB", since its opacity is always full.
     std::string& text = context.getFrameText();
-    text = value.toHex();
-    if (!alpha) {
-        text.erase(1, 2);
-    }
+    writeColor(text, value, alpha);
 
     const math::Rect textBounds = context.mirror(math::Rect::fromMinMax({content.x + content.height, content.y}, {content.getRight() - padding, content.getBottom()}), content);
     Typography::drawAligned(painter, context, Theme::Font::Monospace, textBounds, context.getColor(Theme::Color::Text), text, Alignment::Start);
