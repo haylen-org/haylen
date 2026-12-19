@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <string>
 
-#include "haylen/core/Utf8.hpp"
-
 namespace haylen::ui {
 
 // The window starts with the paragraphs of the selection and takes the paragraph before it and the one after it in turn while they fit, so the caret keeps the text around it on both sides. Paragraphs that are longer than the bound together keep the selection with as much text on each side as the bound leaves.
@@ -64,7 +62,7 @@ text::ChangeSet::Change TextWindow::diff(const text::Document& document, std::st
     }
 
     // The common end starts on a character of the window, which starts the same character of the edited text, since their bytes are the same from there.
-    while (suffix > 0 && core::Utf8::isContinuation(static_cast<unsigned char>(current[current.size() - suffix]))) {
+    while (suffix > 0 && !document.isBoundary(end - suffix)) {
         --suffix;
     }
 
