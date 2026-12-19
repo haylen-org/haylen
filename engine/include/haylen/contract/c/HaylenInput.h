@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `cf3d5b5614ba83b311aeee618a2fe93dcb5121a6a8e6820cb3f0cc94bd12a696`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `189c6adf102adcde7c5f1eebe30ad0bd4168fc175f76027340c601b87edfdcac`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, and the users of a local multiplayer app with the devices that each one holds.
+// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, and the users of a local multiplayer app with the devices that each one holds.
 
 // What a control of a device reports, which says how many numbers of its value it uses.
 enum HaylenInputControlKind { HAYLEN_INPUT_CONTROL_KIND_BUTTON = 0, HAYLEN_INPUT_CONTROL_KIND_AXIS = 1, HAYLEN_INPUT_CONTROL_KIND_VECTOR2 = 2, HAYLEN_INPUT_CONTROL_KIND_VECTOR3 = 3 };
@@ -18,6 +18,9 @@ enum HaylenInputEventType { HAYLEN_INPUT_EVENT_TYPE_KEY_DOWN = 0, HAYLEN_INPUT_E
 
 // Where a finger is in its touch.
 enum HaylenInputTouchPhase { HAYLEN_INPUT_TOUCH_PHASE_BEGAN = 0, HAYLEN_INPUT_TOUCH_PHASE_MOVED = 1, HAYLEN_INPUT_TOUCH_PHASE_STATIONARY = 2, HAYLEN_INPUT_TOUCH_PHASE_ENDED = 3, HAYLEN_INPUT_TOUCH_PHASE_CANCELLED = 4 };
+
+// How a gamepad labels its face buttons, by their layout, which glyphs and prompts pick their pictures from, while bindings keep naming the buttons by their place.
+enum HaylenInputGamepadLabels { HAYLEN_INPUT_GAMEPAD_LABELS_UNKNOWN = 0, HAYLEN_INPUT_GAMEPAD_LABELS_LETTERS = 1, HAYLEN_INPUT_GAMEPAD_LABELS_SWAPPED_LETTERS = 2, HAYLEN_INPUT_GAMEPAD_LABELS_SHAPES = 3 };
 
 // One input of the player, with the positions in the units of the design of the app, or in the points of a display that a plugin provides.
 typedef struct HaylenInputFilterInput {
@@ -67,6 +70,18 @@ typedef struct HaylenInputRecognizerFrame {
 
 // The id of the type of `HaylenInputRecognizerFrame`, the hash of `haylen.input.Recognizer.Frame`.
 static const uint64_t HAYLEN_INPUT_RECOGNIZER_FRAME_TYPE = 0xD0A21BBA0BCCE41DULL;
+
+// The control whose glyph a prompt shows.
+typedef struct HaylenInputGlyphSetRequest {
+    HaylenStruct header;
+    HaylenString binding;
+    uint32_t gamepad;
+    uint32_t labels;
+    HaylenString gamepadName;
+} HaylenInputGlyphSetRequest;
+
+// The id of the type of `HaylenInputGlyphSetRequest`, the hash of `haylen.input.GlyphSet.Request`.
+static const uint64_t HAYLEN_INPUT_GLYPH_SET_REQUEST_TYPE = 0xCC5E2BEA1C291EE1ULL;
 
 // A control of a device.
 typedef struct HaylenInputDevicesControl {
@@ -172,6 +187,12 @@ typedef struct HaylenInputRecognizerTable {
     HaylenResult (*cancel)(void* self, HaylenError* error);
 } HaylenInputRecognizerTable;
 
+// A set of glyphs that a plugin implements, the pictures of the controls of the devices it knows, such as the buttons of the gamepads of a console or the keys of a keyboard in the art of an app, which prompts show for the bindings of the actions.
+typedef struct HaylenInputGlyphSetTable {
+    // Returns the picture of a control.
+    HaylenResult (*find)(void* self, const HaylenInputGlyphSetRequest* request, HaylenString* result, HaylenError* error);
+} HaylenInputGlyphSetTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputDevicesTable`.
 static const char HAYLEN_INPUT_DEVICES_SERVICE[] = "haylen.input.Devices";
 
@@ -227,6 +248,17 @@ typedef struct HaylenInputRecognizersTable {
     // Adds a gesture to the gestures of the frame that the recognizers update now, or of the next frame outside of an update, such as for a gesture that a native view of the plugin recognized.
     HaylenResult (*emit)(void* self, HaylenHandle recognizer, const HaylenInputRecognizersGesture* gesture, HaylenError* error);
 } HaylenInputRecognizersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputGlyphSetsTable`.
+static const char HAYLEN_INPUT_GLYPH_SETS_SERVICE[] = "haylen.input.GlyphSets";
+
+// The sets of glyphs that plugins and the app add. A prompt asks the sets for the glyph of a control from the set added last to the first, and the first set that has one answers.
+typedef struct HaylenInputGlyphSetsTable {
+    // Adds a set of glyphs under an owner, whose end removes it, before the sets that are already there.
+    HaylenResult (*add)(void* self, HaylenObject set, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a set of glyphs.
+    HaylenResult (*remove)(void* self, HaylenHandle set, HaylenError* error);
+} HaylenInputGlyphSetsTable;
 
 #ifdef __cplusplus
 }

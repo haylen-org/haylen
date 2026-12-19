@@ -1,0 +1,73 @@
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `35bc57253e1cbde975016ce1cd12c98480d81c1cc0ec7043d0c6076aa77bb656`.
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenInput.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/input/GamepadLabels.hpp"
+
+namespace haylen::input {
+
+// The client of the interface `haylen.input.GlyphSet`, which calls the table of its provider. A set of glyphs that a plugin implements, the pictures of the controls of the devices it knows, such as the buttons of the gamepads of a console or the keys of a keyboard in the art of an app, which prompts show for the bindings of the actions.
+class GlyphSetClient final {
+  public:
+    // The control whose glyph a prompt shows.
+    struct Request {
+        std::string_view binding{};
+        std::uint32_t gamepad{};
+        GamepadLabels labels{};
+        std::string_view gamepadName{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenInputGlyphSetRequest toC(const Request& value) noexcept {
+            HaylenInputGlyphSetRequest result{};
+            result.header.type = HAYLEN_INPUT_GLYPH_SET_REQUEST_TYPE;
+            result.header.next = value.next;
+            result.binding = core::ContractValues::toC(value.binding);
+            result.gamepad = value.gamepad;
+            result.labels = static_cast<std::uint32_t>(value.labels);
+            result.gamepadName = core::ContractValues::toC(value.gamepadName);
+            return result;
+        }
+        [[nodiscard]] static Request fromC(const HaylenInputGlyphSetRequest& value) noexcept {
+            Request result;
+            result.binding = core::ContractValues::fromC(value.binding);
+            result.gamepad = value.gamepad;
+            result.labels = static_cast<GamepadLabels>(value.labels);
+            result.gamepadName = core::ContractValues::fromC(value.gamepadName);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.input.GlyphSet";
+
+    GlyphSetClient() = default;
+    explicit GlyphSetClient(HaylenObject object) noexcept : table(static_cast<const HaylenInputGlyphSetTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] std::string_view find(const GlyphSetClient::Request& request) const {
+        const HaylenInputGlyphSetRequest requestValue = GlyphSetClient::Request::toC(request);
+        HaylenString result{};
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->find(self, &requestValue, &result, failure.getError());
+        failure.check(code, kName, "find");
+        return core::ContractValues::fromC(result);
+    }
+
+  private:
+    const HaylenInputGlyphSetTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::input
