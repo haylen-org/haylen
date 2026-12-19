@@ -246,7 +246,7 @@ void StyleReader::readEffects(PropertyReader& reader, Effects& effects) {
     }
 
     if (const core::Json* value = reader.take("blendMode", none)) {
-        const std::optional<graphics::BlendMode::Type> mode = value->is_string() ? graphics::BlendMode::parse(value->get_ref<const std::string&>()) : std::nullopt;
+        const std::optional<graphics::BlendMode::Type> mode = value->is_string() ? core::EnumNames<graphics::BlendMode::Type>::fromName(value->get_ref<const std::string&>()) : std::nullopt;
         if (!mode) {
             reader.fail("blendMode", "must be a blend mode such as \"alpha\", \"multiply\", \"screen\" or \"overlay\"");
         }
