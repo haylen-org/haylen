@@ -108,6 +108,7 @@ class ColorField final : public Component {
     bool type(Context& context, const math::Rect& field);
     static void writeColor(std::string& written, math::Color color, bool opacity);
     void paintPicker(Context& context, const Parts& parts) const;
+    void paintFocusRing(Painter& painter, Context& context, const math::Rect& area, ImGuiID item, float radius) const;
     static void paintMarker(Painter& painter, const math::Rect& bar, float share);
 
     // The hue, saturation and value that the picker shows, which keep the hue of a gray and the hue and saturation of black while the person picks.

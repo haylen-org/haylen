@@ -23,8 +23,11 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
@@ -937,6 +940,28 @@ TEST_F(GameComponentTest, PicksAColorWithThePointerThatHoldsTheSquareOfThePicker
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FF000000"}}));
 
     drag(corner + math::Vec2{-8.0F, 8.0F}, corner + math::Vec2{2000.0F, -2000.0F});
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0000"}}));
+}
+
+// The picker that Enter opens takes the focus on its first channel, the saturation, whose left and right step it. The ring of the channel paints in the picker, since the layers of the field lie under its popup.
+TEST_F(GameComponentTest, MovesTheFocusIntoThePickerThatTheKeyboardOpens) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "colorField", "id": "tint", "value": "#FFFF0000"}]})");
+    frames(2);
+    const math::Rect field = getBounds(*gui, "tint");
+    focus(*gui, "tint");
+    key(input::Key::Enter);
+    frames(2);
+
+    const math::Color focus = getUi().getTheme().getColor(Theme::Color::Focus);
+    const DrawListPlayer::Drawn opened = inspect(getUi());
+    EXPECT_TRUE(std::ranges::any_of(opened.shapes, [&](const graphics2d::Shape& shape) { return shape.borderColor == focus && shape.color == math::Color::transparent() && shape.bounds.y > field.getBottom(); }));
+    EXPECT_TRUE(getComponent(*gui, "tint").getLayer(PaintLayer::Focus).empty());
+
+    key(input::Key::Left);
+    frames();
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0D0D"}}));
+    key(input::Key::Right);
     frames();
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "#FFFF0000"}}));
 }

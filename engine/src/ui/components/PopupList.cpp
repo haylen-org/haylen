@@ -27,7 +27,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
     const float padding = context.getMetric(Theme::Metric::MenuPadding);
     const float height = context.getMetric(Theme::Metric::ListRowHeight) * 0.75F;
     const float width = std::max(minimumWidth - padding * 2.0F, measureWidth(context, items));
-    const std::optional<math::Rect> box = popup.begin(context, id.c_str(), ImGuiWindowFlags_NoNavInputs, padding, {width, height * static_cast<float>(items.size())}, anchor, minimumWidth);
+    const std::optional<math::Rect> box = popup.begin(context, id.c_str(), padding, {width, height * static_cast<float>(items.size())}, anchor, minimumWidth);
     if (!box) {
         return std::nullopt;
     }
