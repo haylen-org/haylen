@@ -213,6 +213,8 @@ const core::TypeDescriptor::Property& TypeInspector::findInspected(const Watched
 void TypeInspector::describe(const core::TypeDescriptor::Property& property, const core::Variant& value, Inspector::Entry& entry) {
     if (property.isEnum()) {
         entry.type = "enum";
+    } else if (property.isAny()) {
+        entry.type = "any";
     } else if (property.getKind() == core::Variant::Kind::Bool) {
         entry.type = "boolean";
     } else {
