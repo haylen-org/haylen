@@ -307,7 +307,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: tests-${{ matrix.system }}
-          packages: ${{ env.LINUX_PACKAGES }} ${{ env.MESA_PACKAGES }} weston
+          packages: ${{ env.LINUX_PACKAGES }} ${{ env.MESA_PACKAGES }} sway
           save-tools: sccache shader-compiler
       - name: Install the Direct3D debug layer
         if: runner.os == 'Windows'
@@ -376,7 +376,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           dependencies: sanitizers-${{ matrix.sanitizer }}
-          packages: ${{ env.LINUX_PACKAGES }} weston
+          packages: ${{ env.LINUX_PACKAGES }} sway
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
       - name: Engine tests
