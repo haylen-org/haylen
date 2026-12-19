@@ -4,15 +4,15 @@
 #include <format>
 #include <stdexcept>
 
-#include "haylen/core/EventBus.hpp"
-#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/UsersClient.hpp"
 
 namespace haylen::input {
 
-void Users::registerEvents(core::TypeRegistry& types) {
-    types.add<UserDeviceLost>();
-    types.add<UserDeviceRegained>();
+void Users::start(const core::TypesClient& types, core::EventsClient value) {
+    lostType = UsersClient::UserDeviceLost::addType(types);
+    regainedType = UsersClient::UserDeviceRegained::addType(types);
+    events = value;
 }
 
 const Users::User& Users::add(std::shared_ptr<ActionMap> actions, const Input& input, core::Lifetime owner) {
@@ -49,7 +49,7 @@ const Users::User* Users::findGamepadUser(std::size_t gamepad) const noexcept {
 }
 
 // A user hears of its gamepad once for every change, in the frame that the gamepad left or came back.
-void Users::update(const Input& input, core::EventBus& events) {
+void Users::update(const Input& input) {
     std::erase_if(users, [](const User& user) { return user.owner.isEnded(); });
 
     for (User& user : users) {
@@ -60,14 +60,13 @@ void Users::update(const Input& input, core::EventBus& events) {
         }
 
         user.lost = lost;
-        const int number = static_cast<int>(user.id);
-        const int gamepad = static_cast<int>(devices.gamepad) + 1;
+        const auto gamepad = static_cast<std::uint32_t>(devices.gamepad + 1);
         if (lost) {
-            events.emit(UserDeviceLost{.user = number, .gamepad = gamepad});
+            (void)UsersClient::UserDeviceLost::emit(events, lostType, {.user = user.id, .gamepad = gamepad}, "");
             continue;
         }
 
-        events.emit(UserDeviceRegained{.user = number, .gamepad = gamepad});
+        (void)UsersClient::UserDeviceRegained::emit(events, regainedType, {.user = user.id, .gamepad = gamepad}, "");
     }
 }
 
