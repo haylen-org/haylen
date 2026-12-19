@@ -11,11 +11,13 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/FiltersClient.hpp"
+#include "haylen/input/UsersClient.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 #include "platform/ContractGamepads.hpp"
 
@@ -28,13 +30,13 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(input);
     definition.provide(gestures);
     definition.provide(actions);
-    definition.provide(users);
     definition.provide(virtualInput);
     definition.provide(pointerEmulation);
     definition.provide(appTextField);
     definition.provide(gamepadMotion);
     definition.provide(input::DevicesClient::kName, devices.getObject());
     definition.provide(input::FiltersClient::kName, filters.getObject());
+    definition.provide(input::UsersClient::kName, users.getObject());
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&InputPlugin::takeInput>(core::Stages::kInput);
     definition.hook<&InputPlugin::beginStep>(core::Stages::kFixedUpdate);
@@ -45,7 +47,9 @@ void InputPlugin::start(core::Engine& owner) {
     engine = &owner;
     devices.start(owner.getKernel().getLifetimes());
     filters.start(owner);
-    input::Users::registerEvents(owner.getTypes());
+    users.start(owner);
+    const core::TypesClient types(owner.findObject(core::Names::intern(core::TypesClient::kName)));
+    actions.getUsers().start(types, core::EventsClient(owner.findObject(core::Names::intern(core::EventsClient::kName))));
     const core::AppConfig::Input& config = owner.getConfig().input;
     pointerEmulation.setMouseAsTouch(config.mouseAsTouch);
     pointerEmulation.setTouchAsMouse(config.touchAsMouse);
@@ -108,7 +112,7 @@ void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContex
     actions.update(input, virtualInput, blocked);
     gestures.update(input, delta);
     publishGamepadChanges(owner);
-    users.update(input, owner.getEvents());
+    actions.getUsers().update(input);
 
     if (input.isActive()) {
         owner.getFrames().requestFrame(getLifetime());

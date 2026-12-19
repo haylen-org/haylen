@@ -1,20 +1,28 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/EventBus.hpp"
+#include "haylen/core/EventsClient.hpp"
 #include "haylen/core/LifetimeSource.hpp"
-#include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/core/TypesClient.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Users.hpp"
+#include "haylen/input/UsersClient.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::input {
@@ -30,7 +38,22 @@ class UsersTest : public ::testing::Test {
     }
 
     [[nodiscard]] Users& users() const {
-        return engine->getService<Users>();
+        return engine->getService<ActionMaps>().getUsers();
+    }
+
+    template <typename Client> [[nodiscard]] Client find() const {
+        return Client(engine->findObject(core::Names::intern(Client::kName)));
+    }
+
+    // Records the users and gamepads of an event of the users that a plugin hears through the contract while the owner lives.
+    template <typename Event, typename Form> void listen(std::vector<std::string>& heard, std::string_view word, HaylenOwner listener) const {
+        const std::uint32_t type = find<core::TypesClient>().find(Event::kName);
+        // clang-format off
+        find<core::EventsClient>().listen(type, core::ContractCallback::make<core::EventsClient::Delivery>([&heard, word](const core::EventsClient::Delivery& delivery) {
+            const Event event = Event::fromC(*static_cast<const Form*>(delivery.event.pointer));
+            heard.push_back(std::string(word) + " " + std::to_string(event.user) + " " + std::to_string(event.gamepad));
+        }), {.owner = listener, .priority = 0, .channel = "", .next = nullptr});
+        // clang-format on
     }
 
     [[nodiscard]] const Input& input() const {
@@ -92,35 +115,39 @@ TEST_F(UsersTest, PairsTwoUsersWithTwoGamepads) {
     EXPECT_THROW(users().add(map(keyboard), input(), {}), std::invalid_argument);
 }
 
-// A user hears once that its gamepad left and once that a gamepad came back at its place, and leaves with its owner.
-TEST_F(UsersTest, TellsAUserThatItsGamepadLeftAndCameBack) {
-    const std::uint32_t id = users().add(map(pairing(1)), input(), owner.getLifetime()).id;
+// A plugin adds a user through the contract, which hears once that its gamepad left and once that a gamepad came back at its place, and the user leaves with its owner.
+TEST_F(UsersTest, TellsAPluginThatTheGamepadOfItsUserLeftAndCameBack) {
+    const core::LifetimesClient lifetimes = find<core::LifetimesClient>();
+    const HaylenOwner plugin = lifetimes.create({.parent = 0, .next = nullptr});
+    const UsersClient service = find<UsersClient>();
+    const std::uint32_t id = service.add({.keyboard = false, .mouse = false, .gamepad = 2, .virtualControls = false, .virtualPrefix = {}}, plugin);
+    EXPECT_EQ(service.getGamepadUser(2), id);
+    EXPECT_EQ(service.getGamepadUser(1), 0U);
     std::vector<std::string> heard;
-    core::EventBus& events = engine->getEvents();
-    // clang-format off
-    const core::ScopedConnection lost(events.on<Users::UserDeviceLost>([&heard](const Users::UserDeviceLost& event, core::EventBus::Event&) {
-        heard.push_back("lost " + std::to_string(event.user) + " " + std::to_string(event.gamepad));
-    }));
-    const core::ScopedConnection regained(events.on<Users::UserDeviceRegained>([&heard](const Users::UserDeviceRegained& event, core::EventBus::Event&) {
-        heard.push_back("regained " + std::to_string(event.user) + " " + std::to_string(event.gamepad));
-    }));
-    // clang-format on
+    listen<UsersClient::UserDeviceLost, HaylenInputUsersUserDeviceLost>(heard, "lost", plugin);
+    listen<UsersClient::UserDeviceRegained, HaylenInputUsersUserDeviceRegained>(heard, "regained", plugin);
 
     fixture.host().setGamepad(1, GamepadState{});
     fixture.frames(2);
-    ASSERT_NE(users().findUser(id), nullptr);
-    EXPECT_TRUE(users().findUser(id)->lost);
+    EXPECT_TRUE(service.isLost(id));
 
     fixture.host().setGamepad(1, GamepadState{.connected = true});
     fixture.frames(2);
     const std::string number = std::to_string(id);
     EXPECT_EQ(heard, (std::vector<std::string>{"lost " + number + " 2", "regained " + number + " 2"}));
-    EXPECT_FALSE(users().findUser(id)->lost);
+    EXPECT_FALSE(service.isLost(id));
 
-    owner.end();
+    try {
+        (void)service.add({.keyboard = false, .mouse = false, .gamepad = 2, .virtualControls = false, .virtualPrefix = {}}, 0);
+        ADD_FAILURE() << "A second user took the gamepad of the first one.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+    }
+
+    lifetimes.end(plugin);
     fixture.frames(1);
     EXPECT_EQ(users().findUser(id), nullptr);
-    EXPECT_TRUE(users().getUsers().empty());
+    EXPECT_THROW((void)service.isLost(id), core::ContractError);
 }
 
 } // namespace haylen::input
