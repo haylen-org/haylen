@@ -4,14 +4,17 @@
 #include <exception>
 #include <utility>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/DevicesClient.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 #include "platform/ContractGamepads.hpp"
 
@@ -28,6 +31,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(pointerEmulation);
     definition.provide(appTextField);
     definition.provide(gamepadMotion);
+    definition.provide(input::DevicesClient::kName, devices.getObject());
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&InputPlugin::takeInput>(core::Stages::kInput);
     definition.hook<&InputPlugin::beginStep>(core::Stages::kFixedUpdate);
@@ -36,6 +40,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
 // The input follows the input section of haylen.json before any other plugin starts. What is held lets go before the app hears that the window lost the focus or that the app left the foreground, so nothing stays pressed while the app is away.
 void InputPlugin::start(core::Engine& owner) {
     engine = &owner;
+    devices.start(owner.getKernel().getLifetimes());
     const core::AppConfig::Input& config = owner.getConfig().input;
     pointerEmulation.setMouseAsTouch(config.mouseAsTouch);
     pointerEmulation.setTouchAsMouse(config.touchAsMouse);
@@ -73,10 +78,11 @@ void InputPlugin::endFrame() {
     input.endFrame();
 }
 
-// The input of the player reaches the listeners in the order it arrived, and the gamepads, the action map and the gestures update after it. Whatever is held asks an app that redraws on change for the frame.
+// The input of the player reaches the listeners in the order it arrived, and the gamepads, the devices of plugins, the action map and the gestures update after it. Whatever is held asks an app that redraws on change for the frame.
 void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContext&) {
     deliverInput(owner);
     readGamepads(owner);
+    devices.update();
 
     const core::SceneManager* scenes = owner.findService<core::SceneManager>();
     const bool blocked = owner.isHalted() || (scenes != nullptr && scenes->isInputBlocked());

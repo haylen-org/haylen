@@ -5,21 +5,26 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/input/ControlKind.hpp"
 #include "haylen/input/Controls.hpp"
+#include "haylen/input/DeviceState.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/InputDevice.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/Touch.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::platform {
 struct Event;
@@ -40,7 +45,16 @@ class Input final {
     // A precise scroll counts as one step of a wheel for every this many points of the screen it moves.
     static constexpr float kPointsPerLine = 40.0F;
 
+    // A control of a device is down while its value lies at least this far from 0.
+    static constexpr float kControlDownPoint = 0.5F;
+
     using Listener = std::function<void(const platform::Event& event)>;
+
+    // The value that a control of a device holds, with the kind that says how many of its numbers it uses.
+    struct ControlValue {
+        ControlKind kind = ControlKind::Button;
+        math::Vec4 value{};
+    };
 
     void handleEvent(const platform::Event& event, const graphics::Viewport& viewport);
 
@@ -149,10 +163,37 @@ class Input final {
         return lastDevice;
     }
 
+    // Takes a device that a plugin added, with every control at 0, which `haylen.input.Devices` does in the stage `haylen.stage.input`.
+    void addDevice(DeviceState device);
+    void removeDevice(HaylenHandle id) noexcept;
+
+    // Keeps the values of the frame as the values of the frame before and takes the values that the plugin of the device wrote, one for each control.
+    void updateDevice(HaylenHandle id, std::span<const math::Vec4> values) noexcept;
+
+    [[nodiscard]] std::span<const DeviceState> getDevices() const noexcept {
+        return devices;
+    }
+    [[nodiscard]] const DeviceState* findDevice(HaylenHandle id) const noexcept;
+
+    // The value of the control that a path names, such as `<wheel>/steer`, on the device of its layout whose value lies farthest from 0, or nothing while no device of the layout has the control. Throws `std::invalid_argument` for a path of another form.
+    [[nodiscard]] std::optional<ControlValue> findControl(std::string_view path) const;
+
+    // Whether the control that a path names is down on a device of its layout, became down in the frame or was let go in the frame. Throws `std::invalid_argument` for a path of another form.
+    [[nodiscard]] bool isControlDown(std::string_view path) const;
+    [[nodiscard]] bool isControlPressed(std::string_view path) const;
+    [[nodiscard]] bool isControlReleased(std::string_view path) const;
+
     // Whether a key, a mouse button, a finger, a button of a gamepad or a finger on its touchpad is held or let go in the frame, or a stick or a trigger leans past the dead zone or comes back from it, so the frame carries input that the app reads even without an event, such as a long press or a stick held to one side.
     [[nodiscard]] bool isActive() const noexcept;
 
   private:
+    // What the devices of a layout hold in one control, in the frame and in the frame before it.
+    struct ControlReading {
+        std::optional<ControlValue> value;
+        bool down = false;
+        bool wasDown = false;
+    };
+
     struct DisplayScroll {
         std::string display;
         math::Vec2 scroll{};
@@ -172,6 +213,8 @@ class Input final {
     void hideButtons(std::size_t index) noexcept;
     [[nodiscard]] bool hasGamepadPress(std::size_t index) const noexcept;
     [[nodiscard]] bool isGamepadActive(std::size_t index) const noexcept;
+    [[nodiscard]] static bool isDeviceActive(const DeviceState& device) noexcept;
+    [[nodiscard]] ControlReading readControl(std::string_view path) const;
 
     std::bitset<Controls::kKeyCount> keysDown;
     std::bitset<Controls::kKeyCount> keysPressed;
@@ -192,6 +235,7 @@ class Input final {
     math::Vec2 mouseDelta{};
     math::Vec2 mouseScroll{};
     std::vector<DisplayScroll> displayScrolls;
+    std::vector<DeviceState> devices;
     float deadzone = 0.2F;
     float scrollSpeed = 1.0F;
     bool mouseInside = false;

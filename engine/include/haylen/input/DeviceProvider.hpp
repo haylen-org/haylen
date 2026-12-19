@@ -1,0 +1,52 @@
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `52301161acde15b84dcb0003654f8f43a96ab648c2748509fd5c3ed0b3575442`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/input/DeviceClient.hpp"
+
+namespace haylen::input {
+
+// The base of an implementation of `haylen.input.Device`, whose object fills the table of the contract with the functions of the class.
+class DeviceProvider {
+  public:
+    virtual ~DeviceProvider() = default;
+
+    DeviceProvider(const DeviceProvider&) = delete;
+    DeviceProvider& operator=(const DeviceProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] DeviceClient getClient() noexcept {
+        return DeviceClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    virtual void rumble(float low, float high, float seconds) = 0;
+
+  protected:
+    DeviceProvider() = default;
+
+  private:
+    static HaylenResult rumbleEntry(void* self, float low, float high, float seconds, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DeviceClient::kName, "rumble", {}}, [&] { static_cast<DeviceProvider*>(self)->rumble(low, high, seconds); });
+    }
+
+    [[nodiscard]] static const HaylenInputDeviceTable& getTable() noexcept {
+        static constexpr HaylenInputDeviceTable table{.rumble = &DeviceProvider::rumbleEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::input

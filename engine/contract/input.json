@@ -1,0 +1,115 @@
+{
+  "context": "input",
+  "documentation": "The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`.",
+  "luaModules": ["haylen.input"],
+  "enums": [
+    {
+      "name": "ControlKind",
+      "documentation": "What a control of a device reports, which says how many numbers of its value it uses.",
+      "values": [
+        {"name": "button", "documentation": "A button, whose first number is 1 while it is down and 0 once it is let go, or how far it is pressed between them."},
+        {"name": "axis", "documentation": "An axis, such as a pedal or a dial, whose first number is its position."},
+        {"name": "vector2", "documentation": "Two axes that move together, such as a stick, in its first two numbers."},
+        {"name": "vector3", "documentation": "Three axes that move together, such as the rotation of a sensor, in its first three numbers."}
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "Device",
+      "documentation": "A device that a plugin adds, which receives what the app sends it.",
+      "functions": [
+        {
+          "name": "rumble",
+          "documentation": "Runs the motors of the device for a while, where both motors at 0 stop them.",
+          "thread": "frame",
+          "errors": ["unsupported", "failed"],
+          "parameters": [
+            {"name": "low", "type": "f32", "documentation": "The strength of the low frequency motor, from 0 to 1."},
+            {"name": "high", "type": "f32", "documentation": "The strength of the high frequency motor, from 0 to 1."},
+            {"name": "seconds", "type": "f32", "documentation": "How long the motors run."}
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Devices",
+      "kind": "registry",
+      "documentation": "The devices that plugins add under a layout, which the paths of the input name, such as `wheel` in `<wheel>/steer`. A plugin writes the values of the controls of its device from any thread, and the app reads them from the next stage `haylen.stage.input` on.",
+      "structs": [
+        {
+          "name": "Control",
+          "documentation": "A control of a device.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the control in the paths of the input, a word in camel case such as `steer`, which no other control of the device takes."},
+            {"name": "kind", "type": "enum<ControlKind>", "documentation": "What the control reports."}
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a device is and the controls it has.",
+          "fields": [
+            {"name": "layout", "type": "string", "documentation": "The layout of the device in the paths of the input, a word in camel case such as `wheel`, which every device of the same layout shares."},
+            {"name": "name", "type": "string", "documentation": "The name of the device that people read, such as the name of its product."},
+            {"name": "controls", "type": "list<struct<Control>>", "documentation": "The controls of the device, at least one."}
+          ]
+        },
+        {
+          "name": "Value",
+          "documentation": "The value of one control of a device.",
+          "fields": [
+            {"name": "control", "type": "u32", "documentation": "The place of the control in the controls of the description of the device."},
+            {"name": "value", "type": "vec4", "documentation": "The value of the control, in as many of its numbers as the kind of the control uses."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a device under an owner, whose end removes it, and the app reads it from the next stage `haylen.stage.input` on with every control at 0.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "device", "type": "object<Device>", "documentation": "The device."},
+            {"name": "description", "type": "struct<Description>", "documentation": "What the device is and the controls it has."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the device, or 0 for a device that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<Device>", "documentation": "The handle of the device in the registry."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a device, which the app stops reading from the next stage `haylen.stage.input` on.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "device", "type": "handle<Device>", "documentation": "The handle of the device."}
+          ]
+        },
+        {
+          "name": "write",
+          "documentation": "Writes the values of controls of a device, which the app reads from the next stage `haylen.stage.input` on, while the controls that the call leaves out keep their values.",
+          "thread": "any",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "device", "type": "handle<Device>", "documentation": "The handle of the device."},
+            {"name": "values", "type": "list<struct<Value>>", "documentation": "The values, at most one for each control."}
+          ]
+        },
+        {
+          "name": "rumble",
+          "documentation": "Runs the motors of a device for a while, where both motors at 0 stop them.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported", "failed"],
+          "parameters": [
+            {"name": "device", "type": "handle<Device>", "documentation": "The handle of the device."},
+            {"name": "low", "type": "f32", "documentation": "The strength of the low frequency motor, from 0 to 1."},
+            {"name": "high", "type": "f32", "documentation": "The strength of the high frequency motor, from 0 to 1."},
+            {"name": "seconds", "type": "f32", "documentation": "How long the motors run."}
+          ]
+        }
+      ]
+    }
+  ]
+}

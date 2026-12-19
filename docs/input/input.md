@@ -469,6 +469,77 @@ scene.push({
 })
 ```
 
+### Devices of plugins
+
+A plugin adds an input device that the engine does not know, such as a racing wheel, a pair of pedals or a dance mat, through the service `haylen.input.Devices` of the [contract](../reference/contract.md). It describes the device with a layout, a short word in camel case that names its kind, such as `wheel`, a name that people read, and its controls, each with a name in camel case and a kind: `button` and `axis` hold one number, `vector2` two and `vector3` three. The service answers a handle, and the device stays until the plugin removes it or the owner of the device ends.
+
+The plugin writes the values of the controls by their places in the description, from any thread, such as the thread of the driver of the device. The engine takes what was written last at the start of the next frame, so a frame always reads one whole state of the device and an app that redraws on change draws the frame. The app reads a control by its path, the layout in angle brackets and the name of the control, such as `<wheel>/steer`. A path reads every device of its layout as one, with the value of the device that moves the control the most. A control is down while the length of its value is at least `0.5`, so a button reads `1` when it is held and an axis is down once it passes half its travel. The app asks a device to rumble by its id, and the service hands the request to the object of the device, which answers `unsupported` when the device has no motors.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    update = function(self, dt)
+        local steer = input.control('<wheel>/steer') or 0
+        self.angle = (self.angle or 0) + steer * dt
+        if input.controlPressed('<wheel>/horn') then
+            for _, device in ipairs(input.devices()) do
+                if device.layout == 'wheel' then
+                    input.rumbleDevice(device.id, {low = 0.6, seconds = 0.3})
+                end
+            end
+        end
+    end,
+})
+```
+
+A plugin of C++ adds its device with the client of the service and an object of its own class, which derives from `haylen::input::DeviceProvider` and runs the rumble:
+
+```cpp
+#include <array>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/input/DeviceProvider.hpp"
+#include "haylen/input/DevicesClient.hpp"
+
+// A wheel whose driver reports the steering and the horn.
+class Wheel final : public haylen::input::DeviceProvider {
+  public:
+    void rumble(float low, float high, float seconds) override {
+        driver.rumble(low, high, seconds);
+    }
+
+    WheelDriver driver;
+};
+
+HaylenHandle addWheel(haylen::core::Engine& engine, Wheel& wheel, HaylenOwner owner) {
+    using haylen::input::ControlKind;
+    using haylen::input::DevicesClient;
+
+    const DevicesClient devices(engine.findObject(haylen::core::Names::intern(DevicesClient::kName)));
+    const std::array<HaylenInputDevicesControl, 2> controls{
+        DevicesClient::Control::toC({.name = "steer", .kind = ControlKind::Axis}),
+        DevicesClient::Control::toC({.name = "horn", .kind = ControlKind::Button}),
+    };
+    return devices.add(wheel.getClient(), {.layout = "wheel", .name = "Racing Wheel", .controls = controls}, owner);
+}
+
+// Runs on the thread of the driver whenever the wheel reports.
+void report(const haylen::input::DevicesClient& devices, HaylenHandle wheel, float steer, bool horn) {
+    using haylen::input::DevicesClient;
+
+    const std::array<HaylenInputDevicesValue, 2> values{
+        DevicesClient::Value::toC({.control = 0, .value = {steer, 0.0F, 0.0F, 0.0F}}),
+        DevicesClient::Value::toC({.control = 1, .value = {horn ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F}}),
+    };
+    devices.write(wheel, values);
+}
+```
+
+A layout that is no word in camel case, a device without controls, a control named twice or a kind that the contract does not know fails `add` with `invalid`. A value of a control that the device does not have or a value that is not finite fails `write` with `invalid`, and a device that left fails every call with `stale`.
+
 ## Touch controls and virtual inputs
 
 A phone has no keys, so a touch game draws its controls on the screen. These controls write virtual inputs: named buttons and sticks that the action map reads through `virtual:` and `virtualStick:` bindings.
@@ -896,6 +967,7 @@ C++ code reaches the same input through these classes. The plugin `haylen.input`
 - The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getService<haylen::input::ActionMaps>()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
 - The class `haylen::input::CommandBuffer` of `haylen/input/CommandBuffer.hpp` types commands from the masks of each step.
 - The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.
+- The service `haylen.input.Devices` of the contract, whose client is `haylen::input::DevicesClient` of `haylen/input/DevicesClient.hpp`, adds the devices of plugins, and `Input` reads their controls with `findControl`, `isControlDown`, `isControlPressed` and `isControlReleased` by their paths and lists them with `getDevices`.
 - The class `haylen::input::Controls` of `haylen/input/Controls.hpp` turns keys, mouse buttons, gamepad buttons and gamepad axes into the names that bindings and Lua use, and back.
 
 The [architecture guide](../core/architecture.md) shows where the frame updates them, and the [Lua guide](../core/lua.md) covers the scripting side.

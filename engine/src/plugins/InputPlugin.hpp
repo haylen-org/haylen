@@ -19,6 +19,7 @@
 #include "haylen/input/PointerEmulation.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/platform/Event.hpp"
+#include "plugins/DevicesService.hpp"
 
 namespace haylen::platform {
 class TextInput;
@@ -26,7 +27,7 @@ class TextInput;
 
 namespace haylen::plugins {
 
-// The built-in plugin `haylen.input`, which owns the input of the player of an engine: the state of the keys, the mouse, the touches and the gamepads, the listeners of the input, the gestures, the action maps, the virtual controls, the emulation of the mouse and the fingers, the text field that the app draws and the motion sensors of the gamepads. The engine hands it every event of the window as it arrives, and in the stage `haylen.stage.input`, before the hooks of the other plugins, it hands the input of the player to its listeners, reads the gamepads of `haylen.platform.Gamepads` and updates the actions and the gestures, while it asks for the frames of an app that redraws on change as long as something is held. What is held lets go when the window loses the focus or the app leaves the foreground, before the app hears it. C++ reaches each part as the service of its class, such as `input::Input`.
+// The built-in plugin `haylen.input`, which owns the input of the player of an engine: the state of the keys, the mouse, the touches, the gamepads and the devices that plugins add through `haylen.input.Devices`, the listeners of the input, the gestures, the action maps, the virtual controls, the emulation of the mouse and the fingers, the text field that the app draws and the motion sensors of the gamepads. The engine hands it every event of the window as it arrives, and in the stage `haylen.stage.input`, before the hooks of the other plugins, it hands the input of the player to its listeners, reads the gamepads of `haylen.platform.Gamepads` and the devices of plugins and updates the actions and the gestures, while it asks for the frames of an app that redraws on change as long as something is held. What is held lets go when the window loses the focus or the app leaves the foreground, before the app hears it. C++ reaches each part as the service of its class, such as `input::Input`.
 class InputPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.input.PlayerInput";
@@ -64,6 +65,7 @@ class InputPlugin final : public core::Plugin {
     input::AppTextField appTextField;
     input::GamepadMotion gamepadMotion;
     HaylenObject gamepadsObject{};
+    DevicesService devices{input};
 
     // The event that the last conversion scaled, which the events it returned may point at until the next one.
     platform::Event scaled{};

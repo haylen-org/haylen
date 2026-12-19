@@ -1,10 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <string>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Names.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
+#include "haylen/input/ControlKind.hpp"
+#include "haylen/input/DeviceProvider.hpp"
+#include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
@@ -13,6 +19,16 @@ namespace haylen::lua::input {
 
 class InputLuaTest : public ::testing::Test {
   protected:
+    // Pedals that a plugin adds, which record the strength of the low motor of every rumble that reaches them.
+    class Pedals final : public haylen::input::DeviceProvider {
+      public:
+        void rumble(float low, float, float) override {
+            rumbles.push_back(low);
+        }
+
+        std::vector<float> rumbles;
+    };
+
     [[nodiscard]] static haylen::platform::Event makeKeyEvent(haylen::platform::Event::Type type, haylen::input::Key key) {
         return {.type = type, .key = key, .modifiers = {.shift = true}};
     }
@@ -531,6 +547,32 @@ TEST_F(InputLuaTest, RumblesGamepadsAndNamesTheirFaceButtons) {
     EXPECT_NE(lua("input.rumble(1, {seconds = 0})").find("A rumble lasts a positive number of seconds."), std::string::npos);
     EXPECT_NE(lua("input.rumble(1, {strong = 1})").find("Unknown option \"strong\"."), std::string::npos);
     EXPECT_NE(lua("input.rumble(9)").find("gamepad index out of range"), std::string::npos);
+}
+
+// A device that a plugin adds reaches Lua by the paths of its controls from the next frame on, with as many numbers as each kind of control uses, and the app runs its motors through its plugin.
+TEST_F(InputLuaTest, ReadsAndRumblesTheDevicesOfPlugins) {
+    const haylen::input::DevicesClient devices(fixture.engine().findObject(haylen::core::Names::intern(haylen::input::DevicesClient::kName)));
+    const std::array<HaylenInputDevicesControl, 2> controls{haylen::input::DevicesClient::Control::toC({.name = "brake", .kind = haylen::input::ControlKind::Axis}), haylen::input::DevicesClient::Control::toC({.name = "tilt", .kind = haylen::input::ControlKind::Vector3})};
+    Pedals pedals;
+    const HaylenHandle id = devices.add(pedals.getClient(), {.layout = "pedals", .name = "Test Pedals", .controls = controls}, 0);
+    const std::array<HaylenInputDevicesValue, 2> values{haylen::input::DevicesClient::Value::toC({.control = 0, .value = {0.75F, 0.0F, 0.0F, 0.0F}}), haylen::input::DevicesClient::Value::toC({.control = 1, .value = {0.5F, -1.0F, 0.25F, 0.0F}})};
+    devices.write(id, values);
+    EXPECT_EQ(lua("return input.control('<pedals>/brake')"), "nil");
+
+    fixture.frames(1);
+    const std::string device = "input.devices()[1]";
+    EXPECT_EQ(lua("return " + device + ".id == " + std::to_string(id) + " and " + device + ".layout .. ' ' .. " + device + ".name .. ' ' .. " + device + ".controls[2].name .. ' ' .. " + device + ".controls[2].kind"), "pedals Test Pedals tilt vector3");
+    EXPECT_EQ(lua("return input.control('<pedals>/brake')"), "0.75");
+    EXPECT_EQ(lua("local x, y, z = input.control('<pedals>/tilt') return x .. ' ' .. y .. ' ' .. z"), "0.5 -1.0 0.25");
+    EXPECT_EQ(lua("return input.controlPressed('<pedals>/brake') and input.controlDown('<pedals>/brake') and not input.controlReleased('<pedals>/brake')"), "true");
+    EXPECT_NE(lua("return input.control('pedals')").find("names no control"), std::string::npos);
+
+    EXPECT_EQ(lua("input.rumbleDevice(" + std::to_string(id) + ", {low = 0.5, high = 0.25, seconds = 1}) return 'ok'"), "ok");
+    EXPECT_EQ(pedals.rumbles, std::vector<float>{0.5F});
+    EXPECT_NE(lua("input.rumbleDevice(" + std::to_string(id) + ", {low = 2})").find("The motors of a rumble run from 0 to 1."), std::string::npos);
+
+    devices.remove(id);
+    EXPECT_NE(lua("input.rumbleDevice(" + std::to_string(id) + ")").find("was removed or its owner ended"), std::string::npos);
 }
 
 } // namespace haylen::lua::input

@@ -37,7 +37,15 @@ class InputBinding final {
     static constexpr float kRumbleSeconds = 0.2F;
     static constexpr std::array<std::string_view, 8> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
 
+    // The motors of a rumble that a table of the options of a rumble names.
+    struct Rumble {
+        float low = 0.0F;
+        float high = 0.0F;
+        float seconds = kRumbleSeconds;
+    };
+
     [[nodiscard]] static haylen::input::Input& getInput(lua_State* L);
+    [[nodiscard]] static Rumble readRumble(lua_State* L, int index);
     [[nodiscard]] static std::size_t readGamepadIndex(lua_State* L, int index);
     [[nodiscard]] static haylen::input::MouseButton readMouseButton(lua_State* L, int index);
     static void pushModifiers(lua_State* L, haylen::input::KeyModifiers held);
@@ -77,6 +85,12 @@ class InputBinding final {
     static int gamepadName(lua_State* L);
     static int gamepadLabels(lua_State* L);
     static int rumble(lua_State* L);
+    static int devices(lua_State* L);
+    static int control(lua_State* L);
+    static int controlDown(lua_State* L);
+    static int controlPressed(lua_State* L);
+    static int controlReleased(lua_State* L);
+    static int rumbleDevice(lua_State* L);
     static int gamepadDown(lua_State* L);
     static int gamepadPressed(lua_State* L);
     static int gamepadReleased(lua_State* L);
