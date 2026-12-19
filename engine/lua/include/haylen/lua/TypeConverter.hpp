@@ -390,56 +390,6 @@ template <> struct Converter<haylen::audio::Listener> {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::gpu::Device::BufferUpdate> {
-    static std::optional<haylen::gpu::Device::BufferUpdate> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::gpu::Device::kBufferUpdateNames, name, &std::pair<std::string_view, haylen::gpu::Device::BufferUpdate>::first);
-        return found != haylen::gpu::Device::kBufferUpdateNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::gpu::Device::BufferUpdate value) {
-        return std::ranges::find(haylen::gpu::Device::kBufferUpdateNames, value, &std::pair<std::string_view, haylen::gpu::Device::BufferUpdate>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::gpu::Device::IndexType> {
-    static std::optional<haylen::gpu::Device::IndexType> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::gpu::Device::kIndexTypeNames, name, &std::pair<std::string_view, haylen::gpu::Device::IndexType>::first);
-        return found != haylen::gpu::Device::kIndexTypeNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::gpu::Device::IndexType value) {
-        return std::ranges::find(haylen::gpu::Device::kIndexTypeNames, value, &std::pair<std::string_view, haylen::gpu::Device::IndexType>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::gpu::Device::TextureType> {
-    static std::optional<haylen::gpu::Device::TextureType> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::gpu::Device::kTextureTypeNames, name, &std::pair<std::string_view, haylen::gpu::Device::TextureType>::first);
-        return found != haylen::gpu::Device::kTextureTypeNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::gpu::Device::TextureType value) {
-        return haylen::graphics::Texture::typeName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::gpu::Device::PixelFormat> {
-    static std::optional<haylen::gpu::Device::PixelFormat> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::gpu::Device::kPixelFormatNames, name, &std::pair<std::string_view, haylen::gpu::Device::PixelFormat>::first);
-        return found != haylen::gpu::Device::kPixelFormatNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::gpu::Device::PixelFormat value) {
-        return std::ranges::find(haylen::gpu::Device::kPixelFormatNames, value, &std::pair<std::string_view, haylen::gpu::Device::PixelFormat>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::gpu::Device::DepthResolve> {
-    static std::optional<haylen::gpu::Device::DepthResolve> fromName(std::string_view name) {
-        const auto found = std::ranges::find(haylen::gpu::Device::kDepthResolveNames, name, &std::pair<std::string_view, haylen::gpu::Device::DepthResolve>::first);
-        return found != haylen::gpu::Device::kDepthResolveNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(haylen::gpu::Device::DepthResolve value) {
-        return std::ranges::find(haylen::gpu::Device::kDepthResolveNames, value, &std::pair<std::string_view, haylen::gpu::Device::DepthResolve>::second)->first;
-    }
-};
-
 template <> struct EnumNames<haylen::input::Key> {
     static std::optional<haylen::input::Key> fromName(std::string_view name) {
         return haylen::input::Controls::keyFromName(name);

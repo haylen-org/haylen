@@ -136,7 +136,7 @@ void Device::fillCapabilities() {
     capabilities.multisampledTextures = true;
 
     // The resolves of depth take every depth format by the modes that the GPU reports for them, and transient images take no memory on a GPU with memory that it allocates only as the tiles of a pass need it.
-    for (const auto& [name, mode] : kDepthResolveNames) {
+    for (const auto& [name, mode] : core::EnumNames<DepthResolve>::kNames) {
         const auto modeBit = static_cast<VkResolveModeFlags>(Conversions::toResolveMode(mode));
         if ((context->getDepthResolveModes() & modeBit) != 0) {
             capabilities.depthResolves |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(mode));

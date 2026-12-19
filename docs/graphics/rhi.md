@@ -394,7 +394,7 @@ For example, the light map of lit canvases is `Rgba16Float` only when that forma
 
 ## Pixel formats
 
-`PixelFormat` names every format of images, and `kPixelFormatNames` names each one the way Lua writes it. The formats fall into three groups:
+`PixelFormat` names every format of images, and its `core::EnumNames` specialization names each one the way Lua writes it. The formats fall into three groups:
 
 - Uncompressed color formats: `R8`, `Rg8`, `Rgba8`, `Rgba8Srgb`, `Bgra8`, `Rgb10A2`, `Rg11B10Float`, `R16Float`, `Rg16Float`, `Rgba16Float`, `R32Float`, `Rg32Float` and `Rgba32Float`. `Rg11B10Float` holds three floats without a sign in 32 bits, which HDR color buffers take at half the memory of `Rgba16Float`.
 - Depth formats: `Depth16`, `Depth32Float`, `Depth24Stencil8` and `Depth32FloatStencil8`, which belong to depth stencil images. A draw samples their depth, and a sampler with a compare function compares it, as shadow maps need.
@@ -453,7 +453,7 @@ For profiling, `getGpuFrameSeconds()` returns the time the GPU took for the last
 
 ## Frame captures
 
-A frame capture records every command of the device during some frames into a file that the debugger of a capture tool opens, which replays each pass and draw with its pipeline, bindings, buffers and images. Each device names its tool with `getCaptureSupport()`, which returns `{tool, missing}`: the `gpu::Device::CaptureTool` it captures with, from the one table `gpu::Device::kCaptureToolNames`, or `None` with the sentence that says what is missing and how to get it. A capture tool hooks the graphics API before the device exists, so a device finds its tool when it starts and never loads one itself.
+A frame capture records every command of the device during some frames into a file that the debugger of a capture tool opens, which replays each pass and draw with its pipeline, bindings, buffers and images. Each device names its tool with `getCaptureSupport()`, which returns `{tool, missing}`: the `gpu::Device::CaptureTool` it captures with, named by its `core::EnumNames` specialization, or `None` with the sentence that says what is missing and how to get it. A capture tool hooks the graphics API before the device exists, so a device finds its tool when it starts and never loads one itself.
 
 | Device | Capture tool | What the app needs |
 | --- | --- | --- |

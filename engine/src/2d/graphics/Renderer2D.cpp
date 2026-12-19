@@ -240,8 +240,7 @@ void Renderer2D::requireBlendedColor(const graphics::RenderTarget& target) const
         return;
     }
 
-    const auto named = std::ranges::find(gpu::Device::kPixelFormatNames, format, &std::pair<std::string_view, gpu::Device::PixelFormat>::second);
-    throw std::invalid_argument(std::format("A canvas draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", named->first, state->device.getApiName()));
+    throw std::invalid_argument(std::format("A canvas draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", core::EnumNames<gpu::Device::PixelFormat>::name(format), state->device.getApiName()));
 }
 
 void Renderer2D::draw(const Sprite& sprite) {

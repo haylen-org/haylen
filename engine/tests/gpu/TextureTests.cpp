@@ -349,7 +349,7 @@ TEST_P(GpuTextureTest, SamplesEveryCompressedFormatTheDeviceSupports) {
         const std::array<std::span<const std::byte>, 1> levels{block.bytes};
         const Device::Image texture = makeTexture(size.width, size.height, levels, format);
         const Pixels pixels = sample("textured", texture, sampler, {0.0F, 0.0F, 0.0F, 1.0F});
-        EXPECT_TRUE(isNear(pixels.at(0, 0), block.sampled, 3)) << Device::kPixelFormatNames[index].first;
+        EXPECT_TRUE(isNear(pixels.at(0, 0), block.sampled, 3)) << core::EnumNames<Device::PixelFormat>::kNames[index].first;
         ++sampled;
     }
 

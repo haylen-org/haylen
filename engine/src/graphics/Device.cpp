@@ -315,7 +315,7 @@ Texture Device::createDynamicTexture(const TextureData& data, Texture::Options o
     }
 
     if (gpu::ImageInfo::isCompressed(data.format)) {
-        throw std::invalid_argument(std::format("A dynamic texture changes its pixels, which the blocks of the format \"{}\" do not.", getFormatName(data.format)));
+        throw std::invalid_argument(std::format("A dynamic texture changes its pixels, which the blocks of the format \"{}\" do not.", core::EnumNames<gpu::Device::PixelFormat>::name(data.format)));
     }
 
     return state->createStagedTexture(data, options, true);
@@ -394,7 +394,7 @@ void Device::validateView(const Texture& texture, const TextureView& view) const
 // The data of a texture fits the device before any of it reaches the GPU: a type and a size that the device takes, a color format that the device samples and filters, sides of whole blocks, no compressed volume, a level of the right size for each mip level it brings, and a format whose mipmaps the GPU generates when it brings its first level alone and keeps mipmaps.
 void Device::validateData(const TextureData& data, Texture::Options options) const {
     validateShape(data);
-    const std::string_view format = getFormatName(data.format);
+    const std::string_view format = core::EnumNames<gpu::Device::PixelFormat>::name(data.format);
     if (gpu::ImageInfo::isDepth(data.format)) {
         throw std::invalid_argument(std::format("The format \"{}\" belongs to depth attachments, so no texture is made in it.", format));
     }
@@ -492,11 +492,6 @@ void Device::validateShape(const TextureData& data) const {
     }
 }
 
-std::string_view Device::getFormatName(gpu::Device::PixelFormat format) noexcept {
-    const auto found = std::ranges::find(gpu::Device::kPixelFormatNames, format, &std::pair<std::string_view, gpu::Device::PixelFormat>::second);
-    return found->first;
-}
-
 Texture Device::createTexture(int width, int height, math::Color fill, Texture::Options options) {
     validateSize(width, height, getMaxTextureSize());
     return createTexture(Image(width, height, fill), options);
@@ -545,11 +540,11 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
     for (const gpu::Device::PixelFormat format : attachments.colors) {
         const gpu::Device::FormatSupport& support = capabilities.getFormat(format);
         if (gpu::ImageInfo::isDepth(format) || !support.render) {
-            throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no color of the format \"{}\". Make the render target in a format whose \"render\" its format support holds.", getApiName(), getFormatName(format)));
+            throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no color of the format \"{}\". Make the render target in a format whose \"render\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
         }
 
         if (!support.filter) {
-            throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering, and the textures of a render target filter. Make the render target in a format that the device filters, as its format support tells.", getApiName(), getFormatName(format)));
+            throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering, and the textures of a render target filter. Make the render target in a format that the device filters, as its format support tells.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
         }
 
         validateSamples(format, attachments.samples);
@@ -565,7 +560,7 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
 
     const gpu::Device::PixelFormat depth = *attachments.depthFormat;
     if (!gpu::ImageInfo::isDepth(depth) || !capabilities.getFormat(depth).render) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no depth of the format \"{}\". Name a depth format whose \"render\" its format support holds.", getApiName(), getFormatName(depth)));
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device draws into no depth of the format \"{}\". Name a depth format whose \"render\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth)));
     }
 
     validateSamples(depth, attachments.samples);
@@ -574,7 +569,7 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
     }
 
     if (!capabilities.getFormat(depth).sample) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples no depth of the format \"{}\", so a render target keeps no depth texture of it.", getApiName(), getFormatName(depth)));
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples no depth of the format \"{}\", so a render target keeps no depth texture of it.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth)));
     }
 
     if (attachments.samples == 1) {
@@ -582,7 +577,7 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
     }
 
     if (gpu::ImageInfo::hasStencil(depth)) {
-        throw std::invalid_argument(std::format("A render target of several samples keeps a depth texture only of a depth format without stencil, which \"{}\" has.", getFormatName(depth)));
+        throw std::invalid_argument(std::format("A render target of several samples keeps a depth texture only of a depth format without stencil, which \"{}\" has.", core::EnumNames<gpu::Device::PixelFormat>::name(depth)));
     }
 
     if (!capabilities.hasDepthResolve(attachments.depthResolve)) {
@@ -592,12 +587,12 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
 
 void Device::validateSamples(gpu::Device::PixelFormat format, int samples) const {
     if (!gpu::ImageRules::takesSamples(state->gpu->getCapabilities(), format, samples)) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device takes no {} samples of the format \"{}\". Use one of the \"sampleCounts\" of its format support.", getApiName(), samples, getFormatName(format)));
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device takes no {} samples of the format \"{}\". Use one of the \"sampleCounts\" of its format support.", getApiName(), samples, core::EnumNames<gpu::Device::PixelFormat>::name(format)));
     }
 }
 
 std::string_view Device::getDepthResolveName(gpu::Device::DepthResolve mode) noexcept {
-    return std::ranges::find(gpu::Device::kDepthResolveNames, mode, &std::pair<std::string_view, gpu::Device::DepthResolve>::second)->first;
+    return core::EnumNames<gpu::Device::DepthResolve>::name(mode);
 }
 
 void Device::setTextureLabel(const Texture& texture, std::string_view label) {

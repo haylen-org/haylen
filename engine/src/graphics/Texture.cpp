@@ -8,7 +8,7 @@
 namespace haylen::graphics {
 
 std::string_view Texture::typeName(gpu::Device::TextureType value) noexcept {
-    return std::ranges::find(gpu::Device::kTextureTypeNames, value, &std::pair<std::string_view, gpu::Device::TextureType>::second)->first;
+    return core::EnumNames<gpu::Device::TextureType>::name(value);
 }
 
 int Texture::getWidth() const noexcept {

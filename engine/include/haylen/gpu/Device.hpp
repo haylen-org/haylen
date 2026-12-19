@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -82,13 +83,6 @@ class Device {
         RenderDoc,
         Pix,
     };
-
-    static constexpr std::array<std::pair<std::string_view, CaptureTool>, 4> kCaptureToolNames{{
-        {"none", CaptureTool::None},
-        {"metalFrameCapture", CaptureTool::MetalFrameCapture},
-        {"renderDoc", CaptureTool::RenderDoc},
-        {"pix", CaptureTool::Pix},
-    }};
 
     // The formats of images. The depth formats belong to depth and stencil attachments, and a device that lacks `Depth24Stencil8` gives `Depth32FloatStencil8` its place. The block compressed formats of the BC, ETC2, EAC and ASTC families hold blocks of pixels that a device samples as they are, which images take only as textures and never as attachments, and the `Hdr` formats of ASTC hold the blocks of its HDR profile.
     enum class PixelFormat : std::uint8_t {
@@ -179,10 +173,6 @@ class Device {
 
     static constexpr std::size_t kPixelFormatCount = 83;
 
-    static constexpr std::array<std::pair<std::string_view, PixelFormat>, kPixelFormatCount> kPixelFormatNames{{
-        {"r8", PixelFormat::R8}, {"rg8", PixelFormat::Rg8}, {"rgba8", PixelFormat::Rgba8}, {"rgba8Srgb", PixelFormat::Rgba8Srgb}, {"bgra8", PixelFormat::Bgra8}, {"rgb10A2", PixelFormat::Rgb10A2}, {"rg11B10Float", PixelFormat::Rg11B10Float}, {"r16Float", PixelFormat::R16Float}, {"rg16Float", PixelFormat::Rg16Float}, {"rgba16Float", PixelFormat::Rgba16Float}, {"r32Float", PixelFormat::R32Float}, {"rg32Float", PixelFormat::Rg32Float}, {"rgba32Float", PixelFormat::Rgba32Float}, {"depth16", PixelFormat::Depth16}, {"depth32Float", PixelFormat::Depth32Float}, {"depth24Stencil8", PixelFormat::Depth24Stencil8}, {"depth32FloatStencil8", PixelFormat::Depth32FloatStencil8}, {"bc1", PixelFormat::Bc1}, {"bc1Srgb", PixelFormat::Bc1Srgb}, {"bc2", PixelFormat::Bc2}, {"bc2Srgb", PixelFormat::Bc2Srgb}, {"bc3", PixelFormat::Bc3}, {"bc3Srgb", PixelFormat::Bc3Srgb}, {"bc4", PixelFormat::Bc4}, {"bc4Snorm", PixelFormat::Bc4Snorm}, {"bc5", PixelFormat::Bc5}, {"bc5Snorm", PixelFormat::Bc5Snorm}, {"bc6hUfloat", PixelFormat::Bc6hUfloat}, {"bc6hFloat", PixelFormat::Bc6hFloat}, {"bc7", PixelFormat::Bc7}, {"bc7Srgb", PixelFormat::Bc7Srgb}, {"etc2Rgb8", PixelFormat::Etc2Rgb8}, {"etc2Rgb8Srgb", PixelFormat::Etc2Rgb8Srgb}, {"etc2Rgb8A1", PixelFormat::Etc2Rgb8A1}, {"etc2Rgb8A1Srgb", PixelFormat::Etc2Rgb8A1Srgb}, {"etc2Rgba8", PixelFormat::Etc2Rgba8}, {"etc2Rgba8Srgb", PixelFormat::Etc2Rgba8Srgb}, {"eacR11", PixelFormat::EacR11}, {"eacR11Snorm", PixelFormat::EacR11Snorm}, {"eacRg11", PixelFormat::EacRg11}, {"eacRg11Snorm", PixelFormat::EacRg11Snorm}, {"astc4x4", PixelFormat::Astc4x4}, {"astc4x4Srgb", PixelFormat::Astc4x4Srgb}, {"astc4x4Hdr", PixelFormat::Astc4x4Hdr}, {"astc5x4", PixelFormat::Astc5x4}, {"astc5x4Srgb", PixelFormat::Astc5x4Srgb}, {"astc5x4Hdr", PixelFormat::Astc5x4Hdr}, {"astc5x5", PixelFormat::Astc5x5}, {"astc5x5Srgb", PixelFormat::Astc5x5Srgb}, {"astc5x5Hdr", PixelFormat::Astc5x5Hdr}, {"astc6x5", PixelFormat::Astc6x5}, {"astc6x5Srgb", PixelFormat::Astc6x5Srgb}, {"astc6x5Hdr", PixelFormat::Astc6x5Hdr}, {"astc6x6", PixelFormat::Astc6x6}, {"astc6x6Srgb", PixelFormat::Astc6x6Srgb}, {"astc6x6Hdr", PixelFormat::Astc6x6Hdr}, {"astc8x5", PixelFormat::Astc8x5}, {"astc8x5Srgb", PixelFormat::Astc8x5Srgb}, {"astc8x5Hdr", PixelFormat::Astc8x5Hdr}, {"astc8x6", PixelFormat::Astc8x6}, {"astc8x6Srgb", PixelFormat::Astc8x6Srgb}, {"astc8x6Hdr", PixelFormat::Astc8x6Hdr}, {"astc8x8", PixelFormat::Astc8x8}, {"astc8x8Srgb", PixelFormat::Astc8x8Srgb}, {"astc8x8Hdr", PixelFormat::Astc8x8Hdr}, {"astc10x5", PixelFormat::Astc10x5}, {"astc10x5Srgb", PixelFormat::Astc10x5Srgb}, {"astc10x5Hdr", PixelFormat::Astc10x5Hdr}, {"astc10x6", PixelFormat::Astc10x6}, {"astc10x6Srgb", PixelFormat::Astc10x6Srgb}, {"astc10x6Hdr", PixelFormat::Astc10x6Hdr}, {"astc10x8", PixelFormat::Astc10x8}, {"astc10x8Srgb", PixelFormat::Astc10x8Srgb}, {"astc10x8Hdr", PixelFormat::Astc10x8Hdr}, {"astc10x10", PixelFormat::Astc10x10}, {"astc10x10Srgb", PixelFormat::Astc10x10Srgb}, {"astc10x10Hdr", PixelFormat::Astc10x10Hdr}, {"astc12x10", PixelFormat::Astc12x10}, {"astc12x10Srgb", PixelFormat::Astc12x10Srgb}, {"astc12x10Hdr", PixelFormat::Astc12x10Hdr}, {"astc12x12", PixelFormat::Astc12x12}, {"astc12x12Srgb", PixelFormat::Astc12x12Srgb}, {"astc12x12Hdr", PixelFormat::Astc12x12Hdr},
-    }};
-
     // The formats of vertex attributes. The normalized and float formats feed float inputs of the shader, and `UByte4`, `Short2` and `UInt` feed integer inputs.
     enum class VertexFormat : std::uint8_t {
         Float,
@@ -212,12 +202,6 @@ class Device {
         UInt16,
         UInt32,
     };
-
-    static constexpr std::array<std::pair<std::string_view, IndexType>, 3> kIndexTypeNames{{
-        {"none", IndexType::None},
-        {"uint16", IndexType::UInt16},
-        {"uint32", IndexType::UInt32},
-    }};
 
     enum class BlendFactor : std::uint8_t {
         Zero,
@@ -321,14 +305,6 @@ class Device {
         CubeArray,
     };
 
-    static constexpr std::array<std::pair<std::string_view, TextureType>, 5> kTextureTypeNames{{
-        {"flat", TextureType::Flat},
-        {"array", TextureType::Array},
-        {"volume", TextureType::Volume},
-        {"cube", TextureType::Cube},
-        {"cubeArray", TextureType::CubeArray},
-    }};
-
     enum class SampleType : std::uint8_t {
         Float,
         UnfilterableFloat,
@@ -349,12 +325,6 @@ class Device {
         Dynamic,
         Stream,
     };
-
-    static constexpr std::array<std::pair<std::string_view, BufferUpdate>, 3> kBufferUpdateNames{{
-        {"immutable", BufferUpdate::Immutable},
-        {"dynamic", BufferUpdate::Dynamic},
-        {"stream", BufferUpdate::Stream},
-    }};
 
     // What a buffer serves as: the vertices and the indices of draws, the bytes of uniform blocks, the storage buffers that stages read, the arguments of indirect draws, and the source and the destination of copies, where reading it back is a copy too. A uniform buffer is no vertex, index, storage or indirect buffer too, since Direct3D 11 binds a constant buffer as nothing else, and an index buffer is no vertex buffer, since WebGL2 binds a buffer of indices only to copies. Storage needs a device whose stages read storage buffers, `Capabilities::hasStorageBuffers`, holds whole words of 4 bytes and is immutable or dynamic, never a stream, and indirect arguments need `Capabilities::indirectBuffers`.
     struct BufferUsage {
@@ -395,12 +365,6 @@ class Device {
         Min,
         Max,
     };
-
-    static constexpr std::array<std::pair<std::string_view, DepthResolve>, 3> kDepthResolveNames{{
-        {"sampleZero", DepthResolve::SampleZero},
-        {"min", DepthResolve::Min},
-        {"max", DepthResolve::Max},
-    }};
 
     // The handles of the objects of a device, whose id 0 names nothing.
     struct Buffer {
@@ -982,3 +946,56 @@ class Device {
 };
 
 } // namespace haylen::gpu
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::gpu::Device::CaptureTool> : EnumTable<haylen::gpu::Device::CaptureTool> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"none", Value::None},
+        {"metalFrameCapture", Value::MetalFrameCapture},
+        {"renderDoc", Value::RenderDoc},
+        {"pix", Value::Pix},
+    }};
+};
+
+template <> struct EnumNames<haylen::gpu::Device::PixelFormat> : EnumTable<haylen::gpu::Device::PixelFormat> {
+    static constexpr std::array<Entry, 83> kNames{{
+        {"r8", Value::R8}, {"rg8", Value::Rg8}, {"rgba8", Value::Rgba8}, {"rgba8Srgb", Value::Rgba8Srgb}, {"bgra8", Value::Bgra8}, {"rgb10A2", Value::Rgb10A2}, {"rg11B10Float", Value::Rg11B10Float}, {"r16Float", Value::R16Float}, {"rg16Float", Value::Rg16Float}, {"rgba16Float", Value::Rgba16Float}, {"r32Float", Value::R32Float}, {"rg32Float", Value::Rg32Float}, {"rgba32Float", Value::Rgba32Float}, {"depth16", Value::Depth16}, {"depth32Float", Value::Depth32Float}, {"depth24Stencil8", Value::Depth24Stencil8}, {"depth32FloatStencil8", Value::Depth32FloatStencil8}, {"bc1", Value::Bc1}, {"bc1Srgb", Value::Bc1Srgb}, {"bc2", Value::Bc2}, {"bc2Srgb", Value::Bc2Srgb}, {"bc3", Value::Bc3}, {"bc3Srgb", Value::Bc3Srgb}, {"bc4", Value::Bc4}, {"bc4Snorm", Value::Bc4Snorm}, {"bc5", Value::Bc5}, {"bc5Snorm", Value::Bc5Snorm}, {"bc6hUfloat", Value::Bc6hUfloat}, {"bc6hFloat", Value::Bc6hFloat}, {"bc7", Value::Bc7}, {"bc7Srgb", Value::Bc7Srgb}, {"etc2Rgb8", Value::Etc2Rgb8}, {"etc2Rgb8Srgb", Value::Etc2Rgb8Srgb}, {"etc2Rgb8A1", Value::Etc2Rgb8A1}, {"etc2Rgb8A1Srgb", Value::Etc2Rgb8A1Srgb}, {"etc2Rgba8", Value::Etc2Rgba8}, {"etc2Rgba8Srgb", Value::Etc2Rgba8Srgb}, {"eacR11", Value::EacR11}, {"eacR11Snorm", Value::EacR11Snorm}, {"eacRg11", Value::EacRg11}, {"eacRg11Snorm", Value::EacRg11Snorm}, {"astc4x4", Value::Astc4x4}, {"astc4x4Srgb", Value::Astc4x4Srgb}, {"astc4x4Hdr", Value::Astc4x4Hdr}, {"astc5x4", Value::Astc5x4}, {"astc5x4Srgb", Value::Astc5x4Srgb}, {"astc5x4Hdr", Value::Astc5x4Hdr}, {"astc5x5", Value::Astc5x5}, {"astc5x5Srgb", Value::Astc5x5Srgb}, {"astc5x5Hdr", Value::Astc5x5Hdr}, {"astc6x5", Value::Astc6x5}, {"astc6x5Srgb", Value::Astc6x5Srgb}, {"astc6x5Hdr", Value::Astc6x5Hdr}, {"astc6x6", Value::Astc6x6}, {"astc6x6Srgb", Value::Astc6x6Srgb}, {"astc6x6Hdr", Value::Astc6x6Hdr}, {"astc8x5", Value::Astc8x5}, {"astc8x5Srgb", Value::Astc8x5Srgb}, {"astc8x5Hdr", Value::Astc8x5Hdr}, {"astc8x6", Value::Astc8x6}, {"astc8x6Srgb", Value::Astc8x6Srgb}, {"astc8x6Hdr", Value::Astc8x6Hdr}, {"astc8x8", Value::Astc8x8}, {"astc8x8Srgb", Value::Astc8x8Srgb}, {"astc8x8Hdr", Value::Astc8x8Hdr}, {"astc10x5", Value::Astc10x5}, {"astc10x5Srgb", Value::Astc10x5Srgb}, {"astc10x5Hdr", Value::Astc10x5Hdr}, {"astc10x6", Value::Astc10x6}, {"astc10x6Srgb", Value::Astc10x6Srgb}, {"astc10x6Hdr", Value::Astc10x6Hdr}, {"astc10x8", Value::Astc10x8}, {"astc10x8Srgb", Value::Astc10x8Srgb}, {"astc10x8Hdr", Value::Astc10x8Hdr}, {"astc10x10", Value::Astc10x10}, {"astc10x10Srgb", Value::Astc10x10Srgb}, {"astc10x10Hdr", Value::Astc10x10Hdr}, {"astc12x10", Value::Astc12x10}, {"astc12x10Srgb", Value::Astc12x10Srgb}, {"astc12x10Hdr", Value::Astc12x10Hdr}, {"astc12x12", Value::Astc12x12}, {"astc12x12Srgb", Value::Astc12x12Srgb}, {"astc12x12Hdr", Value::Astc12x12Hdr},
+    }};
+};
+
+template <> struct EnumNames<haylen::gpu::Device::IndexType> : EnumTable<haylen::gpu::Device::IndexType> {
+    static constexpr std::array<Entry, 3> kNames{{
+        {"none", Value::None},
+        {"uint16", Value::UInt16},
+        {"uint32", Value::UInt32},
+    }};
+};
+
+template <> struct EnumNames<haylen::gpu::Device::TextureType> : EnumTable<haylen::gpu::Device::TextureType> {
+    static constexpr std::array<Entry, 5> kNames{{
+        {"flat", Value::Flat},
+        {"array", Value::Array},
+        {"volume", Value::Volume},
+        {"cube", Value::Cube},
+        {"cubeArray", Value::CubeArray},
+    }};
+};
+
+template <> struct EnumNames<haylen::gpu::Device::BufferUpdate> : EnumTable<haylen::gpu::Device::BufferUpdate> {
+    static constexpr std::array<Entry, 3> kNames{{
+        {"immutable", Value::Immutable},
+        {"dynamic", Value::Dynamic},
+        {"stream", Value::Stream},
+    }};
+};
+
+template <> struct EnumNames<haylen::gpu::Device::DepthResolve> : EnumTable<haylen::gpu::Device::DepthResolve> {
+    static constexpr std::array<Entry, 3> kNames{{
+        {"sampleZero", Value::SampleZero},
+        {"min", Value::Min},
+        {"max", Value::Max},
+    }};
+};
+
+} // namespace haylen::core

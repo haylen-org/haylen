@@ -2012,7 +2012,7 @@ gpu::Device::PixelFormat Renderer3D::State::chooseFormat(const Camera3D& camera)
 
     Camera3D::checkColorFormat(*camera.colorFormat);
     if (!drawsLight(*camera.colorFormat)) {
-        throw std::invalid_argument(std::format("This device draws no 3D views into \"{}\". Leave the color format of the camera unset for the format the device draws, \"{}\".", Camera3D::getColorFormatName(*camera.colorFormat), Camera3D::getColorFormatName(colorFormat)));
+        throw std::invalid_argument(std::format("This device draws no 3D views into \"{}\". Leave the color format of the camera unset for the format the device draws, \"{}\".", core::EnumNames<gpu::Device::PixelFormat>::name(*camera.colorFormat), core::EnumNames<gpu::Device::PixelFormat>::name(colorFormat)));
     }
 
     return *camera.colorFormat;

@@ -300,7 +300,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     made.multisampledTextures = true;
     made.memorylessAttachments = hasTileMemory(metal);
     if ([metal supportsFamily:MTLGPUFamilyApple3] || !apple) {
-        for (const auto& [name, mode] : kDepthResolveNames) {
+        for (const auto& [name, mode] : core::EnumNames<DepthResolve>::kNames) {
             made.depthResolves |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(mode));
         }
     }
