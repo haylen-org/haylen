@@ -10,7 +10,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
-#include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/containers/Linear.hpp"
 
