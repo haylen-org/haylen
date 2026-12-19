@@ -1868,7 +1868,7 @@
         },
         {
           "name": "startWindowDrag",
-          "documentation": "Moves the window with the mouse while the button that went down last stays down. A platform whose window system moves a window only from the press itself, such as a Wayland compositor, answers `unsupported` with the reason.",
+          "documentation": "Moves the window with the mouse while the left button that went down last stays down, and does nothing once it is up. A platform whose window system lacks what moves a window answers `unsupported` with the reason.",
           "thread": "frame",
           "errors": ["unsupported"],
           "parameters": []
