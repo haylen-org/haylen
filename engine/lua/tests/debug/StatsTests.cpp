@@ -480,7 +480,7 @@ TEST(StatsTest, DrawsALineForEveryItemItShows) {
     fixture.frames(2);
     const std::size_t standard = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
 
-    for (const auto& [name, item] : haylen::debug::StatsDisplay::kItemNames) {
+    for (const auto& [name, item] : haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::kNames) {
         display.setShowing(item, true);
     }
 
@@ -552,7 +552,7 @@ TEST(StatsTest, DrawsTheCompactDisplayWithoutAllocating) {
     const haylen::core::Connection drawer = plugin.addDrawer("marks", [](haylen::debug::DebugDraw& target) { target.drawLine({0.0F, 0.0F, 0.0F}, {4.0F, 4.0F, 0.0F}, 1.0F, haylen::math::Color::white()); });
     plugin.setDrawing("marks", true);
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);
-    for (const auto& [name, item] : haylen::debug::StatsDisplay::kItemNames) {
+    for (const auto& [name, item] : haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::kNames) {
         plugin.getStatsDisplay().setShowing(item, true);
     }
 

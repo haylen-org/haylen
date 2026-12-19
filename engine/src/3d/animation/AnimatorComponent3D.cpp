@@ -265,7 +265,7 @@ core::Json AnimatorComponent3D::Pool::read(const Animator& animator, std::string
         return animator.player ? animator.player->getSpeed() : animator.options.speed;
     }
     if (property == "loop") {
-        return ClipPlayer3D::loopName(animator.player ? animator.player->getLoop() : animator.options.loop);
+        return core::EnumNames<ClipPlayer3D::Loop>::name(animator.player ? animator.player->getLoop() : animator.options.loop);
     }
     if (property == "paused") {
         return animator.player ? animator.player->isPaused() : animator.options.paused;
@@ -292,7 +292,7 @@ void AnimatorComponent3D::Pool::write(Animator& animator, std::string_view prope
         return;
     }
     if (property == "loop") {
-        const std::optional<ClipPlayer3D::Loop> loop = value.is_string() ? ClipPlayer3D::loopFromName(value.get<std::string>()) : std::nullopt;
+        const std::optional<ClipPlayer3D::Loop> loop = value.is_string() ? core::EnumNames<ClipPlayer3D::Loop>::fromName(value.get<std::string>()) : std::nullopt;
         if (!loop) {
             throw std::invalid_argument("The animator property \"loop\" takes \"loop\", \"once\" or \"pingPong\".");
         }

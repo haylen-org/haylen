@@ -43,7 +43,7 @@ Filter2D::Function FilterBinding::readFunction(lua_State* L, std::string_view fi
     }
 
     const std::string name = lua_tostring(L, -2);
-    const std::optional<Filter2D::Kind> kind = Filter2D::kindFromName(name);
+    const std::optional<Filter2D::Kind> kind = haylen::core::EnumNames<Filter2D::Kind>::fromName(name);
     if (!kind) {
         throw std::invalid_argument(std::format("Item {} of the option \"{}\" names the unknown filter function \"{}\". Use \"blur\", \"brightness\", \"contrast\", \"saturate\", \"grayscale\", \"hueRotate\", \"invert\", \"sepia\", \"dropShadow\" or \"colorMatrix\".", item, field, name));
     }

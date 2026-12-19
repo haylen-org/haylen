@@ -487,7 +487,7 @@ std::optional<Body::CombineRule> GltfPhysicsParser3D::readCombine(const core::Js
         return std::nullopt;
     }
 
-    const std::optional<Body::CombineRule> rule = value->is_string() ? Body::combineRuleFromName(value->get_ref<const std::string&>()) : std::nullopt;
+    const std::optional<Body::CombineRule> rule = value->is_string() ? core::EnumNames<Body::CombineRule>::fromName(value->get_ref<const std::string&>()) : std::nullopt;
     if (!rule) {
         wrong(key, owner, "\"average\", \"minimum\", \"maximum\" or \"multiply\"");
     }

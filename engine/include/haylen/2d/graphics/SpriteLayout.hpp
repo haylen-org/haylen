@@ -123,8 +123,10 @@ class SpriteLayout final {
         return sprite.source.height;
     }
 
+    static constexpr std::size_t kFieldCount = static_cast<std::size_t>(Field::Data4) + 1;
+
     // A layout names each field once, so it holds its fields without allocating.
-    std::array<Field, kFieldNames.size()> fields{};
+    std::array<Field, kFieldCount> fields{};
     std::size_t fieldCount = 0;
     SpriteInstance base;
     SpriteData baseData;

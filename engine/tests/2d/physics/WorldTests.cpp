@@ -543,8 +543,8 @@ TEST_F(PhysicsWorld2DTest, ReportsTheGeometryAndOutlinesOfShapes) {
     EXPECT_EQ(open.points, std::vector<haylen::math::Vec2>({{0.0F, 200.0F}, {50.0F, 200.0F}, {100.0F, 210.0F}, {150.0F, 200.0F}, {200.0F, 200.0F}}));
 
     EXPECT_EQ(Shape::kindName(Shape::Kind::ChainSegment), "chainSegment");
-    EXPECT_EQ(Shape::kindFromName("capsule"), Shape::Kind::Capsule);
-    EXPECT_FALSE(Shape::kindFromName("triangle").has_value());
+    EXPECT_EQ(core::EnumNames<Shape::Kind>::fromName("capsule"), Shape::Kind::Capsule);
+    EXPECT_FALSE(core::EnumNames<Shape::Kind>::fromName("triangle").has_value());
 }
 
 TEST_F(PhysicsWorld2DTest, ConnectsBodiesWithJoints) {

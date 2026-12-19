@@ -215,7 +215,7 @@ Joint::Options JointBinding::readOptions(lua_State* L, int index) {
         const int axes = lua_gettop(L);
         lua_pushnil(L);
         while (lua_next(L, axes) != 0) {
-            const std::optional<Joint::Axis> axis = lua_type(L, -2) == LUA_TSTRING ? Joint::axisFromName(lua_tostring(L, -2)) : std::nullopt;
+            const std::optional<Joint::Axis> axis = lua_type(L, -2) == LUA_TSTRING ? haylen::core::EnumNames<Joint::Axis>::fromName(lua_tostring(L, -2)) : std::nullopt;
             if (!axis) {
                 luaL_error(L, "The axes of a 3D joint are \"x\", \"y\", \"z\", \"rotationX\", \"rotationY\" and \"rotationZ\".");
             }
