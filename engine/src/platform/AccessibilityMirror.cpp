@@ -73,6 +73,8 @@ AccessibilityClient::Role AccessibilityMirror::toContract(AccessibilityElement::
         return Contract::ProgressBar;
     case Role::List:
         return Contract::List;
+    case Role::MenuItem:
+        return Contract::MenuItem;
     case Role::Dialog:
         return Contract::Dialog;
     case Role::Alert:
@@ -141,6 +143,8 @@ AccessibilityElement::Role AccessibilityMirror::fromContract(AccessibilityClient
         return Role::ProgressBar;
     case Contract::List:
         return Role::List;
+    case Contract::MenuItem:
+        return Role::MenuItem;
     case Contract::Dialog:
         return Role::Dialog;
     case Contract::Alert:
@@ -148,13 +152,12 @@ AccessibilityElement::Role AccessibilityMirror::fromContract(AccessibilityClient
     case Contract::PlayArea:
         return Role::PlayArea;
     case Contract::Menu:
-    case Contract::MenuItem:
     case Contract::ScrollArea:
     case Contract::Link:
         break;
     }
 
-    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The screen reader of this platform takes no menus, menu items, scroll areas or links.");
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The screen reader of this platform takes no menus, scroll areas or links.");
 }
 
 void AccessibilityMirror::remove(std::uint64_t id) {

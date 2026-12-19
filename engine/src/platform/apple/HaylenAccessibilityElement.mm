@@ -90,6 +90,9 @@ using haylen::platform::BoundaryGuard;
     case Role::List:
         role = NSAccessibilityListRole;
         break;
+    case Role::MenuItem:
+        role = NSAccessibilityMenuItemRole;
+        break;
     case Role::Dialog:
         subrole = NSAccessibilityDialogSubrole;
         break;
@@ -174,6 +177,7 @@ using haylen::platform::BoundaryGuard;
     case Role::Button:
     case Role::RadioButton:
     case Role::ComboBox:
+    case Role::MenuItem:
         traits |= UIAccessibilityTraitButton;
         break;
     case Role::Tab:
