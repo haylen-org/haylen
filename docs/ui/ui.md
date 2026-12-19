@@ -136,6 +136,7 @@ Layout decides where each node sits and how big it is. Containers place their ch
 | `stack` | Draws its children on top of each other, the later ones above. |
 | `scroll` | Shows one child in an area that scrolls, as [scroll areas](#scroll-areas) shows. |
 | `card`, `panel` | Columns on a themed surface. They keep the pointer from reaching the app behind them. |
+| `splitter` | Places its children side by side, or one under the other, with a handle between each two that the player drags, as [split panes](#split-panes) shows. |
 
 ### Space, size and growth
 
@@ -318,6 +319,25 @@ ui.mount(ui.stack{width = 240, height = 160, overflow = 'clip',
 })
 ```
 
+### Split panes
+
+A `splitter` shows two or more panes with a handle between each two, such as a list beside its details or an editor beside its preview. Its `sizes` give each pane its share of the room that the handles leave, so `{1, 3}` gives the first pane a quarter. Dragging a handle moves only the two panes beside it, and the arrow keys move the handle that has the focus by a twentieth of the room, while the arrows across the axis pick the other handles. Every pane keeps at least its size in `minSizes`, or its own `minWidth` or `minHeight` when `minSizes` names none. When the player lets go of a handle, the splitter reports `resize` with the new shares, which an app keeps to restore the panes at the next start.
+
+On a phone or a tablet, a finger takes a handle across a touch target, wider than the line it draws, so a handle stays easy to catch. A splitter with a `collapse` width shows only its first pane while it is narrower than that width. It reports `collapse` in the frame its width crosses that value and hides the other panes in the next frame, so a [navigation split](navigation.md#a-list-and-its-detail) whose areas are its panes moves the detail onto the list in the frame the panes change. The test `GUI-047` of the test project shows three panes, their handles with every device and a list and its detail that collapse on a narrow window.
+
+```lua
+local ui = require('haylen.ui')
+
+local split
+local frame = ui.mount(ui.splitter{sizes = {1, 3}, minSizes = {220, 320}, collapse = 640, handle = 'grip',
+    onResize = function(event) settings.panes = event.sizes end,
+    onCollapse = function(event) split.collapsed = event.collapsed end,
+    ui.column{id = 'list', align = 'stretch'},
+    ui.column{id = 'detail', align = 'stretch'},
+})
+split = ui.navigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = Inbox()}
+```
+
 ### How the layout works
 
 The layout runs once per frame, before the GUIs draw, in two passes. In the measure pass, a parent asks each child how big it wants to be in the room that it offers. In the arrange pass, the parent gives each child its final rectangle, and the child places its own children inside it. Drawing then paints what the layout placed.
@@ -350,6 +370,16 @@ timer.every(1, function()
     print(layout.measures .. ' measures, ' .. layout.cacheHits .. ' from the cache, ' .. layout.roots.change .. ' parts laid out again')
 end)
 ```
+
+### The layout contract
+
+Every GUI keeps the same rules wherever its nodes sit, so containers nest in any order and a part of the screen never breaks the parts around it:
+
+- Clips nest. A node inside a card, a scroll or a node with `overflow = 'clip'` is cut by every clip around it, and it takes the pointer only where it shows.
+- A GUI lays out in the safe area, unless it mounts with `placement = 'screen'` or a node anchors to the screen with `anchorTo = 'screen'`.
+- Scroll areas inside scroll areas share a finger, the wheel and the trackpad by their axis. A gesture goes to the innermost area under it that moves along its axis, and a control that follows the finger, such as a slider or the handle of a splitter, keeps it from the areas around it.
+- The keyboard of the system never hides the field being edited. The GUIs move up together until the field shows, and every scroll area gains the room that the keyboard covers of it, as [text entry](#text-entry) explains.
+- A modal presentation fits a compact screen: a popover becomes a sheet, and a sheet fills the width.
 
 ## Place it on the screen
 
