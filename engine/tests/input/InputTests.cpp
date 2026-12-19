@@ -21,19 +21,19 @@ namespace haylen::input {
 class InputTest : public InputFixture {};
 
 TEST(ControlsTest, NamesRoundTrip) {
-    EXPECT_EQ(Controls::keyFromName("leftShift"), Key::LeftShift);
-    EXPECT_EQ(Controls::keyName(Key::F12), "f12");
-    EXPECT_EQ(Controls::keyFromName("digit1"), Key::Digit1);
-    EXPECT_EQ(Controls::keyName(Key::Digit0), "digit0");
-    EXPECT_EQ(Controls::keyName(Key::Unknown), "unknown");
-    EXPECT_FALSE(Controls::keyFromName("hyper").has_value());
-    EXPECT_EQ(Controls::mouseButtonFromName("middle"), MouseButton::Middle);
-    EXPECT_EQ(Controls::mouseButtonName(MouseButton::Right), "right");
-    EXPECT_FALSE(Controls::mouseButtonFromName("extra").has_value());
-    EXPECT_EQ(Controls::gamepadButtonFromName("dpadLeft"), GamepadButton::DpadLeft);
-    EXPECT_EQ(Controls::gamepadButtonName(GamepadButton::Start), "start");
-    EXPECT_EQ(Controls::gamepadAxisFromName("rightTrigger"), GamepadAxis::RightTrigger);
-    EXPECT_EQ(Controls::gamepadAxisName(GamepadAxis::LeftY), "leftY");
+    EXPECT_EQ(core::EnumNames<input::Key>::fromName("leftShift"), Key::LeftShift);
+    EXPECT_EQ(core::EnumNames<input::Key>::name(Key::F12), "f12");
+    EXPECT_EQ(core::EnumNames<input::Key>::fromName("digit1"), Key::Digit1);
+    EXPECT_EQ(core::EnumNames<input::Key>::name(Key::Digit0), "digit0");
+    EXPECT_EQ(core::EnumNames<input::Key>::name(Key::Unknown), "unknown");
+    EXPECT_FALSE(core::EnumNames<input::Key>::fromName("hyper").has_value());
+    EXPECT_EQ(core::EnumNames<input::MouseButton>::fromName("middle"), MouseButton::Middle);
+    EXPECT_EQ(core::EnumNames<input::MouseButton>::name(MouseButton::Right), "right");
+    EXPECT_FALSE(core::EnumNames<input::MouseButton>::fromName("extra").has_value());
+    EXPECT_EQ(core::EnumNames<input::GamepadButton>::fromName("dpadLeft"), GamepadButton::DpadLeft);
+    EXPECT_EQ(core::EnumNames<input::GamepadButton>::name(GamepadButton::Start), "start");
+    EXPECT_EQ(core::EnumNames<input::GamepadAxis>::fromName("rightTrigger"), GamepadAxis::RightTrigger);
+    EXPECT_EQ(core::EnumNames<input::GamepadAxis>::name(GamepadAxis::LeftY), "leftY");
 }
 
 TEST_F(InputTest, KeyboardEdgesSurviveATapWithinOneFrame) {

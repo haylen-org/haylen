@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "haylen/core/EnumTable.hpp"
+
 namespace haylen::input {
 
 // A keyboard key. The numbers of the values never change, so a platform whose key codes match them translates its keys directly.
@@ -130,3 +132,13 @@ enum class Key : std::uint16_t {
 };
 
 } // namespace haylen::input
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::input::Key> : EnumTable<haylen::input::Key> {
+    static constexpr std::array<Entry, 121> kNames{{
+        {"unknown", Value::Unknown}, {"space", Value::Space}, {"apostrophe", Value::Apostrophe}, {"comma", Value::Comma}, {"minus", Value::Minus}, {"period", Value::Period}, {"slash", Value::Slash}, {"digit0", Value::Digit0}, {"digit1", Value::Digit1}, {"digit2", Value::Digit2}, {"digit3", Value::Digit3}, {"digit4", Value::Digit4}, {"digit5", Value::Digit5}, {"digit6", Value::Digit6}, {"digit7", Value::Digit7}, {"digit8", Value::Digit8}, {"digit9", Value::Digit9}, {"semicolon", Value::Semicolon}, {"equal", Value::Equal}, {"a", Value::A}, {"b", Value::B}, {"c", Value::C}, {"d", Value::D}, {"e", Value::E}, {"f", Value::F}, {"g", Value::G}, {"h", Value::H}, {"i", Value::I}, {"j", Value::J}, {"k", Value::K}, {"l", Value::L}, {"m", Value::M}, {"n", Value::N}, {"o", Value::O}, {"p", Value::P}, {"q", Value::Q}, {"r", Value::R}, {"s", Value::S}, {"t", Value::T}, {"u", Value::U}, {"v", Value::V}, {"w", Value::W}, {"x", Value::X}, {"y", Value::Y}, {"z", Value::Z}, {"leftBracket", Value::LeftBracket}, {"backslash", Value::Backslash}, {"rightBracket", Value::RightBracket}, {"graveAccent", Value::GraveAccent}, {"world1", Value::World1}, {"world2", Value::World2}, {"escape", Value::Escape}, {"enter", Value::Enter}, {"tab", Value::Tab}, {"backspace", Value::Backspace}, {"insert", Value::Insert}, {"delete", Value::Delete}, {"right", Value::Right}, {"left", Value::Left}, {"down", Value::Down}, {"up", Value::Up}, {"pageUp", Value::PageUp}, {"pageDown", Value::PageDown}, {"home", Value::Home}, {"end", Value::End}, {"capsLock", Value::CapsLock}, {"scrollLock", Value::ScrollLock}, {"numLock", Value::NumLock}, {"printScreen", Value::PrintScreen}, {"pause", Value::Pause}, {"f1", Value::F1}, {"f2", Value::F2}, {"f3", Value::F3}, {"f4", Value::F4}, {"f5", Value::F5}, {"f6", Value::F6}, {"f7", Value::F7}, {"f8", Value::F8}, {"f9", Value::F9}, {"f10", Value::F10}, {"f11", Value::F11}, {"f12", Value::F12}, {"f13", Value::F13}, {"f14", Value::F14}, {"f15", Value::F15}, {"f16", Value::F16}, {"f17", Value::F17}, {"f18", Value::F18}, {"f19", Value::F19}, {"f20", Value::F20}, {"f21", Value::F21}, {"f22", Value::F22}, {"f23", Value::F23}, {"f24", Value::F24}, {"f25", Value::F25}, {"keypad0", Value::Keypad0}, {"keypad1", Value::Keypad1}, {"keypad2", Value::Keypad2}, {"keypad3", Value::Keypad3}, {"keypad4", Value::Keypad4}, {"keypad5", Value::Keypad5}, {"keypad6", Value::Keypad6}, {"keypad7", Value::Keypad7}, {"keypad8", Value::Keypad8}, {"keypad9", Value::Keypad9}, {"keypadDecimal", Value::KeypadDecimal}, {"keypadDivide", Value::KeypadDivide}, {"keypadMultiply", Value::KeypadMultiply}, {"keypadSubtract", Value::KeypadSubtract}, {"keypadAdd", Value::KeypadAdd}, {"keypadEnter", Value::KeypadEnter}, {"keypadEqual", Value::KeypadEqual}, {"leftShift", Value::LeftShift}, {"leftControl", Value::LeftControl}, {"leftAlt", Value::LeftAlt}, {"leftSuper", Value::LeftSuper}, {"rightShift", Value::RightShift}, {"rightControl", Value::RightControl}, {"rightAlt", Value::RightAlt}, {"rightSuper", Value::RightSuper}, {"menu", Value::Menu},
+    }};
+};
+
+} // namespace haylen::core

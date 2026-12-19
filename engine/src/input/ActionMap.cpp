@@ -21,10 +21,6 @@
 
 namespace haylen::input {
 
-const std::array<std::pair<std::string_view, ActionMap::Action::Type>, 3> ActionMap::Action::kTypeNames{{{"button", Type::Button}, {"axis", Type::Axis}, {"vector", Type::Vector}}};
-
-const std::array<std::pair<std::string_view, ActionMap::Trigger::Type>, 7> ActionMap::Trigger::kTypeNames{{{"press", Type::Press}, {"release", Type::Release}, {"hold", Type::Hold}, {"tap", Type::Tap}, {"doubleTap", Type::DoubleTap}, {"chord", Type::Chord}, {"sequence", Type::Sequence}}};
-
 std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view text) {
     if (text.starts_with('<')) {
         Binding binding{.source = Source::Control};
@@ -52,7 +48,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
     Binding binding;
 
     if (kind == "key") {
-        const std::optional<Key> found = Controls::keyFromName(value);
+        const std::optional<Key> found = core::EnumNames<input::Key>::fromName(value);
         if (!found) {
             return std::nullopt;
         }
@@ -63,7 +59,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
     }
 
     if (kind == "mouse") {
-        const std::optional<MouseButton> found = Controls::mouseButtonFromName(value);
+        const std::optional<MouseButton> found = core::EnumNames<input::MouseButton>::fromName(value);
         if (!found) {
             return std::nullopt;
         }
@@ -74,7 +70,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
     }
 
     if (kind == "button") {
-        const std::optional<GamepadButton> found = Controls::gamepadButtonFromName(value);
+        const std::optional<GamepadButton> found = core::EnumNames<input::GamepadButton>::fromName(value);
         if (!found) {
             return std::nullopt;
         }
@@ -91,7 +87,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
 
         binding.direction = value.back() == '+' ? 1.0F : -1.0F;
         value.remove_suffix(1);
-        const std::optional<GamepadAxis> found = Controls::gamepadAxisFromName(value);
+        const std::optional<GamepadAxis> found = core::EnumNames<input::GamepadAxis>::fromName(value);
         if (!found) {
             return std::nullopt;
         }
@@ -148,13 +144,13 @@ ActionMap::Binding ActionMap::Binding::require(std::string_view text) {
 std::string ActionMap::Binding::toString() const {
     switch (source) {
     case Source::Key:
-        return "key:" + std::string(Controls::keyName(key));
+        return "key:" + std::string(core::EnumNames<input::Key>::name(key));
     case Source::MouseButton:
-        return "mouse:" + std::string(Controls::mouseButtonName(mouseButton));
+        return "mouse:" + std::string(core::EnumNames<input::MouseButton>::name(mouseButton));
     case Source::GamepadButton:
-        return "button:" + std::string(Controls::gamepadButtonName(gamepadButton));
+        return "button:" + std::string(core::EnumNames<input::GamepadButton>::name(gamepadButton));
     case Source::GamepadAxis:
-        return "axis:" + std::string(Controls::gamepadAxisName(gamepadAxis)) + (direction > 0.0F ? "+" : "-");
+        return "axis:" + std::string(core::EnumNames<input::GamepadAxis>::name(gamepadAxis)) + (direction > 0.0F ? "+" : "-");
     case Source::GamepadStick:
         return rightStick ? "stick:right" : "stick:left";
     case Source::Tilt:
@@ -211,20 +207,11 @@ math::Vec2 ActionMap::Binding::modify(math::Vec2 value) const noexcept {
     return shaped;
 }
 
-std::optional<ActionMap::Trigger::Type> ActionMap::Trigger::typeFromName(std::string_view text) noexcept {
-    const auto found = std::ranges::find(kTypeNames, text, &std::pair<std::string_view, Type>::first);
-    return found != kTypeNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view ActionMap::Trigger::typeName(Type value) noexcept {
-    return std::ranges::find(kTypeNames, value, &std::pair<std::string_view, Type>::second)->first;
-}
-
 // A hold, a tap and a double tap take their seconds above 0, a chord takes the actions that must be down with it, and a sequence takes the actions it presses in order, the seconds from 0 that they fit in and its priority.
 ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
     core::JsonValidator::requireKnownKeys(json, {"type", "seconds", "actions", "priority"}, "the trigger of an action");
     const auto typeField = json.find("type");
-    const std::optional<Type> type = typeField != json.end() && typeField->is_string() ? typeFromName(typeField->get<std::string>()) : std::nullopt;
+    const std::optional<Type> type = typeField != json.end() && typeField->is_string() ? core::EnumNames<Type>::fromName(typeField->get<std::string>()) : std::nullopt;
     if (!type) {
         throw std::invalid_argument("The type of a trigger must be \"press\", \"release\", \"hold\", \"tap\", \"doubleTap\", \"chord\" or \"sequence\".");
     }
@@ -237,12 +224,12 @@ ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
         const bool number = secondsField != json.end() && secondsField->is_number() && std::isfinite(secondsField->get<double>());
         const double lowest = sequence ? 0.0 : std::numeric_limits<double>::min();
         if (!number || secondsField->get<double>() < lowest) {
-            throw std::invalid_argument(sequence ? "A \"sequence\" trigger needs \"seconds\", a number from 0 that its presses fit in." : "A \"" + std::string(typeName(*type)) + "\" trigger needs \"seconds\", a number above 0.");
+            throw std::invalid_argument(sequence ? "A \"sequence\" trigger needs \"seconds\", a number from 0 that its presses fit in." : "A \"" + std::string(core::EnumNames<Type>::name(*type)) + "\" trigger needs \"seconds\", a number above 0.");
         }
 
         result.seconds = core::JsonNumber::toFloat(*secondsField);
     } else if (secondsField != json.end()) {
-        throw std::invalid_argument("A \"" + std::string(typeName(*type)) + "\" trigger takes no \"seconds\".");
+        throw std::invalid_argument("A \"" + std::string(core::EnumNames<Type>::name(*type)) + "\" trigger takes no \"seconds\".");
     }
 
     const auto priorityField = json.find("priority");
@@ -280,7 +267,7 @@ ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
 }
 
 core::Json ActionMap::Trigger::toJson() const {
-    core::Json json = {{"type", typeName(type)}};
+    core::Json json = {{"type", core::EnumNames<Type>::name(type)}};
     if (seconds > 0.0F || type == Type::Sequence) {
         json["seconds"] = core::JsonNumber::fromFloat(seconds);
     }
@@ -296,15 +283,6 @@ core::Json ActionMap::Trigger::toJson() const {
     return json;
 }
 
-std::optional<ActionMap::Action::Type> ActionMap::Action::typeFromName(std::string_view text) noexcept {
-    const auto found = std::ranges::find(kTypeNames, text, &std::pair<std::string_view, Type>::first);
-    return found != kTypeNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view ActionMap::Action::typeName(Type value) noexcept {
-    return std::ranges::find(kTypeNames, value, &std::pair<std::string_view, Type>::second)->first;
-}
-
 ActionMap::Action ActionMap::Action::fromJson(const core::Json& json) {
     core::JsonValidator::requireKnownKeys(json, {"name", "type", "bindings", "positive", "negative", "up", "down", "left", "right", "buffer", "trigger", "context"}, "an action");
     const auto nameField = json.find("name");
@@ -313,7 +291,7 @@ ActionMap::Action ActionMap::Action::fromJson(const core::Json& json) {
         throw std::invalid_argument("An action needs a name and a type.");
     }
 
-    const std::optional<Type> actionType = typeFromName(typeField->get<std::string>());
+    const std::optional<Type> actionType = core::EnumNames<Type>::fromName(typeField->get<std::string>());
     if (!actionType) {
         throw std::invalid_argument("The type of an action must be \"button\", \"axis\" or \"vector\", not \"" + typeField->get<std::string>() + "\".");
     }
@@ -354,11 +332,11 @@ ActionMap::Action ActionMap::Action::fromJson(const core::Json& json) {
 }
 
 core::Json ActionMap::Action::toJson() const {
-    core::Json json = {{"name", name}, {"type", typeName(type)}};
+    core::Json json = {{"name", name}, {"type", core::EnumNames<Type>::name(type)}};
     const std::array<const std::vector<Binding>*, 7> lists = getLists();
     for (std::size_t index = 0; index < lists.size(); ++index) {
         if (!lists[index]->empty()) {
-            json[std::string(kListNames[index])] = saveBindings(*lists[index]);
+            json[std::string(kListKeys[index])] = saveBindings(*lists[index]);
         }
     }
 
@@ -485,12 +463,12 @@ void ActionMap::validate(const Action& action) {
     };
     for (const auto& [field, list, read] : fields) {
         if (!read && !list->empty()) {
-            throw std::invalid_argument("The " + std::string(Action::typeName(action.type)) + " action \"" + action.name + "\" does not read \"" + field + "\".");
+            throw std::invalid_argument("The " + std::string(core::EnumNames<Action::Type>::name(action.type)) + " action \"" + action.name + "\" does not read \"" + field + "\".");
         }
     }
 
     if (action.type != Action::Type::Button && action.trigger.type != Trigger::Type::Press) {
-        throw std::invalid_argument("Only a button action takes a trigger, so the " + std::string(Action::typeName(action.type)) + " action \"" + action.name + "\" takes none.");
+        throw std::invalid_argument("Only a button action takes a trigger, so the " + std::string(core::EnumNames<Action::Type>::name(action.type)) + " action \"" + action.name + "\" takes none.");
     }
 
     const bool sequence = action.trigger.type == Trigger::Type::Sequence;
