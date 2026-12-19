@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 45 of the contract.
+The engine follows version 46 of the contract.
 
 ## The context core
 
@@ -1286,6 +1286,7 @@ What happened.
 | `windowAttached` | The app took a window. |
 | `windowDetached` | The app lost its window, which a later event gives back. |
 | `textCommand` | The person picked a command of the edit menu of the system. |
+| `textAutofilled` | The system filled a field of a form with a value that it keeps, such as a saved password, whether or not the field was editing. |
 
 #### The enum `EventQueue.MouseButton` of platform
 
@@ -1342,9 +1343,9 @@ An event, whose fields beyond `type` carry what its type tells.
 | `preciseScroll` | `bool` | Whether a precise device, such as a trackpad, scrolls. |
 | `scrollPhase` | `enum<Displays.ScrollPhase>` | The phase of the gesture of the scroll. |
 | `touches` | `list<struct<TouchPoint>>` | The fingers on the screen of a touch event, at most 10. |
-| `field` | `u64` | The native text field of a text event. |
+| `field` | `u64` | The text field of a text event. |
 | `revision` | `u64` | The revision of the text of the field that a `textEdited` event reports. |
-| `text` | `string` | The text of the field that a `textEdited` event reports. |
+| `text` | `string` | The text of the field that a `textEdited` event reports, or the whole value that a `textAutofilled` event gives the field. |
 | `selectionStart` | `i32` | The start of the selection of the field, in bytes of the text. |
 | `selectionEnd` | `i32` | The end of the selection of the field, in bytes of the text. |
 | `compositionStart` | `i32` | The start of the text that an input method composes, or -1 without one. |
@@ -1806,7 +1807,7 @@ The slots of gamepads in a frame, which stay valid until the next poll.
 
 ### `haylen.platform.TextInput`
 
-A singleton service. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, and the commands of its edit menu as `textCommand`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own. The C++ layer calls it through `platform::TextInputClient` and implements it through `platform::TextInputProvider`.
+A singleton service. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, the commands of its edit menu as `textCommand` and the values that it fills into the fields of a form as `textAutofilled`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own. The C++ layer calls it through `platform::TextInputClient` and implements it through `platform::TextInputProvider`.
 
 Without a provider: This platform has no text input of its own, so the app types through the key and character events of the window.
 
@@ -1815,7 +1816,7 @@ Without a provider: This platform has no text input of its own, so the app types
 | `isNative()` | `bool` | `frame` | None | Whether a field of the system edits the text, so the UI leaves the characters and the editing keys to it. |
 | `edit(field: struct<Field>)` | Nothing | `frame` | `unsupported` | Starts editing the field, or follows the field being edited when it moves or changes. |
 | `finish()` | Nothing | `frame` | None | Ends editing and hides the keyboard. |
-| `setVisibleFields(fields: list<struct<Field>>, tapSlop: f32)` | Nothing | `frame` | `unsupported` | Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped. A press taps a field only while it travels less than the slop. |
+| `setVisibleFields(fields: list<struct<Field>>, tapSlop: f32)` | Nothing | `frame` | `unsupported` | Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped, and a system that fills the fields of a form fills those of the form at once, each as a `textAutofilled` event. A press taps a field only while it travels less than the slop. |
 | `submitForm(form: u64)` | Nothing | `frame` | None | Tells the system that the person sent the form, so it offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing. |
 | `showEditMenu(field: u64, target: rect, commands: list<enum<EditCommand>>)` | Nothing | `frame` | `unsupported` | Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Fails with `unsupported` where the system has no such menu, so the UI shows its own. |
 | `hideEditMenu()` | Nothing | `frame` | None | Hides the edit menu of the system. |

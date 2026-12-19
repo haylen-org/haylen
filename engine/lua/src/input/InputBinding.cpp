@@ -701,6 +701,12 @@ void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event)
         lua::Stack::push(L, event.textCommand);
         lua_setfield(L, -2, "command");
         return;
+    case haylen::platform::Event::Type::TextAutofilled:
+        lua::Stack::push(L, event.textEdit.field);
+        lua_setfield(L, -2, "field");
+        lua::Stack::push(L, event.textEdit.text);
+        lua_setfield(L, -2, "text");
+        return;
     default:
         return;
     }

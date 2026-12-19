@@ -14,6 +14,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/TextInput.hpp"
+#include "haylen/platform/TextInputClient.hpp"
 #include "platform/EventQueueService.hpp"
 
 namespace haylen::platform {
@@ -61,6 +62,14 @@ TEST_F(EventQueueServiceTest, CarriesEveryFieldOfAnEventThroughTheContract) {
     EXPECT_EQ(edit.textEdit.text, "Ilha");
     EXPECT_TRUE(edit.textEdit.isComposing());
 
+    const Event filled = EventQueueService::fromContract({.type = EventQueueClient::Type::TextAutofilled, .field = 12, .text = "ana@example.com"});
+    EXPECT_EQ(filled.type, Event::Type::TextAutofilled);
+    EXPECT_EQ(filled.textEdit.field, 12U);
+    EXPECT_EQ(filled.textEdit.text, "ana@example.com");
+
+    const Event command = EventQueueService::fromContract({.type = EventQueueClient::Type::TextCommand, .field = 9, .textCommand = TextInputClient::EditCommand::Paste});
+    EXPECT_EQ(command.textCommand, TextInput::EditCommand::Paste);
+
     const Event scroll = EventQueueService::fromContract({.type = EventQueueClient::Type::MouseScroll, .mouseButton = EventQueueClient::MouseButton::Middle, .scroll = {0.0F, -3.0F}, .preciseScroll = true, .scrollPhase = DisplaysClient::ScrollPhase::Momentum});
     EXPECT_EQ(scroll.mouseButton, input::MouseButton::Middle);
     EXPECT_EQ(scroll.scroll, (math::Vec2{0.0F, -3.0F}));
@@ -77,7 +86,7 @@ TEST_F(EventQueueServiceTest, CarriesEveryFieldOfAnEventThroughTheContract) {
 TEST_F(EventQueueServiceTest, RefusesAnEventThatHoldsNoValueOfItsFields) {
     EXPECT_EQ(EventQueueService::fromContract({.type = EventQueueClient::Type::KeyUp}).key, input::Key::Unknown);
     EXPECT_EQ(refusal({.type = EventQueueClient::Type::KeyDown, .key = "hyperspace"}), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(refusal({.type = static_cast<EventQueueClient::Type>(32)}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refusal({.type = static_cast<EventQueueClient::Type>(Event::kTypeNames.size())}), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(refusal({.type = EventQueueClient::Type::MouseDown, .mouseButton = static_cast<EventQueueClient::MouseButton>(3)}), HAYLEN_RESULT_INVALID);
 
     std::array<HaylenPlatformEventQueueTouchPoint, Event::kMaxTouchPoints + 1> fingers{};

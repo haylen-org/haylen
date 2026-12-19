@@ -416,6 +416,17 @@ TEST_F(InputLuaTest, HandsTheAppTheCommandsOfTheEditMenu) {
     EXPECT_EQ(lua("return table.concat(commands, ',')"), "4294967296 selectAll");
 }
 
+// A value that the system fills into a field of a form reaches the app whole, with the field it fills, also for a field that was not editing.
+TEST_F(InputLuaTest, HandsTheAppTheValuesThatTheSystemFillsIn) {
+    lua("filled = {} input.on('textAutofilled', function(e) filled[#filled + 1] = e.field .. ' ' .. e.text end)");
+    fixture.frames(1);
+
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::TextAutofilled, .textEdit = {.field = 12, .text = "ana@example.com"}});
+    fixture.frames(1);
+
+    EXPECT_EQ(lua("return table.concat(filled, ',')"), "12 ana@example.com");
+}
+
 TEST_F(InputLuaTest, DefinesActionsOneByOne) {
     lua("input.defineAction({name = 'jump', type = 'button', bindings = {'key:space'}})");
     lua("input.defineAction({name = 'move', type = 'vector', left = {'key:a'}, right = {'key:d'}, bindings = {}})");
