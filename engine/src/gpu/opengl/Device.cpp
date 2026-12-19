@@ -15,9 +15,6 @@
 #include "gpu/DriverIssues.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
-#include "gpu/PassRules.hpp"
-#include "gpu/ProgramSlots.hpp"
-#include "gpu/SamplerRules.hpp"
 #include "gpu/opengl/BufferReadback.hpp"
 #include "gpu/opengl/PixelReadback.hpp"
 #include "haylen/core/Log.hpp"
@@ -82,7 +79,7 @@ Device::~Device() {
     }
 
     buffers.forEach([&](const BufferRecord& record) { gl.deleteBuffers(1, &record.name); });
-    samplers.forEach([&](const Gl::Uint& sampler) { gl.deleteSamplers(1, &sampler); });
+    samplers.forEach([&](const SamplerRecord& sampler) { gl.deleteSamplers(1, &sampler.name); });
     images.forEach([&](const ImageRecord& record) { deleteImage(record); });
     gl.deleteVertexArrays(1, &uploadVertexArray);
 }
@@ -594,7 +591,7 @@ Device::Image Device::makeView(const ViewDesc& desc) {
 }
 
 Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
-    SamplerRules::check(desc, capabilities);
+    const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     Gl::Uint name = 0;
     gl.genSamplers(1, &name);
     gl.samplerParameteri(name, Gl::kTextureMinFilter, static_cast<Gl::Int>(Conversions::toMinification(desc.minification, desc.mipmap)));
@@ -624,14 +621,11 @@ Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     }
 
     debug.label(Gl::kSampler, name, desc.label);
-    return {samplers.add(std::move(name))};
+    return {samplers.add({.name = name, .description = description})};
 }
 
 Device::Program Device::makeProgram(const ProgramDesc& desc) {
-    ProgramSlots::check(desc, capabilities);
-    if (std::ranges::any_of(desc.blocks, [this](const BlockBinding& block) { return block.size > capabilities.maxUniformBlockSize; })) {
-        throw ContractError(ContractError::Rule::Program);
-    }
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities);
 
     // The code of a storage buffer names the binding point of its slot, of which the context has one for each slot.
     if (std::ranges::any_of(desc.storageBuffers, [](const StorageBinding& storage) { return storage.binding >= static_cast<int>(kMaxStorageBuffers); })) {
@@ -645,7 +639,7 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     auto program = std::make_shared<ShaderProgram>(*context, desc, !gl.getFeatures().clipControl);
     debug.label(Gl::kProgram, program->getName(), desc.label);
-    return {programs.add(std::move(program))};
+    return {programs.add({.shader = std::move(program), .slots = slots})};
 }
 
 // OpenGL compiles and links a program only in its context, which belongs to the frame thread, so programs link when they are made and nothing starts earlier.
@@ -687,13 +681,9 @@ StateCache::Raster Device::toRaster(const PipelineDesc& desc) const {
 }
 
 Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
-    std::shared_ptr<ShaderProgram> shader = programs.get(desc.program.id);
-
-    if ((desc.colors.empty() && !desc.depthStencil.format) || desc.colors.size() > kMaxColorTargets) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-
-    PipelineRecord record{.shader = std::move(shader), .raster = toRaster(desc), .primitive = Conversions::toPrimitive(desc.primitive), .indexed = desc.indexType != IndexType::None, .indexType = Conversions::toIndexType(desc.indexType), .indexSize = Conversions::getIndexSize(desc.indexType), .bufferCount = desc.buffers.size()};
+    const ProgramRecord& program = programs.get(desc.program.id);
+    const PipelineRules::Description description = PipelineRules::check(desc, program.slots, capabilities);
+    PipelineRecord record{.shader = program.shader, .raster = toRaster(desc), .primitive = Conversions::toPrimitive(desc.primitive), .indexed = desc.indexType != IndexType::None, .indexType = Conversions::toIndexType(desc.indexType), .indexSize = Conversions::getIndexSize(desc.indexType), .description = description};
     record.vertexArray = std::make_unique<VertexArray>(*context, desc.buffers, desc.attributes);
     debug.label(Gl::kVertexArray, record.vertexArray->getName(), desc.label);
     return {pipelines.add(std::move(record))};
@@ -755,8 +745,8 @@ void Device::deleteImage(const ImageRecord& record) noexcept {
 }
 
 void Device::destroy(Sampler sampler) noexcept {
-    const std::optional<Gl::Uint> name = samplers.remove(sampler.id);
-    if (!name) {
+    const std::optional<SamplerRecord> record = samplers.remove(sampler.id);
+    if (!record) {
         return;
     }
 
@@ -764,8 +754,8 @@ void Device::destroy(Sampler sampler) noexcept {
         return;
     }
 
-    gl.deleteSamplers(1, &*name);
-    state.forgetSampler(*name);
+    gl.deleteSamplers(1, &record->name);
+    state.forgetSampler(record->name);
 }
 
 // The pipelines made from the program keep it until the last of them is destroyed.
@@ -774,6 +764,7 @@ void Device::destroy(Program program) noexcept {
 }
 
 void Device::destroy(Pipeline pipeline) noexcept {
+    rules.destroy(pipeline);
     if (applied != nullptr && applied == pipelines.find(pipeline.id)) {
         applied = nullptr;
     }
@@ -825,12 +816,10 @@ void Device::waitForFrame(std::size_t slot) {
 
 // The bytes of a dynamic or a stream buffer reach it through a copy from the upload ring, or straight on WebGL2, whose browser stages them. OpenGL orders the write with the draws around it, so the passes before it read the old bytes and the passes after it the new ones.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::BufferWrite);
-    }
-
+    rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
+    rules.writeBuffer(record.description.update);
     if (data.empty()) {
         return;
     }
@@ -853,13 +842,11 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
 
 // The targets of copies take a buffer of any kind, even a buffer of indices on WebGL2, and OpenGL orders the copy with the draws around it.
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::BufferWrite);
-    }
-
+    rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
+    rules.copyBuffer();
 
     state.bindBuffer(Gl::kCopyReadBuffer, from.name);
     state.bindBuffer(Gl::kCopyWriteBuffer, to.name);
@@ -915,10 +902,7 @@ void Device::uploadImagesThroughRing(std::span<const ImageWrite> writes, std::si
 
 // The pixels of every image go into the upload ring in one mapping, and the mip levels and layers of the textures copy them from it as a pixel unpack buffer. WebGL2 takes them from memory, which the browser stages itself.
 void Device::writeImages(std::span<const ImageWrite> writes) {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::ImageWrite);
-    }
-
+    rules.writeImages();
     const std::size_t total = checkImageWrites(writes);
     if (total == 0) {
         return;
@@ -935,20 +919,12 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
 // OpenGL fills every smaller level of every layer of the texture from its first level, and of a volume the slices too, in its place among the draws, copies and writes of the frame.
 void Device::generateMipmaps(Image image) {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::Mipmaps);
-    }
-
+    rules.requireNoPass(ContractError::Rule::Mipmaps);
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkMipmaps(record.description, capabilities);
+    rules.generateMipmaps();
     state.bindTexture(0, record.target, record.name);
     gl.generateMipmap(record.target);
-}
-
-void Device::requirePass() const {
-    if (!pass.open) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
 }
 
 FramebufferCache::Attachment Device::toAttachment(Image image, int mipLevel, int layer) {
@@ -962,17 +938,27 @@ Gl::Uint Device::getSingleFramebuffer(Image image, int mipLevel, int layer, std:
     return framebuffers.get(key, label);
 }
 
-// Each pass starts with the viewport on all of its attachments, no scissor, no stencil reference and a transparent blend color, as the passes of every device do. The pass opens once its framebuffer is bound, so a pass that fails to begin leaves no pass open.
+// The rules check the pass before the device records anything, and a pass whose recording fails closes again, so it leaves no pass open. The surfaces beyond the window draw with the samples of the window.
 void Device::beginPass(const PassDesc& desc) {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::PassOrder);
+    const bool known = desc.surface == 0 || findDrawable(desc.surface) != nullptr;
+    const std::optional<int> samples = known ? std::optional<int>(surfaceSamples) : std::nullopt;
+    const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
+    try {
+        recordPass(desc, extent);
+    } catch (...) {
+        rules.abandonPass();
+        throw;
     }
+}
 
+const ImageRules::Description* Device::findImage(Image image) const noexcept {
+    const ImageRecord* record = images.find(image.id);
+    return record == nullptr ? nullptr : &record->description;
+}
+
+// Each pass starts with the viewport on all of its attachments, no scissor, no stencil reference and a transparent blend color, as the passes of every device do.
+void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     const bool swapchain = desc.colors.empty() && !desc.depthStencil;
-    if (swapchain) {
-        requireUnpresented(desc.surface);
-    }
-
     beginFrame();
     pass = {};
     applied = nullptr;
@@ -983,10 +969,9 @@ void Device::beginPass(const PassDesc& desc) {
     if (swapchain) {
         beginSwapchainPass(desc);
     } else {
-        beginOffscreenPass(desc);
+        beginOffscreenPass(desc, extent);
     }
 
-    pass.open = true;
     if (pass.skipped) {
         return;
     }
@@ -1056,8 +1041,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     }
 }
 
-void Device::beginOffscreenPass(const PassDesc& desc) {
-    const PassRules::Extent extent = PassRules::check(desc, capabilities, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
+void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
     pass.width = extent.width;
     pass.height = extent.height;
 
@@ -1221,7 +1205,7 @@ StateCache::Rectangle Device::toWindow(const math::Rect& pixels) const noexcept 
 }
 
 void Device::applyViewport(const math::Rect& pixels) {
-    requirePass();
+    rules.applyRectangle(pixels);
 
     if (!pass.skipped) {
         state.setViewport(toWindow(pixels));
@@ -1229,7 +1213,7 @@ void Device::applyViewport(const math::Rect& pixels) {
 }
 
 void Device::applyScissor(const math::Rect& pixels) {
-    requirePass();
+    rules.applyRectangle(pixels);
 
     if (!pass.skipped) {
         state.setScissorTest(true);
@@ -1238,16 +1222,15 @@ void Device::applyScissor(const math::Rect& pixels) {
 }
 
 void Device::applyPipeline(Pipeline pipeline) {
-    requirePass();
-
+    rules.requirePass();
+    PipelineRecord& record = pipelines.get(pipeline.id);
+    rules.applyPipeline(pipeline, record.description);
     if (pass.skipped) {
         return;
     }
 
-    applied = &pipelines.get(pipeline.id);
+    applied = &record;
     appliedUnits = 0;
-    appliedBlocks = 0;
-    bufferBlocks = 0;
     state.useProgram(applied->shader->getName());
     applied->shader->setFlipped(!pass.swapchain);
     state.bindVertexArray(applied->vertexArray->getName());
@@ -1255,28 +1238,29 @@ void Device::applyPipeline(Pipeline pipeline) {
 }
 
 void Device::applyBindings(const Bindings& bindings) {
-    requirePass();
-
+    // clang-format off
+    const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
+        const BufferRecord* record = buffers.find(buffer.id);
+        return record == nullptr ? nullptr : &record->description;
+    };
+    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
+        const SamplerRecord* record = samplers.find(sampler.id);
+        return record == nullptr ? nullptr : &record->description;
+    };
+    // clang-format on
+    rules.applyBindings(bindings, capabilities, findBuffer, [this](Image image) { return findImage(image); }, findSampler);
     if (pass.skipped) {
         return;
     }
 
-    if (applied == nullptr) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
     std::array<Gl::Uint, kMaxVertexBuffers> vertexBuffers{};
-    for (std::size_t index = 0; index < applied->bufferCount; ++index) {
-        const BufferRecord& record = buffers.get(bindings.vertexBuffers[index].id);
-        BufferRules::checkVertex(record.description);
-        vertexBuffers[index] = record.name;
+    for (std::size_t index = 0; index < applied->description.bufferCount; ++index) {
+        vertexBuffers[index] = buffers.get(bindings.vertexBuffers[index].id).name;
     }
 
     Gl::Uint indexBuffer = 0;
     if (applied->indexed) {
-        const BufferRecord& record = buffers.get(bindings.indexBuffer.id);
-        BufferRules::checkIndex(record.description);
-        indexBuffer = record.name;
+        indexBuffer = buffers.get(bindings.indexBuffer.id).name;
         indexOffset = bindings.indexOffset;
     }
 
@@ -1287,12 +1271,7 @@ void Device::applyBindings(const Bindings& bindings) {
     const std::span<const ShaderProgram::Unit> units = applied->shader->getUnits();
     for (std::size_t unit = 0; unit < units.size(); ++unit) {
         const ImageRecord& image = images.get(bindings.textures[units[unit].texture].id);
-        ImageRules::checkSampled(image.description);
-        if (image.target != units[unit].target) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
-        drawUnits[unit] = {.target = image.target, .texture = image.name, .sampler = samplers.get(bindings.samplers[units[unit].sampler].id)};
+        drawUnits[unit] = {.target = image.target, .texture = image.name, .sampler = samplers.get(bindings.samplers[units[unit].sampler].id).name};
     }
 
     appliedUnits = units.size();
@@ -1310,68 +1289,34 @@ void Device::bindApplied() {
     }
 }
 
-// A uniform block whose slot the bindings name a uniform buffer for reads the range of that buffer from the offset, which `applyUniforms` never fed since the pipeline, so no block has to choose between the two. The other blocks read what `applyUniforms` gives them.
+// A uniform block whose slot the bindings name a uniform buffer for reads the range of that buffer from the offset, and the other blocks read what `applyUniforms` gives them.
 void Device::bindUniformBuffers(const Bindings& bindings) {
-    std::uint32_t fed = 0;
     for (const ShaderProgram::Block& block : applied->shader->getBlocks()) {
         const BufferRange& range = bindings.uniformBuffers[static_cast<std::size_t>(block.slot)];
-        if (!range.buffer.isValid()) {
+        if (!range.buffer.isValid() || !block.active) {
             continue;
         }
 
-        const std::uint32_t bit = 1U << static_cast<unsigned>(block.slot);
-        if ((appliedBlocks & bit) != 0) {
-            throw ContractError(ContractError::Rule::Uniforms);
-        }
-
         const BufferRecord& record = buffers.get(range.buffer.id);
-        BufferRules::checkUniform(record.description, range.offset, block.size);
-        if (block.active) {
-            state.bindUniformRange(static_cast<std::size_t>(block.slot), {.buffer = record.name, .offset = static_cast<Gl::IntPtr>(range.offset), .size = static_cast<Gl::SizeiPtr>(block.size)});
-        }
-
-        fed |= bit;
+        state.bindUniformRange(static_cast<std::size_t>(block.slot), {.buffer = record.name, .offset = static_cast<Gl::IntPtr>(range.offset), .size = static_cast<Gl::SizeiPtr>(block.size)});
     }
-
-    bufferBlocks = fed;
 }
 
 // Each storage buffer of the program reads the whole buffer at its slot through the binding point that its code names.
 void Device::bindStorageBuffers(const Bindings& bindings) {
     for (const StorageBinding& storage : applied->shader->getStorageBuffers()) {
-        const Buffer buffer = bindings.storageBuffers[static_cast<std::size_t>(storage.slot)];
-        if (!buffer.isValid()) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
-        const BufferRecord& record = buffers.get(buffer.id);
-        BufferRules::checkStorage(record.description, BufferRules::getStorageMinimum(storage));
+        const BufferRecord& record = buffers.get(bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id);
         state.bindStorageBuffer(static_cast<std::size_t>(storage.binding), record.name);
     }
 }
 
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
-    requirePass();
-
+    rules.applyUniforms(slot, data.size());
     if (pass.skipped) {
         return;
     }
 
-    if (applied == nullptr) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
     const ShaderProgram::Block* block = applied->shader->findBlock(slot);
-    if (block == nullptr || data.size() != block->size) {
-        throw ContractError(ContractError::Rule::Uniforms);
-    }
-
-    const std::uint32_t bit = 1U << static_cast<unsigned>(slot);
-    if ((bufferBlocks & bit) != 0) {
-        throw ContractError(ContractError::Rule::Uniforms);
-    }
-
-    appliedBlocks |= bit;
     if (block->active) {
         const auto point = static_cast<std::size_t>(slot);
         state.bindUniformRange(point, uniformRing.write(point, data));
@@ -1379,7 +1324,7 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
-    requirePass();
+    rules.requirePass();
 
     if (!pass.skipped) {
         state.applyStencilReference(value);
@@ -1387,7 +1332,7 @@ void Device::applyStencilReference(std::uint8_t value) {
 }
 
 void Device::applyBlendColor(math::Color value) {
-    requirePass();
+    rules.requirePass();
 
     if (!pass.skipped) {
         state.applyBlendColor(value);
@@ -1395,16 +1340,7 @@ void Device::applyBlendColor(math::Color value) {
 }
 
 void Device::draw(int first, int count, int instances) {
-    requirePass();
-
-    if (applied == nullptr && !pass.skipped) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
-    if (first < 0 || count < 0 || instances < 0) {
-        throw ContractError(ContractError::Rule::Draw);
-    }
-
+    rules.draw(first, count, instances);
     if (pass.skipped || count == 0 || instances == 0) {
         return;
     }
@@ -1474,7 +1410,7 @@ void Device::discardAttachments() {
 }
 
 void Device::endPass() {
-    requirePass();
+    rules.endPass();
 
     if (!pass.skipped && pass.swapchain && pass.surface == 0) {
         drewSwapchain = true;
@@ -1502,22 +1438,21 @@ void Device::endPass() {
     }
 
     debug.checkErrors("a pass");
-    pass.open = false;
     applied = nullptr;
 }
 
 void Device::pushDebugGroup(std::string_view name) {
+    rules.pushDebugGroup(name);
     debug.pushGroup(name);
 }
 
 void Device::popDebugGroup() {
+    rules.popDebugGroup();
     debug.popGroup();
 }
 
 void Device::trim() {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
+    rules.requireNoPass();
 
     if (context->isLost()) {
         return;
@@ -1536,9 +1471,7 @@ std::size_t Device::getSpareBytes() const noexcept {
 
 // The depth and stencil of the window are never kept past the frame, so they are invalidated before the swap, and the fence of the frame tells a later frame when its regions of the upload ring and of the uniform ring are free, and on WebGL2 when the GPU can take another frame.
 void Device::commit() {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
+    rules.commit();
 
     beginFrame();
     timer.endFrame();
@@ -1574,14 +1507,13 @@ void Device::commit() {
 }
 
 bool Device::paceWindow(int, std::function<void()>) {
+    rules.requireNoPass();
     return false;
 }
 
 // OpenGL tells nothing of when a display shows a frame, so the platform reads the input of the next frame once the GPU finished the frame before the last one, which keeps one frame on the GPU while the next one records. A page may not wait for the GPU, so the device of WebGL2 waits for nothing, and `canTakeFrame` holds its frames back instead.
 void Device::waitForDisplay() {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
+    rules.requireNoPass();
 
     if (!std::exchange(presentedSinceWait, false) || !ring || frameIndex < 2) {
         return;
@@ -1627,6 +1559,7 @@ bool Device::queryContextLoss() const noexcept {
 
 // A size that changes during a frame applies from the next one, so the passes of a frame draw into one framebuffer.
 void Device::resizeSurface(const Surface::Size& size) {
+    rules.requireNoPass();
     nextSurfaceSize = size;
 
     if (!frameStarted) {
@@ -1636,12 +1569,14 @@ void Device::resizeSurface(const Surface::Size& size) {
 
 // The platform may make another drawable current or none while the window is away, so the next pass makes its drawable current again.
 void Device::detachSurface() {
+    rules.requireNoPass();
     surfaceAttached = false;
     currentSurface = -1;
 }
 
 // The objects of the device live in its context, so the platform keeps the context while the window is away and hands the same one back with the new drawable, whose size replaces any size that the window had before it went.
 void Device::attachSurface(const Surface& surface) {
+    rules.requireNoPass();
     if (surface.kind != Surface::Kind::Gl || surface.gl != surfaceContext) {
         throw ContractError(ContractError::Rule::Context);
     }
@@ -1657,6 +1592,7 @@ void Device::attachSurface(const Surface& surface) {
 }
 
 std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    rules.readImage();
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
     const Gl::Uint framebuffer = getSingleFramebuffer(image, 0, 0, "haylen-readback");
@@ -1665,9 +1601,7 @@ std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int 
 
 // The copy takes its place in the command stream after the frames that the device committed, so it reads what they left in the buffer.
 std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::Readback);
-    }
+    rules.readBuffer();
 
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkRead(record.description, offset, size);
@@ -1680,6 +1614,7 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
 
 // The drawable takes the swap interval of its surface while it is current, and the window takes its own back, since some platforms keep the interval with the context rather than with the drawable.
 int Device::addSurface(const Surface& added) {
+    rules.requireNoPass();
     if (added.kind != Surface::Kind::Gl || added.gl == nullptr) {
         throw std::runtime_error("The OpenGL device draws only into a surface that holds another drawable of the context of the window, which the platform makes for it.");
     }
@@ -1706,6 +1641,7 @@ int Device::addSurface(const Surface& added) {
 }
 
 void Device::resizeSurface(int number, const Surface::Size& size) {
+    rules.requireNoPass();
     Drawable& drawable = requireDrawable(number);
     drawable.nextSize = size;
 
@@ -1732,6 +1668,7 @@ void Device::applySizes() {
 
 // The window becomes current again before the drawable goes, since the platform destroys the drawable once the surface is removed.
 void Device::removeSurface(int number) {
+    rules.requireNoPass();
     Drawable& drawable = requireDrawable(number);
     if (drawable.drawn) {
         throw ContractError(ContractError::Rule::Surface);
@@ -1748,12 +1685,22 @@ void Device::removeSurface(int number) {
     drawable = {};
 }
 
+Device::Drawable* Device::findDrawable(int number) noexcept {
+    if (number < 1 || static_cast<std::size_t>(number) > drawables.size()) {
+        return nullptr;
+    }
+
+    Drawable& drawable = drawables[static_cast<std::size_t>(number - 1)];
+    return drawable.context == nullptr ? nullptr : &drawable;
+}
+
 Device::Drawable& Device::requireDrawable(int number) {
-    if (number < 1 || static_cast<std::size_t>(number) > drawables.size() || drawables[static_cast<std::size_t>(number - 1)].context == nullptr) {
+    Drawable* drawable = findDrawable(number);
+    if (drawable == nullptr) {
         throw ContractError(ContractError::Rule::Surface);
     }
 
-    return drawables[static_cast<std::size_t>(number - 1)];
+    return *drawable;
 }
 
 // A surface whose window shows its drawable larger draws into a framebuffer of the size of the drawable, with the samples of the window, and the others draw into their default framebuffer.
@@ -1778,14 +1725,7 @@ void Device::makeDrawableCurrent(int number, GlContext& drawable) {
     }
 }
 
-// Some drivers, such as the software rasterizer of Mesa, keep the back buffer of a drawable only while it is current, so a pass into another drawable presents the drawable it leaves. The swapchain passes of a frame into one surface therefore follow one another.
-void Device::requireUnpresented(int surface) {
-    const bool presented = surface == 0 ? presentedSwapchain : requireDrawable(surface).presented;
-    if (presented) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-}
-
+// Some drivers, such as the software rasterizer of Mesa, keep the back buffer of a drawable only while it is current, so a pass into another drawable presents the drawable it leaves, which the rules allow since the swapchain passes of a frame into one surface follow one another.
 void Device::leaveDrawable(int next) {
     if (currentSurface != next) {
         presentCurrentDrawable();
@@ -1841,9 +1781,7 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {
-    if (pass.open) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
+    rules.requireNoPass();
 #if defined(__EMSCRIPTEN__)
     static_cast<void>(path);
     throw std::logic_error(std::string(kMissingWebCaptureTool));
@@ -1852,18 +1790,21 @@ void Device::beginCapture(const std::filesystem::path& path) {
         throw std::logic_error(std::string(renderdoc::Capturer::kMissing));
     }
 
-    renderDoc->begin(nullptr, path);
+    rules.beginCapture();
+    try {
+        renderDoc->begin(nullptr, path);
+    } catch (...) {
+        rules.endCapture();
+        throw;
+    }
 #endif
 }
 
 std::filesystem::path Device::endCapture() {
+    rules.endCapture();
 #if defined(__EMSCRIPTEN__)
-    throw ContractError(ContractError::Rule::Capture);
+    throw std::logic_error(std::string(kMissingWebCaptureTool));
 #else
-    if (!renderDoc) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
     return renderDoc->end(nullptr);
 #endif
 }

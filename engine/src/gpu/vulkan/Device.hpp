@@ -18,9 +18,13 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PipelineRules.hpp"
+#include "gpu/ProgramSlots.hpp"
+#include "gpu/SamplerRules.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
 #include "gpu/vulkan/DescriptorCache.hpp"
 #include "gpu/vulkan/LayoutCache.hpp"
@@ -210,6 +214,7 @@ class Device final : public gpu::Device {
 
     struct SamplerRecord {
         VkSampler sampler = VK_NULL_HANDLE;
+        SamplerRules::Description description{};
     };
 
     struct SlotBinding {
@@ -234,6 +239,7 @@ class Device final : public gpu::Device {
         std::vector<StorageBinding> storageBuffers;
         std::vector<SlotBinding> textures;
         std::vector<SlotBinding> samplers;
+        ProgramSlots::Description slots{};
         int pipelines = 0;
         bool destroyed = false;
     };
@@ -251,8 +257,7 @@ class Device final : public gpu::Device {
         VkPipeline pipeline = VK_NULL_HANDLE;
         std::uint64_t program = 0;
         VkPipelineLayout layout = VK_NULL_HANDLE;
-        IndexType indexType = IndexType::None;
-        std::uint32_t bufferCount = 0;
+        PipelineRules::Description description{};
         std::uint32_t generation = 0;
         std::unique_ptr<StoredPipeline> stored{};
     };
@@ -313,7 +318,6 @@ class Device final : public gpu::Device {
     };
 
     struct PassState {
-        bool open = false;
         bool skipped = false;
         bool swapchain = false;
         bool labeled = false;
@@ -325,7 +329,7 @@ class Device final : public gpu::Device {
         std::size_t transitionCount = 0;
     };
 
-    // What the draws of a pass bound so far, so a draw sends only what changed. Each uniform block of the program, by its index, reads its buffer from its dynamic offset, a buffer of the uniform ring or a uniform buffer of the bindings. The slots that `applyUniforms` fed since the pipeline and the slots that the bindings feed from uniform buffers never meet.
+    // What the draws of a pass bound so far, so a draw sends only what changed. Each uniform block of the program, by its index, reads its buffer from its dynamic offset, a buffer of the uniform ring or a uniform buffer of the bindings.
     struct DrawState {
         PipelineRecord* pipeline = nullptr;
         ProgramRecord* program = nullptr;
@@ -340,8 +344,6 @@ class Device final : public gpu::Device {
         std::uint32_t uniformMask = 0;
         std::array<VkBuffer, kMaxBlocks> uniformBuffers{};
         std::array<std::uint32_t, kMaxBlocks> uniformOffsets{};
-        std::uint32_t appliedSlots = 0;
-        std::uint32_t bufferSlots = 0;
     };
 
     void createFrames();
@@ -366,6 +368,7 @@ class Device final : public gpu::Device {
     void forgetDestroyedUniforms() noexcept;
 
     [[nodiscard]] static std::vector<std::unique_ptr<SurfaceChain>> makeChains(const Instance& owner, const std::optional<Surface>& surface);
+    [[nodiscard]] SurfaceChain* findChain(int surface) const noexcept;
     [[nodiscard]] SurfaceChain& requireChain(int surface) const;
     [[nodiscard]] SurfaceChain& requireAddedChain(int surface) const;
     void forgetViews(const Swapchain& chain);
@@ -378,6 +381,7 @@ class Device final : public gpu::Device {
 
     static void checkImageLimits(const ImageDesc& desc, const VkImageCreateInfo& info, const VkImageFormatProperties& supported);
     [[nodiscard]] VkFormat resolveFormat(PixelFormat format) const noexcept;
+    [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] VkImageView makeSampleView(const ImageRecord& image, const ViewDesc& range);
     [[nodiscard]] VkImageView getAttachmentView(ImageRecord& record, int mipLevel, int layer);
     [[nodiscard]] math::Rect getPassPixels(const math::Rect& window) const noexcept;
@@ -394,6 +398,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] static std::unique_ptr<StoredPipeline> storePipeline(const PipelineDesc& desc);
     void rebuildPipeline(PipelineRecord& record);
 
+    void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
     void beginSwapchainPass(const PassDesc& desc);
     void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
     void addTransition(const ImageRecord& record, int mipLevel, int layer, bool keeps, bool resolvesDepth);
@@ -405,7 +410,6 @@ class Device final : public gpu::Device {
     void bindVertexBuffers();
     void bindIndexBuffer();
     void bindResources();
-    void checkBindings(const Bindings& bindings);
     void feedUniformBlocks(const Bindings& bindings);
     void bindUniforms();
     [[nodiscard]] UploadRing::Allocation allocateUniform(std::size_t index, VkDeviceSize size);
@@ -462,6 +466,7 @@ class Device final : public gpu::Device {
     bool swapchainRendering = false;
     int renderingSurface = 0;
 
+    FrameRules rules;
     PassState pass;
     DrawState bound;
     std::string labelText;

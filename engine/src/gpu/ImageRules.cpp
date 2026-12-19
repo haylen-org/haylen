@@ -106,6 +106,25 @@ void ImageRules::checkSampled(const Description& image) {
     }
 }
 
+void ImageRules::checkSampled(const Description& image, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities) {
+    if (image.transient || image.type != slot.type || (image.sampleCount > 1) != slot.multisampled) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+
+    const Device::FormatSupport& support = capabilities.getFormat(image.format);
+    if (slot.multisampled && (support.sampledCounts & static_cast<unsigned>(image.sampleCount)) == 0) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+
+    if ((slot.sampleType == Device::SampleType::Depth) != ImageInfo::isDepth(image.format)) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+
+    if (slot.sampleType == Device::SampleType::Float && !support.filter) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+}
+
 void ImageRules::checkReadback(const Description& image, int width, int height) {
     if (image.isView() || image.kind != Device::ImageKind::RenderTarget || image.sampleCount != 1 || image.transient) {
         throw ContractError(ContractError::Rule::Readback);

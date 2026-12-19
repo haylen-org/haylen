@@ -1,14 +1,16 @@
 #include "gpu/ProgramSlots.hpp"
 
 #include <array>
+#include <cstdint>
 
+#include "gpu/BufferRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu {
 
-void ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities) {
+ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities) {
     for (const Device::BlockBinding& block : desc.blocks) {
-        if (block.slot < 0 || block.slot >= static_cast<int>(Device::kMaxBlocks) || block.size == 0 || block.binding < 0) {
+        if (block.slot < 0 || block.slot >= static_cast<int>(Device::kMaxBlocks) || block.size == 0 || block.size > capabilities.maxUniformBlockSize || block.binding < 0) {
             throw ContractError(ContractError::Rule::Program);
         }
     }
@@ -56,6 +58,35 @@ void ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabili
     if (shareSlots(desc.blocks) || shareSlots(desc.textures) || shareSlots(desc.samplers)) {
         throw ContractError(ContractError::Rule::Program);
     }
+
+    return describe(desc);
+}
+
+// A block that both stages read at one slot takes the bytes of the first of them, as the uniforms of that slot feed both.
+ProgramSlots::Description ProgramSlots::describe(const Device::ProgramDesc& desc) noexcept {
+    Description description;
+    for (const Device::BlockBinding& block : desc.blocks) {
+        const std::uint32_t bit = 1U << static_cast<unsigned>(block.slot);
+        if ((description.blocks & bit) == 0) {
+            description.blocks |= bit;
+            description.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
+        }
+    }
+
+    for (const Device::StorageBinding& storage : desc.storageBuffers) {
+        description.storageBuffers |= 1U << static_cast<unsigned>(storage.slot);
+        description.storageMinimums[static_cast<std::size_t>(storage.slot)] = BufferRules::getStorageMinimum(storage);
+    }
+
+    for (const Device::TextureBinding& texture : desc.textures) {
+        description.textures[description.textureCount++] = {.slot = static_cast<std::uint8_t>(texture.slot), .type = texture.type, .sampleType = texture.sampleType, .multisampled = texture.multisampled};
+    }
+
+    for (const Device::SamplerBinding& sampler : desc.samplers) {
+        description.samplers[description.samplerCount++] = {.slot = static_cast<std::uint8_t>(sampler.slot), .type = sampler.type};
+    }
+
+    return description;
 }
 
 } // namespace haylen::gpu

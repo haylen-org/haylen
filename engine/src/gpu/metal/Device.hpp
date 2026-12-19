@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "gpu/Devices.hpp"
+#include "gpu/PassRules.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::metal {
@@ -101,16 +102,14 @@ class Device final : public gpu::Device {
 
     explicit Device(std::unique_ptr<Native> state);
 
-    void requirePass() const;
     void openFrame();
     void endPendingPass();
     void prepareCopy();
     void submitTransfers();
     void reportErrors();
     void beginSwapchainPass(const PassDesc& desc);
-    void beginOffscreenPass(const PassDesc& desc);
+    void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
     void uploadLevels(Image image, std::span<const std::span<const std::byte>> levels);
-    void closeDebugGroups(std::uint32_t owner);
 
     std::unique_ptr<Native> native;
 };

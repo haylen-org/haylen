@@ -21,10 +21,12 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
+#include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/metal/BufferReadback.hpp"
@@ -106,6 +108,12 @@ struct Device::Native {
         std::vector<StorageSlot> storageBuffers;
         std::vector<ResourceSlot> textures;
         std::vector<ResourceSlot> samplers;
+        ProgramSlots::Description slots{};
+    };
+
+    struct SamplerEntry {
+        id<MTLSamplerState> state = nil;
+        SamplerRules::Description description{};
     };
 
     struct PipelineEntry {
@@ -120,6 +128,7 @@ struct Device::Native {
         float depthBias = 0.0F;
         float depthBiasSlope = 0.0F;
         std::size_t buffers = 0;
+        PipelineRules::Description description{};
     };
 
     // What draws need from the pipeline that the pass applied, copied so objects made during the pass never move it.
@@ -129,7 +138,6 @@ struct Device::Native {
         MTLIndexType indexType = MTLIndexTypeUInt16;
         NSUInteger indexSize = 0;
         std::size_t buffers = 0;
-        bool valid = false;
     };
 
     // What the completion handlers of the command buffers report to the frame thread, which outlives a device whose last frames still run.
@@ -156,6 +164,8 @@ struct Device::Native {
     static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame);
 
     [[nodiscard]] BufferEntry& requireBuffer(Buffer buffer);
+    [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
+    [[nodiscard]] Swapchain* findSwapchain(int surface) noexcept;
     [[nodiscard]] Swapchain& requireSwapchain(int surface);
 
     // The number of the last committed frame of a slot, or 0 for a slot that no frame used yet.
@@ -167,8 +177,7 @@ struct Device::Native {
     [[nodiscard]] id<MTLDepthStencilState> getDepthStencilState(const DepthStencil& desc, bool depth, bool stencil);
     [[nodiscard]] NSUInteger getRegionOffset(const BufferEntry& entry) const noexcept;
     void upload(id<MTLBuffer> target, std::span<const std::byte> data);
-    [[nodiscard]] std::uint32_t bindUniformBuffers(const ProgramEntry& program, const Bindings& bound);
-    static void checkPipeline(const PipelineDesc& desc);
+    void bindUniformBuffers(const ProgramEntry& program, const Bindings& bound);
     [[nodiscard]] MTLTextureDescriptor* describeImage(const ImageDesc& desc) const;
     void releaseLibraries(const ProgramEntry& entry);
 
@@ -200,7 +209,7 @@ struct Device::Native {
 
     HandleTable<BufferEntry> buffers{"buffer"};
     HandleTable<ImageEntry> images{"image"};
-    HandleTable<id<MTLSamplerState>> samplers{"sampler"};
+    HandleTable<SamplerEntry> samplers{"sampler"};
     HandleTable<ProgramEntry> programs{"program"};
     HandleTable<PipelineEntry> pipelines{"pipeline"};
     std::unordered_map<std::uint64_t, id<MTLDepthStencilState>> depthStencilStates;
@@ -217,17 +226,14 @@ struct Device::Native {
     bool slotClaimed = false;
     bool presentedSinceWait = false;
     CFTimeInterval inputTime = 0.0;
-    int passes = 0;
-    bool imagesWritten = false;
-    bool mipmapsGenerated = false;
     id<MTLCommandBuffer> commands = nil;
     id<MTLCommandBuffer> transfer = nil;
     id<MTLBlitCommandEncoder> transferBlit = nil;
     std::vector<UploadRing::Allocation> staged;
 
-    // The pass that records. A swapchain pass that ended keeps its encoder open while nothing else records, so a swapchain pass that keeps what it drew continues in it.
+    // The order of the calls of the frame, and the pass that records. A swapchain pass that ended keeps its encoder open while nothing else records, so a swapchain pass that keeps what it drew continues in it.
+    FrameRules rules;
     EncoderState encoder;
-    bool passOpen = false;
     bool swapchainPass = false;
     bool swapchainPending = false;
     int pendingSurface = 0;
@@ -235,10 +241,6 @@ struct Device::Native {
     Applied applied;
     Bindings bindings;
     bool bindingsApplied = false;
-
-    // The uniform blocks that `applyUniforms` fed since the pipeline was applied, and those that the uniform buffers of the bindings feed, as bits of their slots.
-    std::uint32_t uniformBlocks = 0;
-    std::uint32_t bufferBlocks = 0;
 
     id<MTLBuffer> indexBuffer = nil;
     NSUInteger indexOffset = 0;
@@ -422,7 +424,24 @@ std::uint64_t Device::Native::getLastFrame(std::size_t slot) const noexcept {
     return 0;
 }
 
+const ImageRules::Description* Device::Native::findImage(Image image) const noexcept {
+    const ImageEntry* entry = images.find(image.id);
+    return entry == nullptr ? nullptr : &entry->description;
+}
+
 // The surface 0 is the window, and the others are the surfaces that `addSurface` made.
+Swapchain* Device::Native::findSwapchain(int surface) noexcept {
+    if (surface == 0) {
+        return &swapchain;
+    }
+
+    if (surface < 1 || static_cast<std::size_t>(surface) > surfaces.size()) {
+        return nullptr;
+    }
+
+    return surfaces[static_cast<std::size_t>(surface - 1)].get();
+}
+
 Swapchain& Device::Native::requireSwapchain(int surface) {
     if (surface == 0) {
         return swapchain;
@@ -539,47 +558,15 @@ void Device::Native::upload(id<MTLBuffer> target, std::span<const std::byte> dat
     [getTransferBlit() copyFromBuffer:staging sourceOffset:0 toBuffer:target destinationOffset:0 size:data.size()];
 }
 
-// A uniform block reads the uniform buffer that the bindings name at its slot, from the region of the frame for a stream buffer, unless `applyUniforms` fed the slot since the pipeline was applied.
-std::uint32_t Device::Native::bindUniformBuffers(const ProgramEntry& program, const Bindings& bound) {
-    std::uint32_t fed = 0;
+// A uniform block reads the uniform buffer that the bindings name at its slot, from the region of the frame for a stream buffer.
+void Device::Native::bindUniformBuffers(const ProgramEntry& program, const Bindings& bound) {
     for (std::size_t slot = 0; slot < kMaxBlocks; ++slot) {
         const BlockSlot& block = program.blocks[slot];
         const BufferRange& range = bound.uniformBuffers[slot];
-        if (!block.used || !range.buffer.isValid()) {
-            continue;
+        if (block.used && range.buffer.isValid()) {
+            const BufferEntry& buffer = requireBuffer(range.buffer);
+            encoder.setBuffer(block.stage, buffer.buffer, getRegionOffset(buffer) + range.offset, block.binding);
         }
-
-        const std::uint32_t bit = 1U << slot;
-        if ((uniformBlocks & bit) != 0) {
-            throw ContractError(ContractError::Rule::Uniforms);
-        }
-
-        const BufferEntry& buffer = requireBuffer(range.buffer);
-        BufferRules::checkUniform(buffer.description, range.offset, block.size);
-        encoder.setBuffer(block.stage, buffer.buffer, getRegionOffset(buffer) + range.offset, block.binding);
-        fed |= bit;
-    }
-
-    return fed;
-}
-
-void Device::Native::checkPipeline(const PipelineDesc& desc) {
-    if (desc.colors.size() > kMaxColorTargets || (desc.colors.empty() && !desc.swapchain && !desc.depthStencil.format)) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-
-    if (desc.buffers.size() > kMaxVertexBuffers) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-
-    for (const VertexAttribute& attribute : desc.attributes) {
-        if (attribute.buffer < 0 || attribute.buffer >= static_cast<int>(desc.buffers.size()) || attribute.location < 0 || attribute.location >= static_cast<int>(kMaxAttributes)) {
-            throw ContractError(ContractError::Rule::Pipeline);
-        }
-    }
-
-    if (!desc.swapchain && desc.depthStencil.format && !ImageInfo::isDepth(*desc.depthStencil.format)) {
-        throw ContractError(ContractError::Rule::Pipeline);
     }
 }
 
@@ -871,7 +858,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
-    SamplerRules::check(desc, native->capabilities);
+    const SamplerRules::Description description = SamplerRules::check(desc, native->capabilities);
     id<MTLSamplerState> sampler = nil;
     @autoreleasepool {
         MTLSamplerDescriptor* made = [MTLSamplerDescriptor new];
@@ -901,20 +888,21 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     }
 
     native->reserveRetirement();
-    return {native->samplers.add(std::move(sampler))};
+    return {native->samplers.add({.state = sampler, .description = description})};
 }
 
 // The stages come from the library cache, where a program that `prepareProgram` announced finds its libraries made or in the making on the queue of preparations. The bytecode of a stage is the Metal library that its package holds next to its source.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
-    ProgramSlots::check(desc, native->capabilities);
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, native->capabilities);
 
     if (desc.vertex.source.empty() || desc.fragment.source.empty()) {
         throw ContractError(ContractError::Rule::Program);
     }
 
     Native::ProgramEntry entry;
+    entry.slots = slots;
     for (const BlockBinding& block : desc.blocks) {
-        if (block.binding >= static_cast<int>(Native::kFirstVertexBuffer) || block.size > native->capabilities.maxUniformBlockSize) {
+        if (block.binding >= static_cast<int>(Native::kFirstVertexBuffer)) {
             throw ContractError(ContractError::Rule::Program);
         }
 
@@ -997,11 +985,11 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparat
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const Native::ProgramEntry& program = native->requireProgram(desc.program);
-    native->checkPipeline(desc);
+    const PipelineRules::Description description = PipelineRules::check(desc, program.slots, native->capabilities);
 
     const bool depth = desc.swapchain || desc.depthStencil.format.has_value();
     const bool stencil = desc.swapchain || (desc.depthStencil.format && ImageInfo::hasStencil(*desc.depthStencil.format));
-    Native::PipelineEntry entry{.program = desc.program, .primitive = Formats::toPrimitiveType(desc.primitive), .cull = Formats::toCullMode(desc.cullMode), .winding = Formats::toWinding(desc.frontFace), .depthBias = desc.depthStencil.depthBias, .depthBiasSlope = desc.depthStencil.depthBiasSlope, .buffers = desc.buffers.size()};
+    Native::PipelineEntry entry{.program = desc.program, .primitive = Formats::toPrimitiveType(desc.primitive), .cull = Formats::toCullMode(desc.cullMode), .winding = Formats::toWinding(desc.frontFace), .depthBias = desc.depthStencil.depthBias, .depthBiasSlope = desc.depthStencil.depthBiasSlope, .buffers = desc.buffers.size(), .description = description};
     if (desc.indexType != IndexType::None) {
         entry.indexType = desc.indexType == IndexType::UInt32 ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16;
         entry.indexSize = desc.indexType == IndexType::UInt32 ? 4 : 2;
@@ -1097,8 +1085,8 @@ void Device::destroy(Image image) noexcept {
 }
 
 void Device::destroy(Sampler sampler) noexcept {
-    if (std::optional<id<MTLSamplerState>> entry = native->samplers.remove(sampler.id)) {
-        native->graveyard.retire(*entry);
+    if (std::optional<Native::SamplerEntry> entry = native->samplers.remove(sampler.id)) {
+        native->graveyard.retire(entry->state);
     }
 }
 
@@ -1110,6 +1098,7 @@ void Device::destroy(Program program) noexcept {
 }
 
 void Device::destroy(Pipeline pipeline) noexcept {
+    native->rules.destroy(pipeline);
     if (std::optional<Native::PipelineEntry> entry = native->pipelines.remove(pipeline.id)) {
         native->graveyard.retire(entry->state);
     }
@@ -1117,12 +1106,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
 
 // A stream buffer takes the bytes in the region of the frame at once. A dynamic buffer takes them through the upload ring of the frame and a blit between the passes around the write.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::BufferWrite);
-    }
-
+    native->rules.requireNoPass(ContractError::Rule::BufferWrite);
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
     BufferRules::checkWrite(entry.description, offset, data.size());
+    native->rules.writeBuffer(entry.description.update);
 
     if (entry.description.update == BufferUpdate::Stream) {
         openFrame();
@@ -1140,13 +1127,11 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
 }
 
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::BufferWrite);
-    }
-
+    native->rules.requireNoPass(ContractError::Rule::BufferWrite);
     const Native::BufferEntry& from = native->requireBuffer(source);
     const Native::BufferEntry& to = native->requireBuffer(destination);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
+    native->rules.copyBuffer();
 
     prepareCopy();
     @autoreleasepool {
@@ -1158,12 +1143,8 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
 
 // Every image goes into the upload ring of the frame before the blit copies any of them, and the blit runs before the first pass and the first mip generation of the frame. A layer of a volume is a slice of Metal at the depth of its origin, and every other layer a slice of the texture.
 void Device::writeImages(std::span<const ImageWrite> writes) {
-    if (native->frameOpen && (native->passes > 0 || native->imagesWritten || native->mipmapsGenerated)) {
-        throw ContractError(ContractError::Rule::ImageWrite);
-    }
-
+    native->rules.writeImages();
     openFrame();
-    native->imagesWritten = true;
 
     for (const ImageWrite& write : writes) {
         ImageRules::checkWrite(native->requireImage(write.image).description, write);
@@ -1200,15 +1181,12 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
 // A blit fills every smaller level of every slice from the first level, after the passes and copies before it and before the passes after it.
 void Device::generateMipmaps(Image image) {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::Mipmaps);
-    }
-
+    native->rules.requireNoPass(ContractError::Rule::Mipmaps);
     const Native::ImageEntry& entry = native->requireImage(image);
     ImageRules::checkMipmaps(entry.description, native->capabilities);
+    native->rules.generateMipmaps();
 
     prepareCopy();
-    native->mipmapsGenerated = true;
     @autoreleasepool {
         const id<MTLBlitCommandEncoder> blit = [native->commands blitCommandEncoder];
         [blit generateMipmapsForTexture:entry.texture];
@@ -1216,11 +1194,11 @@ void Device::generateMipmaps(Image image) {
     }
 }
 
+// The pass passes its rules before the swapchain pass that waits ends, so a refused pass leaves the device as it was.
 void Device::beginPass(const PassDesc& desc) {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-
+    const Swapchain* chain = native->findSwapchain(desc.surface);
+    const std::optional<int> samples = chain != nullptr ? std::optional<int>(chain->getSampleCount()) : std::nullopt;
+    const PassRules::Extent extent = native->rules.beginPass(desc, native->capabilities, samples, [this](Image image) { return native->findImage(image); });
     openFrame();
 
     ++native->passSerial;
@@ -1230,11 +1208,8 @@ void Device::beginPass(const PassDesc& desc) {
     if (desc.colors.empty() && !desc.depthStencil) {
         beginSwapchainPass(desc);
     } else {
-        beginOffscreenPass(desc);
+        beginOffscreenPass(desc, extent);
     }
-
-    native->passOpen = true;
-    ++native->passes;
 }
 
 // A pass that keeps what the swapchain pass before it drew continues in its encoder, so the color, the depth and the stencil stay in tile memory. Otherwise the multisampled color and the depth and stencil start cleared, since no pass stores them.
@@ -1300,10 +1275,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     }
 }
 
-// The attachments pass their rules before the swapchain pass that waits ends, so a refused pass leaves the device as it was.
-void Device::beginOffscreenPass(const PassDesc& desc) {
-    const PassRules::Extent extent = PassRules::check(desc, native->capabilities, [this](Image image) -> const ImageRules::Description& { return native->requireImage(image).description; });
-
+void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
     native->swapchainPass = false;
     endPendingPass();
 
@@ -1378,14 +1350,8 @@ void Device::beginOffscreenPass(const PassDesc& desc) {
     }
 }
 
-void Device::requirePass() const {
-    if (!native->passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-}
-
 void Device::applyViewport(const math::Rect& pixels) {
-    requirePass();
+    native->rules.applyRectangle(pixels);
 
     if (native->encoder.get() != nil) {
         native->encoder.setViewport(pixels);
@@ -1393,7 +1359,7 @@ void Device::applyViewport(const math::Rect& pixels) {
 }
 
 void Device::applyScissor(const math::Rect& pixels) {
-    requirePass();
+    native->rules.applyRectangle(pixels);
 
     if (native->encoder.get() != nil) {
         native->encoder.setScissor(pixels);
@@ -1401,16 +1367,15 @@ void Device::applyScissor(const math::Rect& pixels) {
 }
 
 void Device::applyPipeline(Pipeline pipeline) {
-    requirePass();
+    native->rules.requirePass();
     const Native::PipelineEntry* entry = native->pipelines.find(pipeline.id);
     if (entry == nullptr) {
         throw ContractError(ContractError::Rule::MissingObject);
     }
 
-    native->applied = {.program = entry->program, .primitive = entry->primitive, .indexType = entry->indexType, .indexSize = entry->indexSize, .buffers = entry->buffers, .valid = true};
+    native->rules.applyPipeline(pipeline, entry->description);
+    native->applied = {.program = entry->program, .primitive = entry->primitive, .indexType = entry->indexType, .indexSize = entry->indexSize, .buffers = entry->buffers};
     native->bindingsApplied = false;
-    native->uniformBlocks = 0;
-    native->bufferBlocks = 0;
     if (native->encoder.get() == nil) {
         return;
     }
@@ -1422,11 +1387,15 @@ void Device::applyPipeline(Pipeline pipeline) {
 
 // Bindings equal to the ones the pass applied last with the same pipeline change nothing, and the others reach Metal only where they differ from what the encoder holds.
 void Device::applyBindings(const Bindings& bindings) {
-    requirePass();
-
-    if (!native->applied.valid) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
+    const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
+        const Native::BufferEntry* entry = native->buffers.find(buffer.id);
+        return entry == nullptr ? nullptr : &entry->description;
+    };
+    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
+        const Native::SamplerEntry* entry = native->samplers.find(sampler.id);
+        return entry == nullptr ? nullptr : &entry->description;
+    };
+    native->rules.applyBindings(bindings, native->capabilities, findBuffer, [this](Image image) { return native->findImage(image); }, findSampler);
 
     if (native->encoder.get() == nil || (native->bindingsApplied && bindings == native->bindings)) {
         return;
@@ -1434,42 +1403,28 @@ void Device::applyBindings(const Bindings& bindings) {
 
     for (std::size_t index = 0; index < native->applied.buffers; ++index) {
         const Native::BufferEntry& buffer = native->requireBuffer(bindings.vertexBuffers[index]);
-        BufferRules::checkVertex(buffer.description);
         native->encoder.setBuffer(Stage::Vertex, buffer.buffer, native->getRegionOffset(buffer) + static_cast<NSUInteger>(bindings.vertexOffsets[index]), Native::kFirstVertexBuffer + index);
     }
 
     if (native->applied.indexSize != 0) {
         const Native::BufferEntry& buffer = native->requireBuffer(bindings.indexBuffer);
-        BufferRules::checkIndex(buffer.description);
         native->indexBuffer = buffer.buffer;
         native->indexOffset = native->getRegionOffset(buffer) + static_cast<NSUInteger>(bindings.indexOffset);
     }
 
     const Native::ProgramEntry& program = native->requireProgram(native->applied.program);
-    native->bufferBlocks = native->bindUniformBuffers(program, bindings);
+    native->bindUniformBuffers(program, bindings);
     for (const Native::StorageSlot& storage : program.storageBuffers) {
-        const Native::BufferEntry* buffer = native->buffers.find(bindings.storageBuffers[storage.slot].id);
-        if (buffer == nullptr) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
-        BufferRules::checkStorage(buffer->description, storage.minimum);
-        native->encoder.setBuffer(storage.stage, buffer->buffer, native->getRegionOffset(*buffer), storage.binding);
+        const Native::BufferEntry& buffer = native->requireBuffer(bindings.storageBuffers[storage.slot]);
+        native->encoder.setBuffer(storage.stage, buffer.buffer, native->getRegionOffset(buffer), storage.binding);
     }
 
     for (const Native::ResourceSlot& texture : program.textures) {
-        const Native::ImageEntry& image = native->requireImage(bindings.textures[texture.slot]);
-        ImageRules::checkSampled(image.description);
-        native->encoder.setTexture(texture.stage, image.texture, texture.binding);
+        native->encoder.setTexture(texture.stage, native->requireImage(bindings.textures[texture.slot]).texture, texture.binding);
     }
 
     for (const Native::ResourceSlot& sampler : program.samplers) {
-        const id<MTLSamplerState>* state = native->samplers.find(bindings.samplers[sampler.slot].id);
-        if (state == nullptr) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
-        native->encoder.setSampler(sampler.stage, *state, sampler.binding);
+        native->encoder.setSampler(sampler.stage, native->samplers.get(bindings.samplers[sampler.slot].id).state, sampler.binding);
     }
 
     native->bindings = bindings;
@@ -1477,28 +1432,12 @@ void Device::applyBindings(const Bindings& bindings) {
 }
 
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
-    requirePass();
-
-    if (!native->applied.valid) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
-    const Native::ProgramEntry& program = native->requireProgram(native->applied.program);
-    if (slot < 0 || slot >= static_cast<int>(kMaxBlocks) || !program.blocks[static_cast<std::size_t>(slot)].used) {
-        throw ContractError(ContractError::Rule::Uniforms);
-    }
-
-    const Native::BlockSlot& block = program.blocks[static_cast<std::size_t>(slot)];
-    const std::uint32_t bit = 1U << static_cast<unsigned>(slot);
-    if (data.size() != block.size || (native->bufferBlocks & bit) != 0) {
-        throw ContractError(ContractError::Rule::Uniforms);
-    }
-
-    native->uniformBlocks |= bit;
-
+    native->rules.applyUniforms(slot, data.size());
     if (native->encoder.get() == nil) {
         return;
     }
+
+    const Native::BlockSlot& block = native->requireProgram(native->applied.program).blocks[static_cast<std::size_t>(slot)];
 
     if (data.size() <= EncoderState::kMaxBytes) {
         native->encoder.setBytes(block.stage, data, block.binding);
@@ -1510,7 +1449,7 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
-    requirePass();
+    native->rules.requirePass();
 
     if (native->encoder.get() != nil) {
         native->encoder.setStencilReference(value);
@@ -1518,7 +1457,7 @@ void Device::applyStencilReference(std::uint8_t value) {
 }
 
 void Device::applyBlendColor(math::Color value) {
-    requirePass();
+    native->rules.requirePass();
 
     if (native->encoder.get() != nil) {
         native->encoder.setBlendColor(value);
@@ -1526,15 +1465,7 @@ void Device::applyBlendColor(math::Color value) {
 }
 
 void Device::draw(int first, int count, int instances) {
-    requirePass();
-
-    if (!native->applied.valid) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
-    if (first < 0 || count < 0 || instances < 0) {
-        throw ContractError(ContractError::Rule::Draw);
-    }
+    native->rules.draw(first, count, instances);
 
     const id<MTLRenderCommandEncoder> encoder = native->encoder.get();
     if (encoder == nil || count == 0 || instances == 0) {
@@ -1551,9 +1482,7 @@ void Device::draw(int first, int count, int instances) {
 }
 
 void Device::endPass() {
-    requirePass();
-    closeDebugGroups(native->passSerial);
-    native->passOpen = false;
+    native->rules.endPass();
     if (native->encoder.get() == nil) {
         return;
     }
@@ -1567,12 +1496,13 @@ void Device::endPass() {
 }
 
 void Device::pushDebugGroup(std::string_view name) {
+    native->rules.pushDebugGroup(name);
     if (!native->labels) {
         return;
     }
 
     NSString* text = Native::toText(name);
-    if (native->passOpen) {
+    if (native->rules.isPassOpen()) {
         if (native->encoder.get() == nil) {
             native->debugGroups.push_back(Native::kClosedGroup);
             return;
@@ -1589,9 +1519,10 @@ void Device::pushDebugGroup(std::string_view name) {
     native->debugGroups.push_back(Native::kCommandBufferGroup);
 }
 
-// A group whose pass ended or whose frame was committed closed with it, so its pop does nothing.
+// The rules close every group in the pass or between the passes it was pushed in, and a group of a pass that records nothing pops nothing.
 void Device::popDebugGroup() {
-    if (!native->labels || native->debugGroups.empty()) {
+    native->rules.popDebugGroup();
+    if (!native->labels) {
         return;
     }
 
@@ -1604,24 +1535,8 @@ void Device::popDebugGroup() {
         return;
     }
 
-    if (owner == native->passSerial && native->passOpen && native->encoder.get() != nil) {
+    if (owner == native->passSerial && native->encoder.get() != nil) {
         [native->encoder.get() popDebugGroup];
-    }
-}
-
-void Device::closeDebugGroups(std::uint32_t owner) {
-    for (std::uint32_t& group : native->debugGroups) {
-        if (group != owner) {
-            continue;
-        }
-
-        group = Native::kClosedGroup;
-
-        if (owner == Native::kCommandBufferGroup) {
-            [native->commands popDebugGroup];
-        } else if (native->encoder.get() != nil) {
-            [native->encoder.get() popDebugGroup];
-        }
     }
 }
 
@@ -1653,9 +1568,6 @@ void Device::openFrame() {
     }
 
     native->frameOpen = true;
-    native->passes = 0;
-    native->imagesWritten = false;
-    native->mipmapsGenerated = false;
 }
 
 void Device::endPendingPass() {
@@ -1694,9 +1606,7 @@ void Device::reportErrors() {
 
 // The copies of objects made with contents run before the frame, which presents its drawable once the GPU drew it.
 void Device::commit() {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
+    native->rules.commit();
 
     submitTransfers();
 
@@ -1705,7 +1615,6 @@ void Device::commit() {
     }
 
     endPendingPass();
-    closeDebugGroups(Native::kCommandBufferGroup);
 
     // The drawable of the window tells when the display showed it, a time of the same clock as the moment the frame read its input, and a drawable that the display never showed has no time. The drawables of the simulators tell nothing of it.
 #if TARGET_OS_SIMULATOR
@@ -1746,9 +1655,7 @@ void Device::commit() {
 }
 
 bool Device::paceWindow(int framesPerSecond, std::function<void()> due) {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
+    native->rules.requireNoPass();
 
     if (!due) {
         return native->swapchain.pace(framesPerSecond, {});
@@ -1765,9 +1672,7 @@ bool Device::paceWindow(int framesPerSecond, std::function<void()> due) {
 
 // A frame whose drawables wait to be shown keeps the next frame from taking a drawable until the display took the frame before, so the drawables come here, before the input of the next frame, instead of in its first swapchain pass. A layer that gives no drawable in time leaves the swapchain pass to ask again.
 void Device::waitForDisplay() {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
+    native->rules.requireNoPass();
 
     // A frame that a readback or an upload between frames already opened holds its slot.
     if (!native->slotClaimed && !native->frameOpen) {
@@ -1794,9 +1699,7 @@ bool Device::canTakeFrame() const noexcept {
 
 // The objects that wait for frames go once the GPU finished those frames, and all of them once every committed frame finished between frames, since no command buffer records them then.
 void Device::trim() {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
+    native->rules.requireNoPass();
 
     const std::uint64_t completed = native->signals->completed.load(std::memory_order_acquire);
     const bool idle = !native->frameOpen && completed + 1 >= native->frameNumber;
@@ -1823,18 +1726,22 @@ std::size_t Device::getSpareBytes() const noexcept {
 }
 
 void Device::resizeSurface(const Surface::Size& size) {
+    native->rules.requireNoPass();
     native->swapchain.resize(size);
 }
 
 void Device::detachSurface() {
+    native->rules.requireNoPass();
     native->swapchain.detach();
 }
 
 void Device::attachSurface(const Surface& surface) {
+    native->rules.requireNoPass();
     native->swapchain.attach(surface);
 }
 
 int Device::addSurface(const Surface& surface) {
+    native->rules.requireNoPass();
     auto chain = std::make_unique<Swapchain>(native->device, native->graveyard, native->swapchain.getSampleCount(), native->swapchain.isMemoryless());
     chain->attach(surface);
     const auto free = std::ranges::find_if(native->surfaces, [](const std::unique_ptr<Swapchain>& slot) { return slot == nullptr; });
@@ -1848,14 +1755,17 @@ int Device::addSurface(const Surface& surface) {
 }
 
 void Device::resizeSurface(int surface, const Surface::Size& size) {
+    native->rules.requireNoPass();
     native->requireSwapchain(surface).resize(size);
 }
 
 void Device::removeSurface(int surface) {
+    native->rules.requireNoPass();
     native->requireAddedSurface(surface).reset();
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    native->rules.readImage();
     const Native::ImageEntry& entry = native->requireImage(image);
     ImageRules::checkReadback(entry.description, width, height);
     return std::make_unique<ImageReadback>(native->queue, entry.texture, entry.description.format, layout, width, height);
@@ -1863,10 +1773,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
 // A stream buffer is never a copy source, so the buffer holds its bytes from its start.
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::Readback);
-    }
-
+    native->rules.readBuffer();
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
     BufferRules::checkRead(entry.description, offset, size);
     return std::make_unique<BufferReadback>(native->queue, entry.buffer, offset, size);
@@ -1882,18 +1789,12 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 
 // The capture covers every command queue of the device, and its document must not exist yet.
 void Device::beginCapture(const std::filesystem::path& path) {
-    if (native->passOpen) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
-    if (native->capturePath) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
     MTLCaptureManager* manager = [MTLCaptureManager sharedCaptureManager];
     if (![manager supportsDestination:MTLCaptureDestinationGPUTraceDocument]) {
         throw std::logic_error(std::string(Native::kMissingCaptureTool));
     }
+
+    native->rules.beginCapture();
 
     std::filesystem::path document = path;
     document += ".gputrace";
@@ -1903,6 +1804,7 @@ void Device::beginCapture(const std::filesystem::path& path) {
     descriptor.outputURL = [NSURL fileURLWithPath:Native::toText(document.string())];
     NSError* error = nil;
     if (![manager startCaptureWithDescriptor:descriptor error:&error]) {
+        native->rules.endCapture();
         throw std::runtime_error(std::format("Metal did not start the capture: {}", error == nil ? "it gave no reason." : error.localizedDescription.UTF8String));
     }
 
@@ -1910,9 +1812,7 @@ void Device::beginCapture(const std::filesystem::path& path) {
 }
 
 std::filesystem::path Device::endCapture() {
-    if (!native->capturePath) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
+    native->rules.endCapture();
 
     [[MTLCaptureManager sharedCaptureManager] stopCapture];
     std::filesystem::path document = *std::exchange(native->capturePath, std::nullopt);

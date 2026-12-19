@@ -8,9 +8,6 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
-#include "gpu/PassRules.hpp"
-#include "gpu/ProgramSlots.hpp"
-#include "gpu/SamplerRules.hpp"
 #include "gpu/webgpu/BufferReadback.hpp"
 #include "gpu/webgpu/Conversion.hpp"
 #include "gpu/webgpu/ImageReadback.hpp"
@@ -304,7 +301,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
-    SamplerRules::check(desc, capabilities);
+    const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     WGPUSamplerDescriptor descriptor = WGPU_SAMPLER_DESCRIPTOR_INIT;
     descriptor.label = Conversion::toText(desc.label);
     descriptor.addressModeU = Conversion::toAddressMode(desc.wrapU);
@@ -318,7 +315,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     descriptor.compare = desc.compare ? Conversion::toCompare(*desc.compare) : WGPUCompareFunction_Undefined;
     descriptor.maxAnisotropy = static_cast<std::uint16_t>(desc.maxAnisotropy);
     holdRetirements(1);
-    return {samplers.add({.sampler = wgpuDeviceCreateSampler(device, &descriptor)})};
+    return {samplers.add({.sampler = wgpuDeviceCreateSampler(device, &descriptor), .description = description})};
 }
 
 // Programs that run the same source share its module, and a module that `prepareProgram` made earlier is ready to use.
@@ -456,18 +453,14 @@ WGPUPipelineLayout Device::getPipelineLayout(WGPUBindGroupLayout blocks, WGPUBin
 
 // WebGPU programs of Haylen keep their uniform blocks in bind group 0 and their textures and samplers in bind group 1, as the shader compiler writes them.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
-    ProgramSlots::check(desc, capabilities);
-    if (std::ranges::any_of(desc.blocks, [this](const BlockBinding& block) { return block.size > capabilities.maxUniformBlockSize; })) {
-        throw ContractError(ContractError::Rule::Program);
-    }
-
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities);
     const bool blocksInGroupZero = std::ranges::all_of(desc.blocks, [](const BlockBinding& block) { return block.set == 0; });
     const bool imagesInGroupOne = std::ranges::all_of(desc.textures, [](const TextureBinding& texture) { return texture.set == 1; }) && std::ranges::all_of(desc.samplers, [](const SamplerBinding& sampler) { return sampler.set == 1; });
     if (!blocksInGroupZero || !imagesInGroupOne) {
         throw ContractError(ContractError::Rule::Program);
     }
 
-    ProgramRecord record{.vertexEntry = std::string(desc.vertex.entry), .fragmentEntry = std::string(desc.fragment.entry), .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}};
+    ProgramRecord record{.vertexEntry = std::string(desc.vertex.entry), .fragmentEntry = std::string(desc.fragment.entry), .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .slots = slots};
     record.vertex = acquireModule(desc.vertex.source, desc.label, record.vertexSource);
     record.fragment = acquireModule(desc.fragment.source, desc.label, record.fragmentSource);
     ++modules.find(*record.vertexSource)->second.programs;
@@ -507,11 +500,6 @@ gpu::Device::PipelineDesc Device::SwapchainPipeline::describe() const noexcept {
 // A pipeline of the swapchain draws into its color format, its depth and stencil format and its sample count, keeping the depth and stencil tests the description asks for, or none.
 WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
     const ProgramRecord& program = programs.get(desc.program.id);
-
-    if (desc.colors.size() > kMaxColorTargets || desc.buffers.size() > kMaxVertexBuffers) {
-        throw ContractError(ContractError::Rule::Pipeline);
-    }
-
     std::array<std::vector<WGPUVertexAttribute>, kMaxVertexBuffers> attributes;
     for (const VertexAttribute& attribute : desc.attributes) {
         attributes.at(static_cast<std::size_t>(attribute.buffer)).push_back({.nextInChain = nullptr, .format = Conversion::toVertexFormat(attribute.format), .offset = static_cast<std::uint64_t>(attribute.offset), .shaderLocation = static_cast<std::uint32_t>(attribute.location)});
@@ -582,7 +570,8 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
 }
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
-    PipelineRecord record{.pipeline = createPipeline(desc), .program = desc.program.id, .indexFormat = Conversion::toIndexFormat(desc.indexType)};
+    const PipelineRules::Description description = PipelineRules::check(desc, programs.get(desc.program.id).slots, capabilities);
+    PipelineRecord record{.pipeline = createPipeline(desc), .program = desc.program.id, .indexFormat = Conversion::toIndexFormat(desc.indexType), .description = description};
     if (desc.swapchain) {
         record.swapchain = SwapchainPipeline::from(desc);
     }
@@ -718,6 +707,7 @@ void Device::destroy(Program program) noexcept {
 }
 
 void Device::destroy(Pipeline pipeline) noexcept {
+    rules.destroy(pipeline);
     if (std::optional<PipelineRecord> record = pipelines.remove(pipeline.id)) {
         retire(Retired::Kind::Pipeline, record->pipeline);
         bound = {};
@@ -725,9 +715,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
 }
 
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
-    requireNoPass(ContractError::Rule::BufferWrite);
+    rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
+    rules.writeBuffer(record.description.update);
 
     if (record.description.update == BufferUpdate::Dynamic) {
         writeDynamic(record, offset, data);
@@ -764,10 +755,11 @@ void Device::writeDynamic(const BufferRecord& record, std::size_t offset, std::s
 }
 
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
-    requireNoPass(ContractError::Rule::BufferWrite);
+    rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
+    rules.copyBuffer();
 
     openEncoder();
     wgpuCommandEncoderCopyBufferToBuffer(encoder, from.buffer, sourceOffset, to.buffer, destinationOffset, size);
@@ -775,6 +767,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
 
 // Every write is checked before the first one reaches the queue, and each writes its region into its mip level at the layer of an array or a cube, or the slice of a volume, that its origin names.
 void Device::writeImages(std::span<const ImageWrite> writes) {
+    rules.writeImages();
     for (const ImageWrite& write : writes) {
         ImageRules::checkWrite(images.get(write.image.id).description, write);
     }
@@ -799,10 +792,11 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
 // Each smaller mip level draws from the source of the level above it, one pass for each of its layers or slices into the views that passes draw into it through, in the command encoder of the frame between the passes around the call. The pipeline is ready for the layers or slices of the second level, which no smaller level outnumbers.
 void Device::generateMipmaps(Image image) {
-    requireNoPass(ContractError::Rule::Mipmaps);
+    rules.requireNoPass(ContractError::Rule::Mipmaps);
     ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
     ImageRules::checkMipmaps(description, capabilities);
+    rules.generateMipmaps();
 
     const bool volume = description.type == TextureType::Volume;
     if (record.mipmapSources.empty()) {
@@ -832,13 +826,6 @@ void Device::openEncoder() {
     }
 }
 
-// A swapchain pass of a frame without a canvas to draw into is open too, though it records nothing.
-void Device::requireNoPass(ContractError::Rule rule) const {
-    if (pass != nullptr || skipping) {
-        throw ContractError(rule);
-    }
-}
-
 // The view of an attachment covers one mip level and one layer, and a volume is drawn into through a view of its level with the slice the pass names.
 WGPUTextureView Device::getAttachmentView(ImageRecord& image, int mipLevel, int layer) {
     const bool volume = image.description.type == TextureType::Volume;
@@ -861,17 +848,17 @@ WGPUTextureView Device::getAttachmentView(ImageRecord& image, int mipLevel, int 
     return view;
 }
 
+// Every canvas draws with the samples of the canvas of the window.
 void Device::beginPass(const PassDesc& desc) {
-    if (pass != nullptr || skipping) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-
+    const bool known = desc.surface == 0 || (desc.surface > 0 && static_cast<std::size_t>(desc.surface) <= surfaces.size() && surfaces[static_cast<std::size_t>(desc.surface - 1)] != nullptr);
+    const std::optional<int> samples = known ? std::optional<int>(swapchainSamples) : std::nullopt;
+    const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
     openEncoder();
 
     if (desc.colors.empty() && !desc.depthStencil) {
         beginSwapchainPass(desc);
     } else {
-        beginOffscreenPass(desc);
+        beginOffscreenPass(desc, extent);
     }
 
     bound = {};
@@ -884,7 +871,6 @@ void Device::beginPass(const PassDesc& desc) {
 void Device::beginSwapchainPass(const PassDesc& desc) {
     Swapchain* chain = desc.surface == 0 ? swapchain.get() : &requireSwapchain(desc.surface);
     if (chain == nullptr || !chain->acquire()) {
-        skipping = true;
         return;
     }
 
@@ -914,9 +900,12 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     passHeight = chain->getHeight();
 }
 
-void Device::beginOffscreenPass(const PassDesc& desc) {
-    const PassRules::Extent extent = PassRules::check(desc, capabilities, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
+const ImageRules::Description* Device::findImage(Image image) const noexcept {
+    const ImageRecord* record = images.find(image.id);
+    return record == nullptr ? nullptr : &record->description;
+}
 
+void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent) {
     std::array<WGPURenderPassColorAttachment, kMaxColorTargets> colors{};
     for (std::size_t index = 0; index < desc.colors.size(); ++index) {
         const ColorAttachment& attachment = desc.colors[index];
@@ -957,32 +946,18 @@ void Device::beginOffscreenPass(const PassDesc& desc) {
     passHeight = extent.height;
 }
 
-// A swapchain pass of a frame without a canvas to draw into records nothing, while a call outside any pass breaks the contract.
-bool Device::isRecordingPass() const {
-    if (pass == nullptr && !skipping) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
-
-    return pass != nullptr;
-}
-
+// A swapchain pass of a frame without a canvas to draw into records nothing.
 void Device::applyViewport(const math::Rect& pixels) {
-    if (pixels.width < 0.0F || pixels.height < 0.0F) {
-        throw ContractError(ContractError::Rule::Draw);
-    }
-
-    if (isRecordingPass()) {
+    rules.applyRectangle(pixels);
+    if (pass != nullptr) {
         wgpuRenderPassEncoderSetViewport(pass, pixels.x, pixels.y, pixels.width, pixels.height, 0.0F, 1.0F);
     }
 }
 
 // WebGPU keeps the scissor inside the attachments, which a rectangle that reaches past them is cut to.
 void Device::applyScissor(const math::Rect& pixels) {
-    if (pixels.width < 0.0F || pixels.height < 0.0F) {
-        throw ContractError(ContractError::Rule::Draw);
-    }
-
-    if (!isRecordingPass()) {
+    rules.applyRectangle(pixels);
+    if (pass == nullptr) {
         return;
     }
 
@@ -994,56 +969,48 @@ void Device::applyScissor(const math::Rect& pixels) {
 }
 
 void Device::applyPipeline(Pipeline pipeline) {
-    if (!isRecordingPass()) {
+    rules.requirePass();
+    const PipelineRecord& record = pipelines.get(pipeline.id);
+    rules.applyPipeline(pipeline, record.description);
+    if (pass == nullptr) {
         return;
     }
 
-    const PipelineRecord& record = pipelines.get(pipeline.id);
     if (record.pipeline != bound.pipeline) {
         wgpuRenderPassEncoderSetPipeline(pass, record.pipeline);
         bound.pipeline = record.pipeline;
     }
 
     currentPipeline = pipeline.id;
-    appliedBlocks = 0;
     bufferBlocks = 0;
     blocksDirty = true;
     imagesDirty = true;
 }
 
 void Device::applyBindings(const Bindings& value) {
-    if (!isRecordingPass()) {
+    // clang-format off
+    const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
+        const BufferRecord* record = buffers.find(buffer.id);
+        return record == nullptr ? nullptr : &record->description;
+    };
+    const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
+        const SamplerRecord* record = samplers.find(sampler.id);
+        return record == nullptr ? nullptr : &record->description;
+    };
+    // clang-format on
+    rules.applyBindings(value, capabilities, findBuffer, [this](Image image) { return findImage(image); }, findSampler);
+    if (pass == nullptr) {
         return;
     }
 
-    if (currentPipeline == 0) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
-    const PipelineRecord& pipeline = pipelines.get(currentPipeline);
-    if (pipeline.indexFormat != WGPUIndexFormat_Undefined) {
-        BufferRules::checkIndex(buffers.get(value.indexBuffer.id).description);
-    }
-
-    const ProgramRecord& program = programs.get(pipeline.program);
-    for (const StorageBinding& storage : program.storageBuffers) {
-        const BufferRecord* record = buffers.find(value.storageBuffers[static_cast<std::size_t>(storage.slot)].id);
-        if (record == nullptr) {
-            throw ContractError(ContractError::Rule::Bindings);
-        }
-
-        BufferRules::checkStorage(record->description, BufferRules::getStorageMinimum(storage));
-    }
-
-    const std::uint32_t fed = bindUniformBuffers(program, value);
+    const ProgramRecord& program = programs.get(pipelines.get(currentPipeline).program);
+    const std::uint32_t fed = getBufferBlocks(program, value);
     for (std::size_t index = 0; index < kMaxVertexBuffers; ++index) {
         if (!value.vertexBuffers[index].isValid()) {
             continue;
         }
 
-        const BufferRecord& record = buffers.get(value.vertexBuffers[index].id);
-        BufferRules::checkVertex(record.description);
-        WGPUBuffer buffer = record.buffer;
+        WGPUBuffer buffer = buffers.get(value.vertexBuffers[index].id).buffer;
         if (buffer == bound.vertexBuffers[index] && value.vertexOffsets[index] == bound.vertexOffsets[index]) {
             continue;
         }
@@ -1059,23 +1026,14 @@ void Device::applyBindings(const Bindings& value) {
     bindings = value;
 }
 
-// A uniform block of the program reads the uniform buffer that the bindings name at its slot, which `applyUniforms` never fed since the pipeline, so no slot has two sources.
-std::uint32_t Device::bindUniformBuffers(const ProgramRecord& program, const Bindings& value) {
+// A uniform block of the program reads the uniform buffer that the bindings name at its slot.
+std::uint32_t Device::getBufferBlocks(const ProgramRecord& program, const Bindings& value) noexcept {
     std::uint32_t fed = 0;
     for (std::uint32_t index = 0; index < program.blockCount; ++index) {
         const int slot = program.blockSlots[index];
-        const BufferRange& range = value.uniformBuffers[static_cast<std::size_t>(slot)];
-        if (!range.buffer.isValid()) {
-            continue;
+        if (value.uniformBuffers[static_cast<std::size_t>(slot)].buffer.isValid()) {
+            fed |= 1U << static_cast<unsigned>(slot);
         }
-
-        const std::uint32_t bit = 1U << static_cast<unsigned>(slot);
-        if ((appliedBlocks & bit) != 0) {
-            throw ContractError(ContractError::Rule::Uniforms);
-        }
-
-        BufferRules::checkUniform(buffers.get(range.buffer.id).description, range.offset, program.blocks->blocks[index].second);
-        fed |= bit;
     }
 
     return fed;
@@ -1083,25 +1041,9 @@ std::uint32_t Device::bindUniformBuffers(const ProgramRecord& program, const Bin
 
 // A frame whose uniforms outgrow the chunk of the ring moves on to the next one, and the blocks that draws still read move with them, so one bind group reaches all of them.
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
-    if (!isRecordingPass()) {
+    rules.applyUniforms(slot, data.size());
+    if (pass == nullptr) {
         return;
-    }
-
-    if (currentPipeline == 0) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
-    const ProgramRecord& program = programs.get(pipelines.get(currentPipeline).program);
-    const auto slots = std::span(program.blockSlots).first(program.blockCount);
-    const auto found = std::ranges::find(slots, slot);
-    if (found == slots.end()) {
-        throw ContractError(ContractError::Rule::Uniforms);
-    }
-
-    const std::uint32_t bit = 1U << static_cast<unsigned>(slot);
-    const std::uint32_t size = program.blocks->blocks[static_cast<std::size_t>(found - slots.begin())].second;
-    if ((bufferBlocks & bit) != 0 || data.size() != size) {
-        throw ContractError(ContractError::Rule::Uniforms);
     }
 
     if (!uniformRing.fits(data.size())) {
@@ -1110,7 +1052,6 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
     }
 
     uniforms.at(static_cast<std::size_t>(slot)) = {.chunk = uniformRing.getChunk(), .offset = uniformRing.push(data), .size = static_cast<std::uint32_t>(data.size())};
-    appliedBlocks |= bit;
     blocksDirty = true;
 }
 
@@ -1126,13 +1067,15 @@ void Device::carryUniforms() noexcept {
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
-    if (isRecordingPass()) {
+    rules.requirePass();
+    if (pass != nullptr) {
         wgpuRenderPassEncoderSetStencilReference(pass, value);
     }
 }
 
 void Device::applyBlendColor(math::Color value) {
-    if (isRecordingPass()) {
+    rules.requirePass();
+    if (pass != nullptr) {
         const WGPUColor color = Conversion::toColor(value);
         wgpuRenderPassEncoderSetBlendConstant(pass, &color);
     }
@@ -1200,7 +1143,6 @@ WGPUBindGroup Device::makeImageGroup(const ProgramRecord& program, const BindGro
             throw ContractError(ContractError::Rule::Bindings);
         }
 
-        ImageRules::checkSampled(image->description);
         WGPUBindGroupEntry entry = WGPU_BIND_GROUP_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(texture.binding);
         entry.textureView = image->sampled;
@@ -1308,7 +1250,8 @@ void Device::bindIndexBuffer(WGPUIndexFormat format) {
 }
 
 void Device::draw(int first, int count, int instances) {
-    if (!isRecordingPass()) {
+    rules.draw(first, count, instances);
+    if (pass == nullptr || count == 0 || instances == 0) {
         return;
     }
 
@@ -1327,48 +1270,39 @@ void Device::draw(int first, int count, int instances) {
 }
 
 void Device::endPass() {
-    if (isRecordingPass()) {
+    rules.endPass();
+    if (pass != nullptr) {
         wgpuRenderPassEncoderEnd(pass);
         wgpuRenderPassEncoderRelease(pass);
         pass = nullptr;
-        passGroups = 0;
     }
-
-    skipping = false;
 }
 
+// The rules keep a group inside the pass or between the passes that it was pushed in, so a group pushed in a pass goes to the encoder of the pass and one pushed between passes, or in a pass that records nothing, to the command encoder.
 void Device::pushDebugGroup(std::string_view name) {
+    rules.pushDebugGroup(name);
     if (pass != nullptr) {
         wgpuRenderPassEncoderPushDebugGroup(pass, Conversion::toText(name));
-        ++passGroups;
         return;
     }
 
     openEncoder();
     wgpuCommandEncoderPushDebugGroup(encoder, Conversion::toText(name));
-    ++encoderGroups;
 }
 
 void Device::popDebugGroup() {
-    if (pass != nullptr && passGroups > 0) {
+    rules.popDebugGroup();
+    if (pass != nullptr) {
         wgpuRenderPassEncoderPopDebugGroup(pass);
-        --passGroups;
         return;
     }
 
-    if (encoderGroups == 0) {
-        throw ContractError(ContractError::Rule::DebugGroup);
-    }
-
     wgpuCommandEncoderPopDebugGroup(encoder);
-    --encoderGroups;
 }
 
 // The uniforms of the frame reach the GPU through the queue before the commands that read them, and what the frame destroyed goes to WebGPU once the commands that may record it are submitted.
 void Device::trim() {
-    if (pass != nullptr) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
+    rules.requireNoPass();
 
     const std::size_t kept = uniformRing.trim();
     releaseBlockGroups([kept](const BlockGroupKey& key) { return key.chunk >= kept; });
@@ -1380,6 +1314,7 @@ std::size_t Device::getSpareBytes() const noexcept {
 }
 
 void Device::commit() {
+    rules.commit();
     uniformRing.flush(queue);
     uploads.flush(queue);
 
@@ -1403,7 +1338,6 @@ void Device::commit() {
         wgpuCommandBufferRelease(commands);
         wgpuCommandEncoderRelease(encoder);
         encoder = nullptr;
-        encoderGroups = 0;
         countFinishedWork();
 
         if (timer) {
@@ -1429,14 +1363,13 @@ void Device::commit() {
 }
 
 bool Device::paceWindow(int, std::function<void()>) {
+    rules.requireNoPass();
     return false;
 }
 
 // The browser shows the canvases of a page at its own animation frames, which pace the frames of the app, and a page may not block, so the device waits for nothing between frames.
 void Device::waitForDisplay() {
-    if (pass != nullptr || skipping) {
-        throw ContractError(ContractError::Rule::PassOrder);
-    }
+    rules.requireNoPass();
 }
 
 // A page may never wait for the GPU, so the device counts the frames whose work the queue finished and takes no frame while the GPU still runs as many as it keeps in flight. A lost device finishes no more work, and the platform then replaces it.
@@ -1466,17 +1399,20 @@ void Device::receiveFinishedWork(WGPUQueueWorkDoneStatus, WGPUStringView, void* 
 }
 
 void Device::resizeSurface(const Surface::Size& size) {
+    rules.requireNoPass();
     if (swapchain) {
         swapchain->resize(size);
     }
 }
 
 void Device::detachSurface() {
+    rules.requireNoPass();
     swapchain.reset();
 }
 
 // A window that comes back with another sample count gives it to the swapchain pipelines and to the canvases beyond it, which draw through those pipelines.
 void Device::attachSurface(const Surface& surface) {
+    rules.requireNoPass();
     swapchain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, surface.sampleCount);
     if (swapchain->getSampleCount() == swapchainSamples) {
         return;
@@ -1494,6 +1430,7 @@ void Device::attachSurface(const Surface& surface) {
 
 // Another canvas draws through the swapchain pipelines, in the format that the browser prefers for every canvas and with the samples of the canvas of the window.
 int Device::addSurface(const Surface& surface) {
+    rules.requireNoPass();
     auto chain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, swapchainSamples);
 
     const auto free = std::ranges::find_if(surfaces, [](const std::unique_ptr<Swapchain>& slot) { return slot == nullptr; });
@@ -1519,21 +1456,24 @@ std::unique_ptr<Swapchain>& Device::requireAddedSurface(int surface) {
 }
 
 void Device::resizeSurface(int surface, const Surface::Size& size) {
+    rules.requireNoPass();
     requireSwapchain(surface).resize(size);
 }
 
 void Device::removeSurface(int surface) {
+    rules.requireNoPass();
     requireAddedSurface(surface).reset();
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    rules.readImage();
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
     return std::make_unique<ImageReadback>(device, queue, record.texture, record.description.format, layout, width, height);
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
-    requireNoPass(ContractError::Rule::Readback);
+    rules.readBuffer();
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkRead(record.description, offset, size);
     return std::make_unique<BufferReadback>(device, queue, record.buffer, offset, size);
@@ -1544,6 +1484,7 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 }
 
 void Device::beginCapture(const std::filesystem::path&) {
+    rules.requireNoPass();
     throw std::logic_error(std::string(kMissingCaptureTool));
 }
 

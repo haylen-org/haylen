@@ -15,14 +15,18 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
+#include "gpu/FrameRules.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
+#include "gpu/PipelineRules.hpp"
+#include "gpu/ProgramSlots.hpp"
+#include "gpu/SamplerRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu {
 
-// The device of the headless host, which draws nothing and checks every call against the contract of `Device`: objects exist when they are used, images fit their type, mip levels, layers, sample count and format, views take ranges their images hold, passes open and close in turn with attachments that match each other and the pipelines drawn with them, multisampled attachments resolve into images of one sample, transient images keep nothing past their pass, draws happen inside a pass with a pipeline, its bindings and every uniform block of its program, debug groups balance, and the surface comes and goes in turn. A broken call throws `std::logic_error`, so the tests of the engine fail on it. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
+// The device of the headless host, which draws nothing and checks every call against the contract of `Device` through the rules that every device follows, `FrameRules` among them, and against the rules that only it checks: programs come in the language it runs, a frame writes each part of a stream buffer once before a pass binds the buffer, and the surface comes and goes in turn. A broken call throws `std::logic_error`, so the tests of the engine fail on it. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
 class NullDevice final : public Device {
   public:
     static constexpr int kMaxImageSize = 16 * 1024;
@@ -59,7 +63,7 @@ class NullDevice final : public Device {
         int instances = 0;
     };
 
-    // The bindings a program was made with and the bytes of its SPIR-V modules.
+    // The bindings a program was made with, the bytes of its SPIR-V modules and what the rules keep of its slots.
     struct ProgramRecord {
         std::vector<BlockBinding> blocks;
         std::vector<StorageBinding> storageBuffers;
@@ -67,6 +71,7 @@ class NullDevice final : public Device {
         std::vector<SamplerBinding> samplers;
         std::size_t vertexBytes = 0;
         std::size_t fragmentBytes = 0;
+        ProgramSlots::Description slots{};
     };
 
     struct FrameRecord {
@@ -260,7 +265,7 @@ class NullDevice final : public Device {
     }
 
     [[nodiscard]] const SamplerDesc& getSamplerDesc(Sampler sampler) const {
-        return samplers.at(sampler.id);
+        return samplers.at(sampler.id).desc;
     }
 
     // Loses the device, as a reset of the GPU or a driver that fails does, so `isLost` answers `true` from then on.
@@ -287,38 +292,14 @@ class NullDevice final : public Device {
         std::vector<WrittenRange> written{};
     };
 
-    // The attachments that a pipeline draws into, which the pass it is applied in must have.
-    struct Targets {
-        bool swapchain = false;
-        std::array<PixelFormat, kMaxColorTargets> colors{};
-        std::size_t colorCount = 0;
-        std::optional<PixelFormat> depthStencil;
-        int sampleCount = 1;
-
-        friend bool operator==(const Targets&, const Targets&) = default;
-    };
-
     struct PipelineState {
-        Program program;
-        std::vector<VertexBufferLayout> buffers;
-        IndexType indexType = IndexType::None;
+        PipelineRules::Description description{};
         ColorMask firstMask = ColorMask::All;
-        Targets targets{};
     };
 
-    // A mip level and a layer of an image that a pass draws or resolves into.
-    struct Subresource {
-        Image image{};
-        int mipLevel = 0;
-        int layer = 0;
-    };
-
-    // The pass that is open, with the mip levels and layers it draws into: those of its color attachments, of the images they resolve into and of its depth stencil image.
-    struct OpenPass {
-        Targets targets{};
-        std::array<Subresource, (kMaxColorTargets * 2) + 2> drawn{};
-        std::size_t drawnCount = 0;
-        std::size_t debugGroups = 0;
+    struct SamplerState {
+        SamplerDesc desc{};
+        SamplerRules::Description description{};
     };
 
     // A copy that finishes the second time it is polled, as if the GPU took a frame, with transparent pixels.
@@ -334,31 +315,18 @@ class NullDevice final : public Device {
     };
 
     static void requireRoom(std::size_t used, int size, std::string_view message);
-    void checkColorTargets(const PipelineDesc& desc) const;
-    static void checkDepthStencilState(const PipelineDesc& desc);
-    void checkVertexLayout(const PipelineDesc& desc) const;
-    [[nodiscard]] Targets describeOffscreenPass(const PassDesc& desc, OpenPass& pass) const;
-    void checkTexture(const TextureBinding& binding, Image image) const;
-    void checkSampler(const SamplerBinding& binding, Sampler sampler) const;
-    void checkIndexRange(int first, int count) const;
-    void checkInstanceRange(int instances) const;
-    [[nodiscard]] std::uint32_t bindUniformBuffers(const ProgramRecord& program, const Bindings& bindings);
     void writeStream(BufferState& state, std::size_t offset, std::size_t size);
     [[nodiscard]] BufferState& getBuffer(Buffer buffer);
     [[nodiscard]] const BufferState& getBuffer(Buffer buffer) const;
+    [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] const ImageRules::Description& getImage(Image image) const;
-    [[nodiscard]] const PipelineState& getAppliedPipeline() const;
-    void requirePass() const;
-    void requireNoPass(ContractError::Rule broken = ContractError::Rule::PassOrder) const;
     void recordPass(bool swapchain, int surface, Load load, math::Color clear, std::size_t colors);
-    void requireFollowingPasses(int surface) const;
-    void requireKeptSamples(int surface) const;
     void checkSurface(const Surface& surface) const;
     static void checkSize(const Surface::Size& size);
 
     std::unordered_map<std::uint64_t, BufferState> buffers;
     std::unordered_map<std::uint64_t, ImageRules::Description> images;
-    std::unordered_map<std::uint64_t, SamplerDesc> samplers;
+    std::unordered_map<std::uint64_t, SamplerState> samplers;
     std::unordered_map<std::uint64_t, ProgramRecord> programs;
     std::unordered_map<std::uint64_t, PipelineState> pipelines;
     Language language = Language::None;
@@ -367,18 +335,9 @@ class NullDevice final : public Device {
     int preparedPrograms = 0;
     std::uint64_t nextId = 1;
 
-    // The frame that records, counted from 1, and the pass, pipeline, bindings and uniform blocks it applied last, with the blocks that `applyUniforms` fed and those that uniform buffers of the bindings feed.
+    // The frame that records, counted from 1, and the order of its calls.
     std::uint64_t frame = 1;
-    std::optional<OpenPass> pass;
-    Pipeline applied;
-    bool bindingsApplied = false;
-    Bindings bound;
-    std::uint32_t appliedBlocks = 0;
-    std::uint32_t bufferBlocks = 0;
-    std::vector<bool> debugGroups;
-
-    // Whether a debug group was pushed or popped, or a copy into a buffer recorded, between passes since the last pass began.
-    bool interruptedSincePass = false;
+    FrameRules rules;
 
     bool lost = false;
     bool framesHeld = false;
@@ -410,8 +369,6 @@ class NullDevice final : public Device {
     // The frame that records holds its passes up to the count it recorded, and reuses the ones past it.
     FrameRecord currentFrame;
     std::size_t recordedPasses = 0;
-    bool imagesWritten = false;
-    bool mipmapsGenerated = false;
     FrameRecord lastFrame;
 
     // The pixels and the regions of the last call of `writeImages`, in storage that the next call reuses.
