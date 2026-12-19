@@ -32,7 +32,9 @@ class TextSession final {
         action = value;
     }
 
+    // Takes the area the on-screen keyboard covers, which the platform reports at every step of the animation of the keyboard, so the UI moves with it.
     void setKeyboardFrame(const math::Rect& frame) noexcept {
+        keyboardMoved = keyboardMoved || frame != keyboard;
         keyboard = frame;
     }
 
@@ -41,7 +43,7 @@ class TextSession final {
         return keyboard;
     }
 
-    // Starts a frame over the visible area, whose origin is the origin of UI coordinates, at the design units one UI unit spans, with the slop that a press travels before it scrolls instead of tapping, in UI units, and moves the UI toward the offset that keeps the focused field above the keyboard. The UI holds its place while `pressed`, so a press that ends the editing, such as a tap on a send button next to the field, releases over the control it pressed.
+    // Starts a frame over the visible area, whose origin is the origin of UI coordinates, at the design units one UI unit spans, with the slop that a press travels before it scrolls instead of tapping, in UI units, and moves the UI to the offset that keeps the focused field above the keyboard: at once while the keyboard moves, so the UI follows its animation, and gliding when the focus moves to another field over a keyboard that stays. The UI holds its place while `pressed`, so a press that ends the editing, such as a tap on a send button next to the field, releases over the control it pressed.
     void beginFrame(const graphics::Viewport& frameViewport, float uiScale, float dragSlop, float deltaSeconds, bool pointerDown);
 
     // Whether the UI still glides toward the offset that keeps the focused field above the keyboard.
@@ -159,6 +161,7 @@ class TextSession final {
     math::Rect caretRect;
     platform::TextInput::Options options;
     math::Rect keyboard;
+    bool keyboardMoved = false;
     float keyboardLift = 0.0F;
     float keyboardTarget = 0.0F;
     float keyboardOffset = 0.0F;

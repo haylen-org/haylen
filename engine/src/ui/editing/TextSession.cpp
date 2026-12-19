@@ -82,7 +82,9 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
     activeThisFrame = false;
     focusRequested = false;
 
+    // A keyboard that moved while the UI held its place under a press is already where it stops once the press lifts, so the UI glides there instead of jumping.
     if (pointerDown) {
+        keyboardMoved = false;
         return;
     }
 
@@ -96,9 +98,11 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
 
     keyboardTarget = target;
     keyboardLift += (target - keyboardLift) * std::min(1.0F, deltaSeconds * kKeyboardSpeed);
-    if (std::abs(target - keyboardLift) < 0.5F) {
+    if (keyboardMoved || std::abs(target - keyboardLift) < 0.5F) {
         keyboardLift = target;
     }
+
+    keyboardMoved = false;
 
     // The lift moves what the GUIs draw and never their layout, so the field moves by exactly the offset and its place without the offset stays the same whatever the offset is. It moves by whole pixels of the screen, so every edge stays on the pixel where the layout put it.
     keyboardOffset = LayoutContext::roundTo(keyboardLift, frameViewport.getPixelsPerUnit().y * uiScale);
