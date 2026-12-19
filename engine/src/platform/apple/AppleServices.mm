@@ -22,6 +22,7 @@
 #include "platform/AccessibilityService.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/ClipboardService.hpp"
+#include "platform/CrashReportsService.hpp"
 #include "platform/DesktopService.hpp"
 #include "platform/DeviceScreenService.hpp"
 #include "platform/GamepadsService.hpp"
@@ -87,8 +88,8 @@
 namespace haylen::platform {
 
 // Only a Mac has a desktop of windows, which `AppleDesktop` follows. AppKit repeats a held key, while UIKit apps read their hardware keyboard through GameController, which reports presses and releases alone.
-port::Services AppleServices::create() {
-    const auto services = std::make_shared<AppleServices>();
+void AppleServices::provide(RuntimePlugin& runtime) {
+    CrashReportsService::install(runtime);
     // clang-format off
     const auto system = std::make_shared<SystemService>(kName, &AppleSystem::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; });
     // clang-format on
@@ -104,14 +105,24 @@ port::Services AppleServices::create() {
 #else
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &ApplePasteboard::read});
 #endif
-    port::Services registered{.platform = services, .provisions = {port::Provision::of(clipboard), port::Provision::of(std::make_shared<TextInputService>(&AppleTextInput::getShared)), port::Provision::of(deviceScreen), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
+    runtime.provide(port::Provision::of(clipboard));
+    runtime.provide(port::Provision::of(std::make_shared<TextInputService>(&AppleTextInput::getShared)));
+    runtime.provide(port::Provision::of(deviceScreen));
+    runtime.provide(port::Provision::of(system));
+    runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(displays));
+    runtime.provide(port::Provision::of(nativeCalls));
+    runtime.provide(port::Provision::of(screens));
+    runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)));
+    runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce)));
 #if TARGET_OS_OSX
-    registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
+    runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &AppleDesktop::setStyle});
-    registered.provisions.push_back(port::Provision::of(window));
+    runtime.provide(port::Provision::of(window));
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = [window](const WindowStyle& value) { window->setStyle(value); }, .background = &AppleDesktop::setBackground, .frame = &AppleDesktop::setFrame, .passthrough = &AppleDesktop::setPassthrough, .drag = &AppleDesktop::startDrag, .watch = &AppleDesktop::watch, .update = &AppleDesktop::update, .nativeWindow = &AppleDesktop::getNativeWindow});
-    registered.provisions.push_back(port::Provision::of(desktop));
-    registered.provisions.push_back(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport})));
+    runtime.provide(port::Provision::of(desktop));
+    runtime.provide(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport})));
 #else
     // UIKit keeps a launch screen over the window until the app drew, and its apps never end themselves. Only an iPad, and an iPad app on a Mac, has a pointer that the app may lock, which UIKit settles once the scene of the app may keep it.
 #if TARGET_OS_IOS
@@ -119,24 +130,24 @@ port::Services AppleServices::create() {
 #else
     sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .endSplashScreen = &AppleSplash::end, .canQuit = false};
 #endif
-    registered.provisions.push_back(port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
+    runtime.provide(port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
-    registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AppleGamepads::poll, .motion = &AppleGamepads::setMotion, .rumble = &AppleGamepads::rumble})));
-    registered.provisions.push_back(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
+    runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AppleGamepads::poll, .motion = &AppleGamepads::setMotion, .rumble = &AppleGamepads::rumble})));
+    runtime.provide(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
 #endif
 #if TARGET_OS_VISION
-    registered.provisions.push_back(port::Provision::of(std::make_shared<AppleWindowSize>()));
+    runtime.provide(port::Provision::of(std::make_shared<AppleWindowSize>()));
 #endif
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
     // UIKit shows the outputs of iPhones and iPads in the scenes of their external displays, while Mac Catalyst, tvOS and visionOS show an app on the display of its window alone.
-    registered.provisions.push_back(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &AppleServices::openOutput, .close = &AppleOutputs::close, .report = &AppleOutputs::getReport, .externalDisplays = &AppleOutputs::setAccessory})));
+    runtime.provide(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &AppleServices::openOutput, .close = &AppleOutputs::close, .report = &AppleOutputs::getReport, .externalDisplays = &AppleOutputs::setAccessory})));
 
     // The system of an iPad turns and resizes the window of every app with the device and the person, whatever orientations the app takes, while an iPhone gives the window the orientations of the app.
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
-        registered.provisions.push_back(port::Provision::of(std::make_shared<AppleTurnScreen>()));
+        runtime.provide(port::Provision::of(std::make_shared<AppleTurnScreen>()));
     }
 #endif
-    return registered;
+    runtime.setFollowing({.start = &AppleServices::startFollowing, .stop = &AppleServices::stopFollowing});
 }
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
@@ -147,7 +158,7 @@ std::string AppleServices::openOutput(std::uint32_t number, std::string_view dis
 }
 #endif
 
-void AppleServices::initialize() {
+void AppleServices::startFollowing() {
     AppleNetwork::observe();
     AppleBattery::observe();
     ApplePowerSaving::observe();
@@ -170,7 +181,7 @@ void AppleServices::initialize() {
 #endif
 }
 
-void AppleServices::shutdown() noexcept {
+void AppleServices::stopFollowing() {
     AppleBridge::clearHandlers();
 }
 

@@ -11,6 +11,7 @@
 #include "haylen/io/Package.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/ClipboardService.hpp"
+#include "platform/CrashReportsService.hpp"
 #include "platform/DeviceScreenService.hpp"
 #include "platform/GamepadsService.hpp"
 #include "platform/NativeCallsService.hpp"
@@ -33,7 +34,6 @@
 #include "platform/android/AndroidDisplays.hpp"
 #include "platform/android/AndroidFonts.hpp"
 #include "platform/android/AndroidGamepads.hpp"
-#include "platform/android/AndroidMouseWheel.hpp"
 #include "platform/android/AndroidNetwork.hpp"
 #include "platform/android/AndroidOutputs.hpp"
 #include "platform/android/AndroidRuntime.hpp"
@@ -46,8 +46,8 @@
 
 namespace haylen::platform {
 
-port::Services AndroidServices::create() {
-    const auto services = std::make_shared<AndroidServices>();
+void AndroidServices::provide(RuntimePlugin& runtime) {
+    CrashReportsService::install(runtime);
     // clang-format off
     const auto system = std::make_shared<SystemService>("android", &AndroidServices::getSystemInfo, [] { return !AndroidActivity::isTelevision(); }, [] { return true; });
     // clang-format on
@@ -60,31 +60,39 @@ port::Services AndroidServices::create() {
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AndroidGamepads::poll, .motion = &AndroidServices::setGamepadMotion, .rumble = &AndroidGamepads::rumble});
     const auto textInput = std::make_shared<TextInputService>(&AndroidTextInput::getShared);
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &AndroidServices::openOutput, .close = &AndroidOutputs::close, .report = &AndroidServices::getOutputReport, .prepare = &AndroidServices::prepareOutput, .release = &AndroidOutputs::releaseProvided});
-    port::Services registered{.platform = services, .provisions = {port::Provision::of(std::make_shared<AndroidWindowService>()), port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    runtime.provide(port::Provision::of(std::make_shared<AndroidWindowService>()));
+    runtime.provide(port::Provision::of(deviceScreen));
+    runtime.provide(port::Provision::of(clipboard));
+    runtime.provide(port::Provision::of(gamepads));
+    runtime.provide(port::Provision::of(textInput));
+    runtime.provide(port::Provision::of(outputs));
+    runtime.provide(port::Provision::of(system));
+    runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(displays));
+    runtime.provide(port::Provision::of(nativeCalls));
+    runtime.provide(port::Provision::of(screens));
+    runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)));
+    runtime.provide(port::Provision::of(std::make_shared<AndroidBackgroundAudio>()));
+    runtime.provide(port::Provision::of(std::make_shared<AndroidNetwork>()));
+    runtime.provide(port::Provision::of(std::make_shared<AndroidTurnScreen>()));
 
     // Android 8.1 lacks the media data source that the decoder reads the package through, so it decodes no video.
     if (AndroidVideoDecoder::isAvailable()) {
-        registered.provisions.push_back(port::Provision::of(std::make_shared<VideoDecodersService>(&AndroidServices::openVideo)));
+        runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&AndroidServices::openVideo)));
     }
 
-    return registered;
+    runtime.setFollowing({.start = &AndroidServices::startFollowing, .stop = {}});
 }
 
-// Every activity of the process starts the runtime anew, and the first one may have ended before.
 // Android drops the packets of a request to the local network while the app does not hold the permission for it, so the HTTP requests that fail say so while the app does not hold it, which is the state of the permission and no guess about the address.
-void AndroidServices::initialize() {
-    AndroidActivity::holdSplashScreen();
-    AndroidGamepads::enableAxes();
-    AndroidMouseWheel::enableAxes();
-
+void AndroidServices::startFollowing() {
     // clang-format off
     varn::http::client::FailureNote::install([](const std::string&) {
         return JavaBridge::isLocalNetworkAllowed() ? std::string() : std::string("The app does not hold the permission \"android.permission.ACCESS_LOCAL_NETWORK\", so Android blocks a request to the local network until a plugin of the app declares it in the manifest and the person grants it.");
     });
     // clang-format on
 }
-
-void AndroidServices::shutdown() noexcept {}
 
 // A protected release is a flat folder of manifests and shards, while a development build ships the package with its index.
 std::shared_ptr<io::Package> AndroidServices::openBundledPackage() {

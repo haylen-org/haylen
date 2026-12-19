@@ -24,5 +24,5 @@ class HeadlessRuntimeTest:
         assert found == []
 
     def test_the_scan_finds_every_way_to_derive_from_the_host(self):
-        source = "class A final : public Host {\n};\nclass B : public platform::NativeHost, public Other {\n};\nstruct C : NativeHost {\n};\nclass D final : public port::PlatformService, public NativeWindow {\n};\nclass E : public HostTools {\n};\n"
+        source = "class A final : public Host {\n};\nclass B : public platform::NativeHost, public Other {\n};\nstruct C : NativeHost {\n};\nclass D final : public NativeWindow {\n};\nclass E : public HostTools {\n};\n"
         assert HeadlessRuntimeTest.hosts(source) == ["A", "B", "C"]

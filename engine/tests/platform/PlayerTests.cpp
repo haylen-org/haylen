@@ -44,12 +44,13 @@
 #include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/LinksProvider.hpp"
 #include "haylen/platform/WindowProvider.hpp"
-#include "haylen/port/Services.hpp"
+#include "haylen/port/Provision.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
+#include "platform/RuntimePlugin.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
@@ -92,7 +93,7 @@ class PlayerTest : public ::testing::Test {
         Clean = 0,
         Created = 1,
         HostKept = 2,
-        ServicesKept = 3,
+        PlayerKept = 3,
         DisplayNotWaited = 4,
         TestFailed = 5,
         Launched = 6,
@@ -237,34 +238,26 @@ class PlayerTest : public ::testing::Test {
         std::int32_t side = kSide;
     };
 
-    // A platform with one screen, its window and the user data of its apps in a folder of the test, which counts how often the player starts and ends it.
-    class Platform final : public port::PlatformService {
+    // A platform with one screen, its window and the user data of its apps in a folder of the test.
+    class Platform final {
       public:
         explicit Platform(std::filesystem::path data, std::shared_ptr<WindowProvider> shown = std::make_shared<test::PlainWindow>()) noexcept : userData(std::move(data)), window(std::move(shown)) {}
 
-        void initialize() override {
-            ++initialized;
-        }
-
-        void shutdown() noexcept override {
-            ++shutDown;
-        }
-
-        [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override {
-            throw std::runtime_error("The platform of the player tests ships no package.");
-        }
-
         // The system, the user data, the one screen and the window of the platform, which keeps the files of each app in a folder of its own under the folder of the test.
-        [[nodiscard]] std::vector<port::Provision> createProvisions() const {
+        void provide(RuntimePlugin& runtime) const {
             const std::filesystem::path folder = userData;
             const auto system = std::make_shared<SystemService>("player-test", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
             const auto data = std::make_shared<UserDataService>([folder](std::string_view identifier) { return folder / std::string(identifier); }, nullptr, nullptr);
             const auto displays = std::make_shared<SystemDisplaysService>([] { return std::vector<Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
-            return {port::Provision::of(system), port::Provision::of(data), port::Provision::of(displays), port::Provision::of(window)};
+            runtime.provide(port::Provision::of(system));
+            runtime.provide(port::Provision::of(data));
+            runtime.provide(port::Provision::of(displays));
+            runtime.provide(port::Provision::of(window));
         }
 
-        int initialized = 0;
-        int shutDown = 0;
+        static std::shared_ptr<io::Package> openBundledPackage() {
+            throw std::runtime_error("The platform of the player tests ships no package.");
+        }
 
       private:
         static constexpr math::Rect kScreen{0.0F, 0.0F, 64.0F, 64.0F};
@@ -276,11 +269,10 @@ class PlayerTest : public ::testing::Test {
     // Starts the process of the test with the services of the platform, as `Process::start` starts every process.
     [[nodiscard]] static bool start(const std::shared_ptr<Platform>& platform, bool refusingLinks) {
         // clang-format off
-        const Process::Runtime runtime{.name = "tests", .capabilities = {}, .createServices = [&platform, refusingLinks] {
-            std::vector<port::Provision> provisions = platform->createProvisions();
-            provisions.push_back(port::Provision::of(std::make_shared<Links>(refusingLinks)));
-            return port::Services{.platform = platform, .provisions = std::move(provisions)};
-        }};
+        const Process::Runtime runtime{.name = "tests", .provide = [&platform, refusingLinks](RuntimePlugin& plugin) {
+            platform->provide(plugin);
+            plugin.provide(port::Provision::of(std::make_shared<Links>(refusingLinks)));
+        }, .openBundledPackage = &Platform::openBundledPackage};
         // clang-format on
         return !Process::start(runtime).has_value();
     }
@@ -315,7 +307,7 @@ class PlayerTest : public ::testing::Test {
             return Outcome::HostKept;
         }
 
-        return platform->initialized == 1 && platform->shutDown == 1 ? Outcome::Clean : Outcome::ServicesKept;
+        return Process::getCurrent().getPlayer() == nullptr ? Outcome::Clean : Outcome::PlayerKept;
     }
 
     // Plays a run of the player with the user data of its apps in a temporary folder, which goes once the run ended. The process of a death test tells its parent only its status, so a failure of the test in it, such as a folder that cannot go, ends it with a status of its own.
@@ -702,7 +694,7 @@ TEST_F(PlayerTest, HandsTheAppTheEventsThatARuntimePostsThroughTheContract) {
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(postEvents))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
-// A player whose creation fails lets go of everything it made, its host with the window among them, and ends the services of the platform that it started, so the process ends without a player to clean up.
+// A player whose creation fails lets go of everything it made, its host with the window among them, so the process ends without a player to clean up.
 TEST_F(PlayerTest, LeavesNothingOfAPlayerWhoseCreationFailed) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(createOnFailingPlatform))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");

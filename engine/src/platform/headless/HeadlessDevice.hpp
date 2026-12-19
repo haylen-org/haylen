@@ -45,7 +45,6 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "haylen/port/Provision.hpp"
-#include "haylen/port/Services.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/ClipboardService.hpp"
 #include "platform/DesktopService.hpp"
@@ -58,6 +57,7 @@
 #include "platform/OutputReport.hpp"
 #include "platform/OutputsService.hpp"
 #include "platform/Process.hpp"
+#include "platform/RuntimePlugin.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontsService.hpp"
@@ -80,7 +80,7 @@ class Package;
 namespace haylen::platform {
 
 // The device of the headless runtime, a desktop without a screen, a GPU or a sound device that the runtime provides as the services of its platform, so the player and the host of every app run on it as they run on a real device. Its window draws through the null GPU device, which the API `port` makes, and records what each frame did. It records what the engine asks of the platform, which the test device of the engine tests reads back, and that device also changes what the platform reports.
-class HeadlessDevice : public port::PlatformService, public NativeWindow {
+class HeadlessDevice : public NativeWindow {
   public:
     struct PlatformCall {
         std::uint64_t id = 0;
@@ -130,9 +130,7 @@ class HeadlessDevice : public port::PlatformService, public NativeWindow {
         package = std::move(value);
     }
 
-    void initialize() override;
-    void shutdown() noexcept override;
-    [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() override;
+    [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage();
 
     // The size of the drawable and of the window, which the pixel density cap may shrink.
     [[nodiscard]] gpu::Surface::Size getSurfaceSize() const noexcept;
@@ -251,7 +249,7 @@ class HeadlessDevice : public port::PlatformService, public NativeWindow {
         return {.service = decltype(provider.getClient())::kName, .object = provider.getObject(), .provider = nullptr};
     }
 
-    [[nodiscard]] port::Services createServices();
+    void provide(RuntimePlugin& runtime);
     [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice(const std::optional<gpu::Surface>& surface);
     [[nodiscard]] std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
     void closeOutput(std::uint32_t number);

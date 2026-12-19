@@ -134,7 +134,7 @@ std::vector<ApplePlugins::Declaration> ApplePlugins::readDeclarations() {
         return {};
     }
 
-    const std::shared_ptr<io::Package> package = Process::getCurrent().getServices().openBundledPackage();
+    const std::shared_ptr<io::Package> package = Process::getCurrent().openBundledPackage();
     const std::map<std::string, core::AppConfig::Plugin> listed = core::AppConfig::readPlugins(*package);
     std::vector<Declaration> declarations;
     for (const std::string& identifier : PluginLoadOrder::read(*package)) {

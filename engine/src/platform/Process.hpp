@@ -11,32 +11,37 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/port/Services.hpp"
 #include "platform/EmbeddingService.hpp"
 #include "platform/EventQueueService.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/RuntimePlugin.hpp"
-#include "platform/Services.hpp"
 #include "platform/SystemStateService.hpp"
+
+namespace haylen::io {
+class Package;
+}
 
 namespace haylen::platform {
 
 class Player;
 
-// The process that plays apps, which holds what outlives every app of the process: the services of the platform, what the system reported, the events that other threads post, the native views of plugins, the kernel with the plugin of the runtime and the player. The entry file of each platform folder and every port start it first, and one process lives at a time, so its parts reach it through `getCurrent`. The process of an executable lives until the process exits, since other threads may still use it then.
+// The process that plays apps, which holds what outlives every app of the process: what the system reported, the events that other threads post, the native views of plugins, the kernel with the plugin of the runtime and the player. The entry file of each platform folder and every port start it first, and one process lives at a time, so its parts reach it through `getCurrent`. The process of an executable lives until the process exits, since other threads may still use it then.
 class Process final {
   public:
-    // What the entry file tells of its runtime: the name of its plugin `haylen.platform.<name>`, the functions that add the services of its capabilities to that plugin before the services of the platform exist, and the function that creates the services of its platform, whose provisions the plugin provides too. The application of every app and the plugins of the process come from the functions that the executable defines, unless the runtime names others, such as a test that plays an application of its own.
+    // What the entry file tells of its runtime: the name of its plugin `haylen.platform.<name>`, the function that provides the services of its capabilities on that plugin, with the system, the folders of user data and the displays that every platform provides, and hands it how the runtime follows the system, and the function that opens the package that ships with the app. The application of every app and the plugins of the process come from the functions that the executable defines, unless the runtime names others, such as a test that plays an application of its own.
     struct Runtime {
         std::string_view name;
-        std::vector<void (*)(RuntimePlugin& runtime)> capabilities;
-        std::function<port::Services()> createServices;
+        std::function<void(RuntimePlugin& runtime)> provide;
+
+        // Opens the package that ships with the app, which plays when the command line names none, with the local content store of a protected release apart from the user data and in a place the system does not back up. Throws `std::runtime_error` with a sentence that says where it looked.
+        std::function<std::shared_ptr<io::Package>()> openBundledPackage;
+
         std::function<std::unique_ptr<core::Application>()> createApplication = &core::Application::create;
         std::function<void(core::PluginSet& set)> configureProcess = &core::Application::configureProcess;
     };
 
-    // Starts the process with the plugin of the runtime, the services of its capabilities and the services of its platform, which the first launch phase starts, and provides the player as `haylen.core.Embedding`. Throws `std::logic_error` while another process lives, and `std::invalid_argument` as `Services::install` describes.
+    // Starts the process with the plugin of the runtime and the services of its capabilities, which the first launch phase starts, and provides the player as `haylen.core.Embedding`. Throws `std::logic_error` while another process lives, and `std::invalid_argument` when the runtime provides no system, folders of user data or displays, or opens no bundled package.
     explicit Process(const Runtime& runtime);
 
     // Ends the player and the plugins of the process, and lets the next process start.
@@ -73,9 +78,9 @@ class Process final {
         processPlugins(set);
     }
 
-    // The services of the platform as the player reaches them.
-    [[nodiscard]] Services& getServices() noexcept {
-        return services;
+    // Opens the package that ships with the app, as the runtime describes.
+    [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() const {
+        return bundledPackage();
     }
 
     // What the system of the process reported, which the plugin of the runtime provides as `haylen.platform.SystemState` and which the runtime reports into from any thread.
@@ -143,8 +148,9 @@ class Process final {
   private:
     static Process* current;
 
+    static void checkRequired(const RuntimePlugin& runtime);
+
     // The services outlive the kernel, whose plugins provide them until they stop.
-    Services services;
     SystemStateService systemState;
     EventQueueService eventQueue;
     EmbeddingService embedding;
@@ -152,6 +158,7 @@ class Process final {
     NativeViews nativeViews;
     core::Kernel kernel;
     std::unique_ptr<core::Plugin> runtimePlugin;
+    std::function<std::shared_ptr<io::Package>()> bundledPackage;
     std::function<std::unique_ptr<core::Application>()> applications;
     std::function<void(core::PluginSet& set)> processPlugins;
     std::unique_ptr<Player> player;

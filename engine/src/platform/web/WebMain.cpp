@@ -25,8 +25,9 @@ EM_JS(int, haylen_js_hosted_in_worker, (), {
 namespace haylen::platform {
 
 int WebMain::run(int argc, char* argv[]) {
+    WebServices::forwardLog();
     const bool hostedInWorker = haylen_js_hosted_in_worker() != 0;
-    if (const std::optional<std::string_view> missing = Process::start({.name = hostedInWorker ? "worker" : "sdl", .capabilities = {}, .createServices = hostedInWorker ? &WebServices::createInWorker : &WebServices::createOnPage})) {
+    if (const std::optional<std::string_view> missing = Process::start({.name = hostedInWorker ? "worker" : "sdl", .provide = hostedInWorker ? &WebServices::provideInWorker : &WebServices::provideOnPage, .openBundledPackage = &WebServices::openBundledPackage})) {
         core::Log::error("{}", *missing);
         return EXIT_FAILURE;
     }

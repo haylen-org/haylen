@@ -165,8 +165,7 @@ A port reaches the engine through the headers of `engine/include/haylen/port/`, 
 | Header | What it gives a port |
 | --- | --- |
 | `Contract.hpp` | `port::Contract`, the version of the contract of ports. |
-| `Process.hpp` | `port::Process`, which starts the process with the services of the port through `start` and finds the services of the contract that the runtime reaches through `findService`, such as `haylen.core.Embedding` and `haylen.platform.EventQueue`. |
-| `Services.hpp` and the services | `port::Services`, the services of the platform by capability, which [the services of a port](#the-services-of-a-port) lists. |
+| `Process.hpp` | `port::Process`, which starts the process with the `port::Process::Runtime` of the port through `start` and finds the services of the contract that the runtime reaches through `findService`, such as `haylen.core.Embedding` and `haylen.platform.EventQueue`. |
 | `Provision.hpp` | `port::Provision`, a service of the plugin contract that the port provides for a capability it has, with its provider. |
 | `CheckingDevice.hpp` | `port::CheckingDevice`, which makes the checking device, which draws nothing and checks every call against the contract of `gpu::Device`. |
 | `PortDevice.hpp` | `port::PortDevice`, the device of the API `port` that a port with a graphics API of its own defines. |
@@ -178,7 +177,7 @@ The value types that the API takes are public too, such as `platform::Display`, 
 The runtime of a port does what every platform layer does, as the [architecture guide](../core/architecture.md#layers) describes:
 
 1. **A window** that the port provides as `haylen.platform.Window`, whose surface part opens the window for each graphics API that the player tries and describes the surface that the device of that API draws into, while the engine keeps its own native host, so the development session, the style of the window, the share of the text input between the editors and the plain keyboard and every other part that the engine holds of a host stay the same on every platform.
-2. **The services** of the platform, a `port::Services`, which the runtime hands `port::Process::start` once, before anything else of the engine runs.
+2. **The services** of the platform with the function that opens the package that ships with the app, a `port::Process::Runtime`, which the runtime hands `port::Process::start` once, before anything else of the engine runs.
 3. **A runtime** that holds the entry point of the process and drives the player through `core::EmbeddingClient`, the client of `haylen.core.Embedding`, which `port::Process::findService` finds once the process started. It runs the launch phases of the plugins of the process with `launch` at the points of its system that they name, as the [plugins guide](../core/plugins.md#launch-phases) describes, and ends with the status of `getExitStatus` when it returns `false`. It calls `create` with the command line and what its runtime allows, `start`, which opens the window for the graphics APIs of the app in order until a device starts, then `frame` once a frame, which replaces a device that stopped working and plays nothing while the device cannot take the frame, and `destroy` when the app ends, and `shutdown` where its system reports the end of the process. It hands the events of its window and its system to the `haylen.platform.EventQueue` that `port::Process::findService` finds, whose event `resized` resizes the device to the surface of the window, and hears through `listen` when an app starts, fails to start, stops or finishes a frame. A runtime that runs no launch phase itself still starts the plugins of the process, since the first app runs the phases that are left. A port maps the lifecycle of its system onto the events of the engine: a suspend of the console is the event `suspended` and its resume the event `resumed`, which move the app between the states that the [lifecycle guide](../core/lifecycle.md) describes.
 
 The runtime reaches the system of the console through its SDK, or through SDL 3 where the maker of the console provides its port of SDL to licensed developers. A runtime on SDL can start from the SDL platform layer of the engine, `engine/src/platform/sdl/`, as a copy in the private repository that it moves onto the public API, and keep its own changes there.
@@ -187,15 +186,15 @@ The system of a port, which it provides as `haylen.platform.System`, reports the
 
 ### The services of a port
 
-Every platform, of the engine or of a port, registers the services of the capabilities it has, and the engine answers in one place for each one it lacks, so an empty implementation never reads as one that worked.
+Every platform, of the engine or of a port, provides the services of the plugin contract of the capabilities it has, and a capability that it lacks has no provider, so the engine answers in one place for it and an empty implementation never reads as one that worked. The field `provisions` of `port::Process::Runtime` lists them, each made with `port::Provision::of` from a provider of the contract, and its field `openBundledPackage` opens the package that ships with the app. The plugin of the runtime of the port provides them to every plugin. Every port provides `haylen.platform.System`, `haylen.platform.UserData` and `haylen.platform.SystemDisplays`, and `port::Process::start` refuses a runtime without them or without the function that opens its package, while the client of a capability that the port leaves out answers with the sentence of the description. A port that follows its system, such as its theme or its languages, does so in a plugin of the process, which starts and stops with the process. The platforms of the engine provide their services the same way, so the table is also the map of what each platform offers.
 
-| Service | What it covers | What the engine answers without it |
-| --- | --- | --- |
-| `PlatformService` | Starting and stopping the following of the system, and the package that ships with the app. | Required. |
-
-The platforms of the engine register their services the same way, so the table is also the map of what each platform offers.
-
-The capabilities that the [plugin contract](../reference/contract.md) describes reach the engine as services of the contract instead, which the field `provisions` of `port::Services` lists, each made with `port::Provision::of` from a provider of the contract. The plugin of the runtime of the port provides them to every plugin. Every port provides `haylen.platform.System`, `haylen.platform.UserData` and `haylen.platform.SystemDisplays`, and `port::Services` refuses services without them, while a capability that the port leaves out has no provider, whose client answers with the sentence of the description.
+```cpp
+port::Process::Runtime runtime{.provisions = {}, .openBundledPackage = [] { return io::Package::openDirectory("app"); }};
+runtime.provisions.push_back(port::Provision::of(std::make_shared<ConsoleSystem>()));
+runtime.provisions.push_back(port::Provision::of(std::make_shared<ConsoleUserData>()));
+runtime.provisions.push_back(port::Provision::of(std::make_shared<ConsoleDisplays>()));
+port::Process::start(std::move(runtime));
+```
 
 | Service | What it covers | What the engine answers without it |
 | --- | --- | --- |

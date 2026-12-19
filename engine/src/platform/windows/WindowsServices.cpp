@@ -16,6 +16,7 @@
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/ClipboardService.hpp"
+#include "platform/CrashReportsService.hpp"
 #include "platform/DesktopService.hpp"
 #include "platform/GamepadsService.hpp"
 #include "platform/NativeWindow.hpp"
@@ -41,8 +42,8 @@
 
 namespace haylen::platform {
 
-port::Services WindowsServices::create() {
-    const auto services = std::make_shared<WindowsServices>();
+void WindowsServices::provide(RuntimePlugin& runtime) {
+    CrashReportsService::install(runtime);
     // clang-format off
     const auto system = std::make_shared<SystemService>("windows", &WindowsSystem::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
@@ -54,20 +55,29 @@ port::Services WindowsServices::create() {
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
     const auto textInput = std::make_shared<TextInputService>(&sdl::Runtime::getPlayingTextInput);
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport});
-    return {.platform = services, .provisions = {port::Provision::of(window), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(desktop), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<WindowsLinks>())}};
+    runtime.provide(port::Provision::of(window));
+    runtime.provide(port::Provision::of(clipboard));
+    runtime.provide(port::Provision::of(gamepads));
+    runtime.provide(port::Provision::of(textInput));
+    runtime.provide(port::Provision::of(outputs));
+    runtime.provide(port::Provision::of(system));
+    runtime.provide(port::Provision::of(desktop));
+    runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(displays));
+    runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)));
+    runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)));
+    runtime.provide(port::Provision::of(std::make_shared<WindowsLinks>()));
+    runtime.setFollowing({.start = &WindowsServices::startFollowing, .stop = {}});
 }
 
-void WindowsServices::initialize() {
+void WindowsServices::startFollowing() {
     WindowsSystem::reportTheme();
     WindowsSystem::reportLanguages();
     WindowsSystem::reportAccessibility();
     WindowsSystem::reportPowerStatus();
     WindowsSystem::reportTimeZone();
     WindowsMemory::observe();
-}
-
-void WindowsServices::shutdown() noexcept {
-    WindowsAccessibility::release();
 }
 
 std::shared_ptr<io::Package> WindowsServices::openBundledPackage() {
