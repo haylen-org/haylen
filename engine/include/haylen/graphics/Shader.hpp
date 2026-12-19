@@ -12,6 +12,7 @@
 
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/io/PackageReader.hpp"
 
 namespace haylen::graphics {
 
@@ -86,7 +87,9 @@ class Shader final {
     Shader() = default;
     explicit Shader(std::shared_ptr<ShaderResource> value) noexcept : resource(std::move(value)) {}
 
-    // Reads the index of a `.shader` package and checks its programs against themselves and the binding limits of every GPU device, while the code of each program stays compressed until it is asked for. The shader keeps the bytes it takes, so a package that the caller read reaches it without a copy. Throws `ShaderPackageError` with the name of the file when the bytes are not a valid shader package.
+    // Reads the header and the index of a `.shader` package by range through the reader of its file and checks its programs against themselves and the binding limits of every GPU device, while the code of each program stays in the file until it is asked for, so a package of any size opens in the memory of its index. Throws `ShaderPackageError` with the name of the file when it is not a valid shader package.
+    [[nodiscard]] static Shader open(std::unique_ptr<io::PackageReader> reader, std::string_view file = {});
+    // Reads a package from bytes in memory, which the shader keeps, so a package that the caller read reaches it without a copy.
     [[nodiscard]] static Shader parse(std::vector<std::uint8_t> bytes, std::string_view file = {});
     // Reads a package whose bytes the caller keeps, such as a file that the engine embeds, from a copy of them.
     [[nodiscard]] static Shader parse(std::span<const std::uint8_t> bytes, std::string_view file = {});

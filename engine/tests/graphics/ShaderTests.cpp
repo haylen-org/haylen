@@ -68,6 +68,23 @@ class ShaderTest : public ::testing::Test {
         return readError(test::ShaderPackages::write(contents));
     }
 
+    // Bytes that do not compress, so a package whose code they are is as large as its code.
+    [[nodiscard]] static std::vector<std::byte> makeNoise(std::size_t size) {
+        std::vector<std::byte> noise(size);
+        std::uint32_t state = 1;
+        for (std::byte& value : noise) {
+            state = state * 1664525U + 1013904223U;
+            value = static_cast<std::byte>(state >> 24U);
+        }
+        return noise;
+    }
+
+    // A package whose program holds the code of a port, which no shader of the engine holds.
+    [[nodiscard]] static std::vector<std::uint8_t> writeLargePackage(std::vector<std::byte> code) {
+        const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 0, .binding = 2}, {.slot = 1, .set = 0, .binding = 3}};
+        return test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kPort, std::move(code), bindings));
+    }
+
     [[nodiscard]] static graphics::ShaderPackage::Program& sprite(Contents& contents) {
         return contents.programs.front();
     }
@@ -723,20 +740,10 @@ TEST_F(ShaderTest, ReadsTheCodeOfAPortAndItsBindings) {
     EXPECT_EQ(record.samplers.front().binding, 6);
 }
 
-// The shader keeps the bytes of the package that the engine read, so no package of any size, such as a package of 3D shaders, is ever copied a second time. Parsing them allocates a small part of the size of the package, while a copy of the bytes would allocate at least the whole package.
+// The shader keeps the bytes of a package that the engine read into memory, so no package of any size is ever copied a second time. Parsing them allocates a small part of the size of the package, while a copy of the bytes would allocate at least the whole package.
 TEST_F(ShaderTest, KeepsTheBytesOfAPackageThatItReadsWithoutCopyingThem) {
-    // Code that does not compress makes the package as large as its code.
-    std::vector<std::byte> code(std::size_t{4} << 20);
-    std::uint32_t noise = 1;
-    for (std::byte& value : code) {
-        noise = noise * 1664525U + 1013904223U;
-        value = static_cast<std::byte>(noise >> 24U);
-    }
-
-    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 0, .binding = 2}, {.slot = 1, .set = 0, .binding = 3}};
-    std::vector<std::uint8_t> written = test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kPort, std::move(code), bindings));
+    std::vector<std::uint8_t> written = writeLargePackage(makeNoise(std::size_t{4} << 20));
     const std::size_t size = written.size();
-    ASSERT_GT(size, std::size_t{4} << 20);
     io::MemoryPackage package("shaders", {{"haylen-shaders/large.shader", std::move(written)}});
 
     std::vector<std::uint8_t> bytes = package.read("haylen-shaders/large.shader");
@@ -746,6 +753,32 @@ TEST_F(ShaderTest, KeepsTheBytesOfAPackageThatItReadsWithoutCopyingThem) {
     const graphics::Shader shader = graphics::Shader::parse(std::move(bytes), "haylen-shaders/large.shader");
     EXPECT_LT(tracker.getTotal(), size / 16);
     EXPECT_TRUE(shader.hasProgram("sprite"));
+}
+
+// A package opens through the reader of its file with its header and its index alone, and reads the chunk of a program by range only once its code is asked for, so a package of any size, such as a package of 3D shaders, opens in the memory of its index.
+TEST_F(ShaderTest, OpensAPackageByReadingItsIndexAndEachChunkByRange) {
+    const std::vector<std::byte> code = makeNoise(std::size_t{4} << 20);
+    std::vector<std::uint8_t> written = writeLargePackage(code);
+    const std::size_t size = written.size();
+    io::MemoryPackage package("shaders", {{"haylen-shaders/large.shader", std::move(written)}});
+
+    graphics::Shader shader;
+    {
+        const test::AllocationTracker tracker;
+        shader = graphics::Shader::open(package.openReader("haylen-shaders/large.shader"), "haylen-shaders/large.shader");
+        EXPECT_LT(tracker.getTotal(), size / 16);
+    }
+
+    ASSERT_TRUE(shader.hasProgram("sprite"));
+    const std::shared_ptr<const graphics::ShaderPackage>& opened = shader.getResource()->package;
+    EXPECT_EQ(opened->getDecodedChunkCount(), 0U);
+
+    const std::vector<graphics::ShaderPackage::Source>& sources = opened->getSources();
+    const auto port = std::ranges::find(sources, test::ShaderPackages::kPort, &graphics::ShaderPackage::Source::target);
+    ASSERT_NE(port, sources.end());
+    const graphics::ShaderPackage::SourceBytes read = opened->getSource(static_cast<std::size_t>(port - sources.begin()));
+    EXPECT_TRUE(std::ranges::equal(read.code, code));
+    EXPECT_EQ(opened->getDecodedChunkCount(), 1U);
 }
 
 TEST_F(ShaderTest, ReportsAFullShaderPool) {
