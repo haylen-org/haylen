@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/nodes/Component3D.hpp"
@@ -17,6 +18,10 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
@@ -28,32 +33,45 @@ namespace haylen::nodes3d {
 
 class Component3DTest : public ::testing::Test {
   protected:
-    // A type whose components hold what their options do not carry: a resource that many components share, and the number of updates each one ran. It copies both to a clone.
+    // A type whose components hold what their properties do not carry: a resource that many components share, and the number of updates each one ran. It copies both to a clone.
     class CounterComponent3D final : public ComponentType3D {
       public:
+        // The settings of a counter, which its properties describe.
+        struct Settings {
+            std::string label{};
+
+            static void describe(core::TypeBuilder<Settings>& type) {
+                type.name("CounterComponent3D").field<&Settings::label>("label", {.flags = {.serialize = true, .inspect = true}});
+            }
+        };
+
         class Pool final : public ComponentPool3D {
           public:
             struct Counter {
-                std::string label{};
+                Settings settings{};
                 std::shared_ptr<const std::string> resource{};
                 int runs = 0;
             };
 
-            void add(const Node3D&, const core::Json& options) override {
-                counters.push_back({.label = options.value("label", std::string())});
+            using ComponentPool3D::ComponentPool3D;
+
+            void add(const Node3D&, std::span<const Value> values) override {
+                Counter counter;
+                for (const Value& value : values) {
+                    value.property->write(&counter.settings, value.value);
+                }
+
+                counters.push_back(std::move(counter));
             }
             void remove(std::size_t index) override {
                 counters[index] = counters.back();
                 counters.pop_back();
             }
-            [[nodiscard]] core::Json get(std::size_t index, std::string_view property) const override {
-                return save(index).at(std::string(property));
+            [[nodiscard]] core::Variant get(std::size_t index, const core::TypeDescriptor::Property& property) const override {
+                return property.read(&counters[index].settings);
             }
-            void set(std::size_t index, std::string_view, const core::Json& value) override {
-                counters[index].label = value.get<std::string>();
-            }
-            [[nodiscard]] core::Json save(std::size_t index) const override {
-                return {{"label", counters[index].label}};
+            void set(std::size_t index, const core::TypeDescriptor::Property& property, const core::Variant& value) override {
+                property.write(&counters[index].settings, value);
             }
             void copy(std::size_t index, const Node3D&) override {
                 counters.push_back(counters[index]);
@@ -67,22 +85,20 @@ class Component3DTest : public ::testing::Test {
             std::vector<Counter> counters;
         };
 
+        explicit CounterComponent3D(core::TypeRegistry& types) : ComponentType3D(describe<Settings>(types)) {}
+
         [[nodiscard]] std::string_view getName() const noexcept override {
             return "counter";
         }
         [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
             return kPhases;
         }
-        [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
-            return properties;
-        }
         [[nodiscard]] std::unique_ptr<ComponentPool3D> createPool(NodeTree3D&) const override {
-            return std::make_unique<Pool>();
+            return std::make_unique<Pool>(*this);
         }
 
       private:
         static constexpr std::array<Phase, 1> kPhases{Phase::Update};
-        std::array<Property, 1> properties{Property{.name = "label", .kind = Kind::String, .defaultValue = "", .description = "A name for the counter."}};
     };
 
     // The state of the counter of a node, which its typed handle would read the same way.
@@ -95,7 +111,8 @@ class Component3DTest : public ::testing::Test {
         EXPECT_TRUE(math::Quat::approximately(node.getRotation(), math::Quat::fromAxisAngle(math::Vec3::up(), angle), 1e-4F)) << node.getName();
     }
 
-    std::shared_ptr<const ComponentType3D> spinner = std::make_shared<test::SpinnerComponent3D>();
+    core::TypeRegistry typeRegistry;
+    std::shared_ptr<const ComponentType3D> spinner = std::make_shared<test::SpinnerComponent3D>(typeRegistry);
 };
 
 TEST_F(Component3DTest, RegistersEachTypeOnceByName) {
@@ -103,12 +120,13 @@ TEST_F(Component3DTest, RegistersEachTypeOnceByName) {
     registry.add(spinner);
     EXPECT_EQ(registry.find("spinner"), spinner);
     EXPECT_EQ(registry.find("missing"), nullptr);
-    EXPECT_THROW(registry.add(std::make_shared<test::SpinnerComponent3D>()), std::invalid_argument);
+    EXPECT_THROW(registry.add(std::make_shared<test::SpinnerComponent3D>(typeRegistry)), std::invalid_argument);
     EXPECT_EQ(registry.getTypes().size(), 1U);
     EXPECT_TRUE(spinner->runsIn(ComponentType3D::Phase::Update));
     EXPECT_FALSE(spinner->runsIn(ComponentType3D::Phase::LateUpdate));
-    ASSERT_NE(spinner->findProperty("axis"), nullptr);
-    EXPECT_EQ(spinner->findProperty("axis")->kind, ComponentType3D::Kind::Vec3);
+    EXPECT_EQ(&spinner->getDescriptor(), typeRegistry.find<test::SpinnerComponent3D::Spinner>());
+    EXPECT_EQ(spinner->getProperty("axis").getKind(), core::Variant::Kind::Vec3);
+    EXPECT_THROW((void)spinner->getProperty("missing"), std::invalid_argument);
 }
 
 TEST_F(Component3DTest, RunsComponentsInBulkAndRestsThemWhileTheirNodeIsOff) {
@@ -134,12 +152,12 @@ TEST_F(Component3DTest, RunsComponentsInBulkAndRestsThemWhileTheirNodeIsOff) {
     tree->getComponents().run(ComponentType3D::Phase::Update, 0.5F);
     expectTurned(fast, 1.0F);
     group.setEnabled(true);
-    fastSpin.set("speed", 4.0F);
-    EXPECT_EQ(fastSpin.get("speed"), 4.0F);
+    fastSpin.set("speed", core::Variant::fromNumber(4.0));
+    EXPECT_EQ(fastSpin.get("speed").to<float>(), 4.0F);
     tree->getComponents().run(ComponentType3D::Phase::Update, 0.25F);
     expectTurned(fast, 2.0F);
     expectTurned(slow, 0.75F);
-    EXPECT_THROW(fastSpin.set("axis", 1), std::invalid_argument);
+    EXPECT_THROW(fastSpin.set("axis", core::Variant::fromNumber(1.0)), std::invalid_argument);
 }
 
 TEST_F(Component3DTest, GoesWithItsNodeAndCopiesWithAClone) {
@@ -152,12 +170,12 @@ TEST_F(Component3DTest, GoesWithItsNodeAndCopiesWithAClone) {
     // The last component takes the place of one that goes, and keeps its own state.
     first.destroy();
     EXPECT_EQ(tree->getComponents().size(), 1U);
-    EXPECT_EQ(second.findComponent(spinner).get("speed"), 1.0F);
+    EXPECT_EQ(second.findComponent(spinner).get("speed").to<float>(), 1.0F);
 
     Node3D third = tree->add({.name = "third"});
     (void)third.addComponent(spinner, {{"speed", 5.0F}});
     const Node3D copy = third.clone();
-    EXPECT_EQ(copy.findComponent(spinner).get("speed"), 5.0F);
+    EXPECT_EQ(copy.findComponent(spinner).get("speed").to<float>(), 5.0F);
     EXPECT_EQ(tree->getComponents().size(), 3U);
 
     // A node saves its components by type, and another node loads them through a registry.
@@ -177,7 +195,7 @@ TEST_F(Component3DTest, GoesWithItsNodeAndCopiesWithAClone) {
 }
 
 TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
-    const std::shared_ptr<const ComponentType3D> counter = std::make_shared<CounterComponent3D>();
+    const std::shared_ptr<const ComponentType3D> counter = std::make_shared<CounterComponent3D>(typeRegistry);
     const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
     Node3D crate = tree->add({.name = "crate"});
     const Node3D lid = crate.add({.name = "lid"});
@@ -192,10 +210,10 @@ TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
     // The clone shares the resource and keeps the count, while the spinner of the lid copies from its options as every type does by default.
     const Node3D copy = crate.clone();
     const CounterComponent3D::Pool::Counter& copied = counterOf(copy, *counter);
-    EXPECT_EQ(copied.label, "crate");
+    EXPECT_EQ(copied.settings.label, "crate");
     EXPECT_EQ(copied.resource, resource);
     EXPECT_EQ(copied.runs, 2);
-    EXPECT_EQ(copy.find("lid").findComponent(spinner).get("speed"), 2.0F);
+    EXPECT_EQ(copy.find("lid").findComponent(spinner).get("speed").to<float>(), 2.0F);
 
     // Each copy goes on with its own state.
     crate.setEnabled(false);
@@ -207,6 +225,7 @@ TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
 TEST_F(Component3DTest, RunsInThePhasesOfThePluginByTheProcessModeOfTheTree) {
     // clang-format off
     test::EngineFixture app{{}, std::make_unique<test::TestApplication>([this](core::Engine& engine) {
+        spinner = std::make_shared<test::SpinnerComponent3D>(engine.getTypes());
         engine.getService<plugins::Nodes3DPlugin>().getComponentTypes().add(spinner);
     })};
     // clang-format on

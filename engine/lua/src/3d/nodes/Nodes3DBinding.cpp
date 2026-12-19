@@ -22,6 +22,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
@@ -503,43 +504,15 @@ std::shared_ptr<const ComponentType3D> Nodes3DBinding::checkType(lua_State* L, i
     return type;
 }
 
-haylen::core::Json Nodes3DBinding::readValue(lua_State* L, int index, const ComponentType3D::Property* property) {
-    if (property != nullptr && property->kind == ComponentType3D::Kind::Vec3) {
-        const haylen::math::Vec3 value = lua::Stack::read<haylen::math::Vec3>(L, index);
-        return haylen::core::Json::array({value.x, value.y, value.z});
-    }
-
-    if (property != nullptr && property->kind == ComponentType3D::Kind::Quat) {
-        const haylen::math::Quat value = lua::Stack::read<haylen::math::Quat>(L, index);
-        return haylen::core::Json::array({value.x, value.y, value.z, value.w});
-    }
-
-    return lua::JsonConverter::read(L, index);
+// A property of any kind takes any Lua value, whose shape the component checks.
+haylen::core::Variant Nodes3DBinding::readValue(lua_State* L, int index, const haylen::core::TypeDescriptor::Property& property) {
+    return property.isAny() ? lua::VariantConverter::read(L, index) : lua::VariantConverter::read(L, index, property.getKind());
 }
 
-bool Nodes3DBinding::isNumbers(const haylen::core::Json& value, std::size_t count) {
-    return value.is_array() && value.size() == count && std::ranges::all_of(value, &haylen::core::Json::is_number);
-}
-
-void Nodes3DBinding::pushValue(lua_State* L, const haylen::core::Json& value, const ComponentType3D::Property* property) {
-    if (property != nullptr && property->kind == ComponentType3D::Kind::Vec3 && isNumbers(value, 3)) {
-        lua::Stack::push(L, haylen::math::Vec3{value[0].get<float>(), value[1].get<float>(), value[2].get<float>()});
-        return;
-    }
-
-    if (property != nullptr && property->kind == ComponentType3D::Kind::Quat && isNumbers(value, 4)) {
-        lua::Stack::push(L, haylen::math::Quat{value[0].get<float>(), value[1].get<float>(), value[2].get<float>(), value[3].get<float>()});
-        return;
-    }
-
-    lua::JsonConverter::push(L, value);
-}
-
-// The pool of the type checks the keys and the values, so a key that the type lacks keeps its JSON form and the pool refuses it with its own sentence.
-haylen::core::Json Nodes3DBinding::readOptions(lua_State* L, int index, const ComponentType3D& type) {
-    haylen::core::Json options = haylen::core::Json::object();
+std::vector<haylen::nodes3d::ComponentPool3D::Value> Nodes3DBinding::readOptions(lua_State* L, int index, const ComponentType3D& type) {
+    std::vector<haylen::nodes3d::ComponentPool3D::Value> values;
     if (lua_isnoneornil(L, index)) {
-        return options;
+        return values;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
@@ -550,12 +523,12 @@ haylen::core::Json Nodes3DBinding::readOptions(lua_State* L, int index, const Co
             luaL_error(L, "The options of a component are a table of its properties by name.");
         }
 
-        const std::string key = lua::Stack::read<std::string>(L, -2);
-        options[key] = readValue(L, -1, type.findProperty(key));
+        const haylen::core::TypeDescriptor::Property& property = type.getProperty(lua::Stack::read<std::string_view>(L, -2));
+        values.push_back({.property = &property, .value = readValue(L, -1, property)});
         lua_pop(L, 1);
     }
 
-    return options;
+    return values;
 }
 
 void Nodes3DBinding::pushComponent(lua_State* L, const Component3D& component) {
@@ -582,7 +555,7 @@ int Nodes3DBinding::treeSetProcessMode(lua_State* L) {
     return 0;
 }
 
-// Lists every registered type as `{name, phases, properties}`, each property as `{name, kind, default, description}`.
+// Lists every registered type as `{name, phases, type}`, where `type` names the registered type of its settings, which `haylen.types` describes with its properties.
 int Nodes3DBinding::componentTypes(lua_State* L) {
     const auto& types = lua::Runtime::getEngine(L).getService<haylen::plugins::Nodes3DPlugin>().getComponentTypes().getTypes();
     lua_createtable(L, static_cast<int>(types.size()), 0);
@@ -593,24 +566,8 @@ int Nodes3DBinding::componentTypes(lua_State* L) {
         lua_setfield(L, -2, "name");
         lua::Stack::push(L, std::vector<ComponentType3D::Phase>(type.getPhases().begin(), type.getPhases().end()));
         lua_setfield(L, -2, "phases");
-
-        const std::span<const ComponentType3D::Property> properties = type.getProperties();
-        lua_createtable(L, static_cast<int>(properties.size()), 0);
-        for (std::size_t place = 0; place < properties.size(); ++place) {
-            const ComponentType3D::Property& property = properties[place];
-            lua_createtable(L, 0, 4);
-            lua::Stack::push(L, property.name);
-            lua_setfield(L, -2, "name");
-            lua::Stack::push(L, property.kind);
-            lua_setfield(L, -2, "kind");
-            pushValue(L, property.defaultValue, &property);
-            lua_setfield(L, -2, "default");
-            lua::Stack::push(L, property.description);
-            lua_setfield(L, -2, "description");
-            lua_rawseti(L, -2, static_cast<lua_Integer>(place + 1));
-        }
-
-        lua_setfield(L, -2, "properties");
+        lua::Stack::push(L, type.getDescriptor().getName());
+        lua_setfield(L, -2, "type");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
@@ -620,8 +577,9 @@ int Nodes3DBinding::componentTypes(lua_State* L) {
 int Nodes3DBinding::nodeAddComponent(lua_State* L) {
     const Node3D& node = checkNode(L, 1);
     const std::shared_ptr<const ComponentType3D> type = checkType(L, 2);
-    const haylen::core::Json options = readOptions(L, 3, *type);
-    pushComponent(L, node.addComponent(type, options));
+    const std::vector<haylen::nodes3d::ComponentPool3D::Value> values = readOptions(L, 3, *type);
+    node.getTree().getComponents().add(node, type, values);
+    pushComponent(L, node.findComponent(type));
     return 1;
 }
 
@@ -663,15 +621,15 @@ int Nodes3DBinding::nodeLoadComponents(lua_State* L) {
 
 int Nodes3DBinding::componentGet(lua_State* L) {
     const Component3D& component = lua::Userdata::check<Component3D>(L, 1);
-    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    pushValue(L, component.get(name), component.getType()->findProperty(name));
+    const haylen::core::TypeDescriptor::Property& property = component.getType()->getProperty(lua::Stack::read<std::string_view>(L, 2));
+    lua::VariantConverter::pushProperty(L, property, component.get(property));
     return 1;
 }
 
 int Nodes3DBinding::componentSet(lua_State* L) {
     Component3D& component = lua::Userdata::check<Component3D>(L, 1);
-    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    component.set(name, readValue(L, 3, component.getType()->findProperty(name)));
+    const haylen::core::TypeDescriptor::Property& property = component.getType()->getProperty(lua::Stack::read<std::string_view>(L, 2));
+    component.set(property, readValue(L, 3, property));
     return 0;
 }
 

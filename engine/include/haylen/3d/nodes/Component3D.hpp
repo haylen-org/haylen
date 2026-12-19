@@ -7,6 +7,8 @@
 #include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/Variant.hpp"
 
 namespace haylen::nodes3d {
 
@@ -24,8 +26,13 @@ class Component3D final {
         return type;
     }
 
-    [[nodiscard]] core::Json get(std::string_view property) const;
-    void set(std::string_view property, const core::Json& value);
+    // Read and write a property of the type of the component, by its name or by the property that `ComponentType3D::getProperty` found once.
+    [[nodiscard]] core::Variant get(std::string_view property) const;
+    [[nodiscard]] core::Variant get(const core::TypeDescriptor::Property& property) const;
+    void set(std::string_view property, const core::Variant& value);
+    void set(const core::TypeDescriptor::Property& property, const core::Variant& value);
+
+    // Returns the options that make the component again, with the JSON value of every property that its type marks to save.
     [[nodiscard]] core::Json save() const;
     void remove();
 

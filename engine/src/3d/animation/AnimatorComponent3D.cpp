@@ -17,7 +17,12 @@
 
 namespace haylen::animation3d {
 
-AnimatorComponent3D::AnimatorComponent3D() : properties{Property{.name = "clip", .kind = Kind::String, .defaultValue = "", .description = "The name of the clip that plays, which waits until the animator holds a clip of that name."}, Property{.name = "time", .kind = Kind::Number, .defaultValue = 0.0F, .description = "The time in the clip, in seconds."}, Property{.name = "speed", .kind = Kind::Number, .defaultValue = 1.0F, .description = "How fast the clip plays, negative to play it backward."}, Property{.name = "loop", .kind = Kind::String, .defaultValue = "loop", .description = "What happens at the ends of the clip: \"loop\", \"once\" or \"pingPong\"."}, Property{.name = "paused", .kind = Kind::Boolean, .defaultValue = false, .description = "Whether the time stands still."}} {}
+AnimatorComponent3D::AnimatorComponent3D(core::TypeRegistry& types) : ComponentType3D(describe<Settings>(types)) {}
+
+void AnimatorComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    constexpr core::TypeDescriptor::Flags kSaved{.serialize = true, .inspect = true};
+    type.name("AnimatorComponent3D").field<&Settings::clip>("clip", {.flags = kSaved}).field<&Settings::time>("time", {.flags = kSaved, .unit = "seconds"}).field<&Settings::speed>("speed", {.flags = kSaved}).field<&Settings::loop>("loop", {.flags = kSaved}).field<&Settings::paused>("paused", {.flags = kSaved});
+}
 
 AnimatorComponent3D::Target AnimatorComponent3D::find(const nodes3d::Component3D& component) {
     const nodes3d::Node3D& node = component.getNode();
@@ -27,7 +32,7 @@ AnimatorComponent3D::Target AnimatorComponent3D::find(const nodes3d::Component3D
 }
 
 std::unique_ptr<nodes3d::ComponentPool3D> AnimatorComponent3D::createPool(nodes3d::NodeTree3D&) const {
-    return std::make_unique<Pool>(queue);
+    return std::make_unique<Pool>(*this, queue);
 }
 
 // A listener may add events for the next delivery, so the delivery walks the events that waited when it began.
@@ -49,30 +54,27 @@ void AnimatorComponent3D::deliverEvents() const {
     queue->delivering.clear();
 }
 
+AnimatorComponent3D::Pool::Pool(const AnimatorComponent3D& componentType, std::shared_ptr<Queue> events) : ComponentPool3D(componentType), queue(std::move(events)), clipProperty(componentType.getProperty("clip")), timeProperty(componentType.getProperty("time")), speedProperty(componentType.getProperty("speed")), loopProperty(componentType.getProperty("loop")) {}
+
 AnimatorComponent3D::Pool::~Pool() {
     for (const std::unique_ptr<Animator>& animator : animators) {
         animator->listeners->alive = false;
     }
 }
 
-void AnimatorComponent3D::Pool::add(const nodes3d::Node3D& node, const core::Json& options) {
-    if (!options.is_object()) {
-        throw std::invalid_argument("The options of an animator are an object of its properties.");
-    }
-
+// A clip that the options name waits until the animator holds a clip of that name.
+void AnimatorComponent3D::Pool::add(const nodes3d::Node3D& node, std::span<const Value> values) {
     auto animator = std::make_unique<Animator>();
     animator->node = node;
-    for (const auto& [property, value] : options.items()) {
-        if (property == "clip") {
-            if (!value.is_string()) {
-                throw std::invalid_argument("The animator property \"clip\" takes the name of a clip.");
-            }
-
-            animator->clip = value.get<std::string>();
+    for (const Value& value : values) {
+        if (value.property == &clipProperty) {
+            Settings given;
+            clipProperty.write(&given, value.value);
+            animator->clip = std::move(given.clip);
             continue;
         }
 
-        write(*animator, property, value);
+        write(*animator, *value.property, value.value);
     }
 
     animators.push_back(std::move(animator));
@@ -85,27 +87,35 @@ void AnimatorComponent3D::Pool::remove(std::size_t index) {
     animators.pop_back();
 }
 
-core::Json AnimatorComponent3D::Pool::get(std::size_t index, std::string_view property) const {
-    return read(*animators[index], property);
+core::Variant AnimatorComponent3D::Pool::get(std::size_t index, const core::TypeDescriptor::Property& property) const {
+    const Animator& animator = *animators[index];
+    const ClipPlayer3D* player = animator.player.get();
+    if (&property == &clipProperty) {
+        return core::Variant::fromString(animator.clip);
+    }
+    if (&property == &timeProperty) {
+        return core::Variant::of(player != nullptr ? player->getTime() : animator.options.time.value_or(0.0F));
+    }
+    if (&property == &speedProperty) {
+        return core::Variant::of(player != nullptr ? player->getSpeed() : animator.options.speed);
+    }
+    if (&property == &loopProperty) {
+        return core::Variant::of(player != nullptr ? player->getLoop() : animator.options.loop);
+    }
+
+    return core::Variant::fromBool(player != nullptr ? player->isPaused() : animator.options.paused);
 }
 
-void AnimatorComponent3D::Pool::set(std::size_t index, std::string_view property, const core::Json& value) {
+void AnimatorComponent3D::Pool::set(std::size_t index, const core::TypeDescriptor::Property& property, const core::Variant& value) {
     Animator& animator = *animators[index];
-    if (property == "clip") {
-        if (!value.is_string()) {
-            throw std::invalid_argument("The animator property \"clip\" takes the name of a clip.");
-        }
-
-        setClip(animator, value.get<std::string>());
+    if (&property == &clipProperty) {
+        Settings given;
+        clipProperty.write(&given, value);
+        setClip(animator, given.clip);
         return;
     }
 
     write(animator, property, value);
-}
-
-core::Json AnimatorComponent3D::Pool::save(std::size_t index) const {
-    const Animator& animator = *animators[index];
-    return {{"clip", read(animator, "clip")}, {"time", read(animator, "time")}, {"speed", read(animator, "speed")}, {"loop", read(animator, "loop")}, {"paused", read(animator, "paused")}};
 }
 
 // The copy shares the clips and the skeleton, starts from the pose and the time of the original, and binds the tracks to the nodes of its own subtree.
@@ -254,62 +264,20 @@ std::optional<AnimatorComponent3D::Part> AnimatorComponent3D::Pool::partOf(const
     return std::nullopt;
 }
 
-core::Json AnimatorComponent3D::Pool::read(const Animator& animator, std::string_view property) {
-    if (property == "clip") {
-        return animator.clip;
+// The value goes through the settings, which take it as the kind of its property, such as the name of a way to loop.
+void AnimatorComponent3D::Pool::write(Animator& animator, const core::TypeDescriptor::Property& property, const core::Variant& value) const {
+    requireFinite(property, value);
+    Settings given;
+    property.write(&given, value);
+    if (&property == &timeProperty) {
+        setTime(animator, given.time);
+    } else if (&property == &speedProperty) {
+        setSpeed(animator, given.speed);
+    } else if (&property == &loopProperty) {
+        setLoop(animator, given.loop);
+    } else {
+        setPaused(animator, given.paused);
     }
-    if (property == "time") {
-        return animator.player ? animator.player->getTime() : animator.options.time.value_or(0.0F);
-    }
-    if (property == "speed") {
-        return animator.player ? animator.player->getSpeed() : animator.options.speed;
-    }
-    if (property == "loop") {
-        return core::EnumNames<ClipPlayer3D::Loop>::name(animator.player ? animator.player->getLoop() : animator.options.loop);
-    }
-    if (property == "paused") {
-        return animator.player ? animator.player->isPaused() : animator.options.paused;
-    }
-
-    throw std::invalid_argument(unknown(property));
-}
-
-void AnimatorComponent3D::Pool::write(Animator& animator, std::string_view property, const core::Json& value) {
-    if (property == "time") {
-        if (!value.is_number()) {
-            throw std::invalid_argument("The animator property \"time\" takes a number of seconds.");
-        }
-
-        setTime(animator, value.get<float>());
-        return;
-    }
-    if (property == "speed") {
-        if (!value.is_number()) {
-            throw std::invalid_argument("The animator property \"speed\" takes a number.");
-        }
-
-        setSpeed(animator, value.get<float>());
-        return;
-    }
-    if (property == "loop") {
-        const std::optional<ClipPlayer3D::Loop> loop = value.is_string() ? core::EnumNames<ClipPlayer3D::Loop>::fromName(value.get<std::string>()) : std::nullopt;
-        if (!loop) {
-            throw std::invalid_argument("The animator property \"loop\" takes \"loop\", \"once\" or \"pingPong\".");
-        }
-
-        setLoop(animator, *loop);
-        return;
-    }
-    if (property == "paused") {
-        if (!value.is_boolean()) {
-            throw std::invalid_argument("The animator property \"paused\" takes true or false.");
-        }
-
-        setPaused(animator, value.get<bool>());
-        return;
-    }
-
-    throw std::invalid_argument(unknown(property));
 }
 
 void AnimatorComponent3D::Pool::setTime(Animator& animator, float value) {
@@ -352,10 +320,6 @@ void AnimatorComponent3D::Pool::setPaused(Animator& animator, bool value) noexce
     }
 
     animator.options.paused = value;
-}
-
-std::string AnimatorComponent3D::Pool::unknown(std::string_view property) {
-    return "An animator has no property \"" + std::string(property) + "\". It takes \"clip\", \"time\", \"speed\", \"loop\" and \"paused\".";
 }
 
 void AnimatorComponent3D::Pool::writeBones(Animator& animator) {
