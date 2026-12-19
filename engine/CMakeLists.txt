@@ -575,6 +575,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/TypeRegistry.cpp
   src/core/Utf8.cpp
   src/core/Variant.cpp
+  src/core/VariantJson.cpp
   src/debug/Console.cpp
   src/debug/Counters.cpp
   src/debug/DebugWindow.cpp
