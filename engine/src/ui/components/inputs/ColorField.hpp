@@ -13,10 +13,11 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
+#include "ui/TextEditor.hpp"
 
 namespace haylen::ui {
 
-// A swatch with the color in text that opens a color picker, with a square of saturation and value, a bar of hue and a bar of opacity, which follow the pointer that presses them.
+// A swatch with the color in text that opens a color picker, with a square of saturation and value, a bar of hue and a bar of opacity, which follow the pointer that presses them, and a field of the color in text.
 class ColorField final : public Component {
   public:
     // The color that the person picked, written as `#AARRGGBB`.
@@ -45,11 +46,12 @@ class ColorField final : public Component {
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
-    // The areas of the picker: the square of saturation and value, the bar of hue and, for a field with opacity, the bar of opacity.
+    // The areas of the picker: the square of saturation and value, the bar of hue, for a field with opacity the bar of opacity, and the field of the color in text under them.
     struct Parts {
         math::Rect square;
         math::Rect hue;
         std::optional<math::Rect> opacity;
+        math::Rect text;
     };
 
     // The parts of the picker that a press presses, which hold the pointer from the press until it lifts.
@@ -63,10 +65,14 @@ class ColorField final : public Component {
     static constexpr float kCheckerShare = 0.5F;
 
     [[nodiscard]] Parts place(Context& context, const math::Rect& box) const;
-    [[nodiscard]] float measurePicker(Context& context) const;
+    [[nodiscard]] float measureSquare(Context& context) const;
 
     // Moves the color to where a press of a part of the picker holds the pointer, and returns whether the color changed.
     bool pick(const Parts& parts);
+
+    // Edits the color in text, and returns whether the color changed.
+    bool type(Context& context, const math::Rect& field);
+    static void writeColor(std::string& written, math::Color color, bool opacity);
     void paintPicker(Context& context, const Parts& parts) const;
     static void paintMarker(Painter& painter, const math::Rect& bar, float share);
 
@@ -78,6 +84,9 @@ class ColorField final : public Component {
     Popup popup;
     math::Color::Hsv picked{};
     math::Color pickedColor = math::Color::white();
+    std::string entry;
+    bool entryInvalid = false;
+    TextEditor::Look entryLook;
 };
 
 } // namespace haylen::ui
