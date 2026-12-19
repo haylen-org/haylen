@@ -1166,7 +1166,7 @@ void Component::reportPress(Context& context, bool over) {
 }
 
 std::string_view Component::getButtonName(int button) {
-    return input::Controls::mouseButtonName(static_cast<input::MouseButton>(button));
+    return core::EnumNames<input::MouseButton>::name(static_cast<input::MouseButton>(button));
 }
 
 void Component::reportFocus(Context& context, FocusNavigator::Notice notice) {

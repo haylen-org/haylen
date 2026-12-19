@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/RingBuffer.hpp"
 #include "haylen/input/Controls.hpp"
@@ -98,12 +99,7 @@ class ActionMap final {
         [[nodiscard]] static Trigger fromJson(const core::Json& json);
         [[nodiscard]] core::Json toJson() const;
 
-        [[nodiscard]] static std::optional<Type> typeFromName(std::string_view text) noexcept;
-        [[nodiscard]] static std::string_view typeName(Type value) noexcept;
         [[nodiscard]] bool operator==(const Trigger&) const = default;
-
-      private:
-        static const std::array<std::pair<std::string_view, Type>, 7> kTypeNames;
     };
 
     // One action of an action map document, such as `{"name": "jump", "type": "button", "bindings": ["key:space"], "buffer": 0.12}`. The buffer keeps a press available to `consumePress` for that many seconds of fixed steps after the step that first saw it. An action of a context reads its bindings only while its context is enabled and no enabled context of a higher priority binds the same control.
@@ -127,8 +123,8 @@ class ActionMap final {
         Trigger trigger{};
         std::string context{};
 
-        // The names of the binding lists in the document, in the order of `getLists`.
-        static constexpr std::array<std::string_view, 7> kListNames{"bindings", "positive", "negative", "up", "down", "left", "right"};
+        // The keys of the binding lists in the document, in the order of `getLists`.
+        static constexpr std::array<std::string_view, 7> kListKeys{"bindings", "positive", "negative", "up", "down", "left", "right"};
 
         [[nodiscard]] static Action fromJson(const core::Json& json);
         [[nodiscard]] core::Json toJson() const;
@@ -136,12 +132,9 @@ class ActionMap final {
             return {&bindings, &positive, &negative, &up, &down, &left, &right};
         }
 
-        [[nodiscard]] static std::optional<Type> typeFromName(std::string_view text) noexcept;
-        [[nodiscard]] static std::string_view typeName(Type value) noexcept;
         [[nodiscard]] bool operator==(const Action&) const = default;
 
       private:
-        static const std::array<std::pair<std::string_view, Type>, 3> kTypeNames;
     };
 
     // The devices whose bindings a map reads: the keyboard, the mouse, every gamepad, one gamepad or none, and the virtual controls, whose names the prefix goes in front of, so `virtual:jump` reads the virtual button `p2.jump` in a map with the prefix `p2.`. The tilt bindings read the gamepads that the map reads.
@@ -382,3 +375,15 @@ class ActionMap final {
 };
 
 } // namespace haylen::input
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::input::ActionMap::Trigger::Type> : EnumTable<haylen::input::ActionMap::Trigger::Type> {
+    static constexpr std::array<Entry, 7> kNames{{{"press", Value::Press}, {"release", Value::Release}, {"hold", Value::Hold}, {"tap", Value::Tap}, {"doubleTap", Value::DoubleTap}, {"chord", Value::Chord}, {"sequence", Value::Sequence}}};
+};
+
+template <> struct EnumNames<haylen::input::ActionMap::Action::Type> : EnumTable<haylen::input::ActionMap::Action::Type> {
+    static constexpr std::array<Entry, 3> kNames{{{"button", Value::Button}, {"axis", Value::Axis}, {"vector", Value::Vector}}};
+};
+
+} // namespace haylen::core

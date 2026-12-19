@@ -94,7 +94,7 @@ Event DisplaysService::toEvent(const DisplaysClient::Input& input) {
         return event;
     }
 
-    const std::optional<input::Key> key = input::Controls::keyFromName(input.key);
+    const std::optional<input::Key> key = core::EnumNames<input::Key>::fromName(input.key);
     if (!key) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The key \"{}\" is no key of the engine. Name a key as the scripts name it, such as \"up\" or \"enter\".", input.key));
     }

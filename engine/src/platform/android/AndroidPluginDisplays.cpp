@@ -69,7 +69,7 @@ void AndroidPluginDisplays::postScroll(std::string_view id, float x, float y, in
 }
 
 void AndroidPluginDisplays::postKey(std::string_view id, std::string_view key, bool pressed) {
-    const std::optional<input::Key> found = input::Controls::keyFromName(key);
+    const std::optional<input::Key> found = core::EnumNames<input::Key>::fromName(key);
     if (!found) {
         throw std::invalid_argument("The key \"" + std::string(key) + "\" of the display \"" + std::string(id) + "\" is no key of the engine. Name a key as the scripts name it, such as \"up\" or \"enter\".");
     }

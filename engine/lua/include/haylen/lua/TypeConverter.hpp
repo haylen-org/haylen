@@ -440,51 +440,6 @@ template <> struct EnumNames<haylen::gpu::Device::DepthResolve> {
     }
 };
 
-template <> struct EnumNames<haylen::input::Key> {
-    static std::optional<haylen::input::Key> fromName(std::string_view name) {
-        return haylen::input::Controls::keyFromName(name);
-    }
-    static std::string_view name(haylen::input::Key value) {
-        return haylen::input::Controls::keyName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::input::MouseButton> {
-    static std::optional<haylen::input::MouseButton> fromName(std::string_view name) {
-        return haylen::input::Controls::mouseButtonFromName(name);
-    }
-    static std::string_view name(haylen::input::MouseButton value) {
-        return haylen::input::Controls::mouseButtonName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::input::GamepadButton> {
-    static std::optional<haylen::input::GamepadButton> fromName(std::string_view name) {
-        return haylen::input::Controls::gamepadButtonFromName(name);
-    }
-    static std::string_view name(haylen::input::GamepadButton value) {
-        return haylen::input::Controls::gamepadButtonName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::input::GamepadAxis> {
-    static std::optional<haylen::input::GamepadAxis> fromName(std::string_view name) {
-        return haylen::input::Controls::gamepadAxisFromName(name);
-    }
-    static std::string_view name(haylen::input::GamepadAxis value) {
-        return haylen::input::Controls::gamepadAxisName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::input::MotionSensor> {
-    static std::optional<haylen::input::MotionSensor> fromName(std::string_view name) {
-        return haylen::input::Controls::motionSensorFromName(name);
-    }
-    static std::string_view name(haylen::input::MotionSensor value) {
-        return haylen::input::Controls::motionSensorName(value);
-    }
-};
-
 template <> struct EnumNames<haylen::platform::Window::StatusBar> {
     static std::optional<haylen::platform::Window::StatusBar> fromName(std::string_view name) {
         return haylen::platform::Window::statusBarFromName(name);
@@ -544,10 +499,6 @@ template <> struct EnumNames<haylen::platform::Event::Type> {
     static std::string_view name(haylen::platform::Event::Type value) {
         return std::ranges::find(haylen::platform::Event::kTypeNames, value, &std::pair<std::string_view, haylen::platform::Event::Type>::second)->first;
     }
-};
-
-template <> struct EnumNames<haylen::input::InputDevice> : EnumTable<haylen::input::InputDevice> {
-    static constexpr std::array<Entry, 3> kNames{{{"keyboardMouse", Value::KeyboardMouse}, {"touch", Value::Touch}, {"gamepad", Value::Gamepad}}};
 };
 
 template <> struct EnumNames<haylen::platform::Window::Passthrough> : EnumTable<haylen::platform::Window::Passthrough> {

@@ -148,8 +148,7 @@ input::DeviceState DevicesService::describe(HaylenHandle id, const input::Device
 
 // A plugin of another language hands the kind as a number, which names a kind only within the names of the kinds.
 bool DevicesService::isKnown(input::ControlKind kind) noexcept {
-    const auto& names = core::EnumNames<input::ControlKind>::kNames;
-    return std::ranges::find(names, kind, &std::pair<std::string_view, input::ControlKind>::second) != names.end();
+    return core::EnumNames<input::ControlKind>::indexOf(kind).has_value();
 }
 
 DevicesService::Entry& DevicesService::require(HaylenHandle device) {
