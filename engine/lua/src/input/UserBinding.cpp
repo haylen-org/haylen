@@ -23,7 +23,7 @@
 namespace haylen::lua::input {
 
 haylen::input::Users& UserBinding::getUsers(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::input::Users>();
+    return lua::Runtime::getEngine(L).getService<haylen::input::ActionMaps>().getUsers();
 }
 
 const haylen::input::Users::User& UserBinding::requireUser(lua_State* L) {

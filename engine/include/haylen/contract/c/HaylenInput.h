@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `5cbf3e91bea693403bf9ed0750e0de9867500a0e52d378a927c6399c5bb2e747`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a34ac633636397d515e1a8851474c6b94eb56590e90d256becd59fdec1756d3b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it.
+// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, and the users of a local multiplayer app with the devices that each one holds.
 
 // What a control of a device reports, which says how many numbers of its value it uses.
 enum HaylenInputControlKind { HAYLEN_INPUT_CONTROL_KIND_BUTTON = 0, HAYLEN_INPUT_CONTROL_KIND_AXIS = 1, HAYLEN_INPUT_CONTROL_KIND_VECTOR2 = 2, HAYLEN_INPUT_CONTROL_KIND_VECTOR3 = 3 };
@@ -71,6 +71,45 @@ typedef struct HaylenInputDevicesValue {
 // The id of the type of `HaylenInputDevicesValue`, the hash of `haylen.input.Devices.Value`.
 static const uint64_t HAYLEN_INPUT_DEVICES_VALUE_TYPE = 0xAB16A6BAD1F1BFECULL;
 
+// The devices of a user.
+typedef struct HaylenInputUsersPairing {
+    HaylenStruct header;
+    bool keyboard;
+    bool mouse;
+    uint32_t gamepad;
+    bool virtualControls;
+    HaylenString virtualPrefix;
+} HaylenInputUsersPairing;
+
+// The id of the type of `HaylenInputUsersPairing`, the hash of `haylen.input.Users.Pairing`.
+static const uint64_t HAYLEN_INPUT_USERS_PAIRING_TYPE = 0xEB11A410981E313EULL;
+
+// The gamepad of a user disconnected, in the stage `haylen.stage.input` of the frame that it left.
+typedef struct HaylenInputUsersUserDeviceLost {
+    HaylenStruct header;
+    uint32_t user;
+    uint32_t gamepad;
+} HaylenInputUsersUserDeviceLost;
+
+// The id of the type of `HaylenInputUsersUserDeviceLost`, the hash of `haylen.input.Users.UserDeviceLost`.
+static const uint64_t HAYLEN_INPUT_USERS_USER_DEVICE_LOST_TYPE = 0x86691D4BF151EBF1ULL;
+
+// The name of the type of `HaylenInputUsersUserDeviceLost` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
+static const char HAYLEN_INPUT_USERS_USER_DEVICE_LOST_NAME[] = "UserDeviceLost";
+
+// A gamepad connected again where the gamepad of a lost user was, in the stage `haylen.stage.input` of the frame that it came back.
+typedef struct HaylenInputUsersUserDeviceRegained {
+    HaylenStruct header;
+    uint32_t user;
+    uint32_t gamepad;
+} HaylenInputUsersUserDeviceRegained;
+
+// The id of the type of `HaylenInputUsersUserDeviceRegained`, the hash of `haylen.input.Users.UserDeviceRegained`.
+static const uint64_t HAYLEN_INPUT_USERS_USER_DEVICE_REGAINED_TYPE = 0xA0553A4C1014257CULL;
+
+// The name of the type of `HaylenInputUsersUserDeviceRegained` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
+static const char HAYLEN_INPUT_USERS_USER_DEVICE_REGAINED_NAME[] = "UserDeviceRegained";
+
 // A device that a plugin adds, which receives what the app sends it.
 typedef struct HaylenInputDeviceTable {
     // Runs the motors of the device for a while, where both motors at 0 stop them.
@@ -108,6 +147,23 @@ typedef struct HaylenInputFiltersTable {
     // Removes a filter. The presses it took stay away from the app until they are released.
     HaylenResult (*remove)(void* self, HaylenHandle filter, HaylenError* error);
 } HaylenInputFiltersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputUsersTable`.
+static const char HAYLEN_INPUT_USERS_SERVICE[] = "haylen.input.Users";
+
+// The players of a local multiplayer app, each paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own, which follows its pairing. A user whose gamepad disconnects is lost until a gamepad connects at the same place again. Users and gamepads count from 1.
+typedef struct HaylenInputUsersTable {
+    // Adds a user paired with its devices under an owner, whose end removes it.
+    HaylenResult (*add)(void* self, const HaylenInputUsersPairing* pairing, HaylenOwner owner, uint32_t* result, HaylenError* error);
+    // Pairs a user with other devices, which its action map reads from the next update of the actions on.
+    HaylenResult (*pair)(void* self, uint32_t user, const HaylenInputUsersPairing* pairing, HaylenError* error);
+    // Removes a user, which lets go of its devices. A user that is gone already changes nothing.
+    void (*remove)(void* self, uint32_t user);
+    // Returns the user paired with a gamepad.
+    uint32_t (*getGamepadUser)(void* self, uint32_t gamepad);
+    // Tells whether the gamepad of a user is disconnected.
+    HaylenResult (*isLost)(void* self, uint32_t user, bool* result, HaylenError* error);
+} HaylenInputUsersTable;
 
 #ifdef __cplusplus
 }
