@@ -6,11 +6,6 @@
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
     <application>
-        <!-- The provider of the `haylen-plugins` library creates and loads the plugin class that this entry names when the process starts. -->
-        <meta-data
-            android:name="dev.haylen.plugin.rides-car"
-            android:value="com.haylen.plugins.ridescar.RidesCarPlugin" />
-
         <!-- The car app service that Android Auto and Android Automotive OS bind to for the car display of a navigation app. -->
         <!-- The Car App Library requires this service to be exported without a permission, since the car host binds to it, and the service checks its caller with the host validator of the library in code, as the page https://developer.android.com/training/cars/apps sets, so the lint finding "ExportedService" is ignored on this element alone. -->
         <service

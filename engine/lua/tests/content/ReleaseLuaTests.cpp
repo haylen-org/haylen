@@ -50,7 +50,7 @@ TEST_F(ReleaseLuaTest, RunsModulesPluginsAndAutoloadsFromBytecode) {
         {"source/main.lua", "local menu = require('scenes.menu')\nlocal ads = require('ads')\nloaded = menu.name .. ' ' .. tostring(ads.ready) .. ' ' .. require('state.player').name"},
         {"source/scenes/menu.lua", "return {name = 'menu'}"},
         {"source/state/player.lua", "return {name = 'player'}"},
-        {"plugins/ads/plugin.json", R"({"id": "ads", "version": "1.0.0", "implementations": {"ios": "lua"}})"},
+        {"plugins/ads/plugin.json", R"({"contract": 1, "id": "ads", "version": "1.0.0", "platforms": ["ios"]})"},
         {"plugins/ads/source/init.lua", "return {ready = true}"},
     });
     ASSERT_EQ(engine->getError(), nullptr) << engine->getError()->getMessage();

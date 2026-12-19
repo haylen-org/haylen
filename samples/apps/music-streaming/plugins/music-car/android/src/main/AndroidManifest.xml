@@ -29,10 +29,5 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
-
-        <!-- The provider of the `haylen-plugins` library creates and loads the plugin class that this entry names when the app process starts. -->
-        <meta-data
-            android:name="dev.haylen.plugin.music-car"
-            android:value="com.haylen.plugins.musiccar.MusicCarPlugin" />
     </application>
 </manifest>

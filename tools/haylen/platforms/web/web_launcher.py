@@ -3,8 +3,8 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.development.site_run import SiteRun
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
+from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
-from haylen.platforms.web.web_project import WebProject
 from haylen.platforms.web.web_site import WebSite
 
 
@@ -32,9 +32,12 @@ class WebLauncher:
     def screen_plugins(product: ResolvedProduct) -> list[str]:
         """The plugins whose web modules open screens."""
         found = []
-        for contribution in product.primary.of_type(WebProject.CONTRIBUTION):
-            folder = (contribution.folders[0] / str(contribution.field("path"))).parent
+        for plugin in product.plugins:
+            part = plugin.part(PluginPart.WEB)
+            if part is None:
+                continue
+            folder = (plugin.folder / str(part.field("module"))).parent
             scripts = [path for path in folder.rglob("*") if path.suffix in WebSite.MODULE_SUFFIXES]
             if any(WebLauncher.SCREEN_CALL in path.read_text(encoding="utf-8") for path in scripts):
-                found.append(contribution.owners[0])
+                found.append(plugin.id)
         return found

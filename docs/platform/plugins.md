@@ -6,7 +6,7 @@ This guide is for developers who make native plugins, and for app developers who
 
 A plugin is a folder with three kinds of content:
 
-- A manifest, `plugin.json`, which says what the plugin is and what each platform needs.
+- A manifest, `plugin.json`, which says what the plugin is, which parts it has and what each platform needs.
 - A Lua API under `source/`, which is the same on every platform.
 - A native part for each platform that it supports. Apple platforms take Swift or Objective-C sources with Swift packages, and Android takes a Gradle library module in Kotlin or Java. The web takes ES modules, and the desktops take a CMake project of a C or C++ library.
 
@@ -18,7 +18,7 @@ A plugin is a folder with three kinds of content:
   apple/              Swift and Objective-C sources, compiled into the app targets of the platforms of the plugin.
   android/            Gradle Android library module with build.gradle.kts, src/main/AndroidManifest.xml and its Java or Kotlin sources.
   web/                ES modules, among them the module that plugin.json names.
-  native/             CMake project of a C or C++ library.
+  engine/             CMake project of the C or C++ library of the desktops.
 ```
 
 A plugin needs only the folders of the platforms it supports. The paths in `plugin.json` are relative to the plugin folder and stay inside it, and the tooling checks that each one exists.
@@ -42,12 +42,12 @@ The command `plugin new` copies `templates/plugin/` into a folder named after th
 
 - `plugin.json`, a README and `source/init.lua` with the Lua API.
 - `apple/<Name>Plugin.swift`, the Apple part.
-- The Android module, with the meta-data of its manifest and `<Name>Plugin.kt`.
+- The Android module with `<Name>Plugin.kt`, which the Android part names.
 - `web/<id>.js`, the web module.
-- The CMake project of `native/` with the class `<Name>Plugin` in C++20 and `<Name>.cpp`, its init function. This is the C++ library that the desktop player and the Windows and Linux apps load. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)`, compiles against `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json, and reads and writes its JSON with nlohmann/json, while the C interface of `HaylenNativeApi` stays in the init function and the handlers it registers, which forward to the class. The library takes the id as its name, and its init function takes the id with underscores for its dashes.
-- The files that the repository of a plugin keeps at its root. The file `.gitignore` keeps out the build folders of the Android module and of the CMake project in `native/`, the caches of Gradle and Kotlin, and the files of Finder and the editors. The file `.editorconfig` sets the style of text files, and `.clang-format` sets the C, C++ and Objective-C style of the engine.
+- The CMake project of `engine/` with the class `<Name>Plugin` in C++20 and `<Name>.cpp`, its init function. This is the C++ library that the desktop player and the Windows and Linux apps load. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)`, compiles against `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json, and reads and writes its JSON with nlohmann/json, while the C interface of `HaylenNativeApi` stays in the init function and the handlers it registers, which forward to the class. The library takes the id as its name, and its init function takes the id with underscores for its dashes.
+- The files that the repository of a plugin keeps at its root. The file `.gitignore` keeps out the build folders of the Android module and of the CMake project in `engine/`, the caches of Gradle and Kotlin, and the files of Finder and the editors. The file `.editorconfig` sets the style of text files, and `.clang-format` sets the C, C++ and Objective-C style of the engine.
 
-Each native part answers the method `<id>.echo` and sends the event `<id>.echoed`, so a new plugin works on every platform from its first build. The Lua API wraps both with the plugin handle, and it loads the library of `native/` on the desktops:
+Each native part answers the method `<id>.echo` and sends the event `<id>.echoed`, so a new plugin works on every platform from its first build. The Lua API wraps both with the plugin handle, and it loads the library of `engine/` on the desktops:
 
 ```lua
 -- plugins/my-plugin/source/init.lua, as plugin new writes it.
@@ -102,16 +102,22 @@ The argument `app` after the plugin is the app folder, the current folder by def
 
 ## plugin.json
 
-The manifest says what the plugin is, how it works on each platform, which values the app gives it, and what it brings to the project of each platform. It follows the JSON Schema `tools/haylen/schemas/plugin.schema.json`, and the backend of each platform checks the fields of the contributions of its types.
+The manifest says what the plugin is, which platforms it supports, which parts it has, which values the app gives it, and what it brings to the project of each platform. It follows the JSON Schema `tools/haylen/schemas/plugin.schema.json`, and the backend of each platform checks the fields of the contributions of its types.
 
 ```json
 {
-    "interface": 1,
+    "contract": 41,
     "id": "ads",
     "name": "Ads",
     "version": "1.0.0",
     "description": "Banner, interstitial, rewarded and app open ads with consent.",
-    "implementations": {"ios": "native", "android": "native", "web": "native"},
+    "platforms": ["ios", "android", "web"],
+    "parts": {
+        "lua": {},
+        "apple": {"class": "HaylenAdsPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.ads.AdsPlugin"},
+        "web": {"module": "web/ads.js"}
+    },
     "dependencies": {"consent": "1.2"},
     "permissions": ["tracking"],
     "parameters": {
@@ -121,23 +127,19 @@ The manifest says what the plugin is, how it works on each platform, which value
         "trackingDescription": {"type": "string", "platforms": ["ios"], "default": "Your data is used to show you more relevant ads.", "description": "Text of the App Tracking Transparency prompt."}
     },
     "contributions": [
-        {"type": "appleClass", "platforms": ["ios"], "name": "HaylenAdsPlugin"},
-        {"type": "appleSources", "platforms": ["ios"], "path": "apple"},
         {"type": "swiftPackage", "platforms": ["ios"], "name": "AdsKit", "url": "https://example.com/ads-kit.git", "exactVersion": "2.4.0", "products": ["AdsKit"]},
         {"type": "framework", "platforms": ["ios"], "name": "AppTrackingTransparency.framework"},
         {"type": "infoPlist", "platforms": ["ios"], "values": {"AdsApplicationIdentifier": "${iosAppId}", "NSUserTrackingUsageDescription": "${trackingDescription}", "SKAdNetworkItems": [{"SKAdNetworkIdentifier": "cstr6suwn9.skadnetwork"}]}},
-        {"type": "gradleModule", "platforms": ["android"], "path": "android"},
-        {"type": "manifestPlaceholder", "platforms": ["android"], "name": "haylenAdsAppId", "value": "${androidAppId}"},
-        {"type": "webModule", "platforms": ["web"], "path": "web/ads.js"}
+        {"type": "manifestPlaceholder", "platforms": ["android"], "name": "haylenAdsAppId", "value": "${androidAppId}"}
     ]
 }
 ```
 
 The [reference of `plugin.json`](../reference/plugin-json.md#keys) lists every key of the manifest.
 
-A platform where the plugin works with its Lua API alone runs no native part. There, calls to the native side fail with the code `noHandler`. Every platform with a native part needs a contribution that brings it, and a contribution names only platforms where the plugin has a native part.
+The field `contract` names the oldest version of the [plugin contract](../tools/contract.md) that the plugin was written for, and the tooling refuses a plugin written for a newer contract than the one of the engine. Each part lies in `parts`: `lua` for the Lua API, `apple`, `android` and `web` for the native parts of those platforms, and `engine` for the C++ library of the desktops. A native part applies to every platform of the plugin whose backend reads it, or only to the platforms that its own `platforms` names. A platform where no native part applies runs the Lua API alone, and there calls to the native side fail with the code `noHandler`. A contribution names any platforms that the plugin supports.
 
-The [reference of `plugin.json`](../reference/plugin-json.md) lists the keys of the parameters, the placeholders and every type of contribution with its fields and how it merges.
+The [reference of `plugin.json`](../reference/plugin-json.md) lists the keys of the parts and the parameters, the placeholders and every type of contribution with its fields and how it merges.
 
 ### Validation
 
@@ -146,7 +148,8 @@ The tooling loads every plugin that `haylen.json` lists from where its entry tak
 - An entry with an unknown key, a `path`, `git` or `ref` that is no text, `parameters` that are no object, or a `ref` without `git`.
 - An id whose folder, or the folder or repository that its entry names, has no `plugin.json`.
 - A `plugin.json` whose `id` differs from the key of its entry.
-- Any problem of a `plugin.json`, such as a contribution of an unknown type, a contribution for a platform without a native part, a native part without a contribution that brings it, or a placeholder of an undeclared parameter.
+- Any problem of a `plugin.json`, such as a contribution of an unknown type, a part or a contribution for a platform that `platforms` does not list, a part that no backend reads, `source/init.lua` without the part `lua`, or a placeholder of an undeclared parameter.
+- A plugin written for a newer version of the plugin contract than the one of the engine.
 - A plugin whose dependency `haylen.json` does not list, or lists in an older version or another major version.
 - A permission that two plugins of the app declare.
 - A value for a parameter that the plugin does not declare.
@@ -154,16 +157,16 @@ The tooling loads every plugin that `haylen.json` lists from where its entry tak
 - A required parameter without a value for the platform.
 - A `file` parameter whose file does not exist.
 - Two contributions that conflict, such as one key of `Info.plist` with two values.
-- A plugin whose `implementations` leave out the platform of the target.
+- A plugin whose `platforms` leave out the platform of the target.
 - A plugin of a git repository that `haylen.lock` does not pin, in a Release build.
 
 A parameter applies to the platforms it lists, or to every platform of the plugin when it lists none. So a missing required value and a missing file fail only the builds for those platforms. The same holds for a plugin that a platform does not support: it fails the builds for that platform alone, and the sentence names the platforms that the plugin supports.
 
-The runtime reads `plugin.json` from the package too, for the version, the dependencies, the defaults of the parameters and the Apple class, and fails with a sentence that names the file when one of those has another form than the schema, since the player also runs package folders that the tooling never saw.
+The runtime reads `plugin.json` from the package too, for the version, the dependencies and the defaults of the parameters, and fails with a sentence that names the file when one of those has another form than the schema, since the player also runs package folders that the tooling never saw. The backends of the Apple platforms, Android and the web also write `haylen-plugins.json` into the product. The list carries what a native host needs before the package opens, such as classes, scenes and roles. The `plugin.json` in the package keeps version, dependencies and defaults, which the engine reads on every platform, the desktop and headless players included. They are two different sets of data, not two paths.
 
 ### Load order
 
-Plugins load in the order of `haylen.json`, except that every plugin loads after the plugins of its `dependencies` that the app lists. Two plugins that depend on each other fail the build. The same order loads the plugin classes on Apple platforms, which `haylen-plugins.json` of the app bundle lists, and the plugin classes on Android, which `haylen-plugins.json` of the APK assets lists. It also orders the modules that the web loader imports.
+Plugins load in the order of `haylen.json`, except that every plugin loads after the plugins of its `dependencies` that the app lists. Two plugins that depend on each other fail the build. The same order loads the plugin classes on Apple platforms and Android and the web modules, which `haylen-plugins.json` of each product lists.
 
 ## Use plugins in an app
 
@@ -227,11 +230,11 @@ The backend of every target generates the native project of the app from its tem
 
 The Apple backend generates one XcodeGen project for each target, with one app target for the platform of the target:
 
-1. The app target compiles the folders and files of the `appleSources` contributions where they lie in the plugin folders, which Xcode synchronizes, next to the `sources` of the `apple` section of `haylen.json` and the `cpp` sources of a C++ app.
+1. The app target compiles the `sources` of the Apple parts of the plugins where they lie in the plugin folders, which Xcode synchronizes, next to the `sources` of the `apple` section of `haylen.json` and the `cpp` sources of a C++ app.
 2. It links the products of every `swiftPackage`, which Swift Package Manager of Xcode resolves at their exact versions, the system frameworks of every `framework`, and the shipped frameworks of every `binaryFramework`, embedding the dynamic ones. A framework that the engine already links joins the target once.
 3. It joins the `Info.plist` of the template of the platform with the keys of the engine and the `infoPlist` contributions of the plugins and the app. The `entitlements` contributions make the entitlements of the app, and the `privacy` contributions join the privacy manifest of the engine. Every conflict fails, as [contributions](../reference/plugin-json.md#contributions) describes.
 4. It copies every `appleResource` to the root of the app bundle, runs every `buildScript` as a post-build phase and adds a target for every `appExtension`, which the app embeds.
-5. It writes `haylen-plugins.json` at the root of the app bundle, which lists, in load order, the id, the version and the parameter values of every plugin that brings an `appleClass` or an `appleScene` for the platform, with the class in `class` and the scenes in `scenes`, each with its `role`, `delegateClass` and `sceneClass`. A plugin resource of that name fails the preparation.
+5. It writes `haylen-plugins.json` at the root of the app bundle, which lists, in load order, the id, the version and the parameter values of every plugin whose Apple part names a class or that brings an `appleScene` for the platform, with the class in `class` and the scenes in `scenes`, each with its `role`, `delegateClass` and `sceneClass`. A plugin resource of that name fails the preparation.
 
 Swift sources reach the engine through the bridging header `HaylenBridging.h` of the project. Every `appleScene` joins the scene manifest of `Info.plist`, as [scenes of plugins](#scenes-of-plugins) describes. The runtime reads the plugin classes, their scenes and their order from that list, as [the Apple plugin class](#the-apple-plugin-class) describes. Since every target has a project of its own, a plugin that lists `ios` and leaves out `catalyst` simply brings nothing to the Mac Catalyst app.
 
@@ -239,24 +242,24 @@ Swift sources reach the engine through the bridging header `HaylenBridging.h` of
 
 The Android backend writes the parts of the plugins into the Gradle project that it generates for the app:
 
-1. It copies the library module of every `gradleModule` contribution into `plugins/<id>/` of the project. The file `settings.gradle.kts` includes it as the project `:<id>`, and `app/build.gradle.kts` depends on it. A plugin brings one module. The module of a plugin whose `dependencies` name plugins with modules gets them as `api(project(":<dependency>"))` at the end of its build script, as [dependencies between native parts](#dependencies-between-native-parts) describes.
+1. It copies the library module that the Android part of every plugin names into `plugins/<id>/` of the project. The file `settings.gradle.kts` includes it as the project `:<id>`, and `app/build.gradle.kts` depends on it. A plugin brings one module. The module of a plugin whose `dependencies` name plugins with modules gets them as `api(project(":<dependency>"))` at the end of its build script, as [dependencies between native parts](#dependencies-between-native-parts) describes.
 2. It adds the address of every `mavenRepository` contribution to the repositories of `settings.gradle.kts` and of the build classpath, once and in the order of the plugins.
 3. It puts the plugin marker of every `gradlePlugin` contribution, `<id>:<id>.gradle.plugin:<version>`, on the build classpath of the root `build.gradle.kts`, and `app/build.gradle.kts` applies each one by its id. A `plugins {}` block takes only literal ids, so a list that changes per app goes through the build classpath.
 4. It adds every `manifestPlaceholder` contribution to the `manifestPlaceholders` of `app/build.gradle.kts`, where the manifests of the plugin modules find them when the manifests merge.
 5. It copies the file or folder of every `projectFile` contribution, such as `services.json` for `app/`, to its path in the project.
-6. It writes `app/src/main/assets/haylen-plugins.json`, which lists the id, the version and the parameter values of every plugin with a native part on Android, in load order, with the plugin class that the `dev.haylen.plugin.<id>` meta-data of its module names in `class`.
+6. It writes `app/src/main/assets/haylen-plugins.json`, which lists the id, the version and the parameter values of every plugin with a native part on Android, in load order, with the plugin class that its Android part names in `class`.
 
-The manifest of every module merges into the app, with its permissions, its `dev.haylen.plugin.<id>` meta-data and its other entries, together with the manifests of the libraries that the module depends on. Every plugin module depends on `dev.haylen:haylen-plugins`. Its manifest declares the provider that loads the plugin classes that the meta-data names when the app process starts, as [the Android plugin class](#the-android-plugin-class) describes. So an app without plugins has no provider. A permission that `removedPermissions` of `platforms.android.manifest` in `haylen.json` removes stays out of the merged manifest. The verification of the built app warns about every plugin that needs it, and the plugin answers with `unsupported` at run time.
+The manifest of every module merges into the app, with its permissions and its other entries, together with the manifests of the libraries that the module depends on. Every plugin module depends on `dev.haylen:haylen-plugins`. Its manifest declares the provider that loads the plugin classes that `haylen-plugins.json` names when the app process starts, as [the Android plugin class](#the-android-plugin-class) describes. So an app without plugins has no provider. A permission that `removedPermissions` of `platforms.android.manifest` in `haylen.json` removes stays out of the merged manifest. The verification of the built app warns about every plugin that needs it, and the plugin answers with `unsupported` at run time.
 
 #### Web
 
-The web backend copies the folder of the module of every `webModule` contribution to `plugins/<id>/` of the site. It lists `{id, version, parameters, module}` in `haylen-plugins.json` at the root of the site, in load order, where `parameters` holds the values of the parameters of the plugin with the defaults applied and `module` is the path of its module in the site. The page downloads the list together with `config.json`.
+The web backend copies the folder of the module that the web part of every plugin names to `plugins/<id>/` of the site. It lists `{id, version, parameters, module}` in `haylen-plugins.json` at the root of the site, in load order, where `parameters` holds the values of the parameters of the plugin with the defaults applied and `module` is the path of its module in the site. The page downloads the list together with `config.json`.
 
-The loader maps `haylen-plugin:<id>` to the module of every plugin in an import map of the page, so the module of a plugin imports the module of a plugin it depends on by that name. It imports every module while the runtime downloads. Once the runtime exists, and before the app starts, it calls the default export of each module, `load(context)`, in load order. It passes the context that `Module.haylen.createPluginContext(id, parameters)` of the runtime makes with the `parameters` of the plugin, which the module reads as `context.parameters`, and it waits for the promise that `load` may return. A module that fails to import, or a `load` that fails, keeps the app from starting and shows the error on the loading page. A page served with `Cross-Origin-Opener-Policy: same-origin` cuts the popups of screens off from the app. So `haylen app run --target web --coop same-origin` refuses to serve an app whose plugin modules register screens, and names them.
+The page side of the runtime, `haylen-page.js`, maps `haylen-plugin:<id>` to the module of every plugin in an import map of the page, so the module of a plugin imports the module of a plugin it depends on by that name. It imports every module while the runtime downloads. Once the runtime exists, and before the app starts, it calls the default export of each module, `load(context)`, in load order. It passes the context that `Module.haylen.createPluginContext(id, parameters)` of the runtime makes with the `parameters` of the plugin, which the module reads as `context.parameters`, and it waits for the promise that `load` may return. A module that fails to import, or a `load` that fails, keeps the app from starting and shows the error on the loading page. A page served with `Cross-Origin-Opener-Policy: same-origin` cuts the popups of screens off from the app. So `haylen app run --target web --coop same-origin` refuses to serve an app whose plugin modules register screens, and names them.
 
 #### Native libraries
 
-The [`nativeLibrary` contribution](../reference/plugin-json.md#native-library-contributions) of a plugin joins the native libraries of the app, so the backend builds and places it like an entry of the `native` section of `haylen.json`, as the [native code guide](native.md#packaging-libraries-with-an-app) describes. The desktop player, the Windows and Linux apps, the Apple apps and Android receive it, on the platforms it lists.
+The [`engine` part](../reference/plugin-json.md#parts) of a plugin joins the native libraries of the app as a dynamic library named after the plugin, whose init function is its `entry`, so the backend builds and places it like an entry of the `native` section of `haylen.json`, as the [native code guide](native.md#packaging-libraries-with-an-app) describes. The desktop player, the Windows and Linux apps and the macOS app receive it, on the platforms of the part.
 
 #### C++ apps
 
@@ -946,12 +949,18 @@ The engine owns, asks for and answers no permission. A capability that a platfor
 
 ```json
 {
-    "interface": 1,
+    "contract": 41,
     "id": "camera",
     "name": "Camera",
     "version": "1.0.0",
     "description": "The camera into a video stream.",
-    "implementations": {"ios": "native", "android": "native", "web": "native"},
+    "platforms": ["ios", "android", "web"],
+    "parts": {
+        "lua": {},
+        "apple": {"class": "CameraPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.camera.CameraPlugin"},
+        "web": {"module": "web/camera.js"}
+    },
     "permissions": ["camera"]
 }
 ```
@@ -960,14 +969,14 @@ The plugin asks the system for its permission through the API of each platform b
 
 ## The Apple part
 
-The Apple part of a plugin is Swift or Objective-C in the folder of its `appleSources` contribution. It compiles into the app for the platforms that the contribution lists, next to the files of the app. The bridging header `HaylenBridging.h` of the generated project imports `haylen/platform/apple/HaylenBridge.h` and `haylen/platform/apple/HaylenPlugin.h`. So Swift sources reach the whole plugin API without imports of their own. Objective-C sources import `HaylenPlugin.h`.
+The Apple part of a plugin is Swift or Objective-C in the folder or file that `sources` of the `apple` part names. It compiles into the app for the Apple platforms of the part, next to the files of the app. The bridging header `HaylenBridging.h` of the generated project imports `haylen/platform/apple/HaylenBridge.h` and `haylen/platform/apple/HaylenPlugin.h`. So Swift sources reach the whole plugin API without imports of their own. Objective-C sources import `HaylenPlugin.h`.
 
 ### The Apple plugin class
 
-The `name` of the `appleClass` contribution names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads `haylen-plugins.json` at the root of the resources of the app, which the Apple backend writes with the plugins that bring a class or a scene for the platform, in [load order](#load-order). The list sits outside the package, so the runtime reads it without opening a protected release, and an executable that CMake builds, such as the desktop player, carries none and loads no plugin class. That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class that the list names for each plugin, once, with `init`. It calls `loadWithContext:`, `load(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `bridge.plugins()` show in Lua.
+The `class` of the `apple` part names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads `haylen-plugins.json` at the root of the resources of the app, which the Apple backend writes with the plugins that bring a class or a scene for the platform, in [load order](#load-order). The list sits outside the package, so the runtime reads it without opening a protected release, and an executable that CMake builds, such as the desktop player, carries none and loads no plugin class. That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class that the list names for each plugin, once, with `init`. It calls `loadWithContext:`, `load(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `bridge.plugins()` show in Lua.
 
-- A plugin without a class for the destination, such as a plugin whose `appleClass` lists `ios` alone on Mac Catalyst, is skipped without a message, and runs without a native class there.
-- A class that is missing on a platform that its contribution lists is logged as an error. The error names the class and the plugin, and says that the `appleSources` of the plugin do not define it, or that a Swift class of them names itself without `@objc`. A class that does not conform to `HaylenPlugin` is logged as an error too. The plugin then runs without its native part.
+- A plugin without a class for the destination, such as a plugin whose `apple` part lists `ios` alone on Mac Catalyst, is left out of the list, and runs without a native class there.
+- A class that the app lacks is logged as an error. The error names the class and the plugin, and says that the `sources` of the Apple part do not define it, or that a Swift class of them names itself without `@objc`. A class that does not conform to `HaylenPlugin` is logged as an error too. The plugin then runs without its native part.
 
 The desktop player bundles no package, since it runs the package that its command line names. So it creates no plugin classes, and it runs the [desktop part](#the-desktop-part) of the plugins instead. The macOS app built from the Apple template runs the Apple part.
 
@@ -1084,8 +1093,6 @@ UIKit runs an app in scenes, and each scene has a role. The engine runs the scen
 
 ```json
 "contributions": [
-    {"type": "appleClass", "platforms": ["ios"], "name": "CarPlugin"},
-    {"type": "appleSources", "platforms": ["ios"], "path": "apple"},
     {"type": "framework", "platforms": ["ios"], "name": "CarPlay.framework"},
     {
         "type": "appleScene",
@@ -1207,8 +1214,6 @@ The `infoPlist`, `entitlements` and `privacy` contributions merge into the files
 
 ```json
 "contributions": [
-    {"type": "appleClass", "platforms": ["ios", "macos"], "name": "PushPlugin"},
-    {"type": "appleSources", "platforms": ["ios", "macos"], "path": "apple"},
     {"type": "framework", "platforms": ["ios", "macos"], "name": "UserNotifications.framework"},
     {
         "type": "infoPlist",
@@ -1251,7 +1256,7 @@ try context.emit("purchaseUpdated", Purchase(product: "coins", token: transactio
 
 ## The Android part
 
-The Android part of a plugin is the Android library module that its `gradleModule` contribution names. The Android backend includes it in the Gradle project that it generates for the app, as [Android](#android) describes. The module depends on `dev.haylen:haylen-plugins`, which brings the engine library with the AndroidX libraries it declares, AppCompat, the activity library and core, and the provider that loads plugins. Its manifest names the plugin class in a meta-data entry of its `<application>`, whose name is `dev.haylen.plugin.` followed by the id of the plugin:
+The Android part of a plugin is the Android library module that `module` of the `android` part names. The Android backend includes it in the Gradle project that it generates for the app, as [Android](#android) describes. The module depends on `dev.haylen:haylen-plugins`, which brings the engine library with the AndroidX libraries it declares, AppCompat, the activity library and core, and the provider that loads plugins. The `class` of the `android` part names the plugin class:
 
 ```kotlin
 // plugins/share-sheet/android/build.gradle.kts
@@ -1263,13 +1268,11 @@ dependencies {
 }
 ```
 
-```xml
-<!-- plugins/share-sheet/android/src/main/AndroidManifest.xml -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
-        <meta-data android:name="dev.haylen.plugin.share-sheet" android:value="com.haylen.plugins.sharesheet.ShareSheetPlugin" />
-    </application>
-</manifest>
+```json
+"parts": {
+    "lua": {},
+    "android": {"module": "android", "class": "com.haylen.plugins.sharesheet.ShareSheetPlugin"}
+}
 ```
 
 ### Engine libraries
@@ -1283,13 +1286,13 @@ The engine library declares only what every app needs. The parts that only some 
 | `dev.haylen:haylen-links` | The activity that receives links and notification taps, `HaylenLinkActivity`, exported so that plugins add their intent filters to it, as [links and notifications](#links-and-notifications) describes. | Plugins that receive links or post notifications. |
 | `dev.haylen:haylen-coroutines` | Handlers written as suspending functions, `HaylenCoroutines.register` for the app and for a plugin, with `kotlinx-coroutines-android` as an API. | Kotlin plugins and apps with suspending handlers. |
 
-An app whose plugins bring no provider and no link activity has no exported component besides its launcher activity. `HaylenActivity` logs an error with the tag `haylen` when the manifest names plugins in `dev.haylen.plugin.<id>` meta-data while the provider never ran. That happens when no plugin module depends on `dev.haylen:haylen-plugins`.
+An app whose plugins bring no provider and no link activity has no exported component besides its launcher activity. `HaylenActivity` logs an error with the tag `haylen` when `haylen-plugins.json` names plugin classes while the provider never ran. That happens when no plugin module depends on `dev.haylen:haylen-plugins`.
 
 ### The Android plugin class
 
 A plugin class extends `dev.haylen.HaylenPlugin` and has a public constructor without parameters. `HaylenPluginProvider`, a content provider that the manifest of `dev.haylen:haylen-plugins` declares, starts with the app process, before `Application.onCreate`. Its `initOrder` is 50, so the providers that SDKs start with at 100 have run by then.
 
-The provider reads every `dev.haylen.plugin.<id>` entry of the merged manifest. It creates each class once and calls `onLoad` with the context of the plugin, in the [load order](#load-order) that `haylen-plugins.json` of the APK assets lists. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version and the parameter values of every plugin with an Android part. The runtime never reads `haylen.json` or a `plugin.json`, which a protected release keeps in its encrypted app domain. A plugin class that the file does not list loads after the listed ones, without parameter values. The engine receives the ids of the plugins that loaded, which `handle.native` and `bridge.plugins()` show in Lua.
+The provider reads `haylen-plugins.json` of the APK assets. It creates the class of each plugin that the file names once and calls `onLoad` with the context of the plugin, in the [load order](#load-order) of the file. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version, the parameter values and the class of every plugin with an Android part. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps in its encrypted app domain. The engine receives the ids of the plugins that loaded, which `handle.native` and `bridge.plugins()` show in Lua.
 
 - Some classes cannot be found or created, such as a class that the module lacks or one without a public constructor without parameters. Such a class is logged as an error with the tag `haylen` that names the class and the plugin. So is a class that does not extend `HaylenPlugin`. The plugin then runs without its native part.
 - An `onLoad` that throws is logged the same way. The methods it registered go away, and the plugin runs without its native part.
@@ -1613,7 +1616,7 @@ The overlay places the element again whenever the canvas, the page or the elemen
 
 ## The desktop part
 
-The desktop part of a plugin is a C++ library in `native/`, which its [`nativeLibrary` contribution](../reference/plugin-json.md#native-library-contributions) names. The desktop player and the Windows and Linux apps load it. They have no registry of plugin classes, so the library is the native part there. The Lua API loads it with `native.load(id, {init = '<id with underscores>_haylen_init'})`, which hands the init function the [C interface of the engine](../lua-api/native.md#the-c-interface-of-the-engine). Through that interface the library:
+The desktop part of a plugin is a C++ library in `engine/`, which its [engine part](../reference/plugin-json.md#parts) names with the folder of its CMake project and its init function. The desktop player and the Windows and Linux apps load it. They have no registry of plugin classes, so the library is the native part there. The Lua API loads it with `native.load(id, {init = '<id with underscores>_haylen_init'})`, which hands the init function the [C interface of the engine](../lua-api/native.md#the-c-interface-of-the-engine). Through that interface the library:
 
 - Registers the methods of the plugin with `registerHandler`, whose handlers run on the frame thread, and answers them from any thread with `resolve`, among them the check and the request of the [permissions](#permissions) that the plugin owns.
 - Sends events with `emit`.
@@ -1626,7 +1629,7 @@ Native libraries receive no parameters, since they have no context. So the Lua A
 The library is a CMake project that finds the installed SDK of the engine with `find_package(haylen CONFIG REQUIRED)` and links `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json. The backend builds the target named after the id of the plugin as a shared library against the SDK of the machine. The code is C++20: a class holds the plugin, and the init function, the only `extern "C"` symbol, forwards to it. Handlers read and write their JSON with nlohmann/json, and no exception crosses the C interface of the engine.
 
 ```cmake
-# plugins/my-plugin/native/CMakeLists.txt
+# plugins/my-plugin/engine/CMakeLists.txt
 cmake_minimum_required(VERSION 3.28...4.4)
 project(my-plugin LANGUAGES CXX)
 
@@ -1639,7 +1642,7 @@ set_target_properties(my-plugin PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRE
 ```
 
 ```cpp
-// plugins/my-plugin/native/MyPlugin.cpp
+// plugins/my-plugin/engine/MyPlugin.cpp
 #include "MyPluginPlugin.hpp"
 
 #if defined(_WIN32)
@@ -1654,7 +1657,7 @@ extern "C" MY_PLUGIN_EXPORT int my_plugin_haylen_init(const HaylenNativeApi* api
 ```
 
 ```cpp
-// plugins/my-plugin/native/MyPluginPlugin.cpp
+// plugins/my-plugin/engine/MyPluginPlugin.cpp
 #include "MyPluginPlugin.hpp"
 
 int MyPluginPlugin::initialize(const HaylenNativeApi* api) {
@@ -1716,12 +1719,12 @@ It also simulates the SDKs that real plugins bring, with the same APIs alone: a 
 
 | File | What it shows |
 | --- | --- |
-| [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, eight parameters with defaults, and the frameworks `UserNotifications.framework`, `AVFoundation.framework`, `CoreLocation.framework` and `MapKit.framework` of the Apple part. It puts `${urlScheme}` in the `CFBundleURLTypes` of `infoPlist` and in the Android placeholder `nativeDemoUrlScheme`, and `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `nativeLibrary` contribution builds the library of `native/` for the desktops. |
+| [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, eight parameters with defaults, and the frameworks `UserNotifications.framework`, `AVFoundation.framework`, `CoreLocation.framework` and `MapKit.framework` of the Apple part. It puts `${urlScheme}` in the `CFBundleURLTypes` of `infoPlist` and in the Android placeholder `nativeDemoUrlScheme`, and `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `engine` part builds the library of `engine/` for the desktops. |
 | [`source/init.lua`](../../samples/tests/plugins/native-demo/source/init.lua) | The Lua API on the plugin handle, the load of the C++ library where no other native part loaded, and the `start` call that tells the native part of every new app. |
 | [`apple/`](../../samples/tests/plugins/native-demo/apple) | `NativeDemoPlugin.swift`, the plugin class and the delegate of the notification center, which also draws its image, asks the system for the camera, the microphone, the location and notifications before it uses them, schedules notifications and checks its requirements. `NativeDemoScene.swift` draws the picture of the plugin with CoreGraphics, an island with a palm under the sun in a sea with waves, for the image and the video. `NativeDemoBanner.swift`, `NativeDemoScreen.swift`, `NativeDemoPicker.swift` and `NativeDemoConfirm.swift` serve both UIKit and AppKit. `NativeDemoConfirmView.swift` is the SwiftUI screen. `NativeDemoVideo.swift` and `NativeDemoTone.swift` feed the streams from dispatch queues. The simulations of SDKs are `NativeDemoDevice.swift`, for the camera, the microphone, the location, the map, sharing and other apps, `NativeDemoStore.swift`, for the store, the ads and the sign-in, and `NativeDemoSheet.swift`, the alert and the sheet of their screens. |
 | [`android/`](../../samples/tests/plugins/native-demo/android) | The library module with its manifest and its dependencies on `dev.haylen:haylen-plugins` and `dev.haylen:haylen-links`. `NativeDemoPlugin.kt` is the plugin class, which also draws its image and schedules notifications, and `NativeDemoAccess.kt` asks Android for the camera, the microphone, the location and notifications through screens of the plugin. `NativeDemoScene.kt` draws the same picture with a `Canvas`. `NativeDemoBanner.kt`, `NativeDemoScreen.kt`, `NativeDemoConfirm.kt` and `NativeDemoConfirmActivity.kt` hold the views, the contract and the AndroidX activity of the confirm screen. `NativeDemoNotifier.kt` posts the notifications. `NativeDemoVideo.kt` and `NativeDemoTone.kt` feed the streams from threads of their own. The simulations of SDKs are `NativeDemoDevice.kt`, for the camera, the microphone, the location, sharing and other apps, `NativeDemoMap.kt`, the drawn map, and `NativeDemoStore.kt`, for the store, the ads and the sign-in. |
 | [`web/`](../../samples/tests/plugins/native-demo/web) | `native-demo.js`, the web module, `simulations.js`, the simulations of SDKs, `demo-shared.js`, what both share, and `screen.html`, the confirm page of its popup and redirect screens. |
-| [`native/`](../../samples/tests/plugins/native-demo/native) | `CMakeLists.txt`, `NativeDemo.cpp`, the init function, and the class `NativeDemoPlugin`, the library of the desktops, with the picture of `NativeDemoPicture`, the PNG encoder of `NativeDemoPng` and the threads that feed its streams. `NativeDemoScreen.cpp` and `NativeDemoScreen.mm` hold the windows of its confirm screen, and `NativeDemoStore` holds the store, the ads and the sign-in. |
+| [`engine/`](../../samples/tests/plugins/native-demo/engine) | `CMakeLists.txt`, `NativeDemo.cpp`, the init function, and the class `NativeDemoPlugin`, the library of the desktops, with the picture of `NativeDemoPicture`, the PNG encoder of `NativeDemoPng` and the threads that feed its streams. `NativeDemoScreen.cpp` and `NativeDemoScreen.mm` hold the windows of its confirm screen, and `NativeDemoStore` holds the store, the ads and the sign-in. |
 
 ### Its Lua API
 

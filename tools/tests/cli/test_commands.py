@@ -487,7 +487,7 @@ class CommandsTest:
 
         # A project that fails to resolve, such as one whose plugin does not support the target, fails before any SDK builds.
         broken = fixture.app({"plugins": {"kit": {}}}, name="broken")
-        fixture.plugin(broken, "kit", {"implementations": {"elsewhere": "lua"}})
+        fixture.plugin(broken, "kit", {"platforms": ["elsewhere"]})
         with pytest.raises(UnsupportedTargetError, match='The plugin "kit" does not support "fake"'):
             session.pipeline.resolve(ProductRequest(broken, "fake", Configuration.DEBUG, Configuration.RELEASE, ("x86_64",)), build_sdk=True)
         assert len(requests) == 1

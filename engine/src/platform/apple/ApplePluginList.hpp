@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
-#include "platform/PluginManifest.hpp"
+#include "platform/PluginScenes.hpp"
 
 namespace haylen::platform {
 
@@ -17,7 +17,7 @@ class ApplePluginList final {
     struct Plugin {
         std::string id;
         std::optional<std::string> className;
-        std::vector<PluginManifest::AppleScene> scenes;
+        std::vector<PluginScenes::Declaration> scenes;
         core::Json parameters;
     };
 

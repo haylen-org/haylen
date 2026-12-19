@@ -341,8 +341,8 @@ TEST(PlatformLuaTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
     // clang-format off
     test::LuaFixture fixture({
         {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"ads-kit": {"parameters": {"testMode": true}}, "sign-in": {}}})"},
-        {"plugins/ads-kit/plugin.json", R"({"id": "ads-kit", "version": "1.2.0", "implementations": {"ios": "lua"}, "parameters": {"testMode": {"type": "boolean", "default": false}, "placement": {"type": "string", "default": "bottom"}, "appId": {"type": "string"}}})"},
-        {"plugins/sign-in/plugin.json", R"({"id": "sign-in", "version": "2.0", "implementations": {"ios": "lua"}})"},
+        {"plugins/ads-kit/plugin.json", R"({"contract": 1, "id": "ads-kit", "version": "1.2.0", "platforms": ["ios"], "parameters": {"testMode": {"type": "boolean", "default": false}, "placement": {"type": "string", "default": "bottom"}, "appId": {"type": "string"}}})"},
+        {"plugins/sign-in/plugin.json", R"({"contract": 1, "id": "sign-in", "version": "2.0", "platforms": ["ios"]})"},
         {"plugins/ads-kit/source/init.lua", "local handle = require('haylen.platform').plugin('ads-kit') return {handle = handle}"},
     });
     // clang-format on
@@ -387,13 +387,13 @@ TEST(PlatformLuaTest, ExplainsPluginManifestsItCannotRead) {
     test::LuaFixture fixture({
         {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"broken": {}, "unversioned": {}}})"},
         {"plugins/broken/plugin.json", "{"},
-        {"plugins/unversioned/plugin.json", R"({"id": "unversioned"})"},
+        {"plugins/unversioned/plugin.json", R"({"contract": 1, "id": "unversioned", "platforms": ["ios"]})"},
     });
     // clang-format on
     fixture.runLua("platform = require('haylen.platform')");
     EXPECT_NE(fixture.lua("platform.plugin('broken')").find("The file \"plugins/broken/plugin.json\" is not valid JSON, since it ends before its last value is complete."), std::string::npos);
     EXPECT_NE(fixture.lua("platform.plugins()").find("The file \"plugins/broken/plugin.json\" is not valid JSON, since it ends before its last value is complete."), std::string::npos);
-    fixture.package().setFile("plugins/broken/plugin.json", test::TestFiles::bytes(R"({"id": "broken", "version": "1", "implementations": {"ios": "lua"}})"));
+    fixture.package().setFile("plugins/broken/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "broken", "version": "1", "platforms": ["ios"]})"));
     EXPECT_NE(fixture.lua("platform.plugin('unversioned')").find("The file \"plugins/unversioned/plugin.json\" of the package has no version."), std::string::npos);
 }
 

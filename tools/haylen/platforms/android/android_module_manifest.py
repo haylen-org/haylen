@@ -4,14 +4,12 @@ from pathlib import Path
 
 
 class AndroidModuleManifest:
-    """The manifest of the Android library module of a plugin, read for what it brings to the merged manifest of the app, its permissions, its components and its meta-data, and for the plugin class that its meta-data names, with the names that start with a dot completed by the namespace of the module."""
+    """The manifest of the Android library module of a plugin, read for what it brings to the merged manifest of the app, its permissions, its components and its meta-data, with the names that start with a dot completed by the namespace of the module."""
 
     ANDROID = "{http://schemas.android.com/apk/res/android}"
     TOOLS = "{http://schemas.android.com/tools}"
     COMPONENTS = ("activity", "activity-alias", "service", "receiver", "provider")
     NAMESPACE = re.compile(r'namespace\s*=\s*"([^"]+)"')
-    # The prefix of the meta-data entry whose value names the plugin class of the module.
-    PLUGIN_CLASS = "dev.haylen.plugin."
 
     @staticmethod
     def needs(module: Path) -> list[tuple[str, str]]:
@@ -26,14 +24,6 @@ class AndroidModuleManifest:
                 continue
             needs.append((element.tag, AndroidModuleManifest.completed(module, name)))
         return needs
-
-    @staticmethod
-    def plugin_class(module: Path, identifier: str) -> str | None:
-        """The plugin class that the `dev.haylen.plugin.<id>` meta-data of the module names, or nothing for a module without one."""
-        for element in AndroidModuleManifest.root(module).iter("meta-data"):
-            if element.get(f"{AndroidModuleManifest.ANDROID}name") == AndroidModuleManifest.PLUGIN_CLASS + identifier:
-                return AndroidModuleManifest.completed(module, element.get(f"{AndroidModuleManifest.ANDROID}value", ""))
-        return None
 
     @staticmethod
     def root(module: Path) -> xml.etree.ElementTree.Element:

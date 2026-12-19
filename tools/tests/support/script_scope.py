@@ -114,7 +114,7 @@ class ScriptScope:
 
     @staticmethod
     def plugin_module(root: Path, name: str, plugin: str) -> str | None:
-        """The web module of the plugin `plugin` that a module of the plugins folder of `name` imports, by the `webModule` of its `plugin.json`, as the import map of the page resolves it."""
+        """The web module of the plugin `plugin` that a module of the plugins folder of `name` imports, by the `module` of the web part of its `plugin.json`, as the import map of the page resolves it."""
         parts = name.split("/")
         if "plugins" not in parts:
             return None
@@ -123,9 +123,9 @@ class ScriptScope:
         manifest = root / folder / "plugin.json"
         if not manifest.is_file():
             return None
-        contributions = json.loads(manifest.read_text(encoding="utf-8")).get("contributions", [])
-        module = next((entry for entry in contributions if entry.get("type") == "webModule"), None)
-        return posixpath.normpath(f"{folder}/{module['path']}") if module else None
+        declared = json.loads(manifest.read_text(encoding="utf-8")).get("parts", {})
+        web = declared.get("web")
+        return posixpath.normpath(f"{folder}/{web['module']}") if web else None
 
     @staticmethod
     def imports(root: Path, name: str, text: str) -> list[str]:

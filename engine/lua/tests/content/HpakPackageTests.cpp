@@ -49,7 +49,7 @@ class HpakPackageTest : public ::testing::Test {
         text("haylen.json", R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "plugins": {"ads": {}}})");
         text("source/main.lua", "local menu = require('scenes.menu')\nlocal assets = require('haylen.assets')\nloaded = menu.name .. ' ' .. assets.json('data/config.json').level .. ' ' .. assets.fileSize('world/terrain.bin')");
         text("source/scenes/menu.lua", "return {name = 'menu'}");
-        text("plugins/ads/plugin.json", R"({"id": "ads", "version": "1.0.0", "implementations": {"ios": "lua"}})");
+        text("plugins/ads/plugin.json", R"({"contract": 1, "id": "ads", "version": "1.0.0", "platforms": ["ios"]})");
         text("plugins/ads/source/init.lua", "return {}");
         text("content/data/config.json", R"({"level": 3})");
         text("content/empty.txt", "");

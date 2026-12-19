@@ -33,7 +33,8 @@ class ReleasePackage:
         plugins = PluginResolver(app, source)
         platform = target.platform
         loaded = plugins.load(Configuration.RELEASE)
-        resolved = plugins.for_platform(loaded, platform, ProjectResolver.contribution_types(registry, platform))
+        reads = registry.entry(target.name).description.plugin_parts
+        resolved = plugins.for_platform(loaded, platform, ProjectResolver.contribution_types(registry, platform), reads)
         return ReleasePackage(app, PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}))
 
     @property

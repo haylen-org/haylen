@@ -155,7 +155,7 @@ TEST_F(HotReloadPluginTest, ReloadsTheLuaOfAPluginInPlace) {
     const test::TemporaryDirectory directory;
     directory.write("hot/haylen.json", R"({"name": "Hot", "plugins": {"ads": {}}})");
     directory.write("hot/source/main.lua", "ads = require('ads')");
-    directory.write("hot/plugins/ads/plugin.json", R"({"id": "ads", "version": "1.0.0", "implementations": {"ios": "lua"}})");
+    directory.write("hot/plugins/ads/plugin.json", R"({"contract": 1, "id": "ads", "version": "1.0.0", "platforms": ["ios"]})");
     directory.write("hot/plugins/ads/source/init.lua", "return {show = function() return 'v1' end}");
     WatchedEngine watched(directory.getPath() / "hot", std::make_unique<lua::Application>());
     lua_State* L = watched.get().getService<lua::ScriptPlugin>().getState();

@@ -31,7 +31,7 @@ import java.nio.ByteBuffer
 import java.util.UUID
 import org.json.JSONObject
 
-// Native part of the Native Demo plugin on Android, built on the views, dialogs and intents of the platform alone, with the simulations of SDKs in `NativeDemoDevice` and `NativeDemoStore`. The `haylen` library creates it from the meta-data of its manifest and loads it when the app process starts.
+// Native part of the Native Demo plugin on Android, built on the views, dialogs and intents of the platform alone, with the simulations of SDKs in `NativeDemoDevice` and `NativeDemoStore`. The `haylen` library creates it from the class that `haylen-plugins.json` names and loads it when the app process starts.
 class NativeDemoPlugin : HaylenPlugin() {
     private lateinit var context: HaylenPluginContext
     private val mainThread = Handler(Looper.getMainLooper())

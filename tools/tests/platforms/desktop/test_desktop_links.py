@@ -21,7 +21,7 @@ class DesktopLinksTest:
         app = fixture.app({"name": 'Tiny "Island"', "identifier": "com.haylen.app.island", "plugins": {"links": {}}}, "tiny-island")
         contributions = [{"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "${scheme}"}, {"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "island"}]
         parameters = {"scheme": {"type": "string", "default": "island-links", "description": "The scheme."}}
-        fixture.plugin(app, "links", {"windows": "native", "linux": "native"}, contributions, parameters=parameters)
+        fixture.plugin(app, "links", ["windows", "linux"], contributions, parameters=parameters)
         return app
 
     def test_plugins_declare_the_url_schemes_of_their_links_on_the_desktops(self, fixture: DesktopFixture):
@@ -30,7 +30,7 @@ class DesktopLinksTest:
 
     def test_a_url_scheme_has_the_form_of_a_scheme(self, fixture: DesktopFixture):
         app = fixture.app({"plugins": {"links": {}}}, "island")
-        fixture.plugin(app, "links", {"linux": "native"}, [{"type": "urlScheme", "platforms": ["linux"], "scheme": "1island"}])
+        fixture.plugin(app, "links", ["linux"], [{"type": "urlScheme", "platforms": ["linux"], "scheme": "1island"}])
         with pytest.raises(UnsupportedTargetError, match='The key "scheme" has the value "1island", which does not have the form the key takes'):
             fixture.resolve(app, "linux")
 

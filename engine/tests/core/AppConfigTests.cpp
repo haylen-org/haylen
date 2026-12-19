@@ -337,7 +337,7 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
         EXPECT_STREQ(error.what(), "The plugin \"ads\" in \"haylen.json\" has no \"plugins/ads/plugin.json\" in the package.");
     }
 
-    package.setFile("plugins/ads/plugin.json", test::TestFiles::bytes(R"({"id": "ads"})"));
+    package.setFile("plugins/ads/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "ads", "version": "1.0.0", "platforms": ["ios"]})"));
     EXPECT_EQ(AppConfig::fromPackage(package).plugins.size(), 1U);
 
     package.setFile("haylen.json", test::TestFiles::bytes(R"({"plugins": {"ads": {}, "camera": {"path": "../plugins/camera"}}})"));
@@ -348,7 +348,7 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
         EXPECT_STREQ(error.what(), "The plugin \"camera\" in \"haylen.json\" comes from a \"path\" or a \"git\" repository, so the package has no \"plugins/camera/plugin.json\". Run the app with \"haylen app run\", which places every plugin in the package wherever it comes from.");
     }
 
-    package.setFile("plugins/camera/plugin.json", test::TestFiles::bytes(R"({"id": "camera"})"));
+    package.setFile("plugins/camera/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "camera", "version": "1.0.0", "platforms": ["ios"]})"));
     EXPECT_EQ(AppConfig::fromPackage(package).plugins.size(), 2U);
 }
 

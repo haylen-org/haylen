@@ -55,12 +55,13 @@ class ToolingFixture:
         (folder / "source").mkdir(parents=True, exist_ok=True)
         (folder / "source" / "init.lua").write_text("return {}\n", encoding="utf-8")
         manifest = {
-            "interface": 1,
+            "contract": 1,
             "id": identifier,
             "name": identifier.title(),
             "version": "1.0.0",
             "description": "A plugin of the tests.",
-            "implementations": {"fake": "lua"},
+            "platforms": ["fake"],
+            "parts": {"lua": {}},
             **document,
         }
         (folder / "plugin.json").write_text(json.dumps(manifest, indent=4), encoding="utf-8")

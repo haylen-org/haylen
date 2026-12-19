@@ -65,12 +65,12 @@ TEST(EnvironmentTest, RequiresTheModulesOfThePluginsOfTheApp) {
     // clang-format off
     test::LuaFixture fixture({
         {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"ads-kit": {}}})"},
-        {"plugins/ads-kit/plugin.json", R"({"id": "ads-kit", "version": "1.0.0", "implementations": {"ios": "lua"}})"},
+        {"plugins/ads-kit/plugin.json", R"({"contract": 1, "id": "ads-kit", "version": "1.0.0", "platforms": ["ios"]})"},
         {"plugins/ads-kit/source/init.lua", "return {name = 'ads', banner = require('ads-kit.banner').name}"},
         {"plugins/ads-kit/source/banner.lua", "return {name = 'banner'}"},
         {"plugins/ads-kit/source/formats/init.lua", "return {name = 'formats'}"},
         {"plugins/ads-kit/source/broken.lua", "return {"},
-        {"plugins/other/plugin.json", R"({"id": "other", "version": "1.0.0", "implementations": {"ios": "lua"}})"},
+        {"plugins/other/plugin.json", R"({"contract": 1, "id": "other", "version": "1.0.0", "platforms": ["ios"]})"},
         {"plugins/other/source/init.lua", "return {}"},
         {"source/main.lua", "ads = require('ads-kit')"},
     });
@@ -92,7 +92,7 @@ TEST(EnvironmentTest, StopsAnAppWhoseModuleHasTheNameOfAPlugin) {
         // clang-format off
         test::LuaFixture fixture({
             {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"ads-kit": {}}})"},
-            {"plugins/ads-kit/plugin.json", R"({"id": "ads-kit", "version": "1.0.0", "implementations": {"ios": "lua"}})"},
+            {"plugins/ads-kit/plugin.json", R"({"contract": 1, "id": "ads-kit", "version": "1.0.0", "platforms": ["ios"]})"},
             {"source/ads-kit/about.txt", "Not a module."},
             {"source/ads-kit/banner.lua", "return {}"},
             {"source/main.lua", "started = true"},
@@ -104,7 +104,7 @@ TEST(EnvironmentTest, StopsAnAppWhoseModuleHasTheNameOfAPlugin) {
         EXPECT_EQ(fixture.lua("return started"), "nil");
     }
 
-    test::LuaFixture shadowed({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"ads-kit": {}}})"}, {"plugins/ads-kit/plugin.json", "{}"}, {"source/ads-kit/init.lua", "return {}"}});
+    test::LuaFixture shadowed({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"ads-kit": {}}})"}, {"plugins/ads-kit/plugin.json", R"({"contract": 1, "id": "ads-kit", "version": "1.0.0", "platforms": ["ios"]})"}, {"source/ads-kit/init.lua", "return {}"}});
     ASSERT_NE(shadowed.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(shadowed.engine().getError()->what()).find("source/ads-kit/init.lua\" has the name \"ads-kit\", which \"require\" resolves to \"plugins/ads-kit/source/init.lua\""), std::string::npos);
 }

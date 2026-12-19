@@ -1,7 +1,6 @@
 import json
 import re
 import shutil
-from pathlib import Path
 
 import pytest
 
@@ -162,11 +161,11 @@ class AndroidProjectTest:
     def test_the_plugins_file_lists_the_native_plugins_in_load_order_with_their_values_and_classes(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"store": {"parameters": {"sandbox": True}}, "sounds": {}, "accounts": {}}})
-        accounts = fixture.plugin(app, "accounts", {"version": "2.0.0", "parameters": {"server": {"type": "string", "default": "accounts.example.com", "description": "The server."}}})
-        fixture.tooling.plugin(app, "sounds", {"implementations": {"android": "lua"}, "dependencies": {"accounts": "2.0"}})
-        store = fixture.plugin(app, "store", {"version": "1.1.0", "dependencies": {"accounts": "2.0"}, "parameters": {"sandbox": {"type": "boolean", "default": False, "description": "Sandbox."}}})
-        AndroidProjectTest.plugin_class(accounts, "accounts", "com.haylen.plugins.accounts.AccountsPlugin")
-        AndroidProjectTest.plugin_class(store, "store", ".StorePlugin")
+        server = {"server": {"type": "string", "default": "accounts.example.com", "description": "The server."}}
+        fixture.plugin(app, "accounts", {"version": "2.0.0", "parameters": server}, "com.haylen.plugins.accounts.AccountsPlugin")
+        fixture.tooling.plugin(app, "sounds", {"platforms": ["android"], "dependencies": {"accounts": "2.0"}})
+        sandbox = {"sandbox": {"type": "boolean", "default": False, "description": "Sandbox."}}
+        fixture.plugin(app, "store", {"version": "1.1.0", "dependencies": {"accounts": "2.0"}, "parameters": sandbox}, "com.haylen.plugins.store.StorePlugin")
 
         project = fixture.prepare(fixture.resolve(app)).project
         written = json.loads((project / "app" / "src" / "main" / "assets" / "haylen-plugins.json").read_text(encoding="utf-8"))
@@ -178,7 +177,7 @@ class AndroidProjectTest:
             ]
         }
 
-    def test_a_native_plugin_whose_module_names_no_class_is_listed_without_one(self, tmp_path):
+    def test_a_native_plugin_whose_part_names_no_class_is_listed_without_one(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"assets": {}}})
         fixture.plugin(app, "assets", {})
@@ -187,12 +186,6 @@ class AndroidProjectTest:
         written = json.loads((project / "app" / "src" / "main" / "assets" / "haylen-plugins.json").read_text(encoding="utf-8"))
 
         assert written == {"plugins": [{"id": "assets", "version": "1.0.0", "parameters": {}}]}
-
-    @staticmethod
-    def plugin_class(plugin: Path, identifier: str, name: str) -> None:
-        """Gives the module of a plugin the meta-data entry that names its plugin class."""
-        manifest = f'<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application>\n        <meta-data android:name="dev.haylen.plugin.{identifier}" android:value="{name}" />\n    </application>\n</manifest>\n'
-        (plugin / "android" / "src" / "main" / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
 
     def test_the_maven_repositories_of_plugins_reach_the_project_once_and_in_order(self, tmp_path):
         fixture = AndroidFixture(tmp_path)

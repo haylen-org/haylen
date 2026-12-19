@@ -50,7 +50,7 @@ class ScreensTest : public ::testing::Test {
         // clang-format off
         return {
             {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"shop": {}}})"},
-            {"plugins/shop/plugin.json", R"({"id": "shop", "version": "1.0.0", "implementations": {"ios": "lua"}})"},
+            {"plugins/shop/plugin.json", R"({"contract": 1, "id": "shop", "version": "1.0.0", "platforms": ["ios"]})"},
             {"source/main.lua", R"(
                 async = require('async')
                 haylen = require('haylen')

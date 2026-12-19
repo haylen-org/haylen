@@ -13,7 +13,9 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.model.configuration import Configuration
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.plugin_list import PluginList
+from haylen.model.plugin_part import PluginPart
 from haylen.model.product_folders import ProductFolders
+from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
@@ -184,7 +186,7 @@ class AppleProject:
 
     def plugin_list(self) -> bytes:
         """The list of the plugins whose class or scenes the runtime of the platform loads while the app launches, with the class of each one, where it has one, and its scenes."""
-        classes = {contribution.owners[0]: str(contribution.fields["name"]) for contribution in self.project.of_type(AppleContributions.CLASS)}
+        classes = AppleProject.plugin_classes(self.project.plugins)
         scenes: dict[str, list[dict[str, object]]] = {}
         for scene in self.project.of_type(AppleContributions.SCENE):
             scenes.setdefault(scene.owners[0], []).append({key: scene.fields[key] for key in ("role", "delegateClass", "sceneClass")})
@@ -195,6 +197,17 @@ class AppleProject:
             named = {"class": classes[plugin.id]} if plugin.id in classes else {}
             parts[plugin.id] = {**named, "scenes": scenes.get(plugin.id, [])}
         return PluginList.encode(self.project.plugins, parts)
+
+    @staticmethod
+    def plugin_classes(plugins: tuple[ResolvedPlugin, ...]) -> dict[str, str]:
+        """The class that the Apple part of each plugin names, by the id of the plugin."""
+        classes = {}
+        for plugin in plugins:
+            part = plugin.part(PluginPart.APPLE)
+            plugin_class = None if part is None else part.field("class")
+            if plugin_class is not None:
+                classes[plugin.id] = plugin_class
+        return classes
 
     def write_entitlements(self) -> bool:
         joined = PropertyLists.join(self.contributed(AppleContributions.ENTITLEMENTS), f'the entitlements of "{self.target.name}"')
@@ -348,8 +361,10 @@ class AppleProject:
         if registry:
             sources.append({"path": self.in_project(AppleNativeLibraries.REGISTRY)})
 
-        for contribution in self.project.of_type(AppleContributions.SOURCES):
-            sources.append(AppleProject.source(contribution.folders[0] / str(contribution.fields["path"]), "Plugins", contribution.owners[0]))
+        for plugin in self.project.plugins:
+            part = plugin.part(PluginPart.APPLE)
+            if part is not None and part.field("sources") is not None:
+                sources.append(AppleProject.source(plugin.folder / str(part.field("sources")), "Plugins", plugin.id))
         bundled: dict[str, str] = {}
         for contribution in self.project.of_type(AppleContributions.RESOURCE):
             path = self.resource(contribution)

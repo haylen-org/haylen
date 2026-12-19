@@ -3,22 +3,21 @@ from pathlib import Path
 
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.repository import Repository
-from haylen.model.implementation import Implementation
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.plugin_list import PluginList
 from haylen.model.plugin_manifest import PluginManifest
+from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.pipeline.product_inputs import ProductInputs
 from haylen.platforms.android.android_contributions import AndroidContributions
-from haylen.platforms.android.android_module_manifest import AndroidModuleManifest
 from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.resolution.parameter_substitution import ParameterSubstitution
 
 
 @dataclass(frozen=True)
 class AndroidPluginParts:
-    """What the plugins of an app bring to its Android project, from their merged contributions: the library module of each plugin, which the project holds at `plugins/<id>/` as the Gradle project `:<id>` and which reaches the modules of the plugins it depends on through the dependencies that the backend adds to its build script, the Maven repositories of their SDKs, the Gradle plugins that the app module applies, the manifest placeholders, the files they place in the project, the packs that one of them delivers from Google Play and `haylen-plugins.json`, which names the plugins whose classes the runtime loads when the process starts, with the class that the meta-data of the module of each one names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps inside its encrypted app domain."""
+    """What the plugins of an app bring to its Android project, from their merged contributions: the library module of each plugin, which the project holds at `plugins/<id>/` as the Gradle project `:<id>` and which reaches the modules of the plugins it depends on through the dependencies that the backend adds to its build script, the Maven repositories of their SDKs, the Gradle plugins that the app module applies, the manifest placeholders, the files they place in the project, the packs that one of them delivers from Google Play and `haylen-plugins.json`, which names the plugins whose classes the runtime loads when the process starts, with the class that the Android part of each one names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps inside its encrypted app domain."""
 
     PLUGINS_FILE = f"app/src/main/assets/{PluginList.FILE}"
     MODULES = "plugins"
@@ -38,28 +37,27 @@ class AndroidPluginParts:
     def of(product: ResolvedProduct) -> AndroidPluginParts:
         project = product.primary
         modules = []
-        for contribution in project.of_type(AndroidContributions.GRADLE_MODULE):
-            owner = contribution.owners[0]
-            if any(name == owner for name, _ in modules):
-                raise InvalidContributionError(
-                    f'The plugin "{owner}" gives a second Gradle module at `{contribution.origins[0]}`. A plugin brings one Android library module.', origin=contribution.origins[0]
-                )
-            module = contribution.folders[0] / str(contribution.field("path"))
+        parts = {}
+        for plugin in product.plugins:
+            part = plugin.part(PluginPart.ANDROID)
+            if part is None:
+                continue
+            module = plugin.folder / str(part.field("module"))
             for needed in ("build.gradle.kts", "src/main/AndroidManifest.xml"):
                 if not (module / needed).is_file():
                     raise InvalidContributionError(
-                        f'The Gradle module `{Repository.shown(module)}` of the plugin "{owner}" has no "{needed}". Point "path" of `{contribution.origins[0]}` at an Android library module.',
-                        origin=contribution.origins[0],
+                        f'The Gradle module `{Repository.shown(module)}` of the plugin "{plugin.id}" has no "{needed}". Point "parts.android.module" of `{plugin.manifest.origin}` at an Android library module.',
+                        origin=plugin.manifest.origin,
                     )
-            modules.append((owner, module))
+            modules.append((plugin.id, module))
+            plugin_class = part.field("class")
+            parts[plugin.id] = {} if plugin_class is None else {"class": plugin_class}
 
         with_modules = {name for name, _ in modules}
         manifests = {plugin.id: plugin.manifest for plugin in product.plugins}
         module_dependencies = tuple((name, tuple(dependency for dependency in manifests[name].dependencies if dependency in with_modules)) for name, _ in modules)
 
         packs = project.of_type(AndroidContributions.ASSET_PACKS)
-        classes = {name: AndroidModuleManifest.plugin_class(module, name) for name, module in modules}
-        parts = {plugin.id: {"class": classes[plugin.id]} if classes.get(plugin.id) else {} for plugin in product.plugins if plugin.implementation is Implementation.NATIVE}
         return AndroidPluginParts(
             modules=tuple(modules),
             module_dependencies=module_dependencies,

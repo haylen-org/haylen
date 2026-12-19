@@ -39,7 +39,7 @@ ApplePluginList::Plugin ApplePluginList::readPlugin(const core::Json& entry) {
         className = entry.at("class").get<std::string>();
     }
 
-    std::vector<PluginManifest::AppleScene> scenes;
+    std::vector<PluginScenes::Declaration> scenes;
     for (const core::Json& scene : entry.at("scenes")) {
         scenes.push_back({.role = scene.at("role").get<std::string>(), .delegateClass = scene.at("delegateClass").get<std::string>(), .sceneClass = scene.at("sceneClass").get<std::string>()});
     }

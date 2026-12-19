@@ -2,16 +2,15 @@ from collections.abc import Mapping
 from types import MappingProxyType
 
 from haylen.model.contribution_type import ContributionType
-from haylen.model.core_contributions import CoreContributions
 from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
+from haylen.model.plugin_part import PluginPart
 from haylen.platforms.android.android_platform import AndroidPlatform
 
 
 class AndroidContributions:
-    """The contribution types that plugins give the Android project and the section `platforms.android` of `haylen.json`, with their JSON Schemas."""
+    """The contribution types that plugins give the Android project, the part of plugins that the Android backend reads and the section `platforms.android` of `haylen.json`, with their JSON Schemas."""
 
-    GRADLE_MODULE = "gradleModule"
     MAVEN_REPOSITORY = "mavenRepository"
     GRADLE_PLUGIN = "gradlePlugin"
     MANIFEST_PLACEHOLDER = "manifestPlaceholder"
@@ -36,14 +35,6 @@ class AndroidContributions:
         relative = {"type": "string", "minLength": 1, "not": {"pattern": "^/|(^|/)\\.\\.(/|$)"}}
         names = {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": True}
         entries = (
-            (
-                AndroidContributions.GRADLE_MODULE,
-                {"path": relative},
-                ("path",),
-                (),
-                MergeMode.ACCUMULATE,
-                "The folder of the Android library module of the plugin, with build.gradle.kts and src/main/AndroidManifest.xml.",
-            ),
             (
                 AndroidContributions.MAVEN_REPOSITORY,
                 {"url": {"type": "string", "pattern": '^https://[^\\s,"$]+$'}},
@@ -85,12 +76,15 @@ class AndroidContributions:
                 "Delivers the named packs of the content from Google Play, those of fastFollow right after the install and the others when the app asks for them.",
             ),
         )
-        types = {
+        return {
             name: ContributionType(name, AndroidContributions.PLATFORMS, MappingProxyType(AndroidContributions.object_schema(fields, required)), identity, merge, description)
             for name, fields, required, identity, merge, description in entries
         }
-        types[CoreContributions.NATIVE_LIBRARY] = CoreContributions.native_library(AndroidContributions.PLATFORMS)
-        return types
+
+    @staticmethod
+    def parts() -> MappingProxyType[str, frozenset[str]]:
+        """The part of plugins that the Android backend reads, the Android part, whose library module joins the project and whose plugin class the runtime creates when the process starts."""
+        return MappingProxyType({PluginPart.ANDROID: AndroidContributions.PLATFORMS})
 
     @staticmethod
     def section() -> OverrideSection:

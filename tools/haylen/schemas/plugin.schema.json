@@ -1,22 +1,71 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "plugin.json",
-    "description": "The manifest of a Haylen plugin: its identity, its dependencies, the platforms it supports, its parameters and the typed contributions of each platform. The backend of each platform validates the fields of the contributions of its types.",
+    "description": "The manifest of a Haylen plugin: the version of the contract it was written for, its identity, the platforms it supports, its parts, its dependencies, its parameters and the typed contributions of each platform. The backend of each platform validates the fields of the contributions of its types.",
     "type": "object",
     "additionalProperties": false,
-    "required": ["interface", "id", "name", "version", "description", "implementations"],
+    "required": ["contract", "id", "name", "version", "description", "platforms"],
     "properties": {
-        "interface": {"const": 1, "description": "The version of the plugin interface of Haylen that the manifest follows, apart from the version of the plugin."},
+        "contract": {"type": "integer", "minimum": 1, "description": "The oldest version of the plugin contract of Haylen that the plugin was written for, apart from the version of the plugin."},
         "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
         "name": {"type": "string", "minLength": 1},
         "version": {"type": "string", "pattern": "^\\d+(\\.\\d+){0,2}$", "description": "The release version of the plugin."},
         "description": {"type": "string", "minLength": 1},
-        "implementations": {
+        "platforms": {"$ref": "#/$defs/platforms", "description": "The platforms that the plugin supports. The build of an app for any other platform fails."},
+        "parts": {
             "type": "object",
-            "description": "How the plugin works on each platform it supports: with its native part, which the platform needs, or with its Lua API alone. A platform that is missing does not support the plugin.",
-            "minProperties": 1,
-            "propertyNames": {"pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
-            "additionalProperties": {"enum": ["native", "lua"]}
+            "description": "The parts of the plugin. Each part applies to the platforms of the plugin whose backend reads it, or only to the ones that its own platforms name, and where no native part applies the Lua part works alone.",
+            "additionalProperties": false,
+            "properties": {
+                "lua": {
+                    "type": "object",
+                    "description": "The Lua API of the plugin in its folder source, whose init.lua is the module that the app requires, which the package of every app that runs Lua carries.",
+                    "additionalProperties": false
+                },
+                "engine": {
+                    "type": "object",
+                    "description": "The C++ library of the plugin, a CMake project that the backend builds against the SDK and places next to the app.",
+                    "additionalProperties": false,
+                    "required": ["cmake", "entry"],
+                    "properties": {
+                        "platforms": {"$ref": "#/$defs/platforms"},
+                        "cmake": {"$ref": "#/$defs/path", "description": "The folder of the CMake project of the library."},
+                        "entry": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "The function of C linkage that starts the library."}
+                    }
+                },
+                "apple": {
+                    "type": "object",
+                    "description": "The Apple part: the sources that the app compiles and the Objective-C class that the runtime creates while the app launches.",
+                    "additionalProperties": false,
+                    "anyOf": [{"required": ["class"]}, {"required": ["sources"]}],
+                    "properties": {
+                        "platforms": {"$ref": "#/$defs/platforms"},
+                        "class": {"$ref": "#/$defs/className", "description": "The Objective-C runtime name of the plugin class."},
+                        "sources": {"$ref": "#/$defs/path", "description": "A folder or file of Swift, Objective-C, Objective-C++, C or C++ sources that the app compiles."}
+                    }
+                },
+                "android": {
+                    "type": "object",
+                    "description": "The Android part: the Android library module of the plugin and the plugin class that the runtime creates when the process starts.",
+                    "additionalProperties": false,
+                    "required": ["module"],
+                    "properties": {
+                        "platforms": {"$ref": "#/$defs/platforms"},
+                        "module": {"$ref": "#/$defs/path", "description": "The folder of the Android library module."},
+                        "class": {"$ref": "#/$defs/className", "description": "The plugin class, which extends dev.haylen.HaylenPlugin."}
+                    }
+                },
+                "web": {
+                    "type": "object",
+                    "description": "The web part: the ES module that the page imports before the app starts.",
+                    "additionalProperties": false,
+                    "required": ["module"],
+                    "properties": {
+                        "platforms": {"$ref": "#/$defs/platforms"},
+                        "module": {"$ref": "#/$defs/path", "description": "The ES module, whose folder the site holds under the folder of the plugin."}
+                    }
+                }
+            }
         },
         "dependencies": {
             "type": "object",
@@ -41,6 +90,14 @@
         }
     },
     "$defs": {
+        "platforms": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"}
+        },
+        "path": {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "A path relative to the plugin folder."},
+        "className": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$"},
         "parameter": {
             "type": "object",
             "additionalProperties": false,
@@ -48,7 +105,7 @@
             "properties": {
                 "type": {"enum": ["string", "number", "integer", "boolean", "array", "object", "file"]},
                 "description": {"type": "string", "minLength": 1},
-                "platforms": {"type": "array", "items": {"type": "string"}, "uniqueItems": true, "minItems": 1},
+                "platforms": {"$ref": "#/$defs/platforms"},
                 "required": {"type": "boolean"},
                 "default": {}
             }
@@ -59,7 +116,7 @@
             "required": ["type", "platforms"],
             "properties": {
                 "type": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
-                "platforms": {"type": "array", "items": {"type": "string"}, "uniqueItems": true, "minItems": 1}
+                "platforms": {"$ref": "#/$defs/platforms"}
             }
         }
     }

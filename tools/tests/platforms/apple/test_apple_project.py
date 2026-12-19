@@ -19,10 +19,9 @@ class AppleProjectTest:
     """The generated Xcode project of an app: written the same way for the same inputs, with one app target that compiles the Apple parts of the plugins for Lua and C++ apps alike, and the files of the app in place of the files of the template."""
 
     CAMERA: ClassVar[dict[str, object]] = {
-        "implementations": {"ios": "native", "macos": "native"},
+        "platforms": ["ios", "macos"],
+        "parts": {"lua": {}, "apple": {"class": "CameraPlugin", "sources": "apple"}},
         "contributions": [
-            {"type": "appleClass", "platforms": ["ios", "macos"], "name": "CameraPlugin"},
-            {"type": "appleSources", "platforms": ["ios", "macos"], "path": "apple"},
             {"type": "framework", "platforms": ["ios", "macos"], "name": "AVFoundation.framework"},
             {"type": "swiftPackage", "platforms": ["ios", "macos"], "name": "Lens", "url": "https://example.com/lens.git", "exactVersion": "2.1.0", "products": ["Lens"]},
             {"type": "binaryFramework", "platforms": ["ios"], "path": "apple/Vendor.xcframework", "embed": True},
@@ -91,8 +90,8 @@ class AppleProjectTest:
     def test_the_plugin_list_names_the_class_of_every_plugin_with_one_in_load_order(self, apple):
         app = apple.app({"plugins": {"camera": {"parameters": {"lens": "wide"}}, "sounds": {}, "maps": {}}})
         self.camera(apple, app)
-        apple.plugin(app, "sounds", {"implementations": {"ios": "lua"}})
-        apple.plugin(app, "maps", {"implementations": {"ios": "native"}, "contributions": [{"type": "appleClass", "platforms": ["ios"], "name": "MapsPlugin"}]})
+        apple.plugin(app, "sounds", {"platforms": ["ios"]})
+        apple.plugin(app, "maps", {"platforms": ["ios"], "parts": {"lua": {}, "apple": {"class": "MapsPlugin"}}})
         camera = json.loads((app / "plugins" / "camera" / "plugin.json").read_text(encoding="utf-8"))
         camera["parameters"] = {"lens": {"type": "string", "default": "normal", "description": "The lens."}}
         (app / "plugins" / "camera" / "plugin.json").write_text(json.dumps(camera), encoding="utf-8")
@@ -109,7 +108,7 @@ class AppleProjectTest:
 
     def test_a_resource_of_a_plugin_never_takes_the_name_of_the_plugin_list(self, apple):
         app = apple.app({"plugins": {"camera": {}}})
-        folder = apple.plugin(app, "camera", {"implementations": {"ios": "native"}, "contributions": [{"type": "appleResource", "platforms": ["ios"], "path": PluginList.FILE}]})
+        folder = apple.plugin(app, "camera", {"platforms": ["ios"], "contributions": [{"type": "appleResource", "platforms": ["ios"], "path": PluginList.FILE}]})
         (folder / PluginList.FILE).write_text("{}\n", encoding="utf-8")
         with pytest.raises(InvalidContributionError, match=re.escape(f'The plugin "camera" places "{PluginList.FILE}" at the root of the app bundle, where the app keeps the list of its plugins.')):
             apple.prepare(app)
@@ -125,7 +124,7 @@ class AppleProjectTest:
         app = apple.app({"plugins": {"first": {}, "second": {}}})
         for name, version in (("first", "2.1.0"), ("second", "2.2.0")):
             package = {"type": "swiftPackage", "platforms": ["ios"], "name": "Lens", "url": "https://example.com/lens.git", "exactVersion": version, "products": ["Lens"]}
-            apple.plugin(app, name, {"implementations": {"ios": "native"}, "contributions": [package]})
+            apple.plugin(app, name, {"platforms": ["ios"], "contributions": [package]})
         with pytest.raises(InvalidContributionError, match=r'"first" .* and "second"'):
             apple.resolve(app)
 
@@ -133,8 +132,8 @@ class AppleProjectTest:
         app = apple.app({"plugins": {"upload": {}, "stamp": {}}})
         upload = {"type": "buildScript", "platforms": ["ios"], "name": "Upload", "script": "echo upload", "basedOnDependencyAnalysis": False}
         stamp = {"type": "buildScript", "platforms": ["ios"], "name": "Stamp", "script": "echo stamp"}
-        apple.plugin(app, "upload", {"implementations": {"ios": "native"}, "contributions": [upload]})
-        apple.plugin(app, "stamp", {"implementations": {"ios": "native"}, "contributions": [stamp]})
+        apple.plugin(app, "upload", {"platforms": ["ios"], "contributions": [upload]})
+        apple.plugin(app, "stamp", {"platforms": ["ios"], "contributions": [stamp]})
         scripts = AppleFixture.spec(apple.prepare(app))["targets"]["App"]["postBuildScripts"]
         assert scripts == [
             {"name": "Upload", "script": "echo upload", "basedOnDependencyAnalysis": False},
@@ -144,7 +143,7 @@ class AppleProjectTest:
     def test_a_build_script_takes_only_a_boolean_for_its_dependency_analysis(self, apple):
         app = apple.app({"plugins": {"upload": {}}})
         upload = {"type": "buildScript", "platforms": ["ios"], "name": "Upload", "script": "echo upload", "basedOnDependencyAnalysis": "no"}
-        apple.plugin(app, "upload", {"implementations": {"ios": "native"}, "contributions": [upload]})
+        apple.plugin(app, "upload", {"platforms": ["ios"], "contributions": [upload]})
         with pytest.raises(UnsupportedTargetError) as raised:
             apple.resolve(app)
         assert 'has a problem: The key "basedOnDependencyAnalysis" must be true or false.' in raised.value.message
@@ -278,7 +277,7 @@ class AppleProjectTest:
     def test_an_extension_builds_as_a_target_that_the_app_embeds(self, apple):
         app = apple.app({"plugins": {"shelf": {}}})
         extension = {"type": "appExtension", "platforms": ["tvos"], "name": "Shelf", "kind": "appExtension", "point": "com.apple.tv-top-shelf", "sources": "shelf"}
-        folder = apple.plugin(app, "shelf", {"implementations": {"tvos": "native"}, "contributions": [extension]})
+        folder = apple.plugin(app, "shelf", {"platforms": ["tvos"], "contributions": [extension]})
         (folder / "shelf").mkdir()
         prepared = apple.prepare(app, "tvos-simulator")
         spec = AppleFixture.spec(prepared)

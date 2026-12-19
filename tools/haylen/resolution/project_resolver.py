@@ -18,8 +18,12 @@ from haylen.model.core_contributions import CoreContributions
 from haylen.model.native_library import NativeLibrary
 from haylen.model.override_section import OverrideSection
 from haylen.model.package_layout import PackageLayout
+from haylen.model.plugin_manifest import PluginManifest
+from haylen.model.plugin_part import PluginPart
+from haylen.model.plugin_reference import PluginReference
 from haylen.model.product_folders import ProductFolders
 from haylen.model.product_request import ProductRequest
+from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.resolved_project import ResolvedProject
 from haylen.model.resolved_value import ResolvedValue
@@ -59,13 +63,14 @@ class ProjectResolver:
         entry.backend.check_app(app, description.name)
         targets = ProjectResolver.targets(description, request, app)
         loaded = self.plugins.load(request.configuration)
+        ProjectResolver.check_plugin_parts(loaded, self.registry.plugin_parts())
         types = ProjectResolver.contribution_types(self.registry, description.platform)
-        resolved = self.plugins.for_platform(loaded, description.platform, types)
+        resolved = self.plugins.for_platform(loaded, description.platform, types, entry.description.plugin_parts)
         overrides = ProjectResolver.override_contributions(app, sections, self.registry.override_sections(), description.platform)
         contributions = ContributionMerger(types).merge((*resolved.contributions, *overrides))
         minimum = ProjectResolver.minimum_system_version(app, sections, resolved.contributions, description.platform)
         graphics = tuple(app.section("window").get("graphicsApis", ()))
-        native = ProjectResolver.native_libraries(app, resolved.contributions, description.platform)
+        native = ProjectResolver.native_libraries(app, resolved.plugins, description.platform)
         architectures = ProjectResolver.architectures(description, request, app)
         identity = f"{description.name}-{request.configuration.value.lower()}"
         if tuple(architectures) != description.default_architectures:
@@ -256,14 +261,29 @@ class ProjectResolver:
                 )
 
     @staticmethod
-    def native_libraries(app: AppManifest, contributions: tuple[Contribution, ...], platform: str) -> tuple[NativeLibrary, ...]:
-        """Returns the native libraries of the app and of its plugins that ship to a platform. The library of a plugin takes the id of the plugin as its name."""
+    def check_plugin_parts(loaded: tuple[tuple[PluginReference, PluginManifest], ...], reads: Mapping[str, frozenset[str]]) -> None:
+        """Fails on a part of a plugin that names a platform where no installed backend reads that part, so a misspelled platform never leaves the part out of an app."""
+        problems = []
+        for _, manifest in loaded:
+            for part in manifest.parts.values():
+                unread = sorted(set(part.platforms or ()) - reads.get(part.name, frozenset()))
+                if part.native and unread:
+                    read = SchemaValidator.choices(sorted(reads.get(part.name, frozenset())), "and") if reads.get(part.name) else "no platform"
+                    problems.append(f'The part "{part.name}" of `{manifest.origin}` names {SchemaValidator.choices(unread, "and")}, where no installed backend reads it. Backends read it on {read}.')
+        if problems:
+            lines = "\n".join(f"  {problem}" for problem in problems)
+            raise InvalidManifestError(f"The plugins of the app have these problems:\n{lines}")
+
+    @staticmethod
+    def native_libraries(app: AppManifest, plugins: tuple[ResolvedPlugin, ...], platform: str) -> tuple[NativeLibrary, ...]:
+        """Returns the native libraries of the app that ship to a platform and the library of the engine part of every plugin that applies there, which takes the id of the plugin as its name and its entry as the symbol that Lua reaches."""
         libraries = [library for library in app.native if library.ships_to(platform)]
-        for contribution in contributions:
-            if contribution.type != CoreContributions.NATIVE_LIBRARY:
+        for plugin in plugins:
+            part = plugin.part(PluginPart.ENGINE)
+            if part is None:
                 continue
-            entry = {**Frozen.thaw(contribution.fields), "platforms": [platform]}
-            if any(library.name == contribution.owner for library in libraries):
-                raise InvalidManifestError(f'The plugin "{contribution.owner}" adds the native library "{contribution.owner}", which `{app.origin}` already names. Rename the library of the app.')
-            libraries.append(NativeLibrary.parse(contribution.owner, entry, contribution.folder, contribution.owner, contribution.origin))
+            if any(library.name == plugin.id for library in libraries):
+                raise InvalidManifestError(f'The plugin "{plugin.id}" adds the native library "{plugin.id}", which `{app.origin}` already names. Rename the library of the app.')
+            entry = {"cmake": part.field("cmake"), "symbols": [part.field("entry")], "platforms": [platform]}
+            libraries.append(NativeLibrary.parse(plugin.id, entry, plugin.folder, plugin.id, plugin.manifest.origin))
         return tuple(libraries)

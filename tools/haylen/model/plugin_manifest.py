@@ -3,6 +3,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
@@ -10,24 +11,26 @@ from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
 from haylen.core.version import Version
 from haylen.model.contribution import Contribution
-from haylen.model.implementation import Implementation
 from haylen.model.plugin_parameter import PluginParameter
+from haylen.model.plugin_part import PluginPart
 
 
 @dataclass(frozen=True)
 class PluginManifest:
-    """The `plugin.json` of a plugin folder, read and checked once: its identity, the version of the plugin interface it follows, how it works on each platform, the plugins it depends on, the permissions it owns, its parameters and its typed contributions. The engine reads the same file from the package."""
+    """The `plugin.json` of a plugin folder, read and checked once: the oldest version of the plugin contract it was written for, its identity, the platforms it supports, its parts, the plugins it depends on, the permissions it owns, its parameters and its typed contributions. The engine reads its version, its dependencies and the defaults of its parameters from the package."""
 
     FILE = "plugin.json"
     # A placeholder of a parameter in a value of a contribution. Build settings such as `$(NAME)` and shell expansions such as `${BUILD_DIR%/Build/*}` are no placeholders.
     PLACEHOLDER = re.compile(r"\$\{([a-z][A-Za-z0-9]*)\}")
 
     folder: Path
+    contract: int
     id: str
     name: str
     version: Version
     description: str
-    implementations: Mapping[str, Implementation]
+    platforms: tuple[str, ...]
+    parts: Mapping[str, PluginPart]
     dependencies: Mapping[str, Version]
     permissions: tuple[str, ...]
     parameters: Mapping[str, PluginParameter]
@@ -44,16 +47,18 @@ class PluginManifest:
             raise InvalidManifestError(f"The file `{origin}` is not JSON: {error.msg} at line {error.lineno}, column {error.colno}.", origin=origin) from None
         SchemaValidator.of("plugin.schema.json").require(document, origin)
 
-        implementations = {platform: Implementation(value) for platform, value in document["implementations"].items()}
+        parts = {name: PluginManifest.part(name, entry) for name, entry in document.get("parts", {}).items()}
         parameters = {name: PluginParameter.parse(name, entry) for name, entry in document.get("parameters", {}).items()}
         contributions = tuple(PluginManifest.contribution(document["id"], entry, origin, folder) for entry in document.get("contributions", []))
         manifest = PluginManifest(
             folder=folder.resolve(),
+            contract=document["contract"],
             id=document["id"],
             name=document["name"],
             version=Version.parse(document["version"]),
             description=document["description"],
-            implementations=Frozen.freeze(implementations),
+            platforms=tuple(document["platforms"]),
+            parts=MappingProxyType(parts),
             dependencies=Frozen.freeze({identifier: Version.parse(version) for identifier, version in document.get("dependencies", {}).items()}),
             permissions=tuple(document.get("permissions", ())),
             parameters=Frozen.freeze(parameters),
@@ -66,6 +71,12 @@ class PluginManifest:
         return manifest
 
     @staticmethod
+    def part(name: str, entry: Mapping[str, object]) -> PluginPart:
+        platforms = entry.get("platforms")
+        fields = {key: value for key, value in entry.items() if key != "platforms"}
+        return PluginPart(name, None if platforms is None else tuple(platforms), Frozen.freeze(fields))
+
+    @staticmethod
     def contribution(owner: str, entry: Mapping[str, object], origin: str, folder: Path) -> Contribution:
         fields = {key: value for key, value in entry.items() if key not in ("type", "platforms")}
         return Contribution(str(entry["type"]), tuple(entry["platforms"]), Frozen.freeze(fields), owner, origin, folder.resolve())
@@ -75,34 +86,39 @@ class PluginManifest:
         return Repository.shown(self.folder / PluginManifest.FILE)
 
     def problems(self) -> list[str]:
-        """Checks what the schema cannot: the platforms of parameters and contributions, the defaults, the placeholders and the permissions."""
+        """Checks what the schema cannot: the platforms of parameters, parts and contributions, the defaults, the placeholders, the Lua API of the Lua part and the dependencies."""
         problems: list[str] = []
-        native = {platform for platform, implementation in self.implementations.items() if implementation is Implementation.NATIVE}
         for parameter in self.parameters.values():
-            outside = sorted(set(parameter.platforms or ()) - set(self.implementations))
-            if outside:
-                problems.append(f'The parameter "{parameter.name}" applies to {SchemaValidator.choices(outside, "and")}, which "implementations" does not list.')
+            problems += self.outside(f'The parameter "{parameter.name}"', parameter.platforms or ())
             if parameter.has_default and not parameter.accepts(parameter.default):
                 problems.append(f'The default of the parameter "{parameter.name}" must be {parameter.type_words}.')
             if parameter.required and parameter.has_default:
                 problems.append(f'The parameter "{parameter.name}" is required, so it has no default.')
 
+        for part in self.parts.values():
+            problems += self.outside(f'The part "{part.name}" of "parts"', part.platforms or ())
+        has_lua = (self.folder / "source" / "init.lua").is_file()
+        if PluginPart.LUA in self.parts and not has_lua:
+            problems.append('The part "lua" of "parts" names the Lua API of the plugin, and the plugin folder has no "source/init.lua".')
+        if has_lua and PluginPart.LUA not in self.parts:
+            problems.append('The plugin folder holds the Lua API "source/init.lua", and "parts" has no part "lua". Add "lua": {} to "parts".')
+
         for index, contribution in enumerate(self.contributions):
-            outside = sorted(set(contribution.platforms) - native)
-            if outside:
-                problems.append(
-                    f'Contribution {index + 1} of "contributions", of the type "{contribution.type}", names {SchemaValidator.choices(outside, "and")}, where "implementations" does not give the plugin a native part.'
-                )
+            problems += self.outside(f'Contribution {index + 1} of "contributions", of the type "{contribution.type}",', contribution.platforms)
             for name in sorted(PluginManifest.placeholders(contribution.fields)):
                 if name not in self.parameters:
                     problems.append(f'Contribution {index + 1} of "contributions" names the parameter "{name}" in "${{{name}}}", which "parameters" does not declare.')
 
-        contributed = {platform for contribution in self.contributions for platform in contribution.platforms}
-        for platform in sorted(native - contributed):
-            problems.append(f'The platform "{platform}" has a native part in "implementations", but no contribution brings it. Add its contributions, or make it "lua".')
         if self.id in self.dependencies:
             problems.append('The plugin depends on itself in "dependencies".')
         return problems
+
+    def outside(self, subject: str, platforms: tuple[str, ...]) -> list[str]:
+        """Names the platforms of a parameter, a part or a contribution that the platforms of the plugin leave out."""
+        outside = sorted(set(platforms) - set(self.platforms))
+        if not outside:
+            return []
+        return [f'{subject} names {SchemaValidator.choices(outside, "and")}, which "platforms" does not list.']
 
     @staticmethod
     def placeholders(value: object) -> set[str]:
@@ -121,5 +137,5 @@ class PluginManifest:
             return names
         return set()
 
-    def implementation(self, platform: str) -> Implementation | None:
-        return self.implementations.get(platform)
+    def supports(self, platform: str) -> bool:
+        return platform in self.platforms

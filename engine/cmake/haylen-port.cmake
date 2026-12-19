@@ -25,7 +25,7 @@ string(REPLACE "\"" "" HAYLEN_PORT_CAPABILITY_NAMES "${haylen_port_capability_na
 # - `HOST_TOOLS`, the programs of the port that run on the build machine, such as its shader tool, which the SDK of the port installs.
 # - `APP_FUNCTION`, the CMake function that `haylen_add_app` calls to build the app of the port, which `APP_MODULE` defines, a CMake file that the engine includes and the SDK of the port installs.
 # - `RELEASE_PROFILE`, the content profile of the protected releases of the platform.
-# - `PLUGIN_PART`, the name of the part of plugins that the backend of the port reads.
+# - `PLUGIN_PART`, the name of the platform of the port in the `platforms` of plugins.
 # - `SDK`, which is `ON` when the port builds and installs the SDK that `HAYLEN_BUILD_SDK` makes.
 function(haylen_port)
   cmake_parse_arguments(PARSE_ARGV 0 port "" "CONTRACT;PLATFORM;SYSTEM_API;THREADS;APP_FUNCTION;APP_MODULE;RELEASE_PROFILE;PLUGIN_PART;SDK" "CAPABILITIES;VARN_DRIVERS;VARN_DRIVER_SOURCES;RUNTIME_SOURCES;RUNTIME_LIBRARIES;GRAPHICS_APIS;DEVICE_SOURCES;DEVICE_LIBRARIES;SHADER_LANGUAGES;SHADER_COMMAND;HOST_TOOLS")

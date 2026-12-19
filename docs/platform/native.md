@@ -177,7 +177,7 @@ This is also how Windows and Linux apps answer bridge methods with native code, 
 
 ## Packaging libraries with an app
 
-The `native` section of `haylen.json` lists the libraries that an app ships, by the name it loads them with. A library is either prebuilt files for each platform or a CMake project that the backend of each platform it lists builds for its target. A plugin brings a library of its own with its [`nativeLibrary` contribution](../reference/plugin-json.md#native-library-contributions), which takes the id of the plugin as its name and the same keys as an entry of this section.
+The `native` section of `haylen.json` lists the libraries that an app ships, by the name it loads them with. A library is either prebuilt files for each platform or a CMake project that the backend of each platform it lists builds for its target. A plugin brings a library of its own with its [`engine` part](../reference/plugin-json.md#parts), a CMake project that takes the id of the plugin as its name and its `entry` as its init function.
 
 A name starts with a letter and holds letters, digits, dashes and underscores. A library that the app builds takes dashes, such as `native-test`. A prebuilt library keeps the name of its files, such as `game_platform`. The `init` function of a library takes underscores, such as `native_test_haylen_init`, because a C function is named with an identifier.
 

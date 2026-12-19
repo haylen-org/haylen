@@ -24,7 +24,7 @@ class AppleScenesTest:
         return AppleFixture(tmp_path, monkeypatch)
 
     def plugin(self, apple: AppleFixture, app: Path, identifier: str, scene: dict[str, object]) -> None:
-        apple.plugin(app, identifier, {"implementations": {"ios": "native"}, "contributions": [scene]})
+        apple.plugin(app, identifier, {"platforms": ["ios"], "contributions": [scene]})
 
     def test_a_scene_joins_the_scene_manifest_of_the_info_plist(self, apple):
         app = apple.app({"plugins": {"car": {}}})
@@ -58,7 +58,7 @@ class AppleScenesTest:
     def test_one_plugin_runs_scenes_of_several_roles(self, apple):
         cluster = {**AppleScenesTest.CAR, "role": "CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication", "sceneClass": "CPTemplateApplicationInstrumentClusterScene"}
         app = apple.app({"plugins": {"car": {}}})
-        apple.plugin(app, "car", {"implementations": {"ios": "native"}, "contributions": [AppleScenesTest.CAR, cluster]})
+        apple.plugin(app, "car", {"platforms": ["ios"], "contributions": [AppleScenesTest.CAR, cluster]})
         configurations = AppleFixture.plist(apple.prepare(app), "Info.plist")[AppleScenes.MANIFEST][AppleScenes.CONFIGURATIONS]
         assert sorted(configurations) == ["CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication", AppleScenesTest.CAR_ROLE]
 
@@ -77,7 +77,7 @@ class AppleScenesTest:
 
     def test_macos_runs_no_scenes(self, apple):
         app = apple.app({"plugins": {"car": {}}})
-        apple.plugin(app, "car", {"implementations": {"macos": "native"}, "contributions": [{**AppleScenesTest.CAR, "platforms": ["macos"]}]})
+        apple.plugin(app, "car", {"platforms": ["macos"], "contributions": [{**AppleScenesTest.CAR, "platforms": ["macos"]}]})
         with pytest.raises(UnsupportedTargetError, match=r'"appleScene" .* is of a type that no backend of "macos" reads'):
             apple.resolve(app, "macos")
 
