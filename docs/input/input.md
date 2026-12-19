@@ -776,7 +776,7 @@ In a local multiplayer game, each player gets an action map of their own. The fu
 
 The UI hears the gamepads that the default map reads, every gamepad by default. A game whose menus belong to one player sets the devices of the default map to the gamepad of that player, such as `input.actions().devices = {gamepad = 1}`. Then only that gamepad moves the focus and presses the controls, and the UI captures no press of the other gamepads, which reach the maps of their players while a control has the focus.
 
-A join screen finds the gamepad that pressed a button with `input.findGamepadPress('start')`, which returns the lowest index of a gamepad that pressed it in this frame. It gives that player a map that reads only that gamepad. The events `gamepadConnected` and `gamepadDisconnected` of [`haylen.events`](../lua-api/events.md#engine-events) carry the index. So a game pauses when the gamepad of a player leaves, and resumes when it comes back at the same index.
+A game whose players each hold their own devices pairs each player as a user with [`input.addUser(options)`](../lua-api/input.md#inputadduseroptions). A user holds the keyboard, the mouse or one gamepad, which no other user may hold, and reads them through an action map of its own, `user.actions`. A join screen finds the gamepad that pressed a button with `input.findGamepadPress('start')`, which returns the lowest index of a gamepad that pressed it in this frame, and `input.gamepadUser(index)` tells whether a user holds it already. When the gamepad of a user is removed, the user is lost, and the events `userDeviceLost` and `userDeviceRegained` of [`haylen.events`](../lua-api/events.md#engine-events) tell when it leaves and when a gamepad comes back at its index. So a game pauses while a player has no gamepad and resumes when it comes back. A user lasts until `user:remove()` or the end of its owner.
 
 ```lua
 local events = require('haylen.events')
@@ -784,30 +784,26 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
 
-local players = {
-    -- The keyboard player never reads a gamepad.
-    {map = input.newActionMap({gamepad = false, virtual = false, actions = 'input/fight.json'})},
-}
-
 scene.push({
     enter = function(self)
-        events.on('gamepadDisconnected', function(info)
-            for _, player in ipairs(players) do
-                if player.pad == info.gamepad then
-                    haylen.setPaused(true)
-                end
-            end
+        -- The keyboard player joins at once and never reads a gamepad.
+        input.addUser({keyboard = true, mouse = true, actions = 'input/fight.json', owner = self})
+        events.on('userDeviceLost', function(info)
+            haylen.setPaused(true)
+        end, {owner = self})
+        events.on('userDeviceRegained', function(info)
+            haylen.setPaused(false)
         end, {owner = self})
     end,
     update = function(self, dt)
         -- A gamepad that presses Start joins as a new player.
         local pad = input.findGamepadPress('start')
-        if pad and #players < 4 then
-            players[#players + 1] = {pad = pad, map = input.newActionMap({keyboard = false, mouse = false, virtual = false, gamepad = pad, actions = 'input/fight.json'})}
+        if pad and not input.gamepadUser(pad) and #input.users() < 4 then
+            input.addUser({gamepad = pad, actions = 'input/fight.json', owner = self})
         end
-        for index, player in ipairs(players) do
-            if player.map:pressed('attack') then
-                print('Player ' .. index .. ' attacks.')
+        for _, user in ipairs(input.users()) do
+            if user.actions:pressed('attack') then
+                print('Player ' .. user.id .. ' attacks.')
             end
         end
     end,
@@ -967,6 +963,7 @@ C++ code reaches the same input through these classes. The plugin `haylen.input`
 - The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getService<haylen::input::ActionMaps>()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
 - The class `haylen::input::CommandBuffer` of `haylen/input/CommandBuffer.hpp` types commands from the masks of each step.
 - The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.
+- The class `haylen::input::Users` of `haylen/input/Users.hpp`, which `engine.getService<haylen::input::Users>()` returns, pairs the users with their devices. Its `add` takes an action map that `ActionMaps::create` made, whose devices are the pairing of the user, with the owner of the user, and its events `Users::UserDeviceLost` and `Users::UserDeviceRegained` reach the bus.
 - The service `haylen.input.Devices` of the contract, whose client is `haylen::input::DevicesClient` of `haylen/input/DevicesClient.hpp`, adds the devices of plugins, and `Input` reads their controls with `findControl`, `isControlDown`, `isControlPressed` and `isControlReleased` by their paths and lists them with `getDevices`.
 - The class `haylen::input::Controls` of `haylen/input/Controls.hpp` turns keys, mouse buttons, gamepad buttons and gamepad axes into the names that bindings and Lua use, and back.
 
