@@ -7,10 +7,10 @@
 #include <string_view>
 
 #include "haylen/platform/AccessibilityElement.hpp"
-#include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Scrollbar.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "ui/ScrollArbiter.hpp"
 
 namespace haylen::debug {
