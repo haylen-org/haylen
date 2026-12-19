@@ -62,6 +62,7 @@ class AppleBackend(PlatformBackend):
             operations,
             AppleBackend.TOOLS,
             AppleContributions.types(),
+            AppleContributions.parts(),
             AppleContributions.sections(),
             AppleDevices.GROUPS,
         )

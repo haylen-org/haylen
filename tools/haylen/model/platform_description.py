@@ -10,7 +10,7 @@ from haylen.model.override_section import OverrideSection
 
 @dataclass(frozen=True)
 class PlatformDescription:
-    """What a backend declares about itself before it does anything: its name, the version of the backend contract it implements, its own version, its targets, its operations, the host tools it needs, the contribution types of plugins, the sections of `haylen.json` it reads and the groups that `haylen devices` shows its devices in, in the order that developers look for them. The core picks a backend by the targets it declares and checks a request against the operations before it calls the backend."""
+    """What a backend declares about itself before it does anything: its name, the version of the backend contract it implements, its own version, its targets, its operations, the host tools it needs, the contribution types of plugins, the native parts of plugins that it reads with the platforms of each, the sections of `haylen.json` it reads and the groups that `haylen devices` shows its devices in, in the order that developers look for them. The core picks a backend by the targets it declares and checks a request against the operations before it calls the backend."""
 
     name: str
     contract: int
@@ -19,6 +19,7 @@ class PlatformDescription:
     operations: frozenset[Operation]
     tools: tuple[str, ...]
     contribution_types: Mapping[str, ContributionType]
+    plugin_parts: Mapping[str, frozenset[str]]
     override_sections: Mapping[str, OverrideSection]
     device_groups: tuple[DeviceGroup, ...] = ()
 

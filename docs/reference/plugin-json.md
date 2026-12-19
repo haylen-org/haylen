@@ -1,21 +1,44 @@
 # 🧾 `plugin.json`
 
-This page lists every key of `plugin.json`, the manifest of a native plugin, with the keys of its parameters, its placeholders and every type of contribution that the backends read. The [plugins guide](../platform/plugins.md#pluginjson) explains what a plugin is and shows a complete manifest, and the schema `tools/haylen/schemas/plugin.schema.json` checks every manifest.
+This page lists every key of `plugin.json`, the manifest of a native plugin, with its parts, the keys of its parameters, its placeholders and every type of contribution that the backends read. The [plugins guide](../platform/plugins.md#pluginjson) explains what a plugin is and shows a complete manifest, and the schema `tools/haylen/schemas/plugin.schema.json` checks every manifest.
 
 ## Keys
 
 | Key | Required | Value |
 | --- | --- | --- |
-| `interface` | Yes | The version of the plugin interface of Haylen that the manifest follows, `1`, apart from the version of the plugin. |
+| `contract` | Yes | The oldest version of the [plugin contract](../tools/contract.md) of Haylen that the plugin was written for, apart from the version of the plugin, such as `41`. The tooling refuses a plugin written for a newer contract than the one of the engine and names both versions. |
 | `id` | Yes | The id in dash-case, which is the key of the plugin in the `plugins` of `haylen.json` and the name of its folder in the package. |
 | `name` | Yes | The name that people read. |
 | `version` | Yes | The release version of the plugin, one to three numbers separated by dots, such as `1.2.0`. |
 | `description` | Yes | What the plugin does, in one sentence. |
-| `implementations` | Yes | How the plugin works on each platform it supports, by the names `ios`, `catalyst`, `tvos`, `visionos`, `macos`, `android`, `web`, `windows` and `linux`: `native` when its native part runs there, and `lua` when its Lua API works alone. A platform that is missing does not support the plugin, and the build of the app for it fails. |
+| `platforms` | Yes | The platforms that the plugin supports, by the names `ios`, `catalyst`, `tvos`, `visionos`, `macos`, `android`, `web`, `windows` and `linux`. A platform that is missing does not support the plugin, and the build of the app for it fails. |
+| `parts` | No | The [parts](#parts) of the plugin: its Lua API and the native part of each platform. |
 | `dependencies` | No | The plugins that the app must list as well, by id, with the oldest version of the same major version that this plugin works with, such as `{"cloud": "1.2"}` for `cloud-analytics`. |
 | `permissions` | No | The names of the [permissions](../platform/plugins.md#permissions) that the plugin owns, in camelCase, such as `camera`, and no two plugins of an app declare the same name. |
 | `parameters` | No | The values that an app gives the plugin in `haylen.json`, by name in camelCase. |
 | `contributions` | No | What the plugin brings to the projects of its platforms, as a list of [contributions](#contributions). |
+
+## Parts
+
+Each part is an object under its name in `parts`. A native part applies to every platform of the plugin whose backend reads it, or only to the platforms that its own `platforms` names, which `platforms` of the plugin must list. Where no native part applies, the Lua API works alone.
+
+| Part | Read on | Keys | Value |
+| --- | --- | --- | --- |
+| `lua` | Every platform | None | The Lua API of the plugin in its folder `source/`, whose `init.lua` is the module that `require('<id>')` loads. A plugin with `source/init.lua` declares it, and a plugin that declares it holds that file. |
+| `engine` | `macos`, `windows` and `linux` | `cmake`, `entry`, `platforms` | The C++ library of the plugin: the folder of its CMake project, such as `engine`, which the backend builds against the SDK as a dynamic library named after the plugin, and the function of C linkage that starts it, such as `camera_scanner_haylen_init`, as [native libraries](../platform/plugins.md#native-libraries) describes. |
+| `apple` | `ios`, `catalyst`, `tvos`, `visionos` and `macos` | `class`, `sources`, `platforms` | The Apple part: the folder or file of the Swift, Objective-C, C and C++ sources that the app compiles, and the Objective-C runtime name of the plugin class, which Swift classes declare with `@objc(Name)` and which the runtime creates while the app launches, as [the Apple plugin class](../platform/plugins.md#the-apple-plugin-class) describes. It names at least one of them. |
+| `android` | `android` | `module`, `class`, `platforms` | The Android part: the folder of the Android library module, with `build.gradle.kts` and `src/main/AndroidManifest.xml`, and the plugin class, which extends `dev.haylen.HaylenPlugin` and which the runtime creates when the process starts. The module applies `com.android.library`, depends on the engine with `implementation("dev.haylen:haylen-plugins:$haylenEngineVersion")` and on the [other engine libraries](../platform/plugins.md#engine-libraries) it uses, and reads the engine version that the Android project gives every module with `val haylenEngineVersion = extra["haylenEngineVersion"] as String`. |
+| `web` | `web` | `module`, `platforms` | The ES module that the page imports before the app starts, such as `web/ads.js`. Its default export is `load(context)`, and it may import the other modules of its folder with relative paths. |
+
+```json
+"parts": {
+    "lua": {},
+    "engine": {"cmake": "engine", "entry": "camera_scanner_haylen_init"},
+    "apple": {"class": "CameraScannerPlugin", "sources": "apple"},
+    "android": {"module": "android", "class": "com.haylen.plugins.camerascanner.CameraScannerPlugin"},
+    "web": {"module": "web/camera-scanner.js"}
+}
+```
 
 ## Parameters
 
@@ -50,26 +73,23 @@ Each type merges in one of four modes. The owners of a contribution are the plug
 
 | Mode | Rule |
 | --- | --- |
-| `accumulate` | Every contribution stays, such as every `appleSources` folder and every `gradleModule`. |
+| `accumulate` | Every contribution stays, such as every `appleResource` and every `buildScript`. |
 | `unique` | One contribution stays for each identity, such as one `swiftPackage` for each `url`. A second contribution with the same identity must be equal in every field, or the resolution fails with the fields that differ, except the lists that the type joins, such as the `products` of a `swiftPackage`, which gather the items of every owner. |
 | `dictionary` | The `values` objects merge key by key. Objects inside them merge the same way, arrays gain the items they lack, and two different values of one key fail. So two ad plugins share `SKAdNetworkItems` of `Info.plist`. |
 | `exclusive` | One owner of an app alone may give the type, such as the delivery of the packs of the content. A type with an identity takes one owner for each identity instead, such as one plugin for each scene role of `appleScene`. |
 
 The app gives contributions of its own through the sections of `platforms` in `haylen.json`: `infoPlist` and `entitlements` of the sections `ios`, `catalyst`, `tvos`, `visionos` and `macos`, and `privacy` of the section `apple`. They merge with those of the plugins under the owner `app`, by the rules of their type, so the app never replaces a key that a plugin needs. The command `haylen project inspect` shows every merged contribution with its owners. The [distribution guide](../tools/distribution.md) describes the sections of `platforms`.
 
-### Native library contributions
+### Contributions of every platform
 
-Every backend that loads native libraries reads these types, and the core of the tooling reads the oldest system version itself.
+The core of the tooling reads this type on every platform.
 
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
-| `nativeLibrary` | `files` or `cmake`, `link`, `symbols` | `accumulate` | A native library, with the rules of the entries of the `native` section of `haylen.json` that the [native code guide](../platform/native.md#packaging-libraries-with-an-app) describes, and its paths relative to the plugin folder. It takes the id of the plugin as its name, and joins the native libraries of the app, as [native libraries](../platform/plugins.md#native-libraries) describes. |
 | `minimumSystemVersion` | `version` | `accumulate` | The oldest version of the system of its platforms that the plugin runs on, which raises the minimum of the app only where the app allows it. |
 
-The init function of the library takes the id with underscores for its dashes, since a C function is named with an identifier. So `native.load('my-plugin', {init = 'my_plugin_haylen_init'})` loads the library of `my-plugin`.
-
 ```json
-{"type": "nativeLibrary", "platforms": ["macos", "windows", "linux"], "cmake": "native"}
+{"type": "minimumSystemVersion", "platforms": ["ios"], "version": "16.0"}
 ```
 
 ### Apple contributions
@@ -78,9 +98,7 @@ The Apple platforms are `ios`, `catalyst`, `tvos`, `visionos` and `macos`, and e
 
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
-| `appleClass` | `name` | `accumulate` | The Objective-C runtime name of the plugin class, which Swift classes declare with `@objc(Name)`. The runtime reads it from the package and creates the class on the platforms of the contribution where the plugin has a native part, as [the Apple plugin class](../platform/plugins.md#the-apple-plugin-class) describes. |
 | `appleScene` | `role`, `delegateClass`, `sceneClass` | `exclusive` by `role` | A scene of a role of the system that the plugin runs with its own delegate, on `ios`, `catalyst`, `tvos` and `visionos`, such as the car display of CarPlay: the role of the scene session, such as `CPTemplateApplicationSceneSessionRoleApplication`, the Objective-C runtime name of the delegate class of the plugin and the class of the scene of the system, such as `CPTemplateApplicationScene`. It joins `UISceneConfigurations` of the scene manifest of `Info.plist` under the id of the plugin, and the runtime connects the scenes of the role with those classes, as [scenes of plugins](../platform/plugins.md#scenes-of-plugins) describes. One plugin of an app runs each role, and the roles of the engine, `UIWindowSceneSessionRoleApplication` and `UIWindowSceneSessionRoleExternalDisplayNonInteractive`, stop the preparation. |
-| `appleSources` | `path` | `accumulate` | The folder whose Swift, Objective-C, C and C++ files compile into the app. |
 | `swiftPackage` | `name`, `url`, `exactVersion`, `products` | `unique` by `url` | A Swift package with its repository `url` (https or ssh), one `exactVersion` and the `products` that the app links. Two plugins that name one package by its url must agree on its `name` and `exactVersion`, and the app links the `products` of both, so several plugins of one SDK share its package. Another version of one package stops the resolution. |
 | `framework` | `name` | `unique` by `name` | A system framework or library, such as `StoreKit.framework` or `libz.tbd`. |
 | `binaryFramework` | `path`, `embed` | `unique` by `path` | A framework that the plugin ships in its folder, such as the `.xcframework` of an SDK that its vendor hands out as a file, with `embed` `true` for a dynamic framework, which the app embeds and signs, and `false` for a static one, which the app only links. Two plugins that ship a framework of the same file name stop the build. |
@@ -96,18 +114,11 @@ The Apple platforms are `ios`, `catalyst`, `tvos`, `visionos` and `macos`, and e
 
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
-| `gradleModule` | `path` | `accumulate` | The folder of the Android library module, with `build.gradle.kts` and `src/main/AndroidManifest.xml`. The module applies `com.android.library`. It depends on the engine with `implementation("dev.haylen:haylen-plugins:$haylenEngineVersion")`, and on the [other engine libraries](../platform/plugins.md#engine-libraries) it uses. The line `val haylenEngineVersion = extra["haylenEngineVersion"] as String` reads the engine version that the Android project gives every module. |
 | `mavenRepository` | `url` | `unique` by `url` | The https address of a Maven repository that the module and its Gradle plugins come from, besides Google and Maven Central, such as `https://maven.example.com/releases`, so a plugin brings an SDK that its vendor publishes in a repository of its own. |
 | `gradlePlugin` | `id`, `version` | `unique` by `id` | A Gradle plugin that the app module applies, such as `{"id": "com.example.services", "version": "1.0.0"}`. |
 | `manifestPlaceholder` | `name`, `value` | `unique` by `name` | A manifest placeholder, whose text value the manifest of the module reads as `${name}`. |
 | `projectFile` | `from`, `to` | `unique` by `to` | A copy into the Android project. The value `from` is a path inside the plugin or a placeholder of a `file` parameter, and `to` is a path inside the project, such as `app/services.json`. |
 | `assetPacks` | `fastFollow` | `exclusive` | Declares that the plugin delivers the named [packs](../content/content.md#delivery) of the content from Google Play, such as `{"fastFollow": "${fastFollowPacks}"}`. The Android release build then writes an asset pack of Google Play for every named pack, as [distribution](../tools/distribution.md) describes. Play downloads the packs that `fastFollow` lists, by their names in `content.delivery`, right after the install, and the others when the app asks for them. Only one plugin of an app may declare it. The plugin adds a source of packs with `content.addPackSource`, which answers each pack with the folder where Play placed it. |
-
-### Web contributions
-
-| Type | Fields | Merge | Value |
-| --- | --- | --- | --- |
-| `webModule` | `path` | `accumulate` | The ES module in the `web` folder that the loader imports, such as `web/ads.js`. Its default export is `load(context)`, and it may import the other modules of the folder with relative paths. |
 
 ### Desktop contributions
 

@@ -41,7 +41,7 @@ class ScriptScopeTest:
     def test_the_import_scan_finds_a_cycle_through_files_and_plugins(self, tmp_path: Path):
         for plugin in ("first", "second"):
             (tmp_path / "plugins" / plugin / "web").mkdir(parents=True)
-            manifest = {"id": plugin, "contributions": [{"type": "webModule", "platforms": ["web"], "path": f"web/{plugin}.js"}]}
+            manifest = {"id": plugin, "parts": {"web": {"module": f"web/{plugin}.js"}}}
             (tmp_path / "plugins" / plugin / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
         sources = {
             "plugins/first/web/first.js": 'import { Shared } from "./shared.js";\nimport { Second } from "haylen-plugin:second";\n',

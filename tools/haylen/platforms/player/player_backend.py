@@ -20,6 +20,7 @@ from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
 from haylen.model.package_layout import PackageLayout
 from haylen.model.platform_description import PlatformDescription
+from haylen.model.plugin_part import PluginPart
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
@@ -59,7 +60,17 @@ class PlayerBackend(PlatformBackend):
             description="The desktop player of this machine, which runs a Lua app in development with hot reload.",
         )
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN})
-        return PlatformDescription(PlayerBackend.NAME, Contract.BACKEND, PlayerBackend.VERSION, (target,), operations, ("cmake",), MappingProxyType({}), MappingProxyType({}))
+        return PlatformDescription(
+            PlayerBackend.NAME,
+            Contract.BACKEND,
+            PlayerBackend.VERSION,
+            (target,),
+            operations,
+            ("cmake",),
+            MappingProxyType({}),
+            MappingProxyType({PluginPart.ENGINE: frozenset({system.name})}),
+            MappingProxyType({}),
+        )
 
     def check_app(self, app: AppManifest, target: str) -> None:
         """Every app suits the targets of this backend, whatever `haylen.json` chooses."""

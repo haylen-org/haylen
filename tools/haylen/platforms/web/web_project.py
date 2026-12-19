@@ -13,6 +13,7 @@ from haylen.core.repository import Repository
 from haylen.model.app_kind import AppKind
 from haylen.model.configuration import Configuration
 from haylen.model.plugin_list import PluginList
+from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.web_site_files import WebSiteFiles
 from haylen.pipeline.generated_tree import GeneratedTree
@@ -35,7 +36,6 @@ class WebProject:
     LOADER = "loader.js"
     # The splash of the engine, which the web SDK installs next to the runtime and the page loads before the loader.
     SPLASH_SCRIPT = "haylen-splash.js"
-    CONTRIBUTION = "webModule"
 
     product: ResolvedProduct
     content: Path | None
@@ -107,14 +107,15 @@ class WebProject:
         """Returns the web module of each plugin that has one, by its path in the site, and the files of the folder that holds each module, which go to `plugins/<id>/`."""
         parts: dict[str, dict[str, object]] = {}
         files: dict[str, tuple[bytes, int | None]] = {}
-        modules = self.product.primary.of_type(WebProject.CONTRIBUTION)
         for plugin in self.product.plugins:
-            for module in (contribution for contribution in modules if contribution.owners[0] == plugin.id):
-                path = module.folders[0] / str(module.field("path"))
-                if not path.is_file():
-                    raise InvalidManifestError(f'The web module `{Repository.shown(path)}` of the plugin "{plugin.id}" does not exist.', origin=module.origins[0])
-                files |= ProjectFiles.of(path.parent, f"{WebProject.PLUGINS}/{plugin.id}")
-                parts[plugin.id] = {"module": f"{WebProject.PLUGINS}/{plugin.id}/{path.name}"}
+            part = plugin.part(PluginPart.WEB)
+            if part is None:
+                continue
+            path = plugin.folder / str(part.field("module"))
+            if not path.is_file():
+                raise InvalidManifestError(f'The web module `{Repository.shown(path)}` of the plugin "{plugin.id}" does not exist.', origin=plugin.manifest.origin)
+            files |= ProjectFiles.of(path.parent, f"{WebProject.PLUGINS}/{plugin.id}")
+            parts[plugin.id] = {"module": f"{WebProject.PLUGINS}/{plugin.id}/{path.name}"}
         return parts, files
 
     def cmake(self) -> str:

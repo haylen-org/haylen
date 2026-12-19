@@ -50,12 +50,11 @@ class AppleBuildTest:
     def built(self, apple: AppleFixture, info: dict, linked: str, classes: str) -> BuildProduct:
         app = apple.app({"plugins": {"store": {}}})
         contributions = [
-            {"type": "appleClass", "platforms": ["ios"], "name": "StorePlugin"},
             {"type": "appleScene", "platforms": ["ios"], "role": AppleBuildTest.CAR_ROLE, "delegateClass": "StoreSceneDelegate", "sceneClass": "CPTemplateApplicationScene"},
             {"type": "framework", "platforms": ["ios"], "name": "StoreKit.framework"},
             {"type": "infoPlist", "platforms": ["ios"], "values": {"NSCameraUsageDescription": "Scans codes.", "Store": "$(HAYLEN_BUNDLE_IDENTIFIER)"}},
         ]
-        apple.plugin(app, "store", {"implementations": {"ios": "native"}, "contributions": contributions})
+        apple.plugin(app, "store", {"platforms": ["ios"], "parts": {"lua": {}, "apple": {"class": "StorePlugin"}}, "contributions": contributions})
         prepared = apple.prepare(app)
         bundle = apple.folder / "Test App.app"
         bundle.mkdir()

@@ -1,10 +1,13 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
+from haylen.contract.contract_description import ContractDescription
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
+from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
 from haylen.model.app_manifest import AppManifest
 from haylen.model.configuration import Configuration
@@ -18,7 +21,7 @@ from haylen.resolution.plugin_source import PluginSource
 
 
 class PluginResolver:
-    """Resolves the plugins of an app once: it loads every plugin that `haylen.json` lists, checks their ids, their dependencies with their versions and their permissions, and orders them so every plugin follows the plugins it depends on and otherwise keeps the order of `haylen.json`. For each platform it then checks that every plugin supports it, applies the parameters and checks every contribution against the type that a backend declares for the platform."""
+    """Resolves the plugins of an app once: it loads every plugin that `haylen.json` lists, checks their ids, the version of the plugin contract they were written for, their dependencies with their versions and their permissions, and orders them so every plugin follows the plugins it depends on and otherwise keeps the order of `haylen.json`. For each platform it then checks that every plugin supports it, applies the parameters and checks every contribution against the type that a backend declares for the platform."""
 
     @dataclass(frozen=True)
     class Platform:
@@ -31,6 +34,7 @@ class PluginResolver:
         self.app = app
         self.source = source
         self.validators: dict[str, SchemaValidator] = {}
+        self.contract = ContractDescription.recorded_version(Repository.ENGINE / "contract")
 
     def load(self, configuration: Configuration) -> tuple[tuple[PluginReference, PluginManifest], ...]:
         """Loads and checks every plugin of the app, and returns them in load order with their references, or fails with every problem at once."""
@@ -44,6 +48,11 @@ class PluginResolver:
                 continue
             if manifest.id != reference.id:
                 problems.append(f'The key "plugins.{reference.id}" names `{manifest.origin}`, whose id is "{manifest.id}". List the plugin under the id of its "{PluginManifest.FILE}".')
+                continue
+            if manifest.contract > self.contract:
+                problems.append(
+                    f'The plugin "{manifest.id}" was written for version {manifest.contract} of the plugin contract, and this Haylen has version {self.contract}. Update Haylen, or take a version of the plugin for this one.'
+                )
                 continue
             loaded[reference.id] = (reference, manifest)
 
@@ -93,20 +102,22 @@ class PluginResolver:
             f'The plugins {SchemaValidator.choices(names, "and")} declare the permission "{permission}", which one plugin of an app owns.' for permission, names in owners.items() if len(names) > 1
         ]
 
-    def for_platform(self, loaded: tuple[tuple[PluginReference, PluginManifest], ...], platform: str, types: Mapping[str, ContributionType]) -> PluginResolver.Platform:
-        """Resolves the plugins for one platform, or fails with every problem: a plugin that does not support it, a parameter value that is missing or of the wrong type, and a contribution of a type that no backend of the platform reads or whose fields its type refuses."""
+    def for_platform(
+        self, loaded: tuple[tuple[PluginReference, PluginManifest], ...], platform: str, types: Mapping[str, ContributionType], reads: Mapping[str, frozenset[str]]
+    ) -> PluginResolver.Platform:
+        """Resolves the plugins for one platform, where the backend of the build reads the parts of plugins that `reads` names with their platforms, or fails with every problem: a plugin that does not support it, a parameter value that is missing or of the wrong type, and a contribution of a type that no backend of the platform reads or whose fields its type refuses."""
         problems: list[str] = []
         plugins: list[ResolvedPlugin] = []
         contributions: list[Contribution] = []
         for reference, manifest in loaded:
-            implementation = manifest.implementation(platform)
-            if implementation is None:
-                supported = SchemaValidator.choices(sorted(manifest.implementations), "and")
+            if not manifest.supports(platform):
+                supported = SchemaValidator.choices(sorted(manifest.platforms), "and")
                 problems.append(f'The plugin "{manifest.id}" does not support "{platform}". It supports {supported}, so remove it from the app to build for "{platform}".')
                 continue
             values, found = self.parameter_values(reference, manifest, platform)
             problems += found
-            plugins.append(ResolvedPlugin(manifest, reference, implementation, Frozen.freeze(values)))
+            parts = {name: part for name, part in manifest.parts.items() if part.native and part.names(platform) and platform in reads.get(name, frozenset())}
+            plugins.append(ResolvedPlugin(manifest, reference, Frozen.freeze(values), MappingProxyType(parts)))
             for contribution in manifest.contributions:
                 if not contribution.applies_to(platform):
                     continue

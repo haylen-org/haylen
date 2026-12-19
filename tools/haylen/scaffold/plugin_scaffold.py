@@ -1,13 +1,14 @@
 import re
 from pathlib import Path
 
+from haylen.contract.contract_description import ContractDescription
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.model.plugin_manifest import PluginManifest
 
 
 class PluginScaffold:
-    """Creates a plugin from `templates/plugin`, with its id in the names of its files, classes and modules, whose native part answers its method and sends its event on every platform from its first build."""
+    """Creates a plugin from `templates/plugin`, with its id in the names of its files, classes and modules and the version of the plugin contract of this Haylen, whose native part answers its method and sends its event on every platform from its first build."""
 
     TEMPLATE = Repository.TEMPLATES / "plugin"
     ID = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
@@ -23,6 +24,8 @@ class PluginScaffold:
             "{{PACKAGE}}": "".join(words),
             "{{SYMBOL}}": "_".join(words),
             "{{MACRO}}": "_".join(words).upper(),
+            # The template quotes the version of the contract, so it stays a JSON document, and the plugin takes it as a number.
+            '"{{CONTRACT}}"': str(ContractDescription.recorded_version(Repository.ENGINE / "contract")),
         }
 
     @staticmethod

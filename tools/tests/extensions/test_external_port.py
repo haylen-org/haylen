@@ -122,11 +122,11 @@ class ExternalPortTest:
         expected = f'The backend "test-port" implements the backend contract {Contract.BACKEND + 1}, and this tooling implements {Contract.BACKEND}. Install the version of the backend for contract {Contract.BACKEND}.'
         assert expected in failure["message"]
 
-    def test_a_plugin_without_an_implementation_for_the_target_stops_the_resolution(self, installed: ExtensionEnvironment, tmp_path: Path):
+    def test_a_plugin_that_does_not_list_the_target_stops_the_resolution(self, installed: ExtensionEnvironment, tmp_path: Path):
         app = shutil.copytree(ExternalPortTest.APP, tmp_path / "app")
         manifest = app / "plugins" / ExternalPortTest.PLUGIN / "plugin.json"
         document = json.loads(manifest.read_text(encoding="utf-8"))
-        document["implementations"] = {"web": "lua"}
+        document["platforms"] = ["web"]
         document["contributions"] = []
         manifest.write_text(json.dumps(document), encoding="utf-8")
 

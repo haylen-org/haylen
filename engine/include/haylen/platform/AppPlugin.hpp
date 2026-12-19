@@ -25,7 +25,7 @@ struct AppPlugin {
     // Whether the native part of the plugin runs on this platform.
     bool native = false;
 
-    // Reads the version and the parameter defaults of `plugins/<id>/plugin.json` in the package and applies the `parameters` that `haylen.json` gives the plugin over them. Throws `std::runtime_error` when the manifest is missing, is not JSON or has no version or `implementations`.
+    // Reads the version and the parameter defaults of `plugins/<id>/plugin.json` in the package and applies the `parameters` that `haylen.json` gives the plugin over them. Throws `std::runtime_error` when the manifest is missing, is not JSON or has no contract or version.
     [[nodiscard]] static AppPlugin read(const io::Package& package, std::string_view id, const core::Json& parameters);
 
     // Reads every plugin that `haylen.json` lists, as `read` does, in the order of its ids. Throws `std::runtime_error` as `read` does.

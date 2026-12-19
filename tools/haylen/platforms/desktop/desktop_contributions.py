@@ -2,14 +2,14 @@ from types import MappingProxyType
 from typing import ClassVar
 
 from haylen.model.contribution_type import ContributionType
-from haylen.model.core_contributions import CoreContributions
 from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
+from haylen.model.plugin_part import PluginPart
 from haylen.platforms.desktop.desktop_links import DesktopLinks
 
 
 class DesktopContributions:
-    """The contribution types that plugins give the projects of Windows and Linux, the native library and the URL scheme of the links that open the app, and the sections `platforms.windows` and `platforms.linux` of `haylen.json`, with their JSON Schemas."""
+    """The contribution type that plugins give the projects of Windows and Linux, the URL scheme of the links that open the app, the part of plugins that the desktop backend reads and the sections `platforms.windows` and `platforms.linux` of `haylen.json`, with their JSON Schemas."""
 
     PLATFORMS = ("windows", "linux")
     URL_SCHEME: ClassVar[dict[str, object]] = {
@@ -52,7 +52,12 @@ class DesktopContributions:
             MergeMode.UNIQUE,
             "A URL scheme whose links open the app, which the installer of Windows and the desktop entry of Linux register.",
         )
-        return MappingProxyType({CoreContributions.NATIVE_LIBRARY: CoreContributions.native_library(platforms), DesktopLinks.CONTRIBUTION: scheme})
+        return MappingProxyType({DesktopLinks.CONTRIBUTION: scheme})
+
+    @staticmethod
+    def parts() -> MappingProxyType[str, frozenset[str]]:
+        """The part of plugins that the desktop backend reads, the engine part, whose library the app loads."""
+        return MappingProxyType({PluginPart.ENGINE: frozenset(DesktopContributions.PLATFORMS)})
 
     @staticmethod
     def sections() -> MappingProxyType[str, OverrideSection]:

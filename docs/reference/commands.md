@@ -302,7 +302,7 @@ Plugins  2
   stray   1.0.0    fake                 plugins/stray   ○ Not listed
 ```
 
-Result: `plugins`, each with `id`, `version`, `implementations`, `source`, `problems` and `listed`, whether `haylen.json` lists it.
+Result: `plugins`, each with `id`, `version`, `platforms`, `source`, `problems` and `listed`, whether `haylen.json` lists it.
 
 ### plugin new
 
@@ -320,7 +320,7 @@ Result: `id` and `folder`.
 haylen project inspect [app] [--target] [--config] [--engine-config] [--architecture]
 ```
 
-Shows the resolved project of the app for a target without generating anything. It shows the target, the backend and the SDK slice of every architecture, and the oldest system version with where it comes from and why. It lists the plugins in load order with their parameters. It lists the settings of the sections of `platforms` that apply to the target, each with the key of `haylen.json` it comes from or, for a setting that the app leaves out, the default of the backend, such as `platforms.ios.devices`, with the `afterPrepare` scripts of the app, and every merged contribution with its owners. It lists the shader packages of 3D with the variants and the bytes that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep against the full packages of the SDK, which the content tool of the desktop SDK of this machine measures without writing anything, so the command stops with the `haylen sdk build` command to run when no installed SDK holds that tool. Each part is a group with a table.
+Shows the resolved project of the app for a target without generating anything. It shows the target, the backend and the SDK slice of every architecture, and the oldest system version with where it comes from and why. It lists the plugins in load order with the parts that apply to the target and their parameters. It lists the settings of the sections of `platforms` that apply to the target, each with the key of `haylen.json` it comes from or, for a setting that the app leaves out, the default of the backend, such as `platforms.ios.devices`, with the `afterPrepare` scripts of the app, and every merged contribution with its owners. It lists the shader packages of 3D with the variants and the bytes that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep against the full packages of the SDK, which the content tool of the desktop SDK of this machine measures without writing anything, so the command stops with the `haylen sdk build` command to run when no installed SDK holds that tool. Each part is a group with a table.
 
 ```text
 Haylen Tests for web, Debug, with the backend web
@@ -330,14 +330,9 @@ Projects  1
   web-wasm32-device-debug  build/sdk/web-release  0               From the SDK build/sdk/web-release. The SDK runs on no older system.
 
 Plugins  2
-  Plugin       Version  Part    Folder                             Parameters
-  native-base  1.0.0    native  samples/tests/plugins/native-base  {}
-  native-demo  1.0.0    native  samples/tests/plugins/native-demo  {"greeting": "Hello from haylen.json", "tickInterval": 1}
-
-Contributions  2
-  Type       Owners       Fields
-  webModule  native-base  {"path": "web/native-base.js"}
-  webModule  native-demo  {"path": "web/native-demo.js"}
+  Plugin       Version  Parts     Folder                             Parameters
+  native-base  1.0.0    lua, web  samples/tests/plugins/native-base  {}
+  native-demo  1.0.0    lua, web  samples/tests/plugins/native-demo  {"greeting": "Hello from haylen.json", "tickInterval": 1}
 ```
 
 The group of the shader packages of 3D lists every package. On Linux, for an app whose `graphics3d.features` is `["shadows"]`, it starts like this:

@@ -1,13 +1,16 @@
 {
-    "interface": 1,
+    "contract": 41,
     "id": "music-car",
     "name": "Music Car",
     "version": "1.0.0",
     "description": "Shows the library of the app in the car, as an audio app of CarPlay and a media app of Android Auto, and what the app plays in the now playing controls of the system, whose commands reach the app, and keeps the sound playing in the background.",
-    "implementations": {"ios": "native", "catalyst": "lua", "tvos": "lua", "visionos": "lua", "macos": "lua", "android": "native", "web": "lua", "windows": "lua", "linux": "lua"},
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios"], "class": "MusicCarPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.musiccar.MusicCarPlugin"}
+    },
     "contributions": [
-        {"type": "appleClass", "platforms": ["ios"], "name": "MusicCarPlugin"},
-        {"type": "appleSources", "platforms": ["ios"], "path": "apple"},
         {"type": "framework", "platforms": ["ios"], "name": "CarPlay.framework"},
         {"type": "framework", "platforms": ["ios"], "name": "MediaPlayer.framework"},
         {
@@ -18,7 +21,6 @@
             "sceneClass": "CPTemplateApplicationScene"
         },
         {"type": "infoPlist", "platforms": ["ios"], "values": {"UIBackgroundModes": ["audio"]}},
-        {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-audio": true}},
-        {"type": "gradleModule", "platforms": ["android"], "path": "android"}
+        {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-audio": true}}
     ]
 }

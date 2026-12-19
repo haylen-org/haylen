@@ -9,6 +9,7 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
+from haylen.model.plugin_part import PluginPart
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.native.elf_file import ElfFile
@@ -16,7 +17,6 @@ from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
-from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_manifest_file import AndroidManifestFile
 from haylen.platforms.android.android_module_manifest import AndroidModuleManifest
@@ -137,14 +137,15 @@ class AndroidVerifier:
         merged = apk.manifest(self.context)
         removed = AndroidManifestFile.removed_permissions(resolved)
         needs = [("Haylen", "activity", "dev.haylen.HaylenActivity")]
-        # The provider loads the plugin classes that meta-data name, so a module without one, such as a manifest that only adds an intent filter, needs no provider.
-        classes = sorted(name for name in merged.get("meta-data", set()) if name.startswith(AndroidModuleManifest.PLUGIN_CLASS))
+        # The provider loads the plugin classes that the Android parts name, so a plugin without one, such as a module that only adds an intent filter, needs no provider.
+        parts = [(plugin, plugin.part(PluginPart.ANDROID)) for plugin in resolved.plugins if plugin.part(PluginPart.ANDROID) is not None]
+        classes = sorted(str(part.field("class")) for _, part in parts if part.field("class") is not None)
         if classes:
             listed = ", ".join(f'"{name}"' for name in classes)
-            needs.append((f"Loading the plugin classes of the meta-data {listed}", "provider", "dev.haylen.HaylenPluginProvider"))
-        for contribution in resolved.primary.of_type(AndroidContributions.GRADLE_MODULE):
-            module = contribution.folders[0] / str(contribution.field("path"))
-            needs += [(f'The plugin "{contribution.owners[0]}"', tag, name) for tag, name in AndroidModuleManifest.needs(module)]
+            needs.append((f"Loading the plugin classes {listed}", "provider", "dev.haylen.HaylenPluginProvider"))
+        for plugin, part in parts:
+            module = plugin.folder / str(part.field("module"))
+            needs += [(f'The plugin "{plugin.id}"', tag, name) for tag, name in AndroidModuleManifest.needs(module)]
 
         checks = []
         for owner, tag, name in needs:

@@ -9,6 +9,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.plugin_list import PluginList
+from haylen.model.plugin_part import PluginPart
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.model.web_site_files import WebSiteFiles
@@ -38,11 +39,10 @@ class WebVerifier:
         listed = {}
         if (site / PluginList.FILE).is_file():
             listed = {entry["id"]: entry for entry in json.loads((site / PluginList.FILE).read_text(encoding="utf-8"))["plugins"]}
-        for contribution in resolved.primary.of_type(WebProject.CONTRIBUTION):
-            owner = contribution.owners[0]
-            entry = listed.get(owner)
-            if entry is None or not (site / entry["module"]).is_file():
-                failed.append(f'The site lacks the web module of the plugin "{owner}" that "haylen-plugins.json" lists. Prepare the app again.')
+        for plugin in resolved.plugins:
+            entry = listed.get(plugin.id)
+            if plugin.part(PluginPart.WEB) is not None and (entry is None or not (site / entry["module"]).is_file()):
+                failed.append(f'The site lacks the web module of the plugin "{plugin.id}" that "haylen-plugins.json" lists. Prepare the app again.')
 
         checks = [VerificationCheck.failed("site", problem, WebVerifier.SOURCE) for problem in failed]
         if not checks:

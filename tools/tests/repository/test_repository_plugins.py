@@ -10,7 +10,15 @@ class RepositoryPluginsTest:
 
     FOLDERS = (Repository.ROOT / "samples", Repository.ENGINE / "tests" / "data")
     TEMPLATE = Repository.TEMPLATES / "plugin"
-    TOKENS: ClassVar[dict[str, str]] = {"{{ID}}": "echo-kit", "{{TITLE}}": "Echo Kit", "{{NAME}}": "EchoKit", "{{PACKAGE}}": "echokit", "{{SYMBOL}}": "echo_kit", "{{MACRO}}": "ECHO_KIT"}
+    TOKENS: ClassVar[dict[str, str]] = {
+        "{{ID}}": "echo-kit",
+        "{{TITLE}}": "Echo Kit",
+        "{{NAME}}": "EchoKit",
+        "{{PACKAGE}}": "echokit",
+        "{{SYMBOL}}": "echo_kit",
+        "{{MACRO}}": "ECHO_KIT",
+        '"{{CONTRACT}}"': "1",
+    }
 
     def test_every_plugin_of_the_repository_loads(self):
         manifests = sorted(path for folder in RepositoryPluginsTest.FOLDERS for path in folder.rglob(PluginManifest.FILE))
@@ -31,4 +39,4 @@ class RepositoryPluginsTest:
         manifest = PluginManifest.load(folder)
 
         assert manifest.id == RepositoryPluginsTest.TOKENS["{{ID}}"]
-        assert {contribution.type for contribution in manifest.contributions} == {"appleClass", "appleSources", "gradleModule", "webModule", "nativeLibrary"}
+        assert set(manifest.parts) == {"lua", "engine", "apple", "android", "web"}

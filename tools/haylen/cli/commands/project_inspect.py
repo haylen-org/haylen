@@ -25,7 +25,7 @@ class ProjectInspectCommand(Command):
     PLUGIN_COLUMNS = (
         Terminal.Column("Plugin", style=Terminal.EXPRESSION),
         Terminal.Column("Version"),
-        Terminal.Column("Part"),
+        Terminal.Column("Parts"),
         Terminal.Column("Folder", shrink=2, cut=True),
         Terminal.Column("Parameters", shrink=1),
     )
@@ -67,7 +67,7 @@ class ProjectInspectCommand(Command):
         terminal.table(ProjectInspectCommand.PROJECT_COLUMNS, projects)
 
         primary = product.primary
-        plugins = [(plugin.id, plugin.manifest.version.text, plugin.implementation.value, Repository.shown(plugin.folder), json.dumps(Frozen.thaw(plugin.parameters))) for plugin in primary.plugins]
+        plugins = [(plugin.id, plugin.manifest.version.text, ", ".join(plugin.part_names), Repository.shown(plugin.folder), json.dumps(Frozen.thaw(plugin.parameters))) for plugin in primary.plugins]
         if plugins:
             terminal.group("Plugins", len(plugins))
             terminal.table(ProjectInspectCommand.PLUGIN_COLUMNS, plugins)

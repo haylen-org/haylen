@@ -90,7 +90,7 @@ class ReleaseBuilderTest : public ::testing::Test {
         const auto text = [&files](const std::string& path, const std::string& content) { files.emplace(path, test::TestFiles::bytes(content)); };
         text("haylen.json", std::string(kManifest));
         text("source/main.lua", "loaded = true");
-        text("plugins/ads/plugin.json", R"({"id": "ads", "version": "1.0.0", "implementations": {"ios": "lua"}})");
+        text("plugins/ads/plugin.json", R"({"contract": 1, "id": "ads", "version": "1.0.0", "platforms": ["ios"]})");
         text("plugins/ads/source/init.lua", "return {}");
         text("content/data/config.json", R"({"level": 3})");
         files.emplace("content/world/terrain.bin", test::TestFiles::randomBytes(9 * kMegabyte, 1));
@@ -119,7 +119,7 @@ TEST_F(ReleaseBuilderTest, ReleasesOnlyThePackageOfTheApp) {
     }
 
     app.write("haylen-shaders/mesh3d.shader", "shader package");
-    app.write("plugins/unused/plugin.json", R"({"id": "unused", "version": "1.0.0", "implementations": {"ios": "lua"}})");
+    app.write("plugins/unused/plugin.json", R"({"contract": 1, "id": "unused", "version": "1.0.0", "platforms": ["ios"]})");
     app.write("plugins/unused/source/init.lua", "return {}");
     app.write("plugins/ads/android/build.gradle.kts", "plugins {}");
     app.write("native/apple/AppBridge.swift", "import Foundation");
