@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <initializer_list>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -411,6 +412,44 @@ TEST_F(AccessibilityTreeTest, ReadsAndActivatesTheItemsOfMenus) {
     EXPECT_EQ(get("File 1").role, Element::Role::MenuItem);
     EXPECT_GT(get("File 1").bounds.height, 0.0F);
     EXPECT_FLOAT_EQ(get("File 60").bounds.height, 0.0F);
+}
+
+// A color field reads its color, and its picker reads each channel as a slider in the unit people see and the color as a field of text, where the steps of a screen reader move a channel and change the color.
+TEST_F(AccessibilityTreeTest, ReadsAndAdjustsTheChannelsOfTheColorPicker) {
+    // clang-format off
+    fixture.runLua(R"(
+        heard = {}
+        gui = ui.mount(ui.colorField{id = 'tint', value = '#FFFF0000', accessibilityLabel = 'Tint', onChange = function(event) heard[#heard + 1] = event.value end}, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(3);
+    EXPECT_EQ(get("Tint").value, "#FFFF0000");
+
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Tint").id, .action = Element::Activate});
+    fixture.frames(3);
+    for (const std::string_view channel : {"Saturation", "Brightness", "Hue", "Opacity"}) {
+        EXPECT_EQ(get(channel).role, Element::Role::Slider) << channel;
+        EXPECT_EQ(get(channel).actions, Element::Focus | Element::Increment | Element::Decrement) << channel;
+    }
+
+    EXPECT_EQ(get("Hue").value, "0 degrees");
+    EXPECT_EQ(get("Saturation").value, "100%");
+    EXPECT_EQ(get("Opacity").value, "100%");
+    EXPECT_EQ(get("Color").role, Element::Role::TextField);
+    EXPECT_EQ(get("Color").value, "#FFFF0000");
+
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Hue").id, .action = Element::Increment});
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "#FFFF1500");
+    EXPECT_EQ(get("Hue").value, "5 degrees");
+    EXPECT_TRUE(get("Hue").has(Element::Focused));
+    EXPECT_EQ(get("Color").value, "#FFFF1500");
+
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Opacity").id, .action = Element::Decrement});
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return heard[#heard]"), "#F2FF1500");
+    EXPECT_EQ(get("Opacity").value, "95%");
+    EXPECT_EQ(get("Tint").value, "#F2FF1500");
 }
 
 TEST_F(AccessibilityTreeTest, ReadsElementsAndAnnouncesFromLua) {
