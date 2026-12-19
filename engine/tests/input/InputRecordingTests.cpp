@@ -128,7 +128,7 @@ TEST_F(InputRecordingTest, RefusesMalformedBytes) {
     EXPECT_EQ(huge.getStepCount(), InputRecording::kMaxSteps);
     EXPECT_EQ(huge.getMask(InputRecording::kMaxSteps - 1, 0), 1U);
 
-    // A step that presses a button past the buttons of the recording would reach a command buffer that does not have it.
+    // A step that presses a button past the buttons of the recording would press an action that the recording does not name.
     std::vector<std::byte> unnamed = single.toBytes();
     unnamed.back() = std::byte{2};
     EXPECT_EQ(malformed(unnamed), "The input recording is malformed: a number is out of range.");

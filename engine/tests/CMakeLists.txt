@@ -219,7 +219,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/ShaderTests.cpp
   graphics/WebpImageTests.cpp
   input/ActionMapTests.cpp
-  input/CommandBufferTests.cpp
+  input/ActionSequencesTests.cpp
   input/DevicesTests.cpp
   input/FiltersTests.cpp
   input/GestureTests.cpp

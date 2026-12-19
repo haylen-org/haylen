@@ -9,7 +9,7 @@
 
 namespace haylen::input {
 
-// The buttons of every player on every fixed step of a run, with what a replay needs to reproduce it: the names of the buttons, the identifier of the app, the fixed rate, data of the app such as the states of its random generators, and an optional hash of the state of the app on each step that tells where a replay diverges. A step holds one mask per player whose bit `n` is the button `n`, which `ActionMap::isStepDown` or `CommandBuffer` read.
+// The buttons of every player on every fixed step of a run, with what a replay needs to reproduce it: the names of the buttons, the identifier of the app, the fixed rate, data of the app such as the states of its random generators, and an optional hash of the state of the app on each step that tells where a replay diverges. A step holds one mask per player whose bit `n` is the button `n`, which `ActionMap::isStepDown` reads and `ActionMap::play` plays back.
 class InputRecording final {
   public:
     static constexpr std::size_t kMaxPlayers = 16;
