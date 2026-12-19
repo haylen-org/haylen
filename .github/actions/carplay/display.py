@@ -1,6 +1,7 @@
 import os
 import sys
 
+from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.process import Process
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
@@ -13,7 +14,11 @@ class CarPlayDisplay:
     @staticmethod
     def main() -> None:
         terminal = Terminal(sys.stdout, sys.stderr, os.environ, Repository.LOGS / "carplay-display.log")
-        SimulatorMenu(Process(terminal)).connect_car_play(sys.argv[1])
+        try:
+            SimulatorMenu(Process(terminal)).connect_car_play(sys.argv[1])
+        except HaylenError as error:
+            terminal.error(error.message, error.details)
+            sys.exit(1)
 
 
 if __name__ == "__main__":
