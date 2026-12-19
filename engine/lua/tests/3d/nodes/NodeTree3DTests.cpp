@@ -106,7 +106,7 @@ TEST(Nodes3DLuaTest, TweensNodesNatively) {
 
 TEST(Nodes3DLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     test::LuaFixture fixture;
-    fixture.engine().getService<haylen::plugins::Nodes3DPlugin>().getComponentTypes().add(std::make_shared<test::SpinnerComponent3D>());
+    fixture.engine().getService<haylen::plugins::Nodes3DPlugin>().getComponentTypes().add(std::make_shared<test::SpinnerComponent3D>(fixture.engine().getTypes()));
     // clang-format off
     fixture.runLua(R"(
         m = require('haylen.math')
@@ -116,8 +116,8 @@ TEST(Nodes3DLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
         spin = wheel:addComponent('spinner', {speed = 6, axis = m.vec3(0, 1, 0)})
     )");
     // clang-format on
-    // The registry also holds the built-in types, so the test finds the spinner by its name.
-    EXPECT_EQ(fixture.lua("local t for _, each in ipairs(nodes3d.componentTypes()) do if each.name == 'spinner' then t = each end end return t.name .. ' ' .. t.phases[1] .. ' ' .. t.properties[2].name .. ' ' .. t.properties[2].kind .. ' ' .. t.properties[2].default.y"), "spinner update axis vec3 1.0");
+    // The registry also holds the built-in types, so the test finds the spinner by its name, and the type registry describes its properties.
+    EXPECT_EQ(fixture.lua("local t for _, each in ipairs(nodes3d.componentTypes()) do if each.name == 'spinner' then t = each end end local p = require('haylen.types').describe(t.type).properties return t.name .. ' ' .. t.phases[1] .. ' ' .. t.type .. ' ' .. p[1].unit .. ' ' .. p[2].name .. ' ' .. p[2].kind"), "spinner update SpinnerComponent3D radians per second axis vec3");
     EXPECT_EQ(fixture.lua("local axis = spin:get('axis') return spin.type .. ' ' .. tostring(spin.node == wheel) .. ' ' .. spin:get('speed') .. ' ' .. axis.y .. ' ' .. tree.componentCount"), "spinner true 6.0 1.0 1");
     fixture.frames(3);
     EXPECT_EQ(fixture.lua("return string.format('%.2f', wheel.rotation:angle())"), "0.30");
@@ -131,7 +131,8 @@ TEST(Nodes3DLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     EXPECT_EQ(fixture.lua("local saved = wheel:saveComponents() local other = tree:add({}) other:loadComponents(saved) return other:component('spinner'):get('speed') .. ' ' .. saved.spinner.axis[2]"), "6.0 1.0");
     EXPECT_EQ(fixture.lua("spin:set('speed', 2) wheel:removeComponent('spinner') return tostring(spin.valid) .. ' ' .. tostring(wheel:component('spinner'))"), "false nil");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'rocket') return message:match('No component.*')"), "No component type is named \"rocket\". Register it in the component types of the 3D nodes plugin.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'spinner', {speed = 'fast'}) return message:match('A spinner.*')"), "A spinner takes a number \"speed\" and a vector \"axis\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'spinner', {speed = 'fast'}) return message:match('The property.*')"), "The property \"speed\" of \"SpinnerComponent3D\" takes a value of the kind \"number\", not \"string\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(spin.get, spin, 'size') return message:match('The \"spinner\".*')"), "The \"spinner\" component has no property \"size\".");
 }
 
 } // namespace haylen::lua::nodes3d

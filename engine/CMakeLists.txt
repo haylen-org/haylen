@@ -329,6 +329,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/navigation/VolumeBaker3D.cpp
   src/3d/navigation/VolumeSearch3D.cpp
   src/3d/nodes/Component3D.cpp
+  src/3d/nodes/ComponentPool3D.cpp
   src/3d/nodes/ComponentRegistry3D.cpp
   src/3d/nodes/ComponentStore3D.cpp
   src/3d/nodes/ComponentType3D.cpp
@@ -347,7 +348,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/CharacterGround3D.cpp
   src/3d/physics/CollisionCategories.cpp
   src/3d/physics/CollisionShape3D.cpp
-  src/3d/physics/ComponentValues3D.cpp
   src/3d/physics/ContactListener3D.cpp
   src/3d/physics/Explosion3D.cpp
   src/3d/physics/ForceField3D.cpp
