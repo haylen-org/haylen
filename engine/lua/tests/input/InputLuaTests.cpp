@@ -120,6 +120,46 @@ TEST_F(InputLuaTest, TracksTouches) {
     EXPECT_EQ(lua("return #input.touches()"), "0");
 }
 
+// Two users pair with two gamepads, each reads the presses of its own gamepad alone, and each hears when its gamepad leaves and comes back.
+TEST_F(InputLuaTest, PairsTwoUsersWithTwoGamepads) {
+    fixture.host().setGamepad(0, {.connected = true});
+    fixture.host().setGamepad(1, {.connected = true});
+    fixture.frames(1);
+    // clang-format off
+    lua(R"(
+        heard = {}
+        require('haylen.events').on('userDeviceLost', function(event) heard[#heard + 1] = 'lost ' .. event.user .. ' ' .. event.gamepad end)
+        require('haylen.events').on('userDeviceRegained', function(event) heard[#heard + 1] = 'regained ' .. event.user .. ' ' .. event.gamepad end)
+        document = {actions = {{name = 'jump', type = 'button', bindings = {'button:south'}}}}
+        first = input.addUser({gamepad = 1, actions = document})
+        second = input.addUser({gamepad = 2, actions = document})
+    )");
+    // clang-format on
+    haylen::input::GamepadState pad{.connected = true};
+    pad.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::South)] = true;
+    fixture.host().setGamepad(1, pad);
+    fixture.frames(1);
+
+    const std::string number = lua("return second.id");
+    EXPECT_EQ(lua("return tostring(first.actions:pressed('jump')) .. ' ' .. tostring(second.actions:pressed('jump'))"), "false true");
+    EXPECT_EQ(lua("return #input.users() .. ' ' .. input.gamepadUser(2).id .. ' ' .. tostring(input.gamepadUser(3))"), "2 " + number + " nil");
+    EXPECT_EQ(lua("return second.devices.gamepad .. ' ' .. tostring(second.devices.keyboard)"), "2 false");
+    EXPECT_NE(lua("input.addUser({gamepad = 2})").find("The gamepad 2 is paired with user"), std::string::npos);
+    EXPECT_NE(lua("first.devices = {gamepad = 2}").find("The gamepad 2 is paired with user"), std::string::npos);
+    EXPECT_NE(lua("input.addUser({gamepads = 2})").find("Unknown option \"gamepads\"."), std::string::npos);
+
+    fixture.host().setGamepad(1, {});
+    fixture.frames(2);
+    EXPECT_EQ(lua("return second.lost"), "true");
+    fixture.host().setGamepad(1, {.connected = true});
+    fixture.frames(2);
+    EXPECT_EQ(lua("return table.concat(heard, ', ')"), "lost " + number + " 2, regained " + number + " 2");
+
+    lua("first.devices = {keyboard = true} second:remove()");
+    EXPECT_EQ(lua("return tostring(input.gamepadUser(1)) .. ' ' .. #input.users()"), "nil 1");
+    EXPECT_NE(lua("return second.lost").find("was removed or its owner ended."), std::string::npos);
+}
+
 TEST_F(InputLuaTest, ReadsGamepads) {
     // The engine hides the buttons that are down in its first frame, so the pad presses them after it.
     fixture.frames(1);

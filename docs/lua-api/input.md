@@ -978,6 +978,93 @@ local input = require('haylen.input')
 print(input.touchAsMouse())
 ```
 
+## Users
+
+A user is one player of a local multiplayer app, paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own. A user whose gamepad disconnects is lost until a gamepad connects at the same index again, and the events `userDeviceLost` and `userDeviceRegained` of [`haylen.events`](events.md#engine-events) tell of both. The [local multiplayer guide](../input/input.md#local-multiplayer) shows a whole join screen.
+
+### input.addUser(options)
+
+Adds a user that holds only the devices that `options` names and returns its [`User`](#user). The table `options` takes the keys of [`input.newActionMap`](#inputnewactionmapoptions) with other defaults, and `owner`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `keyboard` | boolean | `false` | Whether the user holds the keyboard. |
+| `mouse` | boolean | `false` | Whether the user holds the mouse. |
+| `gamepad` | integer or `false` | `false` | The index of the gamepad that the user holds, from `1` to `8`, or `false` for none. |
+| `virtual` | boolean | `false` | Whether the actions of the user read the virtual controls. |
+| `virtualPrefix` | string | `''` | Text that goes in front of the name of every virtual binding of the user. |
+| `actions` | table or string | none | A document table, or the path of a JSON file, that the action map of the user loads. |
+| `owner` | table or userdata | the default owner | The owner whose end removes the user, as [owners](events.md#owners) describe. |
+
+A device that another user holds raises `The gamepad <n> is paired with user <id> already.`, `The keyboard is paired with user <id> already.` or `The mouse is paired with user <id> already.`.
+
+```lua
+local input = require('haylen.input')
+
+local first = input.addUser({gamepad = 1, actions = 'input/fight.json'})
+local second = input.addUser({gamepad = 2, actions = 'input/fight.json'})
+```
+
+### input.users()
+
+Returns the list of the users, in the order they were added.
+
+```lua
+local input = require('haylen.input')
+
+for _, user in ipairs(input.users()) do
+    if user.actions:pressed('attack') then
+        print('User ' .. user.id .. ' attacks.')
+    end
+end
+```
+
+### input.gamepadUser(index)
+
+Returns the user that holds the gamepad of `index`, from `1` to `8`, or `nil` while no user holds it.
+
+```lua
+local input = require('haylen.input')
+
+local pad = input.findGamepadPress('start')
+if pad and not input.gamepadUser(pad) then
+    input.addUser({gamepad = pad, actions = 'input/fight.json'})
+end
+```
+
+## User
+
+A `User`, named `haylen.User` in messages, is a user that [`input.addUser`](#inputadduseroptions) added. Every property but `id` raises `The user <id> was removed or its owner ended.` once the user is gone.
+
+### user:remove()
+
+Removes the user, which lets go of its devices.
+
+```lua
+local input = require('haylen.input')
+
+local user = input.addUser({gamepad = 1})
+user:remove()
+print(#input.users()) -- 0
+```
+
+### Properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `id` | integer | The number of the user, which the events of its gamepad carry. Read-only. |
+| `actions` | `ActionMap` | The action map of the user, which reads only its devices. Read-only. |
+| `devices` | table | The devices that the user holds, as the keys of `input.addUser` give them. Setting it pairs the user with the devices of the table, which replace every device it held, and raises the errors of `input.addUser` for a device that another user holds. |
+| `lost` | boolean | Whether the gamepad of the user is disconnected. Read-only. |
+
+```lua
+local input = require('haylen.input')
+
+local user = input.addUser({gamepad = 1})
+user.devices = {keyboard = true, mouse = true}
+print(user.devices.keyboard, user.lost) -- true false
+```
+
 ## Devices of plugins
 
 Plugins add input devices that the engine does not know, such as a racing wheel or a pair of pedals, each under a layout, a word that names its kind, such as `wheel`. A path names one control of a layout, the layout in angle brackets and the name of the control, such as `<wheel>/steer`, and reads every device of that layout as one, with the value of the device that moves the control the most. A device that a plugin adds or writes to reaches these functions from the next frame on. The [input guide](../input/input.md#devices-of-plugins) explains how a plugin adds a device. A path that is not in this form raises `The path "<path>" names no control. Write a path as "<layout>/control", such as "<wheel>/steer".`.
@@ -2283,12 +2370,14 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
 | `expected left or right` | The function `input.gamepadStick` got another side. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
 | `The option "<option>" of "<function>" is invalid: <reason>.` | The `lifetimes`, `directions` or `commands` of `input.newCommandBuffer` are not tables, such as `The option "commands" of "newCommandBuffer" is invalid: table expected, got string.`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |
 | `The scroll speed must be a positive number.` | The function `input.setScrollSpeed` got `0` or less. |
 | `The motors of a rumble run from 0 to 1.` | The `low` or `high` of `input.rumble` or `input.rumbleDevice` is out of range. |
+| `The gamepad <n> is paired with user <id> already.` | The function `input.addUser` or the property `user.devices` named a gamepad that another user holds. The keyboard and the mouse raise the same sentence with their names. |
+| `The user <id> was removed or its owner ended.` | A property of a `User` was read after the user was removed. |
 | `A rumble lasts a positive number of seconds.` | The `seconds` of `input.rumble` or `input.rumbleDevice` are not positive. |
 | `The path "<path>" names no control. Write a path as "<layout>/control", such as "<wheel>/steer".` | A path of `input.control`, `input.controlDown`, `input.controlPressed` or `input.controlReleased` is not a layout in angle brackets and a control. |
 | `The device <id> was removed or its owner ended.` | The device of `input.rumbleDevice` left. |

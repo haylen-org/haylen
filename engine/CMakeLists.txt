@@ -643,6 +643,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/InputRecording.cpp
   src/input/GamepadMotion.cpp
   src/input/PointerEmulation.cpp
+  src/input/Users.cpp
   src/input/VirtualInput.cpp
   src/io/CompositePackage.cpp
   src/io/ContractPackageReader.cpp
