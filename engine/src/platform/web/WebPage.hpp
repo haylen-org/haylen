@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "haylen/core/EmbeddingClient.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
@@ -162,7 +163,12 @@ class WebPage final {
         std::string target{};
         std::vector<std::uint8_t> bytes{};
     };
-    static constexpr std::array<std::string_view, 3> kEditNames = {"write", "remove", "rename"};
+
+    // The edits by the `op` that the requests of the editor contract name them with.
+    class EditOperations final : public core::EnumTable<Edit::Kind, EditOperations> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"write", Value::Write}, {"remove", Value::Remove}, {"rename", Value::Rename}}};
+    };
 
     [[nodiscard]] static std::vector<Edit> readEdits(const char* operations, std::span<const std::vector<std::byte>> contents);
     [[nodiscard]] static std::string readPath(const core::Json& operation, const char* key);
