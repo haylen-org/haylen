@@ -12,7 +12,7 @@ The engine owns one `core::TypeRegistry`, which `Engine::getTypes()` returns. It
 - Its properties, each with the kind of its value, a getter and an optional setter, and its marks.
 - Its methods, which the console calls.
 
-A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color`, `object`, `list` and `map`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it. The blackboard of an `ai::BehaviorTree` holds its values as variants too, so the tools that show variants show the blackboard of any tree.
+A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color`, `object`, `list` and `map`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it. A `std::vector` of values of a kind is a list, such as the sizes of the panes of a splitter. The blackboard of an `ai::BehaviorTree` holds its values as variants too, so the tools that show variants show the blackboard of any tree.
 
 ## Registering a type
 
@@ -69,7 +69,7 @@ The registry refuses a name that does not start with an uppercase letter or hold
 | `animate` | Tweens animate it by its name, as [animating a property](#animating-a-property) shows. |
 | `inspect` | The inspector shows it, and edits it when it holds a boolean, an integer, a number or a string and has a setter, as [inspecting an object](#inspecting-an-object) shows. |
 
-A property without a setter is read-only. A property marked `animate` has a setter, is never empty and holds a kind whose values travel, a number, an integer that is not an enum, a vector, a rotation, a color or a text, and the builder refuses any other. A number property may give a range with its step, which an editor offers as a slider, and a unit that people read next to the value.
+A field that is a `core::Variant` itself is a property of any kind, which takes a value of whatever kind its owner checks, such as the friction of a vehicle wheel, which is a curve of points for a tire and one number for a wheel of a track. Tools see its kind as `any`, and only its owner tells which values it takes. A property without a setter is read-only. A property marked `animate` has a setter, is never empty and holds a kind whose values travel, a number, an integer that is not an enum, a vector, a rotation, a color or a text, and the builder refuses any other. A number property may give a range with its step, which an editor offers as a slider, and a unit that people read next to the value.
 
 ## Reading and writing a property
 
@@ -131,7 +131,7 @@ engine.getEvents().on<Scored>([](const Scored& score, haylen::core::EventBus::Ev
 engine.getEvents().emit(Scored{.points = 3});
 ```
 
-A field of an event that holds a collection, such as the list of the touches of a gesture, stays a plain member of its own type, and the Lua binding of its context pushes the table of such an event itself. The [events reference](../lua-api/events.md#c) shows the bus from C++.
+A field of an event that holds a collection of a type of its own, such as the list of the touches of a gesture, stays a plain member of its own type, and the Lua binding of its context pushes the table of such an event itself. The [events reference](../lua-api/events.md#c) shows the bus from C++.
 
 ## Lists and maps
 
@@ -143,6 +143,18 @@ A list or a map is a value that a call hands over, not a document. The data of f
 const haylen::core::Variant parameters = haylen::core::Variant::fromMap({{"level", haylen::core::Variant::fromInteger(3)}, {"tags", haylen::core::Variant::fromList({haylen::core::Variant::fromString("fast")})}});
 const haylen::core::Variant* level = parameters.find("level");
 haylen::core::Log::info("Level {} with {} tags.", level->getInteger(), parameters.find("tags")->getList().size());
+```
+
+## Values in files
+
+The class `core::VariantJson` moves values between variants and the JSON of files, such as the components of a node in its description. Vectors and rotations are arrays of their numbers, colors are arrays of red, green, blue and alpha, lists are arrays and maps are objects. Read for a property, a value takes the kind of the property, an enum takes the name of its value, and a property of any kind takes any value. A value that does not fit fails with a sentence that names the property and what it takes:
+
+```cpp
+#include "haylen/core/VariantJson.hpp"
+
+const haylen::core::TypeDescriptor::Property* center = type.findProperty("center");
+type.write(&spinner, *center, haylen::core::VariantJson::read(*center, haylen::core::Json::array({0.5, 0.5})));
+const haylen::core::Json saved = haylen::core::VariantJson::write(*center, type.read(&spinner, *center));
 ```
 
 ## Types of the UI

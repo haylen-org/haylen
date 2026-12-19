@@ -103,6 +103,7 @@ class TypeRegistryTest : public ::testing::Test {
         math::Vec2 position{1.0F, 2.0F};
         const Marker* target = nullptr;
         std::optional<float> limit;
+        Variant shape;
         Area area;
 
       private:
@@ -163,8 +164,9 @@ void TypeRegistryTest::Marker::describe(TypeBuilder<Marker>& type) {
         .field<&Marker::position>("position", {.flags = {.serialize = true, .animate = true}, .unit = "meters"})
         .field<&Marker::count>("count")
         .field<&Marker::target>("target")
-    .field<&Marker::limit>("limit")
-    .nested<&Marker::area, &Area::width>("width")
+        .field<&Marker::limit>("limit")
+        .field<&Marker::shape>("shape")
+        .nested<&Marker::area, &Area::width>("width")
         .property<&Marker::getZoom, &Marker::setZoom>("zoom", {.flags = {.animate = true, .inspect = true}, .range = TypeDescriptor::Range{.min = 0.5, .max = 4.0, .step = 0.5}})
         .property<&Marker::getMode, &Marker::setMode>("mode")
         .property<&Marker::isAlive>("alive")
@@ -180,7 +182,7 @@ TEST_F(TypeRegistryTest, DescribesFieldsPropertiesAndMethods) {
     EXPECT_TRUE(type.getEventName().empty());
     ASSERT_NE(type.getBase(), nullptr);
     EXPECT_EQ(type.getBase()->getName(), "TestLabel");
-    EXPECT_EQ(type.getProperties().size(), 8U);
+    EXPECT_EQ(type.getProperties().size(), 9U);
     EXPECT_EQ(type.getMethods().size(), 2U);
 
     EXPECT_EQ(property("position").getKind(), Variant::Kind::Vec2);
@@ -309,6 +311,25 @@ TEST_F(TypeRegistryTest, RefusesValuesAndObjectsThatAPropertyCannotTake) {
     object.kill();
     EXPECT_FALSE(type.isValid(&object));
     EXPECT_EQ(messageOf([&] { (void)type.read(&object, property("zoom")); }), "The object of the type \"TestMarker\" is no longer usable.");
+}
+
+TEST_F(TypeRegistryTest, HoldsAValueOfAnyKindInAPropertyOfAnyKind) {
+    Marker object;
+    const TypeDescriptor& type = marker();
+    const TypeDescriptor::Property& shape = property("shape");
+    EXPECT_TRUE(shape.isAny());
+    EXPECT_FALSE(property("limit").isAny());
+
+    type.write(&object, shape, Variant::fromNumber(0.8));
+    EXPECT_EQ(type.read(&object, shape).getNumber(), 0.8);
+    const Variant curve = Variant::fromList({Variant::fromList({Variant::fromNumber(0.0), Variant::fromNumber(1.2)})});
+    type.write(&object, shape, curve);
+    EXPECT_EQ(type.read(&object, shape), curve);
+    type.write(&object, shape, Variant());
+    EXPECT_TRUE(object.shape.isNil());
+
+    const TypeDescriptor::Property::Access any{.any = true, .reader = [](const void*, const void*) { return Variant(); }, .writer = [](const void*, void*, const Variant&) {}};
+    EXPECT_THROW((void)TypeDescriptor::Property("shape", any, {.flags = {.animate = true}}), std::invalid_argument);
 }
 
 // Tools read and write the properties of many objects every frame, such as tweens and the inspector.
