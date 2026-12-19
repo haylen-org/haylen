@@ -186,6 +186,45 @@ local function uploadReplay()
 end
 ```
 
+### HTTP from C++
+
+A C++ app sends its requests through `haylen::net::HttpClient`, which runs on the event loop of the engine and the same HTTP stack of each platform as the client of Lua, with no thread for each request. Make one client from the job system of the engine and keep it while the app sends requests. Destroying it ends every request that it still runs, without calling their callbacks.
+
+- The function `send(request, done, options)` answers with the whole response, whose body the client holds in memory up to `maxResponseBytes`.
+- The function `stream(request, callbacks, options)` calls `onHead` first, then `onChunk` with each piece of the body as it arrives and `onProgress` after each piece, and `onComplete` once at the end, so a large body never sits in memory whole.
+
+Every callback runs on the frame thread. A status such as `404` is a response, and a request that fails answers with a `Failure`, whose code tells why: `invalid`, `unavailable`, `offline`, `interrupted`, `tls`, `timeout`, `cancelled`, `tooLarge`, `redirect` or `callback`. The `owner` of the options ends the request at its next news, and no callback runs for an owner that ended. A completion that throws becomes an error of the engine. The `Transfer` that both functions return cancels the request from any thread.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/net/HttpClient.hpp"
+
+class Leaderboard final {
+  public:
+    explicit Leaderboard(haylen::core::Engine& engine) : http(engine.getJobs()) {}
+
+    void load() {
+        // clang-format off
+        http.send({.url = "https://api.example.com/scores", .timeout = std::chrono::seconds(10)}, [this](haylen::net::HttpClient::Result result) {
+            if (result.failure) {
+                haylen::core::Log::warning("The scores did not load. {}", result.failure->message);
+                return;
+            }
+
+            scores = std::move(result.response->body);
+        }, {.owner = lifetime.getLifetime()});
+        // clang-format on
+    }
+
+  private:
+    haylen::core::LifetimeSource lifetime;
+    haylen::net::HttpClient http;
+    std::string scores;
+};
+```
+
 ## WebSockets
 
 A WebSocket is one connection that stays open, where the app and the server both send messages whenever they want. Open one with [`net.connectWebSocket(url, options)`](../lua-api/net.md#netconnectwebsocketurl-options), which takes a `ws://` address, or a `wss://` address for a connection encrypted with TLS, the encryption of HTTPS. The socket connects in the background and reports what happens through events: `open`, `message`, `error`, `close` and a few more that the [reference](../lua-api/net.md#socketonevent-listener-options) lists.
