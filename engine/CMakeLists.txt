@@ -646,6 +646,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/Users.cpp
   src/input/VirtualInput.cpp
   src/io/CompositePackage.cpp
+  src/io/ContractPackage.cpp
   src/io/ContractPackageReader.cpp
   src/io/DirectoryPackage.cpp
   src/io/FileReader.cpp

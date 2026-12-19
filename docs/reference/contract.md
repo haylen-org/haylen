@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 46 of the contract.
+The engine follows version 47 of the contract.
 
 ## The context core
 
@@ -786,6 +786,25 @@ A registry service. The sets of glyphs that plugins and the app add. A prompt as
 ## The context io
 
 The files of the package of the app, which plugins read in ranges, so a file of any size streams in bounded memory.
+
+### `haylen.io.Package`
+
+An interface. The files of a package, such as the package of the app or a package that a plugin mounts, which every thread lists and opens by their paths relative to the root of the package, with forward slashes. The C++ layer calls it through `io::PackageClient` and implements it through `io::PackageProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `list(directory: string, files: sink<File>)` | Nothing | `any` | `failed` | Writes every file under a folder, at any depth, in the order of their paths, or none for a folder that the package does not hold. |
+| `exists(path: string)` | `bool` | `any` | `failed` | Answers whether the package holds a file at the path. |
+| `getSize(path: string)` | `u64` | `any` | `failed` | Answers the size of a file. |
+| `open(path: string)` | `object<PackageReader>` | `any` | `failed` | Opens a file for reads in ranges, so a file of any size streams in bounded memory. |
+
+#### The struct `Package.File` of io
+
+A file of a package that a listing writes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `path` | `string` | The path of the file, relative to the root of the package. |
 
 ### `haylen.io.PackageReader`
 

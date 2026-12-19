@@ -230,6 +230,7 @@ set(HAYLEN_TEST_SOURCES
   input/PointerEmulationTests.cpp
   input/RecognizersTests.cpp
   input/UsersTests.cpp
+  io/ContractPackageTests.cpp
   io/IoTests.cpp
   localization/CatalogTests.cpp
   localization/FormatTests.cpp
