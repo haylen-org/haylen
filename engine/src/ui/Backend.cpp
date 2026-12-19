@@ -1139,7 +1139,7 @@ void Backend::popEffectClip(std::size_t index) {
 void Backend::record(WindowPaint::Kind kind, std::size_t index) {
     const ImDrawList& list = *ImGui::GetWindowDrawList();
     if (list._Splitter._Count > 1) {
-        throw std::logic_error("Haylen hit an internal error: the interface recorded its paint while Dear ImGui drew a window in channels. Please report it.");
+        throw std::logic_error("Haylen hit an internal error while it drew the interface. Please report it.");
     }
 
     const ImVec4 clip = list._CmdHeader.ClipRect;
