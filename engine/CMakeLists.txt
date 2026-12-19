@@ -1249,7 +1249,6 @@ add_library(haylen-platform STATIC
   src/platform/KeyboardTranslator.cpp
   src/platform/PixelDensityCap.cpp
   src/platform/ProcessorCheck.cpp
-  src/platform/PluginLoadOrder.cpp
   src/platform/RuntimePlugin.cpp
   src/platform/SharedTextInput.cpp
   src/platform/android/AndroidAccessibility.cpp
@@ -1319,6 +1318,7 @@ elseif(APPLE)
     src/platform/apple/AppleMain.cpp
     src/platform/apple/AppleNetwork.mm
     src/platform/apple/AppleOrientation.mm
+    src/platform/apple/ApplePluginList.cpp
     src/platform/apple/ApplePlugins.mm
     src/platform/apple/ApplePointer.mm
     src/platform/apple/ApplePowerSaving.mm

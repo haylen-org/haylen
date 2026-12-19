@@ -36,7 +36,7 @@ using haylen::platform::VideoStream;
 @interface HaylenPluginContext ()
 
 @property(nonatomic, readwrite, copy) NSString* identifier;
-@property(nonatomic, readwrite, copy) NSDictionary<NSString*, id>* config;
+@property(nonatomic, readwrite, copy) NSDictionary<NSString*, id>* parameters;
 @property(nonatomic, readwrite) HaylenOverlay* overlay;
 @property(nonatomic, readwrite) HaylenRequirements* requirements;
 
@@ -46,10 +46,10 @@ using haylen::platform::VideoStream;
     NSInteger covers;
 }
 
-- (instancetype)initWithIdentifier:(NSString*)plugin config:(NSDictionary<NSString*, id>*)values {
+- (instancetype)initWithIdentifier:(NSString*)plugin parameters:(NSDictionary<NSString*, id>*)values {
     self = [super init];
     self.identifier = plugin;
-    self.config = values;
+    self.parameters = values;
     self.overlay = [[HaylenOverlay alloc] initWithIdentifier:plugin];
     self.requirements = [[HaylenRequirements alloc] initWithOwner:[NSString stringWithFormat:@"The plugin \"%@\"", plugin]];
     return self;

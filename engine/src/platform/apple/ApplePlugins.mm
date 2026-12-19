@@ -1,21 +1,12 @@
 #import "platform/apple/ApplePlugins.hpp"
 
 #include <exception>
-#include <filesystem>
-#include <map>
-#include <memory>
-#include <optional>
 #include <string>
-#include <utility>
+#include <vector>
 
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/io/Package.hpp"
-#include "haylen/io/Path.hpp"
-#include "haylen/platform/AppPlugin.hpp"
-#include "platform/PluginLoadOrder.hpp"
-#include "platform/Services.hpp"
 #import "platform/apple/AppleBridge.hpp"
+#import "platform/apple/ApplePluginList.hpp"
 #import "platform/apple/AppleScenes.hpp"
 #import "platform/apple/HaylenPluginContext+Runtime.h"
 
@@ -25,36 +16,36 @@ NSMutableArray<id<HaylenPlugin>>* ApplePlugins::plugins = [NSMutableArray array]
 NSMutableArray<HaylenPluginContext*>* ApplePlugins::contexts = [NSMutableArray array];
 
 void ApplePlugins::load() {
-    std::vector<Declaration> declarations;
+    std::vector<ApplePluginList::Plugin> listedPlugins;
     try {
-        declarations = readDeclarations();
+        listedPlugins = ApplePluginList::read(NSBundle.mainBundle.resourcePath.UTF8String);
     } catch (const std::exception& error) {
         core::Log::error("The native parts of the plugins do not run, because the plugins of the app could not be read. {}", error.what());
         return;
     }
 
-    for (const Declaration& declaration : declarations) {
+    for (const ApplePluginList::Plugin& listed : listedPlugins) {
 #if !TARGET_OS_OSX
-        AppleScenes::add(declaration.identifier, declaration.scenes);
+        AppleScenes::add(listed.id, listed.scenes);
 #endif
-        if (!declaration.className) {
+        if (!listed.className) {
             continue;
         }
 
-        const char* name = declaration.className->c_str();
+        const char* name = listed.className->c_str();
         Class type = NSClassFromString(@(name));
         if (type == nil) {
-            core::Log::error("The class \"{}\" of the plugin \"{}\" is missing from the app, so the plugin runs without its native part. The \"appleSources\" of the plugin do not define it, or a Swift class of them names itself without \"@objc({})\".", name, declaration.identifier, name);
+            core::Log::error("The class \"{}\" of the plugin \"{}\" is missing from the app, so the plugin runs without its native part. The \"sources\" of the Apple part of the plugin do not define it, or a Swift class of them names itself without \"@objc({})\".", name, listed.id, name);
             continue;
         }
 
         if (![type conformsToProtocol:@protocol(HaylenPlugin)]) {
-            core::Log::error("The class \"{}\" of the plugin \"{}\" does not conform to the \"HaylenPlugin\" protocol, so the plugin runs without its native part.", name, declaration.identifier);
+            core::Log::error("The class \"{}\" of the plugin \"{}\" does not conform to the \"HaylenPlugin\" protocol, so the plugin runs without its native part.", name, listed.id);
             continue;
         }
 
         id<HaylenPlugin> plugin = [[type alloc] init];
-        HaylenPluginContext* context = [[HaylenPluginContext alloc] initWithIdentifier:@(declaration.identifier.c_str()) config:AppleBridge::fromJson(declaration.config.dump())];
+        HaylenPluginContext* context = [[HaylenPluginContext alloc] initWithIdentifier:@(listed.id.c_str()) parameters:AppleBridge::fromJson(listed.parameters.dump())];
         [plugins addObject:plugin];
         [contexts addObject:context];
         [plugin loadWithContext:context];
@@ -126,44 +117,6 @@ void ApplePlugins::closeCovers() noexcept {
     for (HaylenPluginContext* context in contexts) {
         [context closeCovers];
     }
-}
-
-std::vector<ApplePlugins::Declaration> ApplePlugins::readDeclarations() {
-    const std::filesystem::path resources = NSBundle.mainBundle.resourcePath.UTF8String;
-    if (!std::filesystem::exists(resources / "app") && !std::filesystem::exists(resources / "app.zip")) {
-        return {};
-    }
-
-    const std::shared_ptr<io::Package> package = Services::openBundledPackage();
-    const std::map<std::string, core::AppConfig::Plugin> listed = core::AppConfig::readPlugins(*package);
-    std::vector<Declaration> declarations;
-    for (const std::string& identifier : PluginLoadOrder::read(*package)) {
-        const PluginManifest manifest = PluginManifest::read(*package, identifier);
-        std::optional<std::string> className = manifest.findAppleClass(getDestination());
-        std::vector<PluginManifest::AppleScene> scenes = manifest.findAppleScenes(getDestination());
-        if (!className && scenes.empty()) {
-            continue;
-        }
-
-        core::Json config = AppPlugin::read(*package, identifier, listed.at(identifier).parameters).config;
-        declarations.push_back({.identifier = identifier, .className = std::move(className), .scenes = std::move(scenes), .config = std::move(config)});
-    }
-
-    return declarations;
-}
-
-std::string_view ApplePlugins::getDestination() noexcept {
-#if TARGET_OS_MACCATALYST
-    return "catalyst";
-#elif TARGET_OS_TV
-    return "tvos";
-#elif TARGET_OS_OSX
-    return "macos";
-#elif TARGET_OS_VISION
-    return "visionos";
-#else
-    return "ios";
-#endif
 }
 
 } // namespace haylen::platform

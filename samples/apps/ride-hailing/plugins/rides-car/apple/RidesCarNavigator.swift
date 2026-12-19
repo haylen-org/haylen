@@ -414,7 +414,7 @@ final class RidesCarNavigator: NSObject, CPMapTemplateDelegate {
     private func openShortcut(_ trip: Int) {
         pendingPreview = trip
         showPendingPreview()
-        guard let dashboardScene, let scheme = context?.config["urlScheme"] as? String else {
+        guard let dashboardScene, let scheme = context?.parameters["urlScheme"] as? String else {
             return
         }
         guard let url = URL(string: "\(scheme)://") else {
