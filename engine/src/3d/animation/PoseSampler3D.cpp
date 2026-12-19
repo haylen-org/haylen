@@ -35,7 +35,7 @@ PoseSampler3D::PoseSampler3D(std::shared_ptr<const Clip3D> sampled, std::shared_
         }
 
         if (track.getType() != expected) {
-            std::string message = std::format("{} of the clip \"{}\" holds {} values, while the {} of a bone takes {} values.", track.describe(), clip->getName(), Track3D::typeName(track.getType()), property, Track3D::typeName(expected));
+            std::string message = std::format("{} of the clip \"{}\" holds {} values, while the {} of a bone takes {} values.", track.describe(), clip->getName(), core::EnumNames<Track3D::Type>::name(track.getType()), property, core::EnumNames<Track3D::Type>::name(expected));
             message.front() = 'T';
             throw std::invalid_argument(message);
         }

@@ -68,7 +68,7 @@ void Fracture3D::checkCuttable(const CollisionShape3D& shape) {
         break;
     }
 
-    throw std::invalid_argument(std::format("A body breaks into cut pieces only with a solid convex shape, and a shape of the kind \"{}\" is not one. Give the body its pieces, such as those of \"haylen app bake fracture\".", CollisionShape3D::kindName(shape.getKind())));
+    throw std::invalid_argument(std::format("A body breaks into cut pieces only with a solid convex shape, and a shape of the kind \"{}\" is not one. Give the body its pieces, such as those of \"haylen app bake fracture\".", core::EnumNames<CollisionShape3D::Kind>::name(shape.getKind())));
 }
 
 void Fracture3D::add(const Body& body, Breakable breakable) {

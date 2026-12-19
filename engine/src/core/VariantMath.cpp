@@ -17,11 +17,11 @@ bool VariantMath::isAnimatable(Variant::Kind kind) noexcept {
 void VariantMath::requireSameKind(const Variant& first, const Variant& second) {
     const Variant::Kind kind = first.getKind();
     if (kind == Variant::Kind::List || kind == Variant::Kind::Map) {
-        throw std::invalid_argument(std::format("A tween cannot travel between two values of the kind \"{}\", which has no value between two of its own. Tween the numbers, vectors, colors, rotations or texts inside it instead.", Variant::kindName(kind)));
+        throw std::invalid_argument(std::format("A tween cannot travel between two values of the kind \"{}\", which has no value between two of its own. Tween the numbers, vectors, colors, rotations or texts inside it instead.", core::EnumNames<Variant::Kind>::name(kind)));
     }
 
     if (!isAnimatable(kind)) {
-        throw std::invalid_argument(std::format("A tween animates numbers, vectors, colors, rotations and texts, not a value of the kind \"{}\".", Variant::kindName(kind)));
+        throw std::invalid_argument(std::format("A tween animates numbers, vectors, colors, rotations and texts, not a value of the kind \"{}\".", core::EnumNames<Variant::Kind>::name(kind)));
     }
 
     if (first.getKind() != second.getKind()) {

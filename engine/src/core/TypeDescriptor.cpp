@@ -75,7 +75,7 @@ Variant TypeDescriptor::Property::convert(const Variant& value) const {
     }
 
     if (given != access.kind) {
-        throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" takes a value of the kind \"{}\", not \"{}\".", name, owner->getName(), Variant::kindName(access.kind), Variant::kindName(given)));
+        throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" takes a value of the kind \"{}\", not \"{}\".", name, owner->getName(), core::EnumNames<Variant::Kind>::name(access.kind), core::EnumNames<Variant::Kind>::name(given)));
     }
 
     if (given == Variant::Kind::Object && (value.getObject().type == nullptr || *value.getObject().type != *access.objectType)) {

@@ -51,7 +51,7 @@ const StateGraph::Parameter& StateGraphPlayer::find(std::string_view name, State
     }
 
     if (parameter->kind != kind) {
-        throw std::invalid_argument("The parameter \"" + std::string(name) + "\" is a " + std::string(StateGraph::kindName(parameter->kind)) + ", not a " + std::string(StateGraph::kindName(kind)) + ".");
+        throw std::invalid_argument("The parameter \"" + std::string(name) + "\" is a " + std::string(core::EnumNames<StateGraph::Kind>::name(parameter->kind)) + ", not a " + std::string(core::EnumNames<StateGraph::Kind>::name(kind)) + ".");
     }
 
     return *parameter;

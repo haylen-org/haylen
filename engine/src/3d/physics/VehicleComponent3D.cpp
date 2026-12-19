@@ -141,7 +141,7 @@ void VehicleComponent3D::Pool::write(Settings& settings, std::string_view proper
         return;
     }
     if (property == "gearbox") {
-        const std::optional<VehicleGearbox3D::Mode> mode = value.is_string() ? VehicleGearbox3D::modeFromName(value.get<std::string>()) : std::nullopt;
+        const std::optional<VehicleGearbox3D::Mode> mode = value.is_string() ? core::EnumNames<VehicleGearbox3D::Mode>::fromName(value.get<std::string>()) : std::nullopt;
         if (!mode) {
             throw std::invalid_argument("The vehicle property \"gearbox\" takes one of \"automatic\" or \"manual\".");
         }
@@ -171,7 +171,7 @@ core::Json VehicleComponent3D::Pool::read(const Settings& settings, std::string_
         return settings.lean;
     }
     if (property == "gearbox") {
-        return VehicleGearbox3D::modeName(settings.gearbox);
+        return core::EnumNames<VehicleGearbox3D::Mode>::name(settings.gearbox);
     }
 
     throw std::invalid_argument(ComponentValues3D::unknown("vehicle", property));

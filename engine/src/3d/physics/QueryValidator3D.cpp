@@ -46,7 +46,7 @@ void QueryValidator3D::checkShape(const CollisionShape3D& shape, std::string_vie
     }
 
     if (!shape.isSolid()) {
-        throw std::invalid_argument(std::format("A 3D physics query takes a shape with a volume, and a {} has none. Give the query a convex shape or a compound of convex shapes.", CollisionShape3D::kindName(shape.getKind())));
+        throw std::invalid_argument(std::format("A 3D physics query takes a shape with a volume, and a {} has none. Give the query a convex shape or a compound of convex shapes.", core::EnumNames<CollisionShape3D::Kind>::name(shape.getKind())));
     }
 }
 

@@ -120,7 +120,7 @@ void JointValidator::requireMotorSlot(Joint::Type type, Joint::MotorSlot slot) {
     const bool swing = slot == Joint::MotorSlot::Swing && type == Joint::Type::SwingTwist;
     const bool axis = slot != Joint::MotorSlot::Main && slot != Joint::MotorSlot::Swing && type == Joint::Type::SixDof;
     if (!main && !swing && !axis) {
-        throw std::logic_error(std::format("A 3D joint of the type \"{}\" has no such motor. Hinges, sliders, paths and swing twist joints have a main motor, swing twist joints a swing motor, and six degrees of freedom joints a motor for each axis.", Joint::typeName(type)));
+        throw std::logic_error(std::format("A 3D joint of the type \"{}\" has no such motor. Hinges, sliders, paths and swing twist joints have a main motor, swing twist joints a swing motor, and six degrees of freedom joints a motor for each axis.", core::EnumNames<Joint::Type>::name(type)));
     }
 }
 
