@@ -67,11 +67,11 @@ input::FilterClient::Input FiltersService::describe(const platform::Event& event
     };
 
     if (event.type == Type::KeyDown || event.type == Type::KeyUp) {
-        result.key = input::Controls::keyName(event.key);
+        result.key = core::EnumNames<input::Key>::name(event.key);
     }
 
     if (event.type == Type::MouseDown || event.type == Type::MouseUp) {
-        result.button = input::Controls::mouseButtonName(event.mouseButton);
+        result.button = core::EnumNames<input::MouseButton>::name(event.mouseButton);
     }
 
     return result;

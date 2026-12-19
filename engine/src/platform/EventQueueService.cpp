@@ -68,7 +68,7 @@ Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
     }
 
     if (!value.key.empty()) {
-        const std::optional<input::Key> key = input::Controls::keyFromName(value.key);
+        const std::optional<input::Key> key = core::EnumNames<input::Key>::fromName(value.key);
         if (!key) {
             throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The event names the key \"{}\", which Haylen does not know. Name the key as scripts name keys, such as \"space\" or \"left\", or leave the key empty for a key that Haylen does not know.", value.key));
         }
