@@ -17,7 +17,8 @@ class HostToolchain:
 
     @staticmethod
     def cmake_options(compilers: tuple[Path, Path] | None) -> list[str]:
+        """The options that name the compilers of a tree, with the tools of the Windows SDK on Windows."""
         if compilers is None:
             return []
         c, cxx = compilers
-        return [f"-DCMAKE_C_COMPILER={c.as_posix()}", f"-DCMAKE_CXX_COMPILER={cxx.as_posix()}"]
+        return [f"-DCMAKE_C_COMPILER={c.as_posix()}", f"-DCMAKE_CXX_COMPILER={cxx.as_posix()}", *WindowsToolchain.cmake_options()]
