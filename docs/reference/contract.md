@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 42 of the contract.
+The engine follows version 43 of the contract.
 
 ## The context core
 
@@ -515,7 +515,7 @@ How a listener hears the reports.
 
 ## The context input
 
-The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`.
+The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.input`.
 
@@ -530,6 +530,26 @@ What a control of a device reports, which says how many numbers of its value it 
 | `vector2` | Two axes that move together, such as a stick, in its first two numbers. |
 | `vector3` | Three axes that move together, such as the rotation of a sensor, in its first three numbers. |
 
+#### The enum `EventType` of input
+
+The kind of an input of the player that a filter receives.
+
+| Value | Description |
+| --- | --- |
+| `keyDown` | A key went down, or repeats while it is held. |
+| `keyUp` | A key went up. |
+| `character` | A key typed a character. |
+| `mouseDown` | A mouse button went down. |
+| `mouseUp` | A mouse button went up. |
+| `mouseMove` | The mouse moved. |
+| `mouseScroll` | The wheel or the trackpad scrolled. |
+| `mouseEnter` | The pointer entered the window. |
+| `mouseLeave` | The pointer left the window. |
+| `touchBegan` | A finger touched the screen. |
+| `touchMoved` | A finger moved. |
+| `touchEnded` | A finger left the screen. |
+| `touchCancelled` | The system took a finger away from the app. |
+
 ### `haylen.input.Device`
 
 An interface. A device that a plugin adds, which receives what the app sends it. The C++ layer calls it through `input::DeviceClient` and implements it through `input::DeviceProvider`.
@@ -537,6 +557,36 @@ An interface. A device that a plugin adds, which receives what the app sends it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `rumble(low: f32, high: f32, seconds: f32)` | Nothing | `frame` | `unsupported`, `failed` | Runs the motors of the device for a while, where both motors at 0 stop them. |
+
+### `haylen.input.Filter`
+
+An interface. A filter that a plugin adds, which hears the input of the player as it arrives, before the input, the UI and the app read it, and takes what it handles itself. The C++ layer calls it through `input::FilterClient` and implements it through `input::FilterProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `filter(input: struct<Input>)` | `bool` | `frame` | `unsupported`, `failed` | Hears one input and answers whether the filter takes it. A filter that takes a key, a mouse button or a finger as it goes down keeps it, so the moves and the release of that press reach that filter alone. |
+
+#### The struct `Filter.Input` of input
+
+One input of the player, with the positions in the units of the design of the app, or in the points of a display that a plugin provides.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<EventType>` | The kind of the input. |
+| `key` | `string` | The name of the key of a key event, such as `space`, or an empty text. |
+| `repeat` | `bool` | Whether a key down repeats a key that is held. |
+| `shift` | `bool` | Whether a shift key is held. |
+| `control` | `bool` | Whether a control key is held. |
+| `alt` | `bool` | Whether an alt or option key is held. |
+| `super` | `bool` | Whether a command, Windows or super key is held. |
+| `character` | `u32` | The code point that a character event typed, or 0. |
+| `button` | `string` | The name of the button of a mouse button event, such as `left`, or an empty text. |
+| `position` | `vec2` | Where the pointer or the finger is. |
+| `delta` | `vec2` | How far the mouse moved since its last move. |
+| `scroll` | `vec2` | How far a scroll moves, positive up and to the left. |
+| `precise` | `bool` | Whether a scroll comes in the points of a precise device, such as a trackpad, instead of steps of a wheel. |
+| `touch` | `u64` | The id of the finger of a touch event, which stays the same while the finger is on the screen. |
+| `display` | `string` | The display that a plugin provides and that received the input, or an empty text for the window of the app. |
 
 ### `haylen.input.Devices`
 
@@ -576,6 +626,15 @@ The value of one control of a device.
 | --- | --- | --- |
 | `control` | `u32` | The place of the control in the controls of the description of the device. |
 | `value` | `vec4` | The value of the control, in as many of its numbers as the kind of the control uses. |
+
+### `haylen.input.Filters`
+
+A registry service. The filters that plugins add, which hear the input of the player as it arrives, in the order they were added, before the input, the UI and the app read it, such as a plugin that turns the keys of a remote into commands of its own. The edits of native text fields reach their fields, and gamepads and the devices of plugins are read as state, so filters never receive them. The C++ layer calls it through `input::FiltersClient` and implements it through `input::FiltersProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(filter: object<Filter>, owner: owner)` | `handle<Filter>` | `frame` | `stale` | Adds a filter under an owner, whose end removes it, after the filters that are already there. |
+| `remove(filter: handle<Filter>)` | Nothing | `frame` | `stale` | Removes a filter. The presses it took stay away from the app until they are released. |
 
 ## The context io
 

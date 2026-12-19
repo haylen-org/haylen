@@ -120,6 +120,32 @@ TEST_F(InputLuaTest, TracksTouches) {
     EXPECT_EQ(lua("return #input.touches()"), "0");
 }
 
+// A filter takes the keys it answers before the state of the input and the listeners of the app read them, and its connection removes it.
+TEST_F(InputLuaTest, FiltersTheInputBeforeTheAppReadsIt) {
+    haylen::core::Engine& engine = fixture.engine();
+    // clang-format off
+    lua(R"(
+        heard = {}
+        filtered = {}
+        input.on('keyDown', function(event) heard[#heard + 1] = event.key end)
+        filter = input.addFilter(function(event)
+            filtered[#filtered + 1] = event.type .. ' ' .. event.key
+            return event.key == 'f1'
+        end)
+    )");
+    // clang-format on
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::F1));
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::A));
+    EXPECT_EQ(lua("return tostring(input.keyDown('f1')) .. ' ' .. tostring(input.keyDown('a'))"), "false true");
+
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyUp, haylen::input::Key::F1));
+    lua("filter:disconnect()");
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::F1));
+    fixture.frames(1);
+    EXPECT_EQ(lua("return table.concat(filtered, ', ') .. ' | ' .. table.concat(heard, ', ')"), "keyDown f1, keyDown a, keyUp f1 | a, f1");
+    EXPECT_NE(lua("input.addFilter(5)").find("error: "), std::string::npos);
+}
+
 // Two users pair with two gamepads, each reads the presses of its own gamepad alone, and each hears when its gamepad leaves and comes back.
 TEST_F(InputLuaTest, PairsTwoUsersWithTwoGamepads) {
     fixture.host().setGamepad(0, {.connected = true});

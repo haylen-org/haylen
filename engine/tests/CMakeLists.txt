@@ -221,6 +221,7 @@ set(HAYLEN_TEST_SOURCES
   input/ActionMapTests.cpp
   input/CommandBufferTests.cpp
   input/DevicesTests.cpp
+  input/FiltersTests.cpp
   input/GestureTests.cpp
   input/InputRecordingTests.cpp
   input/InputPluginTests.cpp

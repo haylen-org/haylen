@@ -15,6 +15,7 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/DevicesClient.hpp"
+#include "haylen/input/FiltersClient.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 #include "platform/ContractGamepads.hpp"
 
@@ -33,6 +34,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(appTextField);
     definition.provide(gamepadMotion);
     definition.provide(input::DevicesClient::kName, devices.getObject());
+    definition.provide(input::FiltersClient::kName, filters.getObject());
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&InputPlugin::takeInput>(core::Stages::kInput);
     definition.hook<&InputPlugin::beginStep>(core::Stages::kFixedUpdate);
@@ -42,6 +44,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
 void InputPlugin::start(core::Engine& owner) {
     engine = &owner;
     devices.start(owner.getKernel().getLifetimes());
+    filters.start(owner);
     input::Users::registerEvents(owner.getTypes());
     const core::AppConfig::Input& config = owner.getConfig().input;
     pointerEmulation.setMouseAsTouch(config.mouseAsTouch);
@@ -69,10 +72,22 @@ std::span<const platform::Event> InputPlugin::convert(const platform::Event& eve
     return pointerEmulation.convert(scaled, input, engine->getService<graphics::Viewport>());
 }
 
+// A filter that fails lets the input pass, and its failure shows on the error screen once the input went on.
 void InputPlugin::receive(const platform::Event& event) {
-    input.handleEvent(event, engine->getService<graphics::Viewport>());
-    if (event.isInput()) {
-        queuedInput.push_back(event);
+    const graphics::Viewport& viewport = engine->getService<graphics::Viewport>();
+    if (!event.isInput()) {
+        input.handleEvent(event, viewport);
+        return;
+    }
+
+    const platform::Event* passed = input.getFilters().apply(event);
+    if (passed != nullptr) {
+        input.handleEvent(*passed, viewport);
+        queuedInput.push_back(*passed);
+    }
+
+    if (const std::exception_ptr failure = input.getFilters().takeFailure()) {
+        engine->runReporting([&failure] { std::rethrow_exception(failure); });
     }
 }
 
@@ -157,6 +172,7 @@ void InputPlugin::publishGamepadChanges(core::Engine& owner) {
 
 void InputPlugin::releaseHeld() {
     input.releaseAll();
+    input.getFilters().releaseAll();
     pointerEmulation.releaseAll();
     gestures.cancel();
     virtualInput.clear();

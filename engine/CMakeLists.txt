@@ -636,6 +636,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/CommandBuffer.cpp
   src/input/ControlPath.cpp
   src/input/Controls.cpp
+  src/input/Filters.cpp
   src/input/Gesture.cpp
   src/input/GestureRecognizer.cpp
   src/input/Input.cpp
@@ -801,6 +802,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/ConversationPlugin.cpp
   src/plugins/DebugPlugin.cpp
   src/plugins/DevicesService.cpp
+  src/plugins/FiltersService.cpp
   src/plugins/EasingsService.cpp
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp

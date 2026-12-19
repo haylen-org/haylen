@@ -55,7 +55,9 @@ class InputBinding final {
     [[nodiscard]] static haylen::math::Vec2 toEventPoint(lua_State* L, const haylen::platform::Event& event, haylen::math::Vec2 position);
     [[nodiscard]] static haylen::math::Vec2 toEventDelta(lua_State* L, const haylen::platform::Event& event);
     [[nodiscard]] static haylen::platform::Event::Type readInputType(lua_State* L, int index);
+    [[nodiscard]] static bool isHearing(const lua::WeakReference* owner, lua_State* L);
     static void deliver(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, const haylen::platform::Event& event);
+    [[nodiscard]] static bool filter(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, const haylen::platform::Event& event);
 
     static int keyDown(lua_State* L);
     static int keyPressed(lua_State* L);
@@ -114,6 +116,7 @@ class InputBinding final {
     static int setVirtualStick(lua_State* L);
     static int clearVirtual(lua_State* L);
     static int on(lua_State* L);
+    static int addFilter(lua_State* L);
     static int open(lua_State* L);
 };
 
