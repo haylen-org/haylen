@@ -633,7 +633,7 @@ events.on('menuOpened', function() window.setSystemGestures('system') end)
 
 ## Prompts for the last device
 
-The function `input.lastDevice()` returns the kind of device that the player used last: `'keyboardMouse'`, `'touch'` or `'gamepad'`. Use it to show matching prompts, such as "Press Space" or "Press A". Moving the mouse alone does not change it. Neither do key repeats or a gamepad button or stick that stays held. So a player who holds a trigger and then presses a key gets keyboard prompts. The function `input.gamepadLabels(index)` tells which letter or shape the bottom button shows.
+The function `input.lastDevice()` returns the kind of device that the player used last: `'keyboardMouse'`, `'touch'` or `'gamepad'`. Use it to show matching prompts, such as "Press Space" or "Press A". Moving the mouse alone does not change it. Neither do key repeats or a gamepad button or stick that stays held. So a player who holds a trigger and then presses a key gets keyboard prompts. The function `input.gamepadLabels(index)` tells which letter or shape the bottom button shows. Sets of glyphs give the pictures of the controls: `input.glyph(binding)` returns the image of a control from the set added last that has one, `input.addGlyphSet(fn)` adds a set of the app, and plugins, such as the plugin of a console, add theirs through `haylen.input.GlyphSets` of the contract.
 
 ```lua
 local input = require('haylen.input')
