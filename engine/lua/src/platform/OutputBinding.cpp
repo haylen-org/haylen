@@ -56,7 +56,7 @@ int OutputBinding::display(lua_State* L) {
 
 int OutputBinding::state(lua_State* L) {
     const haylen::platform::Output::State value = lua::Userdata::check<haylen::platform::Output>(L, 1).getState();
-    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Output::State>::name(value));
+    lua::Stack::push(L, std::ranges::find(haylen::platform::Output::kStateNames, value, &std::pair<std::string_view, haylen::platform::Output::State>::second)->first);
     return 1;
 }
 

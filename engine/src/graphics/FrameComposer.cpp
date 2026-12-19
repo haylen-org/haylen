@@ -170,7 +170,8 @@ void FrameComposer::beginCapture(const RenderTarget& target, math::Color clear) 
 
     const gpu::Device::PixelFormat format = target.getTexture().getFormat();
     if (!state->device.getGpu().getCapabilities().getFormat(format).blend) {
-        throw std::invalid_argument(std::format("A capture draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", core::EnumNames<gpu::Device::PixelFormat>::name(format), state->device.getApiName()));
+        const auto named = std::ranges::find(gpu::Device::kPixelFormatNames, format, &std::pair<std::string_view, gpu::Device::PixelFormat>::second);
+        throw std::invalid_argument(std::format("A capture draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", named->first, state->device.getApiName()));
     }
 
     for (FrameSource* source : state->sources) {
