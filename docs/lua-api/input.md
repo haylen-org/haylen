@@ -31,6 +31,27 @@ input.on('mouseDown', function(event)
 end, {owner = hud})
 ```
 
+### input.addFilter(fn, options)
+
+Calls `fn(event)` for every input of the player as it arrives, before the state of the devices, the listeners of [`input.on`](#inputontype-fn-options), the UI and the action map read it, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. The function returns `true` to take the input, which then reaches nothing else. The filters hear each input in the order they were added, and the first that takes it keeps it. A filter hears the kinds `keyDown`, `keyUp`, `character`, `mouseDown`, `mouseUp`, `mouseMove`, `mouseScroll`, `mouseEnter`, `mouseLeave` and the four kinds of touches, with the fields of the [events](#events), and a touch event holds one finger in `touches`. A filter that takes a key, a mouse button or a finger as it goes down keeps that press: its repeats, the moves of the mouse while the button is held and its release reach that filter alone, also once it was removed. The table `options` is optional and takes the key `owner`, which decides when the filter hears input the same way as for `input.on`. An error of the filter lets the input pass and shows the error screen. The [input guide](../input/input.md#the-order-of-the-input) explains the order of the input.
+
+```lua
+local input = require('haylen.input')
+
+local overlay = {processMode = 'always', visible = false}
+input.addFilter(function(event)
+    if event.key ~= 'f1' then
+        return false
+    end
+
+    if event.type == 'keyDown' and not event['repeat'] then
+        overlay.visible = not overlay.visible
+    end
+
+    return true
+end, {owner = overlay})
+```
+
 ## Keyboard
 
 Keys have the names that [Key names](#key-names) lists, such as `'space'`, `'leftShift'` or `'f3'`. An unknown name raises a bad argument error with `unknown value '<name>'`.
