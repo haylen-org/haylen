@@ -261,6 +261,11 @@ class CiCachesTest:
         assert unpinned == []
         assert unchecked == []
 
+    def test_every_run_of_the_repository_saves_the_android_dependencies_by_their_build_scripts(self):
+        gradle = [match for match in CiCachesTest.restores() if match["key"].startswith("dependencies/gradle-")]
+
+        assert [(match["saving"], "hashFiles('**/*.gradle.kts', '**/plugin.json'" in match["key"]) for match in gradle] == [("missing", True)]
+
     def test_a_branch_run_only_adds_the_keys_that_the_bucket_lacks(self, tmp_path: Path):
         bucket = CiCachesTest.Bucket()
         CiCachesTest.job(tmp_path / "main", bucket, "main", [("harfbuzz", "origin", CiCachesTest.HARFBUZZ), ("sdl3", "key", CiCachesTest.SDL)])
