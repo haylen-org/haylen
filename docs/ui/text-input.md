@@ -16,6 +16,9 @@ When a text component of [`haylen.ui`](../lua-api/ui.md) takes the focus, the UI
 - The keyboard: text, multiline, number, decimal, phone, email, url, search or password.
 - The label of the return key: default, done, go, next, search or send.
 - The autocorrection, which is off by default, the capitalization and the length limit.
+- The content type, such as a username, a new password, a one-time code or a postal code, so the password and autofill services of the system offer to fill the field and to keep what the person typed.
+- The form of the field, a number that groups the fields that the system fills and keeps together, or `0` for a field of no form.
+- The start of its window, the code point of a longer document where the text of the field starts, for a field that shows a window of the paragraphs of the document, or `0` for a field that shows its whole text.
 
 The platform places its native field over the field of the UI and shows the keyboard. A field that the accept of a keyboard, a gamepad or a remote opens reaches the platform only once that press ends, as native controls act on the release. So the release never types into the keyboard of the system, such as the fullscreen keyboard of the Apple TV, which takes the select of the remote as a press of the key under its focus.
 
@@ -29,6 +32,10 @@ Return, tab and escape of the native field arrive as actions:
 - Next moves the focus to the next field, like tab.
 - Cancel brings back the text that the field had when it took the focus, and lets the field go.
 - A keyboard that the user closed lets the field go and keeps its text on iOS, iPadOS and the web, where the system ends the editing with it. On Android the field keeps editing, as a native field keeps the focus, and back lets it go.
+
+Once the person sends a form, the UI tells the platform with `submitForm`, and a system with a password or autofill service offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing.
+
+A platform with an edit menu of its own shows it for a field when the UI asks, with the commands that the field offers: cut, copy, paste and select all. The command that the person picks comes back as a `textCommand` event, which the UI carries out on the field. A platform without such a menu answers `unsupported`, as Windows and Linux do, and the UI shows its own menu.
 
 An action ends only the editing of its own field. The native field reports it after the person may have pressed another control already, such as the dismiss that the page sends when a tap on the next field takes the focus from the element that edited, so an action that arrives once its field no longer edits ends nothing and never takes the press of that control.
 
@@ -162,6 +169,7 @@ Some limits remain:
 The class `haylen::platform::TextInput` (`haylen/platform/TextInput.hpp`) is the protocol, and `Window::getTextInput()` returns the text input that the engine shares over the `haylen.platform.TextInput` service of the platform, as [One native input for every editor](#one-native-input-for-every-editor) describes. An editor calls `edit` when it starts or follows its field and `finish` when it ends, and `TextInput::getKeyboardField()` is the field of the plain keyboard.
 
 - The method `edit(field)` starts or follows the editing of a `TextInput::Field`, `finish()` ends it, and `setVisibleFields(fields, tapSlop)` lists the fields on screen with the distance in framebuffer pixels that a press may travel and still tap one.
-- A native platform answers with `TextEdited` events, which carry a `TextInput::Edit`, `TextAction` events with a `TextInput::Action`, and `KeyboardChanged` events with the keyboard frame. The engine delivers them to the UI on the frame thread.
+- The method `submitForm(form)` tells the system that the person sent a form, `showEditMenu(field, target, commands)` shows the edit menu of the system over the target with a list of `TextInput::EditCommand`, and throws `core::ContractError` with `unsupported` where the system has no such menu, and `hideEditMenu()` hides it.
+- A native platform answers with `TextEdited` events, which carry a `TextInput::Edit`, `TextAction` events with a `TextInput::Action`, `TextCommand` events with the `TextInput::EditCommand` that the person picked in the edit menu, and `KeyboardChanged` events with the keyboard frame. The engine delivers them to the UI on the frame thread.
 - A platform whose text input is not native, as on Linux, or that has none, leaves the typing to key and character events.
 - The method `ui::Backend::getKeyboardOffset()` returns how far the UI moves up above the keyboard, a whole number of pixels of the screen. The GUIs lay out in the display and safe areas as they are, and `ui::Context::setKeyboardLift` moves what each GUI draws up by the offset, so the layout never changes while the UI moves and the field moves by exactly the offset. A node reports where it drew in `Component::getBounds()` and where it drew without the lift in `getUnliftedBounds()`, where the GUIs of its region lay out. The methods `getLiftedDisplayRect()` and `getLiftedSafeRect()` return the display and safe areas moved up by the offset, where what draws in the coordinates of the screen, such as popups, messages and the backdrop of a presentation, places itself.

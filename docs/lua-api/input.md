@@ -996,6 +996,7 @@ Starts editing the text field of the app, or follows it when it changes or moves
 | `autocapitalize` | string | `'sentences'` | `'none'`, `'sentences'`, `'words'` or `'characters'`. |
 | `autocorrect` | boolean | `false` | Lets the on-screen keyboard correct words and offer suggestions in its bar. |
 | `maxLength` | integer | `0` | The most code points the field takes, or `0` for no limit. |
+| `contentType` | string | `'none'` | What the field holds, so the password and autofill services of the system offer to fill it: `'none'`, `'username'`, `'password'`, `'newPassword'`, `'oneTimeCode'`, `'email'`, `'phone'`, `'name'`, `'givenName'`, `'familyName'`, `'streetAddress'`, `'postalCode'`, `'city'`, `'country'`, `'creditCardNumber'`, `'creditCardExpiration'`, `'creditCardSecurityCode'` or `'url'`. |
 
 A missing text raises `A text field needs its "text" as a string.`. A bad selection raises `The selection of a text field must run from 0 to the length of its text, with "selectionStart" not past "selectionEnd".`. An unknown name raises `The option "<option>" of a text field must be <names>.`, and an unknown key raises `Unknown option "<key>".`.
 
@@ -2152,6 +2153,7 @@ The listeners of [`input.on`](#inputontype-fn-options) receive every input of th
 | `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger with `id`, `x`, `y` and `changed`, which is `true` for the fingers that this event is about. |
 | `'textEdited'` | The field `field` is the id of the text field, a field of the UI or the one of [`input.editText`](#inputedittextoptions). The field `text` is what its native field holds, `selectionStart` and `selectionEnd` are the selection in code points, and `compositionStart` and `compositionEnd` are the text that an input method still composes, present only while it composes. |
 | `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'cancel'` or `'dismissed'`. |
+| `'textCommand'` | The field `field` is the id of the text field, and `command` is the command that the person picked in the edit menu of the system: `'cut'`, `'copy'`, `'paste'` or `'selectAll'`. |
 | `'mouseEnter'`, `'mouseLeave'` | No other fields. |
 
 The name `repeat` is a word of Lua, so read it as `e['repeat']`.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `81297ca1c00d8fcd57f4a74f9b50b1c374113ee973df67257e1ca007b999ac55`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d06906b6e40361f1cb565a2e70109d2b80c00c42a8750e169faabf1345eca4d8`.
 #pragma once
 
 #include <algorithm>
@@ -18,6 +18,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/DisplaysClient.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
+#include "haylen/platform/TextInputClient.hpp"
 
 namespace haylen::platform {
 
@@ -58,6 +59,7 @@ class EventQueueClient final {
         AudioServicesReset,
         WindowAttached,
         WindowDetached,
+        TextCommand,
     };
 
     // A button of the mouse.
@@ -129,6 +131,7 @@ class EventQueueClient final {
         std::int32_t compositionStart{};
         std::int32_t compositionEnd{};
         EventQueueClient::TextAction textAction{};
+        TextInputClient::EditCommand textCommand{};
         math::Rect keyboardFrame{};
         bool online{};
         SystemStateClient::MemoryLevel memoryLevel{};
@@ -167,6 +170,7 @@ class EventQueueClient final {
             result.compositionStart = value.compositionStart;
             result.compositionEnd = value.compositionEnd;
             result.textAction = static_cast<std::uint32_t>(value.textAction);
+            result.textCommand = static_cast<std::uint32_t>(value.textCommand);
             result.keyboardFrame = core::ContractValues::toC(value.keyboardFrame);
             result.online = value.online;
             result.memoryLevel = static_cast<std::uint32_t>(value.memoryLevel);
@@ -202,6 +206,7 @@ class EventQueueClient final {
             result.compositionStart = value.compositionStart;
             result.compositionEnd = value.compositionEnd;
             result.textAction = static_cast<EventQueueClient::TextAction>(value.textAction);
+            result.textCommand = static_cast<TextInputClient::EditCommand>(value.textCommand);
             result.keyboardFrame = core::ContractValues::fromC(value.keyboardFrame);
             result.online = value.online;
             result.memoryLevel = static_cast<SystemStateClient::MemoryLevel>(value.memoryLevel);
@@ -250,7 +255,7 @@ namespace haylen::core {
 template <> struct EnumNames<haylen::platform::EventQueueClient::Type> {
     using Value = haylen::platform::EventQueueClient::Type;
 
-    static constexpr std::array<std::pair<std::string_view, Value>, 32> kNames{{{"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}, {"resized", Value::Resized}, {"suspended", Value::Suspended}, {"resumed", Value::Resumed}, {"focusGained", Value::FocusGained}, {"focusLost", Value::FocusLost}, {"quitRequested", Value::QuitRequested}, {"lowMemory", Value::LowMemory}, {"textEdited", Value::TextEdited}, {"textAction", Value::TextAction}, {"keyboardChanged", Value::KeyboardChanged}, {"networkChanged", Value::NetworkChanged}, {"interruptionBegan", Value::InterruptionBegan}, {"interruptionEnded", Value::InterruptionEnded}, {"windowMoved", Value::WindowMoved}, {"displaysChanged", Value::DisplaysChanged}, {"outputChanged", Value::OutputChanged}, {"audioServicesReset", Value::AudioServicesReset}, {"windowAttached", Value::WindowAttached}, {"windowDetached", Value::WindowDetached}}};
+    static constexpr std::array<std::pair<std::string_view, Value>, 33> kNames{{{"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}, {"resized", Value::Resized}, {"suspended", Value::Suspended}, {"resumed", Value::Resumed}, {"focusGained", Value::FocusGained}, {"focusLost", Value::FocusLost}, {"quitRequested", Value::QuitRequested}, {"lowMemory", Value::LowMemory}, {"textEdited", Value::TextEdited}, {"textAction", Value::TextAction}, {"keyboardChanged", Value::KeyboardChanged}, {"networkChanged", Value::NetworkChanged}, {"interruptionBegan", Value::InterruptionBegan}, {"interruptionEnded", Value::InterruptionEnded}, {"windowMoved", Value::WindowMoved}, {"displaysChanged", Value::DisplaysChanged}, {"outputChanged", Value::OutputChanged}, {"audioServicesReset", Value::AudioServicesReset}, {"windowAttached", Value::WindowAttached}, {"windowDetached", Value::WindowDetached}, {"textCommand", Value::TextCommand}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

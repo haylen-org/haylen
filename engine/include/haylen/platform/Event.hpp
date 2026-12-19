@@ -55,6 +55,7 @@ struct Event {
         AudioServicesReset,
         WindowAttached,
         WindowDetached,
+        TextCommand,
     };
 
     // The phase of the gesture a scroll belongs to, for precise devices that report one, such as the trackpads of macOS and the two-finger swipes of touchpads on Android 14 and later: the fingers touch the device, move and leave it, and the momentum that the system adds once they left arrives in its own phase. Wheels and the other precise devices report none.
@@ -72,8 +73,8 @@ struct Event {
         Critical,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Type>, 32> kTypeNames{{
-        {"keyDown", Type::KeyDown}, {"keyUp", Type::KeyUp}, {"character", Type::Character}, {"mouseDown", Type::MouseDown}, {"mouseUp", Type::MouseUp}, {"mouseMove", Type::MouseMove}, {"mouseScroll", Type::MouseScroll}, {"mouseEnter", Type::MouseEnter}, {"mouseLeave", Type::MouseLeave}, {"touchBegan", Type::TouchBegan}, {"touchMoved", Type::TouchMoved}, {"touchEnded", Type::TouchEnded}, {"touchCancelled", Type::TouchCancelled}, {"resized", Type::Resized}, {"suspended", Type::Suspended}, {"resumed", Type::Resumed}, {"focusGained", Type::FocusGained}, {"focusLost", Type::FocusLost}, {"quitRequested", Type::QuitRequested}, {"lowMemory", Type::LowMemory}, {"textEdited", Type::TextEdited}, {"textAction", Type::TextAction}, {"keyboardChanged", Type::KeyboardChanged}, {"networkChanged", Type::NetworkChanged}, {"interruptionBegan", Type::InterruptionBegan}, {"interruptionEnded", Type::InterruptionEnded}, {"windowMoved", Type::WindowMoved}, {"displaysChanged", Type::DisplaysChanged}, {"outputChanged", Type::OutputChanged}, {"audioServicesReset", Type::AudioServicesReset}, {"windowAttached", Type::WindowAttached}, {"windowDetached", Type::WindowDetached},
+    static constexpr std::array<std::pair<std::string_view, Type>, 33> kTypeNames{{
+        {"keyDown", Type::KeyDown}, {"keyUp", Type::KeyUp}, {"character", Type::Character}, {"mouseDown", Type::MouseDown}, {"mouseUp", Type::MouseUp}, {"mouseMove", Type::MouseMove}, {"mouseScroll", Type::MouseScroll}, {"mouseEnter", Type::MouseEnter}, {"mouseLeave", Type::MouseLeave}, {"touchBegan", Type::TouchBegan}, {"touchMoved", Type::TouchMoved}, {"touchEnded", Type::TouchEnded}, {"touchCancelled", Type::TouchCancelled}, {"resized", Type::Resized}, {"suspended", Type::Suspended}, {"resumed", Type::Resumed}, {"focusGained", Type::FocusGained}, {"focusLost", Type::FocusLost}, {"quitRequested", Type::QuitRequested}, {"lowMemory", Type::LowMemory}, {"textEdited", Type::TextEdited}, {"textAction", Type::TextAction}, {"keyboardChanged", Type::KeyboardChanged}, {"networkChanged", Type::NetworkChanged}, {"interruptionBegan", Type::InterruptionBegan}, {"interruptionEnded", Type::InterruptionEnded}, {"windowMoved", Type::WindowMoved}, {"displaysChanged", Type::DisplaysChanged}, {"outputChanged", Type::OutputChanged}, {"audioServicesReset", Type::AudioServicesReset}, {"windowAttached", Type::WindowAttached}, {"windowDetached", Type::WindowDetached}, {"textCommand", Type::TextCommand},
     }};
 
     static constexpr std::array<std::pair<std::string_view, MemoryLevel>, 2> kMemoryLevelNames{{{"warning", MemoryLevel::Warning}, {"critical", MemoryLevel::Critical}}};
@@ -101,9 +102,10 @@ struct Event {
     std::array<TouchPoint, kMaxTouchPoints> touches{};
     std::size_t touchCount = 0;
 
-    // A native text field reports its edits in `textEdit`, and its actions in `textAction` for the field in `textEdit.field`.
+    // A native text field reports its edits in `textEdit`, its actions in `textAction` and the commands of the edit menu of the system in `textCommand` for the field in `textEdit.field`.
     TextInput::Edit textEdit{};
     TextInput::Action textAction = TextInput::Action::Submit;
+    TextInput::EditCommand textCommand = TextInput::EditCommand::Cut;
 
     // The area the on-screen keyboard covers, in framebuffer pixels, which is empty while it is hidden.
     math::Rect keyboardFrame{};
@@ -146,6 +148,7 @@ struct Event {
         case Type::TouchCancelled:
         case Type::TextEdited:
         case Type::TextAction:
+        case Type::TextCommand:
             return true;
         default:
             return false;

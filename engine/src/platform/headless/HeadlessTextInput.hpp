@@ -1,15 +1,25 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
+#include "haylen/math/Rect.hpp"
 #include "haylen/platform/TextInput.hpp"
 
 namespace haylen::platform {
 
-// Text input of the headless platform, which edits in a native field where its owner says so. It records what the UI publishes, so tests answer with edits and actions as a native field would.
+// Text input of the headless platform, which edits in a native field where its owner says so, and then also has the edit menu of a system. It records what the UI publishes, so tests answer with edits, actions and commands as a native field would.
 class HeadlessTextInput final : public TextInput {
   public:
+    // The edit menu that shows, with the field it edits, what it points at and its commands.
+    struct EditMenu {
+        std::uint64_t field = 0;
+        math::Rect target{};
+        std::vector<EditCommand> commands;
+    };
+
     explicit HeadlessTextInput(const bool& value) noexcept : native(value) {}
 
     [[nodiscard]] bool isNative() const noexcept override {
@@ -26,6 +36,19 @@ class HeadlessTextInput final : public TextInput {
         visibleFields.assign(fields.begin(), fields.end());
         tapSlop = value;
     }
+    void submitForm(std::uint64_t form) override {
+        submittedForms.push_back(form);
+    }
+    void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override {
+        if (!native) {
+            TextInput::showEditMenu(field, target, commands);
+        }
+
+        editMenu = EditMenu{.field = field, .target = target, .commands = {commands.begin(), commands.end()}};
+    }
+    void hideEditMenu() override {
+        editMenu.reset();
+    }
 
     [[nodiscard]] bool isEditing() const noexcept {
         return editing;
@@ -39,10 +62,18 @@ class HeadlessTextInput final : public TextInput {
     [[nodiscard]] float getTapSlop() const noexcept {
         return tapSlop;
     }
+    [[nodiscard]] const std::vector<std::uint64_t>& getSubmittedForms() const noexcept {
+        return submittedForms;
+    }
+    [[nodiscard]] const std::optional<EditMenu>& getEditMenu() const noexcept {
+        return editMenu;
+    }
 
   private:
     std::vector<Field> published;
     std::vector<Field> visibleFields;
+    std::vector<std::uint64_t> submittedForms;
+    std::optional<EditMenu> editMenu;
     float tapSlop = 0.0F;
     const bool& native;
     bool editing = false;

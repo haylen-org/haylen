@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bdaa820445d32f746bf67a4e6ca9e5f8352c897a774f5c20327680747c7fb8c8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `082d868eb2eeeac45d066a73db16ed1af46b13024b25c71dffc39dd4ef9f319e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -350,7 +350,7 @@ typedef struct HaylenPlatformDisplaysInput {
 static const uint64_t HAYLEN_PLATFORM_DISPLAYS_INPUT_TYPE = 0xE95812F45E487F38ULL;
 
 // What happened.
-enum HaylenPlatformEventQueueType { HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEY_DOWN = 0, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEY_UP = 1, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_CHARACTER = 2, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_DOWN = 3, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_UP = 4, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_MOVE = 5, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_SCROLL = 6, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_ENTER = 7, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_LEAVE = 8, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_BEGAN = 9, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_MOVED = 10, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_ENDED = 11, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_CANCELLED = 12, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_RESIZED = 13, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_SUSPENDED = 14, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_RESUMED = 15, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_FOCUS_GAINED = 16, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_FOCUS_LOST = 17, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_QUIT_REQUESTED = 18, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_LOW_MEMORY = 19, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TEXT_EDITED = 20, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TEXT_ACTION = 21, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEYBOARD_CHANGED = 22, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_NETWORK_CHANGED = 23, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_INTERRUPTION_BEGAN = 24, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_INTERRUPTION_ENDED = 25, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_WINDOW_MOVED = 26, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_DISPLAYS_CHANGED = 27, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_OUTPUT_CHANGED = 28, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_AUDIO_SERVICES_RESET = 29, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_WINDOW_ATTACHED = 30, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_WINDOW_DETACHED = 31 };
+enum HaylenPlatformEventQueueType { HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEY_DOWN = 0, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEY_UP = 1, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_CHARACTER = 2, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_DOWN = 3, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_UP = 4, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_MOVE = 5, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_SCROLL = 6, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_ENTER = 7, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_MOUSE_LEAVE = 8, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_BEGAN = 9, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_MOVED = 10, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_ENDED = 11, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TOUCH_CANCELLED = 12, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_RESIZED = 13, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_SUSPENDED = 14, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_RESUMED = 15, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_FOCUS_GAINED = 16, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_FOCUS_LOST = 17, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_QUIT_REQUESTED = 18, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_LOW_MEMORY = 19, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TEXT_EDITED = 20, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TEXT_ACTION = 21, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEYBOARD_CHANGED = 22, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_NETWORK_CHANGED = 23, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_INTERRUPTION_BEGAN = 24, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_INTERRUPTION_ENDED = 25, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_WINDOW_MOVED = 26, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_DISPLAYS_CHANGED = 27, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_OUTPUT_CHANGED = 28, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_AUDIO_SERVICES_RESET = 29, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_WINDOW_ATTACHED = 30, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_WINDOW_DETACHED = 31, HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_TEXT_COMMAND = 32 };
 
 // A button of the mouse.
 enum HaylenPlatformEventQueueMouseButton { HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_LEFT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_RIGHT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_MIDDLE = 2 };
@@ -399,6 +399,7 @@ typedef struct HaylenPlatformEventQueueEvent {
     int32_t compositionStart;
     int32_t compositionEnd;
     uint32_t textAction;
+    uint32_t textCommand;
     HaylenRect keyboardFrame;
     bool online;
     uint32_t memoryLevel;
@@ -717,6 +718,12 @@ enum HaylenPlatformTextInputReturnKey { HAYLEN_PLATFORM_TEXT_INPUT_RETURN_KEY_DE
 // What the keyboard writes in capitals.
 enum HaylenPlatformTextInputCapitalization { HAYLEN_PLATFORM_TEXT_INPUT_CAPITALIZATION_NONE = 0, HAYLEN_PLATFORM_TEXT_INPUT_CAPITALIZATION_SENTENCES = 1, HAYLEN_PLATFORM_TEXT_INPUT_CAPITALIZATION_WORDS = 2, HAYLEN_PLATFORM_TEXT_INPUT_CAPITALIZATION_CHARACTERS = 3 };
 
+// What a field holds, so the system offers to fill it and to keep what the person typed, such as the accounts and the addresses of its password and autofill services.
+enum HaylenPlatformTextInputContentType { HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_NONE = 0, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_USERNAME = 1, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_PASSWORD = 2, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_NEW_PASSWORD = 3, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_ONE_TIME_CODE = 4, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_EMAIL = 5, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_PHONE = 6, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_NAME = 7, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_GIVEN_NAME = 8, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_FAMILY_NAME = 9, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_STREET_ADDRESS = 10, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_POSTAL_CODE = 11, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_CITY = 12, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_COUNTRY = 13, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_CREDIT_CARD_NUMBER = 14, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_CREDIT_CARD_EXPIRATION = 15, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_CREDIT_CARD_SECURITY_CODE = 16, HAYLEN_PLATFORM_TEXT_INPUT_CONTENT_TYPE_URL = 17 };
+
+// A command of the edit menu of the system.
+enum HaylenPlatformTextInputEditCommand { HAYLEN_PLATFORM_TEXT_INPUT_EDIT_COMMAND_CUT = 0, HAYLEN_PLATFORM_TEXT_INPUT_EDIT_COMMAND_COPY = 1, HAYLEN_PLATFORM_TEXT_INPUT_EDIT_COMMAND_PASTE = 2, HAYLEN_PLATFORM_TEXT_INPUT_EDIT_COMMAND_SELECT_ALL = 3 };
+
 // A text field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and the text input replaces its text only when the revision changes.
 typedef struct HaylenPlatformTextInputField {
     HaylenStruct header;
@@ -732,6 +739,9 @@ typedef struct HaylenPlatformTextInputField {
     uint32_t capitalization;
     bool autocorrect;
     int32_t maxLength;
+    uint32_t contentType;
+    uint64_t form;
+    int32_t windowStart;
 } HaylenPlatformTextInputField;
 
 // The id of the type of `HaylenPlatformTextInputField`, the hash of `haylen.platform.TextInput.Field`.
@@ -1184,7 +1194,7 @@ typedef struct HaylenPlatformGamepadsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformTextInputTable`.
 static const char HAYLEN_PLATFORM_TEXT_INPUT_SERVICE[] = "haylen.platform.TextInput";
 
-// The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.
+// The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, and the commands of its edit menu as `textCommand`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.
 typedef struct HaylenPlatformTextInputTable {
     // Whether a field of the system edits the text, so the UI leaves the characters and the editing keys to it.
     bool (*isNative)(void* self);
@@ -1194,6 +1204,12 @@ typedef struct HaylenPlatformTextInputTable {
     void (*finish)(void* self);
     // Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped. A press taps a field only while it travels less than the slop.
     HaylenResult (*setVisibleFields)(void* self, const HaylenPlatformTextInputField* fields, size_t fieldsCount, float tapSlop, HaylenError* error);
+    // Tells the system that the person sent the form, so it offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing.
+    void (*submitForm)(void* self, uint64_t form);
+    // Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Fails with `unsupported` where the system has no such menu, so the UI shows its own.
+    HaylenResult (*showEditMenu)(void* self, uint64_t field, HaylenRect target, const uint32_t* commands, size_t commandsCount, HaylenError* error);
+    // Hides the edit menu of the system.
+    void (*hideEditMenu)(void* self);
 } HaylenPlatformTextInputTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformOutputsTable`.

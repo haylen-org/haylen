@@ -364,7 +364,7 @@ TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     lua("events = {} input.on('textEdited', function(e) events[#events + 1] = e end)");
     fixture.frames(1);
 
-    lua("input.editText({text = 'Ana', x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done'})");
+    lua("input.editText({text = 'Ana', x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done', contentType = 'username'})");
     const std::vector<haylen::platform::TextInput::Field>& published = fixture.device().getPlatformTextInput().getPublished();
     ASSERT_EQ(published.size(), 1U);
     EXPECT_EQ(published[0].id, haylen::input::AppTextField::kField);
@@ -372,6 +372,7 @@ TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     EXPECT_EQ(published[0].selectionStart, 3);
     EXPECT_EQ(published[0].bounds, (haylen::math::Rect{50.0F, 100.0F, 200.0F, 30.0F}));
     EXPECT_EQ(published[0].options.keyboard, haylen::platform::TextInput::Keyboard::Email);
+    EXPECT_EQ(published[0].options.contentType, haylen::platform::TextInput::ContentType::Username);
     EXPECT_EQ(lua("return tostring(input.editingText())"), "true");
 
     // What the user composes reaches the app, and showing it back keeps the native field as it is.
@@ -402,6 +403,17 @@ TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     EXPECT_NE(lua("input.editText({text = 'A', keyboard = 'emoji'})").find("The option \"keyboard\" of a text field must be \"text\", \"multiline\""), std::string::npos);
     EXPECT_NE(lua("input.editText({})").find("A text field needs its \"text\" as a string."), std::string::npos);
     EXPECT_NE(lua("input.editText({text = 'A', colour = 1})").find("Unknown option \"colour\""), std::string::npos);
+}
+
+// The command that the person picks in the edit menu of the system reaches the app with its field.
+TEST_F(InputLuaTest, HandsTheAppTheCommandsOfTheEditMenu) {
+    lua("commands = {} input.on('textCommand', function(e) commands[#commands + 1] = e.field .. ' ' .. e.command end)");
+    fixture.frames(1);
+
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::TextCommand, .textEdit = {.field = haylen::input::AppTextField::kField}, .textCommand = haylen::platform::TextInput::EditCommand::SelectAll});
+    fixture.frames(1);
+
+    EXPECT_EQ(lua("return table.concat(commands, ',')"), "4294967296 selectAll");
 }
 
 TEST_F(InputLuaTest, DefinesActionsOneByOne) {

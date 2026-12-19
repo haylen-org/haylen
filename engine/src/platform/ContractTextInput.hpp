@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <span>
 #include <vector>
 
@@ -18,6 +19,9 @@ class ContractTextInput final : public TextInput {
     void edit(const Field& field) override;
     void finish() override;
     void setVisibleFields(std::span<const Field> fields, float tapSlop) override;
+    void submitForm(std::uint64_t form) override;
+    void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override;
+    void hideEditMenu() override;
 
     // The field in the form of the contract borrows the text of the field of the engine.
     [[nodiscard]] static TextInputClient::Field write(const Field& value) noexcept;
@@ -26,8 +30,9 @@ class ContractTextInput final : public TextInput {
   private:
     TextInputClient client;
 
-    // The fields of the last list in the form of the contract, in storage that every list reuses.
+    // The fields of the last list and the commands of the last menu in the form of the contract, in storage that every call reuses.
     std::vector<HaylenPlatformTextInputField> visible;
+    std::vector<std::uint32_t> commandList;
 };
 
 } // namespace haylen::platform

@@ -747,6 +747,15 @@ template <> struct EnumNames<haylen::platform::Window::Redraw> {
     }
 };
 
+template <> struct EnumNames<haylen::platform::TextInput::EditCommand> {
+    static std::optional<haylen::platform::TextInput::EditCommand> fromName(std::string_view name) {
+        return lua::TypeConverter::fromTable(haylen::platform::TextInput::kEditCommands, name);
+    }
+    static std::string_view name(haylen::platform::TextInput::EditCommand value) {
+        return lua::TypeConverter::toName(haylen::platform::TextInput::kEditCommands, value);
+    }
+};
+
 template <> struct EnumNames<haylen::platform::TextInput::Action> {
     static std::optional<haylen::platform::TextInput::Action> fromName(std::string_view name) {
         return lua::TypeConverter::fromTable(lua::TypeConverter::kTextActions, name);

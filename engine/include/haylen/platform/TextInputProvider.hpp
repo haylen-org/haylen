@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `196da85e9fbadddfbf4a23e6d103a869e06abeffc3902522742697378e4a7a46`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ee7126da0f3c703970516f58f542b9321c3526f70fa60d1ae21ce8cd5835b5d5`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,8 @@
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/platform/TextInputClient.hpp"
 
 namespace haylen::platform {
@@ -38,6 +40,9 @@ class TextInputProvider {
     virtual void edit(const TextInputClient::Field& field) = 0;
     virtual void finish() noexcept = 0;
     virtual void setVisibleFields(std::span<const HaylenPlatformTextInputField> fields, float tapSlop) = 0;
+    virtual void submitForm(std::uint64_t form) noexcept = 0;
+    virtual void showEditMenu(std::uint64_t field, math::Rect target, std::span<const uint32_t> commands) = 0;
+    virtual void hideEditMenu() noexcept = 0;
 
   protected:
     TextInputProvider() = default;
@@ -64,8 +69,20 @@ class TextInputProvider {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TextInputClient::kName, "setVisibleFields", {}}, [&] { static_cast<TextInputProvider*>(self)->setVisibleFields(fieldsCount == 0 ? std::span<const HaylenPlatformTextInputField>() : std::span<const HaylenPlatformTextInputField>(fields, fieldsCount), tapSlop); });
     }
 
+    static void submitFormEntry(void* self, uint64_t form) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, TextInputClient::kName, "submitForm", {}}, [&]() noexcept { static_cast<TextInputProvider*>(self)->submitForm(form); });
+    }
+
+    static HaylenResult showEditMenuEntry(void* self, uint64_t field, HaylenRect target, const uint32_t* commands, size_t commandsCount, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TextInputClient::kName, "showEditMenu", {}}, [&] { static_cast<TextInputProvider*>(self)->showEditMenu(field, core::ContractValues::fromC(target), commandsCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(commands, commandsCount)); });
+    }
+
+    static void hideEditMenuEntry(void* self) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, TextInputClient::kName, "hideEditMenu", {}}, [&]() noexcept { static_cast<TextInputProvider*>(self)->hideEditMenu(); });
+    }
+
     [[nodiscard]] static const HaylenPlatformTextInputTable& getTable() noexcept {
-        static constexpr HaylenPlatformTextInputTable table{.isNative = &TextInputProvider::isNativeEntry, .edit = &TextInputProvider::editEntry, .finish = &TextInputProvider::finishEntry, .setVisibleFields = &TextInputProvider::setVisibleFieldsEntry};
+        static constexpr HaylenPlatformTextInputTable table{.isNative = &TextInputProvider::isNativeEntry, .edit = &TextInputProvider::editEntry, .finish = &TextInputProvider::finishEntry, .setVisibleFields = &TextInputProvider::setVisibleFieldsEntry, .submitForm = &TextInputProvider::submitFormEntry, .showEditMenu = &TextInputProvider::showEditMenuEntry, .hideEditMenu = &TextInputProvider::hideEditMenuEntry};
         return table;
     }
 };

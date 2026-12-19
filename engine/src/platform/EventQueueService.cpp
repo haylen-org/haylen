@@ -9,6 +9,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/input/Controls.hpp"
+#include "haylen/platform/TextInputClient.hpp"
 #include "platform/Player.hpp"
 
 namespace haylen::platform {
@@ -23,15 +24,17 @@ void EventQueueService::handle(const EventQueueClient::Event& event) {
 
 Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
     static_assert(core::EnumNames<EventQueueClient::Type>::kNames.size() == Event::kTypeNames.size());
-    static_assert(static_cast<int>(EventQueueClient::Type::WindowDetached) == static_cast<int>(Event::Type::WindowDetached));
+    static_assert(static_cast<int>(EventQueueClient::Type::TextCommand) == static_cast<int>(Event::Type::TextCommand));
     static_assert(static_cast<int>(EventQueueClient::MouseButton::Middle) == static_cast<int>(input::MouseButton::Middle));
     static_assert(static_cast<int>(DisplaysClient::ScrollPhase::Momentum) == static_cast<int>(Event::ScrollPhase::Momentum));
     static_assert(static_cast<int>(EventQueueClient::TextAction::Dismissed) == static_cast<int>(TextInput::Action::Dismissed));
+    static_assert(static_cast<int>(TextInputClient::EditCommand::SelectAll) == static_cast<int>(TextInput::EditCommand::SelectAll));
     static_assert(static_cast<int>(SystemStateClient::MemoryLevel::Critical) == static_cast<int>(Event::MemoryLevel::Critical));
     requireKnown(value.type, "type");
     requireKnown(value.mouseButton, "mouseButton");
     requireKnown(value.scrollPhase, "scrollPhase");
     requireKnown(value.textAction, "textAction");
+    requireKnown(value.textCommand, "textCommand");
     requireKnown(value.memoryLevel, "memoryLevel");
 
     if (value.touches.size() > Event::kMaxTouchPoints) {
@@ -55,6 +58,7 @@ Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
         .touchCount = value.touches.size(),
         .textEdit = {.field = value.field, .revision = value.revision, .text = std::string(value.text), .selectionStart = value.selectionStart, .selectionEnd = value.selectionEnd, .compositionStart = value.compositionStart, .compositionEnd = value.compositionEnd},
         .textAction = static_cast<TextInput::Action>(value.textAction),
+        .textCommand = static_cast<TextInput::EditCommand>(value.textCommand),
         .keyboardFrame = value.keyboardFrame,
         .online = value.online,
         .memoryLevel = static_cast<Event::MemoryLevel>(value.memoryLevel),

@@ -11,7 +11,7 @@
 
 namespace haylen::platform {
 
-// Text editing between the UI and the platform. The UI publishes the text field it focuses, and a platform that edits text natively, with a hidden field under the software keyboard and the input methods of the system, sends what the user types back as `TextEdited` and `TextAction` events on the frame thread. Rectangles are in framebuffer pixels and text ranges count code points. Platforms without a native field type through key and character events and keep the defaults of this class.
+// Text editing between the UI and the platform. The UI publishes the text field it focuses, and a platform that edits text natively, with a hidden field under the software keyboard and the input methods of the system, sends what the user types back as `TextEdited` and `TextAction` events and the commands of its edit menu as `TextCommand` events on the frame thread. Rectangles are in framebuffer pixels and text ranges count code points. Platforms without a native field type through key and character events and keep the defaults of this class.
 class TextInput {
   public:
     enum class Keyboard : std::uint8_t {
@@ -40,6 +40,36 @@ class TextInput {
         Sentences,
         Words,
         Characters,
+    };
+
+    // What a field holds, so the system offers to fill it and to keep what the person typed through its password and autofill services.
+    enum class ContentType : std::uint8_t {
+        None,
+        Username,
+        Password,
+        NewPassword,
+        OneTimeCode,
+        Email,
+        Phone,
+        Name,
+        GivenName,
+        FamilyName,
+        StreetAddress,
+        PostalCode,
+        City,
+        Country,
+        CreditCardNumber,
+        CreditCardExpiration,
+        CreditCardSecurityCode,
+        Url,
+    };
+
+    // A command of the edit menu of the system, which the person picks as a `TextCommand` event.
+    enum class EditCommand : std::uint8_t {
+        Cut,
+        Copy,
+        Paste,
+        SelectAll,
     };
 
     // What the user asks for with the return, tab and escape keys, or by closing the keyboard.
@@ -76,17 +106,45 @@ class TextInput {
         {"characters", Capitalization::Characters},
     }};
 
+    static constexpr std::array<std::pair<std::string_view, ContentType>, 18> kContentTypes{{
+        {"none", ContentType::None},
+        {"username", ContentType::Username},
+        {"password", ContentType::Password},
+        {"newPassword", ContentType::NewPassword},
+        {"oneTimeCode", ContentType::OneTimeCode},
+        {"email", ContentType::Email},
+        {"phone", ContentType::Phone},
+        {"name", ContentType::Name},
+        {"givenName", ContentType::GivenName},
+        {"familyName", ContentType::FamilyName},
+        {"streetAddress", ContentType::StreetAddress},
+        {"postalCode", ContentType::PostalCode},
+        {"city", ContentType::City},
+        {"country", ContentType::Country},
+        {"creditCardNumber", ContentType::CreditCardNumber},
+        {"creditCardExpiration", ContentType::CreditCardExpiration},
+        {"creditCardSecurityCode", ContentType::CreditCardSecurityCode},
+        {"url", ContentType::Url},
+    }};
+    static constexpr std::array<std::pair<std::string_view, EditCommand>, 4> kEditCommands{{
+        {"cut", EditCommand::Cut},
+        {"copy", EditCommand::Copy},
+        {"paste", EditCommand::Paste},
+        {"selectAll", EditCommand::SelectAll},
+    }};
+
     struct Options {
         Keyboard keyboard = Keyboard::Text;
         ReturnKey returnKey = ReturnKey::Default;
         Capitalization capitalization = Capitalization::Sentences;
         bool autocorrect = false;
         int maxLength = 0;
+        ContentType contentType = ContentType::None;
 
         [[nodiscard]] bool operator==(const Options&) const noexcept = default;
     };
 
-    // A field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and a native field replaces its text only when the revision changes.
+    // A field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and a native field replaces its text only when the revision changes. A field of a form, whose id is not 0, is filled and kept with the other fields of its form. A field whose text is a window of the paragraphs of a longer document starts that window at the code point `windowStart` of the document.
     struct Field {
         std::uint64_t id = 0;
         std::uint64_t revision = 0;
@@ -96,6 +154,8 @@ class TextInput {
         math::Rect bounds{};
         math::Rect caret{};
         Options options{};
+        std::uint64_t form = 0;
+        int windowStart = 0;
 
         [[nodiscard]] bool operator==(const Field&) const = default;
     };
@@ -139,6 +199,15 @@ class TextInput {
 
     // Lists the text fields on screen, so a platform that opens its keyboard only inside a user gesture can focus its native field as soon as one is tapped. A press taps a field only while it travels less than `tapSlop` framebuffer pixels, as the UI decides.
     virtual void setVisibleFields(std::span<const Field>, float) {}
+
+    // Tells the system that the person sent the form, so it offers to keep what the fields of the form hold. A system without such a service does nothing.
+    virtual void submitForm(std::uint64_t) {}
+
+    // Shows the edit menu of the system over the target with the commands that the field offers, and the command that the person picks comes back as a `TextCommand` event. Throws `core::ContractError` with `unsupported` where the system has no such menu, so the UI shows its own.
+    virtual void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands);
+
+    // Hides the edit menu of the system.
+    virtual void hideEditMenu() {}
 };
 
 } // namespace haylen::platform

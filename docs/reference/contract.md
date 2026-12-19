@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 44 of the contract.
+The engine follows version 45 of the contract.
 
 ## The context core
 
@@ -1285,6 +1285,7 @@ What happened.
 | `audioServicesReset` | The audio services of the system restarted. |
 | `windowAttached` | The app took a window. |
 | `windowDetached` | The app lost its window, which a later event gives back. |
+| `textCommand` | The person picked a command of the edit menu of the system. |
 
 #### The enum `EventQueue.MouseButton` of platform
 
@@ -1349,6 +1350,7 @@ An event, whose fields beyond `type` carry what its type tells.
 | `compositionStart` | `i32` | The start of the text that an input method composes, or -1 without one. |
 | `compositionEnd` | `i32` | The end of the text that an input method composes, or -1 without one. |
 | `textAction` | `enum<TextAction>` | The action of a `textAction` event. |
+| `textCommand` | `enum<TextInput.EditCommand>` | The command of a `textCommand` event. |
 | `keyboardFrame` | `rect` | The area that the on-screen keyboard covers, which is empty while it is hidden. |
 | `online` | `bool` | Whether the device reaches the network, as `networkChanged` reports it. |
 | `memoryLevel` | `enum<SystemState.MemoryLevel>` | How short of memory the device runs, as `lowMemory` reports it. |
@@ -1804,7 +1806,7 @@ The slots of gamepads in a frame, which stay valid until the next poll.
 
 ### `haylen.platform.TextInput`
 
-A singleton service. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own. The C++ layer calls it through `platform::TextInputClient` and implements it through `platform::TextInputProvider`.
+A singleton service. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, and the commands of its edit menu as `textCommand`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own. The C++ layer calls it through `platform::TextInputClient` and implements it through `platform::TextInputProvider`.
 
 Without a provider: This platform has no text input of its own, so the app types through the key and character events of the window.
 
@@ -1814,6 +1816,9 @@ Without a provider: This platform has no text input of its own, so the app types
 | `edit(field: struct<Field>)` | Nothing | `frame` | `unsupported` | Starts editing the field, or follows the field being edited when it moves or changes. |
 | `finish()` | Nothing | `frame` | None | Ends editing and hides the keyboard. |
 | `setVisibleFields(fields: list<struct<Field>>, tapSlop: f32)` | Nothing | `frame` | `unsupported` | Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped. A press taps a field only while it travels less than the slop. |
+| `submitForm(form: u64)` | Nothing | `frame` | None | Tells the system that the person sent the form, so it offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing. |
+| `showEditMenu(field: u64, target: rect, commands: list<enum<EditCommand>>)` | Nothing | `frame` | `unsupported` | Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Fails with `unsupported` where the system has no such menu, so the UI shows its own. |
+| `hideEditMenu()` | Nothing | `frame` | None | Hides the edit menu of the system. |
 
 #### The enum `TextInput.Keyboard` of platform
 
@@ -1855,6 +1860,42 @@ What the keyboard writes in capitals.
 | `words` | The first letter of each word. |
 | `characters` | Every letter. |
 
+#### The enum `TextInput.ContentType` of platform
+
+What a field holds, so the system offers to fill it and to keep what the person typed, such as the accounts and the addresses of its password and autofill services.
+
+| Value | Description |
+| --- | --- |
+| `none` | Nothing that the system fills. |
+| `username` | The name or address that the person signs in with. |
+| `password` | The password of an account. |
+| `newPassword` | A new password, which the system may suggest and keep. |
+| `oneTimeCode` | A code that the system received once, such as one of a message. |
+| `email` | An email address. |
+| `phone` | A phone number. |
+| `name` | The full name of a person. |
+| `givenName` | The given name of a person. |
+| `familyName` | The family name of a person. |
+| `streetAddress` | The street and number of an address. |
+| `postalCode` | The postal code of an address. |
+| `city` | The city of an address. |
+| `country` | The country of an address. |
+| `creditCardNumber` | The number of a payment card. |
+| `creditCardExpiration` | The date when a payment card expires. |
+| `creditCardSecurityCode` | The security code of a payment card. |
+| `url` | An address of the web. |
+
+#### The enum `TextInput.EditCommand` of platform
+
+A command of the edit menu of the system.
+
+| Value | Description |
+| --- | --- |
+| `cut` | Cuts the selection. |
+| `copy` | Copies the selection. |
+| `paste` | Pastes what the clipboard holds. |
+| `selectAll` | Selects the whole text. |
+
 #### The struct `TextInput.Field` of platform
 
 A text field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and the text input replaces its text only when the revision changes.
@@ -1873,6 +1914,9 @@ A text field as the UI shows it. The revision grows whenever the UI itself chang
 | `capitalization` | `enum<Capitalization>` | What the keyboard writes in capitals. |
 | `autocorrect` | `bool` | Whether the keyboard on the screen offers corrections. |
 | `maxLength` | `i32` | The most code points the field takes, or 0 without a limit. |
+| `contentType` | `enum<ContentType>` | What the field holds, which the system fills and keeps. |
+| `form` | `u64` | The form of the field, which the system fills and keeps together with the other fields of the form, or 0 for a field of no form. |
+| `windowStart` | `i32` | The code point of the document where the text of the field starts, when the field shows a window of the paragraphs of a longer document, or 0 for a field that shows its whole text. |
 
 ### `haylen.platform.Outputs`
 

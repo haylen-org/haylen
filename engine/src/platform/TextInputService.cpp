@@ -1,8 +1,10 @@
 #include "platform/TextInputService.hpp"
 
 #include <cstddef>
+#include <format>
 #include <utility>
 
+#include "haylen/core/ContractError.hpp"
 #include "platform/ContractTextInput.hpp"
 
 namespace haylen::platform {
@@ -29,6 +31,28 @@ void TextInputService::setVisibleFields(std::span<const HaylenPlatformTextInputF
     }
 
     find().setVisibleFields(visible, tapSlop);
+}
+
+// The system tells no failure of a form that it does not keep.
+void TextInputService::submitForm(std::uint64_t form) noexcept {
+    find().submitForm(form);
+}
+
+void TextInputService::showEditMenu(std::uint64_t field, math::Rect target, std::span<const std::uint32_t> commands) {
+    commandList.clear();
+    for (const std::uint32_t command : commands) {
+        if (command >= TextInput::kEditCommands.size()) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The edit menu lists the command {}, which is none of the commands of the contract. List \"cut\", \"copy\", \"paste\" or \"selectAll\".", command));
+        }
+
+        commandList.push_back(static_cast<TextInput::EditCommand>(command));
+    }
+
+    find().showEditMenu(field, target, commandList);
+}
+
+void TextInputService::hideEditMenu() noexcept {
+    find().hideEditMenu();
 }
 
 } // namespace haylen::platform
