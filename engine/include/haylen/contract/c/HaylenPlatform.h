@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dbb6f453799cfd79fc4010fa85723fcecf5c3cabfe0b92aca0a435d23bad8087`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bdaa820445d32f746bf67a4e6ca9e5f8352c897a774f5c20327680747c7fb8c8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1134,7 +1134,7 @@ typedef struct HaylenPlatformDesktopTable {
     HaylenResult (*setWindowFrame)(void* self, HaylenRect frame, HaylenError* error);
     // Lets clicks through the window as the mode says. A platform whose window system lacks what lets clicks through a window answers `unsupported` with the reason.
     HaylenResult (*setMousePassthrough)(void* self, uint32_t mode, const HaylenPlatformDesktopRegion* regions, size_t regionsCount, HaylenError* error);
-    // Moves the window with the mouse while the button that went down last stays down. A platform whose window system moves a window only from the press itself, such as a Wayland compositor, answers `unsupported` with the reason.
+    // Moves the window with the mouse while the left button that went down last stays down, and does nothing once it is up. A platform whose window system lacks what moves a window answers `unsupported` with the reason.
     HaylenResult (*startWindowDrag)(void* self, HaylenError* error);
     // Returns what the window system of the session keeps to itself, which the engine leaves out of the options of `haylen.json` that the window opens and starts with.
     void (*getWindowLimits)(void* self, HaylenPlatformDesktopLimits* result);

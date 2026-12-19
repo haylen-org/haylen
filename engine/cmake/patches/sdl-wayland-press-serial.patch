@@ -1,0 +1,58 @@
+Publishes the seat of the left mouse button as a property of a Wayland window while the button stays down on it, and the serial of its last press, since xdg_toplevel_move takes them to move the window with that press and SDL keeps them to itself.
+
+--- a/include/SDL3/SDL_video.h
++++ b/include/SDL3/SDL_video.h
+@@ -1603,6 +1603,10 @@
+  *   associated with the window
+  * - `SDL_PROP_WINDOW_WAYLAND_XDG_POSITIONER_POINTER`: the xdg_positioner
+  *   associated with the window, in popup mode
++ * - `SDL_PROP_WINDOW_WAYLAND_PRESS_SEAT_POINTER`: the wl_seat of the left
++ *   mouse button while it stays down on the window
++ * - `SDL_PROP_WINDOW_WAYLAND_PRESS_SERIAL_NUMBER`: the serial of the last
++ *   press of the left mouse button, which xdg_toplevel_move takes
+  *
+  * On X11:
+  *
+@@ -1662,6 +1666,8 @@
+ #define SDL_PROP_WINDOW_WAYLAND_XDG_TOPLEVEL_EXPORT_HANDLE_STRING   "SDL.window.wayland.xdg_toplevel_export_handle"
+ #define SDL_PROP_WINDOW_WAYLAND_XDG_POPUP_POINTER                   "SDL.window.wayland.xdg_popup"
+ #define SDL_PROP_WINDOW_WAYLAND_XDG_POSITIONER_POINTER              "SDL.window.wayland.xdg_positioner"
++#define SDL_PROP_WINDOW_WAYLAND_PRESS_SEAT_POINTER                  "SDL.window.wayland.press_seat"
++#define SDL_PROP_WINDOW_WAYLAND_PRESS_SERIAL_NUMBER                 "SDL.window.wayland.press_serial"
+ #define SDL_PROP_WINDOW_X11_DISPLAY_POINTER                         "SDL.window.x11.display"
+ #define SDL_PROP_WINDOW_X11_SCREEN_NUMBER                           "SDL.window.x11.screen"
+ #define SDL_PROP_WINDOW_X11_WINDOW_NUMBER                           "SDL.window.x11.window"
+--- a/src/video/wayland/SDL_waylandevents.c
++++ b/src/video/wayland/SDL_waylandevents.c
+@@ -870,6 +870,7 @@
+ 
+     SDL_WaylandSeat *seat = (SDL_WaylandSeat *)data;
+     seat->pointer.focus = NULL;
++    SDL_ClearProperty(SDL_GetWindowProperties(window->sdlwindow), SDL_PROP_WINDOW_WAYLAND_PRESS_SEAT_POINTER);
+     for (int i = 1; seat->pointer.buttons_pressed; ++i) {
+         if (seat->pointer.buttons_pressed & SDL_BUTTON_MASK(i)) {
+             SDL_SendMouseButton(0, window->sdlwindow, seat->pointer.sdl_id, i, false);
+@@ -999,15 +1000,23 @@
+     if (window) {
+         bool ignore_click = false;
+ 
++        SDL_PropertiesID props = SDL_GetWindowProperties(window->sdlwindow);
+         if (state) {
+             Wayland_UpdateImplicitGrabSerial(seat, serial);
+             seat->pointer.buttons_pressed |= SDL_BUTTON_MASK(sdl_button);
++            if (sdl_button == SDL_BUTTON_LEFT) {
++                SDL_SetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_PRESS_SEAT_POINTER, seat->wl_seat);
++                SDL_SetNumberProperty(props, SDL_PROP_WINDOW_WAYLAND_PRESS_SERIAL_NUMBER, serial);
++            }
+ 
+             if (sdl_button == SDL_BUTTON_LEFT && Wayland_ProcessHitTest(seat, seat->last_implicit_grab_serial)) {
+                 return; // don't pass this event on to app.
+             }
+         } else {
+             seat->pointer.buttons_pressed &= ~(SDL_BUTTON_MASK(sdl_button));
++            if (sdl_button == SDL_BUTTON_LEFT) {
++                SDL_ClearProperty(props, SDL_PROP_WINDOW_WAYLAND_PRESS_SEAT_POINTER);
++            }
+         }
+ 
+         // Possibly ignore this click if it was to gain focus.

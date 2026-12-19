@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 43 of the contract.
+The engine follows version 44 of the contract.
 
 ## The context core
 
@@ -1647,7 +1647,7 @@ Without a provider: This platform has no desktop, so the window of the app fills
 | `setWindowBackground(color: color)` | Nothing | `frame` | None | Gives the window the color it shows where the app has not drawn yet, on a system that paints a window itself as it shows it. |
 | `setWindowFrame(frame: rect)` | Nothing | `frame` | `unsupported` | Moves and sizes the content area of the window in the points of the desktop. A platform whose window system places every window itself, such as a Wayland compositor, sizes the window and answers `unsupported` with the reason for a place other than the one the window has. |
 | `setMousePassthrough(mode: enum<Passthrough>, regions: list<struct<Region>>)` | Nothing | `frame` | `unsupported` | Lets clicks through the window as the mode says. A platform whose window system lacks what lets clicks through a window answers `unsupported` with the reason. |
-| `startWindowDrag()` | Nothing | `frame` | `unsupported` | Moves the window with the mouse while the button that went down last stays down. A platform whose window system moves a window only from the press itself, such as a Wayland compositor, answers `unsupported` with the reason. |
+| `startWindowDrag()` | Nothing | `frame` | `unsupported` | Moves the window with the mouse while the left button that went down last stays down, and does nothing once it is up. A platform whose window system lacks what moves a window answers `unsupported` with the reason. |
 | `getWindowLimits()` | `struct<Limits>` | `frame` | None | Returns what the window system of the session keeps to itself, which the engine leaves out of the options of `haylen.json` that the window opens and starts with. |
 | `watchWindow()` | Nothing | `frame` | None | Starts following the window once it opened, so its moves and the changes of the displays reach the app. |
 | `updateWindow()` | Nothing | `frame` | None | Reads what happened to the window since the last frame, before every frame of the app. |
