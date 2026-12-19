@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -152,29 +151,10 @@ class TextEditing final {
         Command command = Command::MoveLeft;
     };
 
-    // The bindings that every convention shares, then those of Apple platforms and those of the others. A binding with Shift comes before the same key without it.
-    static constexpr auto kSharedBindings = std::to_array<KeyBinding>({
-        {.key = input::Key::Left, .command = Command::MoveLeft}, {.key = input::Key::Right, .command = Command::MoveRight}, {.key = input::Key::Up, .command = Command::MoveUp}, {.key = input::Key::Down, .command = Command::MoveDown}, {.key = input::Key::Left, .word = true, .command = Command::MoveWordBackward}, {.key = input::Key::Right, .word = true, .command = Command::MoveWordForward}, {.key = input::Key::Home, .command = Command::MoveLineStart}, {.key = input::Key::End, .command = Command::MoveLineEnd}, {.key = input::Key::PageUp, .command = Command::MovePageUp}, {.key = input::Key::PageDown, .command = Command::MovePageDown}, {.key = input::Key::Backspace, .command = Command::DeleteBackward}, {.key = input::Key::Delete, .command = Command::DeleteForward}, {.key = input::Key::Backspace, .word = true, .command = Command::DeleteWordBackward}, {.key = input::Key::Delete, .word = true, .command = Command::DeleteWordForward}, {.key = input::Key::A, .primary = true, .command = Command::SelectAll}, {.key = input::Key::C, .primary = true, .command = Command::Copy}, {.key = input::Key::X, .primary = true, .command = Command::Cut}, {.key = input::Key::V, .primary = true, .command = Command::Paste}, {.key = input::Key::Z, .primary = true, .shift = true, .command = Command::Redo}, {.key = input::Key::Z, .primary = true, .command = Command::Undo},
-    });
-    static constexpr auto kAppleBindings = std::to_array<KeyBinding>({
-        {.key = input::Key::Left, .primary = true, .command = Command::MoveLineStart},
-        {.key = input::Key::Right, .primary = true, .command = Command::MoveLineEnd},
-        {.key = input::Key::Up, .primary = true, .command = Command::MoveDocumentStart},
-        {.key = input::Key::Down, .primary = true, .command = Command::MoveDocumentEnd},
-        {.key = input::Key::Up, .word = true, .command = Command::MoveLineStart},
-        {.key = input::Key::Down, .word = true, .command = Command::MoveLineEnd},
-        {.key = input::Key::Backspace, .primary = true, .command = Command::DeleteLineBackward},
-        {.key = input::Key::A, .control = true, .command = Command::MoveLineStart},
-        {.key = input::Key::E, .control = true, .command = Command::MoveLineEnd},
-    });
-    static constexpr auto kStandardBindings = std::to_array<KeyBinding>({
-        {.key = input::Key::Home, .primary = true, .command = Command::MoveDocumentStart},
-        {.key = input::Key::End, .primary = true, .command = Command::MoveDocumentEnd},
-        {.key = input::Key::Y, .primary = true, .command = Command::Redo},
-        {.key = input::Key::Delete, .shift = true, .command = Command::Cut},
-        {.key = input::Key::Insert, .primary = true, .command = Command::Copy},
-        {.key = input::Key::Insert, .shift = true, .command = Command::Paste},
-    });
+    // The bindings that every convention shares, then those of Apple platforms and those of the others. A binding with Shift comes before the same key without it. The tables live in functions, where the type of their bindings is complete.
+    [[nodiscard]] static std::span<const KeyBinding> getSharedBindings() noexcept;
+    [[nodiscard]] static std::span<const KeyBinding> getAppleBindings() noexcept;
+    [[nodiscard]] static std::span<const KeyBinding> getStandardBindings() noexcept;
 
     // Finds the binding of a key in a table, with the keys that stand for `primary` and `word` on Apple platforms or elsewhere. The bindings of the Control key of Apple platforms count only where `control` lets them, since a page may run on another system, where Control is the primary key.
     [[nodiscard]] static std::optional<Binding> matchBinding(const KeyEvent& event, bool apple, bool control, std::span<const KeyBinding> table);

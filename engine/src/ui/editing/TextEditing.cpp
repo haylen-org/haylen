@@ -1,6 +1,7 @@
 #include "ui/editing/TextEditing.hpp"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -167,30 +168,64 @@ TextEditing::Result TextEditing::drag(std::size_t position) {
     return place(text::Selection({{.anchor = dragOrigin.first, .head = std::max(reached.second, dragOrigin.second)}}));
 }
 
+std::span<const TextEditing::KeyBinding> TextEditing::getSharedBindings() noexcept {
+    static constexpr auto kBindings = std::to_array<KeyBinding>({
+        {.key = input::Key::Left, .command = Command::MoveLeft}, {.key = input::Key::Right, .command = Command::MoveRight}, {.key = input::Key::Up, .command = Command::MoveUp}, {.key = input::Key::Down, .command = Command::MoveDown}, {.key = input::Key::Left, .word = true, .command = Command::MoveWordBackward}, {.key = input::Key::Right, .word = true, .command = Command::MoveWordForward}, {.key = input::Key::Home, .command = Command::MoveLineStart}, {.key = input::Key::End, .command = Command::MoveLineEnd}, {.key = input::Key::PageUp, .command = Command::MovePageUp}, {.key = input::Key::PageDown, .command = Command::MovePageDown}, {.key = input::Key::Backspace, .command = Command::DeleteBackward}, {.key = input::Key::Delete, .command = Command::DeleteForward}, {.key = input::Key::Backspace, .word = true, .command = Command::DeleteWordBackward}, {.key = input::Key::Delete, .word = true, .command = Command::DeleteWordForward}, {.key = input::Key::A, .primary = true, .command = Command::SelectAll}, {.key = input::Key::C, .primary = true, .command = Command::Copy}, {.key = input::Key::X, .primary = true, .command = Command::Cut}, {.key = input::Key::V, .primary = true, .command = Command::Paste}, {.key = input::Key::Z, .primary = true, .shift = true, .command = Command::Redo}, {.key = input::Key::Z, .primary = true, .command = Command::Undo},
+    });
+    return kBindings;
+}
+
+std::span<const TextEditing::KeyBinding> TextEditing::getAppleBindings() noexcept {
+    static constexpr auto kBindings = std::to_array<KeyBinding>({
+        {.key = input::Key::Left, .primary = true, .command = Command::MoveLineStart},
+        {.key = input::Key::Right, .primary = true, .command = Command::MoveLineEnd},
+        {.key = input::Key::Up, .primary = true, .command = Command::MoveDocumentStart},
+        {.key = input::Key::Down, .primary = true, .command = Command::MoveDocumentEnd},
+        {.key = input::Key::Up, .word = true, .command = Command::MoveLineStart},
+        {.key = input::Key::Down, .word = true, .command = Command::MoveLineEnd},
+        {.key = input::Key::Backspace, .primary = true, .command = Command::DeleteLineBackward},
+        {.key = input::Key::A, .control = true, .command = Command::MoveLineStart},
+        {.key = input::Key::E, .control = true, .command = Command::MoveLineEnd},
+    });
+    return kBindings;
+}
+
+std::span<const TextEditing::KeyBinding> TextEditing::getStandardBindings() noexcept {
+    static constexpr auto kBindings = std::to_array<KeyBinding>({
+        {.key = input::Key::Home, .primary = true, .command = Command::MoveDocumentStart},
+        {.key = input::Key::End, .primary = true, .command = Command::MoveDocumentEnd},
+        {.key = input::Key::Y, .primary = true, .command = Command::Redo},
+        {.key = input::Key::Delete, .shift = true, .command = Command::Cut},
+        {.key = input::Key::Insert, .primary = true, .command = Command::Copy},
+        {.key = input::Key::Insert, .shift = true, .command = Command::Paste},
+    });
+    return kBindings;
+}
+
 std::optional<TextEditing::Binding> TextEditing::findBinding(const KeyEvent& event, Keys keys) {
     if (!event.down) {
         return std::nullopt;
     }
 
     if (keys != Keys::Standard) {
-        if (const std::optional<Binding> found = matchBinding(event, true, keys == Keys::Apple, kAppleBindings)) {
+        if (const std::optional<Binding> found = matchBinding(event, true, keys == Keys::Apple, getAppleBindings())) {
             return found;
         }
     }
 
     if (keys != Keys::Apple) {
-        if (const std::optional<Binding> found = matchBinding(event, false, false, kStandardBindings)) {
+        if (const std::optional<Binding> found = matchBinding(event, false, false, getStandardBindings())) {
             return found;
         }
     }
 
     if (keys != Keys::Standard) {
-        if (const std::optional<Binding> found = matchBinding(event, true, false, kSharedBindings)) {
+        if (const std::optional<Binding> found = matchBinding(event, true, false, getSharedBindings())) {
             return found;
         }
     }
 
-    return keys != Keys::Apple ? matchBinding(event, false, false, kSharedBindings) : std::nullopt;
+    return keys != Keys::Apple ? matchBinding(event, false, false, getSharedBindings()) : std::nullopt;
 }
 
 // On Apple platforms `primary` is Command and `word` is Option, and elsewhere both are Control. A binding takes exactly its modifiers, besides Shift, which extends the selection of a key that moves the caret.
