@@ -163,6 +163,40 @@ scene.push({
 })
 ```
 
+### Triggers and contexts
+
+One key often does more than one thing. A tap of `E` opens a door and holding it drops the item in hand, or `Control` and `S` together save while `S` alone walks back. A trigger says how the bindings of a button action press it: as they go down, as they let go, after a hold, on a quick tap, on a double tap, or only together with other actions, a chord. So the code reads `input.pressed('drop')` and never counts seconds itself. The reference lists every [trigger](../lua-api/input.md#triggers) with its keys.
+
+Contexts let one control mean different things in different moments, such as the south button that jumps on foot and brakes in a car. Each context has a priority and can turn on and off. An enabled context of a higher priority takes the controls that its actions bind from the actions of lower priorities, and the actions of a disabled context read as up. A control held while a context changes presses nothing until the player lets it go, so the button that entered the car never brakes it. The reference explains [contexts](../lua-api/input.md#contexts) in full.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+input.loadActions({
+    contexts = {{name = 'car', priority = 10, enabled = false}},
+    actions = {
+        {name = 'jump', type = 'button', bindings = {'key:space', 'button:south'}},
+        {name = 'brake', type = 'button', bindings = {'key:space', 'button:south'}, context = 'car'},
+        {name = 'use', type = 'button', bindings = {'key:e', 'button:west'}, trigger = {type = 'tap', seconds = 0.25}},
+        {name = 'drop', type = 'button', bindings = {'key:e', 'button:west'}, trigger = {type = 'hold', seconds = 0.6}},
+    },
+})
+
+scene.push({
+    driving = false,
+    update = function(self, dt)
+        if input.pressed('use') then
+            self.driving = not self.driving
+            input.setContext('car', {priority = 10, enabled = self.driving})
+        end
+        if input.pressed('drop') then
+            print('Dropped the item.')
+        end
+    end,
+})
+```
+
 ### Remapping
 
 A controls screen lets the player pick their own bindings. Read an action with `input.actionDefinition(name)`, swap one binding and define it again with `input.defineAction`. The [`keyCapture`](../lua-api/ui.md#uikeycaptureproperties) control of the UI listens for the next key, mouse button, gamepad button or axis and reports it as a binding string. The module [`haylen.preferences`](../lua-api/preferences.md) keeps a remapped map across launches. The function `preferences.capture()` stores it under `input.actions`, and `preferences.apply()` loads it back. So an app loads its default actions first, and calls `preferences.apply()` afterwards.
@@ -1025,7 +1059,7 @@ return player
 C++ code reaches the same input through these classes. The plugin `haylen.input` owns them and provides each one as a service, which `engine.getService<T>()` finds, as it provides `haylen::input::GamepadMotion`, `haylen::input::PointerEmulation` and `haylen::input::AppTextField`:
 
 - The class `haylen::input::Input` of `haylen/input/Input.hpp`, which `engine.getService<haylen::input::Input>()` returns, holds the state of the devices. Its `getTouches()` holds the fingers of the app and `getControlTouches()` the fingers that landed on a touch control. The UI plugin hands it the areas of the touch controls of every frame it draws with `setControlAreas`, and a component of a plugin that draws a touch control of its own marks its area with `Context::addTouchControl`, as the built-in ones do.
-- The class `haylen::input::ActionMap` of `haylen/input/ActionMap.hpp`, whose default map `getDefault()` of `ActionMaps` returns, loads the same JSON documents. It also defines and removes actions one by one in code, with `ActionMap::Action` and `ActionMap::Binding`.
+- The class `haylen::input::ActionMap` of `haylen/input/ActionMap.hpp`, whose default map `getDefault()` of `ActionMaps` returns, loads the same JSON documents. It also defines and removes actions one by one in code, with `ActionMap::Action`, `ActionMap::Binding` and `ActionMap::Trigger`, and its contexts with `setContext` and `removeContext`, which take an `ActionMap::Context`.
 - The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getService<haylen::input::ActionMaps>()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
 - The class `haylen::input::CommandBuffer` of `haylen/input/CommandBuffer.hpp` types commands from the masks of each step.
 - The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.

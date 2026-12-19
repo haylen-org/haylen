@@ -1287,14 +1287,60 @@ input.define({name = 'look', type = 'vector', bindings = {{binding = 'stick:righ
 input.define({name = 'steer', type = 'axis', positive = {'<wheel>/steer+'}, negative = {'<wheel>/steer-'}})
 ```
 
+### Triggers
+
+A button action is down while its bindings are down, unless its `trigger` changes when it goes down. A trigger is a table with a `type` and the keys that its type takes. Only a button action takes a trigger. An action with a trigger other than `'press'` reads `0` while it is up.
+
+| Type | Keys | When the action is down |
+| --- | --- | --- |
+| `'press'` | None | While the bindings are down. It is the default. |
+| `'release'` | None | For one frame, in the frame the bindings let go. |
+| `'hold'` | `seconds` | Once the bindings stayed down for `seconds`, until they let go. |
+| `'tap'` | `seconds` | For one frame, when the bindings let go within `seconds` of going down. |
+| `'doubleTap'` | `seconds` | When the bindings go down a second time within `seconds` of the first time, until they let go. |
+| `'chord'` | `actions` | While the bindings are down and every action of the list is down too, such as a modifier. |
+
+The `seconds` are a number above `0`. The `actions` of a chord name other actions of the map, and the map updates every chord after the actions without one, so a chord reads the actions of the same frame.
+
+```lua
+local input = require('haylen.input')
+
+input.defineAction({name = 'interact', type = 'button', bindings = {'key:e', 'button:west'}})
+input.defineAction({name = 'drop', type = 'button', bindings = {'key:e', 'button:west'}, trigger = {type = 'hold', seconds = 0.6}})
+input.defineAction({name = 'modifier', type = 'button', bindings = {'key:leftControl'}})
+input.defineAction({name = 'quickSave', type = 'button', bindings = {'key:s'}, trigger = {type = 'chord', actions = {'modifier'}}})
+```
+
+### Contexts
+
+A context is a named group of actions with a `priority`, a whole number that is `0` by default, and an `enabled` flag, `true` by default. An action joins a context through its `context` key, and the map must have the context first. An action without a context has the priority `0` and is always enabled.
+
+- The actions of a context that is not enabled read as up and `0`.
+- A binding reads nothing while an action of an enabled context of a higher priority binds the same control. The same control is the same key, mouse button, gamepad button, virtual control or control of a device, and a stick shares its axes.
+- When a context turns on or off, or a control changes hands, the actions that it changes read as up until their bindings let go, so a key held across the change presses nothing.
+
+```lua
+local input = require('haylen.input')
+
+input.setContext('vehicle', {priority = 10, enabled = false})
+input.defineAction({name = 'jump', type = 'button', bindings = {'key:space', 'button:south'}})
+input.defineAction({name = 'handbrake', type = 'button', bindings = {'key:space', 'button:south'}, context = 'vehicle'})
+
+local function enterVehicle()
+    input.setContext('vehicle', {priority = 10, enabled = true})
+end
+```
+
 ### Documents
 
-An action map document is a table, or a JSON file, with an `actions` list. Each action has a `name`, a `type`, the binding lists of its type, and an optional `buffer` in seconds, `0` by default. The buffer keeps a press ready for [`input.consumePress`](#inputconsumepressaction) that long after the first fixed step that saw it. A buffer that is not a number from `0` raises `The buffer of an action must be a number of seconds from 0.`.
+An action map document is a table, or a JSON file, with an `actions` list and an optional `contexts` list. Each action has a `name`, a `type`, the binding lists of its type, an optional [`trigger`](#triggers), an optional [`context`](#contexts), and an optional `buffer` in seconds, `0` by default. Each context has a `name` and an optional `priority` and `enabled`. The buffer keeps a press ready for [`input.consumePress`](#inputconsumepressaction) that long after the first fixed step that saw it. A buffer that is not a number from `0` raises `The buffer of an action must be a number of seconds from 0.`.
 
 ```json
 {
+    "contexts": [{"name": "menu", "priority": 10, "enabled": false}],
     "actions": [
         {"name": "jump", "type": "button", "bindings": ["key:space", "key:w", "button:south", "virtual:jump"], "buffer": 0.12},
+        {"name": "confirm", "type": "button", "bindings": ["key:space", "button:south"], "context": "menu"},
         {"name": "throttle", "type": "axis", "positive": ["key:up", "axis:rightTrigger+"], "negative": ["key:down", "axis:leftTrigger+"]},
         {"name": "move", "type": "vector", "up": ["key:w"], "down": ["key:s"], "left": ["key:a", "key:left"], "right": ["key:d", "key:right"], "bindings": ["stick:left", "virtualStick:move"]}
     ]
@@ -1403,6 +1449,40 @@ Sets the value at which every action of the default map counts as down, above `0
 local input = require('haylen.input')
 
 input.setPressThreshold(0.3)
+```
+
+### input.setContext(name, options)
+
+Adds a [context](#contexts) to the default map, or changes the context with that name. The options are `priority`, a whole number that is `0` by default, and `enabled`, `true` by default, and a key left out takes its default. An empty name raises `A context of the action map needs a name.`.
+
+```lua
+local input = require('haylen.input')
+
+input.setContext('menu', {priority = 10})
+input.setContext('menu', {priority = 10, enabled = false})
+```
+
+### input.removeContext(name)
+
+Removes the context with that name from the default map. A name that the map does not have changes nothing. A context that an action still joins raises `The context "<name>" still holds the action "<action>". Remove its actions first.`.
+
+```lua
+local input = require('haylen.input')
+
+input.removeAction('confirm')
+input.removeContext('menu')
+```
+
+### input.contexts()
+
+Returns the contexts of the default map as a list of tables with `name`, `priority` and `enabled`, in the order they were added.
+
+```lua
+local input = require('haylen.input')
+
+for _, context in ipairs(input.contexts()) do
+    print(context.name, context.priority, context.enabled)
+end
 ```
 
 ### input.down(action)
@@ -1867,6 +1947,27 @@ scene.push({
         end
     end,
 })
+```
+
+### map:setContext(name, options)
+
+Adds a context to the map, or changes the context with that name, as [`input.setContext`](#inputsetcontextname-options) does for the default map.
+
+### map:removeContext(name)
+
+Removes the context with that name from the map, as [`input.removeContext`](#inputremovecontextname) does for the default map.
+
+### map:contexts()
+
+Returns the contexts of the map, as [`input.contexts`](#inputcontexts) does for the default map.
+
+```lua
+local input = require('haylen.input')
+
+local player = input.newActionMap({gamepad = 1})
+player:setContext('vehicle', {priority = 10, enabled = false})
+player:define({name = 'handbrake', type = 'button', bindings = {'button:south'}, context = 'vehicle'})
+print(#player:contexts())
 ```
 
 ### map.devices
@@ -2412,7 +2513,7 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
 | `expected left or right` | The function `input.gamepadStick` got another side. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.setContext`, `map:setContext`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
 | `The option "<option>" of "<function>" is invalid: <reason>.` | The `lifetimes`, `directions` or `commands` of `input.newCommandBuffer` are not tables, such as `The option "commands" of "newCommandBuffer" is invalid: table expected, got string.`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |
@@ -2431,8 +2532,8 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `The press threshold must be above 0 and at most 1.` | The function `input.setPressThreshold` or the property `map.pressThreshold` got a value out of range. |
 | `Expected the action map to be a JSON object.` | An action map document is not a table with string keys. |
 | `Expected an action to be a JSON object.` | An entry of the `actions` list is not a table with string keys. |
-| `Unknown key "<key>" in the action map.` | An action map document has a key other than `actions`. |
-| `Unknown key "<key>" in an action.` | An action has a key other than `name`, `type`, `buffer` and the binding lists. |
+| `Unknown key "<key>" in the action map.` | An action map document has a key other than `actions` and `contexts`. |
+| `Unknown key "<key>" in an action.` | An action has a key other than `name`, `type`, `buffer`, `trigger`, `context` and the binding lists. |
 | `The action map needs a list of actions.` | An action map document has no `actions` list. |
 | `An action needs a name and a type.` | An action lacks a string `name` or `type`. |
 | `The type of an action must be "button", "axis" or "vector", not "<type>".` | An action has another type. |
@@ -2446,6 +2547,26 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `The vector action "<name>" takes only sticks in "bindings", not "<binding>".` | The `bindings` of a vector action hold something other than a stick. |
 | `The action name "<name>" is used by more than one action.` | Two actions of a document have the same name. |
 | `The buffer of an action must be a number of seconds from 0.` | The `buffer` of an action is not a number, or is negative. |
+| `The trigger of an action must be an object, such as {"type": "hold", "seconds": 0.5}.` | The `trigger` of an action is not a table with string keys. |
+| `Unknown key "<key>" in the trigger of an action.` | A trigger has a key other than `type`, `seconds` and `actions`. |
+| `The type of a trigger must be "press", "release", "hold", "tap", "doubleTap" or "chord".` | A trigger has no type or another type. |
+| `A "<type>" trigger needs "seconds", a number above 0.` | A `'hold'`, `'tap'` or `'doubleTap'` trigger lacks its seconds, or they are not above `0`. |
+| `A "<type>" trigger takes no "seconds".` | A trigger of another type has `seconds`. |
+| `Only a "chord" trigger takes "actions".` | A trigger of another type has `actions`. |
+| `A "chord" trigger needs "actions", a list of the names of the actions that are down with it.` | A chord lacks its actions, or they are not a list of names. |
+| `Only a button action takes a trigger, so the <type> action "<name>" takes none.` | An axis or a vector action has a trigger. |
+| `The chord of the action "<name>" names the action itself. Name the other actions that are down with it.` | A chord names its own action. |
+| `The context of an action must be the name of a context of the map.` | The `context` of an action is not a name. |
+| `The action "<name>" belongs to the context "<context>", which the action map does not have. Add it with "setContext" first.` | The function `input.defineAction` or the method `map:define` got an action of a context that the map does not have. |
+| `The action "<name>" belongs to the context "<context>", which the action map does not declare in "contexts".` | An action of a document joins a context that its `contexts` list lacks. |
+| `The contexts of the action map must be a list, such as [{"name": "driving", "priority": 10}].` | The `contexts` of a document are not a list. |
+| `Expected a context of the action map to be a JSON object.` | An entry of the `contexts` list is not a table with string keys. |
+| `Unknown key "<key>" in a context of the action map.` | A context has a key other than `name`, `priority` and `enabled`. |
+| `A context of the action map needs a name.` | A context of a document, of `input.setContext` or of `map:setContext` has no name or an empty one. |
+| `The priority of the context "<name>" must be a whole number.` | The `priority` of a context is not a whole number. |
+| `The "enabled" of the context "<name>" must be true or false.` | The `enabled` of a context is no boolean. |
+| `The context name "<name>" is used by more than one context.` | Two contexts of a document have the same name. |
+| `The context "<name>" still holds the action "<action>". Remove its actions first.` | The function `input.removeContext` or the method `map:removeContext` named a context that an action joins. |
 | `The "gamepad" of an action map must be an index from 1 to 8, or false for none.` | The `gamepad` of `input.newActionMap` or of `map.devices` is not a gamepad index or `false`. |
 | `The list of the buttons of a step holds action names, and entry <n> is not one.` | The list of `map:stepButtons` holds something other than a string. |
 | `at most 32 actions fit in the buttons of a step` | The list of `map:stepButtons` is longer than 32. It comes inside a bad argument error. |

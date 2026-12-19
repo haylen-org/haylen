@@ -461,4 +461,120 @@ TEST_F(ActionMapTest, RejectsInvalidDocuments) {
     EXPECT_EQ(actions.findAction("fire"), nullptr);
 }
 
+// Each trigger turns the same key into presses of its own: a hold once the key stayed down long enough, a tap and a release as the key lets go, a double tap at the second press and a chord only while the action it names is down too.
+TEST_F(ActionMapTest, TriggersTurnTheBindingsIntoPressesOfTheirOwn) {
+    // clang-format off
+    const core::Json document = core::Json::parse(R"({
+        "actions": [
+            {"name": "aim", "type": "button", "bindings": ["key:a"]},
+            {"name": "charge", "type": "button", "bindings": ["key:space"], "trigger": {"type": "hold", "seconds": 0.5}},
+            {"name": "jab", "type": "button", "bindings": ["key:space"], "trigger": {"type": "tap", "seconds": 0.2}},
+            {"name": "throw", "type": "button", "bindings": ["key:space"], "trigger": {"type": "release"}},
+            {"name": "dash", "type": "button", "bindings": ["key:space"], "trigger": {"type": "doubleTap", "seconds": 0.3}},
+            {"name": "shoot", "type": "button", "bindings": ["key:space"], "trigger": {"type": "chord", "actions": ["aim"]}}
+        ]
+    })");
+    // clang-format on
+    ActionMap actions;
+    actions.load(document);
+    EXPECT_EQ(actions.save(), document);
+
+    Input input;
+    VirtualInput virtualInput;
+    const graphics::Viewport viewport = makeIdentityViewport();
+    // clang-format off
+    const auto frame = [&](float seconds) {
+        input.advance(seconds);
+        actions.update(input, virtualInput, false);
+        input.endFrame();
+    };
+    // clang-format on
+
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::Space), viewport);
+    frame(0.1F);
+    EXPECT_FALSE(actions.isDown("charge"));
+    EXPECT_FALSE(actions.isDown("shoot"));
+    frame(0.3F);
+    frame(0.3F);
+    EXPECT_TRUE(actions.isPressed("charge"));
+
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyUp, Key::Space), viewport);
+    frame(0.1F);
+    EXPECT_TRUE(actions.isReleased("charge"));
+    EXPECT_TRUE(actions.isPressed("throw"));
+    EXPECT_FALSE(actions.isPressed("jab"));
+    frame(0.1F);
+    EXPECT_TRUE(actions.isReleased("throw"));
+
+    // Two short taps: each is a tap, and the second press is a double tap.
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::Space), viewport);
+    frame(0.1F);
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyUp, Key::Space), viewport);
+    frame(0.1F);
+    EXPECT_TRUE(actions.isPressed("jab"));
+    EXPECT_FALSE(actions.isDown("dash"));
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::Space), viewport);
+    frame(0.1F);
+    EXPECT_TRUE(actions.isPressed("dash"));
+
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::A), viewport);
+    frame(0.1F);
+    EXPECT_TRUE(actions.isPressed("shoot"));
+    EXPECT_FLOAT_EQ(actions.getValue("shoot"), 1.0F);
+
+    const std::array<std::string_view, 4> invalid{
+        R"({"name": "a", "type": "button", "trigger": {"type": "hold"}})",
+        R"({"name": "a", "type": "button", "trigger": {"type": "chord", "actions": ["a"]}})",
+        R"({"name": "a", "type": "axis", "trigger": {"type": "tap", "seconds": 0.2}})",
+        R"({"name": "a", "type": "button", "trigger": {"type": "swipe"}})",
+    };
+    for (const std::string_view entry : invalid) {
+        EXPECT_THROW(actions.define(ActionMap::Action::fromJson(core::Json::parse(entry))), std::invalid_argument) << entry;
+    }
+}
+
+// The context of a higher priority takes the controls it binds from the contexts under it while it is enabled, a disabled context reads as up, and an action whose control changed hands waits for the key to let go.
+TEST_F(ActionMapTest, ContextsOfAHigherPriorityTakeTheControlsTheyBind) {
+    // clang-format off
+    const core::Json document = core::Json::parse(R"({
+        "contexts": [{"name": "walking", "priority": 0, "enabled": true}, {"name": "driving", "priority": 10, "enabled": false}],
+        "actions": [
+            {"name": "jump", "type": "button", "bindings": ["key:space"], "context": "walking"},
+            {"name": "crouch", "type": "button", "bindings": ["key:c"], "context": "walking"},
+            {"name": "brake", "type": "button", "bindings": ["key:space"], "context": "driving"}
+        ]
+    })");
+    // clang-format on
+    ActionMap actions;
+    actions.load(document);
+    EXPECT_EQ(actions.save(), document);
+
+    Input input;
+    VirtualInput virtualInput;
+    const graphics::Viewport viewport = makeIdentityViewport();
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::Space), viewport);
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::C), viewport);
+    actions.update(input, virtualInput, false);
+    EXPECT_TRUE(actions.isDown("jump"));
+    EXPECT_FALSE(actions.isDown("brake"));
+
+    actions.setContext({.name = "driving", .priority = 10, .enabled = true});
+    actions.update(input, virtualInput, false);
+    EXPECT_TRUE(actions.isReleased("jump"));
+    EXPECT_FALSE(actions.isDown("brake"));
+    EXPECT_TRUE(actions.isDown("crouch"));
+
+    input.endFrame();
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyUp, Key::Space), viewport);
+    actions.update(input, virtualInput, false);
+    input.endFrame();
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::Space), viewport);
+    actions.update(input, virtualInput, false);
+    EXPECT_TRUE(actions.isPressed("brake"));
+    EXPECT_FALSE(actions.isDown("jump"));
+
+    EXPECT_THROW(actions.removeContext("driving"), std::invalid_argument);
+    EXPECT_THROW(actions.define(ActionMap::Action::fromJson(core::Json::parse(R"({"name": "fly", "type": "button", "context": "flying"})"))), std::invalid_argument);
+}
+
 } // namespace haylen::input
