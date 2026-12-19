@@ -20,7 +20,7 @@ class InputRecordingLuaTest : public ::testing::Test {
     }
 };
 
-TEST_F(InputRecordingLuaTest, RecordsAndReplaysPlayersIntoACommandBuffer) {
+TEST_F(InputRecordingLuaTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers) {
     std::string other;
     {
         test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"}});
@@ -31,18 +31,12 @@ TEST_F(InputRecordingLuaTest, RecordsAndReplaysPlayersIntoACommandBuffer) {
         buttons = {'left', 'right', 'attack'}
         random = m.random(99)
         recorder = input.newRecorder({buttons = buttons, players = 2, data = random:state()})
-        function newCommands()
-            return input.newCommandBuffer({buttons = buttons, lifetime = 5, directions = {back = 'left', forward = 'right'},
-                commands = {{name = 'run', steps = {'forward', 'forward'}, maxTicks = 6, priority = 1}}})
-        end
-        live = newCommands()
         typed = {}
         local pattern = {2, 0, 2, 0, 0, 4, 0, 1, 1, 0}
         for step, mask in ipairs(pattern) do
             recorder:write(1, mask)
             recorder:write(2, step % 8)
-            live:update(mask)
-            typed[#typed + 1] = tostring(live:peek()) .. random:integer(1, 100)
+            typed[#typed + 1] = mask .. ' ' .. random:integer(1, 100)
             recorder:advance(step * 7)
         end
     )");
@@ -53,14 +47,12 @@ TEST_F(InputRecordingLuaTest, RecordsAndReplaysPlayersIntoACommandBuffer) {
         local playback = input.newPlayback(recording)
         local replayRandom = require('haylen.math').random(1)
         replayRandom:setState(playback.data)
-        local replayed = newCommands()
         local same = recording.steps == 10 and recording.players == 2 and recording.buttons[3] == 'attack'
         local index = 0
         while not playback.finished do
             if index == recording.steps then error('The playback goes on past the steps of its recording.') end
             index = index + 1
-            replayed:update(playback:mask(1))
-            same = same and tostring(replayed:peek()) .. replayRandom:integer(1, 100) == typed[index] and playback:mask(2) == index % 8 and playback:hash() == index * 7
+            same = same and playback:mask(1) .. ' ' .. replayRandom:integer(1, 100) == typed[index] and playback:mask(2) == index % 8 and playback:hash() == index * 7
             playback:advance()
         end
         playback:seek(1)
@@ -87,6 +79,47 @@ TEST_F(InputRecordingLuaTest, RecordsAndReplaysPlayersIntoACommandBuffer) {
     EXPECT_EQ(load(other, R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"), "10");
     EXPECT_NE(load(other, R"({"name": "Other", "identifier": "com.haylen.app.other", "fixedRate": 30})").find("The recording belongs to another app."), std::string::npos);
     EXPECT_NE(load(other, R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 60})").find("The recording was made at 30"), std::string::npos);
+}
+
+// A recording plays into an action map whose sequence turns the facing of the fighter around, so a run follows the forward button that the facing names.
+TEST_F(InputRecordingLuaTest, ReplaysSequencesThroughAnActionMap) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"}});
+    // clang-format off
+    fixture.runLua(R"(
+        input = require('haylen.input')
+        local scene = require('haylen.scene')
+        local recorder = input.newRecorder({buttons = {'left', 'right'}})
+        for _, mask in ipairs({2, 0, 2, 0, 0, 1, 0, 1}) do
+            recorder:write(1, mask)
+            recorder:advance()
+        end
+        playback = input.newPlayback(input.loadRecording(recorder:bytes()))
+        fighter = input.newActionMap({keyboard = false, mouse = false, gamepad = false, virtual = false, actions = {
+            actions = {
+                {name = 'left', type = 'button'},
+                {name = 'right', type = 'button'},
+                {name = 'run', type = 'button', trigger = {type = 'sequence', actions = {'right', 'right'}, seconds = 0.1}},
+            },
+            directions = {back = 'left', forward = 'right'},
+        }})
+        runs = {}
+        scene.push({fixedUpdate = function()
+            if playback.finished then return end
+            if fighter:stepPressed('run') then runs[#runs + 1] = playback.step end
+            fighter.facing = playback.step >= 4 and -1 or 1
+            playback:advance()
+        end})
+        fighter:play(playback)
+    )");
+    // clang-format on
+    fixture.frames(1, 0.0);
+    fixture.frames(12, 1.0 / 30.0);
+    EXPECT_EQ(fixture.lua("return table.concat(runs, ' ') .. ' ' .. fighter.facing .. ' ' .. fighter.directions.forward"), "2 7 -1 right");
+
+    EXPECT_EQ(fixture.lua("fighter.frozen = true fighter.directions = nil fighter:stop() return tostring(fighter.frozen) .. ' ' .. tostring(fighter.directions)"), "true nil");
+    EXPECT_NE(fixture.lua("fighter:play(playback, {player = 2})").find("The input recording has no player 2."), std::string::npos);
+    EXPECT_NE(fixture.lua("fighter:play(playback, {seat = 1})").find("Unknown option \"seat\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("fighter.directions = {back = 'left'}").find("The directions of the action map name two different actions, the back and the forward one."), std::string::npos);
 }
 
 } // namespace haylen::lua::input

@@ -4,6 +4,8 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -12,6 +14,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/RingBuffer.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadAxis.hpp"
 #include "haylen/input/GamepadButton.hpp"
@@ -23,6 +26,7 @@
 
 namespace haylen::input {
 
+class InputPlayback;
 class VirtualInput;
 
 // Maps named gameplay actions to devices in definition order. Buttons report edges, axes report [-1, 1] and vectors report a length up to 1.
@@ -72,7 +76,7 @@ class ActionMap final {
         [[nodiscard]] bool operator==(const Binding&) const = default;
     };
 
-    // What turns the bindings of a button action into its presses, such as `{"type": "hold", "seconds": 0.5}`. A press goes down with its bindings, a release presses the action for one frame as its bindings let go, a hold once its bindings stayed down for the seconds, a tap for one frame as its bindings let go within the seconds, a double tap at the second press within the seconds of the first, and a chord while its bindings and every action it names are down.
+    // What turns the bindings of a button action into its presses, such as `{"type": "hold", "seconds": 0.5}`. A press goes down with its bindings, a release presses the action for one frame as its bindings let go, a hold once its bindings stayed down for the seconds, a tap for one frame as its bindings let go within the seconds, a double tap at the second press within the seconds of the first, and a chord while its bindings and every action it names are down. A sequence has no bindings and presses its action for one fixed step, the step whose presses complete the actions it names in order, the first and the last of them within the seconds of steps and no other action that a sequence names pressed between them. Of the sequences that complete on one step, the one of the highest priority presses, the first one on a tie, and it takes the buffered presses of the actions it names.
     struct Trigger {
         enum class Type : std::uint8_t {
             Press,
@@ -81,11 +85,15 @@ class ActionMap final {
             Tap,
             DoubleTap,
             Chord,
+            Sequence,
         };
+
+        static constexpr std::size_t kMaxSequence = 16;
 
         Type type = Type::Press;
         float seconds = 0.0F;
         std::vector<std::string> actions{};
+        int priority = 0;
 
         [[nodiscard]] static Trigger fromJson(const core::Json& json);
         [[nodiscard]] core::Json toJson() const;
@@ -95,7 +103,7 @@ class ActionMap final {
         [[nodiscard]] bool operator==(const Trigger&) const = default;
 
       private:
-        static const std::array<std::pair<std::string_view, Type>, 6> kTypeNames;
+        static const std::array<std::pair<std::string_view, Type>, 7> kTypeNames;
     };
 
     // One action of an action map document, such as `{"name": "jump", "type": "button", "bindings": ["key:space"], "buffer": 0.12}`. The buffer keeps a press available to `consumePress` for that many seconds of fixed steps after the step that first saw it. An action of a context reads its bindings only while its context is enabled and no enabled context of a higher priority binds the same control.
@@ -172,8 +180,44 @@ class ActionMap final {
         [[nodiscard]] bool operator==(const Context&) const = default;
     };
 
+    // The back and the forward actions of a character that faces right, which the sequences read the other way round while it faces left, such as `{"back": "left", "forward": "right"}` in the document.
+    struct Directions {
+        std::string back;
+        std::string forward;
+
+        [[nodiscard]] bool operator==(const Directions&) const = default;
+    };
+
     void load(const core::Json& document);
     [[nodiscard]] core::Json save() const;
+
+    // Throws `std::invalid_argument` for directions without both names or with the same action twice.
+    void setDirections(std::optional<Directions> value);
+    [[nodiscard]] const std::optional<Directions>& getDirections() const noexcept {
+        return directions;
+    }
+    // A negative facing turns the character left, which swaps the back and the forward actions of the sequences.
+    void setFacing(int value) noexcept {
+        facing = value < 0 ? -1 : 1;
+    }
+    [[nodiscard]] int getFacing() const noexcept {
+        return facing;
+    }
+    // A frozen map keeps the age of its buffered presses, as the hit stop of a fighting game does, except the presses of actions without a buffer, which last their one step.
+    void setFrozen(bool value) noexcept {
+        frozen = value;
+    }
+    [[nodiscard]] bool isFrozen() const noexcept {
+        return frozen;
+    }
+
+    // Plays the masks of a player of a recording in place of the bindings of the actions named like its buttons. Each fixed step takes the mask of the current step of the playback, so the step state, the buffered presses and the sequences of those actions replay exactly, while their bindings read as up. The app advances the playback after its steps. Throws `std::invalid_argument` for a player that the recording does not have.
+    void play(std::shared_ptr<const InputPlayback> value, std::size_t player);
+    // Gives the played actions back to their bindings, which wait until they let go.
+    void stop() noexcept;
+    [[nodiscard]] bool isPlaying() const noexcept {
+        return playback != nullptr;
+    }
 
     // Adds a context or changes the one with the same name. An action whose control a change takes or gives back reads as up until its bindings let go. Throws `std::invalid_argument` for a context without a name.
     void setContext(Context value);
@@ -218,7 +262,7 @@ class ActionMap final {
     [[nodiscard]] float getValue(std::string_view name) const noexcept;
     [[nodiscard]] math::Vec2 getVector(std::string_view name) const noexcept;
 
-    // Moves the edges that arrived since the previous fixed step into the step state, which the engine does at the start of every fixed step. A press reaches exactly one step, the first one after it, and a release that arrived together with its press reaches the step after that one. Buffered presses age by the seconds of the step.
+    // Moves the edges that arrived since the previous fixed step into the step state, which the engine does at the start of every fixed step, and types the sequences. A press reaches exactly one step, the first one after it, and a release that arrived together with its press reaches the step after that one. Buffered presses age by the seconds of the step.
     void beginStep(float stepSeconds) noexcept;
     [[nodiscard]] bool isStepPressed(std::string_view name) const noexcept;
     [[nodiscard]] bool isStepReleased(std::string_view name) const noexcept;
@@ -231,6 +275,13 @@ class ActionMap final {
   private:
     // Seconds that the age of a buffered press may pass its buffer by, so a buffer that is a whole number of steps keeps its last step despite rounding.
     static constexpr float kBufferTolerance = 1.0e-4F;
+    static constexpr std::size_t kNoAction = std::numeric_limits<std::size_t>::max();
+
+    // A press of an action that a sequence names, at the time of its fixed step.
+    struct Press {
+        std::size_t action = 0;
+        double time = 0.0;
+    };
 
     struct State {
         Action action;
@@ -256,6 +307,11 @@ class ActionMap final {
         bool doubled = false;
         bool enabled = true;
         bool settling = false;
+        // Whether a sequence names the action, and whether a recording plays it.
+        bool sequenced = false;
+        bool played = false;
+        // The actions that the steps of a sequence name, by their place in the map, `kNoAction` for a name that the map does not have.
+        std::vector<std::size_t> steps{};
         // One flag for each binding of the lists of the action, in the order of `Action::getLists`, set for a binding whose control an enabled context of a higher priority binds.
         std::vector<std::uint8_t> shadowed{};
     };
@@ -263,6 +319,13 @@ class ActionMap final {
     void updateAction(State& state, const Input& input, const VirtualInput& virtualInput, bool blocked);
     [[nodiscard]] bool applyTrigger(State& state, bool bound, float seconds) const noexcept;
     void trackStepEdges(State& state, bool blocked) noexcept;
+    void playStep() noexcept;
+    void typeSequences() noexcept;
+    [[nodiscard]] bool completes(const State& sequence) const noexcept;
+    [[nodiscard]] std::size_t resolveStep(std::size_t action) const noexcept;
+    void refreshSequences();
+    [[nodiscard]] std::size_t findIndex(std::string_view name) const noexcept;
+    [[nodiscard]] static Directions readDirections(const core::Json& entry);
     void refreshContexts();
     void requireContext(const Action& action) const;
     [[nodiscard]] const Context* findContext(std::string_view name) const noexcept;
@@ -295,6 +358,18 @@ class ActionMap final {
 
     std::vector<State> actions;
     std::vector<Context> contexts;
+    std::optional<Directions> directions;
+    std::size_t backAction = kNoAction;
+    std::size_t forwardAction = kNoAction;
+    int facing = 1;
+    bool frozen = false;
+    core::RingBuffer<Press> presses{Trigger::kMaxSequence};
+    double stepTime = 0.0;
+    std::shared_ptr<const InputPlayback> playback;
+    std::size_t playedPlayer = 0;
+    // The actions named like the buttons of the recording that plays, by their place in the map.
+    std::vector<std::size_t> playedActions;
+    std::uint32_t playedMask = 0;
     Devices devices;
     mutable std::string virtualName;
     float pressThreshold = 0.5F;
