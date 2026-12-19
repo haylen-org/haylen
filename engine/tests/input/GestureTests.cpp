@@ -44,7 +44,7 @@ class GestureTest : public ::testing::Test {
 
     // Runs one frame and returns the names of what was recognized.
     std::vector<std::string> frame(float seconds = 0.05F) {
-        input.updateTouchDurations(seconds);
+        input.advance(seconds);
         gestures.update(input, seconds);
         std::vector<std::string> names;
         for (const Gesture& gesture : gestures.getGestures()) {
@@ -225,7 +225,7 @@ TEST_F(GestureTest, FollowsAPinchWithoutAllocating) {
     frame();
     const test::AllocationTracker tracker;
     touch(haylen::platform::Event::Type::TouchMoved, {{2, {320.0F, 100.0F}}});
-    input.updateTouchDurations(0.05F);
+    input.advance(0.05F);
     gestures.update(input, 0.05F);
     EXPECT_EQ(tracker.getTotal(), 0U);
     EXPECT_EQ(gestures.getGestures().size(), 1U);

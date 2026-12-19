@@ -248,10 +248,11 @@ bool Input::hasGamepadPress(std::size_t index) const noexcept {
     return false;
 }
 
-void Input::updateTouchDurations(float deltaSeconds) noexcept {
+void Input::advance(float seconds) noexcept {
+    frameSeconds = seconds;
     for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
         for (Touch& touch : *owner) {
-            touch.duration += deltaSeconds;
+            touch.duration += seconds;
         }
     }
 }

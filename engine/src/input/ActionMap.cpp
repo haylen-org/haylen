@@ -19,6 +19,8 @@ namespace haylen::input {
 
 const std::array<std::pair<std::string_view, ActionMap::Action::Type>, 3> ActionMap::Action::kTypeNames{{{"button", Type::Button}, {"axis", Type::Axis}, {"vector", Type::Vector}}};
 
+const std::array<std::pair<std::string_view, ActionMap::Trigger::Type>, 6> ActionMap::Trigger::kTypeNames{{{"press", Type::Press}, {"release", Type::Release}, {"hold", Type::Hold}, {"tap", Type::Tap}, {"doubleTap", Type::DoubleTap}, {"chord", Type::Chord}}};
+
 std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view text) {
     if (text.starts_with('<')) {
         Binding binding{.source = Source::Control};
@@ -196,6 +198,72 @@ math::Vec2 ActionMap::Binding::modify(math::Vec2 value) const noexcept {
     return shaped;
 }
 
+std::optional<ActionMap::Trigger::Type> ActionMap::Trigger::typeFromName(std::string_view text) noexcept {
+    const auto found = std::ranges::find(kTypeNames, text, &std::pair<std::string_view, Type>::first);
+    return found != kTypeNames.end() ? std::optional(found->second) : std::nullopt;
+}
+
+std::string_view ActionMap::Trigger::typeName(Type value) noexcept {
+    return std::ranges::find(kTypeNames, value, &std::pair<std::string_view, Type>::second)->first;
+}
+
+// A hold, a tap and a double tap take their seconds, and a chord takes the actions that must be down with it.
+ActionMap::Trigger ActionMap::Trigger::fromJson(const core::Json& json) {
+    core::JsonValidator::requireKnownKeys(json, {"type", "seconds", "actions"}, "the trigger of an action");
+    const auto typeField = json.find("type");
+    const std::optional<Type> type = typeField != json.end() && typeField->is_string() ? typeFromName(typeField->get<std::string>()) : std::nullopt;
+    if (!type) {
+        throw std::invalid_argument("The type of a trigger must be \"press\", \"release\", \"hold\", \"tap\", \"doubleTap\" or \"chord\".");
+    }
+
+    Trigger result{.type = *type};
+    const bool timed = *type == Type::Hold || *type == Type::Tap || *type == Type::DoubleTap;
+    const auto secondsField = json.find("seconds");
+    if (timed) {
+        const bool valid = secondsField != json.end() && secondsField->is_number() && std::isfinite(secondsField->get<double>()) && secondsField->get<double>() > 0.0;
+        if (!valid) {
+            throw std::invalid_argument("A \"" + std::string(typeName(*type)) + "\" trigger needs \"seconds\", a number above 0.");
+        }
+
+        result.seconds = core::JsonNumber::toFloat(*secondsField);
+    } else if (secondsField != json.end()) {
+        throw std::invalid_argument("A \"" + std::string(typeName(*type)) + "\" trigger takes no \"seconds\".");
+    }
+
+    const auto actionsField = json.find("actions");
+    if (*type != Type::Chord) {
+        if (actionsField != json.end()) {
+            throw std::invalid_argument("Only a \"chord\" trigger takes \"actions\".");
+        }
+
+        return result;
+    }
+
+    const bool named = actionsField != json.end() && actionsField->is_array() && !actionsField->empty() && std::ranges::all_of(*actionsField, [](const core::Json& entry) { return entry.is_string(); });
+    if (!named) {
+        throw std::invalid_argument("A \"chord\" trigger needs \"actions\", a list of the names of the actions that are down with it.");
+    }
+
+    for (const core::Json& entry : *actionsField) {
+        result.actions.push_back(entry.get<std::string>());
+    }
+
+    return result;
+}
+
+core::Json ActionMap::Trigger::toJson() const {
+    core::Json json = {{"type", typeName(type)}};
+    if (seconds > 0.0F) {
+        json["seconds"] = core::JsonNumber::fromFloat(seconds);
+    }
+
+    if (!actions.empty()) {
+        json["actions"] = actions;
+    }
+
+    return json;
+}
+
 std::optional<ActionMap::Action::Type> ActionMap::Action::typeFromName(std::string_view text) noexcept {
     const auto found = std::ranges::find(kTypeNames, text, &std::pair<std::string_view, Type>::first);
     return found != kTypeNames.end() ? std::optional(found->second) : std::nullopt;
@@ -206,7 +274,7 @@ std::string_view ActionMap::Action::typeName(Type value) noexcept {
 }
 
 ActionMap::Action ActionMap::Action::fromJson(const core::Json& json) {
-    core::JsonValidator::requireKnownKeys(json, {"name", "type", "bindings", "positive", "negative", "up", "down", "left", "right", "buffer"}, "an action");
+    core::JsonValidator::requireKnownKeys(json, {"name", "type", "bindings", "positive", "negative", "up", "down", "left", "right", "buffer", "trigger", "context"}, "an action");
     const auto nameField = json.find("name");
     const auto typeField = json.find("type");
     if (nameField == json.end() || !nameField->is_string() || typeField == json.end() || !typeField->is_string()) {
@@ -227,6 +295,16 @@ ActionMap::Action ActionMap::Action::fromJson(const core::Json& json) {
         buffer = core::JsonNumber::toFloat(*bufferField);
     }
 
+    const auto triggerField = json.find("trigger");
+    if (triggerField != json.end() && !triggerField->is_object()) {
+        throw std::invalid_argument("The trigger of an action must be an object, such as {\"type\": \"hold\", \"seconds\": 0.5}.");
+    }
+
+    const auto contextField = json.find("context");
+    if (contextField != json.end() && (!contextField->is_string() || contextField->get<std::string>().empty())) {
+        throw std::invalid_argument("The context of an action must be the name of a context of the map.");
+    }
+
     return {
         .name = nameField->get<std::string>(),
         .type = *actionType,
@@ -238,22 +316,30 @@ ActionMap::Action ActionMap::Action::fromJson(const core::Json& json) {
         .left = parseBindings(json, "left"),
         .right = parseBindings(json, "right"),
         .buffer = buffer,
+        .trigger = triggerField != json.end() ? Trigger::fromJson(*triggerField) : Trigger{},
+        .context = contextField != json.end() ? contextField->get<std::string>() : std::string(),
     };
 }
 
 core::Json ActionMap::Action::toJson() const {
     core::Json json = {{"name", name}, {"type", typeName(type)}};
-    const std::pair<const char*, const std::vector<Binding>*> fields[] = {
-        {"bindings", &bindings}, {"positive", &positive}, {"negative", &negative}, {"up", &up}, {"down", &down}, {"left", &left}, {"right", &right},
-    };
-    for (const auto& [field, list] : fields) {
-        if (!list->empty()) {
-            json[field] = saveBindings(*list);
+    const std::array<const std::vector<Binding>*, 7> lists = getLists();
+    for (std::size_t index = 0; index < lists.size(); ++index) {
+        if (!lists[index]->empty()) {
+            json[std::string(kListNames[index])] = saveBindings(*lists[index]);
         }
     }
 
     if (buffer > 0.0F) {
         json["buffer"] = core::JsonNumber::fromFloat(buffer);
+    }
+
+    if (trigger.type != Trigger::Type::Press) {
+        json["trigger"] = trigger.toJson();
+    }
+
+    if (!context.empty()) {
+        json["context"] = context;
     }
 
     return json;
@@ -375,6 +461,14 @@ void ActionMap::validate(const Action& action) {
         }
     }
 
+    if (action.type != Action::Type::Button && action.trigger.type != Trigger::Type::Press) {
+        throw std::invalid_argument("Only a button action takes a trigger, so the " + std::string(Action::typeName(action.type)) + " action \"" + action.name + "\" takes none.");
+    }
+
+    if (std::ranges::find(action.trigger.actions, action.name) != action.trigger.actions.end()) {
+        throw std::invalid_argument("The chord of the action \"" + action.name + "\" names the action itself. Name the other actions that are down with it.");
+    }
+
     if (!vector) {
         return;
     }
@@ -386,17 +480,37 @@ void ActionMap::validate(const Action& action) {
     }
 }
 
+// The contexts of the document come before its actions, which name them.
 void ActionMap::load(const core::Json& document) {
-    core::JsonValidator::requireKnownKeys(document, {"actions"}, "the action map");
+    core::JsonValidator::requireKnownKeys(document, {"actions", "contexts"}, "the action map");
     const auto list = document.find("actions");
     if (list == document.end() || !isList(*list)) {
         throw std::invalid_argument("The action map needs a list of actions.");
+    }
+
+    std::vector<Context> declared;
+    if (const auto contextList = document.find("contexts"); contextList != document.end()) {
+        if (!isList(*contextList)) {
+            throw std::invalid_argument("The contexts of the action map must be a list, such as [{\"name\": \"driving\", \"priority\": 10}].");
+        }
+
+        for (const core::Json& entry : *contextList) {
+            Context context = readContext(entry);
+            if (std::ranges::find(declared, context.name, &Context::name) != declared.end()) {
+                throw std::invalid_argument("The context name \"" + context.name + "\" is used by more than one context.");
+            }
+
+            declared.push_back(std::move(context));
+        }
     }
 
     std::vector<State> loaded;
     for (const core::Json& entry : *list) {
         Action action = Action::fromJson(entry);
         validate(action);
+        if (!action.context.empty() && std::ranges::find(declared, action.context, &Context::name) == declared.end()) {
+            throw std::invalid_argument("The action \"" + action.name + "\" belongs to the context \"" + action.context + "\", which the action map does not declare in \"contexts\".");
+        }
 
         if (std::ranges::any_of(loaded, [&action](const State& state) { return state.action.name == action.name; })) {
             throw std::invalid_argument("The action name \"" + action.name + "\" is used by more than one action.");
@@ -405,7 +519,36 @@ void ActionMap::load(const core::Json& document) {
         loaded.push_back(State{.action = std::move(action)});
     }
 
+    contexts = std::move(declared);
     actions = std::move(loaded);
+    refreshContexts();
+}
+
+ActionMap::Context ActionMap::readContext(const core::Json& entry) {
+    core::JsonValidator::requireKnownKeys(entry, {"name", "priority", "enabled"}, "a context of the action map");
+    const auto name = entry.find("name");
+    if (name == entry.end() || !name->is_string() || name->get<std::string>().empty()) {
+        throw std::invalid_argument("A context of the action map needs a name.");
+    }
+
+    Context context{.name = name->get<std::string>()};
+    if (const auto priority = entry.find("priority"); priority != entry.end()) {
+        if (!priority->is_number_integer()) {
+            throw std::invalid_argument("The priority of the context \"" + context.name + "\" must be a whole number.");
+        }
+
+        context.priority = priority->get<int>();
+    }
+
+    if (const auto enabled = entry.find("enabled"); enabled != entry.end()) {
+        if (!enabled->is_boolean()) {
+            throw std::invalid_argument("The \"enabled\" of the context \"" + context.name + "\" must be true or false.");
+        }
+
+        context.enabled = enabled->get<bool>();
+    }
+
+    return context;
 }
 
 core::Json ActionMap::save() const {
@@ -414,26 +557,181 @@ core::Json ActionMap::save() const {
         list.push_back(state.action.toJson());
     }
 
-    return {{"actions", std::move(list)}};
+    core::Json document = {{"actions", std::move(list)}};
+    if (!contexts.empty()) {
+        core::Json saved = core::Json::array();
+        for (const Context& context : contexts) {
+            saved.push_back({{"name", context.name}, {"priority", context.priority}, {"enabled", context.enabled}});
+        }
+
+        document["contexts"] = std::move(saved);
+    }
+
+    return document;
 }
 
 void ActionMap::define(Action action) {
     validate(action);
+    requireContext(action);
     const auto existing = std::find_if(actions.begin(), actions.end(), [&action](const State& state) { return state.action.name == action.name; });
     if (existing != actions.end()) {
         *existing = State{.action = std::move(action)};
-        return;
+    } else {
+        actions.push_back(State{.action = std::move(action)});
     }
 
-    actions.push_back(State{.action = std::move(action)});
+    refreshContexts();
 }
 
 void ActionMap::remove(std::string_view name) {
     std::erase_if(actions, [name](const State& state) { return state.action.name == name; });
+    refreshContexts();
 }
 
 void ActionMap::clear() noexcept {
     actions.clear();
+    contexts.clear();
+}
+
+void ActionMap::setContext(Context value) {
+    if (value.name.empty()) {
+        throw std::invalid_argument("A context of the action map needs a name.");
+    }
+
+    const auto existing = std::ranges::find(contexts, value.name, &Context::name);
+    if (existing != contexts.end()) {
+        *existing = std::move(value);
+    } else {
+        contexts.push_back(std::move(value));
+    }
+
+    refreshContexts();
+}
+
+void ActionMap::removeContext(std::string_view name) {
+    const auto user = std::ranges::find(actions, name, [](const State& state) -> std::string_view { return state.action.context; });
+    if (user != actions.end()) {
+        throw std::invalid_argument("The context \"" + std::string(name) + "\" still holds the action \"" + user->action.name + "\". Remove its actions first.");
+    }
+
+    std::erase_if(contexts, [name](const Context& context) { return context.name == name; });
+}
+
+void ActionMap::requireContext(const Action& action) const {
+    if (!action.context.empty() && findContext(action.context) == nullptr) {
+        throw std::invalid_argument("The action \"" + action.name + "\" belongs to the context \"" + action.context + "\", which the action map does not have. Add it with \"setContext\" first.");
+    }
+}
+
+const ActionMap::Context* ActionMap::findContext(std::string_view name) const noexcept {
+    const auto found = std::ranges::find(contexts, name, &Context::name);
+    return found != contexts.end() ? &*found : nullptr;
+}
+
+// A binding reads its control only while no action of an enabled context of a higher priority binds the same control. An action whose controls change hands, or whose context turns on or off, settles: it reads as up until its bindings let go, so a held key never presses it. A new action takes what is held at once.
+void ActionMap::refreshContexts() {
+    for (State& state : actions) {
+        const bool enabled = isEnabled(state.action);
+        const int priority = getPriority(state.action);
+        std::vector<std::uint8_t> shadowed;
+        for (const std::vector<Binding>* list : state.action.getLists()) {
+            for (const Binding& binding : *list) {
+                shadowed.push_back(isTaken(binding, priority) ? 1 : 0);
+            }
+        }
+
+        const bool handedOver = state.shadowed.size() == shadowed.size() && state.shadowed != shadowed;
+        state.settling = state.settling || enabled != state.enabled || handedOver;
+        state.enabled = enabled;
+        state.shadowed = std::move(shadowed);
+    }
+}
+
+int ActionMap::getPriority(const Action& action) const noexcept {
+    const Context* context = findContext(action.context);
+    return context != nullptr ? context->priority : 0;
+}
+
+bool ActionMap::isEnabled(const Action& action) const noexcept {
+    const Context* context = findContext(action.context);
+    return context == nullptr || context->enabled;
+}
+
+bool ActionMap::isTaken(const Binding& binding, int priority) const noexcept {
+    for (const State& other : actions) {
+        if (!isEnabled(other.action) || getPriority(other.action) <= priority) {
+            continue;
+        }
+
+        for (const std::vector<Binding>* list : other.action.getLists()) {
+            for (const Binding& taker : *list) {
+                if (overlaps(binding, taker)) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+// Two bindings overlap when they read the same control: the same key or button, the same virtual control, a stick and an axis of it, or one direction of an axis and the whole axis.
+bool ActionMap::overlaps(const Binding& first, const Binding& second) noexcept {
+    using Source = Binding::Source;
+    if (first.source == Source::GamepadStick && second.source == Source::GamepadAxis) {
+        return overlaps(second, first);
+    }
+
+    if ((first.source == Source::TiltStick && second.source == Source::Tilt) || (first.source == Source::Tilt && second.source == Source::TiltStick)) {
+        return true;
+    }
+
+    const bool directions = first.isStick() || second.isStick() || first.direction == second.direction;
+    switch (first.source) {
+    case Source::Key:
+        return second.source == Source::Key && first.key == second.key;
+    case Source::MouseButton:
+        return second.source == Source::MouseButton && first.mouseButton == second.mouseButton;
+    case Source::GamepadButton:
+        return second.source == Source::GamepadButton && first.gamepadButton == second.gamepadButton;
+    case Source::GamepadAxis:
+        if (second.source == Source::GamepadStick) {
+            const std::optional<bool> right = getStickOfAxis(first.gamepadAxis);
+            return right && *right == second.rightStick;
+        }
+
+        return second.source == Source::GamepadAxis && first.gamepadAxis == second.gamepadAxis && directions;
+    case Source::GamepadStick:
+        return second.source == Source::GamepadStick && first.rightStick == second.rightStick;
+    case Source::Tilt:
+        return second.source == Source::Tilt && first.tiltY == second.tiltY && directions;
+    case Source::TiltStick:
+        return second.source == Source::TiltStick;
+    case Source::VirtualButton:
+    case Source::VirtualStick:
+        return second.source == first.source && first.name == second.name;
+    case Source::Control:
+        return second.source == Source::Control && first.name == second.name && directions;
+    }
+
+    return false;
+}
+
+// Whether the axis belongs to the right stick, or nothing for a trigger.
+std::optional<bool> ActionMap::getStickOfAxis(GamepadAxis axis) noexcept {
+    switch (axis) {
+    case GamepadAxis::LeftX:
+    case GamepadAxis::LeftY:
+        return false;
+    case GamepadAxis::RightX:
+    case GamepadAxis::RightY:
+        return true;
+    case GamepadAxis::LeftTrigger:
+    case GamepadAxis::RightTrigger:
+        return std::nullopt;
+    }
+
+    return std::nullopt;
 }
 
 const ActionMap::Action* ActionMap::findAction(std::string_view name) const noexcept {
@@ -607,60 +905,125 @@ math::Vec2 ActionMap::getTilt(const Input& input) const noexcept {
     return strongest;
 }
 
-float ActionMap::getStrongest(const std::vector<Binding>& list, const Input& input, const VirtualInput& virtualInput) const noexcept {
+float ActionMap::getStrongest(const std::vector<Binding>& list, const std::uint8_t* shadowed, const Input& input, const VirtualInput& virtualInput) const noexcept {
     float result = 0.0F;
-    for (const Binding& binding : list) {
-        result = std::max(result, binding.modify(getBindingValue(binding, input, virtualInput)));
+    for (std::size_t index = 0; index < list.size(); ++index) {
+        if (shadowed[index] == 0) {
+            result = std::max(result, list[index].modify(getBindingValue(list[index], input, virtualInput)));
+        }
     }
 
     return result;
 }
 
+// The chords read the actions they name in the same frame, so they update after every other action.
 void ActionMap::update(const Input& input, const VirtualInput& virtualInput, bool blocked) {
     holdCaptured(input);
-
-    for (State& state : actions) {
-        const Action& action = state.action;
-        const bool wasDown = state.down;
-
-        switch (action.type) {
-        case Action::Type::Button:
-            state.value = getStrongest(action.bindings, input, virtualInput);
-            state.vector = {};
-            break;
-        case Action::Type::Axis:
-            state.value = std::clamp(getStrongest(action.positive, input, virtualInput) - getStrongest(action.negative, input, virtualInput), -1.0F, 1.0F);
-            state.vector = {};
-            break;
-        case Action::Type::Vector: {
-            math::Vec2 vector{
-                getStrongest(action.right, input, virtualInput) - getStrongest(action.left, input, virtualInput),
-                getStrongest(action.down, input, virtualInput) - getStrongest(action.up, input, virtualInput),
-            };
-
-            for (const Binding& binding : action.bindings) {
-                vector += binding.modify(getBindingVector(binding, input, virtualInput));
+    for (const bool chords : {false, true}) {
+        for (State& state : actions) {
+            if ((state.action.trigger.type == Trigger::Type::Chord) == chords) {
+                updateAction(state, input, virtualInput, blocked);
             }
-
-            state.vector = vector.clampedLength(1.0F);
-            state.value = state.vector.getLength();
-            break;
         }
-        }
-
-        // Blocked input reads as idle, and an action that is down meanwhile stays held, reading as up, until its bindings let go.
-        const bool active = std::fabs(state.value) >= pressThreshold;
-        state.held = active && (blocked || state.held);
-        if (blocked || state.held) {
-            state.value = 0.0F;
-            state.vector = {};
-        }
-
-        state.down = active && !state.held;
-        state.pressed = state.down && !wasDown;
-        state.released = !state.down && wasDown;
-        trackStepEdges(state, blocked);
     }
+}
+
+// The lists of the action read in the order of `Action::getLists`, each binding with its flag of `State::shadowed`.
+void ActionMap::updateAction(State& state, const Input& input, const VirtualInput& virtualInput, bool blocked) {
+    const Action& action = state.action;
+    const std::array<const std::vector<Binding>*, 7> lists = action.getLists();
+    std::array<const std::uint8_t*, 7> shadows{};
+    const std::uint8_t* next = state.shadowed.data();
+    for (std::size_t index = 0; index < lists.size(); ++index) {
+        shadows[index] = next;
+        next += lists[index]->size();
+    }
+
+    const bool wasDown = state.down;
+    switch (action.type) {
+    case Action::Type::Button:
+        state.value = getStrongest(action.bindings, shadows[0], input, virtualInput);
+        state.vector = {};
+        break;
+    case Action::Type::Axis:
+        state.value = std::clamp(getStrongest(action.positive, shadows[1], input, virtualInput) - getStrongest(action.negative, shadows[2], input, virtualInput), -1.0F, 1.0F);
+        state.vector = {};
+        break;
+    case Action::Type::Vector: {
+        math::Vec2 vector{
+            getStrongest(action.right, shadows[6], input, virtualInput) - getStrongest(action.left, shadows[5], input, virtualInput),
+            getStrongest(action.down, shadows[4], input, virtualInput) - getStrongest(action.up, shadows[3], input, virtualInput),
+        };
+
+        for (std::size_t index = 0; index < action.bindings.size(); ++index) {
+            if (shadows[0][index] == 0) {
+                vector += action.bindings[index].modify(getBindingVector(action.bindings[index], input, virtualInput));
+            }
+        }
+
+        state.vector = vector.clampedLength(1.0F);
+        state.value = state.vector.getLength();
+        break;
+    }
+    }
+
+    // Blocked input and a disabled context read as idle, and an action that is down meanwhile, or whose controls changed hands, stays held, reading as up, until its bindings let go.
+    const bool active = state.enabled && std::fabs(state.value) >= pressThreshold;
+    state.held = active && (blocked || state.held || std::exchange(state.settling, false));
+    if (blocked || state.held || !state.enabled) {
+        state.value = 0.0F;
+        state.vector = {};
+    }
+
+    const bool bound = active && !state.held;
+    state.down = applyTrigger(state, bound, input.getFrameSeconds());
+    // A trigger other than a press reads 0 until it presses the action, and a press that fires as the bindings let go reads 1.
+    const Trigger::Type rule = action.trigger.type;
+    if (rule != Trigger::Type::Press && !state.down) {
+        state.value = 0.0F;
+    } else if (rule == Trigger::Type::Release || rule == Trigger::Type::Tap) {
+        state.value = 1.0F;
+    }
+
+    state.pressed = state.down && !wasDown;
+    state.released = !state.down && wasDown;
+    trackStepEdges(state, blocked);
+}
+
+// Turns whether the bindings are down into whether the action is down. The bindings count the seconds they stay down, and a double tap counts the seconds since the first tap.
+bool ActionMap::applyTrigger(State& state, bool bound, float seconds) const noexcept {
+    const Trigger& rule = state.action.trigger;
+    const bool wasBound = std::exchange(state.bound, bound);
+    const bool began = bound && !wasBound;
+    const bool ended = !bound && wasBound;
+    if (bound) {
+        state.boundSeconds = began ? 0.0F : state.boundSeconds + seconds;
+    }
+
+    switch (rule.type) {
+    case Trigger::Type::Press:
+        return bound;
+    case Trigger::Type::Release:
+        return ended;
+    case Trigger::Type::Hold:
+        return bound && state.boundSeconds >= rule.seconds;
+    case Trigger::Type::Tap:
+        return ended && state.boundSeconds <= rule.seconds;
+    case Trigger::Type::DoubleTap:
+        state.sinceTap += seconds;
+        if (began) {
+            state.doubled = state.tapped && state.sinceTap <= rule.seconds;
+            state.tapped = !state.doubled;
+            state.sinceTap = 0.0F;
+        }
+
+        state.doubled = state.doubled && bound;
+        return state.doubled;
+    case Trigger::Type::Chord:
+        return bound && std::ranges::all_of(rule.actions, [this](const std::string& name) { return isDown(name); });
+    }
+
+    return false;
 }
 
 // Frames without a fixed step keep their edges for the next step, and a second press before any step collapses into the first one.

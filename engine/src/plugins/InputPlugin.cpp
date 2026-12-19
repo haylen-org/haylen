@@ -104,8 +104,8 @@ void InputPlugin::takeInput(core::Engine& owner, const core::Plugin::StageContex
     const core::SceneManager* scenes = owner.findService<core::SceneManager>();
     const bool blocked = owner.isHalted() || (scenes != nullptr && scenes->isInputBlocked());
     const auto delta = static_cast<float>(owner.getClock().getUnscaledDelta());
+    input.advance(delta);
     actions.update(input, virtualInput, blocked);
-    input.updateTouchDurations(delta);
     gestures.update(input, delta);
     publishGamepadChanges(owner);
     users.update(input, owner.getEvents());
