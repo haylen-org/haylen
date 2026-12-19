@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 44 of the contract.
+The engine follows version 45 of the contract.
 
 ## The context core
 
@@ -515,7 +515,7 @@ How a listener hears the reports.
 
 ## The context input
 
-The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, and the users of a local multiplayer app with the devices that each one holds.
+The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, and the users of a local multiplayer app with the devices that each one holds.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.input`.
 
@@ -549,6 +549,18 @@ The kind of an input of the player that a filter receives.
 | `touchMoved` | A finger moved. |
 | `touchEnded` | A finger left the screen. |
 | `touchCancelled` | The system took a finger away from the app. |
+
+#### The enum `TouchPhase` of input
+
+Where a finger is in its touch.
+
+| Value | Description |
+| --- | --- |
+| `began` | The finger touched the screen in this frame. |
+| `moved` | The finger moved in this frame. |
+| `stationary` | The finger stayed where it was in this frame. |
+| `ended` | The finger left the screen in this frame. |
+| `cancelled` | The system took the finger in this frame, such as for a gesture of its own. |
 
 ### `haylen.input.Device`
 
@@ -587,6 +599,38 @@ One input of the player, with the positions in the units of the design of the ap
 | `precise` | `bool` | Whether a scroll comes in the points of a precise device, such as a trackpad, instead of steps of a wheel. |
 | `touch` | `u64` | The id of the finger of a touch event, which stays the same while the finger is on the screen. |
 | `display` | `string` | The display that a plugin provides and that received the input, or an empty text for the window of the app. |
+
+### `haylen.input.Recognizer`
+
+An interface. A recognizer of gestures that a plugin implements, which reads the fingers and the mouse of each frame and emits the gestures it recognizes through `haylen.input.Recognizers`. The C++ layer calls it through `input::RecognizerClient` and implements it through `input::RecognizerProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `update(frame: struct<Frame>)` | Nothing | `frame` | `unsupported`, `failed` | Reads the input of a frame in the stage `haylen.stage.input` and emits the gestures that it recognizes in that frame. |
+| `cancel()` | Nothing | `frame` | `failed` | Drops what the recognizer tracks without recognizing it, when the window loses the focus or the app leaves the foreground. |
+
+#### The struct `Recognizer.Finger` of input
+
+A finger on the screen.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the finger, which stays the same while it touches. |
+| `position` | `vec2` | Where the finger is, in the units of the design of the app. |
+| `start` | `vec2` | Where the finger touched the screen, in the units of the design of the app. |
+| `phase` | `enum<TouchPhase>` | Where the finger is in its touch. |
+| `duration` | `f32` | The seconds since the finger touched the screen. |
+
+#### The struct `Recognizer.Frame` of input
+
+The input of a frame that a recognizer reads.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `seconds` | `f32` | The seconds since the last frame. |
+| `fingers` | `list<struct<Finger>>` | The fingers on the screen, in the order they touched it. |
+| `mouseDown` | `bool` | Whether the left mouse button is down. |
+| `mousePosition` | `vec2` | Where the mouse is, in the units of the design of the app. |
 
 ### `haylen.input.Devices`
 
@@ -677,6 +721,28 @@ A gamepad connected again where the gamepad of a lost user was, in the stage `ha
 | --- | --- | --- |
 | `user` | `u32` | The user. |
 | `gamepad` | `u32` | The gamepad that came back. |
+
+### `haylen.input.Recognizers`
+
+A registry service. The recognizers of gestures that plugins add, which run in each frame after the recognizer of the taps, double taps, long presses, swipes and pinches of the engine, and whose gestures the app reads in that frame next to those of the engine. Each recognizer names the types of the gestures that it emits, which no other recognizer names. The C++ layer calls it through `input::RecognizersClient` and implements it through `input::RecognizersProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(recognizer: object<Recognizer>, types: list<string>, owner: owner)` | `handle<Recognizer>` | `frame` | `invalid`, `stale` | Adds a recognizer under an owner, whose end removes it, after the recognizers that are already there. It runs from the next frame on. |
+| `remove(recognizer: handle<Recognizer>)` | Nothing | `frame` | `stale` | Removes a recognizer, which runs no more from the next frame on. |
+| `emit(recognizer: handle<Recognizer>, gesture: struct<Gesture>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Adds a gesture to the gestures of the frame that the recognizers update now, or of the next frame outside of an update, such as for a gesture that a native view of the plugin recognized. |
+
+#### The struct `Recognizers.Gesture` of input
+
+A recognized gesture.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `string` | The type of the gesture, a word in camel case that its recognizer names, such as `circle`. |
+| `position` | `vec2` | Where the gesture happened, in the units of the design of the app. |
+| `delta` | `vec2` | How far the gesture moved, in the units of the design of the app, or 0. |
+| `scale` | `f32` | How much the gesture scales, or 1. |
+| `rotation` | `f32` | How much the gesture turns in radians, or 0. |
 
 ## The context io
 

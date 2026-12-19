@@ -227,6 +227,7 @@ set(HAYLEN_TEST_SOURCES
   input/InputPluginTests.cpp
   input/InputTests.cpp
   input/PointerEmulationTests.cpp
+  input/RecognizersTests.cpp
   input/UsersTests.cpp
   io/IoTests.cpp
   localization/CatalogTests.cpp

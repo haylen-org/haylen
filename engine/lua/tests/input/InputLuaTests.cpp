@@ -146,6 +146,32 @@ TEST_F(InputLuaTest, FiltersTheInputBeforeTheAppReadsIt) {
     EXPECT_NE(lua("input.addFilter(5)").find("error: "), std::string::npos);
 }
 
+// A recognizer of the app emits its gestures from the input of each frame, which `input.gestures` lists in that frame, and each type of gesture belongs to one recognizer.
+TEST_F(InputLuaTest, RecognizesTheGesturesOfTheApp) {
+    haylen::core::Engine& engine = fixture.engine();
+    // clang-format off
+    lua(R"(
+        shake = input.addRecognizer({'shake'}, function(dt)
+            if input.keyPressed('s') then
+                input.emitGesture({type = 'shake', x = 10, y = 20, scale = 2})
+            end
+        end)
+    )");
+    // clang-format on
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::S));
+    fixture.frames(1);
+    EXPECT_EQ(lua("local list = input.gestures() return #list .. ' ' .. list[1].type .. ' ' .. list[1].x .. ' ' .. list[1].scale"), "1 shake 10.0 2.0");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return #input.gestures()"), "0");
+
+    EXPECT_NE(lua("input.addRecognizer({'tap'}, function() end)").find("The gesture type \"tap\" belongs to another recognizer already."), std::string::npos);
+    EXPECT_NE(lua("input.addRecognizer({'Shake'}, function() end)").find("must be a word in camel case"), std::string::npos);
+    EXPECT_NE(lua("input.emitGesture({type = 'circle'})").find("No recognizer emits gestures of the type \"circle\"."), std::string::npos);
+    EXPECT_NE(lua("input.emitGesture({type = 'shake', size = 1})").find("Unknown option \"size\"."), std::string::npos);
+    lua("shake:disconnect()");
+    EXPECT_NE(lua("input.emitGesture({type = 'shake'})").find("No recognizer emits"), std::string::npos);
+}
+
 // The actions take triggers and contexts from Lua: a hold presses its action once the key stayed down, and the context that is enabled with a higher priority takes the key from the other one.
 TEST_F(InputLuaTest, ActionsTakeTriggersAndContexts) {
     haylen::core::Engine& engine = fixture.engine();

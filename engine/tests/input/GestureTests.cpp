@@ -48,7 +48,7 @@ class GestureTest : public ::testing::Test {
         gestures.update(input, seconds);
         std::vector<std::string> names;
         for (const Gesture& gesture : gestures.getGestures()) {
-            names.emplace_back(Gesture::typeName(gesture.type));
+            names.emplace_back(gesture.type);
         }
 
         input.endFrame();

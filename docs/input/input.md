@@ -322,7 +322,7 @@ An app can treat one device as the other:
 
 ### Gestures
 
-The function `input.gestures()` returns the gestures recognized in this frame: `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` and `'pinch'`. Each gesture has a position. A swipe has its movement. A pinch has its scale, its rotation and the movement of its center, which zoom, turn and pan with two fingers. While no finger is down, the left mouse button acts as a finger, so gestures also work with a mouse. The function `input.setGestureSettings` changes the limits, such as `longPressDuration` or `swipeMinDistance`, and `mouse = false` stops the mouse from acting as a finger.
+The function `input.gestures()` returns the gestures recognized in this frame: `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` and `'pinch'`. Each gesture has a position. A swipe has its movement. A pinch has its scale, its rotation and the movement of its center, which zoom, turn and pan with two fingers. While no finger is down, the left mouse button acts as a finger, so gestures also work with a mouse. The function `input.setGestureSettings` changes the limits, such as `longPressDuration` or `swipeMinDistance`, and `mouse = false` stops the mouse from acting as a finger. Recognizers of the app and of plugins add gestures of their own, such as a shake or a stroke, to the same list: `input.addRecognizer(types, fn)` runs `fn` in every frame, which emits gestures with `input.emitGesture`, and plugins add theirs through `haylen.input.Recognizers` of the contract with the fingers of each frame.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

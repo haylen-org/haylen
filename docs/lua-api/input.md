@@ -444,7 +444,7 @@ scene.push({
 
 ## Gestures
 
-The engine recognizes taps, double taps, long presses, swipes and pinches from the touches of every frame. While no finger is down, the left mouse button acts as a finger too, so gestures also work on desktops.
+The engine recognizes taps, double taps, long presses, swipes and pinches from the touches of every frame. While no finger is down, the left mouse button acts as a finger too, so gestures also work on desktops. The app and plugins add recognizers of their own, whose gestures join the same list.
 
 ### input.gestures()
 
@@ -452,7 +452,7 @@ Returns a list of the gestures recognized in this frame. Each gesture is a table
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `type` | string | One of `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` or `'pinch'`. |
+| `type` | string | One of `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` or `'pinch'`, or a type that a recognizer of the app or of a plugin names. The gestures of the engine come first. |
 | `x`, `y` | number | Where the gesture happened, in design coordinates. A pinch reports the center between its two fingers. |
 | `dx`, `dy` | number | For a swipe, the movement from where the finger landed to where it lifted. For a pinch, the movement of its center since exactly two fingers touched the screen, which pans a map with two fingers. Other gestures report `0`. |
 | `scale` | number | For a pinch, the spread of the fingers divided by their spread when exactly two fingers touched the screen. A third finger that comes or goes starts it again. Other gestures report `1`. |
@@ -493,6 +493,51 @@ scene.push({
         end
     end,
 })
+```
+
+### input.addRecognizer(types, fn, options)
+
+Adds a recognizer of gestures of the app and returns a [`Connection`](signal.md#connection) of `haylen.signal` that removes it. The list `types` names the types of the gestures that it emits, each a word in camel case that no other recognizer names, such as `'shake'`. The function `fn(dt)` runs once in every frame, after the recognizer of the engine and in the order the recognizers were added, and emits gestures with `input.emitGesture`. The option `owner` ends the recognizer with its owner, and the recognizer runs only while its owner takes input, as `input.on` does. A recognizer added inside `fn` runs from the next frame on. These errors can happen:
+
+- A type that is not a word in camel case raises `The type of a gesture must be a word in camel case, such as "circle", not "<type>".`.
+- A type that another recognizer names, such as `'tap'`, raises `The gesture type "<type>" belongs to another recognizer already.`.
+- An empty list raises `A recognizer names at least one type of gesture that it emits.`.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        input.addRecognizer({'twoFingerTap'}, function(dt)
+            local touches = input.touches()
+            if #touches == 2 and touches[1].phase == 'ended' and touches[1].duration < 0.2 then
+                input.emitGesture({type = 'twoFingerTap', x = touches[1].x, y = touches[1].y})
+            end
+        end, {owner = self})
+    end,
+    update = function(self, dt)
+        for _, gesture in ipairs(input.gestures()) do
+            if gesture.type == 'twoFingerTap' then
+                print('Undo.')
+            end
+        end
+    end,
+})
+```
+
+### input.emitGesture(gesture)
+
+Adds a gesture to the gestures of the frame. The table `gesture` has the fields of [`input.gestures`](#inputgestures): a `type` that a recognizer names, and an optional `x`, `y`, `dx`, `dy`, `scale` and `rotation`, which default to `0`, `0`, `0`, `0`, `1` and `0`. A gesture emitted while the recognizers run joins the gestures of this frame, and one emitted at another time joins those of the next frame. A type that no recognizer names raises `No recognizer emits gestures of the type "<type>". Add a recognizer that names it first.`, and an unknown key raises `Unknown option "<key>".`.
+
+```lua
+local input = require('haylen.input')
+
+input.addRecognizer({'shake'}, function(dt)
+    if input.gamepadPressed('north') then
+        input.emitGesture({type = 'shake', x = 0, y = 0})
+    end
+end)
 ```
 
 ### input.setGestureSettings(settings)
@@ -2513,7 +2558,7 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
 | `expected left or right` | The function `input.gamepadStick` got another side. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.setContext`, `map:setContext`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.setContext`, `map:setContext`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
 | `The option "<option>" of "<function>" is invalid: <reason>.` | The `lifetimes`, `directions` or `commands` of `input.newCommandBuffer` are not tables, such as `The option "commands" of "newCommandBuffer" is invalid: table expected, got string.`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |
@@ -2529,6 +2574,11 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `The option "<option>" of a text field must be <names>.` | The `keyboard`, `returnKey` or `autocapitalize` of `input.editText` names an unknown value. |
 | `The option "sensors" of the motion of gamepads must be a list of sensor names, such as {'accelerometer', 'gyroscope'}.` | The `sensors` of `input.startGamepadMotion` is not a list. |
 | `The motion of gamepads needs at least one sensor, such as "accelerometer".` | The `sensors` of `input.startGamepadMotion` is empty. |
+| `The type of a gesture must be a word in camel case, such as "circle", not "<type>".` | A type of `input.addRecognizer` is not a word in camel case. |
+| `The gesture type "<type>" belongs to another recognizer already.` | A type of `input.addRecognizer` is a type of the engine or of another recognizer. |
+| `A recognizer names at least one type of gesture that it emits.` | The types of `input.addRecognizer` are empty. |
+| `The types of a recognizer are the names of its gestures, and entry <n> is not one.` | The types of `input.addRecognizer` hold something other than a string. |
+| `No recognizer emits gestures of the type "<type>". Add a recognizer that names it first.` | The function `input.emitGesture` got a type that no recognizer names. |
 | `The press threshold must be above 0 and at most 1.` | The function `input.setPressThreshold` or the property `map.pressThreshold` got a value out of range. |
 | `Expected the action map to be a JSON object.` | An action map document is not a table with string keys. |
 | `Expected an action to be a JSON object.` | An entry of the `actions` list is not a table with string keys. |

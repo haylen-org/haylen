@@ -2,7 +2,6 @@
 
 #include <string>
 
-#include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -34,7 +33,6 @@ TEST(GestureLuaTest, ListsGesturesOfTheFrame) {
     EXPECT_NE(fixture.lua("input.setGestureSettings({tapMaxMovement = -1})").find("The gesture setting \"tapMaxMovement\" must be a finite number from 0."), std::string::npos);
     EXPECT_NE(fixture.lua("input.setGestureSettings({swipeMaxDuration = 0 / 0})").find("The gesture setting \"swipeMaxDuration\" must be a finite number from 0."), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(input.gestureSettings().tapMaxMovement == 24)"), "true");
-    EXPECT_EQ(haylen::input::Gesture::typeName(haylen::input::Gesture::Type::LongPress), "longPress");
 }
 
 } // namespace haylen::lua::input

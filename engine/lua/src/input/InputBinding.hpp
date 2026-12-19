@@ -35,6 +35,7 @@ class InputBinding final {
     static constexpr std::array<std::string_view, 13> kTextFieldOptions{"text", "selectionStart", "selectionEnd", "x", "y", "width", "height", "keyboard", "returnKey", "autocapitalize", "autocorrect", "maxLength", "contentType"};
     static constexpr std::array<std::string_view, 3> kRumbleOptions{"low", "high", "seconds"};
     static constexpr float kRumbleSeconds = 0.2F;
+    static constexpr std::array<std::string_view, 7> kGestureKeys{"type", "x", "y", "dx", "dy", "scale", "rotation"};
     static constexpr std::array<std::string_view, 8> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
 
     // The motors of a rumble that a table of the options of a rumble names.
@@ -58,6 +59,7 @@ class InputBinding final {
     [[nodiscard]] static bool isHearing(const lua::WeakReference* owner, lua_State* L);
     static void deliver(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, const haylen::platform::Event& event);
     [[nodiscard]] static bool filter(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, const haylen::platform::Event& event);
+    static void recognize(const lua::Owners::Function& function, const lua::WeakReference* owner, lua_State* L, float seconds);
 
     static int keyDown(lua_State* L);
     static int keyPressed(lua_State* L);
@@ -117,6 +119,8 @@ class InputBinding final {
     static int clearVirtual(lua_State* L);
     static int on(lua_State* L);
     static int addFilter(lua_State* L);
+    static int addRecognizer(lua_State* L);
+    static int emitGesture(lua_State* L);
     static int open(lua_State* L);
 };
 
