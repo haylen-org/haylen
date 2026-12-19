@@ -7,7 +7,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/ui/PropertyReader.hpp"
-#include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/editing/TextValue.hpp"
 #include "ui/IconColor.hpp"
 
 namespace haylen::ui {

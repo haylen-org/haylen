@@ -30,7 +30,7 @@
 #include "support/LuaUiFixture.hpp"
 #include "support/RecordedEvent.hpp"
 #include "ui/ScrollArbiter.hpp"
-#include "ui/TextSession.hpp"
+#include "ui/editing/TextSession.hpp"
 
 namespace haylen::lua::ui {
 

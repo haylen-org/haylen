@@ -10,8 +10,8 @@
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
-#include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {

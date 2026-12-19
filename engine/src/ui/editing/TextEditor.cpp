@@ -1,4 +1,4 @@
-#include "ui/TextEditor.hpp"
+#include "ui/editing/TextEditor.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -22,9 +22,9 @@
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollFade.hpp"
-#include "ui/TextSession.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
+#include "ui/editing/TextSession.hpp"
 
 namespace haylen::ui {
 
