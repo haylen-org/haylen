@@ -132,6 +132,15 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
     return std::nullopt;
 }
 
+ActionMap::Binding ActionMap::Binding::require(std::string_view text) {
+    std::optional<Binding> binding = parse(text);
+    if (!binding) {
+        throw std::invalid_argument("The input binding \"" + std::string(text) + "\" is invalid. Use a binding such as \"key:space\", \"mouse:left\", \"button:south\", \"axis:leftX+\", \"stick:left\", \"tilt:x+\" or \"<wheel>/steer\".");
+    }
+
+    return *binding;
+}
+
 std::string ActionMap::Binding::toString() const {
     switch (source) {
     case Source::Key:
@@ -372,19 +381,15 @@ ActionMap::Binding ActionMap::parseBinding(const core::Json& entry) {
     const bool shaped = entry.is_object() && entry.contains("binding");
     const core::Json& text = shaped ? entry.at("binding") : entry;
     const std::string written = text.is_string() ? text.get<std::string>() : text.dump();
-    std::optional<Binding> binding = text.is_string() ? Binding::parse(written) : std::nullopt;
-    if (!binding) {
-        throw std::invalid_argument("The input binding \"" + written + "\" is invalid. Use a binding such as \"key:space\", \"mouse:left\", \"button:south\", \"axis:leftX+\", \"stick:left\", \"tilt:x+\" or \"<wheel>/steer\".");
-    }
-
+    Binding binding = Binding::require(written);
     if (!shaped) {
-        return *binding;
+        return binding;
     }
 
     core::JsonValidator::requireKnownKeys(entry, {"binding", "deadZone", "scale", "invertX", "invertY"}, "an input binding");
-    binding->deadZone = readModifier(entry, "deadZone", 0.0F, 0.0F, 0.99F);
-    binding->scale = readModifier(entry, "scale", 1.0F, -100.0F, 100.0F);
-    for (const auto& [key, flag] : {std::pair{"invertX", &binding->invertX}, std::pair{"invertY", &binding->invertY}}) {
+    binding.deadZone = readModifier(entry, "deadZone", 0.0F, 0.0F, 0.99F);
+    binding.scale = readModifier(entry, "scale", 1.0F, -100.0F, 100.0F);
+    for (const auto& [key, flag] : {std::pair{"invertX", &binding.invertX}, std::pair{"invertY", &binding.invertY}}) {
         const auto field = entry.find(key);
         if (field == entry.end()) {
             continue;
@@ -394,14 +399,14 @@ ActionMap::Binding ActionMap::parseBinding(const core::Json& entry) {
             throw std::invalid_argument("The \"" + std::string(key) + "\" of the input binding \"" + written + "\" must be true or false.");
         }
 
-        if (!binding->isStick()) {
+        if (!binding.isStick()) {
             throw std::invalid_argument("Only a stick turns the sign of an axis, so the input binding \"" + written + "\" takes no \"" + std::string(key) + "\".");
         }
 
         *flag = field->get<bool>();
     }
 
-    return *binding;
+    return binding;
 }
 
 float ActionMap::readModifier(const core::Json& entry, const char* key, float fallback, float lowest, float highest) {
