@@ -52,7 +52,7 @@ struct DeviceState {
     Texture white;
 
     // The white textures of the other kinds, by `gpu::Device::TextureType`, made when a material first samples one.
-    std::array<Texture, core::EnumNames<gpu::Device::TextureType>::kNames.size()> whites;
+    std::array<Texture, gpu::Device::kTextureTypeNames.size()> whites;
     std::uint32_t nextTextureId = 1;
     gpu::Device::PixelFormat offscreenFormat = gpu::Device::PixelFormat::Rgba8;
 

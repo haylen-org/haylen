@@ -123,7 +123,7 @@ void StyleReader::readBox(PropertyReader& reader, BoxStyle& box) {
         readBorder(reader, "border", *value, box.border);
     }
 
-    reader.readChoice<graphics2d::Box2D::BorderAlign>("borderAlign", none, box.borderAlign);
+    reader.readChoice<graphics2d::Box2D::BorderAlign>("borderAlign", none, box.borderAlign, core::EnumNames<graphics2d::Box2D::BorderAlign>::kNames);
 
     if (const core::Json* value = reader.take("radius", none)) {
         box.radius = readCorners(reader, "radius", *value, slots(box, BoxStyle::Slot::RadiusTopStart));

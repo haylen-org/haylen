@@ -296,7 +296,7 @@ bool AppConfig::isPluginId(std::string_view text) noexcept {
     return true;
 }
 
-// The names are the ones of `core::EnumNames<gpu::Device::Api>::kNames`, each once, and the name that means none draws nothing.
+// The names are the ones of `gpu::Device::kApiNames`, each once, and the name that means none draws nothing.
 std::vector<gpu::Device::Api> AppConfig::readGraphicsApis(const Json& value) {
     if (!value.is_array()) {
         throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" is not an array of graphics API names, such as [\"vulkan\", \"openGl\"].");
@@ -305,16 +305,16 @@ std::vector<gpu::Device::Api> AppConfig::readGraphicsApis(const Json& value) {
     std::vector<gpu::Device::Api> apis;
     for (const Json& entry : value) {
         const std::string name = entry.is_string() ? entry.get<std::string>() : entry.dump();
-        const std::optional<gpu::Device::Api> found = core::EnumNames<gpu::Device::Api>::fromName(name);
-        if (!found || *found == gpu::Device::Api::None) {
+        const auto found = std::ranges::find(gpu::Device::kApiNames, name, &std::pair<std::string_view, gpu::Device::Api>::first);
+        if (found == gpu::Device::kApiNames.end() || found->second == gpu::Device::Api::None) {
             throw std::invalid_argument("The \"window.graphicsApis\" value \"" + name + "\" in \"haylen.json\" is not a graphics API. It is \"metal\", \"direct3D12\", \"direct3D11\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGpu\", \"webGl2\" or \"port\".");
         }
 
-        if (std::ranges::find(apis, *found) != apis.end()) {
+        if (std::ranges::find(apis, found->second) != apis.end()) {
             throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" names \"" + name + "\" twice.");
         }
 
-        apis.push_back(*found);
+        apis.push_back(found->second);
     }
 
     return apis;
@@ -744,7 +744,7 @@ void AppConfig::readUi(const Json& section, AppConfig& config) {
     readValue(section, "ui", "scaleMode", mode);
 
     if (section.contains("scaleMode")) {
-        const std::optional<ui::Scaling::Mode> found = core::EnumNames<ui::Scaling::Mode>::fromName(mode);
+        const std::optional<ui::Scaling::Mode> found = ui::Scaling::modeFromName(mode);
         if (!found) {
             throw std::invalid_argument("The \"ui.scaleMode\" value \"" + mode + "\" in \"haylen.json\" is unknown. It is \"design\" or \"physical\".");
         }
@@ -970,7 +970,7 @@ Json AppConfig::toJson() const {
     windowJson["graphicsApis"] = Json::array();
 
     for (const gpu::Device::Api api : window.graphicsApis) {
-        windowJson["graphicsApis"].push_back(core::EnumNames<gpu::Device::Api>::name(api));
+        windowJson["graphicsApis"].push_back(std::ranges::find(gpu::Device::kApiNames, api, &std::pair<std::string_view, gpu::Device::Api>::second)->first);
     }
 
     // A rule that names a group keeps the name until `Content::expandGroups` replaces it with the patterns of the group.
@@ -1031,7 +1031,7 @@ Json AppConfig::toJson() const {
     }
 
     Json document{
-        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
+        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", platform::Window::orientationName(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", audio::Session::categoryName(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", audio::OutputSettings::latencyName(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(ui::Scaling::modeName(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
     for (const auto& [section, value] : sections) {
         document[section] = value;

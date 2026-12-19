@@ -268,8 +268,13 @@ void Camera3D::checkResolutionScale(float value) {
 
 void Camera3D::checkColorFormat(gpu::Device::PixelFormat value) {
     if (std::ranges::find(kColorFormats, value) == kColorFormats.end()) {
-        throw std::invalid_argument(std::format("A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"{}\".", core::EnumNames<gpu::Device::PixelFormat>::name(value)));
+        throw std::invalid_argument(std::format("A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"{}\".", getColorFormatName(value)));
     }
+}
+
+std::string_view Camera3D::getColorFormatName(gpu::Device::PixelFormat value) noexcept {
+    const auto found = std::ranges::find(gpu::Device::kPixelFormatNames, value, &std::pair<std::string_view, gpu::Device::PixelFormat>::second);
+    return found->first;
 }
 
 void Camera3D::checkLogarithmicDepth() const {

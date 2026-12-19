@@ -524,7 +524,7 @@ haylen::platform::Event::Type InputBinding::readInputType(lua_State* L, int inde
     }
 
     std::string kinds;
-    for (const auto& [kind, value] : haylen::core::EnumNames<haylen::platform::Event::Type>::kNames) {
+    for (const auto& [kind, value] : haylen::platform::Event::kTypeNames) {
         if (haylen::platform::Event{.type = value}.isInput()) {
             kinds += kinds.empty() ? "" : ", ";
             kinds += "\"" + std::string(kind) + "\"";
