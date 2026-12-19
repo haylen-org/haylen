@@ -22,8 +22,8 @@ BenchmarkGpu::BenchmarkGpu(int argc, char** argv) {
 
         const std::string_view name = argv[++index];
         api = gpu::Devices::findApi(name);
-        if (!api || *api == gpu::Device::Api::None) {
-            throw std::invalid_argument(std::format("The name \"{}\" is not a graphics API of \"gpu::Device::kApiNames\".", name));
+        if (!api) {
+            throw std::invalid_argument(std::format("The name \"{}\" is not a graphics API. Name one that \"haylen engine bench --graphics-api\" takes, such as \"vulkan\".", name));
         }
     }
 }
@@ -67,7 +67,7 @@ std::unique_ptr<gpu::Device> BenchmarkGpu::makeDevice() {
         device = made.get();
         return made;
     } catch (const std::runtime_error& error) {
-        throw Unavailable(std::format("The device of \"{}\" cannot start on this machine: {}", gpu::Devices::getApiName(*api), error.what()));
+        throw Unavailable(std::format("The device of \"{}\" cannot start on this machine: {}", core::EnumNames<gpu::Device::Api>::name(*api), error.what()));
     }
 }
 
@@ -91,7 +91,7 @@ void BenchmarkGpu::resetFrames() noexcept {
 
 void BenchmarkGpu::addFrame(core::Engine& engine, double milliseconds) {
     if (device != nullptr && device->isLost()) {
-        throw Lost(std::format("The GPU lost the device of \"{}\", so the benchmark stops.", gpu::Devices::getApiName(*api)));
+        throw Lost(std::format("The GPU lost the device of \"{}\", so the benchmark stops.", core::EnumNames<gpu::Device::Api>::name(*api)));
     }
 
     frameMilliseconds += milliseconds;

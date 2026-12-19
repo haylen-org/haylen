@@ -56,7 +56,7 @@ int OutputBinding::display(lua_State* L) {
 
 int OutputBinding::state(lua_State* L) {
     const haylen::platform::Output::State value = lua::Userdata::check<haylen::platform::Output>(L, 1).getState();
-    lua::Stack::push(L, std::ranges::find(haylen::platform::Output::kStateNames, value, &std::pair<std::string_view, haylen::platform::Output::State>::second)->first);
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Output::State>::name(value));
     return 1;
 }
 
@@ -73,7 +73,7 @@ int OutputBinding::ending(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, std::ranges::find(haylen::platform::Output::kEndingNames, output.getEnding(), &std::pair<std::string_view, haylen::platform::Output::Ending>::second)->first);
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Output::Ending>::name(output.getEnding()));
     return 1;
 }
 
@@ -154,7 +154,7 @@ void OutputBinding::pushInput(lua_State* L, const haylen::platform::Outputs::Out
     switch (input.type) {
     case haylen::platform::Event::Type::MouseDown:
     case haylen::platform::Event::Type::MouseUp:
-        lua::Stack::push(L, haylen::input::Controls::mouseButtonName(input.mouseButton));
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::input::MouseButton>::name(input.mouseButton));
         lua_setfield(L, -2, "button");
         break;
     case haylen::platform::Event::Type::MouseScroll:

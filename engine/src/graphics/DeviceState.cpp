@@ -49,7 +49,7 @@ void DeviceState::settleColorSpace(Texture::Options& options, gpu::Device::Pixel
 
     if (gpu::ImageInfo::isSrgb(format)) {
         if (options.colorSpace == Texture::ColorSpace::Linear) {
-            const std::string_view name = std::ranges::find(gpu::Device::kPixelFormatNames, format, &std::pair<std::string_view, gpu::Device::PixelFormat>::second)->first;
+            const std::string_view name = core::EnumNames<gpu::Device::PixelFormat>::name(format);
             throw std::invalid_argument(std::format("A texture in the format \"{}\" holds colors of sRGB that the GPU decodes as it samples them, so it takes the color space \"srgb\", not \"linear\".", name));
         }
 

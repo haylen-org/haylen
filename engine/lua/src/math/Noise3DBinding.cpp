@@ -10,28 +10,6 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::math::Noise3D::Basis> {
-    static std::optional<haylen::math::Noise3D::Basis> fromName(std::string_view name) {
-        return haylen::math::Noise3D::basisFromName(name);
-    }
-    static std::string_view name(haylen::math::Noise3D::Basis value) {
-        return haylen::math::Noise3D::basisName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::math::Noise3D::Fractal> {
-    static std::optional<haylen::math::Noise3D::Fractal> fromName(std::string_view name) {
-        return haylen::math::Noise3D::fractalFromName(name);
-    }
-    static std::string_view name(haylen::math::Noise3D::Fractal value) {
-        return haylen::math::Noise3D::fractalName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::math {
 
 int Noise3DBinding::newNoise(lua_State* L) {

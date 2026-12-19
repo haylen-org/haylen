@@ -10,19 +10,8 @@
 
 namespace haylen::math {
 
-const std::array<std::pair<std::string_view, Spline2D::Kind>, 3> Spline2D::kKindNames{{{"catmullRom", Kind::CatmullRom}, {"bezier", Kind::Bezier}, {"bSpline", Kind::BSpline}}};
-
 Spline2D::Spline2D(std::vector<Vec2> controlPoints, Kind curveKind, bool loop) : points(std::move(controlPoints)), kind(curveKind), closed(loop), segmentCount(countSegments(points.size(), curveKind, loop)) {
     measure();
-}
-
-std::optional<Spline2D::Kind> Spline2D::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKindNames, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKindNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Spline2D::kindName(Kind value) noexcept {
-    return std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second)->first;
 }
 
 std::size_t Spline2D::countSegments(std::size_t pointCount, Kind curveKind, bool loop) {

@@ -103,7 +103,7 @@ bool Debugger::halt(const Tracer::Halt& value) {
     stack = std::make_unique<HaltedStack>(value.thread, value.level);
     next = Resume::None;
 
-    haylen::core::Json body{{"reason", Tracer::kReasonNames[static_cast<std::size_t>(value.reason)]}, {"threadId", kThreadId}, {"allThreadsStopped", true}};
+    haylen::core::Json body{{"reason", Tracer::ProtocolReasons::name(value.reason)}, {"threadId", kThreadId}, {"allThreadsStopped", true}};
     if (!value.text.empty()) {
         body["text"] = value.text;
         body["description"] = value.text;

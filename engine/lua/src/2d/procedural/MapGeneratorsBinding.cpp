@@ -31,40 +31,6 @@ template <> struct Type<haylen::procedural2d::WaveFunctionCollapse::Rules> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::procedural2d::Dungeon::Method> {
-    static std::optional<haylen::procedural2d::Dungeon::Method> fromName(std::string_view name) {
-        return haylen::procedural2d::Dungeon::methodFromName(name);
-    }
-
-    static std::string_view name(haylen::procedural2d::Dungeon::Method value) {
-        return haylen::procedural2d::Dungeon::methodName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::procedural2d::Maze::Algorithm> {
-    static std::optional<haylen::procedural2d::Maze::Algorithm> fromName(std::string_view name) {
-        return haylen::procedural2d::Maze::algorithmFromName(name);
-    }
-
-    static std::string_view name(haylen::procedural2d::Maze::Algorithm value) {
-        return haylen::procedural2d::Maze::algorithmName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::procedural2d::WaveFunctionCollapse::Direction> {
-    static std::optional<haylen::procedural2d::WaveFunctionCollapse::Direction> fromName(std::string_view name) {
-        return haylen::procedural2d::WaveFunctionCollapse::directionFromName(name);
-    }
-
-    static std::string_view name(haylen::procedural2d::WaveFunctionCollapse::Direction value) {
-        return haylen::procedural2d::WaveFunctionCollapse::directionName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::procedural2d {
 
 haylen::procedural2d::CellularAutomaton::Options MapGeneratorsBinding::readCaves(lua_State* L, int index) {

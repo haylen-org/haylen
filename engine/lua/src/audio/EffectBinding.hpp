@@ -12,7 +12,6 @@
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/audio/Reverb.hpp"
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
 
 namespace haylen::lua {
@@ -38,14 +37,6 @@ template <> struct Type<haylen::audio::Limiter> {
 };
 
 } // namespace haylen::lua
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::audio::Filter::Kind> : EnumTable<haylen::audio::Filter::Kind> {
-    static constexpr std::array<Entry, 7> kNames{{{"lowpass", Value::Lowpass}, {"highpass", Value::Highpass}, {"bandpass", Value::Bandpass}, {"notch", Value::Notch}, {"peak", Value::Peak}, {"lowShelf", Value::LowShelf}, {"highShelf", Value::HighShelf}}};
-};
-
-} // namespace haylen::core
 
 namespace haylen::lua::audio {
 

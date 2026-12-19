@@ -27,6 +27,7 @@
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -126,9 +127,6 @@ class World final {
 
     // Throws `std::invalid_argument` for a time of a step that is negative or not a number.
     static void checkStepTime(float deltaSeconds);
-
-    [[nodiscard]] static std::optional<StepPhase> stepPhaseFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view stepPhaseName(StepPhase value) noexcept;
 
     // Runs the hooks before the step, advances the world, breaks the joints loaded past their limits, records the transforms of the bodies that moved when the world interpolates and runs the hooks after the step. Throws `std::invalid_argument` for a negative time or one that is not a number.
     void step(float deltaSeconds);
@@ -326,7 +324,6 @@ class World final {
     };
 
     static debug::ObjectCounter& bodyCounter;
-    static const std::array<std::pair<std::string_view, StepPhase>, 2> kStepPhaseNames;
 
     // Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] Simulation& getSimulation() const;
@@ -454,3 +451,11 @@ class World final {
 };
 
 } // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::World::StepPhase> : EnumTable<haylen::physics3d::World::StepPhase> {
+    static constexpr std::array<Entry, 2> kNames{{{"before", Value::Before}, {"after", Value::After}}};
+};
+
+} // namespace haylen::core

@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "haylen/3d/animation/Clip3D.hpp"
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 
 namespace haylen::animation3d {
@@ -99,12 +99,7 @@ class ClipPlayer3D final {
     // Reports that a player of `Loop::Once` reached the end it plays toward.
     core::Signal<> completed;
 
-    [[nodiscard]] static std::optional<Loop> loopFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view loopName(Loop value) noexcept;
-
   private:
-    static const std::array<std::pair<std::string_view, Loop>, 3> kLoopNames;
-
     // The length of one cycle of the phase: the duration, or twice it for a player that turns at the ends.
     [[nodiscard]] float getPeriod() const noexcept;
     [[nodiscard]] float timeOfPhase(float value) const noexcept;
@@ -140,13 +135,8 @@ class ClipPlayer3D final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<animation3d::ClipPlayer3D::Loop> {
-    static std::optional<animation3d::ClipPlayer3D::Loop> fromName(std::string_view name) {
-        return animation3d::ClipPlayer3D::loopFromName(name);
-    }
-    static std::string_view name(animation3d::ClipPlayer3D::Loop value) {
-        return animation3d::ClipPlayer3D::loopName(value);
-    }
+template <> struct EnumNames<haylen::animation3d::ClipPlayer3D::Loop> : EnumTable<haylen::animation3d::ClipPlayer3D::Loop> {
+    static constexpr std::array<Entry, 3> kNames{{{"loop", Value::Loop}, {"once", Value::Once}, {"pingPong", Value::PingPong}}};
 };
 
 } // namespace haylen::core

@@ -61,9 +61,9 @@ TEST(VariantTest, NamesTheKindItHoldsWhenReadAsAnother) {
         EXPECT_STREQ(error.what(), "Expected a value of the kind \"number\", but got one of the kind \"string\".");
     }
 
-    EXPECT_EQ(Variant::kindName(Variant::Kind::Vec2), "vec2");
-    EXPECT_EQ(Variant::kindFromName("color"), Variant::Kind::Color);
-    EXPECT_FALSE(Variant::kindFromName("table").has_value());
+    EXPECT_EQ(core::EnumNames<Variant::Kind>::name(Variant::Kind::Vec2), "vec2");
+    EXPECT_EQ(core::EnumNames<Variant::Kind>::fromName("color"), Variant::Kind::Color);
+    EXPECT_FALSE(core::EnumNames<Variant::Kind>::fromName("table").has_value());
 }
 
 // A list keeps its values in order and a map keeps its values by key, in ascending order of the keys, and both compare by what they hold.
@@ -96,8 +96,8 @@ TEST(VariantTest, HoldsListsAndMapsOfValues) {
         EXPECT_STREQ(error.what(), "A map holds the key \"level\" twice.");
     }
 
-    EXPECT_EQ(Variant::kindFromName("list"), Variant::Kind::List);
-    EXPECT_EQ(Variant::kindName(Variant::Kind::Map), "map");
+    EXPECT_EQ(core::EnumNames<Variant::Kind>::fromName("list"), Variant::Kind::List);
+    EXPECT_EQ(core::EnumNames<Variant::Kind>::name(Variant::Kind::Map), "map");
 }
 
 // Tools copy values of every kind many times a frame, so only making a text, a list or a map allocates.

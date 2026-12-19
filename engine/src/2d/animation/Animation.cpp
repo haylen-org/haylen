@@ -9,28 +9,6 @@
 
 namespace haylen::animation2d {
 
-const std::array<std::pair<std::string_view, Animation::Loop>, 3> Animation::kLoopNames{{{"loop", Loop::Loop}, {"once", Loop::Once}, {"pingPong", Loop::PingPong}}};
-
-std::optional<Animation::Loop> Animation::loopFromName(std::string_view name) noexcept {
-    for (const auto& [text, mode] : kLoopNames) {
-        if (text == name) {
-            return mode;
-        }
-    }
-
-    return std::nullopt;
-}
-
-std::string_view Animation::loopName(Loop mode) noexcept {
-    for (const auto& [text, value] : kLoopNames) {
-        if (value == mode) {
-            return text;
-        }
-    }
-
-    return kLoopNames.front().first;
-}
-
 Animation Animation::fromGrid(graphics::Texture image, const GridOptions& options) {
     if (!image.isValid() || options.frameSize.x <= 0.0F || options.frameSize.y <= 0.0F || options.framesPerSecond <= 0.0F) {
         throw std::invalid_argument("A grid animation needs a texture, a positive frame size and a positive frame rate.");

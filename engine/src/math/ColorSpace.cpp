@@ -6,17 +6,6 @@
 
 namespace haylen::math {
 
-const std::array<std::pair<std::string_view, ColorSpace::Kind>, 3> ColorSpace::kKindNames{{{"srgb", Kind::Srgb}, {"displayP3", Kind::DisplayP3}, {"hdr10", Kind::Hdr10}}};
-
-std::optional<ColorSpace::Kind> ColorSpace::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKindNames, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKindNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view ColorSpace::kindName(Kind value) noexcept {
-    return std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second)->first;
-}
-
 // The curve runs in double precision, so its ends land exactly on 0 and 1.
 float ColorSpace::encodeSrgb(float linear) noexcept {
     const double magnitude = std::fabs(linear);

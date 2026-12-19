@@ -14,16 +14,6 @@ const std::array<std::pair<std::uint64_t, Accessor::ComponentType>, 6> FormatNam
     {5126, Accessor::ComponentType::Float},
 }};
 
-const std::array<std::pair<std::string_view, Accessor::Type>, 7> FormatNames::kAccessorTypes{{
-    {"SCALAR", Accessor::Type::Scalar},
-    {"VEC2", Accessor::Type::Vec2},
-    {"VEC3", Accessor::Type::Vec3},
-    {"VEC4", Accessor::Type::Vec4},
-    {"MAT2", Accessor::Type::Mat2},
-    {"MAT3", Accessor::Type::Mat3},
-    {"MAT4", Accessor::Type::Mat4},
-}};
-
 const std::array<std::pair<std::uint64_t, Sampler::Filter>, 6> FormatNames::kFilters{{
     {9728, Sampler::Filter::Nearest},
     {9729, Sampler::Filter::Linear},
@@ -39,30 +29,6 @@ const std::array<std::pair<std::uint64_t, Sampler::Wrap>, 3> FormatNames::kWraps
     {10497, Sampler::Wrap::Repeat},
 }};
 
-const std::array<std::pair<std::string_view, Material::AlphaMode>, 3> FormatNames::kAlphaModes{{
-    {"OPAQUE", Material::AlphaMode::Opaque},
-    {"MASK", Material::AlphaMode::Mask},
-    {"BLEND", Material::AlphaMode::Blend},
-}};
-
-const std::array<std::pair<std::string_view, Camera::Type>, 2> FormatNames::kCameraTypes{{
-    {"perspective", Camera::Type::Perspective},
-    {"orthographic", Camera::Type::Orthographic},
-}};
-
-const std::array<std::pair<std::string_view, Animation::Interpolation>, 3> FormatNames::kInterpolations{{
-    {"STEP", Animation::Interpolation::Step},
-    {"LINEAR", Animation::Interpolation::Linear},
-    {"CUBICSPLINE", Animation::Interpolation::CubicSpline},
-}};
-
-const std::array<std::pair<std::string_view, Animation::Path>, 4> FormatNames::kPaths{{
-    {"translation", Animation::Path::Translation},
-    {"rotation", Animation::Path::Rotation},
-    {"scale", Animation::Path::Scale},
-    {"weights", Animation::Path::Weights},
-}};
-
 // The media types of images that only an extension enables, with that extension.
 const std::array<std::pair<std::string_view, std::string_view>, 3> FormatNames::kImageExtensions{{
     {"image/webp", "EXT_texture_webp"},
@@ -72,10 +38,6 @@ const std::array<std::pair<std::string_view, std::string_view>, 3> FormatNames::
 
 std::optional<Accessor::ComponentType> FormatNames::findComponentType(std::uint64_t value) noexcept {
     return lookUp(kComponentTypes, value);
-}
-
-std::optional<Accessor::Type> FormatNames::findAccessorType(std::string_view name) noexcept {
-    return lookUp(kAccessorTypes, name);
 }
 
 std::optional<BufferView::Target> FormatNames::findTarget(std::uint64_t value) noexcept {
@@ -98,29 +60,8 @@ std::optional<Sampler::Wrap> FormatNames::findWrap(std::uint64_t value) noexcept
     return lookUp(kWraps, value);
 }
 
-std::optional<Material::AlphaMode> FormatNames::findAlphaMode(std::string_view name) noexcept {
-    return lookUp(kAlphaModes, name);
-}
-
-std::optional<Camera::Type> FormatNames::findCameraType(std::string_view name) noexcept {
-    return lookUp(kCameraTypes, name);
-}
-
-std::optional<Animation::Interpolation> FormatNames::findInterpolation(std::string_view name) noexcept {
-    return lookUp(kInterpolations, name);
-}
-
-std::optional<Animation::Path> FormatNames::findPath(std::string_view name) noexcept {
-    return lookUp(kPaths, name);
-}
-
 std::string FormatNames::describeFormat(Accessor::Type type, Accessor::ComponentType componentType, bool normalized) {
-    std::string_view typeName;
-    for (const auto& [name, value] : kAccessorTypes) {
-        if (value == type) {
-            typeName = name;
-        }
-    }
+    const std::string_view typeName = AccessorTypes::name(type);
 
     std::string_view component;
     switch (componentType) {

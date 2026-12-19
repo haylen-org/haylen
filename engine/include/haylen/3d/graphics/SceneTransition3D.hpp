@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/gpu/Device.hpp"
 
@@ -22,13 +23,6 @@ class SceneTransition3D final : public core::TransitionEffect {
         // The pixels of the incoming scene come in in random order, the nearest surfaces first.
         DepthDissolve,
     };
-
-    // The name of every kind, under which the 3D graphics plugin offers it to the scene manager.
-    static constexpr std::array<std::pair<std::string_view, Kind>, 3> kKindNames{{
-        {"depthBlend", Kind::DepthBlend},
-        {"depthWipe", Kind::DepthWipe},
-        {"depthDissolve", Kind::DepthDissolve},
-    }};
 
     // An effect of the kind that passes through the color of the options, with images whose depth takes the format of the 3D renderer, or no depth on a device that samples no depth image of that format.
     SceneTransition3D(Kind value, const Options& look, std::optional<gpu::Device::PixelFormat> depth) noexcept : kind(value), options(look), depthFormat(depth) {}
@@ -51,3 +45,15 @@ class SceneTransition3D final : public core::TransitionEffect {
 };
 
 } // namespace haylen::graphics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::SceneTransition3D::Kind> : EnumTable<haylen::graphics3d::SceneTransition3D::Kind> {
+    static constexpr std::array<Entry, 3> kNames{{
+        {"depthBlend", Value::DepthBlend},
+        {"depthWipe", Value::DepthWipe},
+        {"depthDissolve", Value::DepthDissolve},
+    }};
+};
+
+} // namespace haylen::core

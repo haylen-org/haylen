@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::core {
@@ -24,7 +25,6 @@ class AppError final : public std::runtime_error {
         ExecutionBudget,
         Memory,
     };
-    static constexpr std::array<std::string_view, 6> kCodeNames = {"runtime", "syntax", "package", "asset", "executionBudget", "memory"};
 
     struct Frame {
         // Whether the frame runs code of a script, a native function or the main chunk of a script.
@@ -33,7 +33,6 @@ class AppError final : public std::runtime_error {
             Native,
             Main,
         };
-        static constexpr std::array<std::string_view, 3> kKindNames = {"script", "native", "main"};
 
         // The chunk as the script runtime shows it, such as `source/main.lua`, or `[C]` for native functions.
         std::string source;
@@ -96,6 +95,14 @@ class AppError final : public std::runtime_error {
     std::vector<Frame> frames;
     Code code = Code::Runtime;
     std::string callback;
+};
+
+template <> struct EnumNames<haylen::core::AppError::Code> : EnumTable<haylen::core::AppError::Code> {
+    static constexpr std::array<Entry, 6> kNames{{{"runtime", Value::Runtime}, {"syntax", Value::Syntax}, {"package", Value::Package}, {"asset", Value::Asset}, {"executionBudget", Value::ExecutionBudget}, {"memory", Value::Memory}}};
+};
+
+template <> struct EnumNames<haylen::core::AppError::Frame::Kind> : EnumTable<haylen::core::AppError::Frame::Kind> {
+    static constexpr std::array<Entry, 3> kNames{{{"script", Value::Script}, {"native", Value::Native}, {"main", Value::Main}}};
 };
 
 } // namespace haylen::core

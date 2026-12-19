@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "2d/tiled/MapParser.hpp"
+#include "2d/tiled/TiledNames.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::tiled {
@@ -263,10 +264,9 @@ AutoMapper::Match AutoMapper::matchOf(const Map& map, std::uint32_t gid) {
     }
 
     const std::string type = tile->properties.getString("MatchType", "");
-    for (const auto& [name, match] : {std::pair{"Empty", Match::Empty}, std::pair{"Ignore", Match::Ignore}, std::pair{"NonEmpty", Match::NonEmpty}, std::pair{"Other", Match::Other}, std::pair{"Negate", Match::Negate}}) {
-        if (type == name) {
-            return match;
-        }
+    const std::optional<Match> match = TiledNames::MatchTypes::fromName(type);
+    if (match) {
+        return *match;
     }
 
     throw std::invalid_argument("The automapping tile type \"" + type + "\" is unknown. It is \"Empty\", \"Ignore\", \"NonEmpty\", \"Other\" or \"Negate\".");

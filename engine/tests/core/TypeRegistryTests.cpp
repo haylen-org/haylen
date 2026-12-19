@@ -26,8 +26,6 @@ class TypeRegistryTest : public ::testing::Test {
         Running,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Mode>, 2> kModeNames{{{"idle", Mode::Idle}, {"running", Mode::Running}}};
-
   protected:
     // A base whose pointer differs from the pointer of the type that derives from it, since the first base of that type comes before it.
     class Label {
@@ -153,25 +151,8 @@ class TypeRegistryTest : public ::testing::Test {
     TypeRegistry registry;
 };
 
-template <> struct EnumNames<TypeRegistryTest::Mode> {
-    static std::optional<TypeRegistryTest::Mode> fromName(std::string_view name) {
-        for (const auto& [text, value] : TypeRegistryTest::kModeNames) {
-            if (text == name) {
-                return value;
-            }
-        }
-
-        return std::nullopt;
-    }
-    static std::string_view name(TypeRegistryTest::Mode value) {
-        for (const auto& [text, mode] : TypeRegistryTest::kModeNames) {
-            if (mode == value) {
-                return text;
-            }
-        }
-
-        return {};
-    }
+template <> struct EnumNames<TypeRegistryTest::Mode> : EnumTable<TypeRegistryTest::Mode> {
+    static constexpr std::array<Entry, 2> kNames{{{"idle", Value::Idle}, {"running", Value::Running}}};
 };
 
 void TypeRegistryTest::Marker::describe(TypeBuilder<Marker>& type) {

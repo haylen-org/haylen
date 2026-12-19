@@ -31,16 +31,6 @@ Gradient Gradient::fromColors(std::span<const math::Color> colors, Kind gradient
     return Gradient(std::move(spread), gradientKind);
 }
 
-std::optional<Gradient::Kind> Gradient::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKindNames, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKindNames.end() ? std::optional<Kind>(found->second) : std::nullopt;
-}
-
-std::string_view Gradient::kindName(Kind value) noexcept {
-    const auto found = std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second);
-    return found != kKindNames.end() ? found->first : std::string_view{};
-}
-
 void Gradient::setAngle(float value) {
     if (!std::isfinite(value)) {
         throw std::invalid_argument("A gradient needs a finite angle.");

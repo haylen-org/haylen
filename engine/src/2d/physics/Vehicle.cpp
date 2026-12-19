@@ -12,17 +12,6 @@
 
 namespace haylen::physics2d {
 
-const std::array<std::pair<std::string_view, Vehicle::Drive>, 3> Vehicle::kDriveNames{{{"rear", Drive::Rear}, {"front", Drive::Front}, {"all", Drive::All}}};
-
-std::optional<Vehicle::Drive> Vehicle::driveFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kDriveNames, name, &std::pair<std::string_view, Drive>::first);
-    return found != kDriveNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Vehicle::driveName(Drive value) noexcept {
-    return std::ranges::find(kDriveNames, value, &std::pair<std::string_view, Drive>::second)->first;
-}
-
 Vehicle::Vehicle(World& owner, const Options& settings) : world(owner), options(settings) {
     const bool sized = options.chassisSize.x > 0.0F && options.chassisSize.y > 0.0F && options.wheelRadius > 0.0F;
     const bool driven = options.acceleration > 0.0F && options.topSpeed > 0.0F && options.brakeAcceleration > 0.0F;

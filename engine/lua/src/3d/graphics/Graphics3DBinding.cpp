@@ -89,7 +89,7 @@ int Graphics3DBinding::features(lua_State* L) {
 
     lua_newtable(L);
     lua_Integer place = 1;
-    for (const std::string_view feature : haylen::graphics3d::Features3D::kNames) {
+    for (const std::string_view feature : haylen::graphics3d::Features3D::kFeatures) {
         if (declared.has(feature)) {
             lua_pushlstring(L, feature.data(), feature.size());
             lua_rawseti(L, -2, place++);

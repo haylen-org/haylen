@@ -6,6 +6,8 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
+
 namespace haylen::localization {
 
 // Picks the plural category of a count by the rules of a language, the categories of the Unicode plural rules: `zero`, `one`, `two`, `few`, `many` and `other`. Cardinal rules count things, as in "3 apples", and ordinal rules rank them, as in "3rd". A language without rules of its own, or without ordinal rules, uses `other` for every count. The language is a tag in the canonical form that `Catalog::normalizeTag` returns.
@@ -23,9 +25,6 @@ class PluralRules final {
     [[nodiscard]] static Category select(std::string_view language, double count) noexcept;
     [[nodiscard]] static Category selectOrdinal(std::string_view language, double count) noexcept;
 
-    [[nodiscard]] static std::optional<Category> categoryFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view categoryName(Category value) noexcept;
-
   private:
     // The operands of the Unicode rules: the absolute value, its integer digits, the count of its visible fraction digits and those digits with and without trailing zeros, as the shortest decimal form of the count shows them.
     struct Operands {
@@ -42,8 +41,6 @@ class PluralRules final {
         }
     };
 
-    static const std::array<std::pair<std::string_view, Category>, 6> kCategoryNames;
-
     [[nodiscard]] static Operands operandsOf(double count) noexcept;
     [[nodiscard]] static std::string_view baseOf(std::string_view language) noexcept;
     [[nodiscard]] static bool inRange(std::uint64_t value, std::uint64_t low, std::uint64_t high) noexcept {
@@ -52,3 +49,11 @@ class PluralRules final {
 };
 
 } // namespace haylen::localization
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::localization::PluralRules::Category> : EnumTable<haylen::localization::PluralRules::Category> {
+    static constexpr std::array<Entry, 6> kNames{{{"zero", Value::Zero}, {"one", Value::One}, {"two", Value::Two}, {"few", Value::Few}, {"many", Value::Many}, {"other", Value::Other}}};
+};
+
+} // namespace haylen::core

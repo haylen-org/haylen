@@ -104,9 +104,9 @@ TEST_F(ShapeRecordTest, PacksTheFieldsTheShapeProgramReads) {
 TEST_F(ShapeRecordTest, PacksItsKind) {
     EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.kind = Shape::Kind::Ellipse, .bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F), 38), 1U);
     EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F), 38), 0U);
-    EXPECT_EQ(Shape::kindFromName("ellipse"), Shape::Kind::Ellipse);
-    EXPECT_EQ(Shape::kindName(Shape::Kind::Rectangle), "rectangle");
-    EXPECT_FALSE(Shape::kindFromName("oval").has_value());
+    EXPECT_EQ(core::EnumNames<Shape::Kind>::fromName("ellipse"), Shape::Kind::Ellipse);
+    EXPECT_EQ(core::EnumNames<Shape::Kind>::name(Shape::Kind::Rectangle), "rectangle");
+    EXPECT_FALSE(core::EnumNames<Shape::Kind>::fromName("oval").has_value());
 }
 
 // The fade of an edge spans one pixel of the destination, so the quad of a shape reaches one pixel past its edge, plus half its softness, whatever the zoom of the canvas and the density of the screen.

@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "gpu/ImageInfo.hpp"
+#include "graphics/ShaderPackageUniformTypes.hpp"
 
 namespace haylen::graphics {
 
@@ -40,7 +41,7 @@ bool ShaderValues::set(const Shader& shader, std::string_view name, std::span<co
     const std::size_t expected = getCount(uniform);
     if (numbers.size() != expected) {
         const std::string shape = uniform.count > 1 ? std::format("an array of {}", uniform.count) : std::string("a");
-        throw std::invalid_argument(std::format("The uniform \"{}\" is {} \"{}\", which takes {} numbers, not {}.", name, shape, Shader::uniformTypeName(uniform.type), expected, numbers.size()));
+        throw std::invalid_argument(std::format("The uniform \"{}\" is {} \"{}\", which takes {} numbers, not {}.", name, shape, ShaderPackageUniformTypes::name(uniform.type), expected, numbers.size()));
     }
 
     if (!std::ranges::all_of(numbers, [](float number) { return std::isfinite(number); })) {

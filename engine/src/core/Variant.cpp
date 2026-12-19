@@ -221,18 +221,8 @@ HaylenVariantMap Variant::getContractMap() const {
     return {.keys = map.contractKeys.data(), .values = map.contractValues.data(), .count = map.contractValues.size()};
 }
 
-std::string_view Variant::kindName(Kind value) noexcept {
-    const auto found = std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second);
-    return found != kKindNames.end() ? found->first : std::string_view{};
-}
-
-std::optional<Variant::Kind> Variant::kindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kKindNames, name, &std::pair<std::string_view, Kind>::first);
-    return found != kKindNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
 void Variant::throwWrongKind(Kind expected) const {
-    throw std::invalid_argument(std::format("Expected a value of the kind \"{}\", but got one of the kind \"{}\".", kindName(expected), kindName(getKind())));
+    throw std::invalid_argument(std::format("Expected a value of the kind \"{}\", but got one of the kind \"{}\".", core::EnumNames<Kind>::name(expected), core::EnumNames<Kind>::name(getKind())));
 }
 
 void Variant::throwOutOfRange(std::int64_t value) {

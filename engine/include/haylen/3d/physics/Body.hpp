@@ -10,6 +10,7 @@
 
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
@@ -162,13 +163,6 @@ class Body final {
     // A handle names its world by the key of its slot and generation, which `World` hands out, and its body by the id of the simulation.
     Body(World* owner, std::uint64_t worldKey, std::uint32_t bodyId) noexcept : world(owner), key(worldKey), id(bodyId) {}
 
-    [[nodiscard]] static std::optional<Type> typeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view typeName(Type value) noexcept;
-    [[nodiscard]] static std::optional<MotionQuality> motionQualityFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view motionQualityName(MotionQuality value) noexcept;
-    [[nodiscard]] static std::optional<CombineRule> combineRuleFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view combineRuleName(CombineRule value) noexcept;
-
     [[nodiscard]] bool isValid() const noexcept;
 
     // Destroys the body with the joints that hold it. Destroying a destroyed body does nothing. The body of a character or a vehicle goes with its owner, so destroying it, changing its type or changing its shape throws `std::logic_error`.
@@ -297,10 +291,6 @@ class Body final {
     }
 
   private:
-    static const std::array<std::pair<std::string_view, Type>, 3> kTypeNames;
-    static const std::array<std::pair<std::string_view, MotionQuality>, 2> kMotionQualityNames;
-    static const std::array<std::pair<std::string_view, CombineRule>, 4> kCombineRuleNames;
-
     // A rotation may be off a length of one by this much.
     static constexpr float kRotationTolerance = 1.0e-3F;
 
@@ -326,3 +316,19 @@ class Body final {
 };
 
 } // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::Body::Type> : EnumTable<haylen::physics3d::Body::Type> {
+    static constexpr std::array<Entry, 3> kNames{{{"static", Value::Static}, {"kinematic", Value::Kinematic}, {"dynamic", Value::Dynamic}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::Body::MotionQuality> : EnumTable<haylen::physics3d::Body::MotionQuality> {
+    static constexpr std::array<Entry, 2> kNames{{{"discrete", Value::Discrete}, {"linearCast", Value::LinearCast}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::Body::CombineRule> : EnumTable<haylen::physics3d::Body::CombineRule> {
+    static constexpr std::array<Entry, 4> kNames{{{"average", Value::Average}, {"minimum", Value::Minimum}, {"multiply", Value::Multiply}, {"maximum", Value::Maximum}}};
+};
+
+} // namespace haylen::core

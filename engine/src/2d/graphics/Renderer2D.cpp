@@ -43,12 +43,11 @@
 namespace haylen::graphics2d {
 
 const Renderer2D::CanvasOptions Renderer2D::kDefaultCanvas{};
-const std::array<std::pair<std::string_view, Renderer2D::CanvasKind>, 3> Renderer2D::kCanvasKindNames{{{"world", CanvasKind::World}, {"screen", CanvasKind::Screen}, {"target", CanvasKind::Target}}};
 
 const Renderer2D::MetaballStyle Renderer2D::kDefaultMetaballs{};
 
 std::string_view Renderer2D::canvasKindName(CanvasKind value) noexcept {
-    return std::ranges::find(kCanvasKindNames, value, &std::pair<std::string_view, CanvasKind>::second)->first;
+    return core::EnumNames<CanvasKind>::name(value);
 }
 
 std::vector<std::uint8_t> Renderer2D::radialFalloff(int size) {
@@ -241,8 +240,7 @@ void Renderer2D::requireBlendedColor(const graphics::RenderTarget& target) const
         return;
     }
 
-    const auto named = std::ranges::find(gpu::Device::kPixelFormatNames, format, &std::pair<std::string_view, gpu::Device::PixelFormat>::second);
-    throw std::invalid_argument(std::format("A canvas draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", named->first, state->device.getApiName()));
+    throw std::invalid_argument(std::format("A canvas draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", core::EnumNames<gpu::Device::PixelFormat>::name(format), state->device.getApiName()));
 }
 
 void Renderer2D::draw(const Sprite& sprite) {
@@ -914,16 +912,6 @@ const Renderer2D::CanvasOptions& Renderer2D::getCanvasOptions() const {
 
 Renderer2D::CanvasKind Renderer2D::getCanvasKind() const {
     return state->getCanvas().kind;
-}
-
-std::optional<Renderer2D::MaskMode> Renderer2D::maskModeFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kMaskModeNames, name, &std::pair<std::string_view, MaskMode>::first);
-    return found != kMaskModeNames.end() ? std::optional<MaskMode>(found->second) : std::nullopt;
-}
-
-std::string_view Renderer2D::maskModeName(MaskMode value) noexcept {
-    const auto found = std::ranges::find(kMaskModeNames, value, &std::pair<std::string_view, MaskMode>::second);
-    return found != kMaskModeNames.end() ? found->first : std::string_view{};
 }
 
 // The canvas of a group shares the view and the options of the canvas it draws over, without a clear color, lighting or post-processing, and renders into an image with the pixel size of its pass.

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -25,9 +26,6 @@ class ColorSpace final {
     static constexpr float kReferenceWhite = 203.0F;
     // The brightest light that the signal of HDR10 carries, in nits.
     static constexpr float kPeakNits = 10000.0F;
-
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
 
     // The transfer curve of sRGB, which Display P3 shares, from linear light to the encoded value and back. It mirrors below 0 and continues above 1, so the channels of HDR and wide colors keep their values through a round trip.
     [[nodiscard]] static float encodeSrgb(float linear) noexcept;
@@ -52,8 +50,6 @@ class ColorSpace final {
     [[nodiscard]] static Color decode(const Color& signal, Kind output, float referenceWhite = kReferenceWhite);
 
   private:
-    static const std::array<std::pair<std::string_view, Kind>, 3> kKindNames;
-
     // The constants of the curve of SMPTE ST 2084, which works on light as a share of `kPeakNits`.
     static constexpr float kPqM1 = 0.1593017578125F;
     static constexpr float kPqM2 = 78.84375F;
@@ -75,3 +71,11 @@ class ColorSpace final {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::ColorSpace::Kind> : EnumTable<haylen::math::ColorSpace::Kind> {
+    static constexpr std::array<Entry, 3> kNames{{{"srgb", Value::Srgb}, {"displayP3", Value::DisplayP3}, {"hdr10", Value::Hdr10}}};
+};
+
+} // namespace haylen::core

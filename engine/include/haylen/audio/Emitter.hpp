@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -41,3 +42,11 @@ struct Emitter {
 };
 
 } // namespace haylen::audio
+
+namespace haylen::core {
+
+template <> struct EnumNames<audio::Emitter::Space> : EnumTable<audio::Emitter::Space> {
+    static constexpr std::array<Entry, 2> kNames{{{"plane", Value::Plane}, {"world", Value::World}}};
+};
+
+} // namespace haylen::core

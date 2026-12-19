@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Tween.hpp"
 
 namespace haylen::core {
@@ -98,6 +99,10 @@ class Timeline final : public Tween {
     float duration = 0.0F;
     float lastStepStart = 0.0F;
     int walking = 0;
+};
+
+template <> struct EnumNames<Timeline::StaggerOrigin> : EnumTable<Timeline::StaggerOrigin> {
+    static constexpr std::array<Entry, 3> kNames{{{"start", Value::Start}, {"end", Value::End}, {"center", Value::Center}}};
 };
 
 } // namespace haylen::core

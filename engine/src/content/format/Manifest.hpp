@@ -9,6 +9,8 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
+
 #include "content/crypto/Aead.hpp"
 #include "content/crypto/ContentKey.hpp"
 #include "content/crypto/Digest.hpp"
@@ -101,3 +103,11 @@ class Manifest final {
 };
 
 } // namespace haylen::content
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::content::Manifest::Domain> : EnumTable<haylen::content::Manifest::Domain> {
+    static constexpr std::array<Entry, 2> kNames{{{"app", Value::App}, {"content", Value::Content}}};
+};
+
+} // namespace haylen::core

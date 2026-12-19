@@ -12,8 +12,6 @@
 
 namespace haylen::ai {
 
-const std::array<std::pair<std::string_view, InfluenceMap::Falloff>, 3> InfluenceMap::kFalloffNames{{{"constant", Falloff::Constant}, {"linear", Falloff::Linear}, {"quadratic", Falloff::Quadratic}}};
-
 InfluenceMap::InfluenceMap(int columns, int rows, float size, math::Vec2 corner) : width(columns), height(rows), cellSize(size), origin(corner) {
     if (columns < 1 || rows < 1 || !std::isfinite(size) || size <= 0.0F) {
         throw std::invalid_argument("An influence map needs at least one cell on each side and a finite cell size above 0.");
@@ -24,15 +22,6 @@ InfluenceMap::InfluenceMap(int columns, int rows, float size, math::Vec2 corner)
     }
 
     values.assign(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows), 0.0F);
-}
-
-std::optional<InfluenceMap::Falloff> InfluenceMap::falloffFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFalloffNames, name, &std::pair<std::string_view, Falloff>::first);
-    return found != kFalloffNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view InfluenceMap::falloffName(Falloff value) noexcept {
-    return std::ranges::find(kFalloffNames, value, &std::pair<std::string_view, Falloff>::second)->first;
 }
 
 void InfluenceMap::checkCell(int column, int row) const {

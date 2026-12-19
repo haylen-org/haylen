@@ -79,8 +79,8 @@ TEST_F(PolygonTest, OffsetGrowsAndShrinks) {
     // A bevel cuts each corner straight between the grown sides, and a square join cuts it at the offset distance from the corner.
     EXPECT_NEAR(area(Polygon::offset(shape, 1.0F, Polygon::Join::Bevel)), 142.0F, 1e-2F);
     EXPECT_NEAR(area(Polygon::offset(shape, 1.0F, Polygon::Join::Square)), 132.0F + 8.0F * std::numbers::sqrt2_v<float>, 0.05F);
-    EXPECT_EQ(Polygon::joinFromName("square"), Polygon::Join::Square);
-    EXPECT_EQ(Polygon::joinName(Polygon::Join::Bevel), "bevel");
+    EXPECT_EQ(core::EnumNames<Polygon::Join>::fromName("square"), Polygon::Join::Square);
+    EXPECT_EQ(core::EnumNames<Polygon::Join>::name(Polygon::Join::Bevel), "bevel");
 }
 
 TEST_F(PolygonTest, SimplifyDropsPointsWithinTheTolerance) {
@@ -309,8 +309,8 @@ TEST(SplineTest, RejectsWrongPointCounts) {
     EXPECT_THROW(Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}, {2.0F, 0.0F}}, Spline2D::Kind::Bezier), std::invalid_argument);
     EXPECT_THROW(Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}}, Spline2D::Kind::BSpline, true), std::invalid_argument);
     EXPECT_THROW((void)Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}}).sampleByDistance(0.0F), std::invalid_argument);
-    EXPECT_EQ(Spline2D::kindFromName("bSpline"), Spline2D::Kind::BSpline);
-    EXPECT_EQ(Spline2D::kindName(Spline2D::Kind::CatmullRom), "catmullRom");
+    EXPECT_EQ(core::EnumNames<Spline2D::Kind>::fromName("bSpline"), Spline2D::Kind::BSpline);
+    EXPECT_EQ(core::EnumNames<Spline2D::Kind>::name(Spline2D::Kind::CatmullRom), "catmullRom");
 }
 
 TEST(SplineTest, RefusesToSampleMorePointsThanItsBound) {

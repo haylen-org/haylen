@@ -1100,7 +1100,7 @@ int UiBinding::themeMetric(lua_State* L) {
 }
 
 int UiBinding::themeImageFilter(lua_State* L) {
-    lua::Stack::push(L, std::string(haylen::graphics::Texture::filterName(getPlugin(L).getTheme().getImageFilter())));
+    lua::Stack::push(L, std::string(haylen::core::EnumNames<haylen::graphics::Texture::Filter>::name(getPlugin(L).getTheme().getImageFilter())));
     return 1;
 }
 

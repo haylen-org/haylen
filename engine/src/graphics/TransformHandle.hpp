@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Gizmo.hpp"
 #include "haylen/graphics/GizmoDrag.hpp"
 #include "haylen/graphics/GizmoHandle.hpp"
@@ -37,9 +38,6 @@ class TransformHandle final : public GizmoHandle {
         ScaleZ,
         ScaleUniform,
     };
-
-    // The names of the parts, in their order.
-    static constexpr std::array<std::string_view, 15> kNames{"moveX", "moveY", "moveZ", "moveYZ", "moveZX", "moveXY", "moveView", "rotateX", "rotateY", "rotateZ", "rotateView", "scaleX", "scaleY", "scaleZ", "scaleUniform"};
 
     // The opacity of the guide line along a held axis.
     static constexpr float kGuideOpacity = 0.45F;
@@ -136,3 +134,11 @@ class TransformHandle final : public GizmoHandle {
 };
 
 } // namespace haylen::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics::TransformHandle::Part> : EnumTable<haylen::graphics::TransformHandle::Part> {
+    static constexpr std::array<Entry, 15> kNames{{{"moveX", Value::MoveX}, {"moveY", Value::MoveY}, {"moveZ", Value::MoveZ}, {"moveYZ", Value::MoveYZ}, {"moveZX", Value::MoveZX}, {"moveXY", Value::MoveXY}, {"moveView", Value::MoveView}, {"rotateX", Value::RotateX}, {"rotateY", Value::RotateY}, {"rotateZ", Value::RotateZ}, {"rotateView", Value::RotateView}, {"scaleX", Value::ScaleX}, {"scaleY", Value::ScaleY}, {"scaleZ", Value::ScaleZ}, {"scaleUniform", Value::ScaleUniform}}};
+};
+
+} // namespace haylen::core

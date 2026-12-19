@@ -646,7 +646,7 @@ void Engine::showError(const core::AppError& error, bool resumable) {
     current.errorScreen = std::make_unique<ErrorScreen>(*this, error, resumable);
 
     Log::error("{}", current.errorScreen->getReport());
-    current.errorPhase = current.starting ? std::string_view("startup") : kPhaseNames[static_cast<std::size_t>(current.phase)];
+    current.errorPhase = current.starting ? std::string_view("startup") : EnumNames<Phase>::name(current.phase);
 
     // An error ends the start of the app, so the errors after a recovery name the phase they happen in.
     current.starting = false;

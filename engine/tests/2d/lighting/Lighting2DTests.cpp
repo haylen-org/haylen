@@ -91,15 +91,15 @@ TEST(LightFlickerTest, WaversBelowOneDeterministically) {
 }
 
 TEST(LightTest, ResolvesNamesAndRejectsValuesOutOfRange) {
-    EXPECT_EQ(Light::typeFromName("spot"), Light::Type::Spot);
-    EXPECT_EQ(Light::typeName(Light::Type::Directional), "directional");
-    EXPECT_EQ(Light::blendFromName("subtract"), Light::Blend::Subtract);
-    EXPECT_EQ(Light::blendName(Light::Blend::Mix), "mix");
-    EXPECT_EQ(Light::shadowFilterFromName("pcf13"), Light::ShadowFilter::Pcf13);
-    EXPECT_EQ(Light::shadowFilterName(Light::ShadowFilter::Pcf5), "pcf5");
-    EXPECT_FALSE(Light::typeFromName("area").has_value());
-    EXPECT_EQ(Occluder::cullFromName("counterClockwise"), Occluder::Cull::CounterClockwise);
-    EXPECT_EQ(Occluder::cullName(Occluder::Cull::Clockwise), "clockwise");
+    EXPECT_EQ(core::EnumNames<Light::Type>::fromName("spot"), Light::Type::Spot);
+    EXPECT_EQ(core::EnumNames<Light::Type>::name(Light::Type::Directional), "directional");
+    EXPECT_EQ(core::EnumNames<Light::Blend>::fromName("subtract"), Light::Blend::Subtract);
+    EXPECT_EQ(core::EnumNames<Light::Blend>::name(Light::Blend::Mix), "mix");
+    EXPECT_EQ(core::EnumNames<Light::ShadowFilter>::fromName("pcf13"), Light::ShadowFilter::Pcf13);
+    EXPECT_EQ(core::EnumNames<Light::ShadowFilter>::name(Light::ShadowFilter::Pcf5), "pcf5");
+    EXPECT_FALSE(core::EnumNames<Light::Type>::fromName("area").has_value());
+    EXPECT_EQ(core::EnumNames<Occluder::Cull>::fromName("counterClockwise"), Occluder::Cull::CounterClockwise);
+    EXPECT_EQ(core::EnumNames<Occluder::Cull>::name(Occluder::Cull::Clockwise), "clockwise");
 
     EXPECT_NO_THROW(Light{}.validate());
     EXPECT_NO_THROW((Light{.type = Light::Type::Directional, .radius = 0.0F}).validate());
@@ -159,7 +159,7 @@ TEST(LightTest, CombinesBlendModesInDrawOrderBeyondOne) {
 }
 
 TEST(LightTest, KeepsTheBrighterChannelWithTheMaximumBlend) {
-    EXPECT_EQ(Light::blendFromName("max"), Light::Blend::Max);
+    EXPECT_EQ(core::EnumNames<Light::Blend>::fromName("max"), Light::Blend::Max);
     const Light warm{.radius = 100.0F, .color = {1.0F, 0.5F, 0.0F, 1.0F}, .intensity = 0.8F, .blend = Light::Blend::Max};
     const Light torch{.position = {40.0F, 0.0F}, .radius = 100.0F, .color = {0.6F, 0.6F, 0.6F, 1.0F}, .blend = Light::Blend::Max};
     const haylen::math::Color dark{0.1F, 0.1F, 0.3F, 1.0F};

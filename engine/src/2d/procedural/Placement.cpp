@@ -253,26 +253,6 @@ class Placement::Placer final {
     std::vector<math::Vec2> points;
 };
 
-std::optional<Placement::Shape::Kind> Placement::shapeKindFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kShapeKindNames, name, &std::pair<std::string_view, Shape::Kind>::first);
-    return found != kShapeKindNames.end() ? std::optional<Shape::Kind>(found->second) : std::nullopt;
-}
-
-std::string_view Placement::shapeKindName(Shape::Kind value) noexcept {
-    const auto found = std::ranges::find(kShapeKindNames, value, &std::pair<std::string_view, Shape::Kind>::second);
-    return found != kShapeKindNames.end() ? found->first : std::string_view{};
-}
-
-std::optional<Placement::Order> Placement::orderFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kOrderNames, name, &std::pair<std::string_view, Order>::first);
-    return found != kOrderNames.end() ? std::optional<Order>(found->second) : std::nullopt;
-}
-
-std::string_view Placement::orderName(Order value) noexcept {
-    const auto found = std::ranges::find(kOrderNames, value, &std::pair<std::string_view, Order>::second);
-    return found != kOrderNames.end() ? found->first : std::string_view{};
-}
-
 void Placement::validateShape(const Shape& shape) {
     const bool finite = std::isfinite(shape.center.x) && std::isfinite(shape.center.y) && std::isfinite(shape.rotation) && std::ranges::all_of(shape.points, [](math::Vec2 point) { return std::isfinite(point.x) && std::isfinite(point.y); });
     bool sized = false;

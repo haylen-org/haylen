@@ -22,20 +22,6 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics2d::SpriteLayout::Field> {
-    static std::optional<haylen::graphics2d::SpriteLayout::Field> fromName(std::string_view name) {
-        return haylen::graphics2d::SpriteLayout::fieldFromName(name);
-    }
-
-    static std::string_view name(haylen::graphics2d::SpriteLayout::Field value) {
-        return haylen::graphics2d::SpriteLayout::fieldName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::graphics2d {
 
 std::span<const haylen::graphics::Texture> SpriteBatchBinding::readTextures(lua_State* L, int index, Textures& textures) {

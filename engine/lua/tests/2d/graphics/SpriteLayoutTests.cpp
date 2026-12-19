@@ -27,9 +27,9 @@ TEST(SpriteLayoutTest, MovesSpriteFieldsThroughFloats) {
     EXPECT_EQ(stored, (std::vector<float>{1.0F, 2.0F, 0.5F, 0.25F}));
     EXPECT_THROW(haylen::graphics2d::SpriteLayout({}), std::invalid_argument);
     EXPECT_THROW(haylen::graphics2d::SpriteLayout(std::array{haylen::graphics2d::SpriteLayout::Field::X, haylen::graphics2d::SpriteLayout::Field::Y, haylen::graphics2d::SpriteLayout::Field::X}), std::invalid_argument);
-    EXPECT_EQ(haylen::graphics2d::SpriteLayout::fieldFromName("sourceWidth"), haylen::graphics2d::SpriteLayout::Field::SourceWidth);
-    EXPECT_EQ(haylen::graphics2d::SpriteLayout::fieldName(haylen::graphics2d::SpriteLayout::Field::PivotY), "pivotY");
-    EXPECT_FALSE(haylen::graphics2d::SpriteLayout::fieldFromName("depth").has_value());
+    EXPECT_EQ(haylen::core::EnumNames<haylen::graphics2d::SpriteLayout::Field>::fromName("sourceWidth"), haylen::graphics2d::SpriteLayout::Field::SourceWidth);
+    EXPECT_EQ(haylen::core::EnumNames<haylen::graphics2d::SpriteLayout::Field>::name(haylen::graphics2d::SpriteLayout::Field::PivotY), "pivotY");
+    EXPECT_FALSE(haylen::core::EnumNames<haylen::graphics2d::SpriteLayout::Field>::fromName("depth").has_value());
 }
 
 // Every field a layout names reads and writes the value of the sprite or of its data that it stands for, where the texture counts from 1.

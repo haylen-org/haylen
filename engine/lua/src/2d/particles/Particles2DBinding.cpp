@@ -46,66 +46,6 @@ template <> struct Type<haylen::particles2d::ImageShape> {
     using Storage = std::shared_ptr<haylen::particles2d::ImageShape>;
 };
 
-// The name table of every enum of the emitter options, which the generic names below read.
-template <typename Enum> struct ParticleEnum;
-
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::Shape> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kShapeNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::DirectionMode> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kDirectionModeNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::ColorBlend> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kColorBlendNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::TintMode> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kTintModeNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::FrameMode> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kFrameModeNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::ParticleOrder> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kParticleOrderNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::BoundsMode> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kBoundsModeNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::Attractor::Space> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kSpaceNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::Collision::Type> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kCollisionTypeNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::Collision::Result> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kCollisionResultNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::SubEmitter::Trigger> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kTriggerNames;
-};
-template <> struct ParticleEnum<haylen::particles2d::EmitterConfig::Light::Fade> {
-    static constexpr const auto& kNames = haylen::particles2d::EmitterConfig::kFadeNames;
-};
-
-} // namespace haylen::lua
-
-namespace haylen::core {
-
-template <typename Enum>
-    requires requires { lua::ParticleEnum<Enum>::kNames; }
-struct EnumNames<Enum> {
-    static std::optional<Enum> fromName(std::string_view name) {
-        return haylen::particles2d::EmitterConfig::fromName(lua::ParticleEnum<Enum>::kNames, name);
-    }
-
-    static std::string_view name(Enum value) {
-        return haylen::particles2d::EmitterConfig::nameOf(lua::ParticleEnum<Enum>::kNames, value);
-    }
-};
-
-} // namespace haylen::core
-
-namespace haylen::lua {
-
 // Counts accept one integer or a `{min, max}` pair, and push as a pair.
 template <> struct Converter<haylen::particles2d::EmitterConfig::CountRange> {
     static void push(lua_State* L, haylen::particles2d::EmitterConfig::CountRange value) {

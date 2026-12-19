@@ -189,8 +189,8 @@ TEST_F(DestructionTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
 
     EXPECT_GT(behind.getVelocity().y, 0.0F);
 
-    EXPECT_EQ(Explosion::falloffFromName("quadratic"), Explosion::Falloff::Quadratic);
-    EXPECT_EQ(Explosion::falloffName(Explosion::Falloff::None), "none");
+    EXPECT_EQ(core::EnumNames<Explosion::Falloff>::fromName("quadratic"), Explosion::Falloff::Quadratic);
+    EXPECT_EQ(core::EnumNames<Explosion::Falloff>::name(Explosion::Falloff::None), "none");
     EXPECT_THROW((void)Explosion::apply(world, {.radius = 0.0F}), std::invalid_argument);
 }
 

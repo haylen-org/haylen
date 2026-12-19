@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::ai {
@@ -109,9 +109,6 @@ class Perception final {
         return time;
     }
 
-    static constexpr std::array<std::pair<std::string_view, Sense>, 3> kSenseNames{{{"sight", Sense::Sight}, {"hearing", Sense::Hearing}, {"touch", Sense::Touch}}};
-    static constexpr std::array<std::pair<std::string_view, Change>, 3> kChangeNames{{{"perceived", Change::Perceived}, {"lost", Change::Lost}, {"forgotten", Change::Forgotten}}};
-
   private:
     [[nodiscard]] Record* findRecord(std::uint64_t target) noexcept;
     void remove(std::size_t index);
@@ -131,28 +128,12 @@ class Perception final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<ai::Perception::Sense> {
-    using Sense = ai::Perception::Sense;
-
-    static std::optional<Sense> fromName(std::string_view name) {
-        const auto found = std::ranges::find(ai::Perception::kSenseNames, name, &std::pair<std::string_view, Sense>::first);
-        return found != ai::Perception::kSenseNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Sense value) {
-        return std::ranges::find(ai::Perception::kSenseNames, value, &std::pair<std::string_view, Sense>::second)->first;
-    }
+template <> struct EnumNames<haylen::ai::Perception::Sense> : EnumTable<haylen::ai::Perception::Sense> {
+    static constexpr std::array<Entry, 3> kNames{{{"sight", Value::Sight}, {"hearing", Value::Hearing}, {"touch", Value::Touch}}};
 };
 
-template <> struct EnumNames<ai::Perception::Change> {
-    using Change = ai::Perception::Change;
-
-    static std::optional<Change> fromName(std::string_view name) {
-        const auto found = std::ranges::find(ai::Perception::kChangeNames, name, &std::pair<std::string_view, Change>::first);
-        return found != ai::Perception::kChangeNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Change value) {
-        return std::ranges::find(ai::Perception::kChangeNames, value, &std::pair<std::string_view, Change>::second)->first;
-    }
+template <> struct EnumNames<haylen::ai::Perception::Change> : EnumTable<haylen::ai::Perception::Change> {
+    static constexpr std::array<Entry, 3> kNames{{{"perceived", Value::Perceived}, {"lost", Value::Lost}, {"forgotten", Value::Forgotten}}};
 };
 
 } // namespace haylen::core

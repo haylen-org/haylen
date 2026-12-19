@@ -49,30 +49,6 @@ template <> struct Type<haylen::navigation2d::HierarchicalPathfinder> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::navigation2d::Grid::Topology> {
-    static std::optional<haylen::navigation2d::Grid::Topology> fromName(std::string_view name) {
-        return haylen::navigation2d::Grid::topologyFromName(name);
-    }
-
-    static std::string_view name(haylen::navigation2d::Grid::Topology value) {
-        return haylen::navigation2d::Grid::topologyName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::navigation2d::Grid::Heuristic> {
-    static std::optional<haylen::navigation2d::Grid::Heuristic> fromName(std::string_view name) {
-        return haylen::navigation2d::Grid::heuristicFromName(name);
-    }
-
-    static std::string_view name(haylen::navigation2d::Grid::Heuristic value) {
-        return haylen::navigation2d::Grid::heuristicName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::navigation2d {
 
 haylen::navigation2d::Grid& NavGridBinding::check(lua_State* L) {

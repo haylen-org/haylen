@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 #include "haylen/core/EnumNames.hpp"
@@ -26,7 +27,7 @@ haylen::ai::Perception& PerceptionBinding::check(lua_State* L) {
 void PerceptionBinding::push(lua_State* L, std::shared_ptr<haylen::ai::Perception> perception) {
     lua::Userdata::emplace<haylen::ai::Perception>(L, std::move(perception));
     const int perceptionIndex = lua_gettop(L);
-    lua::Userdata::emplace<lua::ObjectEvents>(L, "perception", haylen::ai::Perception::kChangeNames);
+    lua::Userdata::emplace<lua::ObjectEvents>(L, "perception", std::type_identity<haylen::ai::Perception::Change>{});
     lua::Userdata::setField(L, perceptionIndex, "events", -1);
     lua_pop(L, 1);
 }

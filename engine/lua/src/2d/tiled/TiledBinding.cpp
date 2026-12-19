@@ -186,7 +186,7 @@ void TiledBinding::pushLayer(lua_State* L, const haylen::tiled::Layer& layer) {
     setString(L, "kind", haylen::tiled::Layer::kindName(layer.kind));
     setBoolean(L, "visible", layer.visible);
     setNumber(L, "opacity", layer.opacity);
-    setString(L, "blend", haylen::graphics::BlendMode::name(layer.blend));
+    setString(L, "blend", haylen::core::EnumNames<haylen::graphics::BlendMode::Type>::name(layer.blend));
     setNumber(L, "offsetX", layer.offset.x);
     setNumber(L, "offsetY", layer.offset.y);
     setNumber(L, "parallaxX", layer.parallax.x);
@@ -591,7 +591,7 @@ int TiledBinding::mapSkewY(lua_State* L) {
 }
 
 int TiledBinding::mapOrientation(lua_State* L) {
-    lua::Stack::push(L, haylen::tiled::Map::orientationName(checkMap(L).orientation));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::tiled::Map::Orientation>::name(checkMap(L).orientation));
     return 1;
 }
 
@@ -627,7 +627,7 @@ int TiledBinding::mapInfinite(lua_State* L) {
 }
 
 int TiledBinding::mapRenderOrder(lua_State* L) {
-    lua::Stack::push(L, haylen::tiled::Map::renderOrderName(checkMap(L).renderOrder));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::tiled::Map::RenderOrder>::name(checkMap(L).renderOrder));
     return 1;
 }
 

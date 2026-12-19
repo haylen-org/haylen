@@ -21,7 +21,7 @@ bool Catalog::isPlural(const core::Json& value) {
     }
 
     for (const auto& [form, text] : value.items()) {
-        if (!PluralRules::categoryFromName(form) || !text.is_string()) {
+        if (!core::EnumNames<PluralRules::Category>::fromName(form) || !text.is_string()) {
             return false;
         }
     }
@@ -157,7 +157,7 @@ void Catalog::add(const std::string& name, const core::Json& table) {
 
     std::optional<text::Direction> direction;
     if (const auto declared = table.find(kDirectionKey); declared != table.end()) {
-        direction = declared->is_string() ? text::Style::directionFromName(declared->get<std::string>()) : std::nullopt;
+        direction = declared->is_string() ? core::EnumNames<text::Direction>::fromName(declared->get<std::string>()) : std::nullopt;
         if (!direction || *direction == text::Direction::Auto) {
             throw std::invalid_argument("The \"@direction\" of the localization table of \"" + tag + "\" must be \"leftToRight\" or \"rightToLeft\".");
         }
@@ -291,8 +291,8 @@ void Catalog::appendText(std::string& text, std::string_view key, const core::Js
         const PluralRules::Category category = ranks ? PluralRules::selectOrdinal(*entryLanguage, value) : PluralRules::select(*entryLanguage, value);
         if (value == 0.0 && !ranks && entry->contains("zero")) {
             form = "zero";
-        } else if (entry->contains(PluralRules::categoryName(category))) {
-            form = PluralRules::categoryName(category);
+        } else if (entry->contains(core::EnumNames<PluralRules::Category>::name(category))) {
+            form = core::EnumNames<PluralRules::Category>::name(category);
         }
     }
 

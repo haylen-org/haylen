@@ -32,9 +32,6 @@ class ContentTool final {
     // A compaction keeps the current generation of every channel and the one before it, which apps that are still downloading it need.
     static constexpr std::uint64_t kDefaultKeep = 2;
 
-    static const std::array<std::pair<std::string_view, Catalog::Kind>, 2> kKindNames;
-    static const std::array<std::pair<std::string_view, Manifest::Domain>, 2> kDomainNames;
-
     // The words of a command line: the positional arguments in order and the options by name, each of which a command takes once.
     class Arguments final {
       public:
@@ -79,8 +76,8 @@ class ContentTool final {
     [[nodiscard]] static core::AppConfig::Content readDeliveryRules(const std::filesystem::path& app);
     // A failure of the file system in plain words, with the path it concerns and the reason of the system, without the name of the operation of the standard library.
     [[nodiscard]] static std::string describeFileSystem(const std::filesystem::filesystem_error& error);
-    [[nodiscard]] static std::string_view getKindName(Catalog::Kind kind) noexcept;
-    [[nodiscard]] static std::string_view getDomainName(Manifest::Domain domain) noexcept;
+    // Names the kind of a file of a catalog in reports, such as `Lua bytecode`.
+    [[nodiscard]] static std::string_view describeKind(Catalog::Kind kind) noexcept;
 
     std::ostream& output;
     std::ostream& errors;

@@ -20,6 +20,7 @@
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Spatializer.hpp"
 #include "haylen/audio/Tap.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -139,11 +140,7 @@ class Mixer final {
         float cooldown = 0.0F;
         Steal steal = Steal::Oldest;
 
-        [[nodiscard]] static std::optional<Steal> stealFromName(std::string_view name) noexcept;
-        [[nodiscard]] static std::string_view stealName(Steal value) noexcept;
-
       private:
-        static const std::array<std::pair<std::string_view, Steal>, 3> kStealNames;
     };
 
     // A looping track plays from its start to the loop end and repeats from the loop start, so one file holds an intro and a loop without a gap.
@@ -314,7 +311,6 @@ class Mixer final {
     core::Signal<DeviceEvent> deviceEventReceived;
 
   private:
-    static const std::array<std::pair<std::string_view, OutputState>, 4> kOutputStateNames;
     static const PlayOptions kDefaultPlayOptions;
     static const MusicOptions kDefaultMusicOptions;
 
@@ -333,3 +329,15 @@ class Mixer final {
 };
 
 } // namespace haylen::audio
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::audio::Mixer::Limit::Steal> : EnumTable<haylen::audio::Mixer::Limit::Steal> {
+    static constexpr std::array<Entry, 3> kNames{{{"oldest", Value::Oldest}, {"quietest", Value::Quietest}, {"none", Value::None}}};
+};
+
+template <> struct EnumNames<haylen::audio::Mixer::OutputState> : EnumTable<haylen::audio::Mixer::OutputState> {
+    static constexpr std::array<Entry, 4> kNames{{{"running", Value::Running}, {"locked", Value::Locked}, {"suspended", Value::Suspended}, {"unavailable", Value::Unavailable}}};
+};
+
+} // namespace haylen::core

@@ -41,28 +41,6 @@ template <> struct Type<haylen::core::Timeline> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<Timeline::StaggerOrigin> {
-    static constexpr std::array<std::pair<std::string_view, Timeline::StaggerOrigin>, 3> kOrigins{{{"start", Timeline::StaggerOrigin::Start}, {"end", Timeline::StaggerOrigin::End}, {"center", Timeline::StaggerOrigin::Center}}};
-
-    static std::optional<Timeline::StaggerOrigin> fromName(std::string_view name) {
-        for (const auto& [candidate, origin] : kOrigins) {
-            if (candidate == name) {
-                return origin;
-            }
-        }
-
-        return std::nullopt;
-    }
-
-    static std::string_view name(Timeline::StaggerOrigin value) {
-        return kOrigins[static_cast<std::size_t>(value)].first;
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::core {
 
 std::shared_ptr<haylen::core::Tween> TweenBinding::check(lua_State* L, int index) {

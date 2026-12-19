@@ -163,20 +163,20 @@ void SelectionOverlay::set(InspectorWindow& inspector, Inspector::Provider& prov
 
 // The bar shows the three modes and the space of the axes at the top of the safe area, with the mode that shows in the color of the accent.
 void SelectionOverlay::drawModes(const math::Rect& safe) {
-    constexpr std::array<std::pair<const char*, graphics::GizmoMode>, 3> kModes{{{"Move", graphics::GizmoMode::Move}, {"Rotate", graphics::GizmoMode::Rotate}, {"Scale", graphics::GizmoMode::Scale}}};
+    constexpr auto kModes = core::EnumNames<graphics::GizmoMode>::values();
     const char* space = gizmo.getSpace() == graphics::Gizmo::Space::World ? "World" : "Local";
     const ImGuiStyle& style = ImGui::GetStyle();
     float width = ImGui::CalcTextSize(space).x + style.FramePadding.x * 2.0F;
-    for (const auto& [label, mode] : kModes) {
-        width += ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0F + style.ItemSpacing.x;
+    for (const graphics::GizmoMode mode : kModes) {
+        width += ImGui::CalcTextSize(getModeLabel(mode)).x + style.FramePadding.x * 2.0F + style.ItemSpacing.x;
     }
 
     ImGui::SetCursorScreenPos({safe.x + (safe.width - width) * 0.5F, safe.y + kBarGap});
-    for (const auto& [label, mode] : kModes) {
+    for (const graphics::GizmoMode mode : kModes) {
         const bool current = gizmo.getMode() == mode;
         ImGui::PushStyleColor(ImGuiCol_Text, current ? DebugWindow::kAccentColor : DebugWindow::kTextColor);
         ImGui::PushStyleColor(ImGuiCol_Button, DebugWindow::kBackgroundColor);
-        if (ImGui::Button(label, {0.0F, kBarHeight}) && !dragging) {
+        if (ImGui::Button(getModeLabel(mode), {0.0F, kBarHeight}) && !dragging) {
             gizmo.setMode(mode);
         }
         ImGui::PopStyleColor(2);
@@ -188,6 +188,19 @@ void SelectionOverlay::drawModes(const math::Rect& safe) {
         gizmo.setSpace(gizmo.getSpace() == graphics::Gizmo::Space::World ? graphics::Gizmo::Space::Local : graphics::Gizmo::Space::World);
     }
     ImGui::PopStyleColor();
+}
+
+const char* SelectionOverlay::getModeLabel(graphics::GizmoMode mode) noexcept {
+    switch (mode) {
+    case graphics::GizmoMode::Move:
+        return "Move";
+    case graphics::GizmoMode::Rotate:
+        return "Rotate";
+    case graphics::GizmoMode::Scale:
+        return "Scale";
+    }
+
+    return "Move";
 }
 
 // The pieces draw as their outlines on the plane of the selection: a line as a thick segment, a cone as a triangle, a cube and a square as quads, a sphere as a disc and a ring as a thick closed line.

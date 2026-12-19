@@ -222,7 +222,7 @@ std::string Console::describeUsage(const Command& command) {
 }
 
 std::string_view Console::kindName(Kind kind) noexcept {
-    return std::ranges::find(kKindNames, kind, &std::pair<std::string_view, Kind>::second)->first;
+    return core::EnumNames<Kind>::name(kind);
 }
 
 std::string_view Console::describeKind(Kind kind) noexcept {

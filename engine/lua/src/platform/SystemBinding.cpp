@@ -27,7 +27,7 @@ int SystemBinding::info(lua_State* L) {
 }
 
 int SystemBinding::theme(lua_State* L) {
-    lua::Stack::push(L, haylen::platform::System::themeName(lua::Runtime::getEngine(L).getSystem().getTheme()));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Theme>::name(lua::Runtime::getEngine(L).getSystem().getTheme()));
     return 1;
 }
 
@@ -65,7 +65,7 @@ int SystemBinding::powerSaving(lua_State* L) {
 }
 
 int SystemBinding::thermalState(lua_State* L) {
-    lua::Stack::push(L, haylen::platform::System::thermalStateName(lua::Runtime::getEngine(L).getSystem().getThermalState()));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::ThermalState>::name(lua::Runtime::getEngine(L).getSystem().getThermalState()));
     return 1;
 }
 

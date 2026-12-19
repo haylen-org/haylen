@@ -31,16 +31,16 @@ class RichTextMarkupTest : public ::testing::Test {
 TEST_F(RichTextMarkupTest, ReadsTheAlignmentAndDirectionNamesOfTheTextStyle) {
     for (const auto& [name, alignment] : Style::kAlignmentNames) {
         EXPECT_EQ(RichText::parse("[p align=" + std::string(name) + "]x[/p]").paragraphs[0].align, alignment);
-        EXPECT_EQ(Style::alignmentName(alignment), name);
+        EXPECT_EQ(core::EnumNames<text::Alignment>::name(alignment), name);
     }
 
     for (const auto& [name, direction] : Style::kDirectionNames) {
         EXPECT_EQ(RichText::parse("[p dir=" + std::string(name) + "]x[/p]").paragraphs[0].direction, direction);
-        EXPECT_EQ(Style::directionName(direction), name);
+        EXPECT_EQ(core::EnumNames<text::Direction>::name(direction), name);
     }
 
-    EXPECT_FALSE(Style::alignmentFromName("justify").has_value());
-    EXPECT_FALSE(Style::directionFromName("up").has_value());
+    EXPECT_FALSE(core::EnumNames<text::Alignment>::fromName("justify").has_value());
+    EXPECT_FALSE(core::EnumNames<text::Direction>::fromName("up").has_value());
     EXPECT_NE(errorOf("[p dir=up]x[/p]").find("The \"dir\" of \"[p]\" must be \"auto\", \"leftToRight\" or \"rightToLeft\"."), std::string::npos);
     std::string nested;
     for (int depth = 0; depth < 300; ++depth) {

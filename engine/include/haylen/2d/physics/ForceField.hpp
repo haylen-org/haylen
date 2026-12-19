@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/CollisionFilter.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -64,11 +65,6 @@ class ForceField final {
     ForceField(const ForceField&) = delete;
     ForceField& operator=(const ForceField&) = delete;
 
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
-    [[nodiscard]] static std::optional<Falloff> falloffFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view falloffName(Falloff value) noexcept;
-
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
     }
@@ -103,9 +99,6 @@ class ForceField final {
         std::uint64_t shape = 0;
     };
 
-    static const std::array<std::pair<std::string_view, Kind>, 5> kKindNames;
-    static const std::array<std::pair<std::string_view, Falloff>, 3> kFalloffNames;
-
     // Circles and capsules become polygons with this many points on each half turn when they are clipped against water.
     static constexpr int kRoundSteps = 8;
 
@@ -132,3 +125,15 @@ class ForceField final {
 };
 
 } // namespace haylen::physics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics2d::ForceField::Kind> : EnumTable<haylen::physics2d::ForceField::Kind> {
+    static constexpr std::array<Entry, 5> kNames{{{"radial", Value::Radial}, {"directional", Value::Directional}, {"vortex", Value::Vortex}, {"buoyancy", Value::Buoyancy}, {"wind", Value::Wind}}};
+};
+
+template <> struct EnumNames<haylen::physics2d::ForceField::Falloff> : EnumTable<haylen::physics2d::ForceField::Falloff> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"linear", Value::Linear}, {"inverseSquare", Value::InverseSquare}}};
+};
+
+} // namespace haylen::core

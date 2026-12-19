@@ -5,6 +5,7 @@
 #include <span>
 #include <utility>
 
+#include "core/kernel/LaunchPhaseNames.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Frames.hpp"
@@ -158,16 +159,15 @@ void PluginScope::stopProcess(Member& member) {
     }
 }
 
-void PluginScope::runLaunch(std::string_view phase, const std::optional<Kernel::Exit>& exit) {
-    const auto index = static_cast<std::size_t>(std::ranges::find(StageRunner::kPhaseNames, phase) - StageRunner::kPhaseNames.begin());
-    for (const StageRunner::LaunchStep& step : runner->getLaunch(index)) {
+void PluginScope::runLaunch(Kernel::Phase phase, const std::optional<Kernel::Exit>& exit) {
+    for (const StageRunner::LaunchStep& step : runner->getLaunch(phase)) {
         Member& member = members[step.participant];
         if (!member.started || exit) {
             continue;
         }
 
         ContractGuard::Collector collector;
-        check(member, step.hook->run(member.entry->definition.self, &kernel, collector.getError()), collector, phase);
+        check(member, step.hook->run(member.entry->definition.self, &kernel, collector.getError()), collector, LaunchPhaseNames::name(phase));
     }
 }
 

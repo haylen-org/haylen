@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/io/PackageReader.hpp"
@@ -94,10 +95,6 @@ class Shader final {
     // Reads a package whose bytes the caller keeps, such as a file that the engine embeds, from a copy of them.
     [[nodiscard]] static Shader parse(std::span<const std::uint8_t> bytes, std::string_view file = {});
 
-    // Resolves the GLSL names `float`, `vec2`, `vec3`, `vec4`, `int`, `ivec2`, `ivec3`, `ivec4` and `mat4`.
-    [[nodiscard]] static std::optional<UniformType> uniformTypeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view uniformTypeName(UniformType type) noexcept;
-
     // Returns how many numbers one element of the type holds, and the bytes from one element of an array of the type to the next, which the std140 layout rounds up to whole vectors of four numbers.
     [[nodiscard]] static int getComponentCount(UniformType type) noexcept;
     [[nodiscard]] static std::uint32_t getArrayStride(UniformType type) noexcept;
@@ -169,8 +166,6 @@ class Shader final {
     }
 
   private:
-    static const std::array<std::string_view, 9> kUniformTypeNames;
-
     [[nodiscard]] const ShaderResource& getChecked() const;
     [[nodiscard]] ShaderResource& getWritable() const;
 
@@ -178,3 +173,11 @@ class Shader final {
 };
 
 } // namespace haylen::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics::Shader::UniformType> : EnumTable<haylen::graphics::Shader::UniformType> {
+    static constexpr std::array<Entry, 9> kNames{{{"float", Value::Float}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"int", Value::Int}, {"iVec2", Value::IVec2}, {"iVec3", Value::IVec3}, {"iVec4", Value::IVec4}, {"mat4", Value::Mat4}}};
+};
+
+} // namespace haylen::core

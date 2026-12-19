@@ -121,7 +121,7 @@ Creates an empty [`Map`](#map) for a map that code builds, such as a generated d
 | `width`, `height` | integer | `0` | Size of a finite map in cells, which must be positive. |
 | `tileWidth`, `tileHeight` | number | `0` | Size of a cell in pixels, which must be positive. |
 | `orientation` | string | `'orthogonal'` | One of `'orthogonal'`, `'isometric'`, `'staggered'`, `'hexagonal'` and `'oblique'`. |
-| `renderOrder` | string | `'right-down'` | One of `'right-down'`, `'right-up'`, `'left-down'` and `'left-up'`. |
+| `renderOrder` | string | `'rightDown'` | One of `'rightDown'`, `'rightUp'`, `'leftDown'` and `'leftUp'`. |
 | `infinite` | boolean | `false` | Makes tile layers hold chunks, which `map:setChunk` adds, instead of one grid of the size of the map. |
 | `staggerAxis`, `staggerIndex` | string | `'y'`, `'odd'` | The axis, `'x'` or `'y'`, and the cells, `'odd'` or `'even'`, that staggered and hexagonal maps shift. |
 | `hexSideLength` | number | `0` | Length of the flat side of a hexagonal cell. |
@@ -131,7 +131,7 @@ These errors can happen:
 
 - A finite map without a positive size, or a tile size that is not positive, raises `A map needs a positive tile size, and a finite map a positive width and height in cells.`.
 - A width and height of more than 16777216 cells raise `A map holds at most 16777216 cells.`.
-- An unknown orientation or render order raises `A map has the orientation "orthogonal", "isometric", "staggered", "hexagonal" or "oblique" and the render order "right-down", "right-up", "left-down" or "left-up".`.
+- An unknown orientation or render order raises `A map has the orientation "orthogonal", "isometric", "staggered", "hexagonal" or "oblique" and the render order "rightDown", "rightUp", "leftDown" or "leftUp".`.
 - An unknown stagger axis or index raises `A map staggers along the axis "x" or "y" from the "odd" or "even" cells.`.
 
 ```lua
@@ -240,7 +240,7 @@ A `MapRenderer`, named `haylen.MapRenderer` in messages, is a playable map. The 
 | `skewX`, `skewY` | number | read | The skew of an oblique map in pixels. |
 | `backgroundColor` | Color or nil | read | The background color of the map, or `nil` when the map has none. |
 | `infinite` | boolean | read | The value is `true` for infinite maps, whose tile layers are stored in chunks. |
-| `renderOrder` | string | read | `'right-down'`, `'right-up'`, `'left-down'` or `'left-up'`. |
+| `renderOrder` | string | read | `'rightDown'`, `'rightUp'`, `'leftDown'` or `'leftUp'`, the render orders `right-down`, `right-up`, `left-down` and `left-up` of the Tiled file. |
 | `hexSideLength` | integer | read | The length of the flat side of hexagonal tiles, 0 on other maps. |
 | `staggerX` | boolean | read | The value is `true` when a staggered or hexagonal map shifts every other column, and `false` when it shifts every other row. |
 | `staggerEven` | boolean | read | The value is `true` when the even columns or rows are shifted, and `false` when the odd ones are. |
@@ -1060,7 +1060,7 @@ The functions and methods raise these errors:
 | `A tileset needs a positive tile size and at least one tile.` | The method `map:addTileset` got an image too small to hold one tile, or a `tileCount` of 0. |
 | `A map needs a positive tile size, and a finite map a positive width and height in cells.` | The function `tiled.newMap` got a bad size. |
 | `A map holds at most 16777216 cells.` | The function `tiled.newMap` got a width and height of more than 16777216 cells. |
-| `A map has the orientation "orthogonal", "isometric", "staggered", "hexagonal" or "oblique" and the render order "right-down", "right-up", "left-down" or "left-up".` | The function `tiled.newMap` got another orientation or render order. |
+| `A map has the orientation "orthogonal", "isometric", "staggered", "hexagonal" or "oblique" and the render order "rightDown", "rightUp", "leftDown" or "leftUp".` | The function `tiled.newMap` got another orientation or render order. |
 | `A map staggers along the axis "x" or "y" from the "odd" or "even" cells.` | The function `tiled.newMap` got another stagger axis or index. |
 | `A tileset needs a positive tile width and height.` | The method `map:addTileset` got a bad tile size. |
 | `A tileset needs the package path of its "image" or a "texture".` | The method `map:addTileset` got neither an image nor a texture. |

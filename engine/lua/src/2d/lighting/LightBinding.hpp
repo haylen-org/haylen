@@ -19,37 +19,6 @@ template <> struct Type<haylen::lighting2d::Light> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::lighting2d::Light::Type> {
-    static std::optional<haylen::lighting2d::Light::Type> fromName(std::string_view name) {
-        return haylen::lighting2d::Light::typeFromName(name);
-    }
-    static std::string_view name(haylen::lighting2d::Light::Type value) {
-        return haylen::lighting2d::Light::typeName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::lighting2d::Light::Blend> {
-    static std::optional<haylen::lighting2d::Light::Blend> fromName(std::string_view name) {
-        return haylen::lighting2d::Light::blendFromName(name);
-    }
-    static std::string_view name(haylen::lighting2d::Light::Blend value) {
-        return haylen::lighting2d::Light::blendName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::lighting2d::Light::ShadowFilter> {
-    static std::optional<haylen::lighting2d::Light::ShadowFilter> fromName(std::string_view name) {
-        return haylen::lighting2d::Light::shadowFilterFromName(name);
-    }
-    static std::string_view name(haylen::lighting2d::Light::ShadowFilter value) {
-        return haylen::lighting2d::Light::shadowFilterName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::lighting2d {
 
 // Installs the `Light` class of `haylen.lighting2d`, whose properties write straight into the light that `graphics2d.drawLight` draws.

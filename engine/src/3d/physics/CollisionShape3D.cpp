@@ -13,43 +13,6 @@
 
 namespace haylen::physics3d {
 
-const std::array<std::pair<std::string_view, CollisionShape3D::Kind>, 14> CollisionShape3D::kKindNames{{
-    {"sphere", Kind::Sphere},
-    {"box", Kind::Box},
-    {"capsule", Kind::Capsule},
-    {"taperedCapsule", Kind::TaperedCapsule},
-    {"cylinder", Kind::Cylinder},
-    {"taperedCylinder", Kind::TaperedCylinder},
-    {"convexHull", Kind::ConvexHull},
-    {"mesh", Kind::Mesh},
-    {"heightField", Kind::HeightField},
-    {"plane", Kind::Plane},
-    {"staticCompound", Kind::StaticCompound},
-    {"mutableCompound", Kind::MutableCompound},
-    {"scaled", Kind::Scaled},
-    {"offsetCenterOfMass", Kind::OffsetCenterOfMass},
-}};
-
-std::optional<CollisionShape3D::Kind> CollisionShape3D::kindFromName(std::string_view name) noexcept {
-    for (const auto& [text, value] : kKindNames) {
-        if (text == name) {
-            return value;
-        }
-    }
-
-    return std::nullopt;
-}
-
-std::string_view CollisionShape3D::kindName(Kind value) noexcept {
-    for (const auto& [text, each] : kKindNames) {
-        if (each == value) {
-            return text;
-        }
-    }
-
-    return kKindNames.front().first;
-}
-
 CollisionShape3D::Mesh CollisionShape3D::Mesh::fromBvh(const spatial3d::MeshBvh& bvh) {
     return {.positions = bvh.getPositions(), .indices = bvh.getIndices()};
 }

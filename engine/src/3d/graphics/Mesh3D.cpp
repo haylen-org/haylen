@@ -40,7 +40,7 @@ struct Mesh3D::State {
     Layout layout = Layout::Interleaved;
     std::uint32_t vertexCount = 0;
     std::uint32_t indexCount = 0;
-    gpu::Device::IndexType indexType = gpu::Device::IndexType::UInt32;
+    gpu::Device::IndexType indexType = gpu::Device::IndexType::Uint32;
     std::vector<Attribute> attributes;
     std::vector<graphics::Buffer> buffers;
     std::vector<int> strides;
@@ -78,12 +78,12 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     state->layout = options.layout;
     state->vertexCount = static_cast<std::uint32_t>(data.getVertexCount());
     state->indexCount = static_cast<std::uint32_t>(data.getIndexCount());
-    state->indexType = options.indexType.value_or(state->vertexCount <= 65536 ? gpu::Device::IndexType::UInt16 : gpu::Device::IndexType::UInt32);
+    state->indexType = options.indexType.value_or(state->vertexCount <= 65536 ? gpu::Device::IndexType::Uint16 : gpu::Device::IndexType::Uint32);
     if (state->indexType == gpu::Device::IndexType::None) {
         throw std::invalid_argument("The indices of a mesh on the GPU take 16 or 32 bits.");
     }
 
-    if (state->indexType == gpu::Device::IndexType::UInt16 && state->vertexCount > 65536) {
+    if (state->indexType == gpu::Device::IndexType::Uint16 && state->vertexCount > 65536) {
         throw std::invalid_argument(std::format("Indices of 16 bits reach 65536 vertices, but the mesh has {}. Give it indices of 32 bits.", state->vertexCount));
     }
 
@@ -131,7 +131,7 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
 
     std::vector<std::byte> indexBytes = mesh.packIndices(corners);
     state->indexBuffer = device.createBuffer(indexBytes, {.usage = {.index = true}, .update = update, .label = options.label});
-    if (options.dynamic && state->indexType == gpu::Device::IndexType::UInt16) {
+    if (options.dynamic && state->indexType == gpu::Device::IndexType::Uint16) {
         state->indexBytes = std::move(indexBytes);
     }
 
@@ -436,7 +436,7 @@ void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32
 
     ++state->version;
 
-    if (state->indexType == gpu::Device::IndexType::UInt32) {
+    if (state->indexType == gpu::Device::IndexType::Uint32) {
         device.writeBuffer(state->indexBuffer, static_cast<std::size_t>(firstIndex) * sizeof(std::uint32_t), std::as_bytes(values));
         return;
     }
@@ -480,7 +480,7 @@ void Mesh3D::packVertices(const MeshData3D& data, std::span<std::vector<std::byt
 
 // The bytes of indices of 16 bits round up to whole words of four bytes, which the updates of a dynamic mesh write.
 std::vector<std::byte> Mesh3D::packIndices(std::span<const std::uint32_t> values) const {
-    if (state->indexType == gpu::Device::IndexType::UInt32) {
+    if (state->indexType == gpu::Device::IndexType::Uint32) {
         const std::span<const std::byte> bytes = std::as_bytes(values);
         return {bytes.begin(), bytes.end()};
     }

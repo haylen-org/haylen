@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "haylen/audio/Emitter.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::audio {
@@ -37,3 +38,11 @@ struct Spatialization {
 };
 
 } // namespace haylen::audio
+
+namespace haylen::core {
+
+template <> struct EnumNames<audio::Spatialization::Model> : EnumTable<audio::Spatialization::Model> {
+    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"inverse", Value::Inverse}, {"exponential", Value::Exponential}}};
+};
+
+} // namespace haylen::core

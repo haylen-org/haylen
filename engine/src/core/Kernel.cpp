@@ -7,6 +7,7 @@
 #include <mutex>
 #include <utility>
 
+#include "core/kernel/LaunchPhaseNames.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/LogService.hpp"
 #include "core/kernel/MemoryService.hpp"
@@ -94,7 +95,7 @@ void Kernel::launch(Phase phase) {
         configure(PluginSet(*this));
     }
 
-    static constexpr std::array kPhases{PluginDefinition::kEarly, PluginDefinition::kPlatform, PluginDefinition::kReady};
+    static constexpr auto kPhases = LaunchPhaseNames::values();
     state->launching = true;
     try {
         if (!state->launched[0]) {

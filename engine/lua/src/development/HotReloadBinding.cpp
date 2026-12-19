@@ -18,7 +18,7 @@ int HotReloadBinding::active(lua_State* L) {
 }
 
 int HotReloadBinding::mode(lua_State* L) {
-    Stack::push(L, Config::reloadName(Runtime::getEngine(L).getService<ScriptPlugin>().getConfig().reload));
+    Stack::push(L, haylen::core::EnumNames<haylen::lua::Config::Reload>::name(Runtime::getEngine(L).getService<ScriptPlugin>().getConfig().reload));
     return 1;
 }
 

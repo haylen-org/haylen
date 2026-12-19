@@ -2,15 +2,18 @@
 
 #include <algorithm>
 #include <format>
+#include <ranges>
 #include <utility>
 
+#include "core/kernel/LaunchPhaseNames.hpp"
+#include "core/kernel/StageNames.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/PluginSet.hpp"
 
 namespace haylen::core {
 
 StageRunner::StageRunner(std::span<const Participant> scope) : participants(scope) {
-    for (const std::string_view name : kStageNames) {
+    for (const std::string_view name : StageNames::kNames | std::views::keys) {
         stages.push_back({.name = std::string(name), .interned = Names::intern(name), .steps = {}});
     }
 
@@ -104,19 +107,19 @@ void StageRunner::planStage(std::size_t index) {
 }
 
 void StageRunner::planPhases() {
-    for (std::size_t phase = 0; phase < kPhaseNames.size(); ++phase) {
+    for (const auto& [name, phase] : LaunchPhaseNames::kNames) {
         std::vector<Node> nodes;
         for (std::size_t participant = 0; participant < participants.size(); ++participant) {
             const HaylenPluginDefinition& definition = *participants[participant].definition;
             for (const HaylenLaunchHook& hook : std::span(definition.launchHooks, definition.launchHookCount)) {
-                if (getText(hook.phase) == kPhaseNames[phase]) {
+                if (getText(hook.phase) == name) {
                     nodes.push_back({.participant = participant, .before = hook.before, .after = hook.after, .launch = &hook});
                 }
             }
         }
 
-        for (const Node& node : sort(std::move(nodes), std::format("the launch phase \"{}\"", kPhaseNames[phase]))) {
-            phases[phase].push_back({.participant = node.participant, .hook = node.launch});
+        for (const Node& node : sort(std::move(nodes), std::format("the launch phase \"{}\"", name))) {
+            phases[static_cast<std::size_t>(phase)].push_back({.participant = node.participant, .hook = node.launch});
         }
     }
 }

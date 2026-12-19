@@ -351,8 +351,8 @@ TEST(SaveSlotsTest, ImportsOnlyNewerRevisionsUnlessAskedToReplace) {
     EXPECT_TRUE(phone.importSlot("fresh", *older, SaveSlots::ImportPolicy::KeepNewer));
     EXPECT_FALSE(phone.exportSlot("none").has_value());
     EXPECT_THROW((void)phone.importSlot("slot", "{}", SaveSlots::ImportPolicy::Replace), std::invalid_argument);
-    EXPECT_EQ(SaveSlots::importPolicyFromName("keepNewer"), SaveSlots::ImportPolicy::KeepNewer);
-    EXPECT_EQ(SaveSlots::importPolicyName(SaveSlots::ImportPolicy::Replace), "replace");
+    EXPECT_EQ(core::EnumNames<SaveSlots::ImportPolicy>::fromName("keepNewer"), SaveSlots::ImportPolicy::KeepNewer);
+    EXPECT_EQ(core::EnumNames<SaveSlots::ImportPolicy>::name(SaveSlots::ImportPolicy::Replace), "replace");
 }
 
 // The checksum of a slot finds damage, not intent, so anyone can sign bytes that hold any field.

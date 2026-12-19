@@ -129,7 +129,7 @@ void ShaderPackage::readIndex(std::uint64_t area) {
     const std::uint8_t targetCount = cursor.readByte();
     for (std::uint8_t target = 0; target < targetCount; ++target) {
         const std::uint8_t read = cursor.readByte();
-        if (read >= kTargetNames.size() || std::ranges::find(targets, read) != targets.end()) {
+        if (read >= kTargetCount || std::ranges::find(targets, read) != targets.end()) {
             throw ShaderPackageError(ShaderPackageError::Problem::UnknownLanguage);
         }
 
@@ -159,7 +159,7 @@ void ShaderPackage::readIndex(std::uint64_t area) {
     sources.reserve(sourceCount);
     for (std::uint32_t source = 0; source < sourceCount; ++source) {
         const Source read{.target = cursor.readByte(), .chunk = cursor.readWord(), .offset = cursor.readWord(), .size = cursor.readWord(), .librarySize = cursor.readWord()};
-        if (read.target >= kTargetNames.size() || read.chunk >= chunks.size()) {
+        if (read.target >= kTargetCount || read.chunk >= chunks.size()) {
             throw ShaderPackageError(ShaderPackageError::Problem::MissingSource);
         }
 

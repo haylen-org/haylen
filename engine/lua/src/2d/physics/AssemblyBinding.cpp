@@ -154,7 +154,7 @@ int AssemblyBinding::newRagdoll(lua_State* L) {
 int AssemblyBinding::ragdollBody(lua_State* L) {
     const haylen::physics2d::Ragdoll& ragdoll = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Ragdoll>>(L, 1).handle;
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    const std::optional<haylen::physics2d::Ragdoll::Part> part = haylen::physics2d::Ragdoll::partFromName(name);
+    const std::optional<haylen::physics2d::Ragdoll::Part> part = haylen::core::EnumNames<haylen::physics2d::Ragdoll::Part>::fromName(name);
     if (!part) {
         return luaL_argerror(L, 2, "unknown ragdoll part");
     }
@@ -172,7 +172,7 @@ int AssemblyBinding::ragdollBodies(lua_State* L) {
     lua_createtable(L, 0, static_cast<int>(haylen::physics2d::Ragdoll::kPartCount));
     for (std::size_t part = 0; part < haylen::physics2d::Ragdoll::kPartCount; ++part) {
         Physics2DBinding::push(L, world, ragdoll.getBodies()[part]);
-        lua_setfield(L, -2, haylen::physics2d::Ragdoll::partName(static_cast<haylen::physics2d::Ragdoll::Part>(part)).data());
+        lua_setfield(L, -2, haylen::core::EnumNames<haylen::physics2d::Ragdoll::Part>::name(static_cast<haylen::physics2d::Ragdoll::Part>(part)).data());
     }
 
     return 1;

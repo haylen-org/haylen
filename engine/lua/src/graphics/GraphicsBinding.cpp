@@ -431,9 +431,9 @@ int GraphicsBinding::capabilities(lua_State* L) {
     lua::Stack::push(L, device.depthRange);
     lua_setfield(L, -2, "depthRange");
     setField(L, "independentBlend", device.independentBlend);
-    lua_createtable(L, static_cast<int>(haylen::gpu::Device::kDepthResolveNames.size()), 0);
+    lua_createtable(L, static_cast<int>(haylen::core::EnumNames<haylen::gpu::Device::DepthResolve>::kNames.size()), 0);
     int resolves = 0;
-    for (const auto& [name, mode] : haylen::gpu::Device::kDepthResolveNames) {
+    for (const auto& [name, mode] : haylen::core::EnumNames<haylen::gpu::Device::DepthResolve>::kNames) {
         if (device.hasDepthResolve(mode)) {
             lua::Stack::push(L, name);
             lua_rawseti(L, -2, ++resolves);
@@ -664,7 +664,7 @@ int GraphicsBinding::shaderUniforms(lua_State* L) {
         lua_createtable(L, 0, 3);
         lua::Stack::push(L, uniforms[index].name);
         lua_setfield(L, -2, "name");
-        lua::Stack::push(L, haylen::graphics::Shader::uniformTypeName(uniforms[index].type));
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::graphics::Shader::UniformType>::name(uniforms[index].type));
         lua_setfield(L, -2, "type");
         lua::Stack::push(L, uniforms[index].count);
         lua_setfield(L, -2, "count");

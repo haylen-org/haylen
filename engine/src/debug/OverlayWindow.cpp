@@ -227,7 +227,7 @@ void OverlayWindow::drawScenes(const core::SceneManager& scenes) {
         ImGui::TableNextColumn();
         ImGui::Text("%zu. %s", index + 1, scene.getName().c_str());
         ImGui::TableNextColumn();
-        const std::string_view state = core::Scene::stateName(scene.getState());
+        const std::string_view state = core::EnumNames<core::Scene::State>::name(scene.getState());
         ImGui::TextUnformatted(state.data(), state.data() + state.size());
         ImGui::TableNextColumn();
         const std::string_view mode = core::EnumNames<core::ProcessMode>::name(scenes.getProcessMode(index));

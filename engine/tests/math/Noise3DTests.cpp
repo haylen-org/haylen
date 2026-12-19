@@ -102,8 +102,8 @@ TEST_F(Noise3DTest, SumsFractalsOfEveryShape) {
     EXPECT_FLOAT_EQ(noise.fractal(point, {.basis = Noise3D::Basis::Value, .fractal = Noise3D::Fractal::Billow, .octaves = 1}), std::fabs(noise.value(point)) * 2.0F - 1.0F);
     EXPECT_THROW(static_cast<void>(noise.fractal(point, {.octaves = 0})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(noise.fractal(point, {.octaves = 17})), std::invalid_argument);
-    EXPECT_EQ(Noise3D::fractalFromName("pingPong"), Noise3D::Fractal::PingPong);
-    EXPECT_EQ(Noise3D::basisName(Noise3D::Basis::Value), "value");
+    EXPECT_EQ(core::EnumNames<Noise3D::Fractal>::fromName("pingPong"), Noise3D::Fractal::PingPong);
+    EXPECT_EQ(core::EnumNames<Noise3D::Basis>::name(Noise3D::Basis::Value), "value");
 }
 
 TEST_F(Noise3DTest, WarpsPointsWithinTheirAmplitude) {

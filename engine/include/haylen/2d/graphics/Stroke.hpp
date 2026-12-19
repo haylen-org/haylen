@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 
@@ -54,17 +55,22 @@ struct Stroke {
     // Lengths drawn and left out in turn along the stroke, repeated, where a list of an odd count repeats twice to pair up, starting `dashOffset` into the pattern.
     std::span<const float> dashes{};
     float dashOffset = 0.0F;
-
-    [[nodiscard]] static std::optional<Join> joinFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view joinName(Join value) noexcept;
-    [[nodiscard]] static std::optional<Cap> capFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view capName(Cap value) noexcept;
-    [[nodiscard]] static std::optional<TextureMode> textureModeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view textureModeName(TextureMode value) noexcept;
-
-    static constexpr std::array<std::pair<std::string_view, Join>, 3> kJoinNames{{{"miter", Join::Miter}, {"round", Join::Round}, {"bevel", Join::Bevel}}};
-    static constexpr std::array<std::pair<std::string_view, Cap>, 3> kCapNames{{{"butt", Cap::Butt}, {"round", Cap::Round}, {"square", Cap::Square}}};
-    static constexpr std::array<std::pair<std::string_view, TextureMode>, 2> kTextureModeNames{{{"stretch", TextureMode::Stretch}, {"tile", TextureMode::Tile}}};
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::Stroke::Join> : EnumTable<haylen::graphics2d::Stroke::Join> {
+    static constexpr std::array<Entry, 3> kNames{{{"miter", Value::Miter}, {"round", Value::Round}, {"bevel", Value::Bevel}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::Stroke::Cap> : EnumTable<haylen::graphics2d::Stroke::Cap> {
+    static constexpr std::array<Entry, 3> kNames{{{"butt", Value::Butt}, {"round", Value::Round}, {"square", Value::Square}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::Stroke::TextureMode> : EnumTable<haylen::graphics2d::Stroke::TextureMode> {
+    static constexpr std::array<Entry, 2> kNames{{{"stretch", Value::Stretch}, {"tile", Value::Tile}}};
+};
+
+} // namespace haylen::core

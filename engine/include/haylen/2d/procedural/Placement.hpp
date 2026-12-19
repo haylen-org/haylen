@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -76,14 +77,7 @@ class Placement final {
     // Throws `std::invalid_argument` for an area without size, a shape without size or with a polygon of fewer than three points, a gap that is negative, attempts below 1, a value that is not finite, or more than `kMaxEntities` entities.
     [[nodiscard]] static Result place(const Options& options, math::Random& random);
 
-    [[nodiscard]] static std::optional<Shape::Kind> shapeKindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view shapeKindName(Shape::Kind value) noexcept;
-    [[nodiscard]] static std::optional<Order> orderFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view orderName(Order value) noexcept;
-
     static constexpr std::size_t kMaxEntities = 1U << 20U;
-    static constexpr std::array<std::pair<std::string_view, Shape::Kind>, 3> kShapeKindNames{{{"circle", Shape::Kind::Circle}, {"rectangle", Shape::Kind::Rectangle}, {"polygon", Shape::Kind::Polygon}}};
-    static constexpr std::array<std::pair<std::string_view, Order>, 2> kOrderNames{{{"shuffled", Order::Shuffled}, {"listed", Order::Listed}}};
 
   private:
     class Placer;
@@ -96,3 +90,15 @@ class Placement final {
 };
 
 } // namespace haylen::procedural2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::procedural2d::Placement::Shape::Kind> : EnumTable<haylen::procedural2d::Placement::Shape::Kind> {
+    static constexpr std::array<Entry, 3> kNames{{{"circle", Value::Circle}, {"rectangle", Value::Rectangle}, {"polygon", Value::Polygon}}};
+};
+
+template <> struct EnumNames<haylen::procedural2d::Placement::Order> : EnumTable<haylen::procedural2d::Placement::Order> {
+    static constexpr std::array<Entry, 2> kNames{{{"shuffled", Value::Shuffled}, {"listed", Value::Listed}}};
+};
+
+} // namespace haylen::core

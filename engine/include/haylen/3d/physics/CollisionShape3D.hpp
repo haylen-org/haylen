@@ -10,6 +10,7 @@
 #include <variant>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -175,9 +176,6 @@ class CollisionShape3D {
     CollisionShape3D(const CollisionShape3D&) = delete;
     CollisionShape3D& operator=(const CollisionShape3D&) = delete;
 
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
-
     [[nodiscard]] Kind getKind() const noexcept {
         return kind;
     }
@@ -202,8 +200,6 @@ class CollisionShape3D {
     [[nodiscard]] virtual Geometry getGeometry() const = 0;
 
   private:
-    static const std::array<std::pair<std::string_view, Kind>, 14> kKindNames;
-
     // A compound holds up to this many children, and a rotation may be off a length of one by this much.
     static constexpr std::size_t kMaxChildren = 1 << 16;
     static constexpr float kRotationTolerance = 1.0e-3F;
@@ -226,3 +222,26 @@ class CollisionShape3D {
 };
 
 } // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::CollisionShape3D::Kind> : EnumTable<haylen::physics3d::CollisionShape3D::Kind> {
+    static constexpr std::array<Entry, 14> kNames{{
+        {"sphere", Value::Sphere},
+        {"box", Value::Box},
+        {"capsule", Value::Capsule},
+        {"taperedCapsule", Value::TaperedCapsule},
+        {"cylinder", Value::Cylinder},
+        {"taperedCylinder", Value::TaperedCylinder},
+        {"convexHull", Value::ConvexHull},
+        {"mesh", Value::Mesh},
+        {"heightField", Value::HeightField},
+        {"plane", Value::Plane},
+        {"staticCompound", Value::StaticCompound},
+        {"mutableCompound", Value::MutableCompound},
+        {"scaled", Value::Scaled},
+        {"offsetCenterOfMass", Value::OffsetCenterOfMass},
+    }};
+};
+
+} // namespace haylen::core

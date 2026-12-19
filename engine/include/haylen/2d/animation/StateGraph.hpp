@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::animation2d {
@@ -90,11 +91,6 @@ class StateGraph final {
     // Reads a description and throws `std::invalid_argument` with a sentence that names the state, the transition or the parameter at fault.
     [[nodiscard]] static StateGraph parse(const core::Json& description);
 
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
-    [[nodiscard]] static std::optional<Direction> directionFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view directionName(Direction value) noexcept;
-
     [[nodiscard]] const std::vector<Parameter>& getParameters() const noexcept {
         return parameters;
     }
@@ -124,9 +120,6 @@ class StateGraph final {
     [[nodiscard]] std::vector<std::string> getAnimationNames() const;
 
   private:
-    static const std::array<std::pair<std::string_view, Kind>, 4> kKindNames;
-    static const std::array<std::pair<std::string_view, Direction>, 8> kDirectionNames;
-
     // A vector must turn this share of half a sector past the edge of the sector of its current direction before the direction changes, which avoids flicker on the diagonals.
     static constexpr float kHysteresis = 0.25F;
 
@@ -144,3 +137,24 @@ class StateGraph final {
 };
 
 } // namespace haylen::animation2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::animation2d::StateGraph::Kind> : EnumTable<haylen::animation2d::StateGraph::Kind> {
+    static constexpr std::array<Entry, 4> kNames{{{"number", Value::Number}, {"boolean", Value::Boolean}, {"trigger", Value::Trigger}, {"vector", Value::Vector}}};
+};
+
+template <> struct EnumNames<haylen::animation2d::StateGraph::Direction> : EnumTable<haylen::animation2d::StateGraph::Direction> {
+    static constexpr std::array<Entry, 8> kNames{{
+        {"right", Value::Right},
+        {"downRight", Value::DownRight},
+        {"down", Value::Down},
+        {"downLeft", Value::DownLeft},
+        {"left", Value::Left},
+        {"upLeft", Value::UpLeft},
+        {"up", Value::Up},
+        {"upRight", Value::UpRight},
+    }};
+};
+
+} // namespace haylen::core

@@ -144,7 +144,7 @@ int LocalizationBinding::format(lua_State* L) {
 int LocalizationBinding::direction(lua_State* L) {
     const haylen::localization::Catalog& catalog = getCatalog(L);
     const std::string language = lua_isnoneornil(L, 1) ? catalog.getLanguage() : lua::Stack::read<std::string>(L, 1);
-    lua::Stack::push(L, haylen::text::Style::directionName(catalog.getDirection(language)));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::text::Direction>::name(catalog.getDirection(language)));
     return 1;
 }
 
@@ -179,7 +179,7 @@ int LocalizationBinding::formatNumber(lua_State* L) {
         std::string style;
         lua::Table::readField(L, 2, "style", style);
         if (!style.empty()) {
-            const std::optional<haylen::localization::NumberFormat::Style> found = haylen::localization::NumberFormat::styleFromName(style);
+            const std::optional<haylen::localization::NumberFormat::Style> found = haylen::core::EnumNames<haylen::localization::NumberFormat::Style>::fromName(style);
             if (!found) {
                 return luaL_error(L, "The style of a number must be \"decimal\", \"percent\", \"currency\" or \"compact\".");
             }
@@ -212,7 +212,7 @@ int LocalizationBinding::formatDate(lua_State* L) {
         if (lua_getfield(L, 2, "date") == LUA_TBOOLEAN && lua_toboolean(L, -1) == 0) {
             options.date.reset();
         } else if (!lua_isnil(L, -1)) {
-            const std::optional<haylen::localization::DateFormat::Style> found = lua_type(L, -1) == LUA_TSTRING ? haylen::localization::DateFormat::styleFromName(lua_tostring(L, -1)) : std::nullopt;
+            const std::optional<haylen::localization::DateFormat::Style> found = lua_type(L, -1) == LUA_TSTRING ? haylen::core::EnumNames<haylen::localization::DateFormat::Style>::fromName(lua_tostring(L, -1)) : std::nullopt;
             if (!found) {
                 return luaL_error(L, "The date of a date format must be \"short\", \"medium\", \"long\", \"full\" or false.");
             }
@@ -239,7 +239,7 @@ int LocalizationBinding::formatList(lua_State* L) {
         std::string name;
         lua::Table::readField(L, 2, "type", name);
         if (!name.empty()) {
-            const std::optional<haylen::localization::ListFormat::Type> found = haylen::localization::ListFormat::typeFromName(name);
+            const std::optional<haylen::localization::ListFormat::Type> found = haylen::core::EnumNames<haylen::localization::ListFormat::Type>::fromName(name);
             if (!found) {
                 return luaL_error(L, "The type of a list must be \"and\" or \"or\".");
             }
@@ -263,7 +263,7 @@ int LocalizationBinding::pluralCategory(lua_State* L) {
     }
 
     const std::string language = readLanguage(L, 2);
-    lua::Stack::push(L, haylen::localization::PluralRules::categoryName(ordinal ? haylen::localization::PluralRules::selectOrdinal(language, count) : haylen::localization::PluralRules::select(language, count)));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::localization::PluralRules::Category>::name(ordinal ? haylen::localization::PluralRules::selectOrdinal(language, count) : haylen::localization::PluralRules::select(language, count)));
     return 1;
 }
 

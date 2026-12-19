@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
@@ -28,17 +29,6 @@ class TransitionEffect {
         DownLeft,
         DownRight,
     };
-
-    static constexpr std::array<std::pair<std::string_view, Direction>, 8> kDirectionNames{{
-        {"left", Direction::Left},
-        {"right", Direction::Right},
-        {"up", Direction::Up},
-        {"down", Direction::Down},
-        {"upLeft", Direction::UpLeft},
-        {"upRight", Direction::UpRight},
-        {"downLeft", Direction::DownLeft},
-        {"downRight", Direction::DownRight},
-    }};
 
     // What an effect that a renderer offers by name takes from a change: where it moves and the color it passes through, which also shows behind the effects that uncover the screen.
     struct Options {
@@ -67,6 +57,19 @@ class TransitionEffect {
 
     // Draws the effect over the frame at the eased progress, after every scene has rendered into its image, through any renderer that it reaches through the engine, such as the 2D renderer of its plugin.
     virtual void render(Engine& engine, const Frames& frames, float progress) = 0;
+};
+
+template <> struct EnumNames<haylen::core::TransitionEffect::Direction> : EnumTable<haylen::core::TransitionEffect::Direction> {
+    static constexpr std::array<Entry, 8> kNames{{
+        {"left", Value::Left},
+        {"right", Value::Right},
+        {"up", Value::Up},
+        {"down", Value::Down},
+        {"upLeft", Value::UpLeft},
+        {"upRight", Value::UpRight},
+        {"downLeft", Value::DownLeft},
+        {"downRight", Value::DownRight},
+    }};
 };
 
 } // namespace haylen::core

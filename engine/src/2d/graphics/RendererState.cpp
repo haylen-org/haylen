@@ -625,7 +625,7 @@ void RendererState::checkOrder(Program program, const DrawOrder& order, std::spa
     }
 
     if (graphics::BlendMode::readsBackdrop(order.blend) && program != Program::Backdrop) {
-        throw std::invalid_argument(std::format("The blend mode \"{}\" mixes with what lies below, which only groups do. Draw inside \"beginGroup\" with that blend instead.", graphics::BlendMode::name(order.blend)));
+        throw std::invalid_argument(std::format("The blend mode \"{}\" mixes with what lies below, which only groups do. Draw inside \"beginGroup\" with that blend instead.", core::EnumNames<graphics::BlendMode::Type>::name(order.blend)));
     }
 
     if (program == Program::Backdrop && canvas.isLit()) {
@@ -962,7 +962,7 @@ RendererState::Layout RendererState::describeLayout(Program program, std::uint8_
         layout.bufferCount = 1;
         layout.inputs[0] = kMeshInputs;
         layout.primitive = gpu::Device::Primitive::Triangles;
-        layout.indexType = gpu::Device::IndexType::UInt32;
+        layout.indexType = gpu::Device::IndexType::Uint32;
         return layout;
     case Program::Box:
     case Program::BoxShadow:

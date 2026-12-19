@@ -9,8 +9,6 @@
 
 namespace haylen::text {
 
-const std::array<std::string_view, 3> HighlightRules::kBuiltInNames{"lua", "json", "shader"};
-
 HighlightRules HighlightRules::parse(std::string_view text, std::string_view file) {
     const core::Json rules = core::JsonValidator::parse(text, file, 8);
     return fromJson(rules, std::format("the highlight rules \"{}\"", file));
@@ -58,18 +56,22 @@ HighlightRules HighlightRules::fromJson(const core::Json& rules, std::string_vie
 }
 
 HighlightRules HighlightRules::getBuiltIn(std::string_view name) {
-    const auto found = std::ranges::find(kBuiltInNames, name);
-    if (found == kBuiltInNames.end()) {
+    const std::optional<BuiltIn> builtIn = core::EnumNames<BuiltIn>::fromName(name);
+    if (!builtIn) {
         throw std::invalid_argument(std::format("There are no built-in highlight rules named \"{}\". Use \"lua\", \"json\" or \"shader\", or give rules of your own.", name));
     }
 
     std::span<const std::uint8_t> file;
-    if (name == "lua") {
+    switch (*builtIn) {
+    case BuiltIn::Lua:
         file = core::EmbeddedFiles::getLuaHighlightRules();
-    } else if (name == "json") {
+        break;
+    case BuiltIn::Json:
         file = core::EmbeddedFiles::getJsonHighlightRules();
-    } else {
+        break;
+    case BuiltIn::Shader:
         file = core::EmbeddedFiles::getShaderHighlightRules();
+        break;
     }
 
     const std::string_view text(reinterpret_cast<const char*>(file.data()), file.size());

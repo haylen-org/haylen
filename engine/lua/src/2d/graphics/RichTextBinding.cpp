@@ -365,7 +365,7 @@ void RichTextBinding::pushBoxes(lua_State* L, const haylen::text::Layout& frame)
     for (std::size_t index = 0; index < frame.boxes.size(); ++index) {
         const haylen::text::Layout::Box& box = frame.boxes[index];
         lua_createtable(L, 0, 4);
-        lua::Stack::push(L, kBoxKindNames[static_cast<std::size_t>(box.kind)]);
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::text::Layout::Box::Kind>::name(box.kind));
         lua_setfield(L, -2, "kind");
         lua::Stack::push(L, box.rect);
         lua_setfield(L, -2, "rect");

@@ -43,37 +43,6 @@ template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Joint>
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::physics2d::Body::Type> {
-    static std::optional<haylen::physics2d::Body::Type> fromName(std::string_view name) {
-        return haylen::physics2d::Body::typeFromName(name);
-    }
-    static std::string_view name(haylen::physics2d::Body::Type value) {
-        return haylen::physics2d::Body::typeName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::physics2d::Shape::Kind> {
-    static std::optional<haylen::physics2d::Shape::Kind> fromName(std::string_view name) {
-        return haylen::physics2d::Shape::kindFromName(name);
-    }
-    static std::string_view name(haylen::physics2d::Shape::Kind value) {
-        return haylen::physics2d::Shape::kindName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::physics2d::Joint::Type> {
-    static std::optional<haylen::physics2d::Joint::Type> fromName(std::string_view name) {
-        return haylen::physics2d::Joint::typeFromName(name);
-    }
-    static std::string_view name(haylen::physics2d::Joint::Type value) {
-        return haylen::physics2d::Joint::typeName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::physics2d {
 
 // Installs `haylen.physics2d` with the `PhysicsWorld2D`, `Body2D`, `Shape2D` and `Joint2D` classes, and the ropes, ragdolls, vehicles, movers, grabbers, force fields, terrains, explosions, fractures and fluids built on them.

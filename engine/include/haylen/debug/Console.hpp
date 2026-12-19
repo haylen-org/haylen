@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 
@@ -27,8 +28,6 @@ class Console final {
         Boolean,
         Text,
     };
-
-    static constexpr std::array<std::pair<std::string_view, Kind>, 5> kKindNames{{{"integer", Kind::Integer}, {"number", Kind::Number}, {"string", Kind::String}, {"boolean", Kind::Boolean}, {"text", Kind::Text}}};
 
     struct Parameter {
         Kind kind = Kind::String;
@@ -112,3 +111,11 @@ class Console final {
 };
 
 } // namespace haylen::debug
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::debug::Console::Kind> : EnumTable<haylen::debug::Console::Kind> {
+    static constexpr std::array<Entry, 5> kNames{{{"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"boolean", Value::Boolean}, {"text", Value::Text}}};
+};
+
+} // namespace haylen::core

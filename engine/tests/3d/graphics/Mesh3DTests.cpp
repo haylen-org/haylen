@@ -61,17 +61,17 @@ TEST_F(Mesh3DTest, InterleavesTheAttributesOrKeepsThePositionsApart) {
 // Indices take 16 bits while they reach every vertex, rounded up to whole words of four bytes, and 32 bits when the options ask or the vertices are too many.
 TEST_F(Mesh3DTest, PicksTheSizeOfTheIndices) {
     const Mesh3D small = Mesh3D::create(device, triangle());
-    EXPECT_EQ(small.getIndexType(), gpu::Device::IndexType::UInt16);
+    EXPECT_EQ(small.getIndexType(), gpu::Device::IndexType::Uint16);
     EXPECT_EQ(small.getIndexBuffer().getSize(), 8U);
 
-    const Mesh3D wide = Mesh3D::create(device, triangle(), {.indexType = gpu::Device::IndexType::UInt32});
+    const Mesh3D wide = Mesh3D::create(device, triangle(), {.indexType = gpu::Device::IndexType::Uint32});
     EXPECT_EQ(wide.getIndexBuffer().getSize(), 12U);
 
     MeshData3D many;
     many.positions.resize(65537);
     many.indices = {0, 1, 65536};
-    EXPECT_EQ(Mesh3D::create(device, many).getIndexType(), gpu::Device::IndexType::UInt32);
-    EXPECT_THROW((void)Mesh3D::create(device, many, {.indexType = gpu::Device::IndexType::UInt16}), std::invalid_argument);
+    EXPECT_EQ(Mesh3D::create(device, many).getIndexType(), gpu::Device::IndexType::Uint32);
+    EXPECT_THROW((void)Mesh3D::create(device, many, {.indexType = gpu::Device::IndexType::Uint16}), std::invalid_argument);
 
     MeshData3D unindexed = triangle();
     unindexed.indices.clear();

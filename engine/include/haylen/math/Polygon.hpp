@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
@@ -42,12 +43,7 @@ class Polygon final {
     // Returns the filled area of a shape, where holes subtract.
     [[nodiscard]] static float getArea(std::span<const Outline> shape);
 
-    [[nodiscard]] static std::optional<Join> joinFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view joinName(Join value) noexcept;
-
   private:
-    static const std::array<std::pair<std::string_view, Join>, 4> kJoinNames;
-
     class Clipper;
     class Merger;
 
@@ -68,3 +64,11 @@ class Polygon final {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Polygon::Join> : EnumTable<haylen::math::Polygon::Join> {
+    static constexpr std::array<Entry, 4> kNames{{{"miter", Value::Miter}, {"round", Value::Round}, {"square", Value::Square}, {"bevel", Value::Bevel}}};
+};
+
+} // namespace haylen::core

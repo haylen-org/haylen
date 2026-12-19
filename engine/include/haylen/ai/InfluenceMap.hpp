@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ai {
@@ -33,9 +34,6 @@ class InfluenceMap final {
 
     // Throws `std::invalid_argument` for a side below 1, more than `kMaxCells` cells or a cell size that is not finite and above 0.
     InfluenceMap(int columns, int rows, float size, math::Vec2 corner = {});
-
-    [[nodiscard]] static std::optional<Falloff> falloffFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view falloffName(Falloff value) noexcept;
 
     [[nodiscard]] int getColumns() const noexcept {
         return width;
@@ -78,8 +76,6 @@ class InfluenceMap final {
     [[nodiscard]] math::Vec2 getCellCenter(int column, int row) const noexcept;
 
   private:
-    static const std::array<std::pair<std::string_view, Falloff>, 3> kFalloffNames;
-
     struct Range {
         int firstColumn = 0;
         int firstRow = 0;
@@ -106,3 +102,11 @@ class InfluenceMap final {
 };
 
 } // namespace haylen::ai
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ai::InfluenceMap::Falloff> : EnumTable<haylen::ai::InfluenceMap::Falloff> {
+    static constexpr std::array<Entry, 3> kNames{{{"constant", Value::Constant}, {"linear", Value::Linear}, {"quadratic", Value::Quadratic}}};
+};
+
+} // namespace haylen::core

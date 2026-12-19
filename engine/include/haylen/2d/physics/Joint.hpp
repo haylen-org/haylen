@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -55,9 +56,6 @@ class Joint final {
     Joint() = default;
     // A handle remembers the generation of its world, so it turns invalid once that world is destroyed, even after a new world reuses its slot.
     Joint(World* owner, std::uint64_t handle) noexcept;
-
-    [[nodiscard]] static std::optional<Type> typeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view typeName(Type value) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
     void destroy();
@@ -156,8 +154,6 @@ class Joint final {
     }
 
   private:
-    static const std::array<std::pair<std::string_view, Type>, 8> kTypeNames;
-
     [[nodiscard]] std::uint64_t checkedId() const;
     // Returns the id when the joint is one of the types, and throws `std::logic_error` with the message otherwise.
     [[nodiscard]] std::uint64_t checkedId(std::initializer_list<Type> types, const char* message) const;
@@ -169,3 +165,11 @@ class Joint final {
 };
 
 } // namespace haylen::physics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics2d::Joint::Type> : EnumTable<haylen::physics2d::Joint::Type> {
+    static constexpr std::array<Entry, 8> kNames{{{"distance", Value::Distance}, {"revolute", Value::Revolute}, {"prismatic", Value::Prismatic}, {"weld", Value::Weld}, {"wheel", Value::Wheel}, {"mouse", Value::Mouse}, {"motor", Value::Motor}, {"filter", Value::Filter}}};
+};
+
+} // namespace haylen::core

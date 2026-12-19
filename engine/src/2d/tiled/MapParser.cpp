@@ -9,14 +9,13 @@
 #include <stdexcept>
 #include <utility>
 
+#include "2d/tiled/TiledNames.hpp"
 #include "core/Base64.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::tiled {
-
-const std::array<std::pair<std::string_view, graphics::BlendMode::Type>, 13> MapParser::kBlendModes{{{"normal", graphics::BlendMode::Type::Alpha}, {"add", graphics::BlendMode::Type::Additive}, {"multiply", graphics::BlendMode::Type::Multiply}, {"screen", graphics::BlendMode::Type::Screen}, {"overlay", graphics::BlendMode::Type::Overlay}, {"darken", graphics::BlendMode::Type::Darken}, {"lighten", graphics::BlendMode::Type::Lighten}, {"color-dodge", graphics::BlendMode::Type::ColorDodge}, {"color-burn", graphics::BlendMode::Type::ColorBurn}, {"hard-light", graphics::BlendMode::Type::HardLight}, {"soft-light", graphics::BlendMode::Type::SoftLight}, {"difference", graphics::BlendMode::Type::Difference}, {"exclusion", graphics::BlendMode::Type::Exclusion}}};
 
 Map MapParser::parse(const core::Json& document, std::string_view file, const Map::JsonReader& reader) {
     Map result;
@@ -240,21 +239,20 @@ std::optional<math::Color> MapParser::readOptionalColor(const core::Json& object
 
 // The blend modes of the layers of Tiled, which the renderer draws with the blends of the GPU or, for the modes that mix with what lies below, as groups that read it.
 graphics::BlendMode::Type MapParser::readBlendMode(const std::string& mode, std::string_view layer) {
-    const auto found = std::ranges::find(kBlendModes, mode, &std::pair<std::string_view, graphics::BlendMode::Type>::first);
-    if (found == kBlendModes.end()) {
+    const std::optional<graphics::BlendMode::Type> found = TiledNames::BlendModes::fromName(mode);
+    if (!found) {
         throw std::invalid_argument("The Tiled layer \"" + std::string(layer) + "\" uses the blend mode \"" + mode + "\", which Tiled does not offer. Layers can use \"normal\", \"add\", \"multiply\", \"screen\", \"overlay\", \"darken\", \"lighten\", \"color-dodge\", \"color-burn\", \"hard-light\", \"soft-light\", \"difference\" or \"exclusion\".");
     }
 
-    return found->second;
+    return *found;
 }
 
 std::string_view MapParser::blendModeName(graphics::BlendMode::Type value) {
-    const auto found = std::ranges::find(kBlendModes, value, &std::pair<std::string_view, graphics::BlendMode::Type>::second);
-    if (found == kBlendModes.end()) {
-        throw std::invalid_argument("A Tiled layer blends with \"normal\", \"add\", \"multiply\", \"screen\", \"overlay\", \"darken\", \"lighten\", \"color-dodge\", \"color-burn\", \"hard-light\", \"soft-light\", \"difference\" or \"exclusion\", not \"" + std::string(graphics::BlendMode::name(value)) + "\".");
+    if (!TiledNames::BlendModes::indexOf(value)) {
+        throw std::invalid_argument("A Tiled layer blends with \"normal\", \"add\", \"multiply\", \"screen\", \"overlay\", \"darken\", \"lighten\", \"color-dodge\", \"color-burn\", \"hard-light\", \"soft-light\", \"difference\" or \"exclusion\", not \"" + std::string(core::EnumNames<graphics::BlendMode::Type>::name(value)) + "\".");
     }
 
-    return found->first;
+    return TiledNames::BlendModes::name(value);
 }
 
 // Resolves file values against the content folder, including the file items of lists and of lists nested in them.
@@ -290,7 +288,7 @@ Properties MapParser::readProperties(const core::Json& owner, std::string_view d
 }
 
 Map::Orientation MapParser::readOrientation(const std::string& name) {
-    const std::optional<Map::Orientation> orientation = Map::orientationFromName(name);
+    const std::optional<Map::Orientation> orientation = TiledNames::Orientations::fromName(name);
     if (!orientation) {
         throw std::invalid_argument("The orientation of a Tiled map must be \"orthogonal\", \"isometric\", \"staggered\", \"hexagonal\" or \"oblique\", not \"" + name + "\".");
     }
@@ -299,7 +297,7 @@ Map::Orientation MapParser::readOrientation(const std::string& name) {
 }
 
 Map::RenderOrder MapParser::readRenderOrder(const std::string& name) {
-    const std::optional<Map::RenderOrder> order = Map::renderOrderFromName(name);
+    const std::optional<Map::RenderOrder> order = TiledNames::RenderOrders::fromName(name);
     if (!order) {
         throw std::invalid_argument("The render order of a Tiled map must be \"right-down\", \"right-up\", \"left-down\" or \"left-up\", not \"" + name + "\".");
     }

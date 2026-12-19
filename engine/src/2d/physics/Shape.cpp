@@ -14,28 +14,6 @@
 
 namespace haylen::physics2d {
 
-const std::array<std::pair<std::string_view, Shape::Kind>, 5> Shape::kKindNames{{{"circle", Kind::Circle}, {"capsule", Kind::Capsule}, {"segment", Kind::Segment}, {"polygon", Kind::Polygon}, {"chainSegment", Kind::ChainSegment}}};
-
-std::optional<Shape::Kind> Shape::kindFromName(std::string_view name) noexcept {
-    for (const auto& [text, kind] : kKindNames) {
-        if (text == name) {
-            return kind;
-        }
-    }
-
-    return std::nullopt;
-}
-
-std::string_view Shape::kindName(Kind value) noexcept {
-    for (const auto& [text, kind] : kKindNames) {
-        if (kind == value) {
-            return text;
-        }
-    }
-
-    return kKindNames.back().first;
-}
-
 Shape::Shape(World* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
 
 std::uint64_t Shape::checkedId() const {

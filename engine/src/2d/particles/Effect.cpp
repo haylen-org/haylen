@@ -124,15 +124,16 @@ const core::Json& Effect::requireObject(const core::Json& value, std::string_vie
     return value;
 }
 
-template <typename Enum, std::size_t Size> Enum Effect::readName(const core::Json& value, std::string_view key, const std::array<std::pair<std::string_view, Enum>, Size>& names) {
+template <typename Enum> Enum Effect::readName(const core::Json& value, std::string_view key) {
     const std::string text = value.is_string() ? value.get<std::string>() : value.dump();
-    if (const std::optional<Enum> found = EmitterConfig::fromName(names, text)) {
+    if (const std::optional<Enum> found = core::EnumNames<Enum>::fromName(text)) {
         return *found;
     }
 
+    constexpr auto& kNames = core::EnumNames<Enum>::kNames;
     std::string choices;
-    for (std::size_t index = 0; index < Size; ++index) {
-        choices += (index == 0 ? "" : index + 1 == Size ? " or " : ", ") + std::string("\"") + std::string(names[index].first) + "\"";
+    for (std::size_t index = 0; index < kNames.size(); ++index) {
+        choices += (index == 0 ? "" : index + 1 == kNames.size() ? " or " : ", ") + std::string("\"") + std::string(kNames[index].first) + "\"";
     }
 
     throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" must be " + choices + ", not \"" + text + "\".");
@@ -324,7 +325,7 @@ EmitterConfig::SubEmitter Effect::readSubEmitter(const core::Json& entry, std::s
 
     for (const auto& [key, value] : object.items()) {
         if (key == "trigger") {
-            sub.trigger = readName(value, key, EmitterConfig::kTriggerNames);
+            sub.trigger = readName<EmitterConfig::SubEmitter::Trigger>(value, key);
         } else if (key == "count") {
             sub.count = readCountRange(value, key);
         } else if (key == "rate") {
@@ -370,14 +371,14 @@ void Effect::readKey(const std::string& key, const core::Json& value, std::strin
         files.texture = io::Path::join(io::Path::directory(path), value.get<std::string>());
     } else if (key == "filter") {
         const std::string name = value.is_string() ? value.get<std::string>() : value.dump();
-        if (!graphics::Texture::filterFromName(name)) {
+        if (!core::EnumNames<graphics::Texture::Filter>::fromName(name)) {
             throw std::invalid_argument("The particle effect value \"filter\" must be \"nearest\" or \"linear\", not \"" + name + "\".");
         }
 
         files.textureOptions["filter"] = name;
     } else if (key == "wrap") {
         const std::string name = value.is_string() ? value.get<std::string>() : value.dump();
-        if (!graphics::Texture::wrapFromName(name)) {
+        if (!core::EnumNames<graphics::Texture::Wrap>::fromName(name)) {
             throw std::invalid_argument("The particle effect value \"wrap\" must be \"clamp\", \"repeat\" or \"mirror\", not \"" + name + "\".");
         }
 
@@ -467,7 +468,7 @@ void Effect::readMotion(const std::string& key, const core::Json& value, Emitter
     } else if (key == "direction") {
         config.direction = readNumber(value, key);
     } else if (key == "directionMode") {
-        config.directionMode = readName(value, key, EmitterConfig::kDirectionModeNames);
+        config.directionMode = readName<EmitterConfig::DirectionMode>(value, key);
     } else if (key == "spread") {
         config.spread = readNumber(value, key);
     } else if (key == "inheritVelocity") {
@@ -500,7 +501,7 @@ void Effect::readMotion(const std::string& key, const core::Json& value, Emitter
             made.radius = readNumber(attractor.value("radius", core::Json(100.0)), "radius");
             made.killRadius = readNumber(attractor.value("killRadius", core::Json(0.0)), "killRadius");
             if (attractor.contains("space")) {
-                made.space = readName(attractor.at("space"), "space", EmitterConfig::kSpaceNames);
+                made.space = readName<EmitterConfig::Attractor::Space>(attractor.at("space"), "space");
             }
 
             config.attractors.push_back(made);
@@ -510,7 +511,7 @@ void Effect::readMotion(const std::string& key, const core::Json& value, Emitter
         EmitterConfig::Collision& made = config.collision;
         for (const auto& [name, item] : collision.items()) {
             if (name == "type") {
-                made.type = readName(item, name, EmitterConfig::kCollisionTypeNames);
+                made.type = readName<EmitterConfig::Collision::Type>(item, name);
             } else if (name == "y") {
                 made.y = readNumber(item, name);
             } else if (name == "area") {
@@ -520,7 +521,7 @@ void Effect::readMotion(const std::string& key, const core::Json& value, Emitter
             } else if (name == "friction") {
                 made.friction = readNumber(item, name);
             } else if (name == "result") {
-                made.result = readName(item, name, EmitterConfig::kCollisionResultNames);
+                made.result = readName<EmitterConfig::Collision::Result>(item, name);
             } else if (name == "lifeLoss") {
                 made.lifeLoss = readNumber(item, name);
             } else {
@@ -530,13 +531,13 @@ void Effect::readMotion(const std::string& key, const core::Json& value, Emitter
     } else if (key == "bounds") {
         config.bounds = readRect(value, key);
     } else if (key == "boundsMode") {
-        config.boundsMode = readName(value, key, EmitterConfig::kBoundsModeNames);
+        config.boundsMode = readName<EmitterConfig::BoundsMode>(value, key);
     } else if (key == "localSpace") {
         config.localSpace = readBool(value, key);
     } else if (key == "pixelSnap") {
         config.pixelSnap = readNumber(value, key);
     } else if (key == "particleOrder") {
-        config.particleOrder = readName(value, key, EmitterConfig::kParticleOrderNames);
+        config.particleOrder = readName<EmitterConfig::ParticleOrder>(value, key);
     } else {
         readLook(key, value, config);
     }
@@ -563,7 +564,7 @@ void Effect::readLook(const std::string& key, const core::Json& value, EmitterCo
         config.frameGrid.rows = static_cast<int>(readCount(grid.value("rows", core::Json(1)), "rows"));
         config.frameGrid.count = static_cast<int>(readCount(grid.value("count", core::Json(0)), "count"));
     } else if (key == "frameMode") {
-        config.frameMode = readName(value, key, EmitterConfig::kFrameModeNames);
+        config.frameMode = readName<EmitterConfig::FrameMode>(value, key);
     } else if (key == "frameRate") {
         config.frameRate = readNumber(value, key);
     } else if (key == "startSize") {
@@ -603,17 +604,17 @@ void Effect::readLook(const std::string& key, const core::Json& value, EmitterCo
             config.colorTimes.push_back(readNumber(item, key));
         }
     } else if (key == "colorBlend") {
-        config.colorBlend = readName(value, key, EmitterConfig::kColorBlendNames);
+        config.colorBlend = readName<EmitterConfig::ColorBlend>(value, key);
     } else if (key == "tints") {
         config.tints = readColors(value, key);
     } else if (key == "tintMode") {
-        config.tintMode = readName(value, key, EmitterConfig::kTintModeNames);
+        config.tintMode = readName<EmitterConfig::TintMode>(value, key);
     } else if (key == "light") {
         const core::Json& light = requireObject(value, key, kLightFields);
         EmitterConfig::Light made;
         for (const auto& [name, item] : light.items()) {
             if (name == "type") {
-                const std::optional<lighting2d::Light::Type> type = lighting2d::Light::typeFromName(item.is_string() ? item.get<std::string>() : std::string());
+                const std::optional<lighting2d::Light::Type> type = core::EnumNames<lighting2d::Light::Type>::fromName(item.is_string() ? item.get<std::string>() : std::string());
                 if (!type) {
                     throw std::invalid_argument("The particle effect value \"type\" of a light must be \"point\", \"spot\" or \"directional\".");
                 }
@@ -632,7 +633,7 @@ void Effect::readLook(const std::string& key, const core::Json& value, EmitterCo
                 made.flicker.speed = readNumber(flicker.value("speed", core::Json(0.0)), "speed");
                 made.flicker.amount = readNumber(flicker.value("amount", core::Json(0.0)), "amount");
             } else {
-                made.fade = readName(item, name, EmitterConfig::kFadeNames);
+                made.fade = readName<EmitterConfig::Light::Fade>(item, name);
             }
         }
 
@@ -650,7 +651,7 @@ void Effect::readLook(const std::string& key, const core::Json& value, EmitterCo
 void Effect::readShape(const std::string& key, const core::Json& value, std::string_view path, EmitterConfig& config, Context& context) {
     static constexpr std::array<std::string_view, 3> kImageFields{"path", "source", "alphaThreshold"};
     if (key == "shape") {
-        config.shape = readName(value, key, EmitterConfig::kShapeNames);
+        config.shape = readName<EmitterConfig::Shape>(value, key);
     } else if (key == "shapeSize") {
         config.shapeSize = readVec2(value, key);
     } else if (key == "shapeAngle") {
@@ -716,7 +717,7 @@ void Effect::readOrder(const std::string& key, const core::Json& value, EmitterC
         order.lightMask = static_cast<std::uint8_t>(mask);
     } else {
         const std::string name = value.is_string() ? value.get<std::string>() : value.dump();
-        const std::optional<graphics::BlendMode::Type> blend = graphics::BlendMode::parse(name);
+        const std::optional<graphics::BlendMode::Type> blend = core::EnumNames<graphics::BlendMode::Type>::fromName(name);
         if (!blend || graphics::BlendMode::readsBackdrop(*blend)) {
             throw std::invalid_argument("The particle effect value \"blend\" must be \"alpha\", \"additive\", \"multiply\", \"screen\", \"premultiplied\" or \"opaque\", not \"" + name + "\".");
         }

@@ -14,6 +14,7 @@
 #include "haylen/2d/tiled/Properties.hpp"
 #include "haylen/2d/tiled/PropertyTypes.hpp"
 #include "haylen/2d/tiled/Tileset.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -74,12 +75,6 @@ class Map final {
         return gid & ~kFlagMask;
     }
 
-    // The orientation and render order names are the ones of the Tiled JSON format.
-    [[nodiscard]] static std::optional<Orientation> orientationFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view orientationName(Orientation value) noexcept;
-    [[nodiscard]] static std::optional<RenderOrder> renderOrderFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view renderOrderName(RenderOrder value) noexcept;
-
     // Parses a map stored at `file` inside the package content folder. The reader loads external tilesets and templates by their resolved path.
     [[nodiscard]] static Map parse(const core::Json& document, std::string_view file, const JsonReader& read);
 
@@ -126,9 +121,6 @@ class Map final {
     std::vector<Layer> layers;
 
   private:
-    static const std::array<std::pair<std::string_view, Orientation>, 5> kOrientationNames;
-    static const std::array<std::pair<std::string_view, RenderOrder>, 4> kRenderOrderNames;
-
     [[nodiscard]] static int positiveModulo(int value, int divisor) noexcept;
     static void collectImages(const Layer& layer, std::vector<Image>& images);
     static void attachLayer(Layer& layer, const TextureLoader& load);
@@ -139,3 +131,15 @@ class Map final {
 };
 
 } // namespace haylen::tiled
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::tiled::Map::Orientation> : EnumTable<haylen::tiled::Map::Orientation> {
+    static constexpr std::array<Entry, 5> kNames{{{"orthogonal", Value::Orthogonal}, {"isometric", Value::Isometric}, {"staggered", Value::Staggered}, {"hexagonal", Value::Hexagonal}, {"oblique", Value::Oblique}}};
+};
+
+template <> struct EnumNames<haylen::tiled::Map::RenderOrder> : EnumTable<haylen::tiled::Map::RenderOrder> {
+    static constexpr std::array<Entry, 4> kNames{{{"rightDown", Value::RightDown}, {"rightUp", Value::RightUp}, {"leftDown", Value::LeftDown}, {"leftUp", Value::LeftUp}}};
+};
+
+} // namespace haylen::core

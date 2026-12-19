@@ -8,17 +8,6 @@
 
 namespace haylen::math {
 
-const std::array<std::pair<std::string_view, Easing::Type>, 31> Easing::kNames = {{
-    {"linear", Type::Linear}, {"sineIn", Type::SineIn}, {"sineOut", Type::SineOut}, {"sineInOut", Type::SineInOut}, {"quadIn", Type::QuadIn}, {"quadOut", Type::QuadOut}, {"quadInOut", Type::QuadInOut}, {"cubicIn", Type::CubicIn}, {"cubicOut", Type::CubicOut}, {"cubicInOut", Type::CubicInOut}, {"quartIn", Type::QuartIn}, {"quartOut", Type::QuartOut}, {"quartInOut", Type::QuartInOut}, {"quintIn", Type::QuintIn}, {"quintOut", Type::QuintOut}, {"quintInOut", Type::QuintInOut}, {"expoIn", Type::ExpoIn}, {"expoOut", Type::ExpoOut}, {"expoInOut", Type::ExpoInOut}, {"circIn", Type::CircIn}, {"circOut", Type::CircOut}, {"circInOut", Type::CircInOut}, {"backIn", Type::BackIn}, {"backOut", Type::BackOut}, {"backInOut", Type::BackInOut}, {"elasticIn", Type::ElasticIn}, {"elasticOut", Type::ElasticOut}, {"elasticInOut", Type::ElasticInOut}, {"bounceIn", Type::BounceIn}, {"bounceOut", Type::BounceOut}, {"bounceInOut", Type::BounceInOut},
-}};
-
-const std::array<std::pair<std::string_view, Easing::StepPosition>, 4> Easing::kStepPositions = {{
-    {"start", StepPosition::Start},
-    {"end", StepPosition::End},
-    {"both", StepPosition::Both},
-    {"none", StepPosition::None},
-}};
-
 float Easing::bounceOut(float t) noexcept {
     constexpr float n = 7.5625F;
     constexpr float d = 2.75F;
@@ -262,7 +251,7 @@ float Easing::cubicBezier(float t, float x1, float y1, float x2, float y2) noexc
 }
 
 std::optional<Easing::StepPosition> Easing::parseStepPosition(std::string_view text) noexcept {
-    for (const auto& [candidate, position] : kStepPositions) {
+    for (const auto& [candidate, position] : core::EnumNames<StepPosition>::kNames) {
         if (candidate == text) {
             return position;
         }
@@ -272,11 +261,11 @@ std::optional<Easing::StepPosition> Easing::parseStepPosition(std::string_view t
 }
 
 std::string_view Easing::stepPositionName(StepPosition position) noexcept {
-    return kStepPositions[static_cast<std::size_t>(position)].first;
+    return core::EnumNames<StepPosition>::kNames[static_cast<std::size_t>(position)].first;
 }
 
 std::optional<Easing::Type> Easing::parse(std::string_view text) noexcept {
-    for (const auto& [candidate, curve] : kNames) {
+    for (const auto& [candidate, curve] : core::EnumNames<Type>::kNames) {
         if (candidate == text) {
             return curve;
         }
@@ -286,7 +275,7 @@ std::optional<Easing::Type> Easing::parse(std::string_view text) noexcept {
 }
 
 std::string_view Easing::name(Type curve) noexcept {
-    return kNames[static_cast<std::size_t>(curve)].first;
+    return core::EnumNames<Type>::kNames[static_cast<std::size_t>(curve)].first;
 }
 
 } // namespace haylen::math

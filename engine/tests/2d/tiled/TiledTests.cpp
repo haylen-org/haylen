@@ -314,11 +314,11 @@ TEST(MapTest, ConvertsCellsForEveryOrientation) {
         }
     }
 
-    EXPECT_EQ(Map::orientationName(Map::Orientation::Hexagonal), "hexagonal");
-    EXPECT_EQ(Map::renderOrderName(Map::RenderOrder::RightDown), "right-down");
-    EXPECT_EQ(Map::renderOrderName(Map::RenderOrder::RightUp), "right-up");
-    EXPECT_EQ(Map::renderOrderName(Map::RenderOrder::LeftDown), "left-down");
-    EXPECT_EQ(Map::renderOrderName(Map::RenderOrder::LeftUp), "left-up");
+    EXPECT_EQ(core::EnumNames<Map::Orientation>::name(Map::Orientation::Hexagonal), "hexagonal");
+    EXPECT_EQ(core::EnumNames<Map::RenderOrder>::name(Map::RenderOrder::RightDown), "rightDown");
+    EXPECT_EQ(core::EnumNames<Map::RenderOrder>::name(Map::RenderOrder::RightUp), "rightUp");
+    EXPECT_EQ(core::EnumNames<Map::RenderOrder>::name(Map::RenderOrder::LeftDown), "leftDown");
+    EXPECT_EQ(core::EnumNames<Map::RenderOrder>::name(Map::RenderOrder::LeftUp), "leftUp");
     EXPECT_EQ(Layer::kindName(Layer::Kind::Group), "group");
     EXPECT_EQ(Object::shapeName(Object::Shape::Polyline), "polyline");
 }
@@ -326,7 +326,7 @@ TEST(MapTest, ConvertsCellsForEveryOrientation) {
 TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     Map map = Map::parse(test::TiledMaps::obliqueMap(), "maps/oblique.tmj", test::TiledMaps::reader());
     EXPECT_EQ(map.orientation, Map::Orientation::Oblique);
-    EXPECT_EQ(Map::orientationName(map.orientation), "oblique");
+    EXPECT_EQ(core::EnumNames<Map::Orientation>::name(map.orientation), "oblique");
     EXPECT_EQ(map.skew, haylen::math::Vec2(8.0F, 4.0F));
     EXPECT_EQ(test::TiledHelper::layer(map, "ground").blend, haylen::graphics::BlendMode::Type::Multiply);
     EXPECT_EQ(test::TiledHelper::layer(map, "decor").blend, haylen::graphics::BlendMode::Type::Additive);

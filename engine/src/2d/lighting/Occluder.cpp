@@ -14,17 +14,6 @@
 
 namespace haylen::lighting2d {
 
-const std::array<std::string_view, 3> Occluder::kCullNames = {"disabled", "clockwise", "counterClockwise"};
-
-std::optional<Occluder::Cull> Occluder::cullFromName(std::string_view name) noexcept {
-    const auto found = std::find(kCullNames.begin(), kCullNames.end(), name);
-    return found == kCullNames.end() ? std::nullopt : std::optional(static_cast<Cull>(found - kCullNames.begin()));
-}
-
-std::string_view Occluder::cullName(Cull value) noexcept {
-    return kCullNames[static_cast<std::size_t>(value)];
-}
-
 std::vector<Occluder> Occluder::fromBody(const physics2d::World& world, const physics2d::Body& body) {
     const float scale = world.getPixelsPerMeter();
     const auto pixels = [scale](b2Vec2 value) { return physics2d::Box2DConverter::toPixels(value, scale); };

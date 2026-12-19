@@ -214,7 +214,7 @@ int VideoBinding::isEnded(lua_State* L) {
 }
 
 int VideoBinding::getState(lua_State* L) {
-    lua::Stack::push(L, kStateNames[static_cast<std::size_t>(lua::Userdata::check<haylen::graphics::Video>(L, 1).getState())]);
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::graphics::Video::State>::name(lua::Userdata::check<haylen::graphics::Video>(L, 1).getState()));
     return 1;
 }
 

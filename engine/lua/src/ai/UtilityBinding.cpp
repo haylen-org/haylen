@@ -21,19 +21,6 @@ template <> struct Type<lua::ai::UtilityBinding::Scripted> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::ai::ResponseCurve::Shape> {
-    static std::optional<haylen::ai::ResponseCurve::Shape> fromName(std::string_view name) {
-        return haylen::ai::ResponseCurve::shapeFromName(name);
-    }
-    static std::string_view name(haylen::ai::ResponseCurve::Shape value) {
-        return haylen::ai::ResponseCurve::shapeName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::ai {
 
 // Lends the calling thread to the inputs for the length of one call, restoring the outer one when an input scores the same selector again.

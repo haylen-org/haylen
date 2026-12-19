@@ -14,94 +14,6 @@
 
 namespace haylen::physics3d {
 
-const std::array<std::pair<std::string_view, Joint::Type>, 12> Joint::kTypeNames{{
-    {"fixed", Type::Fixed},
-    {"point", Type::Point},
-    {"distance", Type::Distance},
-    {"hinge", Type::Hinge},
-    {"slider", Type::Slider},
-    {"cone", Type::Cone},
-    {"swingTwist", Type::SwingTwist},
-    {"sixDof", Type::SixDof},
-    {"path", Type::Path},
-    {"gear", Type::Gear},
-    {"rackAndPinion", Type::RackAndPinion},
-    {"pulley", Type::Pulley},
-}};
-const std::array<std::pair<std::string_view, Joint::AxisMode>, 3> Joint::kAxisModeNames{{{"free", AxisMode::Free}, {"limited", AxisMode::Limited}, {"fixed", AxisMode::Fixed}}};
-const std::array<std::pair<std::string_view, Joint::Axis>, 6> Joint::kAxisNames{{{"x", Axis::X}, {"y", Axis::Y}, {"z", Axis::Z}, {"rotationX", Axis::RotationX}, {"rotationY", Axis::RotationY}, {"rotationZ", Axis::RotationZ}}};
-const std::array<std::pair<std::string_view, Joint::SpringMode>, 2> Joint::kSpringModeNames{{{"frequency", SpringMode::Frequency}, {"stiffness", SpringMode::Stiffness}}};
-const std::array<std::pair<std::string_view, Joint::MotorState>, 3> Joint::kMotorStateNames{{{"off", MotorState::Off}, {"velocity", MotorState::Velocity}, {"position", MotorState::Position}}};
-const std::array<std::pair<std::string_view, Joint::PathRotation>, 6> Joint::kPathRotationNames{{{"free", PathRotation::Free}, {"aroundTangent", PathRotation::AroundTangent}, {"aroundNormal", PathRotation::AroundNormal}, {"aroundBinormal", PathRotation::AroundBinormal}, {"withPath", PathRotation::WithPath}, {"fixed", PathRotation::Fixed}}};
-
-template <typename Enum, std::size_t Count> std::optional<Enum> Joint::fromName(const std::array<std::pair<std::string_view, Enum>, Count>& names, std::string_view name) noexcept {
-    for (const auto& [text, value] : names) {
-        if (text == name) {
-            return value;
-        }
-    }
-
-    return std::nullopt;
-}
-
-template <typename Enum, std::size_t Count> std::string_view Joint::nameOf(const std::array<std::pair<std::string_view, Enum>, Count>& names, Enum value) noexcept {
-    for (const auto& [text, each] : names) {
-        if (each == value) {
-            return text;
-        }
-    }
-
-    return names.front().first;
-}
-
-std::optional<Joint::Type> Joint::typeFromName(std::string_view name) noexcept {
-    return fromName(kTypeNames, name);
-}
-
-std::string_view Joint::typeName(Type value) noexcept {
-    return nameOf(kTypeNames, value);
-}
-
-std::optional<Joint::AxisMode> Joint::axisModeFromName(std::string_view name) noexcept {
-    return fromName(kAxisModeNames, name);
-}
-
-std::string_view Joint::axisModeName(AxisMode value) noexcept {
-    return nameOf(kAxisModeNames, value);
-}
-
-std::optional<Joint::Axis> Joint::axisFromName(std::string_view name) noexcept {
-    return fromName(kAxisNames, name);
-}
-
-std::string_view Joint::axisName(Axis value) noexcept {
-    return nameOf(kAxisNames, value);
-}
-
-std::optional<Joint::SpringMode> Joint::springModeFromName(std::string_view name) noexcept {
-    return fromName(kSpringModeNames, name);
-}
-
-std::string_view Joint::springModeName(SpringMode value) noexcept {
-    return nameOf(kSpringModeNames, value);
-}
-
-std::optional<Joint::MotorState> Joint::motorStateFromName(std::string_view name) noexcept {
-    return fromName(kMotorStateNames, name);
-}
-
-std::string_view Joint::motorStateName(MotorState value) noexcept {
-    return nameOf(kMotorStateNames, value);
-}
-
-std::optional<Joint::PathRotation> Joint::pathRotationFromName(std::string_view name) noexcept {
-    return fromName(kPathRotationNames, name);
-}
-
-std::string_view Joint::pathRotationName(PathRotation value) noexcept {
-    return nameOf(kPathRotationNames, value);
-}
-
 World& Joint::checkedWorld() const {
     if (world == nullptr || !WorldSlots::isLive(key)) {
         throw std::logic_error("The 3D physics world of the joint was destroyed.");
@@ -123,10 +35,10 @@ World& Joint::checkedWorld(std::initializer_list<Type> types, std::string_view m
 
     std::string names;
     for (const Type each : types) {
-        names += names.empty() ? std::format("\"{}\"", typeName(each)) : std::format(", \"{}\"", typeName(each));
+        names += names.empty() ? std::format("\"{}\"", core::EnumNames<Type>::name(each)) : std::format(", \"{}\"", core::EnumNames<Type>::name(each));
     }
 
-    throw std::logic_error(std::format("Only the joints {} have {}, and this joint is \"{}\".", names, member, typeName(type)));
+    throw std::logic_error(std::format("Only the joints {} have {}, and this joint is \"{}\".", names, member, core::EnumNames<Type>::name(type)));
 }
 
 bool Joint::isValid() const noexcept {

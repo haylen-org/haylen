@@ -10,8 +10,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/PluginDefinition.hpp"
-#include "haylen/core/Stages.hpp"
+#include "haylen/core/Kernel.hpp"
 
 namespace haylen::core {
 
@@ -34,8 +33,7 @@ class StageRunner final {
     };
 
     static constexpr std::size_t kStageCount = 11;
-    static constexpr std::array<std::string_view, kStageCount> kStageNames{Stages::kPlatform, Stages::kInput, Stages::kPreUpdate, Stages::kFixedUpdate, Stages::kUpdate, Stages::kLateUpdate, Stages::kPrepareRender, Stages::kRender, Stages::kUi, Stages::kOverlay, Stages::kEndFrame};
-    static constexpr std::array<std::string_view, 3> kPhaseNames{PluginDefinition::kEarly, PluginDefinition::kPlatform, PluginDefinition::kReady};
+    static constexpr std::size_t kPhaseCount = 3;
 
     // A plugin of the scope, in the order the scope starts it.
     struct Participant {
@@ -71,8 +69,8 @@ class StageRunner final {
     [[nodiscard]] const StagePlan& getStage(std::size_t index) const noexcept {
         return stages[index];
     }
-    [[nodiscard]] const std::vector<LaunchStep>& getLaunch(std::size_t phase) const noexcept {
-        return phases[phase];
+    [[nodiscard]] const std::vector<LaunchStep>& getLaunch(Kernel::Phase phase) const noexcept {
+        return phases[static_cast<std::size_t>(phase)];
     }
 
     // The place of a stage by its name, or nothing for a stage that the frame does not have.
@@ -105,7 +103,7 @@ class StageRunner final {
     // The plugin and the parent of each stage that a plugin adds, by the place of the stage.
     std::vector<const HaylenStageDeclaration*> declarations;
     std::vector<std::size_t> declarers;
-    std::array<std::vector<LaunchStep>, kPhaseNames.size()> phases;
+    std::array<std::vector<LaunchStep>, kPhaseCount> phases;
 };
 
 } // namespace haylen::core

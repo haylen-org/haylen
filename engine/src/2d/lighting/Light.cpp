@@ -10,37 +10,6 @@
 
 namespace haylen::lighting2d {
 
-const std::array<std::string_view, 3> Light::kTypeNames = {"point", "spot", "directional"};
-const std::array<std::string_view, 4> Light::kBlendNames = {"add", "subtract", "mix", "max"};
-const std::array<std::string_view, 3> Light::kShadowFilterNames = {"none", "pcf5", "pcf13"};
-
-std::optional<Light::Type> Light::typeFromName(std::string_view name) noexcept {
-    const auto found = std::find(kTypeNames.begin(), kTypeNames.end(), name);
-    return found == kTypeNames.end() ? std::nullopt : std::optional(static_cast<Type>(found - kTypeNames.begin()));
-}
-
-std::string_view Light::typeName(Type value) noexcept {
-    return kTypeNames[static_cast<std::size_t>(value)];
-}
-
-std::optional<Light::Blend> Light::blendFromName(std::string_view name) noexcept {
-    const auto found = std::find(kBlendNames.begin(), kBlendNames.end(), name);
-    return found == kBlendNames.end() ? std::nullopt : std::optional(static_cast<Blend>(found - kBlendNames.begin()));
-}
-
-std::string_view Light::blendName(Blend value) noexcept {
-    return kBlendNames[static_cast<std::size_t>(value)];
-}
-
-std::optional<Light::ShadowFilter> Light::shadowFilterFromName(std::string_view name) noexcept {
-    const auto found = std::find(kShadowFilterNames.begin(), kShadowFilterNames.end(), name);
-    return found == kShadowFilterNames.end() ? std::nullopt : std::optional(static_cast<ShadowFilter>(found - kShadowFilterNames.begin()));
-}
-
-std::string_view Light::shadowFilterName(ShadowFilter value) noexcept {
-    return kShadowFilterNames[static_cast<std::size_t>(value)];
-}
-
 float Light::falloff(float distance) noexcept {
     const float strength = 1.0F - math::Math::smoothstep(0.0F, 1.0F, distance);
     return strength * strength;

@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -83,17 +84,7 @@ class Texture final {
     Texture() = default;
     explicit Texture(std::shared_ptr<TextureResource> value) noexcept : resource(std::move(value)) {}
 
-    // Resolves the filter names `nearest` and `linear` and the wrap names `clamp`, `repeat` and `mirror`.
-    [[nodiscard]] static std::optional<Filter> filterFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view filterName(Filter value) noexcept;
-    [[nodiscard]] static std::optional<Wrap> wrapFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view wrapName(Wrap value) noexcept;
-    [[nodiscard]] static std::optional<BorderColor> borderColorFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view borderColorName(BorderColor value) noexcept;
-    [[nodiscard]] static std::optional<ColorSpace> colorSpaceFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view colorSpaceName(ColorSpace value) noexcept;
-
-    // The name of a type of texture from `gpu::Device::kTextureTypeNames`: `flat`, `array`, `volume`, `cube` or `cubeArray`.
+    // The name of a type of texture from `core::EnumNames<gpu::Device::TextureType>::kNames`: `flat`, `array`, `volume`, `cube` or `cubeArray`.
     [[nodiscard]] static std::string_view typeName(gpu::Device::TextureType value) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept {
@@ -139,12 +130,27 @@ class Texture final {
     }
 
   private:
-    static const std::array<std::pair<std::string_view, Filter>, 2> kFilterNames;
-    static const std::array<std::pair<std::string_view, Wrap>, 4> kWrapNames;
-    static const std::array<std::pair<std::string_view, BorderColor>, 3> kBorderColorNames;
-    static const std::array<std::pair<std::string_view, ColorSpace>, 3> kColorSpaceNames;
-
     std::shared_ptr<TextureResource> resource;
 };
 
 } // namespace haylen::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics::Texture::Filter> : EnumTable<haylen::graphics::Texture::Filter> {
+    static constexpr std::array<Entry, 2> kNames{{{"nearest", Value::Nearest}, {"linear", Value::Linear}}};
+};
+
+template <> struct EnumNames<haylen::graphics::Texture::Wrap> : EnumTable<haylen::graphics::Texture::Wrap> {
+    static constexpr std::array<Entry, 4> kNames{{{"clamp", Value::Clamp}, {"repeat", Value::Repeat}, {"mirror", Value::Mirror}, {"border", Value::Border}}};
+};
+
+template <> struct EnumNames<haylen::graphics::Texture::BorderColor> : EnumTable<haylen::graphics::Texture::BorderColor> {
+    static constexpr std::array<Entry, 3> kNames{{{"transparentBlack", Value::TransparentBlack}, {"opaqueBlack", Value::OpaqueBlack}, {"opaqueWhite", Value::OpaqueWhite}}};
+};
+
+template <> struct EnumNames<haylen::graphics::Texture::ColorSpace> : EnumTable<haylen::graphics::Texture::ColorSpace> {
+    static constexpr std::array<Entry, 3> kNames{{{"srgb", Value::Srgb}, {"displayP3", Value::DisplayP3}, {"linear", Value::Linear}}};
+};
+
+} // namespace haylen::core

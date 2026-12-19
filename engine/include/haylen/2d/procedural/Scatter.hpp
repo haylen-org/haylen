@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/procedural/Region.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
@@ -57,11 +58,7 @@ class Scatter final {
     // Throws `std::invalid_argument` for a density that is negative or not finite, a spacing that is not positive and finite, a Poisson density map without a `maximumSpacing` of at least the spacing, a region that would need more than 16777216 points or Poisson grid cells, layers without a biome function, or weights that `math::WeightedChoice` rejects.
     [[nodiscard]] static std::vector<Point> generate(const Region& region, const Options& options, math::Random& random);
 
-    [[nodiscard]] static std::optional<Method> methodFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view methodName(Method value) noexcept;
-
   private:
-    static const std::array<std::pair<std::string_view, Method>, 3> kMethodNames;
     static constexpr double kMaxPoints = 16777216.0;
 
     [[nodiscard]] static std::vector<math::Vec2> place(const Region& region, const Options& options, math::Random& random);
@@ -74,3 +71,11 @@ class Scatter final {
 };
 
 } // namespace haylen::procedural2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::procedural2d::Scatter::Method> : EnumTable<haylen::procedural2d::Scatter::Method> {
+    static constexpr std::array<Entry, 3> kNames{{{"random", Value::Random}, {"grid", Value::Grid}, {"poisson", Value::Poisson}}};
+};
+
+} // namespace haylen::core

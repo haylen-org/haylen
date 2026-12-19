@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
@@ -38,10 +39,6 @@ struct NineSlice {
     [[nodiscard]] static NineSlice fromBorders(graphics::Texture image, math::Rect source, math::Insets borders);
     [[nodiscard]] static NineSlice fromPieces(graphics::Texture image, const std::array<math::Rect, 9>& regions);
 
-    // Resolves the fill names `stretch` and `tile`.
-    [[nodiscard]] static std::optional<Fill> fillFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view fillName(Fill value) noexcept;
-
     // The width of the widest piece of each side column and the height of the tallest piece of each side row.
     [[nodiscard]] math::Insets getBorders() const noexcept;
     [[nodiscard]] bool isValid() const noexcept {
@@ -52,8 +49,6 @@ struct NineSlice {
     void layout(const math::Rect& area, float borderScale, std::vector<Patch>& patches) const;
 
   private:
-    static const std::array<std::pair<std::string_view, Fill>, 2> kFillNames;
-
     // A last copy thinner than this fraction of a tile is a rounding error of the length, not a copy to draw.
     static constexpr float kSliver = 0.001F;
 
@@ -62,3 +57,11 @@ struct NineSlice {
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::NineSlice::Fill> : EnumTable<haylen::graphics2d::NineSlice::Fill> {
+    static constexpr std::array<Entry, 2> kNames{{{"stretch", Value::Stretch}, {"tile", Value::Tile}}};
+};
+
+} // namespace haylen::core

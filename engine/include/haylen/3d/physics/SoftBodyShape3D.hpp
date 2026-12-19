@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -129,13 +130,6 @@ class SoftBodyShape3D {
     SoftBodyShape3D(const SoftBodyShape3D&) = delete;
     SoftBodyShape3D& operator=(const SoftBodyShape3D&) = delete;
 
-    [[nodiscard]] static std::optional<Bend> bendFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view bendName(Bend value) noexcept;
-    [[nodiscard]] static std::optional<Tether> tetherFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view tetherName(Tether value) noexcept;
-    [[nodiscard]] static std::optional<Cloth::Pin> pinFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view pinName(Cloth::Pin value) noexcept;
-
     [[nodiscard]] virtual std::string_view getBackendName() const noexcept = 0;
 
     [[nodiscard]] std::size_t getVertexCount() const noexcept {
@@ -162,10 +156,6 @@ class SoftBodyShape3D {
     [[nodiscard]] math::Box getBounds() const noexcept;
 
   private:
-    static const std::array<std::pair<std::string_view, Bend>, 3> kBendNames;
-    static const std::array<std::pair<std::string_view, Tether>, 3> kTetherNames;
-    static const std::array<std::pair<std::string_view, Cloth::Pin>, 5> kPinNames;
-
     // The fewest vertices along a side of a cloth, a box or a sphere, and the most, which keep a template within `kMaxVertices`.
     static constexpr int kMinSide = 2;
     static constexpr int kMaxSide = 1024;
@@ -188,3 +178,19 @@ class SoftBodyShape3D {
 };
 
 } // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::SoftBodyShape3D::Bend> : EnumTable<haylen::physics3d::SoftBodyShape3D::Bend> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"distance", Value::Distance}, {"dihedral", Value::Dihedral}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::SoftBodyShape3D::Tether> : EnumTable<haylen::physics3d::SoftBodyShape3D::Tether> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"straight", Value::Straight}, {"geodesic", Value::Geodesic}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::SoftBodyShape3D::Cloth::Pin> : EnumTable<haylen::physics3d::SoftBodyShape3D::Cloth::Pin> {
+    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"topEdge", Value::TopEdge}, {"topCorners", Value::TopCorners}, {"corners", Value::Corners}, {"leftEdge", Value::LeftEdge}}};
+};
+
+} // namespace haylen::core

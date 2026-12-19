@@ -82,7 +82,7 @@ Each platform decides on its own when a person grants a capability, such as the 
 
 ### Value types
 
-- Enums cross into Lua as their `camelCase` string names, from the one table of names of the enum. So a new value is a new name, and old names keep their meaning.
+- Enums cross into Lua as their `camelCase` string names, each the C++ value with a lowercase first letter, from the one table of names of the enum, its `core::EnumNames` specialization. So a new value is a new name, and the names keep their meaning. A string option that picks one of a set of values is such an enum.
 - Colors, vectors and rectangles take every form that the [math reference](../lua-api/math.md) lists, such as `'#AARRGGBB'`, `{x, y}` and `{x, y, width, height}`, everywhere a function takes one.
 - Numbers keep their units across modules: seconds for time, radians for angles, design units for positions on the screen, and pixels for textures.
 - Names that cross into Lua are `camelCase`, and types are `PascalCase`. C++ accessors become Lua properties without their `get` and `set` prefixes, as the naming rules of `AGENTS.md` describe.

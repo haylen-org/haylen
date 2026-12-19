@@ -70,7 +70,7 @@ void MeshData3D::readIndices(std::span<const std::byte> bytes, gpu::Device::Inde
         throw std::invalid_argument("The indices of a mesh come as integers of 16 or 32 bits.");
     }
 
-    const std::size_t size = type == gpu::Device::IndexType::UInt16 ? sizeof(std::uint16_t) : sizeof(std::uint32_t);
+    const std::size_t size = type == gpu::Device::IndexType::Uint16 ? sizeof(std::uint16_t) : sizeof(std::uint32_t);
     if (bytes.size() % size != 0) {
         throw std::invalid_argument(std::format("The bytes of the indices of a mesh hold {} bytes, which is no whole number of indices of {} bytes.", bytes.size(), size));
     }

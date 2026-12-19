@@ -11,19 +11,6 @@
 #include "haylen/math/MarchingSquares.hpp"
 #include "haylen/math/Polygon.hpp"
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::math::Polygon::Join> {
-    static std::optional<haylen::math::Polygon::Join> fromName(std::string_view name) {
-        return haylen::math::Polygon::joinFromName(name);
-    }
-    static std::string_view name(haylen::math::Polygon::Join value) {
-        return haylen::math::Polygon::joinName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::math {
 
 // A point is a `Vec2`, a table with an `x` field or a table whose first value is a number.

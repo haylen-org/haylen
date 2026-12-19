@@ -30,9 +30,10 @@ void Gizmo::Options::check() const {
 // The handles of the transform come first, in the order of their parts, so the keys and sticks pick them in that order.
 Gizmo::Gizmo(const Options& value) : options(value) {
     options.check();
-    handles.reserve(TransformHandle::kNames.size());
-    for (std::size_t part = 0; part < TransformHandle::kNames.size(); ++part) {
-        handles.push_back(std::make_shared<TransformHandle>(*this, static_cast<TransformHandle::Part>(part)));
+    constexpr auto kParts = core::EnumNames<TransformHandle::Part>::values();
+    handles.reserve(kParts.size());
+    for (const TransformHandle::Part part : kParts) {
+        handles.push_back(std::make_shared<TransformHandle>(*this, part));
     }
 }
 
@@ -152,7 +153,7 @@ void Gizmo::addHandle(std::shared_ptr<GizmoHandle> handle) {
 }
 
 bool Gizmo::removeHandle(const GizmoHandle& handle) {
-    for (std::size_t index = TransformHandle::kNames.size(); index < handles.size(); ++index) {
+    for (std::size_t index = core::EnumNames<TransformHandle::Part>::kNames.size(); index < handles.size(); ++index) {
         if (handles[index].get() != &handle) {
             continue;
         }

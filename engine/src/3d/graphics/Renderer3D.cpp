@@ -1378,7 +1378,7 @@ std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
 
     const std::uint32_t sided = options.doubleSided ? 1U : 0U;
     const std::uint32_t layout = mesh.getLayout() == Mesh3D::Layout::SeparatePositions ? 1U : 0U;
-    const std::uint32_t wide = mesh.getIndexType() == gpu::Device::IndexType::UInt32 ? 1U : 0U;
+    const std::uint32_t wide = mesh.getIndexType() == gpu::Device::IndexType::Uint32 ? 1U : 0U;
     return variant | (sided << 8U) | (layout << 9U) | (attributes << 10U) | (wide << 16U) | getDeformBits(mesh);
 }
 
@@ -2012,7 +2012,7 @@ gpu::Device::PixelFormat Renderer3D::State::chooseFormat(const Camera3D& camera)
 
     Camera3D::checkColorFormat(*camera.colorFormat);
     if (!drawsLight(*camera.colorFormat)) {
-        throw std::invalid_argument(std::format("This device draws no 3D views into \"{}\". Leave the color format of the camera unset for the format the device draws, \"{}\".", Camera3D::getColorFormatName(*camera.colorFormat), Camera3D::getColorFormatName(colorFormat)));
+        throw std::invalid_argument(std::format("This device draws no 3D views into \"{}\". Leave the color format of the camera unset for the format the device draws, \"{}\".", core::EnumNames<gpu::Device::PixelFormat>::name(*camera.colorFormat), core::EnumNames<gpu::Device::PixelFormat>::name(colorFormat)));
     }
 
     return *camera.colorFormat;

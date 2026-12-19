@@ -9,6 +9,7 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Obb.hpp"
@@ -86,11 +87,6 @@ class ForceField3D final {
     ForceField3D(const ForceField3D&) = delete;
     ForceField3D& operator=(const ForceField3D&) = delete;
 
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
-    [[nodiscard]] static std::optional<Falloff> falloffFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view falloffName(Falloff value) noexcept;
-
     // Stops the field at once, before the object goes. Destroying a destroyed field does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
@@ -132,9 +128,6 @@ class ForceField3D final {
     }
 
   private:
-    static const std::array<std::pair<std::string_view, Kind>, 5> kKindNames;
-    static const std::array<std::pair<std::string_view, Falloff>, 3> kFalloffNames;
-
     void check(const Options& value) const;
     [[nodiscard]] math::Vec3 sampleFlowMap(math::Vec3 local) const;
     [[nodiscard]] static math::Obb placeExclusion(const Exclusion& exclusion);
@@ -159,3 +152,15 @@ class ForceField3D final {
 };
 
 } // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::ForceField3D::Kind> : EnumTable<haylen::physics3d::ForceField3D::Kind> {
+    static constexpr std::array<Entry, 5> kNames{{{"radial", Value::Radial}, {"directional", Value::Directional}, {"vortex", Value::Vortex}, {"wind", Value::Wind}, {"buoyancy", Value::Buoyancy}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::ForceField3D::Falloff> : EnumTable<haylen::physics3d::ForceField3D::Falloff> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"linear", Value::Linear}, {"inverseSquare", Value::InverseSquare}}};
+};
+
+} // namespace haylen::core

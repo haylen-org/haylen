@@ -144,16 +144,6 @@ Path& Path::operator=(const Path& other) {
     return *this;
 }
 
-std::optional<Path::FillRule> Path::fillRuleFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kFillRuleNames, name, &std::pair<std::string_view, FillRule>::first);
-    return found != kFillRuleNames.end() ? std::optional<FillRule>(found->second) : std::nullopt;
-}
-
-std::string_view Path::fillRuleName(FillRule value) noexcept {
-    const auto found = std::ranges::find(kFillRuleNames, value, &std::pair<std::string_view, FillRule>::second);
-    return found != kFillRuleNames.end() ? found->first : std::string_view{};
-}
-
 void Path::requireFinite(math::Vec2 point) {
     if (!std::isfinite(point.x) || !std::isfinite(point.y)) {
         throw std::invalid_argument("A path takes finite coordinates.");

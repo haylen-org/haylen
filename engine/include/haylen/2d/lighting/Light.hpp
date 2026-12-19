@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -79,14 +80,6 @@ struct Light {
     float shadowSmoothness = 0.0F;
     std::uint32_t shadowMask = 1;
 
-    // Resolve the names `point`, `spot` and `directional`, `add`, `subtract` and `mix`, and `none`, `pcf5` and `pcf13`.
-    [[nodiscard]] static std::optional<Type> typeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view typeName(Type value) noexcept;
-    [[nodiscard]] static std::optional<Blend> blendFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view blendName(Blend value) noexcept;
-    [[nodiscard]] static std::optional<ShadowFilter> shadowFilterFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view shadowFilterName(ShadowFilter value) noexcept;
-
     // The radial falloff of lights without a texture, 1 at the center and 0 at the radius, for a distance given as a fraction of the radius.
     [[nodiscard]] static float falloff(float distance) noexcept;
 
@@ -107,11 +100,22 @@ struct Light {
 
     // Tells whether an occluder whose mask shares a bit with the shadow mask stands between the light and a point, following the cull mode of each occluder the way the shadow map does. Lights without shadows never shadow a point. Throws `std::invalid_argument` when an occluder has too few points.
     [[nodiscard]] bool isShadowedAt(math::Vec2 point, std::span<const Occluder> occluders) const;
-
-  private:
-    static const std::array<std::string_view, 3> kTypeNames;
-    static const std::array<std::string_view, 4> kBlendNames;
-    static const std::array<std::string_view, 3> kShadowFilterNames;
 };
 
 } // namespace haylen::lighting2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lighting2d::Light::Type> : EnumTable<haylen::lighting2d::Light::Type> {
+    static constexpr std::array<Entry, 3> kNames{{{"point", Value::Point}, {"spot", Value::Spot}, {"directional", Value::Directional}}};
+};
+
+template <> struct EnumNames<haylen::lighting2d::Light::Blend> : EnumTable<haylen::lighting2d::Light::Blend> {
+    static constexpr std::array<Entry, 4> kNames{{{"add", Value::Add}, {"subtract", Value::Subtract}, {"mix", Value::Mix}, {"max", Value::Max}}};
+};
+
+template <> struct EnumNames<haylen::lighting2d::Light::ShadowFilter> : EnumTable<haylen::lighting2d::Light::ShadowFilter> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"pcf5", Value::Pcf5}, {"pcf13", Value::Pcf13}}};
+};
+
+} // namespace haylen::core

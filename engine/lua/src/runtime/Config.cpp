@@ -9,8 +9,6 @@
 
 namespace haylen::lua {
 
-const std::array<std::pair<std::string_view, Config::Reload>, 2> Config::kReloadNames{{{"module", Reload::Module}, {"restart", Reload::Restart}}};
-
 Config Config::fromJson(const haylen::core::Json& section) {
     haylen::core::JsonValidator::requireKnownKeys(section, {"autoloads", "reload", "executionBudget", "memoryBudget"}, "the \"lua\" section of \"haylen.json\"");
     Config config;
@@ -28,7 +26,7 @@ Config Config::fromJson(const haylen::core::Json& section) {
     }
 
     if (const auto reload = section.find("reload"); reload != section.end()) {
-        const std::optional<Reload> mode = reload->is_string() ? reloadFromName(reload->get_ref<const std::string&>()) : std::nullopt;
+        const std::optional<Reload> mode = reload->is_string() ? haylen::core::EnumNames<haylen::lua::Config::Reload>::fromName(reload->get_ref<const std::string&>()) : std::nullopt;
         if (!mode) {
             throw std::invalid_argument("The \"lua.reload\" value " + reload->dump() + " in \"haylen.json\" is unknown. It is \"module\" or \"restart\".");
         }
@@ -61,16 +59,7 @@ Config Config::fromConfig(const haylen::core::AppConfig& config) {
 }
 
 haylen::core::Json Config::toJson() const {
-    return {{"autoloads", autoloads}, {"reload", reloadName(reload)}, {"executionBudget", static_cast<double>(executionBudget.count()) / 1000.0}, {"memoryBudget", static_cast<double>(memoryBudget) / (1024.0 * 1024.0)}};
-}
-
-std::optional<Config::Reload> Config::reloadFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kReloadNames, name, &std::pair<std::string_view, Reload>::first);
-    return found != kReloadNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Config::reloadName(Reload value) noexcept {
-    return std::ranges::find(kReloadNames, value, &std::pair<std::string_view, Reload>::second)->first;
+    return {{"autoloads", autoloads}, {"reload", haylen::core::EnumNames<haylen::lua::Config::Reload>::name(reload)}, {"executionBudget", static_cast<double>(executionBudget.count()) / 1000.0}, {"memoryBudget", static_cast<double>(memoryBudget) / (1024.0 * 1024.0)}};
 }
 
 bool Config::isWithin(const haylen::core::Json& value, double minimum, double maximum) noexcept {

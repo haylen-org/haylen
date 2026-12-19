@@ -10,6 +10,7 @@
 #include "haylen/2d/physics/Body.hpp"
 #include "haylen/2d/physics/CollisionFilter.hpp"
 #include "haylen/2d/physics/Joint.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -49,9 +50,6 @@ class Ragdoll final {
     // Throws `std::invalid_argument` when the height is not positive, the group is not negative, the stiffness is outside 0 to 1 or the material is invalid, and then leaves no bodies behind.
     [[nodiscard]] static Ragdoll create(World& world, const Options& options);
 
-    [[nodiscard]] static std::optional<Part> partFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view partName(Part value) noexcept;
-
     [[nodiscard]] Body getBody(Part part) const noexcept {
         return bodies[static_cast<std::size_t>(part)];
     }
@@ -83,7 +81,6 @@ class Ragdoll final {
         float upper = 0.0F;
     };
 
-    static const std::array<std::string_view, kPartCount> kNames;
     static const std::array<Bone, kPartCount> kBones;
     static const std::array<Link, kPartCount - 1> kLinks;
 
@@ -96,3 +93,11 @@ class Ragdoll final {
 };
 
 } // namespace haylen::physics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics2d::Ragdoll::Part> : EnumTable<haylen::physics2d::Ragdoll::Part> {
+    static constexpr std::array<Entry, 11> kNames{{{"head", Value::Head}, {"chest", Value::Chest}, {"hips", Value::Hips}, {"upperArmLeft", Value::UpperArmLeft}, {"lowerArmLeft", Value::LowerArmLeft}, {"upperArmRight", Value::UpperArmRight}, {"lowerArmRight", Value::LowerArmRight}, {"upperLegLeft", Value::UpperLegLeft}, {"lowerLegLeft", Value::LowerLegLeft}, {"upperLegRight", Value::UpperLegRight}, {"lowerLegRight", Value::LowerLegRight}}};
+};
+
+} // namespace haylen::core

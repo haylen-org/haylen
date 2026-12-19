@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Material.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 
@@ -21,13 +22,6 @@ struct PostProcess {
         Deuteranopia,
         Tritanopia,
     };
-
-    static constexpr std::array<std::pair<std::string_view, ColorVision>, 4> kColorVisionNames{{
-        {"normal", ColorVision::Normal},
-        {"protanopia", ColorVision::Protanopia},
-        {"deuteranopia", ColorVision::Deuteranopia},
-        {"tritanopia", ColorVision::Tritanopia},
-    }};
 
     math::Color tint = math::Color::white();
     float saturation = 1.0F;
@@ -76,3 +70,16 @@ struct PostProcess {
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::PostProcess::ColorVision> : EnumTable<haylen::graphics2d::PostProcess::ColorVision> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"normal", Value::Normal},
+        {"protanopia", Value::Protanopia},
+        {"deuteranopia", Value::Deuteranopia},
+        {"tritanopia", Value::Tritanopia},
+    }};
+};
+
+} // namespace haylen::core

@@ -453,8 +453,8 @@ TEST(StatsTest, StartsWithTheModeOfHaylenJson) {
     EXPECT_EQ(fixture.engine().getConfig().toJson()["debug"]["stats"], "compact");
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"stats": "loud"}})")), std::invalid_argument);
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"graphs": true}})")), std::invalid_argument);
-    EXPECT_EQ(haylen::debug::StatsDisplay::modeName(haylen::debug::StatsDisplay::Mode::Full), "full");
-    EXPECT_EQ(haylen::debug::StatsDisplay::modeFromName("off"), haylen::debug::StatsDisplay::Mode::Off);
+    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Mode>::name(haylen::debug::StatsDisplay::Mode::Full), "full");
+    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Mode>::fromName("off"), haylen::debug::StatsDisplay::Mode::Off);
     EXPECT_EQ(plugin.getStatsDisplay().getItems(), haylen::debug::StatsDisplay::getDefaultItems());
 }
 
@@ -465,8 +465,8 @@ TEST(StatsTest, StartsWithTheItemsOfHaylenJson) {
     EXPECT_EQ(display.getItems(), (std::vector{haylen::debug::StatsDisplay::Item::FrameRate, haylen::debug::StatsDisplay::Item::Physics}));
     EXPECT_EQ(picked.engine().getConfig().toJson()["debug"]["statsItems"], haylen::core::Json::parse(R"(["physics", "frameRate"])"));
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"statsItems": ["fps"]}})")), std::invalid_argument);
-    EXPECT_EQ(haylen::debug::StatsDisplay::itemFromName("particles"), haylen::debug::StatsDisplay::Item::Particles);
-    EXPECT_EQ(haylen::debug::StatsDisplay::itemName(haylen::debug::StatsDisplay::Item::DrawCalls), "drawCalls");
+    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::fromName("particles"), haylen::debug::StatsDisplay::Item::Particles);
+    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::name(haylen::debug::StatsDisplay::Item::DrawCalls), "drawCalls");
 }
 
 // The compact display draws a line for each item it shows, so the player picks how much it covers, and nothing at all without items.

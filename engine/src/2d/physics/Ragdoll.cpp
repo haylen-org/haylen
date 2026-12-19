@@ -9,8 +9,6 @@
 
 namespace haylen::physics2d {
 
-const std::array<std::string_view, Ragdoll::kPartCount> Ragdoll::kNames{"head", "chest", "hips", "upperArmLeft", "lowerArmLeft", "upperArmRight", "lowerArmRight", "upperLegLeft", "lowerLegLeft", "upperLegRight", "lowerLegRight"};
-
 // The head is a capsule with both ends at its center, which makes it a circle.
 const std::array<Ragdoll::Bone, Ragdoll::kPartCount> Ragdoll::kBones{{
     {-0.42F, -0.42F, 0.075F},
@@ -39,19 +37,6 @@ const std::array<Ragdoll::Link, Ragdoll::kPartCount - 1> Ragdoll::kLinks{{
     {Part::Hips, Part::UpperLegRight, 0.02F, -1.6F, 0.5F},
     {Part::UpperLegRight, Part::LowerLegRight, 0.255F, 0.0F, 2.4F},
 }};
-
-std::optional<Ragdoll::Part> Ragdoll::partFromName(std::string_view name) noexcept {
-    const auto found = std::find(kNames.begin(), kNames.end(), name);
-    if (found == kNames.end()) {
-        return std::nullopt;
-    }
-
-    return static_cast<Part>(found - kNames.begin());
-}
-
-std::string_view Ragdoll::partName(Part value) noexcept {
-    return kNames[static_cast<std::size_t>(value)];
-}
 
 Ragdoll Ragdoll::create(World& world, const Options& options) {
     if (options.height <= 0.0F || options.filter.group >= 0 || !(options.stiffness >= 0.0F && options.stiffness <= 1.0F)) {

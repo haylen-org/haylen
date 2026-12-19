@@ -386,7 +386,6 @@ class Camera3D final {
     static void checkColorFormat(gpu::Device::PixelFormat value);
 
     // The name of a pixel format as scripts write it, such as `rgba16Float`.
-    [[nodiscard]] static std::string_view getColorFormatName(gpu::Device::PixelFormat value) noexcept;
 
     // Throws `std::invalid_argument` for a camera with logarithmic depth and a projection that is not orthographic whose near plane is not a finite number above 0, whose far plane does not lie past it, or that has an oblique plane, which takes the depth that logarithmic depth replaces.
     void checkLogarithmicDepth() const;

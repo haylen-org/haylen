@@ -54,9 +54,6 @@ class RichTextBinding final {
     static constexpr std::array<std::string_view, 2> kDrawFields{"scale", "tint"};
     static constexpr std::array<std::string_view, 1> kTintFields{"tint"};
 
-    // The names of the kinds of the boxes of a layout, in the order of `text::Layout::Box::Kind`.
-    static constexpr std::array<std::string_view, 6> kBoxKindNames{"background", "underline", "strike", "rule", "cellBackground", "cellBorder"};
-
     // Returns the rich text that the text plugin keeps for the markup of an immediate draw or measure with the options at the index.
     [[nodiscard]] static haylen::text::RichText& getDrawnText(lua_State* L, int options);
 

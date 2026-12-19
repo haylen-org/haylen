@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::math {
@@ -24,9 +25,6 @@ class Spline2D final {
 
     // Throws `std::invalid_argument` when the kind needs more points or a different count.
     explicit Spline2D(std::vector<Vec2> controlPoints, Kind curveKind = Kind::CatmullRom, bool loop = false);
-
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
 
     [[nodiscard]] const std::vector<Vec2>& getPoints() const noexcept {
         return points;
@@ -60,7 +58,6 @@ class Spline2D final {
     void flatten(float tolerance, std::vector<Vec2>& target) const;
 
   private:
-    static const std::array<std::pair<std::string_view, Kind>, 3> kKindNames;
     static constexpr std::size_t kStepsPerSegment = 32;
     static constexpr float kAlpha = 0.5F;
 
@@ -85,3 +82,11 @@ class Spline2D final {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Spline2D::Kind> : EnumTable<haylen::math::Spline2D::Kind> {
+    static constexpr std::array<Entry, 3> kNames{{{"catmullRom", Value::CatmullRom}, {"bezier", Value::Bezier}, {"bSpline", Value::BSpline}}};
+};
+
+} // namespace haylen::core

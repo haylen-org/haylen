@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -79,23 +80,26 @@ struct Filter2D {
         return colors.isIdentity() && blur == 0.0F && !dropShadow;
     }
 
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
-
-    static constexpr std::array<std::pair<std::string_view, Kind>, 10> kKindNames{{
-        {"blur", Kind::Blur},
-        {"brightness", Kind::Brightness},
-        {"contrast", Kind::Contrast},
-        {"saturate", Kind::Saturate},
-        {"grayscale", Kind::Grayscale},
-        {"hueRotate", Kind::HueRotate},
-        {"invert", Kind::Invert},
-        {"sepia", Kind::Sepia},
-        {"dropShadow", Kind::DropShadow},
-        {"colorMatrix", Kind::ColorMatrix},
-    }};
-
     friend bool operator==(const Filter2D&, const Filter2D&) = default;
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::Filter2D::Kind> : EnumTable<haylen::graphics2d::Filter2D::Kind> {
+    static constexpr std::array<Entry, 10> kNames{{
+        {"blur", Value::Blur},
+        {"brightness", Value::Brightness},
+        {"contrast", Value::Contrast},
+        {"saturate", Value::Saturate},
+        {"grayscale", Value::Grayscale},
+        {"hueRotate", Value::HueRotate},
+        {"invert", Value::Invert},
+        {"sepia", Value::Sepia},
+        {"dropShadow", Value::DropShadow},
+        {"colorMatrix", Value::ColorMatrix},
+    }};
+};
+
+} // namespace haylen::core

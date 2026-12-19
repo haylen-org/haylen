@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -35,10 +36,6 @@ struct Occluder {
     float rotation = 0.0F;
     math::Vec2 scale{1.0F, 1.0F};
 
-    // Resolves the names `disabled`, `clockwise` and `counterClockwise`.
-    [[nodiscard]] static std::optional<Cull> cullFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view cullName(Cull value) noexcept;
-
     // Builds one occluder per shape of a body, in the space of the body at the position and rotation it has now: polygons, boxes, circles and capsules closed, and segments and chains open. Occluders of moving bodies follow them when they take the position and rotation of the body every frame.
     [[nodiscard]] static std::vector<Occluder> fromBody(const physics2d::World& world, const physics2d::Body& body);
 
@@ -54,7 +51,14 @@ struct Occluder {
 
   private:
     static constexpr int kCurveSegments = 16;
-    static const std::array<std::string_view, 3> kCullNames;
 };
 
 } // namespace haylen::lighting2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lighting2d::Occluder::Cull> : EnumTable<haylen::lighting2d::Occluder::Cull> {
+    static constexpr std::array<Entry, 3> kNames{{{"disabled", Value::Disabled}, {"clockwise", Value::Clockwise}, {"counterClockwise", Value::CounterClockwise}}};
+};
+
+} // namespace haylen::core

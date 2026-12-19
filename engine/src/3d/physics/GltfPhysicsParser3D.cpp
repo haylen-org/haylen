@@ -9,8 +9,6 @@
 
 namespace haylen::physics3d {
 
-const std::array<std::pair<std::string_view, GltfPhysicsParser3D::ImplicitShape::Kind>, 5> GltfPhysicsParser3D::kShapeKinds{{{"sphere", ImplicitShape::Kind::Sphere}, {"box", ImplicitShape::Kind::Box}, {"capsule", ImplicitShape::Kind::Capsule}, {"cylinder", ImplicitShape::Kind::Cylinder}, {"plane", ImplicitShape::Kind::Plane}}};
-
 GltfPhysicsParser3D::Description GltfPhysicsParser3D::parse() const {
     Description description;
     if (const core::Json* shapes = find(document.extensions, kImplicitShapes)) {
@@ -77,12 +75,12 @@ GltfPhysicsParser3D::ImplicitShape GltfPhysicsParser3D::readShape(const core::Js
 
     const std::string& name = type->get_ref<const std::string&>();
     ImplicitShape result;
-    const auto known = std::ranges::find(kShapeKinds, name, &std::pair<std::string_view, Kind>::first);
-    if (known == kShapeKinds.end()) {
+    const std::optional<Kind> known = core::EnumNames<ImplicitShape::Kind>::fromName(name);
+    if (!known) {
         throw std::invalid_argument(std::format("The shape {} of the glTF file \"{}\" is a \"{}\", which Haylen does not know. Give the collider a sphere, a box, a capsule, a cylinder, a plane or a mesh.", index, document.file, name));
     }
 
-    result.kind = known->second;
+    result.kind = *known;
     const core::Json* sizesValue = find(shape, name);
     const core::Json empty = core::Json::object();
     const core::Json& sizes = sizesValue != nullptr ? requireObject(*sizesValue, owner) : empty;

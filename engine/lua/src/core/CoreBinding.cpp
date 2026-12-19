@@ -41,34 +41,6 @@
 #include "runtime/Autoloads.hpp"
 #include "runtime/Config.hpp"
 
-namespace haylen::core {
-
-template <> struct EnumNames<Log::Level> {
-    static constexpr std::array<std::pair<std::string_view, Log::Level>, 4> kLevels{{{"debug", Log::Level::Debug}, {"info", Log::Level::Info}, {"warning", Log::Level::Warning}, {"error", Log::Level::Error}}};
-
-    static std::optional<Log::Level> fromName(std::string_view name) {
-        for (const auto& [candidate, level] : kLevels) {
-            if (candidate == name) {
-                return level;
-            }
-        }
-
-        return std::nullopt;
-    }
-
-    static std::string_view name(Log::Level value) {
-        for (const auto& [candidate, level] : kLevels) {
-            if (level == value) {
-                return candidate;
-            }
-        }
-
-        return kLevels.front().first;
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::core {
 
 std::string CoreBinding::joinArguments(lua_State* L) {
@@ -311,7 +283,7 @@ int CoreBinding::rootSetPaused(lua_State* L) {
 
 int CoreBinding::rootAppState(lua_State* L) {
     const haylen::core::Engine::AppState state = lua::Runtime::getEngine(L).getAppState();
-    lua::Stack::push(L, haylen::core::Engine::kAppStateNames[static_cast<std::size_t>(state)]);
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::core::Engine::AppState>::name(state));
     return 1;
 }
 
@@ -322,7 +294,7 @@ int CoreBinding::rootAppCovered(lua_State* L) {
 
 int CoreBinding::rootNetworkState(lua_State* L) {
     const haylen::core::Engine::NetworkState state = lua::Runtime::getEngine(L).getNetworkState();
-    lua::Stack::push(L, haylen::core::Engine::kNetworkStateNames[static_cast<std::size_t>(state)]);
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::core::Engine::NetworkState>::name(state));
     return 1;
 }
 

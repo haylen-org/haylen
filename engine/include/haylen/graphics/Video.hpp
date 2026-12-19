@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -197,3 +198,11 @@ class Video final {
 };
 
 } // namespace haylen::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics::Video::State> : EnumTable<haylen::graphics::Video::State> {
+    static constexpr std::array<Entry, 3> kNames{{{"loading", Value::Loading}, {"ready", Value::Ready}, {"failed", Value::Failed}}};
+};
+
+} // namespace haylen::core

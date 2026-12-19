@@ -90,7 +90,7 @@ Theme::Image Theme::readImage(const core::Json& value, const std::string& contex
 
     graphics::Texture::Options options;
     if (value.contains("filter")) {
-        const std::optional<graphics::Texture::Filter> filter = value.at("filter").is_string() ? graphics::Texture::filterFromName(value.at("filter").get<std::string>()) : std::nullopt;
+        const std::optional<graphics::Texture::Filter> filter = value.at("filter").is_string() ? core::EnumNames<graphics::Texture::Filter>::fromName(value.at("filter").get<std::string>()) : std::nullopt;
         if (!filter) {
             throw std::invalid_argument("The filter of " + context + " must be \"nearest\" or \"linear\".");
         }
@@ -130,7 +130,7 @@ Theme::Image Theme::readImage(const core::Json& value, const std::string& contex
 
     if (value.contains("fill")) {
         const core::Json& fill = value.at("fill");
-        const std::optional<graphics2d::NineSlice::Fill> named = fill.is_string() ? graphics2d::NineSlice::fillFromName(fill.get<std::string>()) : std::nullopt;
+        const std::optional<graphics2d::NineSlice::Fill> named = fill.is_string() ? core::EnumNames<graphics2d::NineSlice::Fill>::fromName(fill.get<std::string>()) : std::nullopt;
         if (!named) {
             throw std::invalid_argument("The fill of " + context + " must be \"stretch\" or \"tile\".");
         }
@@ -372,7 +372,7 @@ Theme Theme::fromJson(const core::Json& document, const Theme& base, const Textu
     theme.name = document.at("name").get<std::string>();
     if (document.contains("imageFilter")) {
         const core::Json& value = document.at("imageFilter");
-        const std::optional<graphics::Texture::Filter> filter = value.is_string() ? graphics::Texture::filterFromName(value.get<std::string>()) : std::nullopt;
+        const std::optional<graphics::Texture::Filter> filter = value.is_string() ? core::EnumNames<graphics::Texture::Filter>::fromName(value.get<std::string>()) : std::nullopt;
         if (!filter) {
             throw std::invalid_argument("The image filter of the theme must be \"nearest\" or \"linear\".");
         }

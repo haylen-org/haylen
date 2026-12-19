@@ -7,17 +7,6 @@
 
 namespace haylen::animation3d {
 
-const std::array<std::pair<std::string_view, ClipPlayer3D::Loop>, 3> ClipPlayer3D::kLoopNames{{{"loop", Loop::Loop}, {"once", Loop::Once}, {"pingPong", Loop::PingPong}}};
-
-std::optional<ClipPlayer3D::Loop> ClipPlayer3D::loopFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kLoopNames, name, &std::pair<std::string_view, Loop>::first);
-    return found != kLoopNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view ClipPlayer3D::loopName(Loop value) noexcept {
-    return std::ranges::find(kLoopNames, value, &std::pair<std::string_view, Loop>::second)->first;
-}
-
 ClipPlayer3D::ClipPlayer3D(std::shared_ptr<const Clip3D> playedClip) : ClipPlayer3D(std::move(playedClip), Options{}) {}
 
 ClipPlayer3D::ClipPlayer3D(std::shared_ptr<const Clip3D> playedClip, const Options& options) : loop(options.loop), paused(options.paused) {

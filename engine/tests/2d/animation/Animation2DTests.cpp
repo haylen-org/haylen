@@ -56,9 +56,9 @@ TEST_F(AnimationTest, CutsGridsAndPicksFramesOverTime) {
     EXPECT_THROW((void)animation2d::Animation::fromGrid(graphics::Texture{}, {.frameSize = {16.0F, 16.0F}}), std::invalid_argument);
     EXPECT_THROW((void)animation2d::Animation::fromGrid(texture, {.frameSize = {128.0F, 16.0F}}), std::invalid_argument);
     EXPECT_THROW((void)animation2d::Animation::fromGrid(texture, {.frameSize = {16.0F, 16.0F}, .cells = {8}}), std::out_of_range);
-    EXPECT_EQ(animation2d::Animation::loopFromName("pingPong"), animation2d::Animation::Loop::PingPong);
-    EXPECT_FALSE(animation2d::Animation::loopFromName("forever").has_value());
-    EXPECT_EQ(animation2d::Animation::loopName(animation2d::Animation::Loop::Once), "once");
+    EXPECT_EQ(core::EnumNames<animation2d::Animation::Loop>::fromName("pingPong"), animation2d::Animation::Loop::PingPong);
+    EXPECT_FALSE(core::EnumNames<animation2d::Animation::Loop>::fromName("forever").has_value());
+    EXPECT_EQ(core::EnumNames<animation2d::Animation::Loop>::name(animation2d::Animation::Loop::Once), "once");
 }
 
 // A time that rounding puts at the end of a pass still gets a later change, so an animator that walks the changes never stops at it.

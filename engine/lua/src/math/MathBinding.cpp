@@ -436,7 +436,7 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool intoAllowed
     haylen::math::Noise2D::Grid grid;
     std::string kind = "fractal";
     lua::Table::readField(L, 2, "kind", kind);
-    const std::optional<haylen::math::Noise2D::Kind> named = haylen::math::Noise2D::kindFromName(kind);
+    const std::optional<haylen::math::Noise2D::Kind> named = haylen::core::EnumNames<haylen::math::Noise2D::Kind>::fromName(kind);
     if (!named) {
         luaL_error(L, "The option \"kind\" must be \"perlin\", \"simplex\", \"fractal\" or \"worley\".");
     }

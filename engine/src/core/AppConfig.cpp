@@ -26,19 +26,6 @@ namespace haylen::core {
 
 const std::array<std::string_view, 32> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "graphics3d", "physics3d", "native", "engine", "plugins", "category", "kind", "cpp", "platforms"};
 
-const std::array<std::pair<std::string_view, content::Delivery>, 3> AppConfig::kDeliveryNames{{{"required", content::Delivery::Required}, {"prefetch", content::Delivery::Prefetch}, {"onDemand", content::Delivery::OnDemand}}};
-
-const std::array<std::string_view, 10> AppConfig::kCategoryNames{"game", "entertainment", "education", "productivity", "utility", "graphics", "music", "video", "social", "developer"};
-
-std::optional<content::Delivery> AppConfig::deliveryFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kDeliveryNames, name, &std::pair<std::string_view, content::Delivery>::first);
-    return found != kDeliveryNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view AppConfig::deliveryName(content::Delivery value) noexcept {
-    return std::ranges::find(kDeliveryNames, value, &std::pair<std::string_view, content::Delivery>::second)->first;
-}
-
 content::Delivery AppConfig::Content::getDelivery(std::string_view path) const noexcept {
     for (const Rule& rule : delivery) {
         if (io::Path::matches(rule.match, path)) {
@@ -160,7 +147,7 @@ AppConfig::Content::Rule AppConfig::readDeliveryRule(const Json& section, std::s
         throw std::invalid_argument("A rule of \"content.delivery\" in \"haylen.json\" must match paths relative to the \"content\" folder, such as \"world/asia/**\", not \"" + rule.match + "\".");
     }
 
-    const std::optional<content::Delivery> delivery = deliveryFromName(mode);
+    const std::optional<content::Delivery> delivery = core::EnumNames<content::Delivery>::fromName(mode);
     if (!delivery) {
         throw std::invalid_argument("The \"mode\" of a rule of \"content.delivery\" in \"haylen.json\" must be \"required\", \"prefetch\" or \"onDemand\", not \"" + mode + "\".");
     }
@@ -273,7 +260,7 @@ math::Color AppConfig::readColor(const Json& object, std::string_view section, c
 }
 
 platform::Orientation AppConfig::orientationFromName(const std::string& text) {
-    const std::optional<platform::Orientation> orientation = platform::Window::orientationFromName(text);
+    const std::optional<platform::Orientation> orientation = core::EnumNames<platform::Orientation>::fromName(text);
     if (!orientation) {
         throw std::invalid_argument("The orientation \"" + text + "\" in \"haylen.json\" is unknown. It is \"landscape\", \"portrait\" or \"any\".");
     }
@@ -282,7 +269,7 @@ platform::Orientation AppConfig::orientationFromName(const std::string& text) {
 }
 
 audio::Session::Category AppConfig::sessionCategoryFromName(const std::string& text) {
-    const std::optional<audio::Session::Category> category = audio::Session::categoryFromName(text);
+    const std::optional<audio::Session::Category> category = core::EnumNames<audio::Session::Category>::fromName(text);
     if (!category) {
         throw std::invalid_argument("The \"audio.iosSession\" value \"" + text + "\" in \"haylen.json\" is unknown. It is \"ambient\", \"soloAmbient\" or \"playback\".");
     }
@@ -309,7 +296,7 @@ bool AppConfig::isPluginId(std::string_view text) noexcept {
     return true;
 }
 
-// The names are the ones of `gpu::Device::kApiNames`, each once, and the name that means none draws nothing.
+// The names are the ones of `core::EnumNames<gpu::Device::Api>::kNames`, each once, and the name that means none draws nothing.
 std::vector<gpu::Device::Api> AppConfig::readGraphicsApis(const Json& value) {
     if (!value.is_array()) {
         throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" is not an array of graphics API names, such as [\"vulkan\", \"openGl\"].");
@@ -318,16 +305,16 @@ std::vector<gpu::Device::Api> AppConfig::readGraphicsApis(const Json& value) {
     std::vector<gpu::Device::Api> apis;
     for (const Json& entry : value) {
         const std::string name = entry.is_string() ? entry.get<std::string>() : entry.dump();
-        const auto found = std::ranges::find(gpu::Device::kApiNames, name, &std::pair<std::string_view, gpu::Device::Api>::first);
-        if (found == gpu::Device::kApiNames.end() || found->second == gpu::Device::Api::None) {
+        const std::optional<gpu::Device::Api> found = core::EnumNames<gpu::Device::Api>::fromName(name);
+        if (!found || *found == gpu::Device::Api::None) {
             throw std::invalid_argument("The \"window.graphicsApis\" value \"" + name + "\" in \"haylen.json\" is not a graphics API. It is \"metal\", \"direct3D12\", \"direct3D11\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGpu\", \"webGl2\" or \"port\".");
         }
 
-        if (std::ranges::find(apis, found->second) != apis.end()) {
+        if (std::ranges::find(apis, *found) != apis.end()) {
             throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" names \"" + name + "\" twice.");
         }
 
-        apis.push_back(found->second);
+        apis.push_back(*found);
     }
 
     return apis;
@@ -420,7 +407,7 @@ AppConfig::Plugin AppConfig::readPlugin(const std::string& id, const Json& entry
 // The tooling builds the app from `category`, `kind`, `cpp` and `platforms`, so the engine checks only their values and types.
 void AppConfig::requireToolingSections(const Json& document) {
     const auto category = document.find("category");
-    if (category != document.end() && (!category->is_string() || std::ranges::find(kCategoryNames, category->get_ref<const std::string&>()) == kCategoryNames.end())) {
+    if (category != document.end() && (!category->is_string() || !core::EnumNames<Category>::fromName(category->get_ref<const std::string&>()))) {
         throw std::invalid_argument("The \"category\" of \"haylen.json\" must be \"game\", \"entertainment\", \"education\", \"productivity\", \"utility\", \"graphics\", \"music\", \"video\", \"social\" or \"developer\", not " + category->dump() + ".");
     }
 
@@ -613,7 +600,7 @@ void AppConfig::readWindow(const Json& section, AppConfig& config) {
     readValue(section, "window", "statusBar", statusBarText);
 
     if (section.contains("statusBar")) {
-        const std::optional<platform::Window::StatusBar> statusBar = platform::Window::statusBarFromName(statusBarText);
+        const std::optional<platform::Window::StatusBar> statusBar = core::EnumNames<platform::Window::StatusBar>::fromName(statusBarText);
         if (!statusBar) {
             throw std::invalid_argument("The \"window.statusBar\" value \"" + statusBarText + "\" in \"haylen.json\" is unknown. It is \"hidden\", \"auto\", \"light\" or \"dark\".");
         }
@@ -624,7 +611,7 @@ void AppConfig::readWindow(const Json& section, AppConfig& config) {
     if (section.contains("systemGestures")) {
         std::string systemGesturesText;
         readValue(section, "window", "systemGestures", systemGesturesText);
-        const std::optional<platform::Window::SystemGestures> systemGestures = platform::Window::systemGesturesFromName(systemGesturesText);
+        const std::optional<platform::Window::SystemGestures> systemGestures = core::EnumNames<platform::Window::SystemGestures>::fromName(systemGesturesText);
         if (!systemGestures) {
             throw std::invalid_argument("The \"window.systemGestures\" value \"" + systemGesturesText + "\" in \"haylen.json\" is unknown. It is \"system\", \"deferred\" or \"autoHideIndicator\".");
         }
@@ -635,7 +622,7 @@ void AppConfig::readWindow(const Json& section, AppConfig& config) {
     if (section.contains("redraw")) {
         std::string redrawText;
         readValue(section, "window", "redraw", redrawText);
-        const std::optional<platform::Window::Redraw> redraw = platform::Window::redrawFromName(redrawText);
+        const std::optional<platform::Window::Redraw> redraw = core::EnumNames<platform::Window::Redraw>::fromName(redrawText);
         if (!redraw) {
             throw std::invalid_argument("The \"window.redraw\" value \"" + redrawText + "\" in \"haylen.json\" is unknown. It is \"always\" or \"onChange\".");
         }
@@ -717,7 +704,7 @@ void AppConfig::readAudio(const Json& section, AppConfig& config) {
     if (section.contains("latency")) {
         std::string latency;
         readValue(section, "audio", "latency", latency);
-        const std::optional<audio::OutputSettings::Latency> found = audio::OutputSettings::latencyFromName(latency);
+        const std::optional<audio::OutputSettings::Latency> found = core::EnumNames<audio::OutputSettings::Latency>::fromName(latency);
         if (!found) {
             throw std::invalid_argument("The \"audio.latency\" value \"" + latency + "\" in \"haylen.json\" is unknown. It is \"low\", \"balanced\" or \"powerSaving\".");
         }
@@ -757,7 +744,7 @@ void AppConfig::readUi(const Json& section, AppConfig& config) {
     readValue(section, "ui", "scaleMode", mode);
 
     if (section.contains("scaleMode")) {
-        const std::optional<ui::Scaling::Mode> found = ui::Scaling::modeFromName(mode);
+        const std::optional<ui::Scaling::Mode> found = core::EnumNames<ui::Scaling::Mode>::fromName(mode);
         if (!found) {
             throw std::invalid_argument("The \"ui.scaleMode\" value \"" + mode + "\" in \"haylen.json\" is unknown. It is \"design\" or \"physical\".");
         }
@@ -778,7 +765,7 @@ void AppConfig::readDebug(const Json& section, AppConfig& config) {
     readValue(section, "debug", "stats", stats);
 
     if (section.contains("stats")) {
-        const auto mode = debug::StatsDisplay::modeFromName(stats);
+        const auto mode = core::EnumNames<debug::StatsDisplay::Mode>::fromName(stats);
         if (!mode) {
             throw std::invalid_argument("The \"debug.stats\" value \"" + stats + "\" in \"haylen.json\" is unknown. It is \"off\", \"compact\" or \"full\".");
         }
@@ -792,7 +779,7 @@ void AppConfig::readDebug(const Json& section, AppConfig& config) {
         config.debug.statsItems.clear();
 
         for (const std::string& name : items) {
-            const std::optional<debug::StatsDisplay::Item> item = debug::StatsDisplay::itemFromName(name);
+            const std::optional<debug::StatsDisplay::Item> item = core::EnumNames<debug::StatsDisplay::Item>::fromName(name);
             if (!item) {
                 throw std::invalid_argument("The \"debug.statsItems\" item \"" + name + "\" in \"haylen.json\" is unknown. It is \"frameRate\", \"drawCalls\", \"geometry\", \"memory\", \"counters\", \"physics\", \"particles\" or \"audio\".");
             }
@@ -950,10 +937,10 @@ AppConfig AppConfig::fromJson(const Json& document, std::span<const std::string_
 Json AppConfig::toJson() const {
     Json statsItems = Json::array();
     for (const debug::StatsDisplay::Item item : debug.statsItems) {
-        statsItems.push_back(debug::StatsDisplay::itemName(item));
+        statsItems.push_back(core::EnumNames<debug::StatsDisplay::Item>::name(item));
     }
 
-    Json debugJson = {{"stats", debug::StatsDisplay::modeName(debug.stats)}, {"statsItems", statsItems}, {"drawings", debug.drawings}, {"objectEvents", debug.objectEvents}, {"console", debug.console}, {"showSafeArea", debug.showSafeArea}};
+    Json debugJson = {{"stats", core::EnumNames<debug::StatsDisplay::Mode>::name(debug.stats)}, {"statsItems", statsItems}, {"drawings", debug.drawings}, {"objectEvents", debug.objectEvents}, {"console", debug.console}, {"showSafeArea", debug.showSafeArea}};
     if (debug.safeArea) {
         debugJson["safeArea"] = debug.safeArea->toJson();
     }
@@ -968,9 +955,9 @@ Json AppConfig::toJson() const {
     }
 
     Json windowJson = {{"title", window.title}, {"width", window.width}, {"height", window.height}, {"fullscreen", window.fullscreen}, {"maxPixelDensity", JsonNumber::fromFloat(window.maxPixelDensity)}, {"resizable", window.resizable}, {"vsync", window.vsync}, {"frameRate", window.frameRate}, {"sampleCount", window.sampleCount}, {"decorated", window.decorated}, {"transparent", window.transparent}, {"alwaysOnTop", window.alwaysOnTop}, {"showInTaskbar", window.showInTaskbar}, {"focusable", window.focusable}, {"mousePassthrough", window.mousePassthrough}, {"keepScreenOn", window.keepScreenOn}, {"externalDisplays", window.externalDisplays}, {"lowPowerGpu", window.lowPowerGpu}};
-    windowJson["statusBar"] = platform::Window::statusBarName(window.statusBar);
-    windowJson["systemGestures"] = platform::Window::systemGesturesName(window.systemGestures);
-    windowJson["redraw"] = platform::Window::redrawName(window.redraw);
+    windowJson["statusBar"] = core::EnumNames<platform::Window::StatusBar>::name(window.statusBar);
+    windowJson["systemGestures"] = core::EnumNames<platform::Window::SystemGestures>::name(window.systemGestures);
+    windowJson["redraw"] = core::EnumNames<platform::Window::Redraw>::name(window.redraw);
 
     if (window.statusBarColor) {
         windowJson["statusBarColor"] = window.statusBarColor->toHex();
@@ -983,7 +970,7 @@ Json AppConfig::toJson() const {
     windowJson["graphicsApis"] = Json::array();
 
     for (const gpu::Device::Api api : window.graphicsApis) {
-        windowJson["graphicsApis"].push_back(std::ranges::find(gpu::Device::kApiNames, api, &std::pair<std::string_view, gpu::Device::Api>::second)->first);
+        windowJson["graphicsApis"].push_back(core::EnumNames<gpu::Device::Api>::name(api));
     }
 
     // A rule that names a group keeps the name until `Content::expandGroups` replaces it with the patterns of the group.
@@ -991,7 +978,7 @@ Json AppConfig::toJson() const {
     for (const Content::Rule& rule : content.delivery) {
         Json written = rule.match.empty() ? Json{{"group", rule.group}} : Json{{"match", rule.match}};
         if (rule.pack.empty()) {
-            written["mode"] = deliveryName(rule.mode);
+            written["mode"] = core::EnumNames<content::Delivery>::name(rule.mode);
         } else {
             written["pack"] = rule.pack;
         }
@@ -1044,7 +1031,7 @@ Json AppConfig::toJson() const {
     }
 
     Json document{
-        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", platform::Window::orientationName(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", audio::Session::categoryName(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", audio::OutputSettings::latencyName(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(ui::Scaling::modeName(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
+        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
     for (const auto& [section, value] : sections) {
         document[section] = value;

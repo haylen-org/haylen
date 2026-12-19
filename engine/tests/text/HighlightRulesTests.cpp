@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -23,7 +24,7 @@ class HighlightRulesTest : public ::testing::Test {
 };
 
 TEST_F(HighlightRulesTest, ReadsTheBuiltInRules) {
-    for (const std::string_view name : HighlightRules::kBuiltInNames) {
+    for (const std::string_view name : core::EnumNames<HighlightRules::BuiltIn>::kNames | std::views::keys) {
         const HighlightRules rules = HighlightRules::getBuiltIn(name);
         EXPECT_EQ(rules.getName(), name);
         EXPECT_FALSE(rules.getTokens().empty());

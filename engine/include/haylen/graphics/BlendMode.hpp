@@ -1,9 +1,8 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
-#include <optional>
-#include <string_view>
+
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::graphics {
 
@@ -28,15 +27,17 @@ class BlendMode final {
         Exclusion,
     };
 
-    // Resolves the names of the modes, `alpha` to `opaque` and `overlay`, `darken`, `lighten`, `colorDodge`, `colorBurn`, `hardLight`, `softLight`, `difference` and `exclusion`.
-    [[nodiscard]] static std::optional<Type> parse(std::string_view text) noexcept;
-    [[nodiscard]] static std::string_view name(Type mode) noexcept;
     [[nodiscard]] static bool readsBackdrop(Type mode) noexcept {
         return mode >= Type::Overlay;
     }
-
-  private:
-    static const std::array<std::string_view, 15> kNames;
 };
 
 } // namespace haylen::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<graphics::BlendMode::Type> : EnumTable<graphics::BlendMode::Type> {
+    static constexpr std::array<Entry, 15> kNames{{{"alpha", Value::Alpha}, {"additive", Value::Additive}, {"multiply", Value::Multiply}, {"screen", Value::Screen}, {"premultiplied", Value::Premultiplied}, {"opaque", Value::Opaque}, {"overlay", Value::Overlay}, {"darken", Value::Darken}, {"lighten", Value::Lighten}, {"colorDodge", Value::ColorDodge}, {"colorBurn", Value::ColorBurn}, {"hardLight", Value::HardLight}, {"softLight", Value::SoftLight}, {"difference", Value::Difference}, {"exclusion", Value::Exclusion}}};
+};
+
+} // namespace haylen::core

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -101,11 +102,6 @@ class Path final {
         return *tessellation;
     }
 
-    [[nodiscard]] static std::optional<FillRule> fillRuleFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view fillRuleName(FillRule value) noexcept;
-
-    static constexpr std::array<std::pair<std::string_view, FillRule>, 2> kFillRuleNames{{{"nonZero", FillRule::NonZero}, {"evenOdd", FillRule::EvenOdd}}};
-
     // A curve or an arc turns into at most this many lines.
     static constexpr int kMaxCurveSteps = 1024;
 
@@ -128,3 +124,11 @@ class Path final {
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::Path::FillRule> : EnumTable<haylen::graphics2d::Path::FillRule> {
+    static constexpr std::array<Entry, 2> kNames{{{"nonZero", Value::NonZero}, {"evenOdd", Value::EvenOdd}}};
+};
+
+} // namespace haylen::core

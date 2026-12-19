@@ -119,7 +119,7 @@ graphics::Texture::Options Manager::textureOptionsFromJson(const core::Json& opt
     graphics::Texture::Options result;
     if (options.contains("filter")) {
         const core::Json& value = options.at("filter");
-        const std::optional<graphics::Texture::Filter> filter = value.is_string() ? graphics::Texture::filterFromName(value.get<std::string>()) : std::nullopt;
+        const std::optional<graphics::Texture::Filter> filter = value.is_string() ? core::EnumNames<graphics::Texture::Filter>::fromName(value.get<std::string>()) : std::nullopt;
         if (!filter) {
             throw std::invalid_argument("The texture filter must be \"nearest\" or \"linear\", not " + describe(value) + ".");
         }
@@ -167,7 +167,7 @@ graphics::Texture::Options Manager::textureOptionsFromJson(const core::Json& opt
 
     if (options.contains("borderColor")) {
         const core::Json& value = options.at("borderColor");
-        const std::optional<graphics::Texture::BorderColor> color = value.is_string() ? graphics::Texture::borderColorFromName(value.get<std::string>()) : std::nullopt;
+        const std::optional<graphics::Texture::BorderColor> color = value.is_string() ? core::EnumNames<graphics::Texture::BorderColor>::fromName(value.get<std::string>()) : std::nullopt;
         if (!color) {
             throw std::invalid_argument("The texture option \"borderColor\" must be \"transparentBlack\", \"opaqueBlack\" or \"opaqueWhite\", not " + describe(value) + ".");
         }
@@ -177,7 +177,7 @@ graphics::Texture::Options Manager::textureOptionsFromJson(const core::Json& opt
 
     if (options.contains("colorSpace")) {
         const core::Json& value = options.at("colorSpace");
-        const std::optional<graphics::Texture::ColorSpace> space = value.is_string() ? graphics::Texture::colorSpaceFromName(value.get<std::string>()) : std::nullopt;
+        const std::optional<graphics::Texture::ColorSpace> space = value.is_string() ? core::EnumNames<graphics::Texture::ColorSpace>::fromName(value.get<std::string>()) : std::nullopt;
         if (!space) {
             throw std::invalid_argument("The texture option \"colorSpace\" must be \"srgb\", \"displayP3\" or \"linear\", not " + describe(value) + ".");
         }
@@ -200,7 +200,7 @@ core::Json Manager::pickTextureOptions(const core::Json& options) {
 }
 
 graphics::Texture::Wrap Manager::readWrap(const core::Json& value, const char* key) {
-    const std::optional<graphics::Texture::Wrap> wrap = value.is_string() ? graphics::Texture::wrapFromName(value.get<std::string>()) : std::nullopt;
+    const std::optional<graphics::Texture::Wrap> wrap = value.is_string() ? core::EnumNames<graphics::Texture::Wrap>::fromName(value.get<std::string>()) : std::nullopt;
     if (!wrap) {
         throw std::invalid_argument(std::string("The texture option \"") + key + "\" must be \"clamp\", \"repeat\", \"mirror\" or \"border\", not " + describe(value) + ".");
     }
@@ -223,14 +223,14 @@ float Manager::readLevel(const core::Json& options, const char* key, float fallb
 
 core::Json Manager::textureOptionsToJson(graphics::Texture::Options options) {
     core::Json json = {
-        {"filter", graphics::Texture::filterName(options.filter)}, {"wrapU", graphics::Texture::wrapName(options.wrapU)}, {"wrapV", graphics::Texture::wrapName(options.wrapV)}, {"wrapW", graphics::Texture::wrapName(options.wrapW)}, {"mipmaps", options.hasMipmaps()}, {"lodBias", core::JsonNumber::fromFloat(options.lodBias)}, {"minLod", core::JsonNumber::fromFloat(options.minLod)}, {"maxLod", core::JsonNumber::fromFloat(options.maxLod)}, {"borderColor", graphics::Texture::borderColorName(options.borderColor)},
+        {"filter", core::EnumNames<graphics::Texture::Filter>::name(options.filter)}, {"wrapU", core::EnumNames<graphics::Texture::Wrap>::name(options.wrapU)}, {"wrapV", core::EnumNames<graphics::Texture::Wrap>::name(options.wrapV)}, {"wrapW", core::EnumNames<graphics::Texture::Wrap>::name(options.wrapW)}, {"mipmaps", options.hasMipmaps()}, {"lodBias", core::JsonNumber::fromFloat(options.lodBias)}, {"minLod", core::JsonNumber::fromFloat(options.minLod)}, {"maxLod", core::JsonNumber::fromFloat(options.maxLod)}, {"borderColor", core::EnumNames<graphics::Texture::BorderColor>::name(options.borderColor)},
     };
     if (options.anisotropy) {
         json["anisotropy"] = *options.anisotropy;
     }
 
     if (options.colorSpace) {
-        json["colorSpace"] = graphics::Texture::colorSpaceName(*options.colorSpace);
+        json["colorSpace"] = core::EnumNames<graphics::Texture::ColorSpace>::name(*options.colorSpace);
     }
 
     return json;

@@ -216,7 +216,7 @@ void TypeInspector::describe(const core::TypeDescriptor::Property& property, con
     } else if (property.getKind() == core::Variant::Kind::Bool) {
         entry.type = "boolean";
     } else {
-        entry.type = core::Variant::kindName(property.getKind());
+        entry.type = core::EnumNames<core::Variant::Kind>::name(property.getKind());
     }
 
     describeValue(property, value, entry.value);

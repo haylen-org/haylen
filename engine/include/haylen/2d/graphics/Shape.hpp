@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
@@ -44,11 +45,14 @@ struct Shape {
 
     // Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow.
     float softness = 0.0F;
-
-    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
-
-    static constexpr std::array<std::pair<std::string_view, Kind>, 2> kKindNames{{{"rectangle", Kind::Rectangle}, {"ellipse", Kind::Ellipse}}};
 };
 
 } // namespace haylen::graphics2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics2d::Shape::Kind> : EnumTable<haylen::graphics2d::Shape::Kind> {
+    static constexpr std::array<Entry, 2> kNames{{{"rectangle", Value::Rectangle}, {"ellipse", Value::Ellipse}}};
+};
+
+} // namespace haylen::core

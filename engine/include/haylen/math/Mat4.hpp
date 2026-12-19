@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Plane.hpp"
@@ -105,9 +106,6 @@ struct Mat4 {
     // Returns the depth that a projection gives its near plane and its far plane, for the range and direction of depth, which is where clip space and the world meet.
     [[nodiscard]] static std::pair<float, float> getDepthEnds(DepthRange depthRange, bool reversedDepth) noexcept;
 
-    [[nodiscard]] static std::optional<DepthRange> depthRangeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view depthRangeName(DepthRange value) noexcept;
-
     [[nodiscard]] constexpr bool operator==(const Mat4&) const noexcept = default;
 
     [[nodiscard]] constexpr float get(std::size_t row, std::size_t column) const noexcept {
@@ -187,8 +185,6 @@ struct Mat4 {
     [[nodiscard]] static bool approximately(const Mat4& lhs, const Mat4& rhs, float epsilon = 1e-5F) noexcept;
 
   private:
-    static const std::array<std::pair<std::string_view, DepthRange>, 2> kDepthRangeNames;
-
     [[nodiscard]] static Mat4 projectTangents(float left, float right, float bottom, float top, float nearPlane, float farPlane, DepthRange depthRange, bool reversedDepth) noexcept;
     // The twelve products of pairs of elements that the determinant and the inverse share.
     [[nodiscard]] std::array<float, 12> getMinors() const noexcept;
@@ -196,3 +192,11 @@ struct Mat4 {
 };
 
 } // namespace haylen::math
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Mat4::DepthRange> : EnumTable<haylen::math::Mat4::DepthRange> {
+    static constexpr std::array<Entry, 2> kNames{{{"zeroToOne", Value::ZeroToOne}, {"negativeOneToOne", Value::NegativeOneToOne}}};
+};
+
+} // namespace haylen::core

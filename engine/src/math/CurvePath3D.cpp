@@ -10,8 +10,6 @@
 
 namespace haylen::math {
 
-const std::array<std::pair<std::string_view, CurvePath3D::Continuity>, 3> CurvePath3D::kContinuityNames{{{"position", Continuity::Position}, {"tangent", Continuity::Tangent}, {"velocity", Continuity::Velocity}}};
-
 CurvePath3D::CurvePath3D(std::vector<Spline3D> pathCurves, bool loop) : curves(std::move(pathCurves)), closed(loop) {
     if (curves.empty()) {
         throw std::invalid_argument("A curve path needs at least one curve.");
@@ -29,15 +27,6 @@ CurvePath3D::CurvePath3D(std::vector<Spline3D> pathCurves, bool loop) : curves(s
     if (closed) {
         joins.push_back(measureJoin(curves.back(), curves.front()));
     }
-}
-
-std::optional<CurvePath3D::Continuity> CurvePath3D::continuityFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kContinuityNames, name, &std::pair<std::string_view, Continuity>::first);
-    return found != kContinuityNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view CurvePath3D::continuityName(Continuity value) noexcept {
-    return std::ranges::find(kContinuityNames, value, &std::pair<std::string_view, Continuity>::second)->first;
 }
 
 // Two curves join when the end of one lies on the start of the next, turn smoothly when their tangents agree there and move smoothly when their velocities agree too.

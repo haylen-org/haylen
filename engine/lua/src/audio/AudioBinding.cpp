@@ -282,7 +282,7 @@ int AudioBinding::setLimit(lua_State* L) {
     std::string steal;
     lua::Table::readField(L, 2, "steal", steal);
     if (!steal.empty()) {
-        const std::optional<haylen::audio::Mixer::Limit::Steal> found = haylen::audio::Mixer::Limit::stealFromName(steal);
+        const std::optional<haylen::audio::Mixer::Limit::Steal> found = haylen::core::EnumNames<haylen::audio::Mixer::Limit::Steal>::fromName(steal);
         if (!found) {
             return luaL_error(L, "The \"steal\" of a sound limit must be \"oldest\", \"quietest\" or \"none\".");
         }
@@ -306,7 +306,7 @@ int AudioBinding::limit(lua_State* L) {
     lua_setfield(L, -2, "voices");
     lua::Stack::push(L, found->cooldown);
     lua_setfield(L, -2, "cooldown");
-    lua::Stack::push(L, haylen::audio::Mixer::Limit::stealName(found->steal));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::audio::Mixer::Limit::Steal>::name(found->steal));
     lua_setfield(L, -2, "steal");
     return 1;
 }

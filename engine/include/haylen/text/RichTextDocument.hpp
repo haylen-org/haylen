@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -168,3 +169,11 @@ struct RichTextDocument {
 };
 
 } // namespace haylen::text
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::text::RichTextDocument::VerticalAlign> : EnumTable<haylen::text::RichTextDocument::VerticalAlign> {
+    static constexpr std::array<Entry, 4> kNames{{{"top", Value::Top}, {"center", Value::Center}, {"baseline", Value::Baseline}, {"bottom", Value::Bottom}}};
+};
+
+} // namespace haylen::core

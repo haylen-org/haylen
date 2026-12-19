@@ -27,7 +27,7 @@ class QuatTest : public ::testing::Test {
 
     // The angle that the order turns in the middle, which reaches its poles at a quarter turn.
     static float& middleAngle(Vec3& angles, Quat::EulerOrder order) {
-        const char axis = Quat::eulerOrderName(order)[1];
+        const char axis = core::EnumNames<Quat::EulerOrder>::name(order)[1];
         return axis == 'x' ? angles.x : (axis == 'y' ? angles.y : angles.z);
     }
 };
@@ -85,8 +85,8 @@ TEST_F(QuatTest, EulerAnglesRoundTripInEveryOrder) {
             middleAngle(angles, order) = random.range(-1.5F, 1.5F);
             const Quat rotation = Quat::fromEuler(angles, order);
             const Vec3 back = rotation.toEuler(order);
-            EXPECT_TRUE(Vec3::approximately(back, angles, 1e-3F)) << Quat::eulerOrderName(order) << " " << index;
-            EXPECT_TRUE(Quat::approximately(Quat::fromEuler(back, order), rotation, 1e-4F)) << Quat::eulerOrderName(order) << " " << index;
+            EXPECT_TRUE(Vec3::approximately(back, angles, 1e-3F)) << core::EnumNames<Quat::EulerOrder>::name(order) << " " << index;
+            EXPECT_TRUE(Quat::approximately(Quat::fromEuler(back, order), rotation, 1e-4F)) << core::EnumNames<Quat::EulerOrder>::name(order) << " " << index;
         }
     }
 }
@@ -97,7 +97,7 @@ TEST_F(QuatTest, EulerAnglesKeepTheRotationAtThePoles) {
             Vec3 angles{0.7F, -0.3F, 1.2F};
             middleAngle(angles, order) = pole;
             const Quat rotation = Quat::fromEuler(angles, order);
-            EXPECT_TRUE(Quat::approximately(Quat::fromEuler(rotation.toEuler(order), order), rotation, 1e-3F)) << Quat::eulerOrderName(order) << " " << pole;
+            EXPECT_TRUE(Quat::approximately(Quat::fromEuler(rotation.toEuler(order), order), rotation, 1e-3F)) << core::EnumNames<Quat::EulerOrder>::name(order) << " " << pole;
         }
     }
 }
@@ -109,8 +109,8 @@ TEST_F(QuatTest, NamesTheOrderOfItsTurns) {
     const Quat z = Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, angles.z);
     EXPECT_TRUE(Quat::approximately(Quat::fromEuler(angles, Quat::EulerOrder::Yxz), y * x * z));
     EXPECT_TRUE(Quat::approximately(Quat::fromEuler(angles, Quat::EulerOrder::Zyx), z * y * x));
-    EXPECT_EQ(Quat::eulerOrderFromName("xzy"), Quat::EulerOrder::Xzy);
-    EXPECT_FALSE(Quat::eulerOrderFromName("XYZ").has_value());
+    EXPECT_EQ(core::EnumNames<Quat::EulerOrder>::fromName("xzy"), Quat::EulerOrder::Xzy);
+    EXPECT_FALSE(core::EnumNames<Quat::EulerOrder>::fromName("XYZ").has_value());
 }
 
 TEST_F(QuatTest, TurnsOneDirectionOntoAnother) {

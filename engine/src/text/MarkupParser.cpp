@@ -226,11 +226,8 @@ float MarkupParser::size(const Tag& tag, std::string_view text) const {
 
 RichTextDocument::VerticalAlign MarkupParser::verticalAlign(const Tag& tag, std::string_view text) const {
     using Align = RichTextDocument::VerticalAlign;
-    constexpr std::array<std::pair<std::string_view, Align>, 4> kAligns{{{"top", Align::Top}, {"center", Align::Center}, {"baseline", Align::Baseline}, {"bottom", Align::Bottom}}};
-    for (const auto& [name, align] : kAligns) {
-        if (name == text) {
-            return align;
-        }
+    if (const std::optional<Align> align = core::EnumNames<Align>::fromName(text)) {
+        return *align;
     }
 
     fail(tag.offset, "The \"valign\" of \"[" + tag.name + "]\" must be \"top\", \"center\", \"baseline\" or \"bottom\".");
@@ -547,7 +544,7 @@ void MarkupParser::openBlock(const Tag& tag) {
         checkAttributes(tag, {"align", "dir", "indent", "hang"});
 
         if (tag.attributes.contains("align")) {
-            const std::optional<Alignment> align = Style::alignmentFromName(tag.attributes.at("align"));
+            const std::optional<Alignment> align = core::EnumNames<text::Alignment>::fromName(tag.attributes.at("align"));
             if (!align) {
                 fail(tag.offset, "The \"align\" of \"[p]\" must be \"start\", \"end\", \"left\", \"center\", \"right\" or \"fill\".");
             }
@@ -556,7 +553,7 @@ void MarkupParser::openBlock(const Tag& tag) {
         }
 
         if (tag.attributes.contains("dir")) {
-            const std::optional<Direction> direction = Style::directionFromName(tag.attributes.at("dir"));
+            const std::optional<Direction> direction = core::EnumNames<text::Direction>::fromName(tag.attributes.at("dir"));
             if (!direction) {
                 fail(tag.offset, "The \"dir\" of \"[p]\" must be \"auto\", \"leftToRight\" or \"rightToLeft\".");
             }
@@ -585,13 +582,12 @@ void MarkupParser::openBlock(const Tag& tag) {
         requireNoValue(tag);
         checkAttributes(tag, {"type"});
         const std::string type = tag.attributes.contains("type") ? tag.attributes.at("type") : "1";
-        constexpr std::array<std::pair<std::string_view, Kind>, 5> kTypes{{{"1", Kind::Decimal}, {"a", Kind::LowerAlpha}, {"A", Kind::UpperAlpha}, {"i", Kind::LowerRoman}, {"I", Kind::UpperRoman}}};
-        const auto found = std::find_if(kTypes.begin(), kTypes.end(), [&](const auto& entry) { return entry.first == type; });
-        if (found == kTypes.end()) {
+        const std::optional<Kind> found = ListTypes::fromName(type);
+        if (!found) {
             fail(tag.offset, "The type of \"[ol]\" must be \"1\", \"a\", \"A\", \"i\" or \"I\".");
         }
 
-        block.list = found->second;
+        block.list = *found;
         block.indent += 1.0F;
     } else {
         requireNoValue(tag);

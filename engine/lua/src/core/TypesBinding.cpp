@@ -19,7 +19,7 @@ void TypesBinding::pushProperty(lua_State* L, const haylen::core::TypeDescriptor
     lua_createtable(L, 0, 11);
     lua::Stack::push(L, property.getName());
     lua_setfield(L, -2, "name");
-    lua::Stack::push(L, property.isEnum() ? std::string_view("enum") : haylen::core::Variant::kindName(property.getKind()));
+    lua::Stack::push(L, property.isEnum() ? std::string_view("enum") : haylen::core::EnumNames<haylen::core::Variant::Kind>::name(property.getKind()));
     lua_setfield(L, -2, "kind");
     lua::Stack::push(L, property.isReadOnly());
     lua_setfield(L, -2, "readOnly");
@@ -84,7 +84,7 @@ int TypesBinding::describe(lua_State* L) {
     lua_createtable(L, 0, 6);
     lua::Stack::push(L, type->getName());
     lua_setfield(L, -2, "name");
-    lua::Stack::push(L, haylen::core::TypeDescriptor::categoryName(type->getCategory()));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::core::TypeDescriptor::Category>::name(type->getCategory()));
     lua_setfield(L, -2, "category");
     if (type->getBase() != nullptr) {
         lua::Stack::push(L, type->getBase()->getName());

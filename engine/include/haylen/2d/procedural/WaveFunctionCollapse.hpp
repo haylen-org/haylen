@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/spatial/CellGrid.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::math {
 class Random;
@@ -73,15 +74,18 @@ class WaveFunctionCollapse final {
     // Tells whether every pair of neighbors in the grid follows the rules. Cells that hold no tile of the rules break them.
     [[nodiscard]] static bool isValid(const spatial2d::CellGrid& tiles, const Rules& rules, bool periodic = false) noexcept;
 
-    [[nodiscard]] static std::optional<Direction> directionFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view directionName(Direction value) noexcept;
-
   private:
-    static const std::array<std::pair<std::string_view, Direction>, 4> kDirectionNames;
-
     class Solver;
 
     [[nodiscard]] static Direction opposite(Direction direction) noexcept;
 };
 
 } // namespace haylen::procedural2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::procedural2d::WaveFunctionCollapse::Direction> : EnumTable<haylen::procedural2d::WaveFunctionCollapse::Direction> {
+    static constexpr std::array<Entry, 4> kNames{{{"right", Value::Right}, {"down", Value::Down}, {"left", Value::Left}, {"up", Value::Up}}};
+};
+
+} // namespace haylen::core

@@ -279,13 +279,13 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
     EXPECT_EQ(maskProperty->group, "Masks");
     EXPECT_EQ(shader.findProperty("offset"), nullptr);
 
-    EXPECT_EQ(graphics::Shader::uniformTypeFromName("ivec3"), Type::IVec3);
-    EXPECT_EQ(graphics::Shader::uniformTypeName(Type::Mat4), "mat4");
+    EXPECT_EQ(core::EnumNames<graphics::Shader::UniformType>::fromName("iVec3"), Type::IVec3);
+    EXPECT_EQ(core::EnumNames<graphics::Shader::UniformType>::name(Type::Mat4), "mat4");
     EXPECT_EQ(graphics::Shader::getComponentCount(Type::Mat4), 16);
     EXPECT_EQ(graphics::Shader::getArrayStride(Type::Float), 16U);
     EXPECT_EQ(graphics::Shader::getArrayStride(Type::Vec3), 16U);
     EXPECT_EQ(graphics::Shader::getArrayStride(Type::Mat4), 64U);
-    EXPECT_FALSE(graphics::Shader::uniformTypeFromName("mat3").has_value());
+    EXPECT_FALSE(core::EnumNames<graphics::Shader::UniformType>::fromName("mat3").has_value());
 }
 
 // A program shares the library of other shaders when one of them declares every binding of the library that it declares with the same name, slot, size and type, so a binding that another version of the library names or types otherwise tells them apart, while the bindings of the shader itself never count.

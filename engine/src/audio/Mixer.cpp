@@ -17,19 +17,8 @@
 
 namespace haylen::audio {
 
-const std::array<std::pair<std::string_view, Mixer::OutputState>, 4> Mixer::kOutputStateNames{{{"running", OutputState::Running}, {"locked", OutputState::Locked}, {"suspended", OutputState::Suspended}, {"unavailable", OutputState::Unavailable}}};
 const Mixer::PlayOptions Mixer::kDefaultPlayOptions{};
 const Mixer::MusicOptions Mixer::kDefaultMusicOptions{};
-const std::array<std::pair<std::string_view, Mixer::Limit::Steal>, 3> Mixer::Limit::kStealNames{{{"oldest", Steal::Oldest}, {"quietest", Steal::Quietest}, {"none", Steal::None}}};
-
-std::optional<Mixer::Limit::Steal> Mixer::Limit::stealFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kStealNames, name, &std::pair<std::string_view, Steal>::first);
-    return found != kStealNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Mixer::Limit::stealName(Steal value) noexcept {
-    return std::ranges::find(kStealNames, value, &std::pair<std::string_view, Steal>::second)->first;
-}
 
 Mixer::Mixer(const Setup& setup, core::JobSystem& jobs) {
     if (setup.sampleRate == 0 || setup.channels == 0 || setup.maxVoices == 0) {
@@ -713,7 +702,7 @@ Mixer::OutputState Mixer::getOutputState() const noexcept {
 }
 
 std::string_view Mixer::outputStateName(OutputState value) noexcept {
-    return std::ranges::find(kOutputStateNames, value, &std::pair<std::string_view, OutputState>::second)->first;
+    return core::EnumNames<OutputState>::name(value);
 }
 
 float Mixer::getOutputLatency() const noexcept {

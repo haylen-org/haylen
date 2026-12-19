@@ -24,10 +24,8 @@
 
 namespace haylen::content {
 
-const std::array<std::pair<std::string_view, ContentManager::Status>, 5> ContentManager::kStatusNames{{{"idle", Status::Idle}, {"checking", Status::Checking}, {"downloading", Status::Downloading}, {"ready", Status::Ready}, {"failed", Status::Failed}}};
-
 std::string_view ContentManager::getStatusName(Status value) noexcept {
-    return std::ranges::find(kStatusNames, value, &std::pair<std::string_view, Status>::second)->first;
+    return core::EnumNames<Status>::name(value);
 }
 
 ContentManager::ContentManager(core::Engine& owner, std::shared_ptr<io::Package> appPackage, const core::AppConfig& config) : engine(owner), release(std::dynamic_pointer_cast<ReleasePackage>(std::move(appPackage))), settings(config.content) {

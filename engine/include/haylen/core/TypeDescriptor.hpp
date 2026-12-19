@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Variant.hpp"
 
 namespace haylen::core {
@@ -27,15 +27,11 @@ class TypeDescriptor final {
         Event,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Category>, 2> kCategoryNames{{{"object", Category::Object}, {"event", Category::Event}}};
-
     // Where a type comes from: the engine, a plugin or the app in C++ or through the contract, or a script that declares an event whose listeners run as the script calls them.
     enum class Origin : std::uint8_t {
         Native,
         Script,
     };
-
-    static constexpr std::array<std::pair<std::string_view, Origin>, 2> kOriginNames{{{"native", Origin::Native}, {"script", Origin::Script}}};
 
     // What the tools do with a property: save it with the object, animate it with tweens and tracks, and show it in the inspector.
     struct Flags {
@@ -248,11 +244,6 @@ class TypeDescriptor final {
     void write(void* object, const Property& property, const Variant& value) const;
     Variant invoke(void* object, const Method& method, std::span<const Variant> arguments) const;
 
-    [[nodiscard]] static std::string_view categoryName(Category value) noexcept;
-    [[nodiscard]] static std::optional<Category> categoryFromName(std::string_view value) noexcept;
-    [[nodiscard]] static std::string_view originName(Origin value) noexcept;
-    [[nodiscard]] static std::optional<Origin> originFromName(std::string_view value) noexcept;
-
   private:
     void requireMembers(const void* object, const TypeDescriptor& owner) const;
     [[nodiscard]] const void* toOwner(const void* object, const TypeDescriptor& owner) const;
@@ -273,22 +264,12 @@ class TypeDescriptor final {
     std::vector<Method> methods;
 };
 
-template <> struct EnumNames<TypeDescriptor::Category> {
-    static std::optional<TypeDescriptor::Category> fromName(std::string_view name) {
-        return TypeDescriptor::categoryFromName(name);
-    }
-    static std::string_view name(TypeDescriptor::Category value) {
-        return TypeDescriptor::categoryName(value);
-    }
+template <> struct EnumNames<haylen::core::TypeDescriptor::Category> : EnumTable<haylen::core::TypeDescriptor::Category> {
+    static constexpr std::array<Entry, 2> kNames{{{"object", Value::Object}, {"event", Value::Event}}};
 };
 
-template <> struct EnumNames<TypeDescriptor::Origin> {
-    static std::optional<TypeDescriptor::Origin> fromName(std::string_view name) {
-        return TypeDescriptor::originFromName(name);
-    }
-    static std::string_view name(TypeDescriptor::Origin value) {
-        return TypeDescriptor::originName(value);
-    }
+template <> struct EnumNames<haylen::core::TypeDescriptor::Origin> : EnumTable<haylen::core::TypeDescriptor::Origin> {
+    static constexpr std::array<Entry, 2> kNames{{{"native", Value::Native}, {"script", Value::Script}}};
 };
 
 } // namespace haylen::core

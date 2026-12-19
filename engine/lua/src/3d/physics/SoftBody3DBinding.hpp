@@ -43,37 +43,6 @@ template <> struct Type<const haylen::physics3d::SoftBodyShape3D> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::physics3d::SoftBodyShape3D::Bend> {
-    static std::optional<haylen::physics3d::SoftBodyShape3D::Bend> fromName(std::string_view name) {
-        return haylen::physics3d::SoftBodyShape3D::bendFromName(name);
-    }
-    static std::string_view name(haylen::physics3d::SoftBodyShape3D::Bend value) {
-        return haylen::physics3d::SoftBodyShape3D::bendName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::physics3d::SoftBodyShape3D::Tether> {
-    static std::optional<haylen::physics3d::SoftBodyShape3D::Tether> fromName(std::string_view name) {
-        return haylen::physics3d::SoftBodyShape3D::tetherFromName(name);
-    }
-    static std::string_view name(haylen::physics3d::SoftBodyShape3D::Tether value) {
-        return haylen::physics3d::SoftBodyShape3D::tetherName(value);
-    }
-};
-
-template <> struct EnumNames<haylen::physics3d::SoftBodyShape3D::Cloth::Pin> {
-    static std::optional<haylen::physics3d::SoftBodyShape3D::Cloth::Pin> fromName(std::string_view name) {
-        return haylen::physics3d::SoftBodyShape3D::pinFromName(name);
-    }
-    static std::string_view name(haylen::physics3d::SoftBodyShape3D::Cloth::Pin value) {
-        return haylen::physics3d::SoftBodyShape3D::pinName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::physics3d {
 
 // Installs the `SoftBodyShape3D` and `SoftBody3D` classes of `haylen.physics3d`, the functions that make templates of cloth, ropes, soft boxes, balloons and meshes, and the method `world:addSoftBody`. Vertices count from one like a Lua array, and every bulk read and write moves three floats for each vertex through a float buffer.

@@ -2,14 +2,14 @@
 
 #include <lua.hpp>
 
-#include <array>
 #include <cstddef>
 #include <memory>
 #include <string>
 #include <string_view>
-#include <utility>
+#include <type_traits>
 #include <vector>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -18,9 +18,9 @@ namespace haylen::lua {
 // The events of a bound object, which its method `on(event, listener, options)` connects to and its binding calls when the object reports them. A listener ends with its owner, the default owner without one, or the `Connection` that `on` returns, and the listeners of an event run in the order they connected. A listener may connect and disconnect listeners while an event runs, and one that connects is first called by the next event.
 class ObjectEvents final {
   public:
-    // Takes the name of the object in messages, such as `3D physics world`, and the one table of the names of its events, whose values run from 0.
-    template <typename Event, std::size_t Count> ObjectEvents(std::string_view object, const std::array<std::pair<std::string_view, Event>, Count>& names) : type(object), events(Count) {
-        for (const auto& [name, value] : names) {
+    // Takes the name of the object in messages, such as `3D physics world`, and the enum of its events, whose values run from 0 and which Lua names by the names of the enum.
+    template <typename Event> ObjectEvents(std::string_view object, std::type_identity<Event>) : type(object), events(core::EnumNames<Event>::kNames.size()) {
+        for (const auto& [name, value] : core::EnumNames<Event>::kNames) {
             Entry& entry = events.at(static_cast<std::size_t>(value));
             entry.name = name;
             entry.signal = std::make_unique<Signal>();

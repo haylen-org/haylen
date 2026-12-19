@@ -21,19 +21,6 @@ template <> struct Type<haylen::lighting2d::Occluder> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::lighting2d::Occluder::Cull> {
-    static std::optional<haylen::lighting2d::Occluder::Cull> fromName(std::string_view name) {
-        return haylen::lighting2d::Occluder::cullFromName(name);
-    }
-    static std::string_view name(haylen::lighting2d::Occluder::Cull value) {
-        return haylen::lighting2d::Occluder::cullName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::lighting2d {
 
 // Installs the `Occluder` class of `haylen.lighting2d`, whose properties write straight into the occluder that `graphics2d.drawOccluder` draws.

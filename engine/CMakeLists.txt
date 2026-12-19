@@ -592,7 +592,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/TraceSpan.cpp
   src/debug/TypeInspector.cpp
   src/gpu/SurfaceTurn.cpp
-  src/graphics/BlendMode.cpp
   src/graphics/Buffer.cpp
   src/graphics/BufferResource.cpp
   src/graphics/CaptureRequest.cpp

@@ -8,17 +8,6 @@
 
 namespace haylen::math {
 
-const std::array<std::pair<std::string_view, Mat4::DepthRange>, 2> Mat4::kDepthRangeNames{{{"zeroToOne", DepthRange::ZeroToOne}, {"negativeOneToOne", DepthRange::NegativeOneToOne}}};
-
-std::optional<Mat4::DepthRange> Mat4::depthRangeFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kDepthRangeNames, name, &std::pair<std::string_view, DepthRange>::first);
-    return found != kDepthRangeNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Mat4::depthRangeName(DepthRange value) noexcept {
-    return std::ranges::find(kDepthRangeNames, value, &std::pair<std::string_view, DepthRange>::second)->first;
-}
-
 Mat4 Mat4::compose(Vec3 translation, const Quat& rotation, Vec3 scale) noexcept {
     const Mat3 turn = rotation.toMatrix();
     const Mat3 linear = Mat3::fromColumns(turn.getColumn(0) * scale.x, turn.getColumn(1) * scale.y, turn.getColumn(2) * scale.z);

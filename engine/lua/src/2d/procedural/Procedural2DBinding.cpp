@@ -30,20 +30,6 @@ template <> struct Type<haylen::procedural2d::Delaunay> {
 
 } // namespace haylen::lua
 
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::procedural2d::Scatter::Method> {
-    static std::optional<haylen::procedural2d::Scatter::Method> fromName(std::string_view name) {
-        return haylen::procedural2d::Scatter::methodFromName(name);
-    }
-
-    static std::string_view name(haylen::procedural2d::Scatter::Method value) {
-        return haylen::procedural2d::Scatter::methodName(value);
-    }
-};
-
-} // namespace haylen::core
-
 namespace haylen::lua::procedural2d {
 
 haylen::math::Random& Procedural2DBinding::readGenerator(lua_State* L, int index, haylen::math::Random& local) {
