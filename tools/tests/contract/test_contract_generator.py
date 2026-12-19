@@ -199,7 +199,9 @@ class ContractGeneratorTest:
         assert "    [[nodiscard]] virtual const core::Variant& getValue() = 0;" in provider
         assert "    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {" in provider
         assert 'core::ContractChain::requireKnown(options->header.next, static_cast<ShapesProvider*>(self)->getKnownChains(), ShapesClient::kName, "createShape");' in provider
-        assert "template <> struct EnumNames<haylen::test::ShapesClient::Mode> {" in client
+        assert "template <> struct EnumNames<haylen::test::ShapesClient::Mode> : EnumTable<haylen::test::ShapesClient::Mode> {" in client
+        assert '    static constexpr std::array<Entry, 2> kNames{{{"fill", Value::Fill}, {"stroke", Value::Stroke}}};' in client
+        assert '#include "haylen/core/EnumTable.hpp"' in client
         assert "enum class Side : std::uint32_t {" in files["haylen/test/Side.hpp"]
 
     def test_an_event_of_a_service_has_its_c_form_and_its_registration_and_publication_in_cpp(self, tmp_path):
