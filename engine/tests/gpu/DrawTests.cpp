@@ -322,6 +322,97 @@ TEST_P(GpuDrawTest, RefusesUniformsThatDoNotFillTheirBlock) {
     device().destroy(pipeline);
 }
 
+// A draw reads every uniform block of its program, so every device refuses a draw before the uniforms of each block were applied since its pipeline.
+TEST_P(GpuDrawTest, RefusesDrawsWithoutEveryUniformBlockOfTheirProgram) {
+    const Device::Pipeline pipeline = makeColorPipeline("tinted");
+    const Device::Buffer vertices = makeVertices(kSquare);
+    const std::array<float, 4> offset{};
+    const std::array<float, 4> tint{1.0F, 1.0F, 1.0F, 1.0F};
+
+    beginPass();
+    device().applyPipeline(pipeline);
+    Device::Bindings bindings;
+    bindings.vertexBuffers[0] = vertices;
+    device().applyBindings(bindings);
+    device().applyUniforms(0, std::as_bytes(std::span(offset)));
+    EXPECT_EQ(test::ContractRule::of([&] { device().draw(0, 6, 1); }), gpu::ContractError::Rule::PipelineState);
+    device().applyUniforms(1, std::as_bytes(std::span(tint)));
+    device().draw(0, 6, 1);
+    const Pixels pixels = finish();
+
+    EXPECT_TRUE(isNear(pixels.at(4, 4), {1.0F, 0.0F, 0.0F, 1.0F}));
+    device().destroy(vertices);
+    device().destroy(pipeline);
+}
+
+// A pass draws only with pipelines of its attachments, so every device refuses a pipeline of the swapchain in an offscreen pass.
+TEST_P(GpuDrawTest, RefusesPipelinesOfOtherAttachments) {
+    const std::array<Device::ColorTarget, 1> colors{};
+    const Device::Pipeline swapchain = device().makePipeline({.program = program("plane"), .colors = colors, .swapchain = true, .label = "haylen-test-swapchain"});
+
+    beginPass();
+    EXPECT_EQ(test::ContractRule::of([&] { device().applyPipeline(swapchain); }), gpu::ContractError::Rule::PassAttachments);
+    static_cast<void>(finish());
+    device().destroy(swapchain);
+}
+
+// An indexed draw reads only the indices its buffer holds past the offset of the bindings.
+TEST_P(GpuDrawTest, RefusesIndexedDrawsPastTheEndOfTheirIndices) {
+    const Device::Pipeline pipeline = makeColorPipeline("color", Device::Primitive::Triangles, Device::IndexType::UInt16);
+    const Device::Buffer corners = makeVertices(kCorners);
+    const std::array<std::uint16_t, 6> indices{0, 1, 2, 2, 1, 3};
+    const Device::Buffer indexBuffer = device().makeBuffer({.data = std::as_bytes(std::span(indices)), .usage = {.index = true}, .label = "haylen-test-indices"});
+
+    beginPass();
+    device().applyPipeline(pipeline);
+    Device::Bindings bindings;
+    bindings.vertexBuffers[0] = corners;
+    bindings.indexBuffer = indexBuffer;
+    bindings.indexOffset = 2;
+    device().applyBindings(bindings);
+    applyColorParams({});
+    EXPECT_EQ(test::ContractRule::of([&] { device().draw(0, 6, 1); }), gpu::ContractError::Rule::Draw);
+    device().draw(0, 5, 1);
+    static_cast<void>(finish());
+
+    device().destroy(indexBuffer);
+    device().destroy(corners);
+    device().destroy(pipeline);
+}
+
+// A debug group pushed inside a pass closes in that pass and one pushed between passes closes between them, so every device refuses groups that do not balance.
+TEST_P(GpuDrawTest, RefusesDebugGroupsThatDoNotBalance) {
+    EXPECT_EQ(test::ContractRule::of([&] { device().popDebugGroup(); }), gpu::ContractError::Rule::DebugGroup);
+    device().pushDebugGroup("haylen-test-frame");
+    beginPass();
+    EXPECT_EQ(test::ContractRule::of([&] { device().popDebugGroup(); }), gpu::ContractError::Rule::DebugGroup);
+    device().pushDebugGroup("haylen-test-pass");
+    EXPECT_EQ(test::ContractRule::of([&] { device().endPass(); }), gpu::ContractError::Rule::DebugGroup);
+    device().popDebugGroup();
+    device().endPass();
+    EXPECT_EQ(test::ContractRule::of([&] { device().commit(); }), gpu::ContractError::Rule::DebugGroup);
+    device().popDebugGroup();
+    device().commit();
+}
+
+// A draw never samples the image that its pass draws into, which every device refuses instead of reading what it writes.
+TEST_P(GpuDrawTest, RefusesSamplingTheImageThatThePassDrawsInto) {
+    const std::array<Device::ColorTarget, 1> colors{};
+    const Device::Pipeline pipeline = device().makePipeline({.program = program("textured"), .colors = colors, .label = "haylen-test-feedback"});
+    const Device::Sampler sampler = device().makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest});
+
+    beginPass();
+    device().applyPipeline(pipeline);
+    Device::Bindings bindings;
+    bindings.textures[0] = target;
+    bindings.samplers[0] = sampler;
+    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    static_cast<void>(finish());
+
+    device().destroy(sampler);
+    device().destroy(pipeline);
+}
+
 // A line across the middle of the target lights the pixels it passes.
 TEST_P(GpuDrawTest, DrawsLines) {
     const Device::Pipeline pipeline = makeColorPipeline("color", Device::Primitive::Lines);
