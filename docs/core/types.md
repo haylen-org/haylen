@@ -12,7 +12,7 @@ The engine owns one `core::TypeRegistry`, which `Engine::getTypes()` returns. It
 - Its properties, each with the kind of its value, a getter and an optional setter, and its marks.
 - Its methods, which the console calls.
 
-A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color`, `object`, `list` and `map`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it. The blackboard of an `ai::BehaviorTree` holds its values as variants too, so the tools that show variants show the blackboard of any tree.
+A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color`, `object`, `list` and `map`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it. A `std::vector` of values of a kind is a list, such as the sizes of the panes of a splitter. The blackboard of an `ai::BehaviorTree` holds its values as variants too, so the tools that show variants show the blackboard of any tree.
 
 ## Registering a type
 
@@ -131,7 +131,7 @@ engine.getEvents().on<Scored>([](const Scored& score, haylen::core::EventBus::Ev
 engine.getEvents().emit(Scored{.points = 3});
 ```
 
-A field of an event that holds a collection, such as the list of the touches of a gesture, stays a plain member of its own type, and the Lua binding of its context pushes the table of such an event itself. The [events reference](../lua-api/events.md#c) shows the bus from C++.
+A field of an event that holds a collection of a type of its own, such as the list of the touches of a gesture, stays a plain member of its own type, and the Lua binding of its context pushes the table of such an event itself. The [events reference](../lua-api/events.md#c) shows the bus from C++.
 
 ## Lists and maps
 
