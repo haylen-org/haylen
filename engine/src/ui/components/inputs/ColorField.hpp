@@ -1,15 +1,20 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include <imgui.h>
 
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
@@ -40,6 +45,9 @@ class ColorField final : public Component {
         return true;
     }
 
+    // While the picker shows, left and right step the channel that has the focus.
+    [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override;
+
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
@@ -53,6 +61,22 @@ class ColorField final : public Component {
         std::optional<math::Rect> opacity;
         math::Rect text;
     };
+
+    // The channels of the color that the picker shows as sliders to the focus and to screen readers, where saturation and brightness share the square, since no platform has a role for an area of two values.
+    enum class Channel : std::uint8_t {
+        Saturation,
+        Brightness,
+        Hue,
+        Opacity,
+    };
+
+    static constexpr std::size_t kChannelCount = 4;
+    static constexpr std::array<std::string_view, kChannelCount> kChannelLabels{"Saturation", "Brightness", "Hue", "Opacity"};
+    static constexpr std::array<const char*, kChannelCount> kChannelItems{"##saturation", "##brightness", "##hue", "##opacity"};
+
+    // A step of the focus or of a screen reader moves the hue by degrees and the other channels by a share of their range.
+    static constexpr double kHueStepDegrees = 5.0;
+    static constexpr double kShareStep = 0.05;
 
     // The parts of the picker that a press presses, which hold the pointer from the press until it lifts.
     static constexpr std::uint32_t kSquarePart = 1;
@@ -70,6 +94,16 @@ class ColorField final : public Component {
     // Moves the color to where a press of a part of the picker holds the pointer, and returns whether the color changed.
     bool pick(const Parts& parts);
 
+    // Adds the channels and the field of the picker as focus targets and elements of screen readers, and moves the channel that has the focus by a step of the focus, and returns whether the color changed.
+    bool describeChannels(Context& context, const Parts& parts);
+    [[nodiscard]] std::optional<Channel> getFocusedChannel() const noexcept;
+    [[nodiscard]] float getChannel(Channel channel) const noexcept;
+    void setChannel(Channel channel, float share) noexcept;
+    static void writeChannel(std::string& written, Channel channel, float share);
+
+    // Takes the color of the hue, saturation, value and opacity of the picker, and returns whether the color changed.
+    bool commitPicked();
+
     // Edits the color in text, and returns whether the color changed.
     bool type(Context& context, const math::Rect& field);
     static void writeColor(std::string& written, math::Color color, bool opacity);
@@ -83,8 +117,10 @@ class ColorField final : public Component {
     bool alpha = true;
     Popup popup;
     math::Color::Hsv picked{};
+    std::array<ImGuiID, kChannelCount> channelItems{};
     math::Color pickedColor = math::Color::white();
     std::string entry;
+    ImGuiID entryItem = 0;
     bool entryInvalid = false;
     TextEditor::Look entryLook;
 };
