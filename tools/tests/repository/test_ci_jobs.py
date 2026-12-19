@@ -1,23 +1,32 @@
+import importlib.util
 import re
+import subprocess
 import textwrap
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
+
+import pytest
 
 from haylen.core.repository import Repository
 
 
 class CiJobsTest:
-    """Every job of CI ends within a bound of its own, so a step that hangs fails its job in minutes instead of holding a runner until the limit of six hours of GitHub, a run of the Linux scope takes no runner of macOS or Windows, and every step does one thing, since GitHub refuses to start a workflow with a step that runs nothing or runs two things."""
+    """Every job of CI starts only when the plan of the run lists it, from the one table of paths that the plan holds, and ends within a bound of its own, so a step that hangs fails its job in minutes instead of holding a runner until the limit of six hours of GitHub, a run of the scope of one system takes no runner of another system besides the SDKs that its jobs take, and every step does one thing, since GitHub refuses to start a workflow with a step that runs nothing or runs two things."""
 
     WORKFLOW = Repository.ROOT / ".github" / "workflows" / "ci.yml"
+    PLAN = Repository.ROOT / ".github" / "actions" / "plan" / "plan.py"
     JOB = re.compile(r"^  (?P<job>[a-z0-9-]+):$")
-    FIELD = re.compile(r"^    (?P<field>if|runs-on|timeout-minutes): (?P<value>.+)$")
-    SYSTEMS = re.compile(r"^        system: (?P<value>.+)$")
-    FULL_SCOPE = "github.event_name == 'workflow_dispatch' && inputs.scope == 'full'"
+    FIELD = re.compile(r"^    (?P<field>if|needs|runs-on|timeout-minutes): (?P<value>.+)$")
+    # The jobs that start without the plan: the plan itself and the format, which every run starts.
+    UNPLANNED = ("plan", "format")
+    CONDITION = "contains(fromJSON(needs.plan.outputs.jobs), '{job}')"
     # The jobs that only the one runner of the Mac of the project that holds the permissions of the CarPlay UI tests runs, which run only while the repository variable names the Mac of the project.
-    MAC_SCOPE = FULL_SCOPE + " && vars.HAYLEN_MAC_RUNNER != ''"
+    MAC_CONDITION = " && vars.HAYLEN_MAC_RUNNER != ''"
     CARPLAY_RUNNER = "haylen-carplay"
-    LINUX_RUNNER = "ubuntu-latest"
+    # The Macs of the project run the macOS jobs of the full matrix alone, so the lines take only hosted runners.
+    MAC_RUNNER = "${{ inputs.scope == 'full' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}"
+    RUNNERS: ClassVar[dict[str, str]] = {"ubuntu-latest": "linux", "windows-latest": "windows", "xcode-27": "macos", MAC_RUNNER: "macos", CARPLAY_RUNNER: "macos"}
     # The automatic run of the test project in the desktop player on Metal, which draws through a real GPU device where the headless player of the "test-project" jobs draws through the null one.
     METAL_RUN = "--graphics-api metal -- --run-all"
     GITHUB = Repository.ROOT / ".github"
@@ -50,11 +59,23 @@ class CiJobsTest:
                 job = started["job"]
                 jobs[job] = {}
                 continue
-            field = CiJobsTest.FIELD.match(line) or CiJobsTest.SYSTEMS.match(line)
+            field = CiJobsTest.FIELD.match(line)
             if field and job:
-                name = field.groupdict().get("field", "system")
-                jobs[job][name] = field["value"]
+                jobs[job][field["field"]] = field["value"]
         return jobs
+
+    @staticmethod
+    def plan() -> type:
+        specification = importlib.util.spec_from_file_location("plan", CiJobsTest.PLAN)
+        assert specification is not None
+        assert specification.loader is not None
+        module = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(module)
+        return module.CiPlan
+
+    @staticmethod
+    def needs(fields: dict[str, str]) -> tuple[str, ...]:
+        return tuple(need for need in fields.get("needs", "").strip("[]").split(", ") if need and need != "plan")
 
     @staticmethod
     def read_job_texts() -> dict[str, str]:
@@ -169,39 +190,147 @@ class CiJobsTest:
         too_long = [job for job, fields in jobs.items() if int(fields.get("timeout-minutes", "0")) >= 360]
         assert not too_long, f"These jobs of CI have a bound that reaches the limit of six hours of GitHub: {', '.join(too_long)}."
 
-    def test_the_linux_scope_runs_every_linux_job_and_no_other(self):
+    def test_every_job_starts_from_its_entry_in_the_table_of_the_plan(self):
+        jobs = CiJobsTest.read_jobs()
+        plan = CiJobsTest.plan()
+
+        planned = [job for job in jobs if job not in CiJobsTest.UNPLANNED]
+        unlisted = [job for job in planned if job not in plan.JOBS]
+        assert not unlisted, f"These jobs of CI have no entry in the table of paths of the plan: {', '.join(unlisted)}."
+        missing = [job for job in plan.JOBS if job not in jobs]
+        assert not missing, f"The table of the plan names jobs that CI does not have: {', '.join(missing)}."
+        unconditioned = [job for job in planned if jobs[job].get("if") != CiJobsTest.CONDITION.format(job=job) + (CiJobsTest.MAC_CONDITION if plan.JOBS[job].project_mac else "")]
+        assert not unconditioned, f"These jobs of CI start without the condition that the plan lists them: {', '.join(unconditioned)}."
+        unwaited = [job for job in planned if "plan" not in jobs[job].get("needs", "")]
+        assert not unwaited, f"These jobs of CI do not wait for the plan: {', '.join(unwaited)}."
+        other_needs = [job for job in planned if CiJobsTest.needs(jobs[job]) != plan.JOBS[job].needs]
+        assert not other_needs, f"These jobs of CI take other jobs than the table of the plan says: {', '.join(other_needs)}."
+        other_runners = [job for job in planned if CiJobsTest.RUNNERS.get(jobs[job]["runs-on"]) != plan.JOBS[job].runner]
+        assert not other_runners, f"These jobs of CI run on another runner than the table of the plan says: {', '.join(other_runners)}."
+        assert all(field not in jobs["format"] for field in ("if", "needs")), "The format of CI waits for something, though every run starts it at once."
+
+    def test_every_rule_of_the_table_of_paths_takes_a_file_of_the_repository(self):
+        plan = CiJobsTest.plan()
+        files = subprocess.run(["git", "ls-files"], cwd=Repository.ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+
+        taken = {next(index for index, (pattern, _) in enumerate(plan.PATTERNS) if pattern.match(path)) for path in files}
+        idle = [pattern for index, (pattern, _) in enumerate(plan.RULES) if index not in taken]
+        assert not idle, f"These rules of the table of paths of the plan take no file of the repository, since none exists or a rule before them takes it: {', '.join(idle)}."
+        unknown = [pattern for pattern, areas in plan.RULES if not areas <= frozenset(plan.AREAS)]
+        assert not unknown, f"These rules of the table of paths of the plan name areas that no job knows: {', '.join(unknown)}."
+
+    @pytest.mark.parametrize(
+        ("scope", "files", "expected"),
+        [
+            ("push", ["README.md", "docs/core/plugins.md", "extras/images/logo.png"], ["format"]),
+            ("push", ["tools/haylen/cli/application.py", "tools/tests/repository/test_docs.py"], ["format"]),
+            ("push", ["samples/tests/source/main.lua"], ["format"]),
+            ("push", ["engine/src/ui/Gui.cpp"], ["format", "linux-tests", "macos-tests"]),
+            ("push", ["engine/src/platform/apple/AppleSystem.mm"], ["format", "macos-tests"]),
+            ("push", ["engine/src/gpu/d3d12/Device.cpp"], ["format", "windows-tests"]),
+            ("push", ["engine/src/gpu/direct3d/CompileQueue.cpp"], ["format", "linux-tests", "windows-tests", "macos-tests"]),
+            ("push", ["engine/src/gpu/vulkan/Device.cpp"], ["format", "linux-tests", "windows-tests"]),
+            ("push", ["engine/src/gpu/webgpu/Device.cpp"], ["format"]),
+            ("push", [".github/workflows/ci.yml"], ["format", "linux-tests", "windows-tests", "macos-tests"]),
+            ("changed", ["tools/tests/repository/test_docs.py"], ["format"]),
+            ("changed", ["tools/tests/extensions/test_external_port.py"], ["format", "port"]),
+            ("changed", ["engine/src/gpu/webgpu/Device.cpp"], ["format", "linux-sdk", "web-sdk", "web-gpu", "web-apps"]),
+            ("changed", ["engine/platform/android/haylen/build.gradle.kts"], ["format", "linux-sdk", "android-sdk", "android-gpu", "android-apps", "android-ui"]),
+            ("changed", ["engine/src/gpu/d3d11/Device.cpp"], ["format", "windows-sdk", "windows-tests", "windows-apps"]),
+            ("changed", ["engine/src/ui/Gui.cpp"], ["format", "linux-tests", "sanitizers", "gcc", "test-project", "fuzz", "port", "macos-tests"]),
+            ("push", ["tools/haylen/platforms/apple/apple_backend.py"], ["format"]),
+            ("changed", ["tools/haylen/platforms/desktop/desktop_backend.py"], ["format", "linux-sdk", "linux-apps", "windows-sdk", "windows-apps", "macos-sdk", "macos-gpu"]),
+            (
+                "changed",
+                ["tools/haylen/pipeline/app_build.py"],
+                [
+                    "format",
+                    "linux-sdk",
+                    "port",
+                    "linux-apps",
+                    "android-sdk",
+                    "android-apps",
+                    "web-sdk",
+                    "web-apps",
+                    "windows-sdk",
+                    "windows-apps",
+                    "apple-simulator-sdk",
+                    "apple-sdk",
+                    "macos-sdk",
+                    "apple-apps",
+                ],
+            ),
+        ],
+    )
+    def test_a_range_starts_the_jobs_of_the_areas_it_touches(self, scope: str, files: list[str], expected: list[str]):
+        plan = CiJobsTest.plan()
+
+        jobs = plan.select(scope, files)
+
+        assert sorted(jobs) == sorted(expected)
+
+    @pytest.mark.parametrize(("scope", "runner"), [("linux", "linux"), ("windows", "windows"), ("apple", "macos")])
+    def test_the_scope_of_one_system_runs_exactly_its_jobs(self, scope: str, runner: str):
+        plan = CiJobsTest.plan()
+
+        jobs = plan.select(scope, [])
+
+        own = [name for name, job in plan.JOBS.items() if job.runner == runner and not job.project_mac]
+        left_out = [job for job in own if job not in jobs]
+        assert not left_out, f'The scope "{scope}" leaves out these jobs of its system: {", ".join(left_out)}.'
+        taken = {need for job in own for need in plan.JOBS[job].needs}
+        foreign = [job for job in jobs if job not in own and job not in taken and not plan.JOBS[job].always]
+        assert not foreign, f'The scope "{scope}" runs these jobs of other systems, which no job of its system takes: {", ".join(foreign)}.'
+        project_mac = [job for job in jobs if plan.JOBS[job].project_mac]
+        assert not project_mac, f'The scope "{scope}" waits for the Mac of the project in these jobs: {", ".join(project_mac)}.'
+
+    def test_only_the_full_scope_runs_every_job_and_the_jobs_of_the_mac_of_the_project(self):
+        plan = CiJobsTest.plan()
+
+        assert plan.select("full", []) == list(plan.JOBS)
+        project_mac = [name for name, job in plan.JOBS.items() if job.project_mac]
+        assert project_mac, "The table of the plan names no job that only the Mac of the project runs."
+        for scope in plan.SCOPES:
+            if scope != "full":
+                assert not set(project_mac) & set(plan.select(scope, [".github/workflows/ci.yml"])), f'The scope "{scope}" runs a job that only the Mac of the project runs.'
+
+    def test_a_scope_that_the_workflow_does_not_have_is_an_error(self):
+        plan = CiJobsTest.plan()
+
+        with pytest.raises(plan.PlanError, match=re.escape('The scope "nightly" is not a scope of the workflow.')):
+            plan.select("nightly", [])
+
+    def test_the_scopes_of_the_workflow_are_the_scopes_of_the_plan(self):
+        plan = CiJobsTest.plan()
+        workflow = CiJobsTest.WORKFLOW.read_text(encoding="utf-8")
+
+        assert f"options: [{', '.join(scope for scope in plan.SCOPES if scope != 'push')}]" in workflow, (
+            "The scopes that a run started by hand offers differ from the scopes of the plan besides the scope of a push."
+        )
+
+    def test_only_the_full_scope_runs_on_the_macs_of_the_project(self):
         jobs = CiJobsTest.read_jobs()
 
-        outside_linux = [job for job, fields in jobs.items() if "system" not in fields and fields["runs-on"] != CiJobsTest.LINUX_RUNNER]
-        unscoped = [job for job in outside_linux if jobs[job].get("if") not in (CiJobsTest.FULL_SCOPE, CiJobsTest.MAC_SCOPE)]
-        assert not unscoped, f"These jobs of CI run on macOS or Windows in a run of the Linux scope: {', '.join(unscoped)}."
-
-        linux = [job for job, fields in jobs.items() if fields["runs-on"] == CiJobsTest.LINUX_RUNNER]
-        scoped = [job for job in linux if "inputs.scope" in jobs[job].get("if", "")]
-        assert not scoped, f"These Linux jobs of CI leave out the runs of the Linux scope: {', '.join(scoped)}."
-
-        by_system = [fields["system"] for fields in jobs.values() if "system" in fields]
-        assert by_system, "The workflow of CI holds no job that runs on each system."
-        for systems in by_system:
-            assert "inputs.scope == 'linux' && '[\"Linux\"]'" in systems, f"The systems {systems} of a job of CI run more than Linux in a run of the Linux scope."
+        on_the_mac = [job for job, fields in jobs.items() if "HAYLEN_MAC_RUNNER" in fields["runs-on"] and fields["runs-on"] != CiJobsTest.MAC_RUNNER]
+        assert not on_the_mac, f"These jobs of CI run on a Mac of the project outside the full scope: {', '.join(on_the_mac)}."
 
     def test_the_carplay_ui_tests_run_only_on_their_runner_while_the_variable_names_the_mac_of_the_project(self):
         jobs = CiJobsTest.read_jobs()
 
         carplay = [job for job, fields in jobs.items() if fields["runs-on"] == CiJobsTest.CARPLAY_RUNNER]
         assert carplay, f"The workflow of CI holds no job that runs on the runner with the label {CiJobsTest.CARPLAY_RUNNER}."
-        unguarded = [job for job in carplay if jobs[job].get("if") != CiJobsTest.MAC_SCOPE]
+        unguarded = [job for job in carplay if not jobs[job].get("if", "").endswith(CiJobsTest.MAC_CONDITION)]
         assert not unguarded, (
             f"These jobs of CI run on the runner with the label {CiJobsTest.CARPLAY_RUNNER} without the condition that the variable HAYLEN_MAC_RUNNER names the Mac of the project: {', '.join(unguarded)}."
         )
-        guarded = [job for job, fields in jobs.items() if fields.get("if") == CiJobsTest.MAC_SCOPE and fields["runs-on"] != CiJobsTest.CARPLAY_RUNNER]
+        guarded = [job for job, fields in jobs.items() if fields.get("if", "").endswith(CiJobsTest.MAC_CONDITION) and fields["runs-on"] != CiJobsTest.CARPLAY_RUNNER]
         assert not guarded, f"These jobs of CI wait for the Mac of the project but run elsewhere than on the runner with the label {CiJobsTest.CARPLAY_RUNNER}: {', '.join(guarded)}."
 
     def test_the_full_matrix_plays_the_test_project_on_metal(self):
-        jobs = CiJobsTest.read_jobs()
         texts = CiJobsTest.read_job_texts()
+        plan = CiJobsTest.plan()
 
         players = [job for job, text in texts.items() if CiJobsTest.METAL_RUN in text]
         assert players, "No job of CI plays the test project on Metal, so a defect that only a real GPU device shows passes the full matrix."
-        unscoped = [job for job in players if jobs[job].get("if") != CiJobsTest.FULL_SCOPE]
-        assert not unscoped, f"These jobs of CI play the test project on Metal outside the full matrix: {', '.join(unscoped)}."
+        unplanned = [job for job in players if job not in plan.select("full", [])]
+        assert not unplanned, f"The full matrix leaves out these jobs of CI that play the test project on Metal: {', '.join(unplanned)}."

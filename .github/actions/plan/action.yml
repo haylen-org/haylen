@@ -1,0 +1,44 @@
+name: Plan
+description: Chooses the jobs of the run through "plan.py" and its one table of paths, and hands their list to the other jobs in the output "jobs". A push and a pull request take the scope "push", which starts the engine tests of the systems whose files the range touches, and a run started by hand takes its scope, where "changed" starts every job whose files the range touches. The job checks out the whole history without the content of the files, which git needs to list the files of a range.
+
+inputs:
+  scope:
+    description: The scope of the run, "push" for a push or a pull request and the input "scope" for a run started by hand.
+    required: true
+
+outputs:
+  jobs:
+    description: The JSON list of the jobs that the run starts.
+    value: ${{ steps.plan.outputs.jobs }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version-file: .python-version
+
+    # A pull request compares its head with its base. A push to the default branch compares the commits that it brings, and a push to another branch and the scope "changed" compare the commits that the branch adds to the default branch, so a run that a newer push cancelled leaves nothing untested. The other scopes start their jobs whatever the commits change.
+    - name: Choose the jobs
+      id: plan
+      shell: bash
+      env:
+        SCOPE: ${{ inputs.scope }}
+        EVENT: ${{ github.event_name }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+        HEAD: ${{ github.event.pull_request.head.sha }}
+        BEFORE: ${{ github.event.before }}
+        BRANCH: ${{ github.ref_name }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        if [ "$EVENT" = pull_request ]; then
+          range="$BASE...$HEAD"
+        elif [ "$EVENT" = push ] && [ "$BRANCH" = "$DEFAULT_BRANCH" ] && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+          range="$BEFORE..$GITHUB_SHA"
+        elif [ "$SCOPE" = push ] || [ "$SCOPE" = changed ]; then
+          range="origin/$DEFAULT_BRANCH...$GITHUB_SHA"
+        else
+          range=""
+        fi
+        python "$GITHUB_ACTION_PATH/plan.py" "$SCOPE" $range | tee -a "$GITHUB_STEP_SUMMARY"

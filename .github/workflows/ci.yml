@@ -1,18 +1,16 @@
 name: CI
 
-# The workflow only tests: it publishes nothing, and tags and releases start no run. A push or a pull request runs the small set: the format and the tests of the tooling, and the engine tests on Linux and macOS. A run started by hand with the scope "full", the default, runs the full matrix, every SDK and slice, every platform, the GPU tests, the sanitizers, the test project, the fuzzers and the checks of releases, which gates each train and runs at the end of each block of work. A run started by hand with the scope "linux" runs only the jobs of the full matrix that run on Linux runners, which gates a line of work. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
+# The workflow only tests: it publishes nothing, and tags and releases start no run. The job "plan" chooses the jobs of every run from its scope and, for a push, a pull request and the scope "changed", from the files that the commits change, through the one table of paths of ".github/actions/plan/plan.py". A push or a pull request runs the format and the tests of the tooling, and the engine tests of each system whose files its commits touch. A run started by hand with the scope "full", the default, runs the full matrix, every SDK and slice, every platform, the GPU tests, the sanitizers, the test project, the fuzzers and the checks of releases, which gates each train and runs at the end of each block of work. A run started by hand with the scope "linux", "windows" or "apple" runs only the jobs of the full matrix on the runners of that system, which gate a line of work on hosted runners, and with the scope "changed" it runs every job of the full matrix whose files the commits of the branch touch.
 on:
   push:
     branches: ["**"]
-    paths-ignore: ["**.md", "docs/**", "extras/**"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "extras/**"]
   workflow_dispatch:
     inputs:
       scope:
-        description: The jobs of the run, the full matrix of a train or the Linux jobs that gate a line.
+        description: The jobs of the run, the full matrix of a train, the jobs of one system that gate a line or the jobs that the changes of the branch touch.
         type: choice
-        options: [full, linux]
+        options: [full, linux, windows, apple, changed]
         default: full
 
 # A newer push to the same branch or pull request supersedes the run in progress. A run started by hand has a group of its own, so no push cancels it and it cancels nothing.
@@ -51,6 +49,26 @@ env:
 
 # The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
 jobs:
+  # The list of the jobs that the run starts, which every other job but the format checks before it starts.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      # The whole history without the content of the files, which git needs to list the files that the commits of the run change.
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Choose the jobs
+        id: plan
+        uses: ./.github/actions/plan
+        with:
+          scope: ${{ github.event_name == 'workflow_dispatch' && inputs.scope || 'push' }}
+
   format:
     name: Format and tooling
     runs-on: ubuntu-latest
@@ -88,8 +106,9 @@ jobs:
 
   # The desktop SDK of each system, with the player and the content tool, builds once per run, and the jobs that build apps take it from here, so no job waits for the SDK of another system.
   linux-sdk:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'linux-sdk')
     name: Linux SDK
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -115,8 +134,9 @@ jobs:
         uses: ./.github/actions/caches
 
   windows-sdk:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'windows-sdk')
     name: Windows SDK
+    needs: plan
     runs-on: windows-latest
     timeout-minutes: 135
     steps:
@@ -142,8 +162,9 @@ jobs:
 
   # The web SDK, which the jobs "web-apps" and "apple-apps" take.
   web-sdk:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'web-sdk')
     name: Web SDK
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 135
     steps:
@@ -170,8 +191,9 @@ jobs:
 
   # The GPU tests in the headless Chrome of the runner, where WebGPU and WebGL2 draw through the Vulkan of SwiftShader.
   web-gpu:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'web-gpu')
     name: Web GPU tests
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -195,8 +217,9 @@ jobs:
 
   # The Android SDK of every ABI, with the Android libraries in its local Maven repository.
   android-sdk:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'android-sdk')
     name: Android SDK
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 135
     steps:
@@ -226,14 +249,15 @@ jobs:
 
   # The slices of "Haylen.xcframework" compile with the architectures that the SDK ships in parallel jobs, one slice each, and the job "apple-apps" joins them. The slices of the iOS and tvOS simulators, which the UI tests take, build in a job of their own that comes first, so the UI tests start once those two slices are built.
   apple-simulator-sdk:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'apple-simulator-sdk')
     name: Apple simulator SDK
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
         slice: [ios-simulator, tvos-simulator]
     # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds of the runs started by hand while it exists, and without it they run on the image "xcode-27".
-    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    runs-on: ${{ inputs.scope == 'full' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 150
     steps:
       - name: Check out
@@ -244,13 +268,14 @@ jobs:
           slice: ${{ matrix.slice }}
 
   apple-sdk:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'apple-sdk')
     name: Apple SDK
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
         slice: [macos, catalyst, ios, tvos, visionos, visionos-simulator]
-    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    runs-on: ${{ inputs.scope == 'full' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 150
     steps:
       - name: Check out
@@ -262,9 +287,10 @@ jobs:
 
   # The desktop SDK of macOS, whose content tool builds the protected releases of the job "apple-apps".
   macos-sdk:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'macos-sdk')
     name: macOS SDK
-    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    needs: plan
+    runs-on: ${{ inputs.scope == 'full' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 90
     steps:
       - name: Check out
@@ -291,14 +317,70 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The engine tests and the GPU tests on every device that a hosted runner starts, with the validation of each API on: Mesa lavapipe and llvmpipe on Linux, WARP on Windows and the paravirtual GPU of macOS. Windows runners have no Vulkan driver and only the OpenGL 1.1 of the system.
-  tests:
-    name: Tests
-    strategy:
-      fail-fast: false
-      matrix:
-        system: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["Linux", "macOS"]' || inputs.scope == 'linux' && '["Linux"]' || '["Linux", "macOS", "Windows"]') }}
-    runs-on: ${{ matrix.system == 'macOS' && (github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27') || fromJSON('{"Linux":"ubuntu-latest","Windows":"windows-latest"}')[matrix.system] }}
+  # The engine tests and the GPU tests on every device that a hosted runner starts, with the validation of each API on: Mesa lavapipe and llvmpipe on Linux, WARP on Windows and the paravirtual GPU of macOS. Windows runners have no Vulkan driver and only the OpenGL 1.1 of the system. A push runs only the engine tests, and a run started by hand the GPU tests too.
+  linux-tests:
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'linux-tests')
+    name: Linux tests
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: tests-Linux
+          packages: ${{ env.LINUX_PACKAGES }} ${{ env.MESA_PACKAGES }}
+          save-tools: sccache shader-compiler
+      - name: Engine tests
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
+      - name: GPU tests on Vulkan
+        if: github.event_name == 'workflow_dispatch'
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api vulkan
+      - name: GPU tests on OpenGL
+        if: github.event_name == 'workflow_dispatch'
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api openGl
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  macos-tests:
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'macos-tests')
+    name: macOS tests
+    needs: plan
+    runs-on: ${{ inputs.scope == 'full' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 150
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: tests-macOS
+          save-tools: sccache shader-compiler
+      - name: Engine tests
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
+      - name: GPU tests on Metal
+        if: github.event_name == 'workflow_dispatch'
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api metal
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure()
+        timeout-minutes: 5
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  windows-tests:
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'windows-tests')
+    name: Windows tests
+    needs: plan
+    runs-on: windows-latest
     timeout-minutes: 195
     steps:
       - name: Check out
@@ -306,40 +388,25 @@ jobs:
       - name: Set up the build
         uses: ./.github/actions/build-environment
         with:
-          dependencies: tests-${{ matrix.system }}
-          packages: ${{ env.LINUX_PACKAGES }} ${{ env.MESA_PACKAGES }}
+          dependencies: tests-Windows
           save-tools: sccache shader-compiler
       - name: Install the Direct3D debug layer
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 }
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
-      - name: GPU tests on Vulkan
-        if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux'
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api vulkan
-      - name: GPU tests on OpenGL
-        if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux'
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api openGl
       - name: GPU tests on Direct3D 12
-        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        if: github.event_name == 'workflow_dispatch'
         env:
           HAYLEN_TEST_GPU_SOFTWARE: "1"
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api direct3D12
       - name: GPU tests on Direct3D 11
-        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        if: github.event_name == 'workflow_dispatch'
         env:
           HAYLEN_TEST_GPU_SOFTWARE: "1"
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api direct3D11
-      - name: GPU tests on Metal
-        if: github.event_name == 'workflow_dispatch' && runner.os == 'macOS'
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api metal
-      - name: Print the crash reports
-        uses: ./.github/actions/crash-reports
-        if: failure() && runner.os == 'macOS'
-        timeout-minutes: 5
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -348,8 +415,9 @@ jobs:
 
   # AddressSanitizer with UndefinedBehaviorSanitizer and ThreadSanitizer run the engine tests in shards, which together run every test once.
   sanitizers:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'sanitizers')
     name: Sanitizers
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
@@ -384,8 +452,9 @@ jobs:
 
   # Linux builds compile with Clang, so the check of GCC compiles every source of the engine with GCC and warnings as errors, without linking, and catches the warnings that only GCC raises.
   gcc:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'gcc')
     name: GCC warnings
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -406,8 +475,9 @@ jobs:
 
   # The headless player runs the categories of the test project in three shards, which together run every test once, each well inside the bound of its frames.
   test-project:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'test-project')
     name: Test project
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
@@ -435,8 +505,9 @@ jobs:
         uses: ./.github/actions/caches
 
   fuzz:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'fuzz')
     name: Fuzzers
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -457,8 +528,9 @@ jobs:
 
   # An engine port and a backend installed from outside the tooling build, verify and run an app with a plugin, and the test port plays its app under ThreadSanitizer, which checks the worker threads of the loop that the port pumps.
   port:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'port')
     name: Port
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -483,8 +555,9 @@ jobs:
 
   # The emulator of an x86-64 image runs on the KVM of the runner and draws through SwiftShader.
   android-gpu:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'android-gpu')
     name: Android GPU tests
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 105
     env:
@@ -525,9 +598,9 @@ jobs:
 
   # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button.
   android-ui:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'android-ui')
     name: Android UI tests
-    needs: [linux-sdk, android-sdk]
+    needs: [plan, linux-sdk, android-sdk]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -592,9 +665,9 @@ jobs:
 
   # A project that finds the desktop SDK of the run with "find_package", the same project built from the sources of the engine, whose C++ app without Lua runs on the headless host, the starter app with a plugin from the plugin template, packaged as the installers of the system, and the starter C++ app in Debug and in its protected Release.
   linux-apps:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'linux-apps')
     name: Linux apps
-    needs: linux-sdk
+    needs: [plan, linux-sdk]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -636,9 +709,9 @@ jobs:
         uses: ./.github/actions/caches
 
   windows-apps:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'windows-apps')
     name: Windows apps
-    needs: windows-sdk
+    needs: [plan, windows-sdk]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -674,9 +747,9 @@ jobs:
 
   # The checks of the pages in two shards, and the start of the protected web release of the test project in the first, in the headless Chrome of the runner, on WebGPU and WebGL2.
   web-apps:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'web-apps')
     name: Web apps
-    needs: [linux-sdk, web-sdk]
+    needs: [plan, linux-sdk, web-sdk]
     strategy:
       fail-fast: false
       matrix:
@@ -722,9 +795,9 @@ jobs:
 
   # The signed protected release of the starter app and the starter C++ app, whose C++ code Gradle compiles for every ABI against the Android SDK of the run.
   android-apps:
-    if: github.event_name == 'workflow_dispatch'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'android-apps')
     name: Android apps
-    needs: [linux-sdk, android-sdk]
+    needs: [plan, linux-sdk, android-sdk]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -761,9 +834,9 @@ jobs:
 
   # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV.
   apple-ui:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'apple-ui')
     name: Apple UI tests
-    needs: apple-simulator-sdk
+    needs: [plan, apple-simulator-sdk]
     runs-on: xcode-27
     timeout-minutes: 135
     steps:
@@ -807,9 +880,9 @@ jobs:
 
   # The CarPlay UI tests of Haylen Music and Haylen Rides on an iPhone simulator of the one runner of the Mac of the project with the label haylen-carplay, and on no other machine: only the menus of the Simulator app attach the CarPlay display of a simulator, which the run chooses through System Events, and the images of GitHub grant no process the Automation of System Events. So the job runs only while the repository variable HAYLEN_MAC_RUNNER names the Mac of the project, and only on that runner, which runs in the session of the desktop of the Mac with the simulator iPhone 16 Pro of iOS 18.6 in the Simulator app of Xcode 26.6, the permission of its Runner.Listener to control System Events in Automation and an entry of its Runner.Listener in System & App Protection Override with the Simulator app set to Always.
   carplay-ui:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full' && vars.HAYLEN_MAC_RUNNER != ''
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'carplay-ui') && vars.HAYLEN_MAC_RUNNER != ''
     name: CarPlay UI tests
-    needs: apple-simulator-sdk
+    needs: [plan, apple-simulator-sdk]
     runs-on: haylen-carplay
     timeout-minutes: 90
     steps:
@@ -847,10 +920,10 @@ jobs:
 
   # The automatic run of the test project in a window of the desktop player on Metal, over the sections of graphics and of 3D, so a defect that only a real GPU device shows, which the headless player of the "test-project" jobs never draws, stops the run.
   macos-gpu:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'macos-gpu')
     name: Test project on Metal
-    needs: macos-sdk
-    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    needs: [plan, macos-sdk]
+    runs-on: ${{ inputs.scope == 'full' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 20
     steps:
       - name: Check out
@@ -877,9 +950,9 @@ jobs:
 
   # The UI tests of the Mac on the runner of the job, which nobody else uses, so their clicks and keys reach only the apps they test: the text input of the test project and the start of Haylen Island as a macOS and as a Mac Catalyst app, and the quit of Haylen Island on macOS.
   macos-ui:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'macos-ui')
     name: Mac UI tests
-    needs: apple-sdk
+    needs: [plan, apple-sdk]
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -932,9 +1005,9 @@ jobs:
 
   # The joined Apple SDK, the starter apps for the iOS simulator against it, the quit of the starter app on macOS and Mac Catalyst, and the start of the protected web release of the test project on WebGPU, which Chrome draws through Metal.
   apple-apps:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'apple-apps')
     name: Apple apps
-    needs: [apple-simulator-sdk, apple-sdk, macos-sdk, web-sdk]
+    needs: [plan, apple-simulator-sdk, apple-sdk, macos-sdk, web-sdk]
     runs-on: xcode-27
     timeout-minutes: 45
     steps:

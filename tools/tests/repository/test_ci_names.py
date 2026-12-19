@@ -12,8 +12,8 @@ class CiNamesTest:
     JOB = re.compile(r"^  (?P<job>[a-z0-9-]+):$")
     JOB_NAME = re.compile(r"^    name: (?P<name>.+)$")
     STEPS = re.compile(r"^(?P<indent> *)steps:$")
-    PLATFORM_JOB = re.compile(r"^(linux|windows|macos|web|android|apple|apple-simulator|carplay)-(sdk|apps|gpu|ui)$")
-    ENGINE_JOBS = ("format", "tests", "sanitizers", "gcc", "test-project", "fuzz", "port")
+    PLATFORM_JOB = re.compile(r"^(linux|windows|macos|web|android|apple|apple-simulator|carplay)-(sdk|tests|apps|gpu|ui)$")
+    ENGINE_JOBS = ("plan", "format", "sanitizers", "gcc", "test-project", "fuzz", "port")
     EXPRESSION = "${{"
 
     @staticmethod
@@ -79,4 +79,4 @@ class CiNamesTest:
         jobs = CiNamesTest.read_jobs()
 
         outside = [job for job in jobs if job not in CiNamesTest.ENGINE_JOBS and not CiNamesTest.PLATFORM_JOB.match(job)]
-        assert not outside, f"These jobs of CI are neither jobs of the engine nor named as <platform>-sdk, -apps, -gpu or -ui: {', '.join(outside)}."
+        assert not outside, f"These jobs of CI are neither jobs of the engine nor named as <platform>-sdk, -tests, -apps, -gpu or -ui: {', '.join(outside)}."
