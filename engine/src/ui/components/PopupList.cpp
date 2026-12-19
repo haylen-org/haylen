@@ -5,6 +5,8 @@
 
 #include <imgui.h>
 
+#include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
@@ -45,6 +47,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
         const Widgets::Interaction state = ListRow::interact(context, row, rowRadius);
+        context.getAccessibility().addPart(context, state.id, row, platform::AccessibilityElement::Role::MenuItem, context.getText(item.text), (item.id == current ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
 
         if (item.id == current && ImGui::IsWindowAppearing()) {
             Widgets::focusItem(context, state.id, state.bounds);
