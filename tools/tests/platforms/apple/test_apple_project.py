@@ -1,3 +1,4 @@
+import json
 import re
 from typing import ClassVar
 
@@ -8,6 +9,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.model.app_manifest import AppManifest
+from haylen.model.plugin_list import PluginList
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.platforms.apple.apple_project import AppleProject
 from tests.platforms.apple.apple_fixture import AppleFixture
@@ -85,6 +87,32 @@ class AppleProjectTest:
         dependencies = [dependency for dependency in target["dependencies"] if "package" in dependency or "sdk" in dependency or "Vendor" in dependency.get("framework", "")]
         vendor = [dependency | {"framework": dependency["framework"].split("/camera/")[1]} if "framework" in dependency else dependency for dependency in dependencies]
         return plugins, vendor, target["postBuildScripts"]
+
+    def test_the_plugin_list_names_the_class_of_every_plugin_with_one_in_load_order(self, apple):
+        app = apple.app({"plugins": {"camera": {"parameters": {"lens": "wide"}}, "sounds": {}, "maps": {}}})
+        self.camera(apple, app)
+        apple.plugin(app, "sounds", {"implementations": {"ios": "lua"}})
+        apple.plugin(app, "maps", {"implementations": {"ios": "native"}, "contributions": [{"type": "appleClass", "platforms": ["ios"], "name": "MapsPlugin"}]})
+        camera = json.loads((app / "plugins" / "camera" / "plugin.json").read_text(encoding="utf-8"))
+        camera["parameters"] = {"lens": {"type": "string", "default": "normal", "description": "The lens."}}
+        (app / "plugins" / "camera" / "plugin.json").write_text(json.dumps(camera), encoding="utf-8")
+        prepared = apple.prepare(app)
+
+        listed = json.loads((prepared.folders.project / PluginList.FILE).read_text(encoding="utf-8"))
+        assert listed == {
+            "plugins": [
+                {"id": "camera", "version": "1.0.0", "parameters": {"lens": "wide"}, "class": "CameraPlugin", "scenes": []},
+                {"id": "maps", "version": "1.0.0", "parameters": {}, "class": "MapsPlugin", "scenes": []},
+            ]
+        }
+        assert {"path": str(prepared.folders.project / PluginList.FILE), "buildPhase": "resources"} in AppleFixture.spec(prepared)["targets"]["App"]["sources"]
+
+    def test_a_resource_of_a_plugin_never_takes_the_name_of_the_plugin_list(self, apple):
+        app = apple.app({"plugins": {"camera": {}}})
+        folder = apple.plugin(app, "camera", {"implementations": {"ios": "native"}, "contributions": [{"type": "appleResource", "platforms": ["ios"], "path": PluginList.FILE}]})
+        (folder / PluginList.FILE).write_text("{}\n", encoding="utf-8")
+        with pytest.raises(InvalidContributionError, match=re.escape(f'The plugin "camera" places "{PluginList.FILE}" at the root of the app bundle, where the app keeps the list of its plugins.')):
+            apple.prepare(app)
 
     def test_the_swift_packages_of_plugins_are_packages_of_the_project(self, apple):
         app = apple.app({"plugins": {"camera": {}}})

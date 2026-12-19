@@ -33,7 +33,6 @@ class AndroidVerifier:
     # The JNI entry that loads the runtime, which registers the natives of the data views of Varn.
     LOAD_ENTRY = "JNI_OnLoad"
     LISTED_NATIVES = 3
-    PLUGIN_CLASS_PREFIX = "dev.haylen.plugin."
     # The folder of a bundle where Gradle puts the debug information of the native libraries, which Google Play reads.
     BUNDLE_SYMBOLS = "BUNDLE-METADATA/com.android.tools.build.debugsymbols"
 
@@ -139,7 +138,7 @@ class AndroidVerifier:
         removed = AndroidManifestFile.removed_permissions(resolved)
         needs = [("Haylen", "activity", "dev.haylen.HaylenActivity")]
         # The provider loads the plugin classes that meta-data name, so a module without one, such as a manifest that only adds an intent filter, needs no provider.
-        classes = sorted(name for name in merged.get("meta-data", set()) if name.startswith(AndroidVerifier.PLUGIN_CLASS_PREFIX))
+        classes = sorted(name for name in merged.get("meta-data", set()) if name.startswith(AndroidModuleManifest.PLUGIN_CLASS))
         if classes:
             listed = ", ".join(f'"{name}"' for name in classes)
             needs.append((f"Loading the plugin classes of the meta-data {listed}", "provider", "dev.haylen.HaylenPluginProvider"))

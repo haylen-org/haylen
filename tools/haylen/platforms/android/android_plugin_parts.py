@@ -1,26 +1,26 @@
-import json
 from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
-from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.model.implementation import Implementation
 from haylen.model.merged_contribution import MergedContribution
+from haylen.model.plugin_list import PluginList
 from haylen.model.plugin_manifest import PluginManifest
 from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.pipeline.product_inputs import ProductInputs
 from haylen.platforms.android.android_contributions import AndroidContributions
+from haylen.platforms.android.android_module_manifest import AndroidModuleManifest
 from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.resolution.parameter_substitution import ParameterSubstitution
 
 
 @dataclass(frozen=True)
 class AndroidPluginParts:
-    """What the plugins of an app bring to its Android project, from their merged contributions: the library module of each plugin, which the project holds at `plugins/<id>/` as the Gradle project `:<id>` and which reaches the modules of the plugins it depends on through the dependencies that the backend adds to its build script, the Maven repositories of their SDKs, the Gradle plugins that the app module applies, the manifest placeholders, the files they place in the project, the packs that one of them delivers from Google Play and `haylen-plugins.json`, which names the plugins whose classes the runtime loads when the process starts. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps inside its encrypted app domain."""
+    """What the plugins of an app bring to its Android project, from their merged contributions: the library module of each plugin, which the project holds at `plugins/<id>/` as the Gradle project `:<id>` and which reaches the modules of the plugins it depends on through the dependencies that the backend adds to its build script, the Maven repositories of their SDKs, the Gradle plugins that the app module applies, the manifest placeholders, the files they place in the project, the packs that one of them delivers from Google Play and `haylen-plugins.json`, which names the plugins whose classes the runtime loads when the process starts, with the class that the meta-data of the module of each one names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps inside its encrypted app domain."""
 
-    PLUGINS_FILE = "app/src/main/assets/haylen-plugins.json"
+    PLUGINS_FILE = f"app/src/main/assets/{PluginList.FILE}"
     MODULES = "plugins"
     BUILD_SCRIPT = "build.gradle.kts"
 
@@ -58,9 +58,8 @@ class AndroidPluginParts:
         module_dependencies = tuple((name, tuple(dependency for dependency in manifests[name].dependencies if dependency in with_modules)) for name, _ in modules)
 
         packs = project.of_type(AndroidContributions.ASSET_PACKS)
-        listed = [
-            {"id": plugin.id, "version": plugin.manifest.version.text, "parameters": Frozen.thaw(plugin.parameters)} for plugin in product.plugins if plugin.implementation is Implementation.NATIVE
-        ]
+        classes = {name: AndroidModuleManifest.plugin_class(module, name) for name, module in modules}
+        parts = {plugin.id: {"class": classes[plugin.id]} if classes.get(plugin.id) else {} for plugin in product.plugins if plugin.implementation is Implementation.NATIVE}
         return AndroidPluginParts(
             modules=tuple(modules),
             module_dependencies=module_dependencies,
@@ -71,7 +70,7 @@ class AndroidPluginParts:
             ),
             project_files=AndroidPluginParts.files_of(product),
             pack_delivery=packs[0] if packs else None,
-            plugins_file=(json.dumps({"plugins": listed}, indent=4) + "\n").encode(),
+            plugins_file=PluginList.encode(product.plugins, parts),
         )
 
     @staticmethod

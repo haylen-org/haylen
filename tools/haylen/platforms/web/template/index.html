@@ -6,8 +6,9 @@
     <title>Haylen</title>
     <!-- The page has no icon of its own, so the browser downloads none before the loader shows the splash logo there. -->
     <link rel="icon" href="data:,">
-    <!-- The configuration downloads next to the style and the loader, so the splash knows its background and its logo one round trip sooner. -->
+    <!-- The configuration and the list of plugins download next to the style and the loader, so the splash knows its background and its logo one round trip sooner. -->
     <link rel="preload" href="config.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="haylen-plugins.json" as="fetch" crossorigin="anonymous">
     <link rel="stylesheet" href="haylen-splash.css">
     <link rel="stylesheet" href="loader.css">
 </head>

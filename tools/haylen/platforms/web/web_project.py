@@ -12,6 +12,7 @@ from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.model.app_kind import AppKind
 from haylen.model.configuration import Configuration
+from haylen.model.plugin_list import PluginList
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.web_site_files import WebSiteFiles
 from haylen.pipeline.generated_tree import GeneratedTree
@@ -21,7 +22,7 @@ from haylen.platforms.web.web_splash import WebSplash
 
 @dataclass(frozen=True)
 class WebProject:
-    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the page scripts of the app under `scripts/`, the web modules of the plugins under `plugins/<id>/`, the splash logo and `config.json` without the sizes of the downloads, which the build adds. A Debug build of a Lua app plays the zipped package in `app.zip` with the prebuilt web player, and a Release build or a C++ app links a runtime of its own in the CMake project of `runtime/` with `haylen_add_app`, with the protected release and its bootstrap for a release."""
+    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the page scripts of the app under `scripts/`, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order, the splash logo and `config.json` without the sizes of the downloads, which the build adds. A Debug build of a Lua app plays the zipped package in `app.zip` with the prebuilt web player, and a Release build or a C++ app links a runtime of its own in the CMake project of `runtime/` with `haylen_add_app`, with the protected release and its bootstrap for a release."""
 
     TEMPLATE = Path(__file__).parent / "template"
     RUNTIME = "runtime"
@@ -80,9 +81,10 @@ class WebProject:
 
         splash = WebSplash.of(self.product)
         files[splash.file] = (splash.logo.read_bytes(), None)
-        plugins, modules = self.plugins()
+        parts, modules = self.plugins()
         files |= modules
-        config = {"name": self.product.app.name, "identifier": self.product.app.identifier, "transparent": splash.transparent, "splash": splash.describe(), "plugins": plugins}
+        files[PluginList.FILE] = (PluginList.encode(self.product.plugins, parts), None)
+        config = {"name": self.product.app.name, "identifier": self.product.app.identifier, "transparent": splash.transparent, "splash": splash.describe()}
         files[WebSiteFiles.CONFIG] = ((json.dumps(config, indent=4) + "\n").encode(), None)
 
         if WebProject.links_runtime(self.product):
@@ -101,9 +103,9 @@ class WebProject:
             raise InvalidManifestError(f'The script "{script}" of "platforms.web.scripts" in `{self.product.app.origin}` must be a file of the app folder.', origin=self.product.app.origin)
         return path.read_bytes(), None
 
-    def plugins(self) -> tuple[list[dict[str, object]], dict[str, tuple[bytes, int | None]]]:
-        """Returns the entries of `config.json` of the web modules of the plugins, in the load order of the plugins, with the values of their parameters, and the files of the folder that holds each module, which go to `plugins/<id>/`."""
-        entries = []
+    def plugins(self) -> tuple[dict[str, dict[str, object]], dict[str, tuple[bytes, int | None]]]:
+        """Returns the web module of each plugin that has one, by its path in the site, and the files of the folder that holds each module, which go to `plugins/<id>/`."""
+        parts: dict[str, dict[str, object]] = {}
         files: dict[str, tuple[bytes, int | None]] = {}
         modules = self.product.primary.of_type(WebProject.CONTRIBUTION)
         for plugin in self.product.plugins:
@@ -112,9 +114,8 @@ class WebProject:
                 if not path.is_file():
                     raise InvalidManifestError(f'The web module `{Repository.shown(path)}` of the plugin "{plugin.id}" does not exist.', origin=module.origins[0])
                 files |= ProjectFiles.of(path.parent, f"{WebProject.PLUGINS}/{plugin.id}")
-                entry = {"id": plugin.id, "version": plugin.manifest.version.text, "module": f"{WebProject.PLUGINS}/{plugin.id}/{path.name}", "parameters": Frozen.thaw(plugin.parameters)}
-                entries.append(entry)
-        return entries, files
+                parts[plugin.id] = {"module": f"{WebProject.PLUGINS}/{plugin.id}/{path.name}"}
+        return parts, files
 
     def cmake(self) -> str:
         """Writes the CMake project of the runtime of the page, the target `haylen` that `haylen_add_app` builds against the web SDK."""
