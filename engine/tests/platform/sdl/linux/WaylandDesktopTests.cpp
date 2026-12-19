@@ -2,25 +2,21 @@
 
 #include <dlfcn.h>
 #include <wayland-client-core.h>
-#include <wayland-client-protocol.h>
 
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_video.h>
 
-#include <cstdint>
 #include <cstdlib>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/math/Polygon.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
-#include "platform/BoundaryGuard.hpp"
 #include "platform/sdl/linux/WaylandDesktop.hpp"
 #include "platform/sdl/linux/WaylandDisplays.hpp"
 
@@ -53,29 +49,24 @@ class WaylandDesktopTest : public ::testing::Test {
         ASSERT_TRUE(WaylandDisplays::isSession());
         window = SDL_CreateWindow("Haylen", 320, 200, flags);
         ASSERT_NE(window, nullptr) << SDL_GetError();
-        ASSERT_TRUE(load());
     }
 
     // Whether the compositor took every request so far, since a protocol error ends the connection.
     [[nodiscard]] bool isConnectionSound() const {
-        wl_display* display = getDisplay();
-        return library.roundtrip(display) >= 0 && library.getError(display) == 0;
-    }
+        void* library = dlopen("libwayland-client.so.0", RTLD_NOW | RTLD_NOLOAD);
+        if (library == nullptr) {
+            return false;
+        }
 
-    // Binds the seat that the compositor announces on a queue of its own, so its events never reach the queue that SDL dispatches.
-    [[nodiscard]] wl_proxy* bindSeat() {
-        wl_display* display = getDisplay();
-        queue = library.createQueue(display);
-        auto* wrapper = static_cast<wl_proxy*>(library.createWrapper(display));
-        library.setQueue(wrapper, queue);
-        wl_proxy* registry = library.marshal(wrapper, WL_DISPLAY_GET_REGISTRY, library.registryInterface, library.getVersion(wrapper), 0, nullptr);
-        library.destroyWrapper(wrapper);
+        const auto roundtrip = reinterpret_cast<decltype(&wl_display_roundtrip)>(dlsym(library, "wl_display_roundtrip"));
+        const auto getError = reinterpret_cast<decltype(&wl_display_get_error)>(dlsym(library, "wl_display_get_error"));
+        dlclose(library);
+        auto* display = static_cast<wl_display*>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr));
+        if (roundtrip == nullptr || getError == nullptr || display == nullptr) {
+            return false;
+        }
 
-        static constexpr wl_registry_listener kListener{.global = &WaylandDesktopTest::announceGlobal, .global_remove = &WaylandDesktopTest::removeGlobal};
-        library.addListener(registry, reinterpret_cast<void (**)()>(const_cast<wl_registry_listener*>(&kListener)), this);
-        library.roundtripQueue(display, queue);
-        library.destroy(registry);
-        return seat;
+        return roundtrip(display) >= 0 && getError(display) == 0;
     }
 
     void TearDown() override {
@@ -84,14 +75,6 @@ class WaylandDesktopTest : public ::testing::Test {
         }
 
         WaylandDesktop::release();
-        if (seat != nullptr) {
-            library.destroy(seat);
-        }
-
-        if (queue != nullptr) {
-            library.destroyQueue(queue);
-        }
-
         if (window != nullptr) {
             SDL_DestroyWindow(window);
         }
@@ -108,79 +91,6 @@ class WaylandDesktopTest : public ::testing::Test {
     SDL_Window* window = nullptr;
 
   private:
-    // The functions of the library of Wayland that SDL loaded, which the test reaches without loading it again.
-    struct Library {
-        decltype(&wl_proxy_marshal_flags) marshal = nullptr;
-        decltype(&wl_proxy_add_listener) addListener = nullptr;
-        decltype(&wl_proxy_destroy) destroy = nullptr;
-        decltype(&wl_proxy_get_version) getVersion = nullptr;
-        decltype(&wl_proxy_create_wrapper) createWrapper = nullptr;
-        decltype(&wl_proxy_wrapper_destroy) destroyWrapper = nullptr;
-        decltype(&wl_proxy_set_queue) setQueue = nullptr;
-        decltype(&wl_display_create_queue) createQueue = nullptr;
-        decltype(&wl_event_queue_destroy) destroyQueue = nullptr;
-        decltype(&wl_display_roundtrip_queue) roundtripQueue = nullptr;
-        decltype(&wl_display_roundtrip) roundtrip = nullptr;
-        decltype(&wl_display_get_error) getError = nullptr;
-        const wl_interface* registryInterface = nullptr;
-        const wl_interface* seatInterface = nullptr;
-    };
-
-    static constexpr std::uint32_t kSeatVersion = 1;
-
-    template <typename Function> [[nodiscard]] static bool find(void* handle, Function& function, const char* name) {
-        function = reinterpret_cast<Function>(dlsym(handle, name));
-        return function != nullptr;
-    }
-
-    // The library stays loaded while SDL uses it, so the handle that this lookup took goes back at once.
-    [[nodiscard]] bool load() {
-        void* handle = dlopen("libwayland-client.so.0", RTLD_NOW | RTLD_NOLOAD);
-        if (handle == nullptr) {
-            return false;
-        }
-
-        bool complete = find(handle, library.marshal, "wl_proxy_marshal_flags");
-        complete = find(handle, library.addListener, "wl_proxy_add_listener") && complete;
-        complete = find(handle, library.destroy, "wl_proxy_destroy") && complete;
-        complete = find(handle, library.getVersion, "wl_proxy_get_version") && complete;
-        complete = find(handle, library.createWrapper, "wl_proxy_create_wrapper") && complete;
-        complete = find(handle, library.destroyWrapper, "wl_proxy_wrapper_destroy") && complete;
-        complete = find(handle, library.setQueue, "wl_proxy_set_queue") && complete;
-        complete = find(handle, library.createQueue, "wl_display_create_queue") && complete;
-        complete = find(handle, library.destroyQueue, "wl_event_queue_destroy") && complete;
-        complete = find(handle, library.roundtripQueue, "wl_display_roundtrip_queue") && complete;
-        complete = find(handle, library.roundtrip, "wl_display_roundtrip") && complete;
-        complete = find(handle, library.getError, "wl_display_get_error") && complete;
-        library.registryInterface = static_cast<const wl_interface*>(dlsym(handle, "wl_registry_interface"));
-        library.seatInterface = static_cast<const wl_interface*>(dlsym(handle, "wl_seat_interface"));
-        dlclose(handle);
-        return complete && library.registryInterface != nullptr && library.seatInterface != nullptr;
-    }
-
-    [[nodiscard]] wl_display* getDisplay() const {
-        return static_cast<wl_display*>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr));
-    }
-
-    static void announceGlobal(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t) {
-        // clang-format off
-        BoundaryGuard::run(__func__, [&] {
-            auto* test = static_cast<WaylandDesktopTest*>(data);
-            if (test->seat == nullptr && std::string_view(interface) == test->library.seatInterface->name) {
-                test->seat = test->library.marshal(reinterpret_cast<wl_proxy*>(registry), WL_REGISTRY_BIND, test->library.seatInterface, kSeatVersion, 0, name, test->library.seatInterface->name, kSeatVersion, nullptr);
-            }
-        });
-        // clang-format on
-    }
-
-    // The registry lives only for the lookup, so no global leaves while it listens.
-    static void removeGlobal(void*, wl_registry*, std::uint32_t) {
-        BoundaryGuard::run(__func__, [] {});
-    }
-
-    Library library;
-    wl_event_queue* queue = nullptr;
-    wl_proxy* seat = nullptr;
     std::optional<std::string> sessionDisplay;
     bool connected = false;
 };
@@ -242,27 +152,7 @@ TEST_F(WaylandDesktopTest, LetsClicksThroughTheInputRegionOfTheSurface) {
     EXPECT_TRUE(isConnectionSound());
 }
 
-// A shown window moves with the seat and the serial of the press of the left button that SDL publishes, and the compositor takes the move without a protocol error. A headless compositor has no person who presses, so the test hands the window a press of the seat that it binds, whose serial the compositor ignores as the serial of no press.
-TEST_F(WaylandDesktopTest, MovesTheWindowWithThePressOfTheLeftButton) {
-    const char* display = findCompositor();
-    if (display == nullptr) {
-        GTEST_SKIP() << kSkipReason;
-    }
-
-    ASSERT_NO_FATAL_FAILURE(openWindow(display, 0));
-    wl_proxy* pressSeat = bindSeat();
-    ASSERT_NE(pressSeat, nullptr) << "The compositor of the tests announced no seat.";
-
-    const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
-    ASSERT_NE(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_XDG_TOPLEVEL_POINTER, nullptr), nullptr);
-    ASSERT_TRUE(SDL_SetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_PRESS_SEAT_POINTER, pressSeat)) << SDL_GetError();
-    ASSERT_TRUE(SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_WAYLAND_PRESS_SERIAL_NUMBER, 1)) << SDL_GetError();
-
-    WaylandDesktop::startDrag(window);
-    EXPECT_TRUE(isConnectionSound());
-}
-
-// Once the left button is up the compositor would take no move, so the drag asks for none, and a move without a seat would end the connection.
+// Once the left button is up the compositor would take no move, so the drag of a shown window asks for none, while a move without a seat would end the connection. The headless compositor of the tests has no seat and no way to press a button, since the test plugin of weston that adds both is built only for its own tests and ships in no package, so a press that SDL publishes and the move that follows it run only where a person presses.
 TEST_F(WaylandDesktopTest, AsksNoMoveOnceTheLeftButtonIsUp) {
     const char* display = findCompositor();
     if (display == nullptr) {
@@ -271,6 +161,7 @@ TEST_F(WaylandDesktopTest, AsksNoMoveOnceTheLeftButtonIsUp) {
 
     ASSERT_NO_FATAL_FAILURE(openWindow(display, 0));
     const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+    ASSERT_NE(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_XDG_TOPLEVEL_POINTER, nullptr), nullptr);
     ASSERT_TRUE(SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_WAYLAND_PRESS_SERIAL_NUMBER, 1)) << SDL_GetError();
 
     WaylandDesktop::startDrag(window);
