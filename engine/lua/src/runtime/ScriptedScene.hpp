@@ -9,7 +9,7 @@
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/lua/Reference.hpp"
-#include "runtime/WeakReference.hpp"
+#include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua {
 

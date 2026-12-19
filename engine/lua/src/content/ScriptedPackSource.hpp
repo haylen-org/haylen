@@ -10,7 +10,7 @@
 
 #include "haylen/content/PackSource.hpp"
 #include "runtime/Owners.hpp"
-#include "runtime/WeakReference.hpp"
+#include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua::content {
 

@@ -10,7 +10,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/ErrorReader.hpp"
 #include "runtime/Owners.hpp"
-#include "runtime/StackScope.hpp"
+#include "toolkit/StackScope.hpp"
 #include "varn/async/Promise.h"
 
 namespace haylen::lua {

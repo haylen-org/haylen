@@ -8,8 +8,8 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "runtime/StackScope.hpp"
 #include "runtime/Task.hpp"
+#include "toolkit/StackScope.hpp"
 
 namespace haylen::lua::content {
 

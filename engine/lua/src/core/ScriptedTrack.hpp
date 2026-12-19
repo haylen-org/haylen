@@ -10,7 +10,7 @@
 #include "haylen/core/TweenProperty.hpp"
 #include "haylen/core/TweenTrack.hpp"
 #include "haylen/core/Variant.hpp"
-#include "runtime/WeakReference.hpp"
+#include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua::core {
 

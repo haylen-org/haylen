@@ -1,4 +1,4 @@
-#include "runtime/WeakReference.hpp"
+#include "toolkit/WeakReference.hpp"
 
 #include "haylen/lua/Runtime.hpp"
 

@@ -35,7 +35,7 @@
 #include "input/GamepadMotionBinding.hpp"
 #include "input/InputRecordingBinding.hpp"
 #include "runtime/ScriptedScene.hpp"
-#include "runtime/WeakReference.hpp"
+#include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua::input {
 

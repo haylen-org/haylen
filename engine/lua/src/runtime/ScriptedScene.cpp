@@ -14,7 +14,7 @@
 #include "haylen/lua/VariantConverter.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/Task.hpp"
-#include "runtime/WeakReference.hpp"
+#include "toolkit/WeakReference.hpp"
 
 namespace haylen::lua {
 

@@ -266,35 +266,18 @@ set(HAYLEN_LUA_SOURCES
   src/platform/native/NativeCallbacks.cpp
   src/plugins/DebuggerPlugin.cpp
   src/plugins/ExecutionBudgetPlugin.cpp
-  src/runtime/Application.cpp
   src/runtime/Autoloads.cpp
-  src/runtime/Binding.cpp
   src/runtime/Environment.cpp
   src/runtime/ErrorReader.cpp
-  src/runtime/GuiAnchorConverter.cpp
   src/runtime/Jobs.cpp
   src/runtime/JobsBinding.cpp
-  src/runtime/JsonConverter.cpp
   src/runtime/Config.cpp
-  src/runtime/Module.cpp
-  src/runtime/Modules.cpp
-  src/runtime/NativeProperty.cpp
-  src/runtime/ObjectEvents.cpp
   src/runtime/Owners.cpp
-  src/runtime/Promise.cpp
-  src/runtime/Reference.cpp
-  src/runtime/Runtime.cpp
-  src/runtime/ScriptPlugin.cpp
   src/runtime/ScriptedLoadingView.cpp
   src/runtime/ScriptedScene.cpp
   src/runtime/ScriptedTransition.cpp
-  src/runtime/Table.cpp
-  src/runtime/VariantConverter.cpp
   src/runtime/Task.cpp
-  src/runtime/TypeConverter.cpp
-  src/runtime/Userdata.cpp
   src/runtime/Warnings.cpp
-  src/runtime/WeakReference.cpp
   src/storage/PreferencesBinding.cpp
   src/storage/StorageBinding.cpp
   src/text/BufferBinding.cpp
@@ -304,6 +287,23 @@ set(HAYLEN_LUA_SOURCES
   src/text/LineHeightsBinding.cpp
   src/text/RangeSetBinding.cpp
   src/text/TextBinding.cpp
+  src/toolkit/Application.cpp
+  src/toolkit/Binding.cpp
+  src/toolkit/GuiAnchorConverter.cpp
+  src/toolkit/JsonConverter.cpp
+  src/toolkit/Module.cpp
+  src/toolkit/Modules.cpp
+  src/toolkit/NativeProperty.cpp
+  src/toolkit/ObjectEvents.cpp
+  src/toolkit/Promise.cpp
+  src/toolkit/Reference.cpp
+  src/toolkit/Runtime.cpp
+  src/toolkit/ScriptPlugin.cpp
+  src/toolkit/Table.cpp
+  src/toolkit/TypeConverter.cpp
+  src/toolkit/Userdata.cpp
+  src/toolkit/VariantConverter.cpp
+  src/toolkit/WeakReference.cpp
   src/ui/CollectionBinding.cpp
   src/ui/ImGuiBinding.cpp
   src/ui/ScriptedItemSource.cpp
