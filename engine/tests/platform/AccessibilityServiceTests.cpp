@@ -10,6 +10,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "platform/AccessibilityMirror.hpp"
 #include "platform/AccessibilityService.hpp"
 
 namespace haylen::platform {
@@ -124,6 +125,25 @@ TEST_F(AccessibilityServiceTest, RefusesWhatTheScreenReadersOfThePlatformsDoNotT
 
     const std::vector<std::uint32_t> graphemes{1, 1};
     EXPECT_EQ(refuse({.id = 1, .value = "Hi", .graphemes = graphemes}), HAYLEN_RESULT_UNSUPPORTED);
+}
+
+// Every role of the contract that an element of the engine has reaches the screen reader as that role, and every role of the engine goes out as the role of the contract with its name, so a port and the engine never lose one.
+TEST_F(AccessibilityServiceTest, TakesEveryRoleOfTheContractThatAnElementHas) {
+    std::vector<std::string_view> refused;
+    for (const auto& [name, role] : core::EnumNames<AccessibilityClient::Role>::kNames) {
+        if (refuse({.id = 1, .role = role, .label = "Item"}) != HAYLEN_RESULT_OK) {
+            refused.push_back(name);
+            continue;
+        }
+
+        ASSERT_EQ(shown.size(), 1U);
+        EXPECT_EQ(AccessibilityElement::roleName(shown[0].role), name);
+    }
+
+    EXPECT_EQ(refused, (std::vector<std::string_view>{"menu", "scrollArea", "link"}));
+    for (const auto& [name, role] : AccessibilityElement::kRoleNames) {
+        EXPECT_EQ(core::EnumNames<AccessibilityClient::Role>::name(AccessibilityMirror::toContract(role)), name);
+    }
 }
 
 TEST_F(AccessibilityServiceTest, SaysAnnouncementsOfALiveRegionThatIsOn) {

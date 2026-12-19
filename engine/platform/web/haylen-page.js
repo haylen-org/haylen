@@ -880,6 +880,7 @@ class HaylenAccessibilityMirror {
         comboBox: "combobox",
         progressBar: "progressbar",
         list: "list",
+        menuItem: "menuitem",
         dialog: "dialog",
         alert: "alert",
         playArea: "application",
