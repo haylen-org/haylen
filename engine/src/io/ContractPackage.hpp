@@ -1,0 +1,36 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/io/Package.hpp"
+#include "haylen/io/PackageClient.hpp"
+#include "haylen/io/PackageReader.hpp"
+
+namespace haylen::io {
+
+// A package that reaches its files through `haylen.io.Package`, such as a package that a plugin of any language mounts, whose name names it in messages.
+class ContractPackage final : public Package {
+  public:
+    ContractPackage(PackageClient files, std::string label) noexcept;
+
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return name;
+    }
+    [[nodiscard]] bool exists(std::string_view path) const override;
+    [[nodiscard]] std::uint64_t getFileSize(std::string_view path) const override;
+    [[nodiscard]] std::unique_ptr<PackageReader> openReader(std::string_view path) const override;
+    [[nodiscard]] std::vector<std::string> list(std::string_view directory) const override;
+
+  private:
+    // Takes each file that the provider writes into the sink of a listing.
+    static void collect(void* user, const void* item);
+
+    PackageClient client;
+    std::string name;
+};
+
+} // namespace haylen::io
