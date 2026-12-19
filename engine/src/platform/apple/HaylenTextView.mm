@@ -21,5 +21,16 @@
     [self.editor act:haylen::platform::TextInput::Action::Cancel];
 }
 
+#if !TARGET_OS_MACCATALYST
+// While the edit menu of its editor shows, the view offers the commands of the field alone, which UIKit gathers into the menu.
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    if (self.editor.showsMenu) {
+        return [self.editor offers:action];
+    }
+
+    return [super canPerformAction:action withSender:sender];
+}
+#endif
+
 @end
 #endif

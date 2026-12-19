@@ -62,7 +62,7 @@ void WebTextInput::receiveKeyboard(float x, float y, float width, float height) 
 core::Json WebTextInput::toJson(const Field& field) {
     const Options& options = field.options;
     return {
-        {"id", field.id}, {"revision", field.revision}, {"text", field.text}, {"selectionStart", field.selectionStart}, {"selectionEnd", field.selectionEnd}, {"bounds", {core::JsonNumber::fromFloat(field.bounds.x), core::JsonNumber::fromFloat(field.bounds.y), core::JsonNumber::fromFloat(field.bounds.width), core::JsonNumber::fromFloat(field.bounds.height)}}, {"multiline", options.keyboard == Keyboard::Multiline}, {"password", options.keyboard == Keyboard::Password}, {"inputMode", getInputMode(options.keyboard)}, {"enterKeyHint", getEnterKeyHint(options.returnKey)}, {"autocapitalize", getCapitalization(options.capitalization)}, {"autocorrect", options.autocorrect}, {"maxLength", options.maxLength},
+        {"id", field.id}, {"revision", field.revision}, {"text", field.text}, {"selectionStart", field.selectionStart}, {"selectionEnd", field.selectionEnd}, {"bounds", {core::JsonNumber::fromFloat(field.bounds.x), core::JsonNumber::fromFloat(field.bounds.y), core::JsonNumber::fromFloat(field.bounds.width), core::JsonNumber::fromFloat(field.bounds.height)}}, {"multiline", options.keyboard == Keyboard::Multiline}, {"password", options.keyboard == Keyboard::Password}, {"inputMode", getInputMode(options.keyboard)}, {"enterKeyHint", getEnterKeyHint(options.returnKey)}, {"autocapitalize", getCapitalization(options.capitalization)}, {"autocorrect", options.autocorrect}, {"autocomplete", getAutocomplete(options.contentType)}, {"maxLength", options.maxLength},
     };
 }
 
@@ -114,6 +114,50 @@ std::string_view WebTextInput::getCapitalization(Capitalization capitalization) 
     case Capitalization::Characters:
         return "characters";
     case Capitalization::None:
+        return "off";
+    }
+
+    return "off";
+}
+
+// The tokens of the autofill of HTML, where `off` keeps the browser from offering what it remembers for a field of no content type.
+std::string_view WebTextInput::getAutocomplete(ContentType type) noexcept {
+    switch (type) {
+    case ContentType::Username:
+        return "username";
+    case ContentType::Password:
+        return "current-password";
+    case ContentType::NewPassword:
+        return "new-password";
+    case ContentType::OneTimeCode:
+        return "one-time-code";
+    case ContentType::Email:
+        return "email";
+    case ContentType::Phone:
+        return "tel";
+    case ContentType::Name:
+        return "name";
+    case ContentType::GivenName:
+        return "given-name";
+    case ContentType::FamilyName:
+        return "family-name";
+    case ContentType::StreetAddress:
+        return "street-address";
+    case ContentType::PostalCode:
+        return "postal-code";
+    case ContentType::City:
+        return "address-level2";
+    case ContentType::Country:
+        return "country-name";
+    case ContentType::CreditCardNumber:
+        return "cc-number";
+    case ContentType::CreditCardExpiration:
+        return "cc-exp";
+    case ContentType::CreditCardSecurityCode:
+        return "cc-csc";
+    case ContentType::Url:
+        return "url";
+    case ContentType::None:
         return "off";
     }
 

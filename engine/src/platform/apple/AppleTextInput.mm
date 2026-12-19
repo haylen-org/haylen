@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
@@ -33,6 +34,28 @@ void AppleTextInput::edit(const Field& field) {
 void AppleTextInput::finish() {
     [editor finish];
 }
+
+#if TARGET_OS_OSX
+void AppleTextInput::showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) {
+    if (![editor showMenu:field target:target commands:commands]) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The main menu of the app has no item of a command of the edit menu, whose title the menu takes, so the UI shows its own.");
+    }
+}
+
+void AppleTextInput::hideEditMenu() {
+    [editor hideMenu];
+}
+#elif !TARGET_OS_TV && !TARGET_OS_MACCATALYST
+void AppleTextInput::showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) {
+    if (![editor showMenu:field target:target commands:commands]) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "UIKit shows the edit menu only for the field that edits, so the UI shows its own for this field.");
+    }
+}
+
+void AppleTextInput::hideEditMenu() {
+    [editor hideMenu];
+}
+#endif
 
 int AppleTextInput::toCodePoints(NSString* text, NSUInteger offset) noexcept {
     int count = 0;
@@ -66,6 +89,25 @@ void AppleTextInput::report(std::uint64_t field, std::uint64_t revision, NSStrin
 
 void AppleTextInput::act(std::uint64_t field, Action action) {
     Player::postEvent({.type = Event::Type::TextAction, .textEdit = {.field = field}, .textAction = action});
+}
+
+void AppleTextInput::command(std::uint64_t field, EditCommand command) {
+    Player::postEvent({.type = Event::Type::TextCommand, .textEdit = {.field = field}, .textCommand = command});
+}
+
+SEL AppleTextInput::getSelector(EditCommand command) noexcept {
+    switch (command) {
+    case EditCommand::Cut:
+        return @selector(cut:);
+    case EditCommand::Copy:
+        return @selector(copy:);
+    case EditCommand::Paste:
+        return @selector(paste:);
+    case EditCommand::SelectAll:
+        return @selector(selectAll:);
+    }
+
+    return @selector(selectAll:);
 }
 
 CGRect AppleTextInput::toPoints(const math::Rect& rect) noexcept {

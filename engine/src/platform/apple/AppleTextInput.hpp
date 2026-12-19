@@ -5,6 +5,7 @@
 #include <TargetConditionals.h>
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "haylen/platform/TextInput.hpp"
@@ -17,7 +18,7 @@
 
 namespace haylen::platform {
 
-// Text input of Apple platforms. A hidden native view edits the focused field: an NSTextView on macOS, which brings marked text, dead keys, the emoji picker and dictation, and a UITextField or UITextView on iOS, tvOS and Mac Catalyst, which brings the software keyboard as well.
+// Text input of Apple platforms. A hidden native view edits the focused field: an NSTextView on macOS, which brings marked text, dead keys, the emoji picker and dictation, and a UITextField or UITextView on iOS, tvOS and Mac Catalyst, which brings the software keyboard as well. The content type of a field reaches that view, so the password and autofill services of the system offer to fill it. The edit menu of the system is an `NSMenu` on macOS and a `UIEditMenuInteraction` on iOS and visionOS, while UIKit presents no edit menu of an app on tvOS and Mac Catalyst.
 class AppleTextInput final : public TextInput {
   public:
     AppleTextInput();
@@ -30,6 +31,10 @@ class AppleTextInput final : public TextInput {
     }
     void edit(const Field& field) override;
     void finish() override;
+#if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
+    void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override;
+    void hideEditMenu() override;
+#endif
 
     // Converts between the UTF-16 offsets of Foundation and the code points of the engine.
     [[nodiscard]] static int toCodePoints(NSString* text, NSUInteger offset) noexcept;
@@ -38,6 +43,10 @@ class AppleTextInput final : public TextInput {
     // Sends what the native view holds, with the marked text of the input method, and its actions to the engine, which receives them on its next frame.
     static void report(std::uint64_t field, std::uint64_t revision, NSString* text, NSRange selection, NSRange marked);
     static void act(std::uint64_t field, Action action);
+    static void command(std::uint64_t field, EditCommand command);
+
+    // The action of the responder chain that carries out a command of the edit menu.
+    [[nodiscard]] static SEL getSelector(EditCommand command) noexcept;
 
     // Converts a rectangle between the framebuffer pixels of the engine and the points of the view of the app.
     [[nodiscard]] static CGRect toPoints(const math::Rect& rect) noexcept;

@@ -5,14 +5,26 @@
 #if !TARGET_OS_OSX
 #import <UIKit/UIKit.h>
 
+#include <cstdint>
+#include <span>
+
 #include "haylen/platform/TextInput.hpp"
 
-// Edits the focused field on iOS, tvOS and Mac Catalyst with a hidden text field, or a hidden text view for text areas, placed over the field in the view of the app. It keeps their text, selection and marked text in step with the engine and reports the frame of the software keyboard. Each kind of view comes twice, so a field that takes over from the field that edits gets the view that does not edit, and the first responder moves between the two as it moves between two native fields, which keeps the keyboard open with the traits of the new field. On tvOS the field presents the fullscreen keyboard.
+// Edits the focused field on iOS, tvOS and Mac Catalyst with a hidden text field, or a hidden text view for text areas, placed over the field in the view of the app. It keeps their text, selection and marked text in step with the engine and reports the frame of the software keyboard. Each kind of view comes twice, so a field that takes over from the field that edits gets the view that does not edit, and the first responder moves between the two as it moves between two native fields, which keeps the keyboard open with the traits of the new field. On tvOS the field presents the fullscreen keyboard. On iOS and visionOS it shows the edit menu of the system for the field that edits.
 @interface HaylenTextEditor : NSObject
 
 - (void)edit:(const haylen::platform::TextInput::Field&)field;
 - (void)finish;
 - (void)act:(haylen::platform::TextInput::Action)action;
+#if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
+// Shows the edit menu with the commands over the target, in framebuffer pixels, and returns `NO` while the field does not edit, since the menu takes its commands from the view that edits.
+- (BOOL)showMenu:(std::uint64_t)menuField target:(const haylen::math::Rect&)target commands:(std::span<const haylen::platform::TextInput::EditCommand>)commands;
+- (void)hideMenu;
+
+// Whether the edit menu shows, and whether it offers the action, which the views that edit answer UIKit with while it shows, so the menu holds the commands of the field alone.
+@property(nonatomic, readonly) BOOL showsMenu;
+- (BOOL)offers:(SEL)action;
+#endif
 
 @end
 #endif

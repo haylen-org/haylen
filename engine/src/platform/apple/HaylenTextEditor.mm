@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <vector>
 
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -22,8 +23,11 @@ using haylen::platform::TextInput;
 #if TARGET_OS_TV
 @interface HaylenTextEditor () <UITextFieldDelegate>
 @end
-#else
+#elif TARGET_OS_MACCATALYST
 @interface HaylenTextEditor () <UITextFieldDelegate, UITextViewDelegate>
+@end
+#else
+@interface HaylenTextEditor () <UITextFieldDelegate, UITextViewDelegate, UIEditMenuInteractionDelegate>
 @end
 #endif
 
@@ -39,6 +43,11 @@ using haylen::platform::TextInput;
     BOOL editing;
     BOOL applying;
     BOOL finishing;
+#if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
+    UIEditMenuInteraction* menu;
+    std::vector<TextInput::EditCommand> menuCommands;
+    CGRect menuTarget;
+#endif
 }
 
 - (instancetype)init {
@@ -152,6 +161,58 @@ using haylen::platform::TextInput;
     return UITextAutocapitalizationTypeNone;
 }
 
+// The kind of text that the password and autofill services of the system offer for the field. Before iOS and tvOS 17 they offer nothing for the expiry and the security code of a card.
++ (UITextContentType)contentType:(TextInput::ContentType)type {
+    switch (type) {
+    case TextInput::ContentType::Username:
+        return UITextContentTypeUsername;
+    case TextInput::ContentType::Password:
+        return UITextContentTypePassword;
+    case TextInput::ContentType::NewPassword:
+        return UITextContentTypeNewPassword;
+    case TextInput::ContentType::OneTimeCode:
+        return UITextContentTypeOneTimeCode;
+    case TextInput::ContentType::Email:
+        return UITextContentTypeEmailAddress;
+    case TextInput::ContentType::Phone:
+        return UITextContentTypeTelephoneNumber;
+    case TextInput::ContentType::Name:
+        return UITextContentTypeName;
+    case TextInput::ContentType::GivenName:
+        return UITextContentTypeGivenName;
+    case TextInput::ContentType::FamilyName:
+        return UITextContentTypeFamilyName;
+    case TextInput::ContentType::StreetAddress:
+        return UITextContentTypeFullStreetAddress;
+    case TextInput::ContentType::PostalCode:
+        return UITextContentTypePostalCode;
+    case TextInput::ContentType::City:
+        return UITextContentTypeAddressCity;
+    case TextInput::ContentType::Country:
+        return UITextContentTypeCountryName;
+    case TextInput::ContentType::CreditCardNumber:
+        return UITextContentTypeCreditCardNumber;
+    case TextInput::ContentType::CreditCardExpiration:
+        if (@available(iOS 17.0, tvOS 17.0, *)) {
+            return UITextContentTypeCreditCardExpiration;
+        }
+
+        return nil;
+    case TextInput::ContentType::CreditCardSecurityCode:
+        if (@available(iOS 17.0, tvOS 17.0, *)) {
+            return UITextContentTypeCreditCardSecurityCode;
+        }
+
+        return nil;
+    case TextInput::ContentType::Url:
+        return UITextContentTypeURL;
+    case TextInput::ContentType::None:
+        return nil;
+    }
+
+    return nil;
+}
+
 // Applies the keyboard options to a view and returns whether any changed, which a view that already shows its keyboard must reload. Autocorrection offers its words in the bar of the keyboard, while inline predictions, math completion, smart insertion and the writing tools would change text inside the hidden view that the user never sees, so they stay off.
 + (BOOL)configure:(UIView<UITextInput>*)view options:(const TextInput::Options&)options {
     const UIKeyboardType keyboard = [self keyboardType:options.keyboard];
@@ -159,8 +220,10 @@ using haylen::platform::TextInput;
     const BOOL secure = options.keyboard == TextInput::Keyboard::Password;
     const UITextAutocorrectionType correction = options.autocorrect ? UITextAutocorrectionTypeYes : UITextAutocorrectionTypeNo;
     const UITextAutocapitalizationType capitalization = [self capitalizationType:options.capitalization];
-    const BOOL changed = view.keyboardType != keyboard || view.returnKeyType != returnKey || view.isSecureTextEntry != secure || view.autocorrectionType != correction || view.autocapitalizationType != capitalization;
+    UITextContentType content = [self contentType:options.contentType];
+    const BOOL changed = view.keyboardType != keyboard || view.returnKeyType != returnKey || view.isSecureTextEntry != secure || view.autocorrectionType != correction || view.autocapitalizationType != capitalization || ![view.textContentType isEqualToString:content];
     view.keyboardType = keyboard;
+    view.textContentType = content;
     view.returnKeyType = returnKey;
     view.secureTextEntry = secure;
     view.autocorrectionType = correction;
@@ -262,6 +325,88 @@ using haylen::platform::TextInput;
         BoundaryGuard::run(__func__, [&] { AppleTextInput::act(field, action); });
     }
 }
+
+#if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
+// The menu lies on the view of the app, while UIKit gathers its commands from the view that edits, the first responder, which offers the commands of the field alone while the menu shows.
+- (BOOL)showMenu:(std::uint64_t)menuField target:(const haylen::math::Rect&)target commands:(std::span<const TextInput::EditCommand>)commands {
+    if (!editing || menuField != field || !current.isFirstResponder) {
+        return NO;
+    }
+
+    UIView* host = ((__bridge UIWindow*)haylen::platform::NativeWindow::getHandle()).rootViewController.view;
+    if (menu == nil) {
+        menu = [[UIEditMenuInteraction alloc] initWithDelegate:self];
+    }
+
+    if (menu.view != host) {
+        [menu.view removeInteraction:menu];
+        [host addInteraction:menu];
+    }
+
+    menuCommands.assign(commands.begin(), commands.end());
+    menuTarget = AppleTextInput::toPoints(target);
+    UIEditMenuConfiguration* configuration = [UIEditMenuConfiguration configurationWithIdentifier:nil sourcePoint:CGPointMake(CGRectGetMidX(menuTarget), CGRectGetMinY(menuTarget))];
+    [menu presentEditMenuWithConfiguration:configuration];
+    return YES;
+}
+
+- (void)hideMenu {
+    [menu dismissMenu];
+}
+
+- (BOOL)showsMenu {
+    return !menuCommands.empty();
+}
+
+- (BOOL)offers:(SEL)action {
+    return std::ranges::any_of(menuCommands, [action](TextInput::EditCommand command) { return AppleTextInput::getSelector(command) == action; });
+}
+
+// The commands that UIKit suggests carry the titles and images of the system in the language of the person, and each one the person picks goes to the engine, which carries it out on the field.
+- (UIMenu*)editMenuInteraction:(UIEditMenuInteraction*)interaction menuForConfiguration:(UIEditMenuConfiguration*)configuration suggestedActions:(NSArray<UIMenuElement*>*)suggestedActions {
+    NSMutableArray<UIMenuElement*>* children = [NSMutableArray array];
+    const std::uint64_t menuField = field;
+    for (const TextInput::EditCommand command : menuCommands) {
+        UICommand* suggested = [HaylenTextEditor findCommand:AppleTextInput::getSelector(command) in:suggestedActions];
+        if (suggested == nil) {
+            continue;
+        }
+
+        // clang-format off
+        [children addObject:[UIAction actionWithTitle:suggested.title image:suggested.image identifier:nil handler:^(UIAction*) {
+            BoundaryGuard::run("UIEditMenuInteraction", [&] { AppleTextInput::command(menuField, command); });
+        }]];
+        // clang-format on
+    }
+
+    return [UIMenu menuWithChildren:children];
+}
+
+- (CGRect)editMenuInteraction:(UIEditMenuInteraction*)interaction targetRectForConfiguration:(UIEditMenuConfiguration*)configuration {
+    return menuTarget;
+}
+
+- (void)editMenuInteraction:(UIEditMenuInteraction*)interaction willDismissMenuForConfiguration:(UIEditMenuConfiguration*)configuration animator:(id<UIEditMenuInteractionAnimating>)animator {
+    menuCommands.clear();
+}
+
++ (UICommand*)findCommand:(SEL)action in:(NSArray<UIMenuElement*>*)elements {
+    for (UIMenuElement* element in elements) {
+        if ([element isKindOfClass:UICommand.class] && static_cast<UICommand*>(element).action == action) {
+            return static_cast<UICommand*>(element);
+        }
+
+        if ([element isKindOfClass:UIMenu.class]) {
+            UICommand* found = [self findCommand:action in:static_cast<UIMenu*>(element).children];
+            if (found != nil) {
+                return found;
+            }
+        }
+    }
+
+    return nil;
+}
+#endif
 
 - (void)report {
     if (!editing || applying || current == nil) {
