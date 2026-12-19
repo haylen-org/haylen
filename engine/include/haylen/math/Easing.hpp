@@ -118,7 +118,7 @@ class Easing final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::math::Easing::Type> : EnumTable<haylen::math::Easing::Type> {
-    static constexpr std::array<Entry, 31> core::EnumNames<Type>::kNames{{
+    static constexpr std::array<Entry, 31> kNames{{
         {"linear", Value::Linear}, {"sineIn", Value::SineIn}, {"sineOut", Value::SineOut}, {"sineInOut", Value::SineInOut}, {"quadIn", Value::QuadIn}, {"quadOut", Value::QuadOut}, {"quadInOut", Value::QuadInOut}, {"cubicIn", Value::CubicIn}, {"cubicOut", Value::CubicOut}, {"cubicInOut", Value::CubicInOut}, {"quartIn", Value::QuartIn}, {"quartOut", Value::QuartOut}, {"quartInOut", Value::QuartInOut}, {"quintIn", Value::QuintIn}, {"quintOut", Value::QuintOut}, {"quintInOut", Value::QuintInOut}, {"expoIn", Value::ExpoIn}, {"expoOut", Value::ExpoOut}, {"expoInOut", Value::ExpoInOut}, {"circIn", Value::CircIn}, {"circOut", Value::CircOut}, {"circInOut", Value::CircInOut}, {"backIn", Value::BackIn}, {"backOut", Value::BackOut}, {"backInOut", Value::BackInOut}, {"elasticIn", Value::ElasticIn}, {"elasticOut", Value::ElasticOut}, {"elasticInOut", Value::ElasticInOut}, {"bounceIn", Value::BounceIn}, {"bounceOut", Value::BounceOut}, {"bounceInOut", Value::BounceInOut},
     }};
 };
