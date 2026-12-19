@@ -193,6 +193,22 @@ TEST_F(WindowsAccessibilityTest, SelectsTheRadioButtonThatIsChecked) {
     EXPECT_EQ(high, TRUE);
 }
 
+// An item of a menu is a menu item of UI Automation that Narrator invokes.
+TEST_F(WindowsAccessibilityTest, InvokesAMenuItem) {
+    const std::vector<AccessibilityElement> elements{{.id = 1, .role = Role::MenuItem, .label = "Rename", .actions = static_cast<std::uint8_t>(AccessibilityElement::Focus | AccessibilityElement::Activate)}};
+    tree->update(elements, 1, {800.0F, 600.0F});
+    VARIANT type{};
+    ASSERT_HRESULT_SUCCEEDED(getElement(1)->GetPropertyValue(UIA_ControlTypePropertyId, &type));
+    EXPECT_EQ(type.lVal, static_cast<LONG>(UIA_MenuItemControlTypeId));
+
+    const Microsoft::WRL::ComPtr<IInvokeProvider> rename = getPattern<IInvokeProvider>(1, UIA_InvokePatternId);
+    ASSERT_TRUE(rename);
+    EXPECT_HRESULT_SUCCEEDED(rename->Invoke());
+    ASSERT_EQ(requests.size(), 1U);
+    EXPECT_EQ(requests[0].element, 1U);
+    EXPECT_EQ(requests[0].action, AccessibilityElement::Activate);
+}
+
 TEST_F(WindowsAccessibilityTest, TellsTheFocusAndTheElementUnderAPoint) {
     Fragment focused;
     ASSERT_HRESULT_SUCCEEDED(tree->getRoot()->GetFocus(&focused));
