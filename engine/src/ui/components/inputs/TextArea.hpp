@@ -5,8 +5,8 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
-#include "ui/TextEditor.hpp"
 #include "ui/components/inputs/TextEntry.hpp"
+#include "ui/editing/TextEditor.hpp"
 
 namespace haylen::ui {
 
