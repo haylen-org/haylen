@@ -41,6 +41,7 @@ class ActionMapBinding final {
     using Operation = int (*)(lua_State*, haylen::input::ActionMap&, int);
 
     static constexpr std::array<std::string_view, 1> kMapOptions{"actions"};
+    static constexpr std::array<std::string_view, 2> kContextOptions{"priority", "enabled"};
 
     // Runs an operation on the map of the method call, whose arguments follow the map, or on the default map of the module function.
     template <Operation Run> static int onMap(lua_State* L);
@@ -59,6 +60,9 @@ class ActionMapBinding final {
     static int vector(lua_State* L, haylen::input::ActionMap& map, int first);
     static int consumePress(lua_State* L, haylen::input::ActionMap& map, int first);
     static int stepButtons(lua_State* L, haylen::input::ActionMap& map, int first);
+    static int setContext(lua_State* L, haylen::input::ActionMap& map, int first);
+    static int removeContext(lua_State* L, haylen::input::ActionMap& map, int first);
+    static int contexts(lua_State* L, haylen::input::ActionMap& map, int first);
 
     static int newActionMap(lua_State* L);
     static int actions(lua_State* L);

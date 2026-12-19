@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <span>
 #include <string>
 
 #include "haylen/assets/Manager.hpp"
@@ -165,6 +166,42 @@ int ActionMapBinding::stepButtons(lua_State* L, haylen::input::ActionMap& map, i
     return 1;
 }
 
+// Adds a context or changes the one with the same name with `setContext(name, {priority, enabled})`, where a context left out of the options keeps the priority 0 and is enabled.
+int ActionMapBinding::setContext(lua_State* L, haylen::input::ActionMap& map, int first) {
+    haylen::input::ActionMap::Context context{.name = std::string(lua::Stack::read<std::string_view>(L, first))};
+    if (!lua_isnoneornil(L, first + 1)) {
+        luaL_checktype(L, first + 1, LUA_TTABLE);
+        lua::Table::checkFields(L, first + 1, {kContextOptions});
+        lua::Table::readField(L, first + 1, "priority", context.priority);
+        lua::Table::readField(L, first + 1, "enabled", context.enabled);
+    }
+
+    map.setContext(std::move(context));
+    return 0;
+}
+
+int ActionMapBinding::removeContext(lua_State* L, haylen::input::ActionMap& map, int first) {
+    map.removeContext(lua::Stack::read<std::string_view>(L, first));
+    return 0;
+}
+
+int ActionMapBinding::contexts(lua_State* L, haylen::input::ActionMap& map, int) {
+    const std::span<const haylen::input::ActionMap::Context> list = map.getContexts();
+    lua_createtable(L, static_cast<int>(list.size()), 0);
+    for (std::size_t index = 0; index < list.size(); ++index) {
+        lua_createtable(L, 0, 3);
+        lua::Stack::push(L, list[index].name);
+        lua_setfield(L, -2, "name");
+        lua::Stack::push(L, list[index].priority);
+        lua_setfield(L, -2, "priority");
+        lua::Stack::push(L, list[index].enabled);
+        lua_setfield(L, -2, "enabled");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
 // Creates a map with `newActionMap({keyboard, mouse, gamepad, virtual, virtualPrefix, actions})`, which reads every device by default and loads the document or file of `actions` when it is given.
 int ActionMapBinding::newActionMap(lua_State* L) {
     haylen::input::ActionMap::Devices devices;
@@ -215,12 +252,12 @@ int ActionMapBinding::assignPressThreshold(lua_State* L) {
 }
 
 void ActionMapBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::input::ActionMap>(L).function("load", &onMap<&load>).function("save", &onMap<&save>).function("names", &onMap<&names>).function("define", &onMap<&define>).function("remove", &onMap<&remove>).function("clear", &onMap<&clear>).function("definition", &onMap<&definition>).function("down", &onMap<&readFlag<&haylen::input::ActionMap::isDown>>).function("pressed", &onMap<&readFlag<&haylen::input::ActionMap::isPressed>>).function("released", &onMap<&readFlag<&haylen::input::ActionMap::isReleased>>).function("value", &onMap<&value>).function("vector", &onMap<&vector>).function("stepDown", &onMap<&readFlag<&haylen::input::ActionMap::isStepDown>>).function("stepPressed", &onMap<&readFlag<&haylen::input::ActionMap::isStepPressed>>).function("stepReleased", &onMap<&readFlag<&haylen::input::ActionMap::isStepReleased>>).function("consumePress", &onMap<&consumePress>).function("stepButtons", &onMap<&stepButtons>).property("devices", &devices, &lua::Binding::native<&setDevices>).property("pressThreshold", &pressThreshold, &lua::Binding::native<&assignPressThreshold>).meta("__eq", &lua::Userdata::equal<haylen::input::ActionMap>).install();
+    lua::ClassBuilder<haylen::input::ActionMap>(L).function("load", &onMap<&load>).function("save", &onMap<&save>).function("names", &onMap<&names>).function("define", &onMap<&define>).function("remove", &onMap<&remove>).function("clear", &onMap<&clear>).function("definition", &onMap<&definition>).function("down", &onMap<&readFlag<&haylen::input::ActionMap::isDown>>).function("pressed", &onMap<&readFlag<&haylen::input::ActionMap::isPressed>>).function("released", &onMap<&readFlag<&haylen::input::ActionMap::isReleased>>).function("value", &onMap<&value>).function("vector", &onMap<&vector>).function("stepDown", &onMap<&readFlag<&haylen::input::ActionMap::isStepDown>>).function("stepPressed", &onMap<&readFlag<&haylen::input::ActionMap::isStepPressed>>).function("stepReleased", &onMap<&readFlag<&haylen::input::ActionMap::isStepReleased>>).function("consumePress", &onMap<&consumePress>).function("stepButtons", &onMap<&stepButtons>).function("setContext", &onMap<&setContext>).function("removeContext", &onMap<&removeContext>).function("contexts", &onMap<&contexts>).property("devices", &devices, &lua::Binding::native<&setDevices>).property("pressThreshold", &pressThreshold, &lua::Binding::native<&assignPressThreshold>).meta("__eq", &lua::Userdata::equal<haylen::input::ActionMap>).install();
 }
 
 void ActionMapBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newActionMap", &lua::Binding::native<&newActionMap>}, {"actions", &actions}, {"loadActions", &onDefault<&load>}, {"saveActions", &onDefault<&save>}, {"actionNames", &onDefault<&names>}, {"defineAction", &onDefault<&define>}, {"removeAction", &onDefault<&remove>}, {"clearActions", &onDefault<&clear>}, {"actionDefinition", &onDefault<&definition>}, {"setPressThreshold", &onDefault<&setPressThreshold>}, {"down", &onDefault<&readFlag<&haylen::input::ActionMap::isDown>>}, {"pressed", &onDefault<&readFlag<&haylen::input::ActionMap::isPressed>>}, {"released", &onDefault<&readFlag<&haylen::input::ActionMap::isReleased>>}, {"value", &onDefault<&value>}, {"vector", &onDefault<&vector>}, {"stepDown", &onDefault<&readFlag<&haylen::input::ActionMap::isStepDown>>}, {"stepPressed", &onDefault<&readFlag<&haylen::input::ActionMap::isStepPressed>>}, {"stepReleased", &onDefault<&readFlag<&haylen::input::ActionMap::isStepReleased>>}, {"consumePress", &onDefault<&consumePress>}, {nullptr, nullptr},
+        {"newActionMap", &lua::Binding::native<&newActionMap>}, {"actions", &actions}, {"loadActions", &onDefault<&load>}, {"saveActions", &onDefault<&save>}, {"actionNames", &onDefault<&names>}, {"defineAction", &onDefault<&define>}, {"removeAction", &onDefault<&remove>}, {"clearActions", &onDefault<&clear>}, {"actionDefinition", &onDefault<&definition>}, {"setPressThreshold", &onDefault<&setPressThreshold>}, {"down", &onDefault<&readFlag<&haylen::input::ActionMap::isDown>>}, {"pressed", &onDefault<&readFlag<&haylen::input::ActionMap::isPressed>>}, {"released", &onDefault<&readFlag<&haylen::input::ActionMap::isReleased>>}, {"value", &onDefault<&value>}, {"vector", &onDefault<&vector>}, {"stepDown", &onDefault<&readFlag<&haylen::input::ActionMap::isStepDown>>}, {"stepPressed", &onDefault<&readFlag<&haylen::input::ActionMap::isStepPressed>>}, {"stepReleased", &onDefault<&readFlag<&haylen::input::ActionMap::isStepReleased>>}, {"consumePress", &onDefault<&consumePress>}, {"setContext", &onDefault<&setContext>}, {"removeContext", &onDefault<&removeContext>}, {"contexts", &onDefault<&contexts>}, {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
 }
