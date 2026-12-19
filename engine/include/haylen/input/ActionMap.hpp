@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -68,7 +69,33 @@ class ActionMap final {
         [[nodiscard]] bool operator==(const Binding&) const = default;
     };
 
-    // One action of an action map document, such as `{"name": "jump", "type": "button", "bindings": ["key:space"], "buffer": 0.12}`. The buffer keeps a press available to `consumePress` for that many seconds of fixed steps after the step that first saw it.
+    // What turns the bindings of a button action into its presses, such as `{"type": "hold", "seconds": 0.5}`. A press goes down with its bindings, a release presses the action for one frame as its bindings let go, a hold once its bindings stayed down for the seconds, a tap for one frame as its bindings let go within the seconds, a double tap at the second press within the seconds of the first, and a chord while its bindings and every action it names are down.
+    struct Trigger {
+        enum class Type : std::uint8_t {
+            Press,
+            Release,
+            Hold,
+            Tap,
+            DoubleTap,
+            Chord,
+        };
+
+        Type type = Type::Press;
+        float seconds = 0.0F;
+        std::vector<std::string> actions{};
+
+        [[nodiscard]] static Trigger fromJson(const core::Json& json);
+        [[nodiscard]] core::Json toJson() const;
+
+        [[nodiscard]] static std::optional<Type> typeFromName(std::string_view text) noexcept;
+        [[nodiscard]] static std::string_view typeName(Type value) noexcept;
+        [[nodiscard]] bool operator==(const Trigger&) const = default;
+
+      private:
+        static const std::array<std::pair<std::string_view, Type>, 6> kTypeNames;
+    };
+
+    // One action of an action map document, such as `{"name": "jump", "type": "button", "bindings": ["key:space"], "buffer": 0.12}`. The buffer keeps a press available to `consumePress` for that many seconds of fixed steps after the step that first saw it. An action of a context reads its bindings only while its context is enabled and no enabled context of a higher priority binds the same control.
     struct Action {
         enum class Type : std::uint8_t {
             Button,
@@ -86,9 +113,17 @@ class ActionMap final {
         std::vector<Binding> left{};
         std::vector<Binding> right{};
         float buffer = 0.0F;
+        Trigger trigger{};
+        std::string context{};
+
+        // The names of the binding lists in the document, in the order of `getLists`.
+        static constexpr std::array<std::string_view, 7> kListNames{"bindings", "positive", "negative", "up", "down", "left", "right"};
 
         [[nodiscard]] static Action fromJson(const core::Json& json);
         [[nodiscard]] core::Json toJson() const;
+        [[nodiscard]] std::array<const std::vector<Binding>*, 7> getLists() const noexcept {
+            return {&bindings, &positive, &negative, &up, &down, &left, &right};
+        }
 
         [[nodiscard]] static std::optional<Type> typeFromName(std::string_view text) noexcept;
         [[nodiscard]] static std::string_view typeName(Type value) noexcept;
@@ -125,8 +160,25 @@ class ActionMap final {
         std::bitset<Input::kMaxGamepads> gamepads{};
     };
 
+    // A group of actions that the app turns on and off together, such as the actions of driving, whose priority decides which context reads a control that several contexts bind. Actions without a context read their bindings at the priority 0 and are always enabled.
+    struct Context {
+        std::string name;
+        int priority = 0;
+        bool enabled = true;
+
+        [[nodiscard]] bool operator==(const Context&) const = default;
+    };
+
     void load(const core::Json& document);
     [[nodiscard]] core::Json save() const;
+
+    // Adds a context or changes the one with the same name. An action whose control a change takes or gives back reads as up until its bindings let go. Throws `std::invalid_argument` for a context without a name.
+    void setContext(Context value);
+    // Throws `std::invalid_argument` while an action belongs to the context.
+    void removeContext(std::string_view name);
+    [[nodiscard]] std::span<const Context> getContexts() const noexcept {
+        return contexts;
+    }
 
     void define(Action action);
     void remove(std::string_view name);
@@ -145,7 +197,7 @@ class ActionMap final {
     }
     // Takes a threshold above 0 and up to 1 and throws `std::invalid_argument` for any other value.
     void setPressThreshold(float value);
-    // Blocked input, such as during a scene change or while the app is halted, reads every action as up. An action still down when input returns stays up until its bindings let go, so a key held across a scene change never reads as a second press.
+    // Blocked input, such as during a scene change or while the app is halted, reads every action as up. An action still down when input returns stays up until its bindings let go, so a key held across a scene change never reads as a second press. The triggers measure time by the seconds of the frame of the input.
     void update(const Input& input, const VirtualInput& virtualInput, bool blocked);
 
     // A key or gamepad button pressed while the UI captures it stays with the UI until it is released, and every binding reads it as up meanwhile, and so does a mouse button pressed while the UI owns the pointer. A press the game took stays with the game the same way, also when the pointer passes over the UI. An axis is pressed while it leans past the press threshold, and a captured axis also holds the stick it belongs to.
@@ -194,9 +246,29 @@ class ActionMap final {
         bool buffered = false;
         bool bufferStepped = false;
         float bufferAge = 0.0F;
+        bool bound = false;
+        float boundSeconds = 0.0F;
+        bool tapped = false;
+        float sinceTap = 0.0F;
+        bool doubled = false;
+        bool enabled = true;
+        bool settling = false;
+        // One flag for each binding of the lists of the action, in the order of `Action::getLists`, set for a binding whose control an enabled context of a higher priority binds.
+        std::vector<std::uint8_t> shadowed{};
     };
 
+    void updateAction(State& state, const Input& input, const VirtualInput& virtualInput, bool blocked);
+    [[nodiscard]] bool applyTrigger(State& state, bool bound, float seconds) const noexcept;
     void trackStepEdges(State& state, bool blocked) noexcept;
+    void refreshContexts();
+    void requireContext(const Action& action) const;
+    [[nodiscard]] const Context* findContext(std::string_view name) const noexcept;
+    [[nodiscard]] int getPriority(const Action& action) const noexcept;
+    [[nodiscard]] bool isEnabled(const Action& action) const noexcept;
+    [[nodiscard]] bool isTaken(const Binding& binding, int priority) const noexcept;
+    [[nodiscard]] static bool overlaps(const Binding& first, const Binding& second) noexcept;
+    [[nodiscard]] static std::optional<bool> getStickOfAxis(GamepadAxis axis) noexcept;
+    [[nodiscard]] static Context readContext(const core::Json& entry);
 
     // Lua hands an empty table over as an empty object, which reads as an empty list.
     [[nodiscard]] static bool isList(const core::Json& value) noexcept;
@@ -212,13 +284,14 @@ class ActionMap final {
     [[nodiscard]] math::Vec2 getBindingVector(const Binding& binding, const Input& input, const VirtualInput& virtualInput) const noexcept;
     [[nodiscard]] math::Vec2 getTilt(const Input& input) const noexcept;
     [[nodiscard]] static math::Vec4 getControl(const Binding& binding, const Input& input) noexcept;
-    [[nodiscard]] float getStrongest(const std::vector<Binding>& list, const Input& input, const VirtualInput& virtualInput) const noexcept;
+    [[nodiscard]] float getStrongest(const std::vector<Binding>& list, const std::uint8_t* shadowed, const Input& input, const VirtualInput& virtualInput) const noexcept;
     [[nodiscard]] std::string_view getVirtualName(const Binding& binding) const noexcept;
     [[nodiscard]] const State* find(std::string_view name) const noexcept;
     [[nodiscard]] bool isStickCaptured(std::size_t index, bool right) const noexcept;
     void holdCaptured(const Input& input) noexcept;
 
     std::vector<State> actions;
+    std::vector<Context> contexts;
     Devices devices;
     mutable std::string virtualName;
     float pressThreshold = 0.5F;

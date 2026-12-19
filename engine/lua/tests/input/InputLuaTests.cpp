@@ -146,6 +146,34 @@ TEST_F(InputLuaTest, FiltersTheInputBeforeTheAppReadsIt) {
     EXPECT_NE(lua("input.addFilter(5)").find("error: "), std::string::npos);
 }
 
+// The actions take triggers and contexts from Lua: a hold presses its action once the key stayed down, and the context that is enabled with a higher priority takes the key from the other one.
+TEST_F(InputLuaTest, ActionsTakeTriggersAndContexts) {
+    haylen::core::Engine& engine = fixture.engine();
+    // clang-format off
+    lua(R"(
+        input.setContext('driving', {priority = 10, enabled = false})
+        input.defineAction({name = 'jump', type = 'button', bindings = {'key:space'}})
+        input.defineAction({name = 'charge', type = 'button', bindings = {'key:space'}, trigger = {type = 'hold', seconds = 0.05}})
+        input.defineAction({name = 'brake', type = 'button', bindings = {'key:space'}, context = 'driving'})
+    )");
+    // clang-format on
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::Space));
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(input.down('jump')) .. ' ' .. tostring(input.down('brake'))"), "true false");
+    fixture.frames(10);
+    EXPECT_EQ(lua("return tostring(input.down('charge'))"), "true");
+
+    lua("input.setContext('driving', {priority = 10})");
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyUp, haylen::input::Key::Space));
+    fixture.frames(1);
+    engine.handleEvent(makeKeyEvent(haylen::platform::Event::Type::KeyDown, haylen::input::Key::Space));
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(input.down('jump')) .. ' ' .. tostring(input.down('brake'))"), "false true");
+    EXPECT_EQ(lua("local list = input.contexts() return list[1].name .. ' ' .. list[1].priority .. ' ' .. tostring(list[1].enabled)"), "driving 10 true");
+    EXPECT_NE(lua("input.removeContext('driving')").find("still holds the action \"brake\""), std::string::npos);
+    EXPECT_NE(lua("input.setContext('driving', {order = 1})").find("Unknown option \"order\"."), std::string::npos);
+}
+
 // Two users pair with two gamepads, each reads the presses of its own gamepad alone, and each hears when its gamepad leaves and comes back.
 TEST_F(InputLuaTest, PairsTwoUsersWithTwoGamepads) {
     fixture.host().setGamepad(0, {.connected = true});
