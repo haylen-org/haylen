@@ -190,6 +190,7 @@ set(HAYLEN_TEST_SOURCES
   core/SignalTests.cpp
   core/TweenTests.cpp
   core/TypeRegistryTests.cpp
+  core/VariantJsonTests.cpp
   core/VariantTests.cpp
   core/WindowShapeTests.cpp
   debug/ConsoleTests.cpp
