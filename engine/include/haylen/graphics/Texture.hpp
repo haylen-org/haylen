@@ -84,17 +84,7 @@ class Texture final {
     Texture() = default;
     explicit Texture(std::shared_ptr<TextureResource> value) noexcept : resource(std::move(value)) {}
 
-    // Resolves the filter names `nearest` and `linear` and the wrap names `clamp`, `repeat` and `mirror`.
-    [[nodiscard]] static std::optional<Filter> filterFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view filterName(Filter value) noexcept;
-    [[nodiscard]] static std::optional<Wrap> wrapFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view wrapName(Wrap value) noexcept;
-    [[nodiscard]] static std::optional<BorderColor> borderColorFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view borderColorName(BorderColor value) noexcept;
-    [[nodiscard]] static std::optional<ColorSpace> colorSpaceFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view colorSpaceName(ColorSpace value) noexcept;
-
-    // The name of a type of texture from `gpu::Device::kTextureTypeNames`: `flat`, `array`, `volume`, `cube` or `cubeArray`.
+    // The name of a type of texture from `core::EnumNames<gpu::Device::TextureType>::kNames`: `flat`, `array`, `volume`, `cube` or `cubeArray`.
     [[nodiscard]] static std::string_view typeName(gpu::Device::TextureType value) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept {

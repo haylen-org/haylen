@@ -343,8 +343,8 @@ TEST_P(GpuPassTest, ResolvesDepthByEachModeOfTheDevice) {
     const Device::Sampler sampler = device().makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest, .compare = Device::CompareFunction::LessEqual});
     const std::array<float, 4> lookup{0.0F, 0.0F, 0.8F, 1.0F};
 
-    std::array<int, Device::kDepthResolveNames.size()> nearEdges{};
-    for (const auto& [name, mode] : Device::kDepthResolveNames) {
+    std::array<int, core::EnumNames<Device::DepthResolve>::kNames.size()> nearEdges{};
+    for (const auto& [name, mode] : core::EnumNames<Device::DepthResolve>::kNames) {
         if (!capabilities().hasDepthResolve(mode)) {
             continue;
         }

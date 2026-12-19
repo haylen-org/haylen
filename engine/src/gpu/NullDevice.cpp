@@ -30,7 +30,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.multisampledTextures = true;
     capabilities.depthLayers = true;
     capabilities.memorylessAttachments = true;
-    for (const auto& [name, mode] : kDepthResolveNames) {
+    for (const auto& [name, mode] : core::EnumNames<DepthResolve>::kNames) {
         capabilities.depthResolves |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(mode));
     }
 

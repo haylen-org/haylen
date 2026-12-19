@@ -260,7 +260,6 @@ class Device final {
     void validateAttachments(const RenderTarget::Options& attachments) const;
     void validateSamples(gpu::Device::PixelFormat format, int samples) const;
     [[nodiscard]] static std::string_view getDepthResolveName(gpu::Device::DepthResolve mode) noexcept;
-    [[nodiscard]] static std::string_view getFormatName(gpu::Device::PixelFormat format) noexcept;
 
     std::unique_ptr<DeviceState> state;
 };

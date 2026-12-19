@@ -437,9 +437,9 @@ int GraphicsBinding::capabilities(lua_State* L) {
     lua::Stack::push(L, device.depthRange);
     lua_setfield(L, -2, "depthRange");
     setField(L, "independentBlend", device.independentBlend);
-    lua_createtable(L, static_cast<int>(haylen::gpu::Device::kDepthResolveNames.size()), 0);
+    lua_createtable(L, static_cast<int>(haylen::core::EnumNames<haylen::gpu::Device::DepthResolve>::kNames.size()), 0);
     int resolves = 0;
-    for (const auto& [name, mode] : haylen::gpu::Device::kDepthResolveNames) {
+    for (const auto& [name, mode] : haylen::core::EnumNames<haylen::gpu::Device::DepthResolve>::kNames) {
         if (device.hasDepthResolve(mode)) {
             lua::Stack::push(L, name);
             lua_rawseti(L, -2, ++resolves);
