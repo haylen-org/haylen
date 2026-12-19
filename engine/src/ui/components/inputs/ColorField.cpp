@@ -63,7 +63,7 @@ void ColorField::render(Context& context, const math::Rect&) {
 
     const float padding = context.getMetric(Theme::Metric::PanelPadding);
     const float height = measureSquare(context) + context.getMetric(Theme::Metric::ItemSpacing) + context.getMetric(Theme::Metric::ControlHeight);
-    const std::optional<math::Rect> box = popup.begin(context, "##picker", ImGuiWindowFlags_None, padding, {kPickerWidth, height}, field, kPickerWidth);
+    const std::optional<math::Rect> box = popup.begin(context, "##picker", padding, {kPickerWidth, height}, field, kPickerWidth);
     if (!box) {
         channelItems.fill(0);
         return;
@@ -202,7 +202,6 @@ bool ColorField::describeChannels(Context& context, const Parts& parts) {
         const ImGuiID item = ImGui::GetID(kChannelItems[index]);
         channelItems[index] = item;
         context.getFocus().addTarget(item, *areas[index]);
-        Widgets::showFocusRing(context, *areas[index], item, 0.0F);
 
         const auto channel = static_cast<Channel>(index);
         std::string& shown = context.getFrameText();
@@ -352,7 +351,26 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
     }
 
     TextEditor::paintAlone(painter, context, entryLook);
+
+    // The rings of the channel and of the text that hold the focus paint over the picker, since the layers of the field lie under its popup.
+    const std::array<std::optional<math::Rect>, kChannelCount> areas{parts.square, parts.square, parts.hue, parts.opacity};
+    for (std::size_t index = 0; index < kChannelCount; ++index) {
+        if (areas[index]) {
+            paintFocusRing(painter, context, *areas[index], channelItems[index], 0.0F);
+        }
+    }
+
+    paintFocusRing(painter, context, parts.text, entryItem, context.getMetric(Theme::Metric::ControlRadius));
     context.play(list);
+}
+
+void ColorField::paintFocusRing(Painter& painter, Context& context, const math::Rect& area, ImGuiID item, float radius) const {
+    if (item == 0 || !context.getFocus().isRingShown(item)) {
+        return;
+    }
+
+    const graphics2d::Box2D::Outline& outline = getPartStyle("focusRing").box.outline;
+    Widgets::paintFocusRing(painter, context, area.expanded(outline.offset + outline.width), radius, false, outline);
 }
 
 // A marker is a white line across the bar at a share of its height, edged in dark so it shows on every color.
