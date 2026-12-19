@@ -307,7 +307,7 @@ An `Animator3D` is the handle of the `animator` component of a 3D node, which pl
 | `time` | number | read and write | The time in the clip, as `ClipPlayer3D` has it, or the time the next clip starts at while none plays. |
 | `speed` | number | read and write | How fast it plays, negative to play backward. |
 | `paused` | boolean | read and write | Whether the time stands still. |
-| `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The animator property "loop" takes "loop", "once" or "pingPong".` when set through the component. |
+| `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The property "loop" of "AnimatorComponent3D" has no value named "<name>".` when set through the component. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
 | `skeleton` | Skeleton3D or nil | read and write | The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest, and nil takes the pose away. |
 | `clips` | list of Clip3D | read | The clips of the animator, in the order they joined it. |
@@ -376,9 +376,9 @@ A component of the type `boneAttachment` of [`haylen.nodes3d`](nodes3d.md) place
 | --- | --- | --- | --- |
 | `bone` | string | `''` | The name of the bone it follows. |
 | `offsetPosition` | vec3 | `{0, 0, 0}` | The offset in meters in the space of the bone. |
-| `offsetRotation` | quat | no turn | The turn from the bone. A rotation without a length raises `The bone attachment property "offsetRotation" takes a rotation with a length.`. |
+| `offsetRotation` | quat | no turn | The turn from the bone. A rotation without a length raises `The "boneAttachment" component property "offsetRotation" takes a rotation with a length.`. |
 
-Another property raises `A bone attachment has no property "<name>". It takes "bone", "offsetPosition" and "offsetRotation".`. An attachment without its bone stays where it is and logs `The bone attachment of "<path>" finds no animator above it whose skeleton holds the bone "<bone>", so it stays where it is.` once.
+Another property raises `The "boneAttachment" component has no property "<name>".`. An attachment without its bone stays where it is and logs `The bone attachment of "<path>" finds no animator above it whose skeleton holds the bone "<bone>", so it stays where it is.` once.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -661,9 +661,9 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The morph target "<name>" holds <count> differences of an attribute for its <vertices> vertices.` | The differences of a target do not match its vertices. |
 | `The morph target "<name>" has the name of another target, while each target needs a name of its own.` | Two targets share a name. |
 | `The options "normals" and "morphedNormals" come together, and so do "tangents" and "morphedTangents".` | `targets:apply` got one of a pair. |
-| `An animator has no property "<name>". It takes "clip", "time", "speed", "loop" and "paused".` | An animator component gets a property it lacks. |
+| `The "animator" component has no property "<name>".` | An animator component gets a property it lacks. |
 | `The animator of "<path>" holds no clip named "<name>". Add the clip to the animator first.` | An animator is set to play a clip it lacks. |
 | `The animator of "<path>" holds a clip named "<name>" already.` | An animator gets a second clip of one name. |
 | `A clip that joins an animator needs a name, which the animator plays it by.` | An animator gets a clip without a name. |
 | `The animator has no skeleton, so it has no pose. Give it one with "skeleton" first.` | `animator:modelMatrix` runs without a skeleton. |
-| `A bone attachment has no property "<name>". It takes "bone", "offsetPosition" and "offsetRotation".` | A bone attachment component gets a property it lacks. |
+| `The "boneAttachment" component has no property "<name>".` | A bone attachment component gets a property it lacks. |

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -10,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "3d/physics/ComponentValues3D.hpp"
 #include "haylen/3d/nodes/ComponentStore3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backend.hpp"
@@ -19,11 +17,24 @@
 
 namespace haylen::physics3d {
 
-VehicleComponent3D::VehicleComponent3D(std::shared_ptr<const TreeWorlds3D> attachments, std::shared_ptr<const VehicleWheelComponent3D> wheels)
-    : properties{
-          Property{.name = "drive", .kind = Kind::String, .defaultValue = "wheels", .description = "How the vehicle drives: \"wheels\" for a car or a motorcycle, or \"tracks\"."}, Property{.name = "size", .kind = Kind::Vec3, .defaultValue = {1.8F, 0.6F, 4.0F}, .description = "The size of the box of the chassis, in meters."}, Property{.name = "mass", .kind = Kind::Number, .defaultValue = 1500.0F, .description = "The mass of the chassis, in kilograms."}, Property{.name = "centerOfMass", .kind = Kind::Vec3, .defaultValue = {0.0F, -0.3F, 0.0F}, .description = "The center of mass in the space of the node, in meters, which a car keeps low."}, Property{.name = "maxTorque", .kind = Kind::Number, .defaultValue = 500.0F, .description = "The most torque of the engine, in newton meters."}, Property{.name = "gearbox", .kind = Kind::String, .defaultValue = "automatic", .description = "The mode of the gearbox: \"automatic\" or \"manual\"."}, Property{.name = "lean", .kind = Kind::Boolean, .defaultValue = false, .description = "Whether the vehicle is a motorcycle of two wheels, front wheel first, that leans into its turns."}, Property{.name = "antiRollStiffness", .kind = Kind::Number, .defaultValue = 20000.0F, .description = "The stiffness of the anti-roll bar of each axle, in newtons per meter, 0 for none."}, Property{.name = "steeringSpeed", .kind = Kind::Number, .defaultValue = 1.5F, .description = "How fast the wheels steer toward the input, in radians per second."}, Property{.name = "maxPitchRollAngle", .kind = Kind::Number, .defaultValue = math::Math::kPi, .description = "How far the vehicle pitches or rolls, in radians."},
-      },
-      worlds(std::move(attachments)), wheelType(std::move(wheels)) {}
+VehicleComponent3D::VehicleComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds3D> attachments, std::shared_ptr<const VehicleWheelComponent3D> wheels) : ComponentType3D(describe<Settings>(types)), worlds(std::move(attachments)), wheelType(std::move(wheels)) {}
+
+void VehicleComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    constexpr core::TypeDescriptor::Flags kSaved{.serialize = true, .inspect = true};
+    // clang-format off
+    type.name("VehicleComponent3D")
+        .field<&Settings::drive>("drive", {.flags = kSaved})
+        .field<&Settings::size>("size", {.flags = kSaved, .unit = "meters"})
+        .field<&Settings::mass>("mass", {.flags = kSaved, .unit = "kilograms"})
+        .field<&Settings::centerOfMass>("centerOfMass", {.flags = kSaved, .unit = "meters"})
+        .field<&Settings::maxTorque>("maxTorque", {.flags = kSaved, .unit = "newton meters"})
+        .field<&Settings::gearbox>("gearbox", {.flags = kSaved})
+        .field<&Settings::lean>("lean", {.flags = kSaved})
+        .field<&Settings::antiRollStiffness>("antiRollStiffness", {.flags = kSaved, .unit = "newton meters per radian"})
+        .field<&Settings::steeringSpeed>("steeringSpeed", {.flags = kSaved, .unit = "radians per second"})
+        .field<&Settings::maxPitchRollAngle>("maxPitchRollAngle", {.flags = kSaved, .unit = "radians"});
+    // clang-format on
+}
 
 VehicleComponent3D::Target VehicleComponent3D::find(const nodes3d::Component3D& component) {
     const nodes3d::Node3D& node = component.getNode();
@@ -36,7 +47,7 @@ std::unique_ptr<nodes3d::ComponentPool3D> VehicleComponent3D::createPool(nodes3d
     return std::make_unique<Pool>(*this, tree);
 }
 
-VehicleComponent3D::Pool::Pool(const VehicleComponent3D& type, nodes3d::NodeTree3D& owner) noexcept : worlds(type.worlds), wheelType(type.wheelType), clock(type.clock), tree(owner) {}
+VehicleComponent3D::Pool::Pool(const VehicleComponent3D& componentType, nodes3d::NodeTree3D& owner) noexcept : ComponentPool3D(componentType), worlds(componentType.worlds), wheelType(componentType.wheelType), clock(componentType.clock), tree(owner) {}
 
 VehicleComponent3D::Pool::~Pool() {
     for (const std::unique_ptr<Vehicle>& vehicle : vehicles) {
@@ -44,15 +55,12 @@ VehicleComponent3D::Pool::~Pool() {
     }
 }
 
-void VehicleComponent3D::Pool::add(const nodes3d::Node3D& node, const core::Json& options) {
-    if (!options.is_object()) {
-        throw std::invalid_argument("The options of a vehicle are an object of its properties.");
-    }
-
+void VehicleComponent3D::Pool::add(const nodes3d::Node3D& node, std::span<const Value> values) {
     auto vehicle = std::make_unique<Vehicle>();
     vehicle->node = node;
-    for (const auto& [property, value] : options.items()) {
-        write(vehicle->settings, property, value);
+    for (const Value& value : values) {
+        requireFinite(*value.property, value.value);
+        value.property->write(&vehicle->settings, value.value);
     }
 
     vehicles.push_back(std::move(vehicle));
@@ -64,29 +72,17 @@ void VehicleComponent3D::Pool::remove(std::size_t index) {
     vehicles.pop_back();
 }
 
-core::Json VehicleComponent3D::Pool::get(std::size_t index, std::string_view property) const {
-    return read(vehicles[index]->settings, property);
+core::Variant VehicleComponent3D::Pool::get(std::size_t index, const core::TypeDescriptor::Property& property) const {
+    return property.read(&vehicles[index]->settings);
 }
 
-void VehicleComponent3D::Pool::set(std::size_t index, std::string_view property, const core::Json& value) {
+void VehicleComponent3D::Pool::set(std::size_t index, const core::TypeDescriptor::Property& property, const core::Variant& value) {
+    requireFinite(property, value);
     Vehicle& vehicle = *vehicles[index];
     Settings changed = vehicle.settings;
-    write(changed, property, value);
+    property.write(&changed, value);
     vehicle.changed = vehicle.changed || changed != vehicle.settings;
     vehicle.settings = changed;
-}
-
-core::Json VehicleComponent3D::Pool::save(std::size_t index) const {
-    const Settings& settings = vehicles[index]->settings;
-    core::Json options = core::Json::object();
-    for (const std::string_view property : {"drive", "size", "centerOfMass", "gearbox", "lean"}) {
-        options[std::string(property)] = read(settings, property);
-    }
-    for (const auto& [name, member] : kNumbers) {
-        options[std::string(name)] = settings.*member;
-    }
-
-    return options;
 }
 
 // A vehicle builds once its tree has a world, builds again when it or its wheels changed, and then places its nodes. A vehicle whose tree lost its world lets go of what it built.
@@ -120,61 +116,6 @@ void VehicleComponent3D::Pool::apply(Vehicle& vehicle) {
     if (vehicle.tracked) {
         vehicle.tracked->setInput({.forward = input.forward, .leftRatio = input.leftRatio, .rightRatio = input.rightRatio, .brake = input.brake});
     }
-}
-
-void VehicleComponent3D::Pool::write(Settings& settings, std::string_view property, const core::Json& value) {
-    const auto number = std::ranges::find(kNumbers, property, &std::pair<std::string_view, float Settings::*>::first);
-    if (number != kNumbers.end()) {
-        settings.*number->second = ComponentValues3D::readNumber("vehicle", property, value);
-        return;
-    }
-    if (property == "drive") {
-        settings.drive = ComponentValues3D::readName<Drive>("vehicle", property, value);
-        return;
-    }
-    if (property == "size" || property == "centerOfMass") {
-        (property == "size" ? settings.size : settings.centerOfMass) = ComponentValues3D::readVector("vehicle", property, value);
-        return;
-    }
-    if (property == "lean") {
-        settings.lean = ComponentValues3D::readBoolean("vehicle", property, value);
-        return;
-    }
-    if (property == "gearbox") {
-        const std::optional<VehicleGearbox3D::Mode> mode = value.is_string() ? core::EnumNames<VehicleGearbox3D::Mode>::fromName(value.get<std::string>()) : std::nullopt;
-        if (!mode) {
-            throw std::invalid_argument("The vehicle property \"gearbox\" takes one of \"automatic\" or \"manual\".");
-        }
-
-        settings.gearbox = *mode;
-        return;
-    }
-
-    throw std::invalid_argument(ComponentValues3D::unknown("vehicle", property));
-}
-
-core::Json VehicleComponent3D::Pool::read(const Settings& settings, std::string_view property) {
-    const auto number = std::ranges::find(kNumbers, property, &std::pair<std::string_view, float Settings::*>::first);
-    if (number != kNumbers.end()) {
-        return settings.*number->second;
-    }
-    if (property == "drive") {
-        return core::EnumNames<Drive>::name(settings.drive);
-    }
-    if (property == "size") {
-        return ComponentValues3D::write(settings.size);
-    }
-    if (property == "centerOfMass") {
-        return ComponentValues3D::write(settings.centerOfMass);
-    }
-    if (property == "lean") {
-        return settings.lean;
-    }
-    if (property == "gearbox") {
-        return core::EnumNames<VehicleGearbox3D::Mode>::name(settings.gearbox);
-    }
-
-    throw std::invalid_argument(ComponentValues3D::unknown("vehicle", property));
 }
 
 // The vehicles go before the world they hold, which they keep alive until then.
@@ -346,32 +287,36 @@ TrackedVehicle3D::Options VehicleComponent3D::Pool::trackedOptions(const Vehicle
     return options;
 }
 
-void VehicleComponent3D::Pool::readTireFriction(std::string_view property, const core::Json& value, std::vector<math::Vec2>& target) {
-    if (value.is_null()) {
+void VehicleComponent3D::Pool::readTireFriction(std::string_view property, const core::Variant& value, std::vector<math::Vec2>& target) {
+    if (value.isNil()) {
         return;
     }
 
-    const auto isPoint = [](const core::Json& point) { return point.is_array() && point.size() == 2 && point[0].is_number() && point[1].is_number(); };
-    if (!value.is_array() || !std::ranges::all_of(value, isPoint)) {
+    const auto isPoint = [](const core::Variant& point) { return point.getKind() == core::Variant::Kind::List && point.getList().size() == 2 && isNumber(point.getList()[0]) && isNumber(point.getList()[1]); };
+    if (value.getKind() != core::Variant::Kind::List || !std::ranges::all_of(value.getList(), isPoint)) {
         throw std::invalid_argument("The \"" + std::string(property) + "\" of a tire is a curve of {slip, friction} points, such as {{0, 0}, {0.05, 1.2}, {0.35, 1}}.");
     }
 
     target.clear();
-    for (const core::Json& point : value) {
-        target.push_back({point[0].get<float>(), point[1].get<float>()});
+    for (const core::Variant& point : value.getList()) {
+        target.push_back({static_cast<float>(point.getList()[0].getNumber()), static_cast<float>(point.getList()[1].getNumber())});
     }
 }
 
-void VehicleComponent3D::Pool::readTrackFriction(std::string_view property, const core::Json& value, float& target) {
-    if (value.is_null()) {
+void VehicleComponent3D::Pool::readTrackFriction(std::string_view property, const core::Variant& value, float& target) {
+    if (value.isNil()) {
         return;
     }
 
-    if (!value.is_number()) {
+    if (!isNumber(value)) {
         throw std::invalid_argument("The \"" + std::string(property) + "\" of a wheel of a track is one number.");
     }
 
-    target = value.get<float>();
+    target = static_cast<float>(value.getNumber());
+}
+
+bool VehicleComponent3D::Pool::isNumber(const core::Variant& value) noexcept {
+    return value.getKind() == core::Variant::Kind::Number || value.getKind() == core::Variant::Kind::Integer;
 }
 
 void VehicleComponent3D::Pool::place(Vehicle& vehicle) const {
