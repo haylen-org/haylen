@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -14,6 +15,7 @@
 #include "graphics/ShaderResource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
+#include "haylen/io/MemoryReader.hpp"
 
 namespace haylen::graphics {
 
@@ -54,15 +56,19 @@ int Shader::getComponentCount(UniformType type) noexcept {
     return 1;
 }
 
-Shader Shader::parse(std::vector<std::uint8_t> bytes, std::string_view file) {
+Shader Shader::open(std::unique_ptr<io::PackageReader> reader, std::string_view file) {
     auto resource = std::make_shared<ShaderResource>();
     try {
-        resource->read(ShaderPackage::read(std::move(bytes)));
+        resource->read(ShaderPackage::open(std::move(reader)));
     } catch (const ShaderPackageError& error) {
         throw ShaderPackageError(error.getProblem(), file);
     }
 
     return Shader(std::move(resource));
+}
+
+Shader Shader::parse(std::vector<std::uint8_t> bytes, std::string_view file) {
+    return open(std::make_unique<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes))), file);
 }
 
 Shader Shader::parse(std::span<const std::uint8_t> bytes, std::string_view file) {
