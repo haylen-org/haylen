@@ -633,7 +633,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/ActionMap.cpp
   src/input/ActionMaps.cpp
   src/input/AppTextField.cpp
-  src/input/CommandBuffer.cpp
   src/input/ControlPath.cpp
   src/input/Controls.cpp
   src/input/Filters.cpp

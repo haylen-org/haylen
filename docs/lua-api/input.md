@@ -1371,8 +1371,9 @@ A button action is down while its bindings are down, unless its `trigger` change
 | `'tap'` | `seconds` | For one frame, when the bindings let go within `seconds` of going down. |
 | `'doubleTap'` | `seconds` | When the bindings go down a second time within `seconds` of the first time, until they let go. |
 | `'chord'` | `actions` | While the bindings are down and every action of the list is down too, such as a modifier. |
+| `'sequence'` | `actions`, `seconds` and `priority` | For one fixed step, when the actions of the list were pressed in that order within `seconds`, as the [sequences](#sequences) explain. |
 
-The `seconds` are a number above `0`. The `actions` of a chord name other actions of the map, and the map updates every chord after the actions without one, so a chord reads the actions of the same frame.
+The `seconds` are a number above `0`, or from `0` for a sequence. The `actions` of a chord name other actions of the map, and the map updates every chord after the actions without one, so a chord reads the actions of the same frame.
 
 ```lua
 local input = require('haylen.input')
@@ -1381,6 +1382,31 @@ input.defineAction({name = 'interact', type = 'button', bindings = {'key:e', 'bu
 input.defineAction({name = 'drop', type = 'button', bindings = {'key:e', 'button:west'}, trigger = {type = 'hold', seconds = 0.6}})
 input.defineAction({name = 'modifier', type = 'button', bindings = {'key:leftControl'}})
 input.defineAction({name = 'quickSave', type = 'button', bindings = {'key:s'}, trigger = {type = 'chord', actions = {'modifier'}}})
+```
+
+### Sequences
+
+A sequence action has no bindings. The map presses it in its step state alone, on the fixed step where the actions of its list were pressed in that order, the first and the last of them within its `seconds` of steps, with no other action that a sequence names pressed between them. A sequence of `seconds = 0` needs every press on one step, as a jump attack does. The action is down for that one step, released on the next one, and its press waits for [`consumePress`](#inputconsumepressaction) through its `buffer`. Read it with [`input.stepPressed`](#inputsteppressedaction) or `consumePress` in `fixedUpdate`, since it never goes down in a frame.
+
+- Of the sequences that complete on one step, the one of the highest `priority` presses, a whole number that is `0` by default, and the one defined first wins a tie.
+- The sequence that presses takes the buffered presses of the actions it names, so the attack that ends a special acts no more.
+- The [`directions`](#mapdirections) of a map name its back and forward actions, which the sequences read the other way round while the [`facing`](#mapfacing) is negative.
+- A [`frozen`](#mapfrozen) map keeps the age of its buffered presses, and a recording [plays](#mapplayplayback-options) into a map to replay its sequences.
+
+```lua
+local input = require('haylen.input')
+
+local fighter = input.newActionMap({gamepad = 1, actions = {
+    actions = {
+        {name = 'left', type = 'button', bindings = {'button:dpadLeft'}},
+        {name = 'right', type = 'button', bindings = {'button:dpadRight'}},
+        {name = 'defend', type = 'button', bindings = {'button:east'}},
+        {name = 'attack', type = 'button', bindings = {'button:west'}, buffer = 0.1},
+        {name = 'dash', type = 'button', trigger = {type = 'sequence', actions = {'right', 'right'}, seconds = 0.2, priority = 1}},
+        {name = 'special', type = 'button', buffer = 0.1, trigger = {type = 'sequence', actions = {'defend', 'right', 'attack'}, seconds = 0.4, priority = 3}},
+    },
+    directions = {back = 'left', forward = 'right'},
+}})
 ```
 
 ### Contexts
@@ -1405,7 +1431,7 @@ end
 
 ### Documents
 
-An action map document is a table, or a JSON file, with an `actions` list and an optional `contexts` list. Each action has a `name`, a `type`, the binding lists of its type, an optional [`trigger`](#triggers), an optional [`context`](#contexts), and an optional `buffer` in seconds, `0` by default. Each context has a `name` and an optional `priority` and `enabled`. The buffer keeps a press ready for [`input.consumePress`](#inputconsumepressaction) that long after the first fixed step that saw it. A buffer that is not a number from `0` raises `The buffer of an action must be a number of seconds from 0.`.
+An action map document is a table, or a JSON file, with an `actions` list, an optional `contexts` list and optional [`directions`](#mapdirections). Each action has a `name`, a `type`, the binding lists of its type, an optional [`trigger`](#triggers), an optional [`context`](#contexts), and an optional `buffer` in seconds, `0` by default. Each context has a `name` and an optional `priority` and `enabled`. The buffer keeps a press ready for [`input.consumePress`](#inputconsumepressaction) that long after the first fixed step that saw it. A buffer that is not a number from `0` raises `The buffer of an action must be a number of seconds from 0.`.
 
 ```json
 {
@@ -2002,7 +2028,7 @@ scene.push({
 
 ### map:stepButtons(list)
 
-Returns one integer for the current fixed step. Its bit `n - 1` is set when the action `list[n]` is down in the step, as `map:stepDown` tells. Command buffers, recordings and bots keep this one number per player and step. The list holds at most 32 action names, and a name that the map does not define reads as up. A longer list raises a bad argument error with `at most 32 actions fit in the buttons of a step`, and an entry that is not a string raises `The list of the buttons of a step holds action names, and entry <n> is not one.`.
+Returns one integer for the current fixed step. Its bit `n - 1` is set when the action `list[n]` is down in the step, as `map:stepDown` tells. Recordings and bots keep this one number per player and step. The list holds at most 32 action names, and a name that the map does not define reads as up. A longer list raises a bad argument error with `at most 32 actions fit in the buttons of a step`, and an entry that is not a string raises `The list of the buttons of a step holds action names, and entry <n> is not one.`.
 
 ```lua
 local input = require('haylen.input')
@@ -2065,165 +2091,74 @@ local player = input.newActionMap({gamepad = 1})
 player.pressThreshold = 0.3
 ```
 
-## CommandBuffer
+### map:play(playback, options)
 
-A `CommandBuffer`, named `haylen.CommandBuffer` in messages, turns the buttons held on each fixed step into one kept command, the way action games read moves. A command is a single press, a chord of buttons on one step, a double tap, or a sequence of presses such as defend, forward and attack. The presses of a command come within a number of steps. Make one with [`input.newCommandBuffer`](#inputnewcommandbufferoptions). The [input guide](../input/input.md#command-buffers) shows when to use one.
-
-- When several commands complete on one step, the highest priority wins, and the later one wins a tie.
-- A press on a later step replaces the kept command.
-- The kept command expires after its lifetime in steps, unless the buffer is frozen, such as during hit stop.
-- Time counts in steps, never in seconds. So the same presses always type the same commands, which replays and tests need.
-- A step is one call that allocates nothing.
-
-### input.newCommandBuffer(options)
-
-Makes a command buffer from these options.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `buttons` | list of strings | required | The button names, from 1 to 32. Their order is also the order of presses within one step. Each button types a single-press command with its own name. |
-| `lifetime` | integer or `false` | `1` | How many steps a typed command lasts, or `false` to keep it until it is consumed or replaced. A lifetime of `1` lasts only the step it was typed on, even while frozen. |
-| `lifetimes` | table | none | The lifetimes of the single presses of some buttons, by button name, such as `{left = 1, right = 1}`. |
-| `directions` | table | none | `{back = name, forward = name}`, the buttons of a character that faces right. With them, the steps of a command may name `'forward'` and `'back'`. |
-| `commands` | list | `{}` | The named commands, each a table with the keys below. |
-
-| Command key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `name` | string | required | The name of the command. |
-| `steps` | list of strings | required | Button names, or `'forward'` and `'back'`, in the order they are pressed. At most 16 steps. |
-| `maxTicks` | integer | none | The most steps between the first and the last press. Without it, there is no limit. |
-| `priority` | integer | `0` | Which command wins when several complete on one step. Single presses have priority `0`. |
-| `lifetime` | integer or `false` | the `lifetime` of the buffer | How many steps the command lasts once typed. |
-| `clearsHistory` | boolean | `true` | Forgets the typed presses once the command completes. |
-
-A chord is a command with `maxTicks = 0`, whose buttons go down on the same step. A double tap is two presses of one button with nothing pressed between them. The [errors](#errors) section lists the messages of bad options.
+Plays a player of an [`InputPlayback`](#inputplayback) in place of the bindings of the actions named like the buttons of its recording. The option `player` counts from `1` and is `1` when it is left out. Each fixed step reads the mask of the current step of the playback, so the step state, the buffered presses and the [sequences](#sequences) of those actions replay exactly, and their bindings read as up. The app advances the playback in `fixedUpdate`, after the map read its step. A player that the recording does not have raises `The input recording has no player <n>.`.
 
 ```lua
 local input = require('haylen.input')
 local scene = require('haylen.scene')
 
-local commands = input.newCommandBuffer({
-    buttons = {'defend', 'up', 'down', 'left', 'right', 'jump', 'attack'},
-    lifetime = 10,
-    lifetimes = {up = 1, down = 1, left = 1, right = 1},
-    directions = {back = 'left', forward = 'right'},
-    commands = {
-        {name = 'run', steps = {'forward', 'forward'}, maxTicks = 9, priority = 1},
-        {name = 'jumpAttack', steps = {'jump', 'attack'}, maxTicks = 0, priority = 2, clearsHistory = false},
-        {name = 'forwardSpecial', steps = {'defend', 'forward', 'attack'}, priority = 3, lifetime = false},
-    },
-})
-local player = input.newActionMap({gamepad = 1, actions = 'input.json'})
-
-scene.push({
-    facing = 1,
-    fixedUpdate = function(self, step)
-        commands.facing = self.facing
-        commands:update(player)
-        local typed = commands:peek()
-        if typed == 'forwardSpecial' or typed == 'attack' then
-            commands:consume(typed)
-            print('Typed ' .. typed .. '.')
-        end
-    end,
-})
-```
-
-### buffer:update(mapOrMask)
-
-Moves the buffer one step forward with the buttons that are down on it. The argument `mapOrMask` is one of two things:
-
-- An action map. Its actions named like the buttons give their step state, as `map:stepDown` tells, so a tap shorter than a step still counts.
-- An integer whose bit `n - 1` holds the button `n`, such as `map:stepButtons` returns or a recording plays back. An integer outside 32 bits raises a bad argument error with `the buttons of a step are an integer of 32 bits`. An integer with a bit for a button past the last one of the buffer raises `The mask of a step presses a button that the command buffer does not have.`.
-
-```lua
-local input = require('haylen.input')
-
-local commands = input.newCommandBuffer({buttons = {'jump', 'attack'}, lifetime = 6})
-commands:update(0x2)
-print(commands:peek()) -- attack
-```
-
-### buffer:settle(mapOrMask)
-
-Takes the buttons held now as already down, without a step. So a button held across a pause or the start of a round never types a press. It takes the same arguments as `buffer:update`.
-
-```lua
-local input = require('haylen.input')
-
-local commands = input.newCommandBuffer({buttons = {'jump', 'attack'}})
-commands:settle(0x2)
-commands:update(0x2)
-print(commands:peek()) -- nil
-```
-
-### buffer:peek()
-
-Returns the name of the kept command, or `nil`, without taking it. The name is a string that the buffer already holds, so a step allocates nothing.
-
-```lua
-local input = require('haylen.input')
-
-local commands = input.newCommandBuffer({buttons = {'attack'}, lifetime = 4})
-commands:update(1)
-if commands:peek() == 'attack' then
-    print('An attack waits.')
+local function replay(bytes)
+    local playback = input.newPlayback(input.loadRecording(bytes))
+    local fighter = input.newActionMap({gamepad = false, actions = 'input/fight.json'})
+    fighter:play(playback, {player = 1})
+    scene.push({
+        fixedUpdate = function(self, step)
+            if fighter:consumePress('special') then
+                print('The replay does the special.')
+            end
+            playback:advance()
+        end,
+    })
 end
+
+return replay
 ```
 
-### buffer:consume(name)
+### map:stop()
 
-Takes the kept command and returns `true` when it is `name`, or returns `false`. A name that the buffer does not have, as a button or a command, raises `The command buffer has no command "<name>".`.
+Stops the playback of the map. The played actions read their bindings again, and a binding held meanwhile reads as up until it lets go.
 
 ```lua
 local input = require('haylen.input')
 
-local commands = input.newCommandBuffer({buttons = {'attack'}, lifetime = 4})
-commands:update(1)
-print(commands:consume('attack'), commands:consume('attack')) -- true false
+local fighter = input.newActionMap({actions = 'input/fight.json'})
+fighter:stop()
 ```
 
-### buffer:held(button)
+### map.directions
 
-Returns `true` while the button is down on the last step. A name that the buffer does not have raises `The command buffer has no button "<name>".`.
+The back and the forward actions of a character that faces right, as a table `{back, forward}` with their names, or `nil` for none. The [sequences](#sequences) read the two the other way round while [`facing`](#mapfacing) is negative. Directions without both names, or with the same name twice, raise `The directions of the action map name two different actions, the back and the forward one.`.
 
 ```lua
 local input = require('haylen.input')
 
-local commands = input.newCommandBuffer({buttons = {'defend'}})
-commands:update(1)
-print(commands:held('defend')) -- true
+local fighter = input.newActionMap({gamepad = 1})
+fighter.directions = {back = 'left', forward = 'right'}
+print(fighter.directions.forward) -- right
 ```
 
-### buffer:clear()
+### map.facing
 
-Forgets the kept command and the typed presses, and keeps the buttons that are held, such as when a character comes back to life.
+The side that the character faces, `1` for right and `-1` for left. Assigning a negative number turns it left and any other number turns it right, so the [sequences](#sequences) that name the forward action read the back one.
 
 ```lua
 local input = require('haylen.input')
 
-local commands = input.newCommandBuffer({buttons = {'attack'}, lifetime = 10})
-commands:update(1)
-commands:clear()
-print(commands:peek()) -- nil
+local fighter = input.newActionMap({gamepad = 1})
+fighter.facing = -1
 ```
 
-### Properties
+### map.frozen
 
-| Property | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `frozen` | boolean | `false` | Stops the lifetimes longer than one step from counting, such as during hit stop. |
-| `facing` | number | `1` | `1` for a character that faces right and `-1` for one that faces left, which swaps the steps `'forward'` and `'back'`. Any negative number sets `-1`, and any other number sets `1`. |
-| `tick` | integer | `0` | The steps the buffer took. Read-only. |
+Whether the buffered presses of the map keep their age, as the hit stop of a fighting game does, `false` by default. The press of an action without a `buffer` still lasts its one step.
 
 ```lua
 local input = require('haylen.input')
 
-local commands = input.newCommandBuffer({buttons = {'left', 'right'}, directions = {back = 'left', forward = 'right'}})
-commands.facing = -1
-commands.frozen = true
-commands:update(0)
-print(commands.tick, commands.facing, commands.frozen) -- 1 -1 true
+local fighter = input.newActionMap({gamepad = 1})
+fighter.frozen = true
 ```
 
 ## Recordings
@@ -2585,8 +2520,7 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
 | `expected left or right` | The function `input.gamepadStick` got another side. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.setContext`, `map:setContext`, `input.newCommandBuffer`, its `directions` and commands, and `input.newRecorder`. |
-| `The option "<option>" of "<function>" is invalid: <reason>.` | The `lifetimes`, `directions` or `commands` of `input.newCommandBuffer` are not tables, such as `The option "commands" of "newCommandBuffer" is invalid: table expected, got string.`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecorder`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` got a distance or a time that is negative or not finite. |
 | `The scroll speed must be a positive number.` | The function `input.setScrollSpeed` got `0` or less. |
@@ -2625,12 +2559,22 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `The action name "<name>" is used by more than one action.` | Two actions of a document have the same name. |
 | `The buffer of an action must be a number of seconds from 0.` | The `buffer` of an action is not a number, or is negative. |
 | `The trigger of an action must be an object, such as {"type": "hold", "seconds": 0.5}.` | The `trigger` of an action is not a table with string keys. |
-| `Unknown key "<key>" in the trigger of an action.` | A trigger has a key other than `type`, `seconds` and `actions`. |
-| `The type of a trigger must be "press", "release", "hold", "tap", "doubleTap" or "chord".` | A trigger has no type or another type. |
+| `Unknown key "<key>" in the trigger of an action.` | A trigger has a key other than `type`, `seconds`, `actions` and `priority`. |
+| `The type of a trigger must be "press", "release", "hold", "tap", "doubleTap", "chord" or "sequence".` | A trigger has no type or another type. |
 | `A "<type>" trigger needs "seconds", a number above 0.` | A `'hold'`, `'tap'` or `'doubleTap'` trigger lacks its seconds, or they are not above `0`. |
 | `A "<type>" trigger takes no "seconds".` | A trigger of another type has `seconds`. |
-| `Only a "chord" trigger takes "actions".` | A trigger of another type has `actions`. |
+| `A "sequence" trigger needs "seconds", a number from 0 that its presses fit in.` | A sequence lacks its seconds, or they are negative. |
+| `Only a "chord" and a "sequence" trigger take "actions".` | A trigger of another type has `actions`. |
 | `A "chord" trigger needs "actions", a list of the names of the actions that are down with it.` | A chord lacks its actions, or they are not a list of names. |
+| `A "sequence" trigger needs "actions", a list of the names of the actions that it presses in order.` | A sequence lacks its actions, or they are not a list of names. |
+| `Only a "sequence" trigger takes "priority".` | A trigger of another type has a `priority`. |
+| `The priority of a "sequence" trigger must be a whole number.` | The `priority` of a sequence is not a whole number. |
+| `The sequence action "<name>" takes no bindings, since the actions it names press it.` | A sequence action has `bindings`. |
+| `The sequence of the action "<name>" names the action itself. Name the actions that it presses in order.` | The `actions` of a sequence hold its own name. |
+| `The trigger of the action "<name>" names more than 16 actions.` | A chord or a sequence names more than 16 actions. |
+| `The directions of the action map name the "back" and the "forward" actions, such as {"back": "left", "forward": "right"}.` | The `directions` of an action map document are not a table with exactly `back` and `forward`. |
+| `The directions of the action map name two different actions, the back and the forward one.` | The [`directions`](#mapdirections) of a map lack a name or name one action twice. |
+| `The input recording has no player <n>.` | The `player` of [`map:play`](#mapplayplayback-options) is past the players of the recording. |
 | `Only a button action takes a trigger, so the <type> action "<name>" takes none.` | An axis or a vector action has a trigger. |
 | `The chord of the action "<name>" names the action itself. Name the other actions that are down with it.` | A chord names its own action. |
 | `The context of an action must be the name of a context of the map.` | The `context` of an action is not a name. |
@@ -2647,18 +2591,7 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `The "gamepad" of an action map must be an index from 1 to 8, or false for none.` | The `gamepad` of `input.newActionMap` or of `map.devices` is not a gamepad index or `false`. |
 | `The list of the buttons of a step holds action names, and entry <n> is not one.` | The list of `map:stepButtons` holds something other than a string. |
 | `at most 32 actions fit in the buttons of a step` | The list of `map:stepButtons` is longer than 32. It comes inside a bad argument error. |
-| `A command buffer needs from 1 to 32 buttons.` | The `buttons` of `input.newCommandBuffer` are empty or more than 32. |
-| `A command lasts a whole number of steps from 1, or false to last until it is consumed.` | A lifetime is `0`, negative, fractional or not a number. |
-| `The lifetimes name the button "<button>", which the buffer does not have.` | The `lifetimes` of `input.newCommandBuffer` name a button that is not in `buttons`. |
-| `The directions of a command buffer name the "back" and the "forward" buttons.` | The `directions` lack one of the two names. |
-| `The command "<name>" names the button "<button>", which the buffer does not have.` | A step or a direction names a button that is not in `buttons`. A buffer without `directions` raises it for the steps `'forward'` and `'back'` too, with `directions` as the name for a direction. |
-| `A command needs a name and at least one step.` | A command has no name or no steps. |
-| `The command "<name>" has more than 16 steps.` | A command is longer than the history of the buffer. |
-| `The command name "<name>" is used by more than one command.` | Two commands, or a command and a button, share a name. |
-| `the buttons of a step are an integer of 32 bits` | The mask of `buffer:update`, `buffer:settle` or `recording:write` is negative or does not fit in 32 bits. It comes inside a bad argument error. |
-| `The command buffer has no command "<name>".` | The method `buffer:consume` got a name that the buffer does not have. |
-| `The mask of a step presses a button that the command buffer does not have.` | The mask of `buffer:update` or `buffer:settle` has a bit for a button past the last one of the buffer. |
-| `The command buffer has no button "<name>".` | The method `buffer:held` got a name that the buffer does not have. |
+| `the buttons of a step are an integer of 32 bits` | The mask of `recording:write` is negative or does not fit in 32 bits. It comes inside a bad argument error. |
 | `An input recording needs from 1 to 32 buttons.` | The `buttons` of `input.newRecorder` are empty or more than 32. |
 | `An input recording needs from 1 to 16 players.` | The `players` of `input.newRecorder` are out of range. |
 | `The names of an input recording have at most 255 bytes.` | A button name of `input.newRecorder` is longer. |

@@ -683,7 +683,7 @@ The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, 
 | `INP-009` | Character | A small platformer hero that every device moves at the same time, with prompts for the last device. |  |
 | `INP-010` | Fixed steps | Presses counted in frames and in fixed steps at several time scales, where step edges count each press once, and a jump buffer that catches a press made just before landing. |  |
 | `INP-011` | Players | A seat for the keyboard and touch and one for each of eight gamepads, each with an action map that reads only its own devices, joined with the start button of its gamepad. |  |
-| `INP-012` | Commands | A command buffer that types runs, a jump attack and specials from keys, gamepads and touch buttons that a sliding thumb presses in turn, with the kept command, its age, the facing and a freeze like hit stop. |  |
+| `INP-012` | Commands | Sequence actions that press runs, a jump attack and specials from keys, gamepads and touch buttons that a sliding thumb presses in turn, with the kept move, its age, the facing and a freeze like hit stop. |  |
 | `INP-013` | Replay | A run recorded on fixed steps with the state of its random generator and replayed in place of the devices, with a hash of every step that shows the replay matches. |  |
 | `INP-014` | Gamepad motion | A ball that rolls with the tilt of a gamepad through the action map, the raw readings of the accelerometer, the gyroscope and the attitude of a gamepad, and the fingers on its touchpads. |  |
 | `INP-015` | Stick focus | A compass of buttons whose focus the left stick moves in four directions, a push up with a sideways lean moving up, and the virtual controller of iPhones and iPads. |  |

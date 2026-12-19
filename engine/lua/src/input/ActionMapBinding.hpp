@@ -42,6 +42,8 @@ class ActionMapBinding final {
 
     static constexpr std::array<std::string_view, 1> kMapOptions{"actions"};
     static constexpr std::array<std::string_view, 2> kContextOptions{"priority", "enabled"};
+    static constexpr std::array<std::string_view, 2> kDirectionOptions{"back", "forward"};
+    static constexpr std::array<std::string_view, 1> kPlayOptions{"player"};
 
     // Runs an operation on the map of the method call, whose arguments follow the map, or on the default map of the module function.
     template <Operation Run> static int onMap(lua_State* L);
@@ -63,6 +65,8 @@ class ActionMapBinding final {
     static int setContext(lua_State* L, haylen::input::ActionMap& map, int first);
     static int removeContext(lua_State* L, haylen::input::ActionMap& map, int first);
     static int contexts(lua_State* L, haylen::input::ActionMap& map, int first);
+    static int play(lua_State* L, haylen::input::ActionMap& map, int first);
+    static int stop(lua_State* L, haylen::input::ActionMap& map, int first);
 
     static int newActionMap(lua_State* L);
     static int actions(lua_State* L);
@@ -70,6 +74,12 @@ class ActionMapBinding final {
     static int setDevices(lua_State* L);
     static int pressThreshold(lua_State* L);
     static int assignPressThreshold(lua_State* L);
+    static int facing(lua_State* L);
+    static int setFacing(lua_State* L);
+    static int frozen(lua_State* L);
+    static int setFrozen(lua_State* L);
+    static int directions(lua_State* L);
+    static int setDirections(lua_State* L);
 };
 
 } // namespace haylen::lua::input
