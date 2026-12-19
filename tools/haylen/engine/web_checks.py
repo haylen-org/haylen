@@ -107,6 +107,15 @@ class WebChecks:
         ],
     }
     TEXT_INPUT_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a phone with a touch screen", "mouse": "clicks with the mouse of a desktop"}
+    # The gestures check: the fingers of a tablet with a touch screen reach the gesture arena of the UI, so a tap presses a button, a drag that starts on a tile or a button scrolls its shelf or its list and presses nothing, a slider in a list keeps its finger, and the finger of a touch stick stays with the stick past its circle while a second finger turns the camera of the app, on the page and in the Worker mode.
+    GESTURES_STEPS: ClassVar[list[str]] = [
+        "ready",
+        "a tap presses the button",
+        "a drag that starts on a tile scrolls the shelf and presses no tile",
+        "the slider keeps its finger in the list",
+        "the stick keeps its finger past its circle while a second finger turns the camera",
+        "a drag that starts on a button scrolls the list and presses no button",
+    ]
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
     GAMEPADS_STEPS: ClassVar[list[str]] = ["ready", "connected two gamepads", "told two gamepads apart", "kept the other in its slot", "reconnected in its place", "pressed again in its place"]
     GAMEPADS_MODES: ClassVar[dict[str, str]] = {"page": "runs the app on the page", "worker": "runs the app in the Worker mode"}
@@ -241,6 +250,7 @@ class WebChecks:
             "screens": self.screens,
             "canvas": self.canvas,
             "textInput": self.text_input,
+            "gestures": self.gestures,
             "gamepads": self.gamepads,
             "loading": self.loading,
             "contextLoss": self.context_loss,
@@ -450,6 +460,21 @@ class WebChecks:
                     WebChecks.check_steps(report, WebChecks.TEXT_INPUT_STEPS[mode], f"The page of the text input check{place} in a browser that {browser}")
         self.context.terminal.success(
             "A field that the app focused on its own gave its text field of the page no focus on a phone, under the turn screen, before a tap or right after a tap on a button, and gave it the focus at once on a desktop, and a tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited through the same text field of the page or another one, and the keys typed right after them reached that field, whose text field of the page held the text and selected it, on the page and in the Worker mode."
+        )
+
+    def gestures(self, api: str | None) -> None:
+        """Runs on WebGPU and on WebGL2, or on the API that `api` names, since the fingers reach the UI of a canvas that either API draws, in browsers that draw through SwiftShader like the GPU tests of the web."""
+        site = self.site(WebChecks.DATA / "web-gestures")
+        with ServedSite(site) as served:
+            for each in [api] if api else GraphicsApi.WEB:
+                for hosting in ("page", "worker"):
+                    query = WebChecks.query(each, *([WebChecks.WORKER_HOSTING] if hosting == "worker" else []))
+                    place = " in the Worker mode" if hosting == "worker" else ""
+                    self.context.terminal.step(f'Running the gestures check of the web on "{each}"{place} in a headless browser that emulates a tablet with a touch screen')
+                    report = self.drive("gestures-check.mjs", HeadlessBrowser.software_gpu(), "the gestures check of the web", served.page(query))
+                    WebChecks.check_steps(report, WebChecks.GESTURES_STEPS, f'The page of the gestures check on "{each}"{place}')
+        self.context.terminal.success(
+            "The fingers of a touch screen reached the gesture arena: a tap pressed a button, a drag that started on a tile or a button scrolled its shelf or its list and pressed nothing, a slider in the list kept its finger, and the finger of the touch stick stayed with the stick past its circle while a second finger turned the camera of the app, on the page and in the Worker mode."
         )
 
     def gamepads(self, api: str | None) -> None:
