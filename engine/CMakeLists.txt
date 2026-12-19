@@ -952,6 +952,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/CollectionItems.cpp
   src/ui/Context.cpp
   src/ui/DisplayList.cpp
+  src/ui/editing/TextEditing.cpp
   src/ui/editing/TextEditor.cpp
   src/ui/editing/TextFieldLayout.cpp
   src/ui/editing/TextSession.cpp
