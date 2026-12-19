@@ -28,10 +28,18 @@ class ActionMapBinding final {
     // Sets the functions of the action maps on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
+    // Reads the keys of the devices that the table at index holds into the devices, whose other values stay as they are.
+    static void readDevices(lua_State* L, int index, haylen::input::ActionMap::Devices& devices);
+    static void pushDevices(lua_State* L, const haylen::input::ActionMap::Devices& devices);
+
+    // Loads into the map the document table or the path of a JSON file in the content folder at index.
+    static int load(lua_State* L, haylen::input::ActionMap& map, int first);
+
+    static constexpr std::array<std::string_view, 5> kDeviceOptions{"keyboard", "mouse", "gamepad", "virtual", "virtualPrefix"};
+
   private:
     using Operation = int (*)(lua_State*, haylen::input::ActionMap&, int);
 
-    static constexpr std::array<std::string_view, 5> kDeviceOptions{"keyboard", "mouse", "gamepad", "virtual", "virtualPrefix"};
     static constexpr std::array<std::string_view, 1> kMapOptions{"actions"};
 
     // Runs an operation on the map of the method call, whose arguments follow the map, or on the default map of the module function.
@@ -39,10 +47,7 @@ class ActionMapBinding final {
     template <Operation Run> static int onDefault(lua_State* L);
 
     template <bool (haylen::input::ActionMap::*Read)(std::string_view) const noexcept> static int readFlag(lua_State* L, haylen::input::ActionMap& map, int first);
-    static void readDevices(lua_State* L, int index, haylen::input::ActionMap::Devices& devices);
-    static void pushDevices(lua_State* L, const haylen::input::ActionMap::Devices& devices);
 
-    static int load(lua_State* L, haylen::input::ActionMap& map, int first);
     static int save(lua_State* L, haylen::input::ActionMap& map, int first);
     static int names(lua_State* L, haylen::input::ActionMap& map, int first);
     static int define(lua_State* L, haylen::input::ActionMap& map, int first);

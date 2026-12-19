@@ -38,6 +38,7 @@
 #include "input/CommandBufferBinding.hpp"
 #include "input/GamepadMotionBinding.hpp"
 #include "input/InputRecordingBinding.hpp"
+#include "input/UserBinding.hpp"
 #include "runtime/ScriptedScene.hpp"
 #include "runtime/WeakReference.hpp"
 
@@ -671,6 +672,7 @@ int InputBinding::open(lua_State* L) {
     CommandBufferBinding::addFunctions(L);
     InputRecordingBinding::addFunctions(L);
     GamepadMotionBinding::addFunctions(L);
+    UserBinding::addFunctions(L);
     return 1;
 }
 
@@ -679,6 +681,7 @@ void InputBinding::install(lua_State* L) {
     CommandBufferBinding::install(L);
     InputRecordingBinding::install(L);
     GamepadMotionBinding::install(L);
+    UserBinding::install(L);
     lua::Binding::preload(L, "haylen.input", &open);
 }
 
