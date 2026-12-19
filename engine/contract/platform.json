@@ -1215,7 +1215,8 @@
             {"name": "outputChanged", "documentation": "An output of the app changed."},
             {"name": "audioServicesReset", "documentation": "The audio services of the system restarted."},
             {"name": "windowAttached", "documentation": "The app took a window."},
-            {"name": "windowDetached", "documentation": "The app lost its window, which a later event gives back."}
+            {"name": "windowDetached", "documentation": "The app lost its window, which a later event gives back."},
+            {"name": "textCommand", "documentation": "The person picked a command of the edit menu of the system."}
           ]
         },
         {
@@ -1278,6 +1279,7 @@
             {"name": "compositionStart", "type": "i32", "documentation": "The start of the text that an input method composes, or -1 without one."},
             {"name": "compositionEnd", "type": "i32", "documentation": "The end of the text that an input method composes, or -1 without one."},
             {"name": "textAction", "type": "enum<TextAction>", "documentation": "The action of a `textAction` event."},
+            {"name": "textCommand", "type": "enum<TextInput.EditCommand>", "documentation": "The command of a `textCommand` event."},
             {"name": "keyboardFrame", "type": "rect", "documentation": "The area that the on-screen keyboard covers, which is empty while it is hidden."},
             {"name": "online", "type": "bool", "documentation": "Whether the device reaches the network, as `networkChanged` reports it."},
             {"name": "memoryLevel", "type": "enum<SystemState.MemoryLevel>", "documentation": "How short of memory the device runs, as `lowMemory` reports it."},
@@ -2065,7 +2067,7 @@
     {
       "name": "TextInput",
       "kind": "singleton",
-      "documentation": "The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.",
+      "documentation": "The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, and the commands of its edit menu as `textCommand`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own.",
       "absent": "This platform has no text input of its own, so the app types through the key and character events of the window.",
       "enums": [
         {
@@ -2104,6 +2106,40 @@
             {"name": "words", "documentation": "The first letter of each word."},
             {"name": "characters", "documentation": "Every letter."}
           ]
+        },
+        {
+          "name": "ContentType",
+          "documentation": "What a field holds, so the system offers to fill it and to keep what the person typed, such as the accounts and the addresses of its password and autofill services.",
+          "values": [
+            {"name": "none", "documentation": "Nothing that the system fills."},
+            {"name": "username", "documentation": "The name or address that the person signs in with."},
+            {"name": "password", "documentation": "The password of an account."},
+            {"name": "newPassword", "documentation": "A new password, which the system may suggest and keep."},
+            {"name": "oneTimeCode", "documentation": "A code that the system received once, such as one of a message."},
+            {"name": "email", "documentation": "An email address."},
+            {"name": "phone", "documentation": "A phone number."},
+            {"name": "name", "documentation": "The full name of a person."},
+            {"name": "givenName", "documentation": "The given name of a person."},
+            {"name": "familyName", "documentation": "The family name of a person."},
+            {"name": "streetAddress", "documentation": "The street and number of an address."},
+            {"name": "postalCode", "documentation": "The postal code of an address."},
+            {"name": "city", "documentation": "The city of an address."},
+            {"name": "country", "documentation": "The country of an address."},
+            {"name": "creditCardNumber", "documentation": "The number of a payment card."},
+            {"name": "creditCardExpiration", "documentation": "The date when a payment card expires."},
+            {"name": "creditCardSecurityCode", "documentation": "The security code of a payment card."},
+            {"name": "url", "documentation": "An address of the web."}
+          ]
+        },
+        {
+          "name": "EditCommand",
+          "documentation": "A command of the edit menu of the system.",
+          "values": [
+            {"name": "cut", "documentation": "Cuts the selection."},
+            {"name": "copy", "documentation": "Copies the selection."},
+            {"name": "paste", "documentation": "Pastes what the clipboard holds."},
+            {"name": "selectAll", "documentation": "Selects the whole text."}
+          ]
         }
       ],
       "structs": [
@@ -2122,7 +2158,10 @@
             {"name": "returnKey", "type": "enum<ReturnKey>", "documentation": "What the return key reads."},
             {"name": "capitalization", "type": "enum<Capitalization>", "documentation": "What the keyboard writes in capitals."},
             {"name": "autocorrect", "type": "bool", "documentation": "Whether the keyboard on the screen offers corrections."},
-            {"name": "maxLength", "type": "i32", "documentation": "The most code points the field takes, or 0 without a limit."}
+            {"name": "maxLength", "type": "i32", "documentation": "The most code points the field takes, or 0 without a limit."},
+            {"name": "contentType", "type": "enum<ContentType>", "documentation": "What the field holds, which the system fills and keeps."},
+            {"name": "form", "type": "u64", "documentation": "The form of the field, which the system fills and keeps together with the other fields of the form, or 0 for a field of no form."},
+            {"name": "windowStart", "type": "i32", "documentation": "The code point of the document where the text of the field starts, when the field shows a window of the paragraphs of a longer document, or 0 for a field that shows its whole text."}
           ]
         }
       ],
@@ -2160,6 +2199,33 @@
             {"name": "fields", "type": "list<struct<Field>>", "documentation": "The fields on the screen."},
             {"name": "tapSlop", "type": "f32", "documentation": "The slop of a tap in framebuffer pixels."}
           ]
+        },
+        {
+          "name": "submitForm",
+          "documentation": "Tells the system that the person sent the form, so it offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "form", "type": "u64", "documentation": "The form that the person sent."}
+          ]
+        },
+        {
+          "name": "showEditMenu",
+          "documentation": "Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Fails with `unsupported` where the system has no such menu, so the UI shows its own.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "field", "type": "u64", "documentation": "The field that the menu edits."},
+            {"name": "target", "type": "rect", "documentation": "What the menu points at, such as the selection, in framebuffer pixels."},
+            {"name": "commands", "type": "list<enum<EditCommand>>", "documentation": "The commands that the menu offers."}
+          ]
+        },
+        {
+          "name": "hideEditMenu",
+          "documentation": "Hides the edit menu of the system.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
         }
       ]
     },

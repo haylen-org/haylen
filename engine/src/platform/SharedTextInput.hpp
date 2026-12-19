@@ -20,6 +20,15 @@ class SharedTextInput final : public TextInput {
     void setVisibleFields(std::span<const Field> fields, float tapSlop) override {
         input.setVisibleFields(fields, tapSlop);
     }
+    void submitForm(std::uint64_t form) override {
+        input.submitForm(form);
+    }
+    void showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) override {
+        input.showEditMenu(field, target, commands);
+    }
+    void hideEditMenu() override {
+        input.hideEditMenu();
+    }
 
     // Opens or closes the plain keyboard of the app.
     void setKeyboardVisible(bool value);

@@ -746,6 +746,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/DeviceScreenService.cpp
   src/platform/GamepadsService.cpp
   src/platform/OutputsService.cpp
+  src/platform/TextInput.cpp
   src/platform/TextInputService.cpp
   src/platform/ConsoleRelay.cpp
   src/platform/DevelopmentConnection.cpp

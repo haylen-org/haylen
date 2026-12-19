@@ -427,7 +427,7 @@ template <typename Enum, std::size_t Size> void InputBinding::readChoice(lua_Sta
     lua_pop(L, 1);
 }
 
-// Starts editing the text field the app draws itself with `editText({text, selectionStart, selectionEnd, x, y, width, height, keyboard, returnKey, autocapitalize, autocorrect, maxLength})`, where the place is in design coordinates, and follows it on every later call.
+// Starts editing the text field the app draws itself with `editText({text, selectionStart, selectionEnd, x, y, width, height, keyboard, returnKey, autocapitalize, autocorrect, maxLength, contentType})`, where the place is in design coordinates, and follows it on every later call.
 int InputBinding::editText(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kTextFieldOptions});
@@ -464,6 +464,7 @@ int InputBinding::editText(lua_State* L) {
     readChoice(L, "autocapitalize", haylen::platform::TextInput::kCapitalizations, state.options.capitalization);
     lua::Table::readField(L, 1, "autocorrect", state.options.autocorrect);
     lua::Table::readField(L, 1, "maxLength", state.options.maxLength);
+    readChoice(L, "contentType", haylen::platform::TextInput::kContentTypes, state.options.contentType);
     lua::Runtime::getEngine(L).getService<haylen::input::AppTextField>().edit(std::move(state));
     return 0;
 }
@@ -693,6 +694,12 @@ void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event)
         lua_setfield(L, -2, "field");
         lua::Stack::push(L, event.textAction);
         lua_setfield(L, -2, "action");
+        return;
+    case haylen::platform::Event::Type::TextCommand:
+        lua::Stack::push(L, event.textEdit.field);
+        lua_setfield(L, -2, "field");
+        lua::Stack::push(L, event.textCommand);
+        lua_setfield(L, -2, "command");
         return;
     default:
         return;
