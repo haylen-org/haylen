@@ -17,6 +17,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/FiltersClient.hpp"
+#include "haylen/input/GlyphSetsClient.hpp"
 #include "haylen/input/RecognizersClient.hpp"
 #include "haylen/input/UsersClient.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
@@ -38,6 +39,7 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(input::DevicesClient::kName, devices.getObject());
     definition.provide(input::FiltersClient::kName, filters.getObject());
     definition.provide(input::RecognizersClient::kName, recognizers.getObject());
+    definition.provide(input::GlyphSetsClient::kName, glyphSets.getObject());
     definition.provide(input::UsersClient::kName, users.getObject());
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&InputPlugin::takeInput>(core::Stages::kInput);
@@ -50,6 +52,7 @@ void InputPlugin::start(core::Engine& owner) {
     devices.start(owner.getKernel().getLifetimes());
     filters.start(owner);
     recognizers.start(owner);
+    glyphSets.start(owner);
     users.start(owner);
     addGestures();
     const core::TypesClient types(owner.findObject(core::Names::intern(core::TypesClient::kName)));

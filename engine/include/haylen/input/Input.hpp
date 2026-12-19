@@ -20,6 +20,7 @@
 #include "haylen/input/DeviceState.hpp"
 #include "haylen/input/Filters.hpp"
 #include "haylen/input/GamepadState.hpp"
+#include "haylen/input/GlyphSets.hpp"
 #include "haylen/input/InputDevice.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/Recognizers.hpp"
@@ -191,6 +192,11 @@ class Input final {
         return filters;
     }
 
+    // The sets of the glyphs that prompts show for the controls.
+    [[nodiscard]] GlyphSets& getGlyphSets() noexcept {
+        return glyphSets;
+    }
+
     // The recognizers that turn the input of each frame into gestures.
     [[nodiscard]] Recognizers& getRecognizers() noexcept {
         return recognizers;
@@ -254,6 +260,7 @@ class Input final {
     std::vector<DeviceState> devices;
     Filters filters;
     Recognizers recognizers;
+    GlyphSets glyphSets;
     float deadzone = 0.2F;
     float scrollSpeed = 1.0F;
     float frameSeconds = 0.0F;

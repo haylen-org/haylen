@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 45 of the contract.
+The engine follows version 46 of the contract.
 
 ## The context core
 
@@ -515,7 +515,7 @@ How a listener hears the reports.
 
 ## The context input
 
-The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, and the users of a local multiplayer app with the devices that each one holds.
+The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, and the users of a local multiplayer app with the devices that each one holds.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.input`.
 
@@ -561,6 +561,17 @@ Where a finger is in its touch.
 | `stationary` | The finger stayed where it was in this frame. |
 | `ended` | The finger left the screen in this frame. |
 | `cancelled` | The system took the finger in this frame, such as for a gesture of its own. |
+
+#### The enum `GamepadLabels` of input
+
+How a gamepad labels its face buttons, by their layout, which glyphs and prompts pick their pictures from, while bindings keep naming the buttons by their place.
+
+| Value | Description |
+| --- | --- |
+| `unknown` | The layout is not known. |
+| `letters` | Letters with A at the bottom and B on the right. |
+| `swappedLetters` | Letters with B at the bottom and A on the right. |
+| `shapes` | Shapes, such as a cross at the bottom. |
 
 ### `haylen.input.Device`
 
@@ -631,6 +642,25 @@ The input of a frame that a recognizer reads.
 | `fingers` | `list<struct<Finger>>` | The fingers on the screen, in the order they touched it. |
 | `mouseDown` | `bool` | Whether the left mouse button is down. |
 | `mousePosition` | `vec2` | Where the mouse is, in the units of the design of the app. |
+
+### `haylen.input.GlyphSet`
+
+An interface. A set of glyphs that a plugin implements, the pictures of the controls of the devices it knows, such as the buttons of the gamepads of a console or the keys of a keyboard in the art of an app, which prompts show for the bindings of the actions. The C++ layer calls it through `input::GlyphSetClient` and implements it through `input::GlyphSetProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `find(request: struct<Request>)` | `string` | `frame` | `unsupported`, `failed` | Returns the picture of a control. |
+
+#### The struct `GlyphSet.Request` of input
+
+The control whose glyph a prompt shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `binding` | `string` | The binding that names the control, such as `button:south`, `key:space` or `<wheel>/horn`. |
+| `gamepad` | `u32` | The gamepad that the prompt shows the control of, from 1, or 0 for none. |
+| `labels` | `enum<GamepadLabels>` | How that gamepad labels its face buttons. |
+| `gamepadName` | `string` | The name of that gamepad, or an empty text without one. |
 
 ### `haylen.input.Devices`
 
@@ -743,6 +773,15 @@ A recognized gesture.
 | `delta` | `vec2` | How far the gesture moved, in the units of the design of the app, or 0. |
 | `scale` | `f32` | How much the gesture scales, or 1. |
 | `rotation` | `f32` | How much the gesture turns in radians, or 0. |
+
+### `haylen.input.GlyphSets`
+
+A registry service. The sets of glyphs that plugins and the app add. A prompt asks the sets for the glyph of a control from the set added last to the first, and the first set that has one answers. The C++ layer calls it through `input::GlyphSetsClient` and implements it through `input::GlyphSetsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(set: object<GlyphSet>, owner: owner)` | `handle<GlyphSet>` | `frame` | `stale` | Adds a set of glyphs under an owner, whose end removes it, before the sets that are already there. |
+| `remove(set: handle<GlyphSet>)` | Nothing | `frame` | `stale` | Removes a set of glyphs. |
 
 ## The context io
 

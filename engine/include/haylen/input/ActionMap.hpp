@@ -59,6 +59,9 @@ class ActionMap final {
         bool invertY = false;
 
         [[nodiscard]] static std::optional<Binding> parse(std::string_view text);
+
+        // Returns the binding of a text, and throws `std::invalid_argument` with the forms of the bindings for a text that names none.
+        [[nodiscard]] static Binding require(std::string_view text);
         [[nodiscard]] std::string toString() const;
         [[nodiscard]] bool hasModifiers() const noexcept {
             return deadZone != 0.0F || scale != 1.0F || invertX || invertY;
