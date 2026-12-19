@@ -3,11 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <string_view>
 
 #include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/core/Json.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/Variant.hpp"
 
 namespace haylen::nodes3d {
 
@@ -21,29 +21,30 @@ class ComponentPool3D {
         float deltaSeconds = 0.0F;
     };
 
-    ComponentPool3D() = default;
+    // A property of the type of the pool and the value that a component takes for it.
+    struct Value {
+        const core::TypeDescriptor::Property* property = nullptr;
+        core::Variant value{};
+    };
+
+    explicit ComponentPool3D(const ComponentType3D& owner) noexcept : type(owner) {}
     virtual ~ComponentPool3D() = default;
 
     ComponentPool3D(const ComponentPool3D&) = delete;
     ComponentPool3D& operator=(const ComponentPool3D&) = delete;
 
-    // Adds the component of a node after the components of the pool, from options whose keys are properties of the type. Throws `std::invalid_argument` for an unknown key or a value of the wrong kind, before it adds anything.
-    virtual void add(const Node3D& node, const core::Json& options) = 0;
+    // Adds the component of a node after the components of the pool, from the settings of the type with the values written over them. Throws `std::invalid_argument` for a value that the component refuses, before it adds anything.
+    virtual void add(const Node3D& node, std::span<const Value> values) = 0;
 
     // Removes the component at the index, whose place the last component takes.
     virtual void remove(std::size_t index) = 0;
 
-    // Reads and writes a property of the component at the index, with the errors of `add` for a name or a value it refuses.
-    [[nodiscard]] virtual core::Json get(std::size_t index, std::string_view property) const = 0;
-    virtual void set(std::size_t index, std::string_view property, const core::Json& value) = 0;
+    // Reads and writes a property of the type on the component at the index, with the errors of `add` for a value it refuses.
+    [[nodiscard]] virtual core::Variant get(std::size_t index, const core::TypeDescriptor::Property& property) const = 0;
+    virtual void set(std::size_t index, const core::TypeDescriptor::Property& property, const core::Variant& value) = 0;
 
-    // Returns the options that make the component again, which saving and the default copy use.
-    [[nodiscard]] virtual core::Json save(std::size_t index) const = 0;
-
-    // Adds the copy of the component at the index for the node of a clone, after the components of the pool. The clone has every one of its nodes in the tree by then, parents first. A type whose components hold state that its options do not carry, such as a shared resource or what they did so far, overrides it to copy that state too. The default adds the copy from what `save` writes.
-    virtual void copy(std::size_t index, const Node3D& node) {
-        add(node, save(index));
-    }
+    // Adds the copy of the component at the index for the node of a clone, after the components of the pool. The clone has every one of its nodes in the tree by then, parents first. A type whose components hold state that their properties do not carry, such as a shared resource or what they did so far, overrides it to copy that state too. The default adds the copy from the properties that the type marks to save.
+    virtual void copy(std::size_t index, const Node3D& node);
 
     // Runs every component of the batch in a phase that the type names. A component whose node is off rests.
     virtual void run(ComponentType3D::Phase phase, const Batch& batch) = 0;
@@ -52,6 +53,17 @@ class ComponentPool3D {
     [[nodiscard]] virtual bool isAnimating(std::span<const std::uint8_t>) const {
         return false;
     }
+
+    [[nodiscard]] const ComponentType3D& getType() const noexcept {
+        return type;
+    }
+
+  protected:
+    // Throws `std::invalid_argument` for a number or a vector that is not finite, which no property of a component takes, with the property and the component named.
+    void requireFinite(const core::TypeDescriptor::Property& property, const core::Variant& value) const;
+
+  private:
+    const ComponentType3D& type;
 };
 
 } // namespace haylen::nodes3d

@@ -296,11 +296,13 @@ Destroys the node and its descendants, deepest first, and calls their listeners.
 
 ### node:addComponent(type, options)
 
-Adds a component of the registered type named `type` to the node, from the optional table `options` of its properties, and returns its [`Component3D`](#component3d). A `Vec3` or a `Quat` passes as itself.
+Adds a component of the registered type named `type` to the node, from the optional table `options` of its properties, and returns its [`Component3D`](#component3d). A `Vec3` or a `Quat` passes as itself, and an enum as the name of its value.
 
 - A type that no plugin registered raises `No component type is named "<type>". Register it in the component types of the 3D nodes plugin.`.
 - A node that holds a component of the type raises `The node "<path>" holds a "<type>" component already.`.
-- A property that the type lacks or a value of the wrong kind raises the sentence of the type.
+- A property that the type lacks raises `The "<type>" component has no property "<name>".`.
+- A value of another kind raises `The property "<name>" of "<settings>" takes a value of the kind "<kind>", not "<given>".`, and an enum that has no value of the name raises `The property "<name>" of "<settings>" has no value named "<value>".`, where `<settings>` is the registered type that `nodes3d.componentTypes()` names.
+- A number or a vector that is not finite raises `The "<type>" component property "<name>" takes finite numbers.`.
 
 ### node:component(type)
 
@@ -316,7 +318,7 @@ Removes the component of the type from the node, or does nothing for a node with
 
 ### node:saveComponents()
 
-Returns the components of the node as a table of the properties of each component by the name of its type, where a `Vec3` is a list of three numbers and a `Quat` a list of four.
+Returns the components of the node as a table of the properties that each type marks to save by the name of its type, where a `Vec3` is a list of three numbers, a `Quat` a list of four and an enum the name of its value.
 
 ### node:loadComponents(components)
 
@@ -369,13 +371,16 @@ A `Component3D` is a handle to the component of one type that a node holds, whic
 
 ### nodes3d.componentTypes()
 
-Returns a list of the registered [component types](#component3d), each a table with `name`, `phases`, a list of `'fixedUpdate'`, `'update'` and `'lateUpdate'`, and `properties`, a list of tables with the `name`, the `kind` (`'boolean'`, `'number'`, `'integer'`, `'string'`, `'vec3'`, `'quat'` or `'json'`), the `default` and the `description` of each property.
+Returns a list of the registered [component types](#component3d), each a table with `name`, `phases`, a list of `'fixedUpdate'`, `'update'` and `'lateUpdate'`, and `type`, the name of the registered type of its settings, such as `'VehicleComponent3D'`, which [`types.describe`](types.md#typesdescribename) describes with the name, the kind, the unit and the marks of each property.
 
 ```lua
 local nodes3d = require('haylen.nodes3d')
 
-for _, type in ipairs(nodes3d.componentTypes()) do
-    print(type.name, #type.properties)
+local types = require('haylen.types')
+
+for _, componentType in ipairs(nodes3d.componentTypes()) do
+    local settings = types.describe(componentType.type)
+    print(componentType.name, #settings.properties)
 end
 ```
 
@@ -389,7 +394,7 @@ end
 
 ### component:get(name)
 
-Returns the value of the property `name`, a `Vec3` or a `Quat` for a property of those kinds. A property that the type lacks raises the sentence of the type, and a component that is gone raises `The node "<path>" holds no "<type>" component.`.
+Returns the value of the property `name`, a `Vec3` or a `Quat` for a property of those kinds and the name of its value for an enum. A property that the type lacks raises `The "<type>" component has no property "<name>".`, and a component that is gone raises `The node "<path>" holds no "<type>" component.`.
 
 ### component:set(name, value)
 

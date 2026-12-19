@@ -66,6 +66,9 @@ TEST_F(VehicleComponentLuaTest, DrivesAndTurnsACarOfNodes) {
     EXPECT_EQ(lua("local facing = car.worldRotation:rotate(m.vec3(0, 0, -1)) return string.format('%s %s %.0f', tostring(facing.x > heading.x + 0.2), tostring(math.abs(car:find('wheel1/tire').rotation.y) > 0.05), vehicle.right)"), "true true 1");
     EXPECT_EQ(lua("return string.format('%s %s', tostring(car.worldRotation:rotate(m.vec3(0, 1, 0)).y > 0.9), tostring(component:get('gearbox')))"), "true automatic");
     EXPECT_EQ(lua("local rear = car:find('wheel3'):component('vehicleWheel'):get('lateralFriction') return string.format('%d %.1f %s', #rear, rear[2][2], tostring(car:find('wheel1'):component('vehicleWheel'):get('lateralFriction')))"), "3 1.4 nil");
+
+    // The friction takes a curve or one number, so the type registry describes it as a property of any kind.
+    EXPECT_EQ(lua("for _, property in ipairs(require('haylen.types').describe('VehicleWheelComponent3D').properties) do if property.name == 'lateralFriction' then return property.kind .. ' ' .. tostring(property.serialize) end end"), "any true");
 }
 
 // A handle refuses inputs outside their ranges, names the world it lacks, and stops once its component goes away.
@@ -81,9 +84,9 @@ TEST_F(VehicleComponentLuaTest, RefusesWithSentences) {
     // clang-format on
 
     EXPECT_NE(lua("vehicle.brake = 2").find("The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1."), std::string::npos);
-    EXPECT_NE(lua("car:addComponent('vehicleWheel', {spokes = 3})").find("A vehicle wheel has no property \"spokes\"."), std::string::npos);
-    EXPECT_NE(lua("car:addComponent('vehicleWheel', {lateralFriction = 'grippy'})").find("The vehicle wheel property \"lateralFriction\" takes a curve of {slip, friction} points for a tire, one number for a wheel of a track, or nil for the friction of a road tire or of a track."), std::string::npos);
-    EXPECT_NE(lua("component:set('drive', 'legs')").find("The vehicle property \"drive\" takes one of \"wheels\" or \"tracks\"."), std::string::npos);
+    EXPECT_NE(lua("car:addComponent('vehicleWheel', {spokes = 3})").find("The \"vehicleWheel\" component has no property \"spokes\"."), std::string::npos);
+    EXPECT_NE(lua("car:addComponent('vehicleWheel', {lateralFriction = 'grippy'})").find("The \"vehicleWheel\" component property \"lateralFriction\" takes a curve of {slip, friction} points for a tire, one number for a wheel of a track, or nil for the friction of a road tire or of a track."), std::string::npos);
+    EXPECT_NE(lua("component:set('drive', 'legs')").find("The property \"drive\" of \"VehicleComponent3D\" has no value named \"legs\"."), std::string::npos);
     EXPECT_NE(lua("loose.gear = 2").find("The vehicle has not built yet, so it has no gearbox."), std::string::npos);
     EXPECT_NE(lua("physics3d.vehicle(car:addComponent('animator'))").find("A vehicle handle needs a component of the type \"vehicle\"."), std::string::npos);
     EXPECT_EQ(lua("car:removeComponent('vehicle') return tostring(vehicle.valid)"), "false");
