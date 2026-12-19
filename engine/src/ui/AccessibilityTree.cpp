@@ -106,6 +106,18 @@ void AccessibilityTree::addPart(const Context& context, ImGuiID target, const ma
     }
 }
 
+void AccessibilityTree::addValuePart(const Context& context, ImGuiID target, const math::Rect& bounds, Element::Role role, std::string_view label, std::string_view value, std::uint8_t actions) {
+    const std::size_t before = count;
+    addPart(context, target, bounds, role, label, 0);
+    if (count == before) {
+        return;
+    }
+
+    Element& element = elements[count - 1];
+    element.value.assign(value);
+    element.actions = static_cast<std::uint8_t>(Element::Focus | actions);
+}
+
 void AccessibilityTree::addButton(const Context& context, ImGuiID item, const math::Rect& bounds, std::string_view label) {
     const std::size_t before = count;
     addElement(context, item, bounds, Element::Role::Button, label);
