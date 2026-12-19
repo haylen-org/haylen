@@ -14,10 +14,14 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PipelineRules.hpp"
+#include "gpu/ProgramSlots.hpp"
+#include "gpu/SamplerRules.hpp"
 #include "gpu/opengl/Context.hpp"
 #include "gpu/opengl/Conversions.hpp"
 #include "gpu/opengl/DebugOutput.hpp"
@@ -143,6 +147,16 @@ class Device final : public gpu::Device {
         std::vector<std::uint64_t> views{};
     };
 
+    struct SamplerRecord {
+        Gl::Uint name = 0;
+        SamplerRules::Description description{};
+    };
+
+    struct ProgramRecord {
+        std::shared_ptr<ShaderProgram> shader;
+        ProgramSlots::Description slots{};
+    };
+
     struct PipelineRecord {
         std::shared_ptr<ShaderProgram> shader;
         std::unique_ptr<VertexArray> vertexArray{};
@@ -151,12 +165,11 @@ class Device final : public gpu::Device {
         bool indexed = false;
         Gl::Enum indexType = Gl::kUnsignedShort;
         std::size_t indexSize = 2;
-        std::size_t bufferCount = 0;
+        PipelineRules::Description description{};
     };
 
     // The pass that is open: the size of what it draws into, its framebuffer and what its attachments do when it ends. A pass into the swapchain of a frame without a surface records nothing.
     struct PassState {
-        bool open = false;
         bool skipped = false;
         bool swapchain = false;
         int width = 0;
@@ -213,19 +226,20 @@ class Device final : public gpu::Device {
     void beginFrame();
     void applySizes();
     void waitForFrame(std::size_t slot);
-    void requirePass() const;
     void bindApplied();
     void bindUniformBuffers(const Bindings& bindings);
     void bindStorageBuffers(const Bindings& bindings);
+    [[nodiscard]] Drawable* findDrawable(int number) noexcept;
     [[nodiscard]] Drawable& requireDrawable(int number);
     void makeDrawableCurrent(int number, GlContext& drawable);
     void scaleDrawable(std::unique_ptr<ScaledDrawable>& scaled, const Surface::Size& size);
     void presentDrawable(int number, GlContext& drawable, ScaledDrawable* scaled);
-    void requireUnpresented(int surface);
     void leaveDrawable(int next);
     void presentCurrentDrawable();
+    [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
+    void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
     void beginSwapchainPass(const PassDesc& desc);
-    void beginOffscreenPass(const PassDesc& desc);
+    void beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& extent);
     void loadAttachments();
     void clearByDrawing();
     [[nodiscard]] bool isClearedByDrawing(const ColorAttachment& color);
@@ -286,8 +300,8 @@ class Device final : public gpu::Device {
 
     HandleTable<BufferRecord> buffers{"buffer"};
     HandleTable<ImageRecord> images{"image"};
-    HandleTable<Gl::Uint> samplers{"sampler"};
-    HandleTable<std::shared_ptr<ShaderProgram>> programs{"program"};
+    HandleTable<SamplerRecord> samplers{"sampler"};
+    HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
 
     std::array<Gl::Sync, kFramesInFlight> frameFences{};
@@ -298,6 +312,7 @@ class Device final : public gpu::Device {
 
     // Whether a frame presented a drawable since the platform last waited for the display.
     bool presentedSinceWait = false;
+    FrameRules rules;
     PassState pass;
 #if !defined(__EMSCRIPTEN__)
     // The in-application API of RenderDoc when RenderDoc launched the app, which captures its frames.
@@ -305,10 +320,6 @@ class Device final : public gpu::Device {
 #endif
     PipelineRecord* applied = nullptr;
     int indexOffset = 0;
-
-    // The uniform blocks of the applied pipeline that `applyUniforms` fed since the pipeline, and those that uniform buffers of the bindings feed, as bits of their slots.
-    std::uint32_t appliedBlocks = 0;
-    std::uint32_t bufferBlocks = 0;
 
     // The texture and the sampler of each unit that the bindings of the applied pipeline name.
     struct DrawUnit {
