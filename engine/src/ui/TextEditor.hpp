@@ -53,6 +53,9 @@ class TextEditor final {
         // Centers the text of an editor of one line while it fits the area, such as the value of a number field between its buttons.
         bool centered = false;
 
+        // Shows the text as one that the field does not take, such as a color that does not parse, with the border and the text in the colors of danger.
+        bool invalid = false;
+
         // The scroll of an editor of many lines, which every editor of many lines has.
         Scrolling* scrolling = nullptr;
     };
@@ -61,6 +64,7 @@ class TextEditor final {
     struct Look {
         Theme::Surface surface = Theme::Surface::Field;
         bool focused = false;
+        bool invalid = false;
         math::Rect bounds;
         math::Rect inner;
         std::optional<graphics2d::Renderer2D::Fade> fade;
@@ -92,6 +96,9 @@ class TextEditor final {
 
     // Paints the field of an editor with its text inside the clip and the fade of its area, with the selection layer of its node under the text and the caret layer over it.
     static void paint(Painter& painter, Context& context, const Look& look);
+
+    // Paints the field of an editor that no node keeps, such as one inside a popup, with its selection and its caret in the same list.
+    static void paintAlone(Painter& painter, Context& context, const Look& look);
     static void paintSelection(Painter& painter, Context& context, const Look& look);
     static void paintCaret(Painter& painter, Context& context, const Look& look);
 
@@ -153,6 +160,7 @@ class TextEditor final {
     static constexpr std::string_view kBullet = "\xE2\x80\xA2";
 
     [[nodiscard]] static Geometry place(Context& context, const math::Rect& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown);
+    static void paintField(Painter& painter, Context& context, const Look& look, bool alone);
     [[nodiscard]] static text::Style getTextStyle(Context& context, const Geometry& geometry, bool multiline);
     [[nodiscard]] static Input edit(Context& context, std::string& value, const Options& options, const Geometry& geometry, Editing& editing, ImGuiID id, bool focused);
 
