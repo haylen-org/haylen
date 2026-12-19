@@ -1,19 +1,21 @@
 import pytest
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
-from haylen.model.implementation import Implementation
 from haylen.model.plugin_manifest import PluginManifest
+from haylen.model.plugin_part import PluginPart
 from tests.support.tooling_fixture import ToolingFixture
 
 
 class PluginManifestTest:
-    def test_reads_implementations_parameters_and_contributions(self, tmp_path):
+    def test_reads_platforms_parts_parameters_and_contributions(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         folder = fixture.plugin(
             tmp_path,
             "camera",
             {
-                "implementations": {"fake": "native", "web": "lua"},
+                "contract": 3,
+                "platforms": ["fake", "web"],
+                "parts": {"lua": {}, "web": {"platforms": ["web"], "module": "web/camera.js"}},
                 "parameters": {"usage": {"type": "string", "default": "Scans.", "description": "The usage."}},
                 "contributions": [{"type": "package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "${usage}"}],
             },
@@ -21,9 +23,12 @@ class PluginManifestTest:
 
         manifest = PluginManifest.load(folder)
 
-        assert manifest.implementation("fake") is Implementation.NATIVE
-        assert manifest.implementation("web") is Implementation.LUA
-        assert manifest.implementation("android") is None
+        assert manifest.contract == 3
+        assert manifest.supports("fake") and manifest.supports("web") and not manifest.supports("android")
+        assert not manifest.parts[PluginPart.LUA].native
+        web = manifest.parts[PluginPart.WEB]
+        assert web.native and web.field("module") == "web/camera.js"
+        assert web.names("web") and not web.names("fake")
         assert manifest.contributions[0].fields["url"] == "https://example.com/kit"
         assert manifest.contributions[0].origin.endswith("plugin.json")
 
@@ -32,10 +37,11 @@ class PluginManifestTest:
             tmp_path,
             "camera",
             {
-                "implementations": {"fake": "native", "web": "lua"},
+                "platforms": ["fake", "web"],
+                "parts": {"web": {"platforms": ["android"], "module": "web/camera.js"}},
                 "dependencies": {"camera": "1.0"},
                 "parameters": {"size": {"type": "integer", "default": "big", "description": "A size.", "platforms": ["android"]}},
-                "contributions": [{"type": "package", "platforms": ["web"], "url": "${missing}"}],
+                "contributions": [{"type": "package", "platforms": ["ios"], "url": "${missing}"}],
             },
         )
 
@@ -43,16 +49,25 @@ class PluginManifestTest:
             PluginManifest.load(folder)
 
         message = raised.value.message
-        assert 'The parameter "size" applies to "android", which "implementations" does not list.' in message
+        assert 'The parameter "size" names "android", which "platforms" does not list.' in message
         assert 'The default of the parameter "size" must be a whole number.' in message
-        assert 'names "web", where "implementations" does not give the plugin a native part.' in message
+        assert 'The part "web" of "parts" names "android", which "platforms" does not list.' in message
+        assert 'Contribution 1 of "contributions", of the type "package", names "ios", which "platforms" does not list.' in message
         assert 'names the parameter "missing" in "${missing}", which "parameters" does not declare.' in message
-        assert 'The platform "fake" has a native part in "implementations", but no contribution brings it.' in message
+        assert 'The plugin folder holds the Lua API "source/init.lua", and "parts" has no part "lua". Add "lua": {} to "parts".' in message
         assert "The plugin depends on itself" in message
 
-    def test_follows_the_schema(self, tmp_path):
-        folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {"interface": 2, "platforms": ["ios"]})
+    def test_a_lua_part_needs_the_lua_api(self, tmp_path):
+        folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {})
+        (folder / "source" / "init.lua").unlink()
         with pytest.raises(InvalidManifestError) as raised:
             PluginManifest.load(folder)
-        assert 'The key "interface" must be 1, not 2.' in raised.value.message
-        assert 'The file has the unknown keys "platforms".' in raised.value.message
+        assert 'The part "lua" of "parts" names the Lua API of the plugin, and the plugin folder has no "source/init.lua".' in raised.value.message
+
+    def test_follows_the_schema(self, tmp_path):
+        folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {"implementations": {"ios": "native"}, "parts": {"apple": {}, "desktop": {}}})
+        with pytest.raises(InvalidManifestError) as raised:
+            PluginManifest.load(folder)
+        message = raised.value.message
+        assert 'The file has the unknown keys "implementations".' in message
+        assert "desktop" in message

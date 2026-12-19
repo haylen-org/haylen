@@ -73,7 +73,15 @@ class DesktopBackend(PlatformBackend):
             targets.append(target)
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.PACKAGE, Operation.TEST})
         return PlatformDescription(
-            DesktopBackend.NAME, Contract.BACKEND, DesktopBackend.VERSION, tuple(targets), operations, ("cmake", "ninja"), DesktopContributions.types(), DesktopContributions.sections()
+            DesktopBackend.NAME,
+            Contract.BACKEND,
+            DesktopBackend.VERSION,
+            tuple(targets),
+            operations,
+            ("cmake", "ninja"),
+            DesktopContributions.types(),
+            DesktopContributions.parts(),
+            DesktopContributions.sections(),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:

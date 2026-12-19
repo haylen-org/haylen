@@ -55,4 +55,4 @@ class PluginListCommand(Command):
             state = Terminal.Cell("Problems", Terminal.Sign.FAILED)
         else:
             state = Terminal.Cell("Ready", Terminal.Sign.READY)
-        return (status.id, status.version or "", ", ".join(status.implementations), status.source, state)
+        return (status.id, status.version or "", ", ".join(status.platforms), status.source, state)

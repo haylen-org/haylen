@@ -28,7 +28,7 @@ class ProjectResolverTest:
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
         plugin = {
-            "implementations": {"fake": "native"},
+            "platforms": ["fake"],
             "contributions": [{"type": "package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "1"}],
         }
         lua = fixture.app({"plugins": {"kit": {}}}, "lua")
@@ -76,7 +76,7 @@ class ProjectResolverTest:
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
         app = fixture.app({"plugins": {"web-only": {}}})
-        fixture.plugin(app, "web-only", {"implementations": {"web": "lua"}})
+        fixture.plugin(app, "web-only", {"platforms": ["web"]})
 
         with pytest.raises(UnsupportedTargetError, match=re.escape('The plugin "web-only" does not support "fake". It supports "web"')):
             fixture.resolve(app)
@@ -85,7 +85,7 @@ class ProjectResolverTest:
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
         plugin = {
-            "implementations": {"fake": "native"},
+            "platforms": ["fake"],
             "parameters": {
                 "version": {"type": "string", "required": True, "description": "The version of the kit."},
                 "flag": {"type": "boolean", "default": False, "description": "A flag."},
@@ -113,7 +113,7 @@ class ProjectResolverTest:
             app,
             "kit",
             {
-                "implementations": {"fake": "native"},
+                "platforms": ["fake"],
                 "contributions": [{"type": "gradleModule", "platforms": ["fake"], "path": "android"}, {"type": "package", "platforms": ["fake"], "url": 3}],
             },
         )
@@ -149,7 +149,7 @@ class ProjectResolverTest:
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
         plugin = {
-            "implementations": {"fake": "native"},
+            "platforms": ["fake"],
             "contributions": [{"type": "settings", "platforms": ["fake"], "values": {"schemes": ["kit"], "color": "red"}}],
         }
         agreeing = fixture.app({"plugins": {"kit": {}}, "platforms": {"fake": {"settings": {"schemes": ["app"], "title": "App"}}}}, "agreeing")
@@ -174,7 +174,7 @@ class ProjectResolverTest:
                 app,
                 identifier,
                 {
-                    "implementations": {"fake": "native"},
+                    "platforms": ["fake"],
                     "contributions": [{"type": "package", "platforms": ["fake"], "url": "https://example.com/kit", "version": version}],
                 },
             )
@@ -188,7 +188,7 @@ class ProjectResolverTest:
         app = fixture.app({"plugins": {"a": {}, "b": {}}})
         for identifier, products in (("a", ["Core", "Ads"]), ("b", ["Core", "Analytics"])):
             contribution = {"type": "package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "2.0", "products": products}
-            fixture.plugin(app, identifier, {"implementations": {"fake": "native"}, "contributions": [contribution]})
+            fixture.plugin(app, identifier, {"platforms": ["fake"], "contributions": [contribution]})
 
         merged = fixture.resolve(app).primary.of_type("package")
         assert len(merged) == 1
@@ -201,7 +201,7 @@ class ProjectResolverTest:
         fixture.sdk()
         app = fixture.app({"plugins": {"a": {}, "b": {}}})
         for identifier in ("a", "b"):
-            fixture.plugin(app, identifier, {"implementations": {"fake": "native"}, "contributions": [{"type": "packs", "platforms": ["fake"], "packs": [identifier]}]})
+            fixture.plugin(app, identifier, {"platforms": ["fake"], "contributions": [{"type": "packs", "platforms": ["fake"], "packs": [identifier]}]})
 
         with pytest.raises(InvalidContributionError, match=re.escape('The contribution "packs" comes from one owner of an app')):
             fixture.resolve(app)
@@ -209,7 +209,7 @@ class ProjectResolverTest:
     def test_settles_the_oldest_system_version(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk(minimum="2.0")
-        plugin = {"implementations": {"fake": "native"}, "contributions": [{"type": "minimumSystemVersion", "platforms": ["fake"], "version": "3.1"}]}
+        plugin = {"platforms": ["fake"], "contributions": [{"type": "minimumSystemVersion", "platforms": ["fake"], "version": "3.1"}]}
         plain = fixture.app({}, "plain")
         assert fixture.resolve(plain).primary.minimum_system_version.value == "2.0"
 

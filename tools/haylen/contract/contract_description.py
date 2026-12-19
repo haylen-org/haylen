@@ -6,6 +6,7 @@ from typing import Any
 from haylen.contract.contract_entry import ContractEntry
 from haylen.contract.contract_type import ContractType
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
 
 
@@ -34,9 +35,20 @@ class ContractDescription:
             document = ContractDescription.read(path, f"{shown}/{path.name}")
             SchemaValidator.of("contract.schema.json").require(document, f"{shown}/{path.name}")
             contexts.append((path.name, document))
+        record = ContractDescription.record(folder, shown)
+        return ContractDescription(folder, boundary, contexts, record["version"], record["digest"])
+
+    @staticmethod
+    def record(folder: Path, shown: str) -> Any:
+        """The version and the digest that `contract.json` of the description in `folder` records."""
         record = ContractDescription.read(folder / ContractDescription.VERSION_FILE, f"{shown}/{ContractDescription.VERSION_FILE}")
         SchemaValidator.of("contract-version.schema.json").require(record, f"{shown}/{ContractDescription.VERSION_FILE}")
-        return ContractDescription(folder, boundary, contexts, record["version"], record["digest"])
+        return record
+
+    @staticmethod
+    def recorded_version(folder: Path) -> int:
+        """The version of the plugin contract that `contract.json` records, which a plugin names as the oldest version it was written for."""
+        return ContractDescription.record(folder, Repository.shown(folder))["version"]
 
     @staticmethod
     def read(path: Path, shown: str) -> Any:

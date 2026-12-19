@@ -48,9 +48,9 @@ class AndroidVerifierTest:
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"camera": {}}, "platforms": {"android": {"manifest": {"removedPermissions": ["android.permission.CAMERA"]}}}})
         plugin = fixture.plugin(app, "camera", {})
-        manifest = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.CAMERA" />\n    <application>\n        <activity android:name=".CameraActivity" />\n        <meta-data android:name="dev.haylen.plugin.camera" android:value="${id}" />\n    </application>\n</manifest>\n'
+        manifest = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.CAMERA" />\n    <application>\n        <activity android:name=".CameraActivity" />\n    </application>\n</manifest>\n'
         (plugin / "android" / "src" / "main" / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
-        merged = {"activity": {"dev.haylen.HaylenActivity"}, "provider": {"dev.haylen.HaylenPluginProvider"}, "meta-data": {"dev.haylen.plugin.camera"}}
+        merged = {"activity": {"dev.haylen.HaylenActivity"}}
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: merged)
         product = AndroidVerifierTest.product(fixture, app, [f"lib/{abi}/libhaylen.so" for abi in ("arm64-v8a", "x86_64")])
 
@@ -66,21 +66,21 @@ class AndroidVerifierTest:
 
     def test_only_plugin_classes_need_the_provider_that_loads_them(self, tmp_path, monkeypatch):
         fixture = AndroidFixture(tmp_path)
-        app = fixture.app({"plugins": {"links": {}}})
-        plugin = fixture.plugin(app, "links", {})
-        manifest = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application>\n        <activity android:name="dev.haylen.HaylenLinkActivity" android:exported="true" />\n    </application>\n</manifest>\n'
-        (plugin / "android" / "src" / "main" / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
-        product = AndroidVerifierTest.product(fixture, app, [f"lib/{abi}/libhaylen.so" for abi in ("arm64-v8a", "x86_64")])
+        merged = {"activity": {"dev.haylen.HaylenActivity"}}
+        monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: merged)
         verifier = AndroidVerifier(fixture.context)
+        libraries = [f"lib/{abi}/libhaylen.so" for abi in ("arm64-v8a", "x86_64")]
 
-        without_class = {"activity": {"dev.haylen.HaylenActivity", "dev.haylen.HaylenLinkActivity"}}
-        monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: without_class)
+        without_class = fixture.app({"plugins": {"links": {}}}, "without-class")
+        fixture.plugin(without_class, "links", {})
+        product = AndroidVerifierTest.product(fixture, without_class, libraries)
         assert AndroidVerifierTest.outcomes(verifier.verify(product))["manifest"] == [("passed", "The merged manifest holds what the engine and every plugin need.")]
 
-        with_class = {**without_class, "meta-data": {"dev.haylen.plugin.links"}}
-        monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: with_class)
+        with_class = fixture.app({"plugins": {"links": {}}}, "with-class")
+        fixture.plugin(with_class, "links", {}, "com.haylen.plugins.links.LinksPlugin")
+        product = AndroidVerifierTest.product(fixture, with_class, libraries)
         assert AndroidVerifierTest.outcomes(verifier.verify(product))["manifest"] == [
-            ("failed", 'Loading the plugin classes of the meta-data "dev.haylen.plugin.links" needs the provider "dev.haylen.HaylenPluginProvider", which the merged manifest of the built app lacks.')
+            ("failed", 'Loading the plugin classes "com.haylen.plugins.links.LinksPlugin" needs the provider "dev.haylen.HaylenPluginProvider", which the merged manifest of the built app lacks.')
         ]
 
     def test_the_library_of_the_activity_defines_every_native_method_of_the_engine_for_every_abi(self, tmp_path, monkeypatch):

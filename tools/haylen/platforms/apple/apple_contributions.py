@@ -4,14 +4,14 @@ from typing import ClassVar
 
 from haylen.core.frozen import Frozen
 from haylen.model.contribution_type import ContributionType
-from haylen.model.core_contributions import CoreContributions
 from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
+from haylen.model.plugin_part import PluginPart
 from haylen.platforms.apple.ios_devices import IosDevices
 
 
 class AppleContributions:
-    """The contribution types that plugins give the Apple platforms and the sections of `haylen.json` that the Apple backend reads. Paths of contributions are relative to the plugin folder, and a `file` parameter of a plugin names a file of the app instead."""
+    """The contribution types that plugins give the Apple platforms, the parts of plugins that the Apple backend reads and the sections of `haylen.json` that the Apple backend reads. Paths of contributions are relative to the plugin folder, and a `file` parameter of a plugin names a file of the app instead."""
 
     PLATFORMS = frozenset({"ios", "catalyst", "tvos", "visionos", "macos"})
     # The platforms whose apps run in scenes of UIKit, which every platform but macOS does.
@@ -19,9 +19,7 @@ class AppleContributions:
     # App extensions build for every Apple platform but Mac Catalyst, whose apps take none.
     EXTENSION_PLATFORMS = frozenset({"ios", "tvos", "visionos", "macos"})
 
-    CLASS = "appleClass"
     SCENE = "appleScene"
-    SOURCES = "appleSources"
     SWIFT_PACKAGE = "swiftPackage"
     FRAMEWORK = "framework"
     BINARY_FRAMEWORK = "binaryFramework"
@@ -83,14 +81,6 @@ class AppleContributions:
             "products": {**names, "minItems": 1},
         }
         kinds = (
-            (
-                AppleContributions.CLASS,
-                schema(["name"], {"name": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$"}}),
-                (),
-                MergeMode.ACCUMULATE,
-                "The Objective-C runtime name of the plugin class, which the engine creates.",
-            ),
-            (AppleContributions.SOURCES, schema(["path"], {"path": path}), (), MergeMode.ACCUMULATE, "A folder or file of Swift, Objective-C, Objective-C++, C or C++ sources that the app compiles."),
             (AppleContributions.FRAMEWORK, schema(["name"], {"name": AppleContributions.SYSTEM_FRAMEWORK}), ("name",), MergeMode.UNIQUE, "A framework or library of the SDK that the app links."),
             (
                 AppleContributions.BINARY_FRAMEWORK,
@@ -144,8 +134,12 @@ class AppleContributions:
             MergeMode.EXCLUSIVE,
             "A scene of a role of the system that the plugin runs with its own delegate, which joins the scene manifest of the Info.plist.",
         )
-        types[CoreContributions.NATIVE_LIBRARY] = CoreContributions.native_library(platforms)
         return MappingProxyType(types)
+
+    @staticmethod
+    def parts() -> Mapping[str, frozenset[str]]:
+        """The parts of plugins that the Apple backend reads: the Apple part on every Apple platform and the engine part on macOS, the one Apple platform whose apps load the library of a plugin."""
+        return MappingProxyType({PluginPart.APPLE: AppleContributions.PLATFORMS, PluginPart.ENGINE: frozenset({"macos"})})
 
     @staticmethod
     def sections() -> Mapping[str, OverrideSection]:

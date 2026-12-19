@@ -46,7 +46,7 @@ class PlayerBackendTest:
 
     def app(self, fixture: DesktopFixture) -> Path:
         app = fixture.app({"plugins": {"helper": {}}}, "garden")
-        fixture.plugin(app, "helper", {"macos": "lua", "windows": "lua", "linux": "lua"}, [])
+        fixture.plugin(app, "helper", ["macos", "windows", "linux"], [])
         return app
 
     def test_the_preparation_stages_the_package_with_its_plugins_and_generates_nothing_else(self, fixture: DesktopFixture):

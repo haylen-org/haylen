@@ -65,7 +65,7 @@ class ConfigurationDeclarationsTest:
             {"type": "infoPlist", "platforms": ["ios"], "values": {"NSCameraUsageDescription": "The app scans codes."}},
             {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.associated-domains": ["applinks:haylen.dev"]}},
         ]
-        fixture.plugin(app, "scanner", {"implementations": {"ios": "native"}, "contributions": contributions})
+        fixture.plugin(app, "scanner", {"platforms": ["ios"], "contributions": contributions})
         files = ("Info.plist", "App.entitlements", "PrivacyInfo.xcprivacy", "haylen-plugins.json")
         prepare = functools.partial(ConfigurationDeclarationsTest.prepare_apple, fixture, app, files, tmp_path)
         debug, release = ConfigurationDeclarationsTest.prepare_both(prepare)
@@ -97,8 +97,8 @@ class ConfigurationDeclarationsTest:
         backend_type = WebBackend if target == "web" else DesktopBackend
         monkeypatch.setattr(ReleaseTool, "of", staticmethod(lambda context, product: content.releases))
         app = fixture.app({"plugins": {"garden": {}}}, "garden")
-        contributions = [{"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "garden"}, {"type": "webModule", "platforms": ["web"], "path": "web/garden.js"}]
-        fixture.plugin(app, "garden", {"windows": "native", "linux": "native", "web": "native"}, contributions, {"web/garden.js": "export default function load(context) {}\n"})
+        contributions = [{"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "garden"}]
+        fixture.plugin(app, "garden", ["windows", "linux", "web"], contributions, {"web/garden.js": "export default function load(context) {}\n"}, parts={"web": {"module": "web/garden.js"}})
         prepare = functools.partial(ConfigurationDeclarationsTest.prepare_desktop, fixture, app, target, files, backend_type, tmp_path)
         debug, release = ConfigurationDeclarationsTest.prepare_both(prepare)
         assert debug

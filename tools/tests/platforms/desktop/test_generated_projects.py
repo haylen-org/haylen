@@ -26,10 +26,9 @@ class GeneratedProjectTest:
     def add_plugin(fixture: DesktopFixture, app: Path) -> None:
         contributions = [
             {"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "garden"},
-            {"type": "webModule", "platforms": ["web"], "path": "web/garden.js"},
         ]
         files = {"web/garden.js": "export default function load(context) {}\n", "web/shared.js": "export const shared = 1;\n"}
-        fixture.plugin(app, "garden", {"windows": "native", "linux": "native", "web": "native"}, contributions, files)
+        fixture.plugin(app, "garden", ["windows", "linux", "web"], contributions, files, parts={"web": {"module": "web/garden.js"}})
 
     @pytest.mark.parametrize("target", TARGETS)
     def test_preparing_again_with_the_same_inputs_writes_nothing(self, fixture: DesktopFixture, target: str):

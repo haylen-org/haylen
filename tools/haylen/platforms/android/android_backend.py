@@ -83,6 +83,7 @@ class AndroidBackend(PlatformBackend):
             operations,
             ("Android SDK", "Android NDK", "Android platform", "JDK", "Gradle", "bundletool", "cmake", "ninja", "adb"),
             MappingProxyType(AndroidContributions.types()),
+            AndroidContributions.parts(),
             MappingProxyType({AndroidContributions.SECTION: AndroidContributions.section()}),
             (DeviceGroup(AndroidLauncher.SYSTEM, (AndroidLauncher.SYSTEM,)),),
         )

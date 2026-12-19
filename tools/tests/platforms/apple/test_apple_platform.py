@@ -59,7 +59,7 @@ class ApplePlatformTest:
     def test_extensions_build_for_every_apple_platform_but_mac_catalyst(self, apple):
         app = apple.app({"plugins": {"shelf": {}}})
         extension = {"type": "appExtension", "platforms": ["catalyst"], "name": "Shelf", "kind": "appExtension", "point": "com.apple.tv-top-shelf", "sources": "shelf"}
-        apple.plugin(app, "shelf", {"implementations": {"catalyst": "native"}, "contributions": [extension]})
+        apple.plugin(app, "shelf", {"platforms": ["catalyst"], "contributions": [extension]})
         with pytest.raises(UnsupportedTargetError, match=r'"appExtension" .* no backend of "catalyst" reads'):
             apple.resolve(app, "catalyst")
 

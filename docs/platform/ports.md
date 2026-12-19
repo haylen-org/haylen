@@ -94,7 +94,7 @@ haylen_port(
 | `APP_FUNCTION` | The CMake function that [`haylen_add_app`](../tools/embedding.md) calls to build an app of the platform, instead of the branches of the platforms of the engine. It receives the target, `SOURCES` with the sources of the app and its bootstrap, `LIBRARIES` with `haylen::runtime` and, for a Lua app, `haylen::player`, `CONTENT` with the folder that the app ships, and `RELEASE` when that folder is a protected release. |
 | `APP_MODULE` | The CMake file that defines `APP_FUNCTION`, which the engine includes and the SDK of the port installs. |
 | `RELEASE_PROFILE` | The content profile of the protected releases of the platform, in lowercase dash-case, which the targets of the backend of the port name so the tooling builds their releases for it. |
-| `PLUGIN_PART` | The name of the part of plugins that the backend of the port reads, in lowercase dash-case, which plugins list in `implementations` and in the `platforms` of their contributions. |
+| `PLUGIN_PART` | The name of the platform of the port in the `platforms` of plugins and of their contributions, in lowercase dash-case. |
 | `SDK` | `ON` when the port builds and installs the SDK of its platform with `HAYLEN_BUILD_SDK`, which stops with a clear sentence otherwise. |
 
 The portable code of the engine never asks which system it compiles for, so the platform folders of the repository stay out of the build of a port even where the compiler of the port targets their system, and `haylen-gpu` compiles with `HAYLEN_GPU_PORT` when the port has a device. A port needs `CONTRACT`, `SYSTEM_API`, `RUNTIME_SOURCES` and at least one graphics API: its own device, the devices of the engine it names, or both. A port with a device of its own needs `SHADER_LANGUAGES` and `SHADER_COMMAND`, and an `APP_FUNCTION` needs its `APP_MODULE`. The configuration stops with a clear sentence when one is missing, when a capability or a host tool is unknown, and when a port without an `APP_FUNCTION` builds an app.
@@ -419,5 +419,5 @@ Every port, whatever the platform, implements the same parts of the engine:
 ## Limits
 
 - Every dependency of the engine must build with the toolchain of the console, such as Varn with Lua, libuv for a port that takes its loop, Poco with its TLS stack, SDL where the port uses it, and the libraries of fonts, images and audio. A dependency that needs a change for a console gets it in the private repository of the port, through a patch of its own.
-- Native plugins have parts for the platforms they list in `implementations`, so a plugin that a console app uses gets its console part in a private repository too, and a plugin that does not list the platform of the port fails the build of that platform.
+- Native plugins have parts for the platforms they list in `platforms`, so a plugin that a console app uses gets its console part in a private repository too, and a plugin that does not list the platform of the port fails the build of that platform.
 - The backends of the repository build apps for the platforms of the repository. Apps of a port build, run and pack only through the backend of the port, with the tools of the SDK of its console.

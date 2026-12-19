@@ -77,7 +77,7 @@ class AppleVerifier:
         checks.append(self.check("frameworks", not absent, "The app links every system framework of the engine and its plugins.", f"The app does not link {', '.join(absent)}."))
 
         classes = bundle.classes()
-        lost = [f'"{contribution.fields["name"]}" of the plugin "{contribution.owners[0]}"' for contribution in project.of_type(AppleContributions.CLASS) if contribution.fields["name"] not in classes]
+        lost = [f'"{name}" of the plugin "{owner}"' for owner, name in AppleProject.plugin_classes(project.plugins).items() if name not in classes]
         checks.append(self.check("classes", not lost, "The app holds the class of every plugin.", f"The app lacks the classes {', '.join(lost)}, so those plugins do not load."))
         scenes = project.of_type(AppleContributions.SCENE)
         lost_delegates = [f'"{scene.fields["delegateClass"]}" of the plugin "{scene.owners[0]}"' for scene in scenes if scene.fields["delegateClass"] not in classes]

@@ -29,7 +29,7 @@ class AppPlugins:
 
         id: str
         version: str | None
-        implementations: tuple[str, ...]
+        platforms: tuple[str, ...]
         source: str
         problems: tuple[str, ...]
         listed: bool
@@ -38,7 +38,7 @@ class AppPlugins:
             return {
                 "id": self.id,
                 "version": self.version,
-                "implementations": list(self.implementations),
+                "platforms": list(self.platforms),
                 "source": self.source,
                 "problems": list(self.problems),
                 "listed": self.listed,
@@ -151,7 +151,7 @@ class AppPlugins:
                 statuses.append(AppPlugins.Status(reference.id, None, (), where, (error.message,), True))
                 continue
             problems = [f'It needs a value for "{name}". {parameter.description}' for name, parameter in manifest.parameters.items() if parameter.required and not reference.parameters.get(name)]
-            statuses.append(AppPlugins.Status(reference.id, manifest.version.text, tuple(sorted(manifest.implementations)), where, tuple(problems), True))
+            statuses.append(AppPlugins.Status(reference.id, manifest.version.text, tuple(sorted(manifest.platforms)), where, tuple(problems), True))
 
         listed = {reference.id for reference in references}
         plugins = self.folder / "plugins"
@@ -163,5 +163,5 @@ class AppPlugins:
             except HaylenError as error:
                 statuses.append(AppPlugins.Status(folder.name, None, (), where, (error.message,), False))
                 continue
-            statuses.append(AppPlugins.Status(folder.name, manifest.version.text, tuple(sorted(manifest.implementations)), where, (), False))
+            statuses.append(AppPlugins.Status(folder.name, manifest.version.text, tuple(sorted(manifest.platforms)), where, (), False))
         return statuses

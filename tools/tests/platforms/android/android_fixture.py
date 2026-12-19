@@ -80,16 +80,14 @@ class AndroidFixture:
     def app(self, document: dict, name: str = "app") -> Path:
         return self.tooling.app(document, name)
 
-    def plugin(self, app: Path, identifier: str, document: dict) -> Path:
-        """A plugin with a native Android part: its library module and the contribution that brings it, besides the contributions of `document`."""
-        folder = self.tooling.plugin(app, identifier, {"implementations": {"android": "native"}, **document})
+    def plugin(self, app: Path, identifier: str, document: dict, plugin_class: str | None = None) -> Path:
+        """A plugin with a native Android part, its library module with the plugin class that `plugin_class` names, besides the keys of `document`."""
+        android = {"module": "android"} if plugin_class is None else {"module": "android", "class": plugin_class}
+        folder = self.tooling.plugin(app, identifier, {"platforms": ["android"], "parts": {"lua": {}, "android": android}, **document})
         module = folder / "android"
         (module / "src" / "main").mkdir(parents=True)
         (module / "build.gradle.kts").write_text(f'android {{\n    namespace = "com.haylen.plugins.{identifier}"\n}}\n', encoding="utf-8")
         (module / "src" / "main" / "AndroidManifest.xml").write_text("<manifest />\n", encoding="utf-8")
-        manifest = json.loads((folder / "plugin.json").read_text(encoding="utf-8"))
-        manifest["contributions"] = [{"type": "gradleModule", "platforms": ["android"], "path": "android"}, *manifest.get("contributions", [])]
-        (folder / "plugin.json").write_text(json.dumps(manifest, indent=4), encoding="utf-8")
         return folder
 
     def resolve(self, app: Path, configuration: str = "Debug", architectures: tuple[str, ...] | None = None) -> ResolvedProduct:

@@ -11,7 +11,7 @@ local CustomHandler = haylen.class('CustomHandler', SampleTest)
 
 -- The platform, the file, its folder in the plugin and where the file registers the handler.
 CustomHandler.sources = {
-    {'Android', 'PlatformSamplePlugin.java', 'android/src/main/java/com/haylen/plugins/platformsample', 'registered in "onLoad", which the meta-data of the manifest of the module names.'},
+    {'Android', 'PlatformSamplePlugin.java', 'android/src/main/java/com/haylen/plugins/platformsample', 'registered in "onLoad", which the Android part of "plugin.json" names.'},
     {'Apple', 'PlatformSamplePlugin.m', 'apple', 'registered in "loadWithContext:", which the runtime calls for the class of "plugin.json".'},
     {'Web', 'platform-sample.js', 'web', 'registered in "load", which the loader calls before the runtime starts.'},
 }

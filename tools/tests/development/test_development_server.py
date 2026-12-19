@@ -116,7 +116,7 @@ class DevelopmentServerTest:
         far = tmp_path / "far-plugin"
         (far / "source").mkdir(parents=True)
         (far / "source" / "init.lua").write_text("return {}", encoding="utf-8")
-        plugin = {"interface": 1, "id": "far", "name": "Far", "version": "1.0.0", "description": "A plugin of the tests.", "implementations": {"fake": "lua"}}
+        plugin = {"contract": 1, "id": "far", "name": "Far", "version": "1.0.0", "description": "A plugin of the tests.", "platforms": ["fake"], "parts": {"lua": {}}}
         (far / "plugin.json").write_text(json.dumps(plugin), encoding="utf-8")
         server = fixture.server()
 

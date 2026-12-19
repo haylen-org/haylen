@@ -9,8 +9,8 @@ namespace haylen::platform {
 
 PluginScenes AppleScenes::scenes;
 
-void AppleScenes::add(std::string_view plugin, const std::vector<PluginManifest::AppleScene>& declared) {
-    for (const PluginManifest::AppleScene& scene : declared) {
+void AppleScenes::add(std::string_view plugin, const std::vector<PluginScenes::Declaration>& declared) {
+    for (const PluginScenes::Declaration& scene : declared) {
         if (!hasClasses(plugin, scene)) {
             continue;
         }
@@ -35,7 +35,7 @@ UISceneConfiguration* AppleScenes::configure(UISceneSessionRole role) {
     return configuration;
 }
 
-bool AppleScenes::hasClasses(std::string_view plugin, const PluginManifest::AppleScene& scene) {
+bool AppleScenes::hasClasses(std::string_view plugin, const PluginScenes::Declaration& scene) {
     const char* delegateName = scene.delegateClass.c_str();
     Class delegate = NSClassFromString(@(delegateName));
     if (delegate == nil || ![delegate conformsToProtocol:@protocol(UISceneDelegate)]) {

@@ -30,7 +30,7 @@ class WebBackendTest:
         module = "export default function load(context) {\n    context.registerScreen('banner', () => {});\n}\n"
         files = {"web/banner.js": module, "web/style.js": "export const style = 1;\n", "android/Banner.kt": "class Banner\n"}
         parameters = {"color": {"type": "string", "default": "#000000", "description": "The color."}}
-        fixture.plugin(app, "banner", {"web": "native"}, [{"type": "webModule", "platforms": ["web"], "path": "web/banner.js"}], files, parameters)
+        fixture.plugin(app, "banner", ["web"], [], files, parameters, {"web": {"module": "web/banner.js"}})
         return app
 
     def test_the_site_holds_the_page_scripts_and_the_web_modules_of_the_plugins(self, fixture: DesktopFixture):

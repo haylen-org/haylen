@@ -14,10 +14,10 @@ TEST(PluginLoadOrderTest, KeepsTheOrderOfHaylenJsonWithDependenciesFirst) {
     // The order of `haylen.json` is not alphabetical, and "analytics" depends on "cloud", which `haylen.json` lists after it.
     io::MemoryPackage package("order");
     package.setFile("haylen.json", test::TestFiles::bytes(R"({"name": "Order", "plugins": {"zoo-ads": {}, "analytics": {}, "cloud": {}, "camera": {}}})"));
-    package.setFile("plugins/zoo-ads/plugin.json", test::TestFiles::bytes(R"({"id": "zoo-ads", "version": "1", "implementations": {"ios": "lua"}})"));
-    package.setFile("plugins/analytics/plugin.json", test::TestFiles::bytes(R"({"id": "analytics", "version": "1", "implementations": {"ios": "lua"}, "dependencies": {"cloud": "1.0", "absent": "2"}})"));
-    package.setFile("plugins/cloud/plugin.json", test::TestFiles::bytes(R"({"id": "cloud", "version": "1", "implementations": {"ios": "lua"}})"));
-    package.setFile("plugins/camera/plugin.json", test::TestFiles::bytes(R"({"id": "camera", "version": "1", "implementations": {"ios": "lua"}, "dependencies": {"zoo-ads": "1"}})"));
+    package.setFile("plugins/zoo-ads/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "zoo-ads", "version": "1", "platforms": ["ios"]})"));
+    package.setFile("plugins/analytics/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "analytics", "version": "1", "platforms": ["ios"], "dependencies": {"cloud": "1.0", "absent": "2"}})"));
+    package.setFile("plugins/cloud/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "cloud", "version": "1", "platforms": ["ios"]})"));
+    package.setFile("plugins/camera/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "camera", "version": "1", "platforms": ["ios"], "dependencies": {"zoo-ads": "1"}})"));
 
     // A dependency that `haylen.json` does not list loads nowhere, so it takes no place in the order.
     EXPECT_EQ(PluginLoadOrder::read(package), (std::vector<std::string>{"zoo-ads", "cloud", "analytics", "camera"}));

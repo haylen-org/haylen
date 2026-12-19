@@ -1,4 +1,5 @@
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 
 from haylen.content.release_package import ReleasePackage
 from haylen.content.release_tool import ReleaseTool
@@ -61,7 +62,8 @@ class WebBackend(PlatformBackend):
             (target,),
             operations,
             ("cmake", "ninja", "Emscripten"),
-            WebContributions.types(),
+            MappingProxyType({}),
+            WebContributions.parts(),
             WebContributions.sections(),
         )
 

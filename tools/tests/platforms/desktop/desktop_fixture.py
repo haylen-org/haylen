@@ -115,8 +115,10 @@ class DesktopFixture:
         (folder / "src" / "App.cpp").write_text("// The app.\n", encoding="utf-8")
         return folder
 
-    def plugin(self, app: Path, identifier: str, implementations: dict[str, str], contributions: list[dict], files: dict[str, str] | None = None, parameters: dict | None = None) -> Path:
-        folder = self.tooling.plugin(app, identifier, {"implementations": implementations, "contributions": contributions, "parameters": parameters or {}})
+    def plugin(
+        self, app: Path, identifier: str, platforms: list[str], contributions: list[dict], files: dict[str, str] | None = None, parameters: dict | None = None, parts: dict | None = None
+    ) -> Path:
+        folder = self.tooling.plugin(app, identifier, {"platforms": platforms, "parts": {"lua": {}, **(parts or {})}, "contributions": contributions, "parameters": parameters or {}})
         for relative, text in (files or {}).items():
             (folder / relative).parent.mkdir(parents=True, exist_ok=True)
             (folder / relative).write_text(text, encoding="utf-8")

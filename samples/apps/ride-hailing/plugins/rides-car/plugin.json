@@ -1,16 +1,19 @@
 {
-    "interface": 1,
+    "contract": 41,
     "id": "rides-car",
     "name": "Rides Car",
     "version": "1.0.0",
     "description": "Shows the city map of Haylen Rides on the car display, the Dashboard and the instrument cluster of CarPlay and on the car display of Android Auto and Android Automotive OS, with the previews of the trips and the guidance of the trip that the driver drives, whose maneuvers come from the Lua route.",
-    "implementations": {"ios": "native", "catalyst": "lua", "tvos": "lua", "visionos": "lua", "macos": "lua", "android": "native", "web": "lua", "windows": "lua", "linux": "lua"},
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios"], "class": "RidesCarPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.ridescar.RidesCarPlugin"}
+    },
     "parameters": {
         "urlScheme": {"type": "string", "platforms": ["ios"], "default": "haylenridecar", "description": "URL scheme through which a shortcut of the CarPlay Dashboard brings the app to the car display."}
     },
     "contributions": [
-        {"type": "appleClass", "platforms": ["ios"], "name": "RidesCarPlugin"},
-        {"type": "appleSources", "platforms": ["ios"], "path": "apple"},
         {"type": "framework", "platforms": ["ios"], "name": "CarPlay.framework"},
         {"type": "framework", "platforms": ["ios"], "name": "MapKit.framework"},
         {
@@ -43,7 +46,6 @@
             }
         },
         {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}},
-        {"type": "gradleModule", "platforms": ["android"], "path": "android"},
         {"type": "minimumSystemVersion", "platforms": ["android"], "version": "29"}
     ]
 }
