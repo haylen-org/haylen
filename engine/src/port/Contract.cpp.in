@@ -1,22 +1,6 @@
 #include "haylen/port/Contract.hpp"
 
-#include <algorithm>
-#include <cstddef>
-
 namespace haylen::port {
-
-std::string_view Contract::getCapabilityName(Capability value) noexcept {
-    return kCapabilityNames.at(static_cast<std::size_t>(value));
-}
-
-std::optional<Contract::Capability> Contract::findCapability(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kCapabilityNames, name);
-    if (found == kCapabilityNames.end()) {
-        return std::nullopt;
-    }
-
-    return static_cast<Capability>(found - kCapabilityNames.begin());
-}
 
 // The configuration of the engine writes what the platform of the build allows into this file.
 bool Contract::allows(Capability value) noexcept {

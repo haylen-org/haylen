@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 
 namespace haylen::platform {
@@ -88,11 +89,16 @@ class LinuxAccessibility final {
     static constexpr const char* kFocusEvents = "org.a11y.atspi.Event.Focus";
     static constexpr const char* kWindowEvents = "org.a11y.atspi.Event.Window";
 
+    // The roles of elements by the names of AT-SPI, which screen readers read through `GetRoleName`.
+    class RoleNames final : public core::EnumTable<AccessibilityElement::Role, RoleNames> {
+      public:
+        static constexpr std::array<Entry, 20> kNames{{{"grouping", Value::Group}, {"label", Value::Text}, {"heading", Value::Heading}, {"image", Value::Image}, {"push button", Value::Button}, {"check box", Value::CheckBox}, {"toggle button", Value::Switch}, {"grouping", Value::RadioGroup}, {"radio button", Value::RadioButton}, {"page tab list", Value::TabList}, {"page tab", Value::Tab}, {"slider", Value::Slider}, {"entry", Value::TextField}, {"combo box", Value::ComboBox}, {"progress bar", Value::ProgressBar}, {"list", Value::List}, {"menu item", Value::MenuItem}, {"dialog", Value::Dialog}, {"alert", Value::Alert}, {"canvas", Value::PlayArea}}};
+    };
+
     // The roles and states of AT-SPI, as `atspi-constants.h` numbers them.
     static constexpr std::uint32_t kRoleApplication = 75;
     static constexpr std::uint32_t kRoleFrame = 23;
     static constexpr std::array<std::uint32_t, 20> kRoles{99, 29, 83, 27, 43, 7, 62, 99, 44, 38, 37, 51, 79, 11, 42, 31, 35, 16, 2, 6};
-    static constexpr std::array<std::string_view, 20> kRoleNames{"grouping", "label", "heading", "image", "push button", "check box", "toggle button", "grouping", "radio button", "page tab list", "page tab", "slider", "entry", "combo box", "progress bar", "list", "menu item", "dialog", "alert", "canvas"};
     static constexpr std::uint32_t kStateActive = 1;
     static constexpr std::uint32_t kStateBusy = 3;
     static constexpr std::uint32_t kStateChecked = 4;

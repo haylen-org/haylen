@@ -600,7 +600,7 @@ void AppConfig::readWindow(const Json& section, AppConfig& config) {
     readValue(section, "window", "statusBar", statusBarText);
 
     if (section.contains("statusBar")) {
-        const std::optional<platform::Window::StatusBar> statusBar = platform::Window::statusBarFromName(statusBarText);
+        const std::optional<platform::Window::StatusBar> statusBar = core::EnumNames<platform::Window::StatusBar>::fromName(statusBarText);
         if (!statusBar) {
             throw std::invalid_argument("The \"window.statusBar\" value \"" + statusBarText + "\" in \"haylen.json\" is unknown. It is \"hidden\", \"auto\", \"light\" or \"dark\".");
         }
@@ -611,7 +611,7 @@ void AppConfig::readWindow(const Json& section, AppConfig& config) {
     if (section.contains("systemGestures")) {
         std::string systemGesturesText;
         readValue(section, "window", "systemGestures", systemGesturesText);
-        const std::optional<platform::Window::SystemGestures> systemGestures = platform::Window::systemGesturesFromName(systemGesturesText);
+        const std::optional<platform::Window::SystemGestures> systemGestures = core::EnumNames<platform::Window::SystemGestures>::fromName(systemGesturesText);
         if (!systemGestures) {
             throw std::invalid_argument("The \"window.systemGestures\" value \"" + systemGesturesText + "\" in \"haylen.json\" is unknown. It is \"system\", \"deferred\" or \"autoHideIndicator\".");
         }
@@ -622,7 +622,7 @@ void AppConfig::readWindow(const Json& section, AppConfig& config) {
     if (section.contains("redraw")) {
         std::string redrawText;
         readValue(section, "window", "redraw", redrawText);
-        const std::optional<platform::Window::Redraw> redraw = platform::Window::redrawFromName(redrawText);
+        const std::optional<platform::Window::Redraw> redraw = core::EnumNames<platform::Window::Redraw>::fromName(redrawText);
         if (!redraw) {
             throw std::invalid_argument("The \"window.redraw\" value \"" + redrawText + "\" in \"haylen.json\" is unknown. It is \"always\" or \"onChange\".");
         }
@@ -955,9 +955,9 @@ Json AppConfig::toJson() const {
     }
 
     Json windowJson = {{"title", window.title}, {"width", window.width}, {"height", window.height}, {"fullscreen", window.fullscreen}, {"maxPixelDensity", JsonNumber::fromFloat(window.maxPixelDensity)}, {"resizable", window.resizable}, {"vsync", window.vsync}, {"frameRate", window.frameRate}, {"sampleCount", window.sampleCount}, {"decorated", window.decorated}, {"transparent", window.transparent}, {"alwaysOnTop", window.alwaysOnTop}, {"showInTaskbar", window.showInTaskbar}, {"focusable", window.focusable}, {"mousePassthrough", window.mousePassthrough}, {"keepScreenOn", window.keepScreenOn}, {"externalDisplays", window.externalDisplays}, {"lowPowerGpu", window.lowPowerGpu}};
-    windowJson["statusBar"] = platform::Window::statusBarName(window.statusBar);
-    windowJson["systemGestures"] = platform::Window::systemGesturesName(window.systemGestures);
-    windowJson["redraw"] = platform::Window::redrawName(window.redraw);
+    windowJson["statusBar"] = core::EnumNames<platform::Window::StatusBar>::name(window.statusBar);
+    windowJson["systemGestures"] = core::EnumNames<platform::Window::SystemGestures>::name(window.systemGestures);
+    windowJson["redraw"] = core::EnumNames<platform::Window::Redraw>::name(window.redraw);
 
     if (window.statusBarColor) {
         windowJson["statusBarColor"] = window.statusBarColor->toHex();
@@ -1031,7 +1031,7 @@ Json AppConfig::toJson() const {
     }
 
     Json document{
-        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", platform::Window::orientationName(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(ui::Scaling::modeName(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
+        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(ui::Scaling::modeName(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
     for (const auto& [section, value] : sections) {
         document[section] = value;

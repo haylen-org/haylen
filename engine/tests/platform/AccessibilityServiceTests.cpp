@@ -137,11 +137,11 @@ TEST_F(AccessibilityServiceTest, TakesEveryRoleOfTheContractThatAnElementHas) {
         }
 
         ASSERT_EQ(shown.size(), 1U);
-        EXPECT_EQ(AccessibilityElement::roleName(shown[0].role), name);
+        EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::name(shown[0].role), name);
     }
 
     EXPECT_EQ(refused, (std::vector<std::string_view>{"menu", "scrollArea", "link"}));
-    for (const auto& [name, role] : AccessibilityElement::kRoleNames) {
+    for (const auto& [name, role] : core::EnumNames<AccessibilityElement::Role>::kNames) {
         EXPECT_EQ(core::EnumNames<AccessibilityClient::Role>::name(AccessibilityMirror::toContract(role)), name);
     }
 }

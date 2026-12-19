@@ -91,7 +91,7 @@ class InputBinding final {
     static int editText(lua_State* L);
     static int finishText(lua_State* L);
     static int editingText(lua_State* L);
-    template <typename Enum, std::size_t Size> static void readChoice(lua_State* L, const char* field, const std::array<std::pair<std::string_view, Enum>, Size>& names, Enum& target);
+    template <typename Enum> static void readChoice(lua_State* L, const char* field, Enum& target);
     static int setMouseAsTouch(lua_State* L);
     static int mouseAsTouch(lua_State* L);
     static int setTouchAsMouse(lua_State* L);

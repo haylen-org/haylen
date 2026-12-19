@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
@@ -33,9 +33,6 @@ class Output final {
         Disconnected,
         Unsupported,
     };
-
-    static constexpr std::array<std::pair<std::string_view, State>, 4> kStateNames{{{"opening", State::Opening}, {"shown", State::Shown}, {"hidden", State::Hidden}, {"closed", State::Closed}}};
-    static constexpr std::array<std::pair<std::string_view, Ending>, 4> kEndingNames{{{"app", Ending::App}, {"person", Ending::Person}, {"disconnected", Ending::Disconnected}, {"unsupported", Ending::Unsupported}}};
 
     // How an output opens: on a desktop, a window that covers the display or a window of the size in points with the title, and the color of the bars around the target.
     struct Options {
@@ -122,14 +119,12 @@ class Output final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<platform::Output::Ending> {
-    static std::optional<platform::Output::Ending> fromName(std::string_view name) {
-        const auto found = std::ranges::find(platform::Output::kEndingNames, name, &std::pair<std::string_view, platform::Output::Ending>::first);
-        return found != platform::Output::kEndingNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(platform::Output::Ending value) {
-        return std::ranges::find(platform::Output::kEndingNames, value, &std::pair<std::string_view, platform::Output::Ending>::second)->first;
-    }
+template <> struct EnumNames<haylen::platform::Output::State> : EnumTable<haylen::platform::Output::State> {
+    static constexpr std::array<Entry, 4> kNames{{{"opening", Value::Opening}, {"shown", Value::Shown}, {"hidden", Value::Hidden}, {"closed", Value::Closed}}};
+};
+
+template <> struct EnumNames<haylen::platform::Output::Ending> : EnumTable<haylen::platform::Output::Ending> {
+    static constexpr std::array<Entry, 4> kNames{{{"app", Value::App}, {"person", Value::Person}, {"disconnected", Value::Disconnected}, {"unsupported", Value::Unsupported}}};
 };
 
 } // namespace haylen::core

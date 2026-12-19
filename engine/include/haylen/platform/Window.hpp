@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Polygon.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -39,20 +39,6 @@ class Window {
         NotAllowed,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Cursor>, 11> kCursorNames{{
-        {"default", Cursor::Default},
-        {"arrow", Cursor::Arrow},
-        {"iBeam", Cursor::IBeam},
-        {"crosshair", Cursor::Crosshair},
-        {"pointingHand", Cursor::PointingHand},
-        {"resizeHorizontal", Cursor::ResizeHorizontal},
-        {"resizeVertical", Cursor::ResizeVertical},
-        {"resizeDiagonalDown", Cursor::ResizeDiagonalDown},
-        {"resizeDiagonalUp", Cursor::ResizeDiagonalUp},
-        {"resizeAll", Cursor::ResizeAll},
-        {"notAllowed", Cursor::NotAllowed},
-    }};
-
     // How the mouse behaves over the window: a visible pointer that moves freely, a hidden one that moves freely, a hidden one that stays in place and reports only its movement, as a camera that the mouse turns needs, or a pointer that stays inside the window, visible or hidden for an app that draws its own cursor, as a game that scrolls at the edges does.
     enum class MouseMode : std::uint8_t {
         Normal,
@@ -61,14 +47,6 @@ class Window {
         Confined,
         ConfinedHidden,
     };
-
-    static constexpr std::array<std::pair<std::string_view, MouseMode>, 5> kMouseModeNames{{
-        {"normal", MouseMode::Normal},
-        {"hidden", MouseMode::Hidden},
-        {"locked", MouseMode::Locked},
-        {"confined", MouseMode::Confined},
-        {"confinedHidden", MouseMode::ConfinedHidden},
-    }};
 
     // Where clicks pass through the window to what is behind it: nowhere, everywhere, or everywhere outside the regions that keep the mouse for the app.
     enum class Passthrough : std::uint8_t {
@@ -114,22 +92,6 @@ class Window {
 
     // Throws `std::invalid_argument` for a pixel density cap that is not 0 or a positive finite number.
     static void requireMaxPixelDensity(float value);
-
-    // Resolves the orientation names `landscape`, `portrait` and `any` that `haylen.json` and Lua share.
-    [[nodiscard]] static std::optional<Orientation> orientationFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view orientationName(Orientation value) noexcept;
-
-    // Resolves the status bar names `hidden`, `auto`, `light` and `dark` that `haylen.json` and Lua share.
-    [[nodiscard]] static std::optional<StatusBar> statusBarFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view statusBarName(StatusBar value) noexcept;
-
-    // Resolves the system gesture names `system`, `deferred` and `autoHideIndicator` that `haylen.json` and Lua share.
-    [[nodiscard]] static std::optional<SystemGestures> systemGesturesFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view systemGesturesName(SystemGestures value) noexcept;
-
-    // Resolves the redraw names `always` and `onChange` that `haylen.json` and Lua share.
-    [[nodiscard]] static std::optional<Redraw> redrawFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view redrawName(Redraw value) noexcept;
 
     // The name of a mouse mode as Lua writes it, such as `confinedHidden`.
     [[nodiscard]] static std::string_view mouseModeName(MouseMode value) noexcept;
@@ -236,11 +198,6 @@ class Window {
   private:
     [[nodiscard]] static std::function<void(SystemAnswer answer)> answerTo(std::function<void(SystemAnswer answer)> callback);
 
-    static const std::array<std::pair<std::string_view, Orientation>, 3> kOrientationNames;
-    static const std::array<std::pair<std::string_view, StatusBar>, 4> kStatusBarNames;
-    static const std::array<std::pair<std::string_view, SystemGestures>, 3> kSystemGesturesNames;
-    static const std::array<std::pair<std::string_view, Redraw>, 2> kRedrawNames;
-
     MouseMode mouseMode = MouseMode::Normal;
     std::uint64_t mouseModeRequest = 0;
     std::uint64_t mouseModeGranted = 0;
@@ -250,13 +207,46 @@ class Window {
 
 namespace haylen::core {
 
-template <> struct EnumNames<platform::Orientation> {
-    static std::optional<platform::Orientation> fromName(std::string_view name) {
-        return platform::Window::orientationFromName(name);
-    }
-    static std::string_view name(platform::Orientation value) {
-        return platform::Window::orientationName(value);
-    }
+template <> struct EnumNames<haylen::platform::Window::StatusBar> : EnumTable<haylen::platform::Window::StatusBar> {
+    static constexpr std::array<Entry, 4> kNames{{{"hidden", Value::Hidden}, {"auto", Value::Auto}, {"light", Value::Light}, {"dark", Value::Dark}}};
+};
+
+template <> struct EnumNames<haylen::platform::Window::SystemGestures> : EnumTable<haylen::platform::Window::SystemGestures> {
+    static constexpr std::array<Entry, 3> kNames{{{"system", Value::System}, {"deferred", Value::Deferred}, {"autoHideIndicator", Value::AutoHideIndicator}}};
+};
+
+template <> struct EnumNames<haylen::platform::Window::Redraw> : EnumTable<haylen::platform::Window::Redraw> {
+    static constexpr std::array<Entry, 2> kNames{{{"always", Value::Always}, {"onChange", Value::OnChange}}};
+};
+
+template <> struct EnumNames<haylen::platform::Window::Cursor> : EnumTable<haylen::platform::Window::Cursor> {
+    static constexpr std::array<Entry, 11> kNames{{
+        {"default", Value::Default},
+        {"arrow", Value::Arrow},
+        {"iBeam", Value::IBeam},
+        {"crosshair", Value::Crosshair},
+        {"pointingHand", Value::PointingHand},
+        {"resizeHorizontal", Value::ResizeHorizontal},
+        {"resizeVertical", Value::ResizeVertical},
+        {"resizeDiagonalDown", Value::ResizeDiagonalDown},
+        {"resizeDiagonalUp", Value::ResizeDiagonalUp},
+        {"resizeAll", Value::ResizeAll},
+        {"notAllowed", Value::NotAllowed},
+    }};
+};
+
+template <> struct EnumNames<haylen::platform::Window::MouseMode> : EnumTable<haylen::platform::Window::MouseMode> {
+    static constexpr std::array<Entry, 5> kNames{{
+        {"normal", Value::Normal},
+        {"hidden", Value::Hidden},
+        {"locked", Value::Locked},
+        {"confined", Value::Confined},
+        {"confinedHidden", Value::ConfinedHidden},
+    }};
+};
+
+template <> struct EnumNames<platform::Window::Passthrough> : EnumTable<platform::Window::Passthrough> {
+    static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"whole", Value::Whole}, {"regions", Value::Regions}}};
 };
 
 } // namespace haylen::core

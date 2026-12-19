@@ -135,11 +135,6 @@ class System final {
     // Delivers the answers the platform gave since the last pump and publishes the changes of the theme, the battery, the power saving, the thermal state, the time zone and the languages, and returns whether it delivered or published anything. The engine calls it at the start of every frame.
     bool pump();
 
-    [[nodiscard]] static std::string_view themeName(Theme value) noexcept;
-    [[nodiscard]] static std::optional<Theme> themeFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view thermalStateName(ThermalState value) noexcept;
-    [[nodiscard]] static std::optional<ThermalState> thermalStateFromName(std::string_view name) noexcept;
-
   private:
     using Callback = std::function<void(SystemAnswer answer, std::string text)>;
 
@@ -155,9 +150,6 @@ class System final {
         std::mutex mutex;
         std::vector<Reply> replies;
     };
-
-    static const std::array<std::pair<std::string_view, Theme>, 2> kThemeNames;
-    static const std::array<std::pair<std::string_view, ThermalState>, 5> kThermalStateNames;
 
     // Keeps the callback of a call until its answer, and returns what the platform calls with the answer, which waits for the next pump.
     [[nodiscard]] Callback awaitReply(Callback callback);
@@ -185,25 +177,3 @@ class System final {
 };
 
 } // namespace haylen::platform
-
-namespace haylen::core {
-
-template <> struct EnumNames<platform::Theme> {
-    static std::optional<platform::Theme> fromName(std::string_view name) {
-        return platform::System::themeFromName(name);
-    }
-    static std::string_view name(platform::Theme value) {
-        return platform::System::themeName(value);
-    }
-};
-
-template <> struct EnumNames<platform::ThermalState> {
-    static std::optional<platform::ThermalState> fromName(std::string_view name) {
-        return platform::System::thermalStateFromName(name);
-    }
-    static std::string_view name(platform::ThermalState value) {
-        return platform::System::thermalStateName(value);
-    }
-};
-
-} // namespace haylen::core

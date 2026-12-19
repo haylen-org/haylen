@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -53,22 +54,7 @@ class WindowPlacement final {
     [[nodiscard]] bool operator==(const WindowPlacement&) const = default;
 
   private:
-    static constexpr std::array<std::pair<std::string_view, Anchor>, 9> kAnchors{{
-        {"center", Anchor::Center},
-        {"top", Anchor::Top},
-        {"bottom", Anchor::Bottom},
-        {"left", Anchor::Left},
-        {"right", Anchor::Right},
-        {"topLeft", Anchor::TopLeft},
-        {"topRight", Anchor::TopRight},
-        {"bottomLeft", Anchor::BottomLeft},
-        {"bottomRight", Anchor::BottomRight},
-    }};
-    static constexpr std::array<std::pair<std::string_view, Area>, 2> kAreas{{{"work", Area::Work}, {"full", Area::Full}}};
-    static constexpr std::array<std::pair<std::string_view, Fill>, 4> kFills{{{"none", Fill::None}, {"width", Fill::Width}, {"height", Fill::Height}, {"both", Fill::Both}}};
-
-    template <typename T, std::size_t Size> [[nodiscard]] static T readName(const core::Json& object, const char* key, const std::array<std::pair<std::string_view, T>, Size>& names, T fallback);
-    template <typename T, std::size_t Size> [[nodiscard]] static std::string_view getName(const std::array<std::pair<std::string_view, T>, Size>& names, T value);
+    template <typename T> [[nodiscard]] static T readName(const core::Json& object, const char* key, T fallback);
     [[nodiscard]] static float readNumber(const core::Json& value, const char* key);
     [[nodiscard]] const Display& findDisplay(std::span<const Display> displays) const;
 
@@ -84,3 +70,29 @@ class WindowPlacement final {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::WindowPlacement::Anchor> : EnumTable<haylen::platform::WindowPlacement::Anchor> {
+    static constexpr std::array<Entry, 9> kNames{{
+        {"center", Value::Center},
+        {"top", Value::Top},
+        {"bottom", Value::Bottom},
+        {"left", Value::Left},
+        {"right", Value::Right},
+        {"topLeft", Value::TopLeft},
+        {"topRight", Value::TopRight},
+        {"bottomLeft", Value::BottomLeft},
+        {"bottomRight", Value::BottomRight},
+    }};
+};
+
+template <> struct EnumNames<haylen::platform::WindowPlacement::Area> : EnumTable<haylen::platform::WindowPlacement::Area> {
+    static constexpr std::array<Entry, 2> kNames{{{"work", Value::Work}, {"full", Value::Full}}};
+};
+
+template <> struct EnumNames<haylen::platform::WindowPlacement::Fill> : EnumTable<haylen::platform::WindowPlacement::Fill> {
+    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"width", Value::Width}, {"height", Value::Height}, {"both", Value::Both}}};
+};
+
+} // namespace haylen::core

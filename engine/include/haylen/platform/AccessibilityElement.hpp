@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Rect.hpp"
 
@@ -55,12 +56,6 @@ struct AccessibilityElement {
         Decrement = 1U << 3U,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Role>, 20> kRoleNames{{
-        {"group", Role::Group}, {"text", Role::Text}, {"heading", Role::Heading}, {"image", Role::Image}, {"button", Role::Button}, {"checkBox", Role::CheckBox}, {"switch", Role::Switch}, {"radioGroup", Role::RadioGroup}, {"radioButton", Role::RadioButton}, {"tabList", Role::TabList}, {"tab", Role::Tab}, {"slider", Role::Slider}, {"textField", Role::TextField}, {"comboBox", Role::ComboBox}, {"progressBar", Role::ProgressBar}, {"list", Role::List}, {"menuItem", Role::MenuItem}, {"dialog", Role::Dialog}, {"alert", Role::Alert}, {"playArea", Role::PlayArea},
-    }};
-    static constexpr std::array<std::pair<std::string_view, State>, 6> kStateNames{{{"disabled", Disabled}, {"checked", Checked}, {"selected", Selected}, {"focused", Focused}, {"expanded", Expanded}, {"busy", Busy}}};
-    static constexpr std::array<std::pair<std::string_view, Action>, 4> kActionNames{{{"focus", Focus}, {"activate", Activate}, {"increment", Increment}, {"decrement", Decrement}}};
-
     std::uint64_t id = 0;
     std::uint64_t parent = 0;
 
@@ -87,10 +82,24 @@ struct AccessibilityElement {
 
     // The tree as the JSON text that the screen readers of Android and the web receive it in, with the focused element, where the bytes of a text that is no UTF-8 become replacement characters, so no text of an app stops the tree.
     [[nodiscard]] static std::string writeTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
-
-    [[nodiscard]] static std::string_view roleName(Role value) noexcept;
-    [[nodiscard]] static std::optional<Role> roleFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::optional<Action> actionFromName(std::string_view name) noexcept;
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::AccessibilityElement::State> : EnumTable<haylen::platform::AccessibilityElement::State> {
+    static constexpr std::array<Entry, 6> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}}};
+};
+
+template <> struct EnumNames<haylen::platform::AccessibilityElement::Action> : EnumTable<haylen::platform::AccessibilityElement::Action> {
+    static constexpr std::array<Entry, 4> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}}};
+};
+
+template <> struct EnumNames<haylen::platform::AccessibilityElement::Role> : EnumTable<haylen::platform::AccessibilityElement::Role> {
+    static constexpr std::array<Entry, 20> kNames{{
+        {"group", Value::Group}, {"text", Value::Text}, {"heading", Value::Heading}, {"image", Value::Image}, {"button", Value::Button}, {"checkBox", Value::CheckBox}, {"switch", Value::Switch}, {"radioGroup", Value::RadioGroup}, {"radioButton", Value::RadioButton}, {"tabList", Value::TabList}, {"tab", Value::Tab}, {"slider", Value::Slider}, {"textField", Value::TextField}, {"comboBox", Value::ComboBox}, {"progressBar", Value::ProgressBar}, {"list", Value::List}, {"menuItem", Value::MenuItem}, {"dialog", Value::Dialog}, {"alert", Value::Alert}, {"playArea", Value::PlayArea},
+    }};
+};
+
+} // namespace haylen::core

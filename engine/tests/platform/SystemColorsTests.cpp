@@ -6,14 +6,14 @@
 namespace haylen::platform {
 
 TEST(SystemColorsTest, NamesEveryRoleAsTheSystemColorsOfCss) {
-    for (const auto& [name, role] : SystemColors::kRoleNames) {
-        EXPECT_EQ(SystemColors::roleName(role), name);
-        EXPECT_EQ(SystemColors::roleFromName(name), role);
+    for (const auto& [name, role] : core::EnumNames<SystemColors::Role>::kNames) {
+        EXPECT_EQ(core::EnumNames<SystemColors::Role>::name(role), name);
+        EXPECT_EQ(core::EnumNames<SystemColors::Role>::fromName(name), role);
     }
 
-    EXPECT_EQ(SystemColors::roleFromName("canvasText"), SystemColors::Role::CanvasText);
-    EXPECT_EQ(SystemColors::roleName(SystemColors::Role::ButtonFace), "buttonFace");
-    EXPECT_FALSE(SystemColors::roleFromName("CanvasText").has_value());
+    EXPECT_EQ(core::EnumNames<SystemColors::Role>::fromName("canvasText"), SystemColors::Role::CanvasText);
+    EXPECT_EQ(core::EnumNames<SystemColors::Role>::name(SystemColors::Role::ButtonFace), "buttonFace");
+    EXPECT_FALSE(core::EnumNames<SystemColors::Role>::fromName("CanvasText").has_value());
 }
 
 TEST(SystemColorsTest, KeepsAColorForEachRole) {

@@ -31,14 +31,14 @@ FoldSimulation FoldSimulation::fromJson(const core::Json& value) {
 
     core::JsonValidator::requireKnownKeys(value, {"axis", "state", "hinge"}, "a simulated fold");
     const std::string axisName = readName(value, "axis", "vertical");
-    const auto axis = std::ranges::find(Fold::kAxisNames, axisName, &std::pair<std::string_view, Fold::Axis>::first);
-    if (axis == Fold::kAxisNames.end()) {
+    const std::optional<Fold::Axis> axis = core::EnumNames<Fold::Axis>::fromName(axisName);
+    if (!axis) {
         throw std::invalid_argument("The axis of a simulated fold is \"vertical\" or \"horizontal\", not \"" + axisName + "\".");
     }
 
     const std::string stateName = readName(value, "state", "flat");
-    const auto state = std::ranges::find(Fold::kStateNames, stateName, &std::pair<std::string_view, Fold::State>::first);
-    if (state == Fold::kStateNames.end()) {
+    const std::optional<Fold::State> state = core::EnumNames<Fold::State>::fromName(stateName);
+    if (!state) {
         throw std::invalid_argument("The state of a simulated fold is \"flat\" or \"halfOpened\", not \"" + stateName + "\".");
     }
 
@@ -47,8 +47,8 @@ FoldSimulation FoldSimulation::fromJson(const core::Json& value) {
         throw std::invalid_argument("The hinge of a simulated fold is a width of at least 0 window points.");
     }
 
-    simulation.axis = axis->second;
-    simulation.state = state->second;
+    simulation.axis = *axis;
+    simulation.state = *state;
     simulation.hinge = core::JsonNumber::toFloat(hinge);
     return simulation;
 }
@@ -76,7 +76,7 @@ core::Json FoldSimulation::toJson() const {
         return std::string(kPresets[*preset].name);
     }
 
-    return {{"axis", std::string(Fold::axisName(axis))}, {"state", std::string(Fold::stateName(state))}, {"hinge", core::JsonNumber::fromFloat(hinge)}};
+    return {{"axis", std::string(core::EnumNames<Fold::Axis>::name(axis))}, {"state", std::string(core::EnumNames<Fold::State>::name(state))}, {"hinge", core::JsonNumber::fromFloat(hinge)}};
 }
 
 } // namespace haylen::platform

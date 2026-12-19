@@ -23,9 +23,6 @@
 
 namespace haylen::platform {
 
-const std::array<std::pair<std::string_view, Theme>, 2> System::kThemeNames{{{"light", Theme::Light}, {"dark", Theme::Dark}}};
-const std::array<std::pair<std::string_view, ThermalState>, 5> System::kThermalStateNames{{{"unknown", ThermalState::Unknown}, {"nominal", ThermalState::Nominal}, {"fair", ThermalState::Fair}, {"serious", ThermalState::Serious}, {"critical", ThermalState::Critical}}};
-
 // The app starts with what the platform reported last, so only what changes while it runs reaches it as an event.
 System::System(Host& owner, core::EventBus& bus, std::string gpuName) : events(bus), reports(RuntimeServices::require<SystemStateClient>(owner.getKernel())), clipboard(RuntimeServices::find<ClipboardClient>(owner.getKernel())), gamepads(RuntimeServices::find<GamepadsClient>(owner.getKernel())), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(owner.getKernel()).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
     info.gpuName = std::move(gpuName);
@@ -220,24 +217,6 @@ std::vector<std::string> System::readLanguages(const SystemStateClient& reports)
     }
 
     return tags;
-}
-
-std::string_view System::themeName(Theme value) noexcept {
-    return std::ranges::find(kThemeNames, value, &std::pair<std::string_view, Theme>::second)->first;
-}
-
-std::optional<Theme> System::themeFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kThemeNames, name, &std::pair<std::string_view, Theme>::first);
-    return found != kThemeNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view System::thermalStateName(ThermalState value) noexcept {
-    return std::ranges::find(kThermalStateNames, value, &std::pair<std::string_view, ThermalState>::second)->first;
-}
-
-std::optional<ThermalState> System::thermalStateFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kThermalStateNames, name, &std::pair<std::string_view, ThermalState>::first);
-    return found != kThermalStateNames.end() ? std::optional(found->second) : std::nullopt;
 }
 
 void System::registerEvents(core::TypeRegistry& types) {

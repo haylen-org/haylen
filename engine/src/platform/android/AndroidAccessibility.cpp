@@ -15,8 +15,7 @@ AccessibilitySettings AndroidAccessibility::toSettings(std::span<const float> te
     }
 
     TextCurve curve;
-    for (const auto& entry : TextCurve::kFamilyNames) {
-        const TextCurve::Family family = entry.second;
+    for (const TextCurve::Family family : core::EnumNames<TextCurve::Family>::values()) {
         for (std::size_t sample = 0; sample < textSizes.size(); ++sample) {
             curve.setSize(family, sample, textSizes[sample]);
         }

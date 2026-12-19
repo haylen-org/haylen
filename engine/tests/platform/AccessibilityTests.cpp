@@ -48,18 +48,18 @@ TEST(AccessibilityTest, PublishesEveryChangeOfTheSettingsOnce) {
 TEST(AccessibilityTest, WritesElementsAsTheJsonOfTheScreenReadersOfAndroidAndTheWeb) {
     const AccessibilityElement element{.id = 4294967295U, .parent = 7, .bounds = {10.0F, 20.5F, 30.0F, 40.0F}, .role = AccessibilityElement::Role::Switch, .label = "Music", .value = "", .hint = "Plays the songs", .states = AccessibilityElement::Checked, .actions = AccessibilityElement::Focus | AccessibilityElement::Activate};
     EXPECT_EQ(element.toJson().dump(), R"({"actions":3,"bounds":[10.0,20.5,30.0,40.0],"hint":"Plays the songs","id":4294967295,"label":"Music","parent":7,"role":"switch","states":2,"value":""})");
-    EXPECT_EQ(AccessibilityElement::roleFromName("radioButton"), AccessibilityElement::Role::RadioButton);
-    EXPECT_FALSE(AccessibilityElement::roleFromName("robot").has_value());
+    EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::fromName("radioButton"), AccessibilityElement::Role::RadioButton);
+    EXPECT_FALSE(core::EnumNames<AccessibilityElement::Role>::fromName("robot").has_value());
 }
 
 // Every role reads back from its name, the item of a menu among them, which the screen readers of the platforms name as theirs.
 TEST(AccessibilityTest, ReadsEveryRoleFromItsName) {
-    for (const auto& [name, role] : AccessibilityElement::kRoleNames) {
-        EXPECT_EQ(AccessibilityElement::roleName(role), name);
-        EXPECT_EQ(AccessibilityElement::roleFromName(name), role);
+    for (const auto& [name, role] : core::EnumNames<AccessibilityElement::Role>::kNames) {
+        EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::name(role), name);
+        EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::fromName(name), role);
     }
 
-    EXPECT_EQ(AccessibilityElement::roleFromName("menuItem"), AccessibilityElement::Role::MenuItem);
+    EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::fromName("menuItem"), AccessibilityElement::Role::MenuItem);
 }
 
 // The tree that Android and the web receive carries any text an app gives its elements, where bytes that are no UTF-8 become replacement characters instead of stopping the tree.

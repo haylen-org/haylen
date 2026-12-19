@@ -730,7 +730,7 @@ std::string_view LinuxAccessibility::getRoleName(const Object& object) {
     }
 
     const AccessibilityElement* element = object.kind == Object::Kind::Element ? findElement(object.id) : nullptr;
-    return element != nullptr ? kRoleNames[static_cast<std::size_t>(element->role)] : "frame";
+    return element != nullptr ? RoleNames::name(element->role) : "frame";
 }
 
 std::array<std::uint32_t, 2> LinuxAccessibility::getStates(const Object& object) {

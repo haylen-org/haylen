@@ -987,7 +987,7 @@ void Theme::readForcedColors(Theme& theme, const core::Json& section) {
         }
 
         const core::Json* name = table ? (value.contains("color") ? &value.at("color") : nullptr) : &value;
-        const std::optional<platform::SystemColors::Role> color = name != nullptr && name->is_string() ? platform::SystemColors::roleFromName(name->get<std::string>()) : std::nullopt;
+        const std::optional<platform::SystemColors::Role> color = name != nullptr && name->is_string() ? core::EnumNames<platform::SystemColors::Role>::fromName(name->get<std::string>()) : std::nullopt;
         if (!color) {
             throw std::invalid_argument("T" + context.substr(1) + " must name a system color, such as \"canvas\", \"canvasText\" or \"highlight\".");
         }

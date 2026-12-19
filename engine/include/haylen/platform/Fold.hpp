@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -30,19 +31,11 @@ struct Fold {
         Book,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Axis>, 2> kAxisNames{{{"vertical", Axis::Vertical}, {"horizontal", Axis::Horizontal}}};
-    static constexpr std::array<std::pair<std::string_view, State>, 2> kStateNames{{{"flat", State::Flat}, {"halfOpened", State::HalfOpened}}};
-    static constexpr std::array<std::pair<std::string_view, Posture>, 3> kPostureNames{{{"flat", Posture::Flat}, {"tabletop", Posture::Tabletop}, {"book", Posture::Book}}};
-
     math::Rect bounds{};
     Axis axis = Axis::Vertical;
     State state = State::Flat;
     bool separating = false;
     bool occluding = false;
-
-    [[nodiscard]] static std::string_view axisName(Axis value) noexcept;
-    [[nodiscard]] static std::string_view stateName(State value) noexcept;
-    [[nodiscard]] static std::string_view postureName(Posture value) noexcept;
 
     [[nodiscard]] Posture getPosture() const noexcept;
 
@@ -53,3 +46,19 @@ struct Fold {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::Fold::Axis> : EnumTable<haylen::platform::Fold::Axis> {
+    static constexpr std::array<Entry, 2> kNames{{{"vertical", Value::Vertical}, {"horizontal", Value::Horizontal}}};
+};
+
+template <> struct EnumNames<haylen::platform::Fold::State> : EnumTable<haylen::platform::Fold::State> {
+    static constexpr std::array<Entry, 2> kNames{{{"flat", Value::Flat}, {"halfOpened", Value::HalfOpened}}};
+};
+
+template <> struct EnumNames<haylen::platform::Fold::Posture> : EnumTable<haylen::platform::Fold::Posture> {
+    static constexpr std::array<Entry, 3> kNames{{{"flat", Value::Flat}, {"tabletop", Value::Tabletop}, {"book", Value::Book}}};
+};
+
+} // namespace haylen::core

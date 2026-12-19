@@ -37,7 +37,7 @@ void DisplayBinding::pushDisplay(lua_State* L, const haylen::platform::Display& 
     lua_setfield(L, -2, "refreshRate");
     lua::Stack::push(L, display.primary);
     lua_setfield(L, -2, "primary");
-    lua::Stack::push(L, std::ranges::find(haylen::platform::Display::kOriginNames, display.origin, &std::pair<std::string_view, haylen::platform::Display::Origin>::second)->first);
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Display::Origin>::name(display.origin));
     lua_setfield(L, -2, "origin");
     if (!display.plugin.empty()) {
         lua::Stack::push(L, display.plugin);

@@ -406,24 +406,25 @@ int InputBinding::lastDevice(lua_State* L) {
     return 1;
 }
 
-template <typename Enum, std::size_t Size> void InputBinding::readChoice(lua_State* L, const char* field, const std::array<std::pair<std::string_view, Enum>, Size>& names, Enum& target) {
+template <typename Enum> void InputBinding::readChoice(lua_State* L, const char* field, Enum& target) {
     if (lua_getfield(L, 1, field) == LUA_TNIL) {
         lua_pop(L, 1);
         return;
     }
 
     const std::string_view name = lua::Stack::read<std::string_view>(L, -1);
-    const auto found = std::ranges::find(names, name, &std::pair<std::string_view, Enum>::first);
-    if (found == names.end()) {
+    constexpr auto& kNames = haylen::core::EnumNames<Enum>::kNames;
+    const std::optional<Enum> found = haylen::core::EnumNames<Enum>::fromName(name);
+    if (!found) {
         std::string expected;
-        for (std::size_t index = 0; index < Size; ++index) {
-            expected += std::string(index == 0 ? "" : (index + 1 == Size ? " or " : ", ")) + "\"" + std::string(names[index].first) + "\"";
+        for (std::size_t index = 0; index < kNames.size(); ++index) {
+            expected += std::string(index == 0 ? "" : (index + 1 == kNames.size() ? " or " : ", ")) + "\"" + std::string(kNames[index].first) + "\"";
         }
 
         luaL_error(L, "The option \"%s\" of a text field must be %s.", field, expected.c_str());
     }
 
-    target = found->second;
+    target = *found;
     lua_pop(L, 1);
 }
 
@@ -459,9 +460,9 @@ int InputBinding::editText(lua_State* L) {
     const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getViewport();
     state.bounds = haylen::math::Rect::fromMinMax(viewport.toFramebuffer(place.getMin()), viewport.toFramebuffer(place.getMax()));
 
-    readChoice(L, "keyboard", haylen::platform::TextInput::kKeyboards, state.options.keyboard);
-    readChoice(L, "returnKey", haylen::platform::TextInput::kReturnKeys, state.options.returnKey);
-    readChoice(L, "autocapitalize", haylen::platform::TextInput::kCapitalizations, state.options.capitalization);
+    readChoice(L, "keyboard", state.options.keyboard);
+    readChoice(L, "returnKey", state.options.returnKey);
+    readChoice(L, "autocapitalize", state.options.capitalization);
     lua::Table::readField(L, 1, "autocorrect", state.options.autocorrect);
     lua::Table::readField(L, 1, "maxLength", state.options.maxLength);
     lua::Runtime::getEngine(L).getService<haylen::input::AppTextField>().edit(std::move(state));
@@ -522,7 +523,7 @@ haylen::platform::Event::Type InputBinding::readInputType(lua_State* L, int inde
     }
 
     std::string kinds;
-    for (const auto& [kind, value] : haylen::platform::Event::kTypeNames) {
+    for (const auto& [kind, value] : haylen::core::EnumNames<haylen::platform::Event::Type>::kNames) {
         if (haylen::platform::Event{.type = value}.isInput()) {
             kinds += kinds.empty() ? "" : ", ";
             kinds += "\"" + std::string(kind) + "\"";

@@ -4,8 +4,6 @@
 
 namespace haylen::platform {
 
-const std::array<std::pair<std::string_view, SystemAnswer::State>, 4> SystemAnswer::kStateNames{{{"granted", State::Granted}, {"prompt", State::Prompt}, {"denied", State::Denied}, {"unsupported", State::Unsupported}}};
-
 // A field of the wrong type reads as missing, and an answer that is no object or names no state fails as unsupported, so a broken answer of native code fails the call instead of the engine.
 SystemAnswer SystemAnswer::fromJson(const core::Json& value) {
     SystemAnswer answer;
@@ -14,7 +12,7 @@ SystemAnswer SystemAnswer::fromJson(const core::Json& value) {
         return answer;
     }
 
-    const std::optional<State> state = stateFromName(readText(value, "state"));
+    const std::optional<State> state = core::EnumNames<State>::fromName(readText(value, "state"));
     answer.message = readText(value, "message");
     if (!state) {
         answer.message = "The platform answered with a state that is none of \"granted\", \"prompt\", \"denied\" and \"unsupported\".";
@@ -46,15 +44,6 @@ core::Json SystemAnswer::missingToJson() const {
 std::string SystemAnswer::readText(const core::Json& object, const char* key) {
     const auto found = object.find(key);
     return found != object.end() && found->is_string() ? found->get<std::string>() : std::string();
-}
-
-std::string_view SystemAnswer::stateName(State value) noexcept {
-    return std::ranges::find(kStateNames, value, &std::pair<std::string_view, State>::second)->first;
-}
-
-std::optional<SystemAnswer::State> SystemAnswer::stateFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kStateNames, name, &std::pair<std::string_view, State>::first);
-    return found != kStateNames.end() ? std::optional(found->second) : std::nullopt;
 }
 
 } // namespace haylen::platform

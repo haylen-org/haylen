@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::platform {
 
@@ -26,15 +26,6 @@ class TextCurve final {
 
     static constexpr std::size_t kFamilyCount = 6;
 
-    static constexpr std::array<std::pair<std::string_view, Family>, kFamilyCount> kFamilyNames{{
-        {"display", Family::Display},
-        {"headline", Family::Headline},
-        {"title", Family::Title},
-        {"body", Family::Body},
-        {"label", Family::Label},
-        {"caption", Family::Caption},
-    }};
-
     // The sizes in points that a platform measures its curve at, from the small print of captions to the largest titles.
     static constexpr std::array<float, 12> kSampleSizes{8.0F, 10.0F, 12.0F, 14.0F, 16.0F, 18.0F, 20.0F, 24.0F, 30.0F, 36.0F, 48.0F, 100.0F};
 
@@ -47,9 +38,6 @@ class TextCurve final {
 
     // The curve that grows text of every size and family by the same factor, which a factor that is not positive or not finite leaves at the size of the text.
     [[nodiscard]] static TextCurve uniform(float factor) noexcept;
-
-    [[nodiscard]] static std::optional<Family> familyFromName(std::string_view name) noexcept;
-    [[nodiscard]] static std::string_view familyName(Family family) noexcept;
 
     // Sets the size in points that text of the sample at the index takes in a family, where a size that is not positive or not finite keeps the size of the sample.
     void setSize(Family family, std::size_t sample, float points) noexcept;
@@ -77,13 +65,15 @@ class TextCurve final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<platform::TextCurve::Family> {
-    static std::optional<platform::TextCurve::Family> fromName(std::string_view name) {
-        return platform::TextCurve::familyFromName(name);
-    }
-    static std::string_view name(platform::TextCurve::Family value) {
-        return platform::TextCurve::familyName(value);
-    }
+template <> struct EnumNames<haylen::platform::TextCurve::Family> : EnumTable<haylen::platform::TextCurve::Family> {
+    static constexpr std::array<Entry, 6> kNames{{
+        {"display", Value::Display},
+        {"headline", Value::Headline},
+        {"title", Value::Title},
+        {"body", Value::Body},
+        {"label", Value::Label},
+        {"caption", Value::Caption},
+    }};
 };
 
 } // namespace haylen::core

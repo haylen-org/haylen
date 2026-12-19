@@ -10,24 +10,19 @@
 
 namespace haylen::platform {
 
-template <typename T, std::size_t Size> T WindowPlacement::readName(const core::Json& object, const char* key, const std::array<std::pair<std::string_view, T>, Size>& names, T fallback) {
+template <typename T> T WindowPlacement::readName(const core::Json& object, const char* key, T fallback) {
     if (!object.contains(key)) {
         return fallback;
     }
 
     const core::Json& value = object.at(key);
     if (value.is_string()) {
-        const auto found = std::ranges::find(names, value.get<std::string>(), &std::pair<std::string_view, T>::first);
-        if (found != names.end()) {
-            return found->second;
+        if (const std::optional<T> found = core::EnumNames<T>::fromName(value.get<std::string>())) {
+            return *found;
         }
     }
 
     throw std::invalid_argument(std::string("A window position has the unknown \"") + key + "\" " + value.dump() + ".");
-}
-
-template <typename T, std::size_t Size> std::string_view WindowPlacement::getName(const std::array<std::pair<std::string_view, T>, Size>& names, T value) {
-    return std::ranges::find(names, value, &std::pair<std::string_view, T>::second)->first;
 }
 
 float WindowPlacement::readNumber(const core::Json& value, const char* key) {
@@ -55,9 +50,9 @@ WindowPlacement WindowPlacement::fromJson(const core::Json& value) {
     }
 
     core::JsonValidator::requireKnownKeys(value, {"anchor", "area", "display", "offset", "fill"}, "window position");
-    placement.anchor = readName(value, "anchor", kAnchors, Anchor::Center);
-    placement.area = readName(value, "area", kAreas, Area::Work);
-    placement.fill = readName(value, "fill", kFills, Fill::None);
+    placement.anchor = readName(value, "anchor", Anchor::Center);
+    placement.area = readName(value, "area", Area::Work);
+    placement.fill = readName(value, "fill", Fill::None);
     if (value.contains("display")) {
         const core::Json& target = value.at("display");
         if (target.is_number_integer() && target.get<long long>() >= 1) {
@@ -87,7 +82,7 @@ core::Json WindowPlacement::toJson() const {
     }
 
     const core::Json target = number != 0 ? core::Json(number) : core::Json(display.empty() ? std::string("primary") : display);
-    return {{"anchor", getName(kAnchors, anchor)}, {"area", getName(kAreas, area)}, {"display", target}, {"offset", {core::JsonNumber::fromFloat(offset.x), core::JsonNumber::fromFloat(offset.y)}}, {"fill", getName(kFills, fill)}};
+    return {{"anchor", core::EnumNames<Anchor>::name(anchor)}, {"area", core::EnumNames<Area>::name(area)}, {"display", target}, {"offset", {core::JsonNumber::fromFloat(offset.x), core::JsonNumber::fromFloat(offset.y)}}, {"fill", core::EnumNames<Fill>::name(fill)}};
 }
 
 const Display& WindowPlacement::findDisplay(std::span<const Display> displays) const {

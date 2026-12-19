@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 
 namespace haylen::platform {
@@ -49,32 +50,6 @@ class TextInput {
         Cancel,
         Dismissed,
     };
-
-    static constexpr std::array<std::pair<std::string_view, Keyboard>, 9> kKeyboards{{
-        {"text", Keyboard::Text},
-        {"multiline", Keyboard::Multiline},
-        {"number", Keyboard::Number},
-        {"decimal", Keyboard::Decimal},
-        {"phone", Keyboard::Phone},
-        {"email", Keyboard::Email},
-        {"url", Keyboard::Url},
-        {"search", Keyboard::Search},
-        {"password", Keyboard::Password},
-    }};
-    static constexpr std::array<std::pair<std::string_view, ReturnKey>, 6> kReturnKeys{{
-        {"default", ReturnKey::Default},
-        {"done", ReturnKey::Done},
-        {"go", ReturnKey::Go},
-        {"next", ReturnKey::Next},
-        {"search", ReturnKey::Search},
-        {"send", ReturnKey::Send},
-    }};
-    static constexpr std::array<std::pair<std::string_view, Capitalization>, 4> kCapitalizations{{
-        {"none", Capitalization::None},
-        {"sentences", Capitalization::Sentences},
-        {"words", Capitalization::Words},
-        {"characters", Capitalization::Characters},
-    }};
 
     struct Options {
         Keyboard keyboard = Keyboard::Text;
@@ -142,3 +117,45 @@ class TextInput {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::TextInput::Keyboard> : EnumTable<haylen::platform::TextInput::Keyboard> {
+    static constexpr std::array<Entry, 9> kNames{{
+        {"text", Value::Text},
+        {"multiline", Value::Multiline},
+        {"number", Value::Number},
+        {"decimal", Value::Decimal},
+        {"phone", Value::Phone},
+        {"email", Value::Email},
+        {"url", Value::Url},
+        {"search", Value::Search},
+        {"password", Value::Password},
+    }};
+};
+
+template <> struct EnumNames<haylen::platform::TextInput::ReturnKey> : EnumTable<haylen::platform::TextInput::ReturnKey> {
+    static constexpr std::array<Entry, 6> kNames{{
+        {"default", Value::Default},
+        {"done", Value::Done},
+        {"go", Value::Go},
+        {"next", Value::Next},
+        {"search", Value::Search},
+        {"send", Value::Send},
+    }};
+};
+
+template <> struct EnumNames<haylen::platform::TextInput::Capitalization> : EnumTable<haylen::platform::TextInput::Capitalization> {
+    static constexpr std::array<Entry, 4> kNames{{
+        {"none", Value::None},
+        {"sentences", Value::Sentences},
+        {"words", Value::Words},
+        {"characters", Value::Characters},
+    }};
+};
+
+template <> struct EnumNames<platform::TextInput::Action> : EnumTable<platform::TextInput::Action> {
+    static constexpr std::array<Entry, 4> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}}};
+};
+
+} // namespace haylen::core
