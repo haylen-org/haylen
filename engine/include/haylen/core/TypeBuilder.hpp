@@ -110,8 +110,16 @@ template <typename T> class TypeBuilder final {
     // A `std::string_view` argument reads from the string that the variant holds.
     template <typename Argument> using Stored = std::conditional_t<std::is_same_v<std::remove_cvref_t<Argument>, std::string_view>, std::string, std::remove_cvref_t<Argument>>;
 
-    // An optional value describes the value it holds, and a pointer describes the type it points to.
+    // An optional value describes the value it holds, a pointer describes the type it points to, and a variant holds a value of any kind.
     template <typename Value> [[nodiscard]] static TypeDescriptor::Property::Access accessOf(TypeDescriptor::Property::Reader reader, TypeDescriptor::Property::Writer writer) {
+        if constexpr (std::is_same_v<Value, Variant>) {
+            return {.any = true, .reader = reader, .writer = writer};
+        } else {
+            return accessOfKind<Value>(reader, writer);
+        }
+    }
+
+    template <typename Value> [[nodiscard]] static TypeDescriptor::Property::Access accessOfKind(TypeDescriptor::Property::Reader reader, TypeDescriptor::Property::Writer writer) {
         constexpr bool kOptional = Variant::isOptional<Value>();
         using Held = typename std::conditional_t<kOptional, Value, std::optional<Value>>::value_type;
         constexpr std::optional<Variant::Kind> kKind = Variant::kindOf<Held>();
