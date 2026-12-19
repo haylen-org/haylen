@@ -18,6 +18,7 @@
 #include "haylen/input/Key.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::input {
 
@@ -26,7 +27,7 @@ class VirtualInput;
 // Maps named gameplay actions to devices in definition order. Buttons report edges, axes report [-1, 1] and vectors report a length up to 1.
 class ActionMap final {
   public:
-    // One physical or virtual input written as `key:w`, `mouse:left`, `button:south`, `axis:leftY-`, `stick:left`, `tilt:x+`, `stick:tilt`, `virtual:attack` or `virtualStick:move`. The tilt reads how far a gamepad leans, as `Input::getGamepadTilt` measures it, one direction of one axis at a time or as a whole stick.
+    // One physical or virtual input written as `key:w`, `mouse:left`, `button:south`, `axis:leftY-`, `stick:left`, `tilt:x+`, `stick:tilt`, `virtual:attack`, `virtualStick:move` or the path of a control of a device of a plugin, such as `<wheel>/horn`, `<wheel>/steer+` for one direction of its first axis or `<wheel>/shifter` as a stick. The tilt reads how far a gamepad leans, as `Input::getGamepadTilt` measures it, one direction of one axis at a time or as a whole stick. Its modifiers shape what it reads: the dead zone drops what stays under it and stretches the rest back over the whole range, the scale multiplies the result and a stick turns the sign of its x or y axis.
     struct Binding {
         enum class Source : std::uint8_t {
             Key,
@@ -38,6 +39,7 @@ class ActionMap final {
             TiltStick,
             VirtualButton,
             VirtualStick,
+            Control,
         };
 
         Source source = Source::Key;
@@ -48,10 +50,21 @@ class ActionMap final {
         float direction = 1.0F;
         bool rightStick = false;
         bool tiltY = false;
+        bool directed = false;
         std::string name{};
+        float deadZone = 0.0F;
+        float scale = 1.0F;
+        bool invertX = false;
+        bool invertY = false;
 
         [[nodiscard]] static std::optional<Binding> parse(std::string_view text);
         [[nodiscard]] std::string toString() const;
+        [[nodiscard]] bool hasModifiers() const noexcept {
+            return deadZone != 0.0F || scale != 1.0F || invertX || invertY;
+        }
+        [[nodiscard]] bool isStick() const noexcept;
+        [[nodiscard]] float modify(float value) const noexcept;
+        [[nodiscard]] math::Vec2 modify(math::Vec2 value) const noexcept;
         [[nodiscard]] bool operator==(const Binding&) const = default;
     };
 
@@ -188,6 +201,8 @@ class ActionMap final {
     // Lua hands an empty table over as an empty object, which reads as an empty list.
     [[nodiscard]] static bool isList(const core::Json& value) noexcept;
     [[nodiscard]] static std::vector<Binding> parseBindings(const core::Json& action, const char* field);
+    [[nodiscard]] static Binding parseBinding(const core::Json& entry);
+    [[nodiscard]] static float readModifier(const core::Json& entry, const char* key, float fallback, float lowest, float highest);
     [[nodiscard]] static core::Json saveBindings(const std::vector<Binding>& list);
 
     // Rejects binding lists the type of the action never reads, so a misplaced binding never goes unnoticed.
@@ -196,6 +211,7 @@ class ActionMap final {
     [[nodiscard]] float getBindingValue(const Binding& binding, const Input& input, const VirtualInput& virtualInput) const noexcept;
     [[nodiscard]] math::Vec2 getBindingVector(const Binding& binding, const Input& input, const VirtualInput& virtualInput) const noexcept;
     [[nodiscard]] math::Vec2 getTilt(const Input& input) const noexcept;
+    [[nodiscard]] static math::Vec4 getControl(const Binding& binding, const Input& input) noexcept;
     [[nodiscard]] float getStrongest(const std::vector<Binding>& list, const Input& input, const VirtualInput& virtualInput) const noexcept;
     [[nodiscard]] std::string_view getVirtualName(const Binding& binding) const noexcept;
     [[nodiscard]] const State* find(std::string_view name) const noexcept;

@@ -4,11 +4,15 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
+#include "haylen/input/ControlKind.hpp"
 #include "haylen/input/Controls.hpp"
+#include "haylen/input/DeviceState.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/platform/Event.hpp"
@@ -110,6 +114,54 @@ TEST_F(ActionMapTest, VirtualControlsAndGamepadsDriveActions) {
     EXPECT_EQ(actions.findAction("attack"), nullptr);
     actions.clear();
     EXPECT_TRUE(actions.getNames().empty());
+}
+
+// Bindings read the controls of the devices of plugins by their paths, and their modifiers shape what they read and save with them.
+TEST_F(ActionMapTest, ReadsTheControlsOfPluginsAndShapesBindingsWithModifiers) {
+    // clang-format off
+    const core::Json document = core::Json::parse(R"({
+        "actions": [
+            {"name": "horn", "type": "button", "bindings": ["<wheel>/horn"]},
+            {"name": "steer", "type": "axis", "positive": [{"binding": "<wheel>/steer+", "deadZone": 0.2}], "negative": ["<wheel>/steer-"]},
+            {"name": "look", "type": "vector", "bindings": [{"binding": "<wheel>/shifter", "scale": 0.5, "invertY": true}]}
+        ]
+    })");
+    // clang-format on
+    ActionMap actions;
+    actions.load(document);
+    EXPECT_EQ(actions.save(), document);
+
+    Input input;
+    VirtualInput virtualInput;
+    DeviceState wheel{.id = 1, .layout = "wheel", .name = "Test Wheel"};
+    wheel.controls = {{.name = "steer", .kind = ControlKind::Axis}, {.name = "horn", .kind = ControlKind::Button}, {.name = "shifter", .kind = ControlKind::Vector2}};
+    input.addDevice(std::move(wheel));
+    const std::array<math::Vec4, 3> values{math::Vec4{0.6F, 0.0F, 0.0F, 0.0F}, math::Vec4{1.0F, 0.0F, 0.0F, 0.0F}, math::Vec4{0.0F, 1.0F, 0.0F, 0.0F}};
+    input.updateDevice(1, values);
+    actions.update(input, virtualInput, false);
+
+    EXPECT_TRUE(actions.isPressed("horn"));
+    EXPECT_NEAR(actions.getValue("steer"), 0.5F, 1e-5F);
+    EXPECT_NEAR(actions.getVector("look").y, -0.5F, 1e-5F);
+
+    const std::array<math::Vec4, 3> left{math::Vec4{-0.15F, 0.0F, 0.0F, 0.0F}, math::Vec4{}, math::Vec4{}};
+    input.updateDevice(1, left);
+    actions.update(input, virtualInput, false);
+    EXPECT_NEAR(actions.getValue("steer"), -0.15F, 1e-5F);
+    EXPECT_TRUE(actions.isReleased("horn"));
+
+    // clang-format off
+    const std::array<std::string_view, 5> invalid{
+        R"({"actions": [{"name": "a", "type": "button", "bindings": ["<Wheel>/horn"]}]})",
+        R"({"actions": [{"name": "a", "type": "button", "bindings": [{"binding": "key:a", "invertY": true}]}]})",
+        R"({"actions": [{"name": "a", "type": "button", "bindings": [{"binding": "key:a", "deadZone": 1}]}]})",
+        R"({"actions": [{"name": "a", "type": "button", "bindings": [{"binding": "key:a", "curve": 2}]}]})",
+        R"({"actions": [{"name": "a", "type": "vector", "bindings": ["<wheel>/steer+"]}]})",
+    };
+    // clang-format on
+    for (const std::string_view text : invalid) {
+        EXPECT_THROW(actions.load(core::Json::parse(text)), std::invalid_argument) << text;
+    }
 }
 
 TEST_F(ActionMapTest, PressThresholdDecidesWhenAnActionIsDown) {
