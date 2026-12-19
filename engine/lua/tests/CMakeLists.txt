@@ -228,6 +228,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/TransformTests.cpp
   ui/UiLuaFontTests.cpp
   ui/UiLuaTests.cpp
+  ui/containers/SplitterLuaTests.cpp
   viewport/ViewportLuaTests.cpp
 )
 

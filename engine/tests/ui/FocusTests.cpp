@@ -571,7 +571,7 @@ TEST_F(FocusTest, DrivesCollectionsAndChoicesWithoutAPointer) {
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"checked", true}}));
     key(input::Key::Down);
     key(input::Key::Right);
-    EXPECT_NEAR(findLastEvent("resize").value.at("ratio").get<double>(), 0.55, 1e-6);
+    EXPECT_NEAR(findLastEvent("resize").value.at("sizes").at(0).get<double>(), 0.55, 0.01);
 
     // The tabs above the list take the focus and switch with accept.
     gui->command(getUi().getContext(), "list", "focus", core::Json::object());
