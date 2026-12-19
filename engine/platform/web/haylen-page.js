@@ -1485,6 +1485,8 @@ class HaylenOutputs {
 
 // Native text editing. A hidden textarea, or a password input, lies over the focused field next to the canvas, so phones open their keyboard and browsers bring their input methods, paste, copy and undo. The engine also lists the fields on screen, because Safari on iOS opens the keyboard only when an element takes the focus inside a user gesture. A tap on a field hands its element to that field at once, in `tapped`, and the element keeps what the person types there until the engine edits the field.
 class HaylenTextFields {
+    static kKeyboardGlideMilliseconds = 250;
+
     constructor(page) {
         this.page = page;
         this.elements = {};
@@ -1496,6 +1498,8 @@ class HaylenTextFields {
         this.composition = null;
         this.finishing = false;
         this.keyboard = [0, 0, 0, 0];
+        this.keyboardHeight = 0;
+        this.keyboardGlide = { from: 0, to: 0, start: 0, running: false };
         // The presses on the canvas by pointer, with where each one started and whether another pointer pressed meanwhile.
         this.presses = new Map();
     }
@@ -1574,20 +1578,66 @@ class HaylenTextFields {
         }
     }
 
-    // The keyboard frame is the part of the canvas below the visible viewport, in framebuffer pixels. The canvas and the visible viewport are both measured from the top of the document, so a scroll of the page moves both alike and never counts twice.
+    // The browser tells where the keyboard stops, without the steps of its animation. So the page glides the height that it reports from where the keyboard was to where it stops, and the UI moves with the glide.
     reportKeyboard() {
+        const height = this.measureKeyboard();
+        const glide = this.keyboardGlide;
+        if (height === glide.to) {
+            return;
+        }
+
+        glide.from = this.keyboardHeight;
+        glide.to = height;
+        glide.start = performance.now();
+        if (!glide.running) {
+            glide.running = true;
+            requestAnimationFrame((time) => this.glideKeyboard(time));
+        }
+    }
+
+    glideKeyboard(time) {
+        const glide = this.keyboardGlide;
+        const progress = Math.min(1, Math.max(0, (time - glide.start) / HaylenTextFields.kKeyboardGlideMilliseconds));
+        const eased = 1 - (1 - progress) ** 3;
+        this.sendKeyboard(glide.from + (glide.to - glide.from) * eased);
+        glide.running = progress < 1;
+        if (glide.running) {
+            requestAnimationFrame((next) => this.glideKeyboard(next));
+        }
+    }
+
+    // The height of the part of the canvas that the keyboard covers, in framebuffer pixels.
+    measureKeyboard() {
+        if (!this.field || !Module.canvas) {
+            return 0;
+        }
+
+        const box = Module.canvas.getBoundingClientRect();
+        const covered = box.bottom - Math.max(box.top, this.findKeyboardTop());
+        return box.width > 0 && covered >= 1 ? (covered * this.page.layout.drawableWidth) / box.width : 0;
+    }
+
+    // The top of the keyboard in the coordinates of the window. A browser with the virtual keyboard API lays the keyboard over the page and tells its rectangle as the keyboard starts to move, and another browser shrinks the visible viewport above the keyboard once it moved.
+    findKeyboardTop() {
+        const keyboard = navigator.virtualKeyboard;
+        if (keyboard && keyboard.overlaysContent) {
+            const rect = keyboard.boundingRect;
+            return rect.height > 0 ? rect.top : Infinity;
+        }
+
         const viewport = window.visualViewport;
-        const drawableWidth = this.page.layout.drawableWidth;
+        return viewport ? viewport.offsetTop + viewport.height : Infinity;
+    }
+
+    // The keyboard frame covers the bottom of the canvas up to the height, in framebuffer pixels, and a hidden keyboard covers nothing.
+    sendKeyboard(height) {
+        this.keyboardHeight = height;
         let frame = [0, 0, 0, 0];
-        if (viewport && this.field && Module.canvas) {
-            const box = Module.canvas.getBoundingClientRect();
-            const canvasTop = box.top + window.scrollY;
-            const canvasBottom = canvasTop + box.height;
-            const top = Math.max(canvasTop, viewport.pageTop + viewport.height);
-            if (box.width > 0 && canvasBottom - top >= 1) {
-                const scale = drawableWidth / box.width;
-                frame = [0, (top - canvasTop) * scale, drawableWidth, (canvasBottom - top) * scale];
-            }
+        const drawableWidth = this.page.layout.drawableWidth;
+        const box = Module.canvas ? Module.canvas.getBoundingClientRect() : null;
+        if (box && box.width > 0 && height >= 1) {
+            const canvasHeight = (box.height * drawableWidth) / box.width;
+            frame = [0, canvasHeight - height, drawableWidth, height];
         }
 
         if (frame.some((value, index) => value !== this.keyboard[index])) {
@@ -1837,6 +1887,11 @@ class HaylenTextFields {
         if (window.visualViewport) {
             window.visualViewport.addEventListener("resize", () => this.followViewport());
             window.visualViewport.addEventListener("scroll", () => this.followViewport());
+        }
+
+        if (navigator.virtualKeyboard) {
+            navigator.virtualKeyboard.overlaysContent = true;
+            navigator.virtualKeyboard.addEventListener("geometrychange", () => this.reportKeyboard());
         }
     }
 }
