@@ -43,6 +43,9 @@ class AccessibilityTree final {
     // Adds a part of the component being drawn as an element of its own, with the focus target that its actions reach, while the tree is enabled.
     void addPart(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
 
+    // Adds a part of the component being drawn that holds a value, such as a bar or the field of a picker, with the value as people read it and the actions that its focus target takes besides the focus, while the tree is enabled.
+    void addValuePart(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value, std::uint8_t actions);
+
     // Adds a button of the component being drawn that takes no focus, such as the grabber of a sheet or the action of a message, while the tree is enabled. A screen reader presses it through `press`, and the code that draws it hears the press from `takePress` in the next frame.
     void addButton(const Context& context, ImGuiID item, const math::Rect& bounds, std::string_view label);
 

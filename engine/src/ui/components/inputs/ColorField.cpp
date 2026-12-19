@@ -2,16 +2,22 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstddef>
 #include <optional>
 #include <string>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/TextInput.hpp"
+#include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/input/PointerState.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -51,6 +57,7 @@ void ColorField::render(Context& context, const math::Rect&) {
     }
 
     if (!ImGui::IsPopupOpen("##picker")) {
+        channelItems.fill(0);
         return;
     }
 
@@ -58,6 +65,7 @@ void ColorField::render(Context& context, const math::Rect&) {
     const float height = measureSquare(context) + context.getMetric(Theme::Metric::ItemSpacing) + context.getMetric(Theme::Metric::ControlHeight);
     const std::optional<math::Rect> box = popup.begin(context, "##picker", ImGuiWindowFlags_None, padding, {kPickerWidth, height}, field, kPickerWidth);
     if (!box) {
+        channelItems.fill(0);
         return;
     }
 
@@ -68,10 +76,14 @@ void ColorField::render(Context& context, const math::Rect&) {
         context.addPointerPart(*parts.opacity, kOpacityPart, true);
     }
 
+    // The channels and the field join the focus and the screen readers in the order of reading, so the steps of a channel and the presses come before the text that follows the color.
+    followValue();
+    const bool stepped = describeChannels(context, parts);
+    const bool pressed = pick(parts);
     const bool typed = type(context, parts.text);
     followValue();
-    const bool pressed = pick(parts);
-    if (typed || pressed) {
+    context.getAccessibility().addValuePart(context, entryItem, parts.text, platform::AccessibilityElement::Role::TextField, "Color", entry, platform::AccessibilityElement::Activate);
+    if (stepped || pressed || typed) {
         invalidatePaint();
         context.emit(*this, Changed{.value = value.toHex()});
     }
@@ -125,6 +137,7 @@ void ColorField::followValue() {
 bool ColorField::type(Context& context, const math::Rect& field) {
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Text, .returnKey = platform::TextInput::ReturnKey::Done, .capitalization = platform::TextInput::Capitalization::None};
     const TextEditor::Result typed = TextEditor::update(context, field, {}, entry, {.input = input, .invalid = entryInvalid}, entryLook);
+    entryItem = typed.item;
     const bool editing = ImGui::IsItemActive();
     bool changed = false;
     if (typed.changed) {
@@ -174,6 +187,102 @@ bool ColorField::pick(const Parts& parts) {
         return false;
     }
 
+    return commitPicked();
+}
+
+// The value of each channel reads as people see it, the hue in degrees around the wheel and the others as a percent.
+bool ColorField::describeChannels(Context& context, const Parts& parts) {
+    const std::array<std::optional<math::Rect>, kChannelCount> areas{parts.square, parts.square, parts.hue, parts.opacity};
+    for (std::size_t index = 0; index < kChannelCount; ++index) {
+        channelItems[index] = 0;
+        if (!areas[index]) {
+            continue;
+        }
+
+        const ImGuiID item = ImGui::GetID(kChannelItems[index]);
+        channelItems[index] = item;
+        context.getFocus().addTarget(item, *areas[index]);
+        Widgets::showFocusRing(context, *areas[index], item, 0.0F);
+
+        const auto channel = static_cast<Channel>(index);
+        std::string& shown = context.getFrameText();
+        writeChannel(shown, channel, getChannel(channel));
+        context.getAccessibility().addValuePart(context, item, *areas[index], platform::AccessibilityElement::Role::Slider, kChannelLabels[index], shown, platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement);
+    }
+
+    const std::optional<FocusDirection> direction = takeFocusDirection(context);
+    const std::optional<Channel> channel = getFocusedChannel();
+    if (!direction || !channel) {
+        return false;
+    }
+
+    const double step = *channel == Channel::Hue ? kHueStepDegrees / 360.0 : kShareStep;
+    const double moved = Widgets::snap(getChannel(*channel) + step * Widgets::getStep(context, *direction), 0.0, 1.0, step);
+    setChannel(*channel, static_cast<float>(moved));
+    return commitPicked();
+}
+
+std::optional<ColorField::Channel> ColorField::getFocusedChannel() const noexcept {
+    const ImGuiID focused = GImGui->NavId;
+    for (std::size_t index = 0; index < kChannelCount; ++index) {
+        if (channelItems[index] != 0 && channelItems[index] == focused) {
+            return static_cast<Channel>(index);
+        }
+    }
+
+    return std::nullopt;
+}
+
+// The picker takes left and right while it shows, before the focus reaches a channel, so the first step of a screen reader on a channel moves it.
+bool ColorField::usesFocusDirection(FocusDirection direction) const noexcept {
+    return (direction == FocusDirection::Left || direction == FocusDirection::Right) && channelItems[static_cast<std::size_t>(Channel::Hue)] != 0;
+}
+
+float ColorField::getChannel(Channel channel) const noexcept {
+    switch (channel) {
+    case Channel::Saturation:
+        return picked.saturation;
+    case Channel::Brightness:
+        return picked.value;
+    case Channel::Hue:
+        return picked.hue;
+    case Channel::Opacity:
+        return picked.alpha;
+    }
+
+    return 0.0F;
+}
+
+void ColorField::setChannel(Channel channel, float share) noexcept {
+    switch (channel) {
+    case Channel::Saturation:
+        picked.saturation = share;
+        break;
+    case Channel::Brightness:
+        picked.value = share;
+        break;
+    case Channel::Hue:
+        picked.hue = share;
+        break;
+    case Channel::Opacity:
+        picked.alpha = share;
+        break;
+    }
+}
+
+void ColorField::writeChannel(std::string& written, Channel channel, float share) {
+    written.clear();
+    if (channel == Channel::Hue) {
+        Typography::appendNumber(written, std::round(share * 360.0F), 0);
+        written.append(" degrees");
+        return;
+    }
+
+    Typography::appendNumber(written, std::round(share * 100.0F), 0);
+    written.append("%");
+}
+
+bool ColorField::commitPicked() {
     const math::Color next = math::Color::fromHsv(picked.hue, picked.saturation, picked.value, alpha ? picked.alpha : 1.0F);
     pickedColor = next;
     if (next == value) {
@@ -274,9 +383,11 @@ void ColorField::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Surfaces::draw(painter, context, Theme::Surface::Field, paintContext.getBounds(), context.getColor(hovering ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(Theme::Color::Border));
 }
 
+// The field reads its color as the text it shows, since the engine names no colors.
 bool ColorField::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
     element.actions = platform::AccessibilityElement::Activate;
+    writeColor(element.value, value, alpha);
     return true;
 }
 
