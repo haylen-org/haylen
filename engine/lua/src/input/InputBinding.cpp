@@ -41,7 +41,6 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "input/ActionMapBinding.hpp"
-#include "input/CommandBufferBinding.hpp"
 #include "input/GamepadMotionBinding.hpp"
 #include "input/InputRecordingBinding.hpp"
 #include "input/UserBinding.hpp"
@@ -824,7 +823,6 @@ int InputBinding::open(lua_State* L) {
     };
     lua::Binding::newModule(L, functions);
     ActionMapBinding::addFunctions(L);
-    CommandBufferBinding::addFunctions(L);
     InputRecordingBinding::addFunctions(L);
     GamepadMotionBinding::addFunctions(L);
     UserBinding::addFunctions(L);
@@ -833,7 +831,6 @@ int InputBinding::open(lua_State* L) {
 
 void InputBinding::install(lua_State* L) {
     ActionMapBinding::install(L);
-    CommandBufferBinding::install(L);
     InputRecordingBinding::install(L);
     GamepadMotionBinding::install(L);
     UserBinding::install(L);

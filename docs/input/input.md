@@ -1,6 +1,6 @@
 # 🎮 Input
 
-This guide explains how a Haylen app reads its players. It covers the action map that gameplay reads and the timing of presses. It covers every device the engine supports: keyboards, mice, touch screens, gamepads with their motion sensors and touchpads, and TV remotes. It also covers on-screen controls, how the game and the UI share the same devices, local multiplayer, command buffers and recorded replays. Read it before you write the controls of a game or a screen that players drive with a gamepad or a remote. The [`haylen.input` reference](../lua-api/input.md) lists every function, binding, event and error.
+This guide explains how a Haylen app reads its players. It covers the action map that gameplay reads and the timing of presses. It covers every device the engine supports: keyboards, mice, touch screens, gamepads with their motion sensors and touchpads, and TV remotes. It also covers on-screen controls, how the game and the UI share the same devices, local multiplayer, sequences of moves and recorded replays. Read it before you write the controls of a game or a screen that players drive with a gamepad or a remote. The [`haylen.input` reference](../lua-api/input.md) lists every function, binding, event and error.
 
 ## Two levels of input
 
@@ -165,7 +165,7 @@ scene.push({
 
 ### Triggers and contexts
 
-One key often does more than one thing. A tap of `E` opens a door and holding it drops the item in hand, or `Control` and `S` together save while `S` alone walks back. A trigger says how the bindings of a button action press it: as they go down, as they let go, after a hold, on a quick tap, on a double tap, or only together with other actions, a chord. So the code reads `input.pressed('drop')` and never counts seconds itself. The reference lists every [trigger](../lua-api/input.md#triggers) with its keys.
+One key often does more than one thing. A tap of `E` opens a door and holding it drops the item in hand, or `Control` and `S` together save while `S` alone walks back. A trigger says how the bindings of a button action press it: as they go down, as they let go, after a hold, on a quick tap, on a double tap, only together with other actions, a chord, or after a sequence of other actions on fixed steps. So the code reads `input.pressed('drop')` and never counts seconds itself. The reference lists every [trigger](../lua-api/input.md#triggers) with its keys.
 
 Contexts let one control mean different things in different moments, such as the south button that jumps on foot and brakes in a car. Each context has a priority and can turn on and off. An enabled context of a higher priority takes the controls that its actions bind from the actions of lower priorities, and the actions of a disabled context read as up. A control held while a context changes presses nothing until the player lets it go, so the button that entered the car never brakes it. The reference explains [contexts](../lua-api/input.md#contexts) in full.
 
@@ -910,40 +910,47 @@ scene.push({
 })
 ```
 
-In a fixed step, `map:stepButtons(list)` returns one integer per player, with a bit for each action of the list that is down in the step. Command buffers, recordings and bots keep this one number per player and step.
+In a fixed step, `map:stepButtons(list)` returns one integer per player, with a bit for each action of the list that is down in the step. Recordings and bots keep this one number per player and step.
 
-## Command buffers
+## Sequences of moves
 
 Action games read moves, not single buttons. A double tap runs. A jump and an attack on the same step make a jump attack. A sequence of defend, forward and attack makes a special. A press stays kept for a few steps, so it lands when the character can act. And the clock stops during hit stop, the short freeze when a blow lands.
 
-A [`CommandBuffer`](../lua-api/input.md#commandbuffer) does this in C++ for each character. It names its buttons and their lifetimes in steps, and the back and forward buttons of a character that faces right. It also names the commands, with their steps, time limits and priorities. In every fixed step, `buffer:update(map)` reads the step state of the actions named like its buttons, or an integer of buttons from `map:stepButtons()` or a recording. The method `buffer:peek()` names the kept command, and `buffer:consume(name)` takes it once the character acts on it. A step is one call that allocates nothing, and the same presses always type the same commands.
+The [`'sequence'` trigger](../lua-api/input.md#sequences) does this in the action map of each character, on fixed steps, so the same presses always make the same moves. A sequence action names the actions it presses in order and the seconds they fit in. Of the sequences that complete on one step, the one of the highest priority presses, and the one defined first wins a tie. It takes the buffered presses of its actions, so the attack that ends a special acts no more. The map names the back and forward actions of a character that faces right in its `directions`, and its `facing` turns them around. A `frozen` map keeps its buffered presses during hit stop. The `buffer` of each action keeps its press, in seconds of fixed steps, so a buffer of `0.15` keeps a move for 10 steps at 60 steps a second. The character reads its moves with `map:consumePress` in `fixedUpdate`.
 
 ```lua
 local input = require('haylen.input')
 local scene = require('haylen.scene')
 
-local player = input.newActionMap({gamepad = 1, actions = 'input/fight.json'})
-local commands = input.newCommandBuffer({
-    buttons = {'left', 'right', 'jump', 'attack', 'defend'},
-    lifetime = 8,
-    directions = {back = 'left', forward = 'right'},
-    commands = {
-        {name = 'dash', steps = {'forward', 'forward'}, maxTicks = 10, priority = 1},
-        {name = 'special', steps = {'defend', 'forward', 'attack'}, maxTicks = 20, priority = 3},
+local fighter = input.newActionMap({gamepad = 1, actions = {
+    actions = {
+        {name = 'left', type = 'button', bindings = {'button:dpadLeft'}},
+        {name = 'right', type = 'button', bindings = {'button:dpadRight'}},
+        {name = 'jump', type = 'button', bindings = {'button:south'}, buffer = 0.13},
+        {name = 'attack', type = 'button', bindings = {'button:west'}, buffer = 0.13},
+        {name = 'defend', type = 'button', bindings = {'button:east'}, buffer = 0.13},
+        {name = 'dash', type = 'button', buffer = 0.13, trigger = {type = 'sequence', actions = {'right', 'right'}, seconds = 0.16, priority = 1}},
+        {name = 'special', type = 'button', buffer = 0.13, trigger = {type = 'sequence', actions = {'defend', 'right', 'attack'}, seconds = 0.33, priority = 3}},
     },
-})
+    directions = {back = 'left', forward = 'right'},
+}})
+local moves = {'special', 'dash', 'attack', 'jump'}
 
 scene.push({
     facing = 1,
     hitStop = 0,
     fixedUpdate = function(self, step)
         self.hitStop = math.max(0, self.hitStop - step)
-        commands.frozen = self.hitStop > 0
-        commands.facing = self.facing
-        commands:update(player)
-        local typed = commands:peek()
-        if typed and self.hitStop == 0 and commands:consume(typed) then
-            print('The fighter does ' .. typed .. '.')
+        fighter.frozen = self.hitStop > 0
+        fighter.facing = self.facing
+        if self.hitStop > 0 then
+            return
+        end
+        for _, move in ipairs(moves) do
+            if fighter:consumePress(move) then
+                print('The fighter does ' .. move .. '.')
+                break
+            end
         end
     end,
 })
@@ -953,11 +960,11 @@ scene.push({
 
 A recorder keeps the buttons of every player on every fixed step. The function [`input.newRecorder({buttons, players, data})`](../lua-api/input.md#inputnewrecorderoptions) makes one. Each step writes the buttons as masks, or reads them from action maps. The recording also keeps the identifier and the fixed rate of the app, and a string of the app, such as `random:state()` of each seeded generator.
 
-The methods `recording:bytes()` and `input.loadRecording(bytes)` move a recording through files, saves and servers. The function `input.newPlayback(recording)` hands the steps back, so a replay feeds `playback:mask(player)` wherever the game read the masks of the players, such as a [command buffer](#command-buffers).
+The methods `recording:bytes()` and `input.loadRecording(bytes)` move a recording through files, saves and servers. The function `input.newPlayback(recording)` hands the steps back, so a replay feeds `playback:mask(player)` wherever the game read the masks of the players. The method [`map:play(playback, {player})`](../lua-api/input.md#mapplayplayback-options) plays the masks of a player into an action map in place of its bindings, so its step state, its buffered presses and its [sequences](#sequences-of-moves) replay exactly.
 
 A run replays exactly when the app follows three rules:
 
-1. It reads input only through those masks.
+1. It reads input only through those masks, or through the step state of maps that play them.
 2. It restores its generators with `random:setState(playback.data)`.
 3. It steps its simulation in `fixedUpdate`.
 
@@ -1061,7 +1068,7 @@ C++ code reaches the same input through these classes. The plugin `haylen.input`
 - The class `haylen::input::Input` of `haylen/input/Input.hpp`, which `engine.getService<haylen::input::Input>()` returns, holds the state of the devices. Its `getTouches()` holds the fingers of the app and `getControlTouches()` the fingers that landed on a touch control. The UI plugin hands it the areas of the touch controls of every frame it draws with `setControlAreas`, and a component of a plugin that draws a touch control of its own marks its area with `Context::addTouchControl`, as the built-in ones do.
 - The class `haylen::input::ActionMap` of `haylen/input/ActionMap.hpp`, whose default map `getDefault()` of `ActionMaps` returns, loads the same JSON documents. It also defines and removes actions one by one in code, with `ActionMap::Action`, `ActionMap::Binding` and `ActionMap::Trigger`, and its contexts with `setContext` and `removeContext`, which take an `ActionMap::Context`.
 - The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getService<haylen::input::ActionMaps>()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
-- The class `haylen::input::CommandBuffer` of `haylen/input/CommandBuffer.hpp` types commands from the masks of each step.
+- The sequences of an `ActionMap` read its `setDirections`, `setFacing` and `setFrozen`, and its `play(playback, player)` plays a player of an `InputPlayback` of `haylen/input/InputPlayback.hpp` into the map.
 - The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.
 - The class `haylen::input::Users` of `haylen/input/Users.hpp`, which `getUsers()` of `ActionMaps` returns, pairs the users with their devices. Its `add` takes an action map that `ActionMaps::create` made, whose devices are the pairing of the user, with the owner of the user. Plugins of every language reach the users through `haylen.input.Users` of the contract, whose events `UserDeviceLost` and `UserDeviceRegained` reach the bus.
 - The service `haylen.input.Devices` of the contract, whose client is `haylen::input::DevicesClient` of `haylen/input/DevicesClient.hpp`, adds the devices of plugins, and `Input` reads their controls with `findControl`, `isControlDown`, `isControlPressed` and `isControlReleased` by their paths and lists them with `getDevices`.

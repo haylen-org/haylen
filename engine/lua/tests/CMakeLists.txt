@@ -153,7 +153,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   graphics/MaterialLuaTests.cpp
   graphics/VectorImageTests.cpp
   graphics/VideoTests.cpp
-  input/CommandBufferTests.cpp
   input/GamepadMotionTests.cpp
   input/GestureTests.cpp
   input/InputLuaTests.cpp

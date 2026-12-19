@@ -1,4 +1,4 @@
--- Commands: a command buffer that types runs, a jump attack and three specials from the step state of seven actions, with touch buttons that a sliding thumb presses in turn, with the kept command, its age and the typed history, a facing that swaps forward and back, and a freeze that stops lifetimes as hit stop does.
+-- Commands: sequence actions that press runs, a jump attack and three specials from the step state of seven actions, with touch buttons that a sliding thumb presses in turn, with the kept move, its age and the typed history, a facing that swaps forward and back, and a freeze that keeps the buffers as hit stop does.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -12,12 +12,12 @@ local touchLook = require('categories.input.touch-look')
 local Commands = haylen.class('Commands', Test)
 
 Commands.code = [[
-local run = {name = 'run', steps = {'forward', 'forward'}, maxTicks = 9, priority = 1}
-local special = {name = 'forwardSpecial', steps = {'defend', 'forward', 'attack'}, priority = 3}
-local options = {buttons = names, lifetime = 10, commands = {run, special}}
-options.directions = {back = 'left', forward = 'right'}  -- Which side is forward.
-local buffer = input.newCommandBuffer(options)
-buffer:update(input.actions()) print(buffer:peek())  -- Once in every fixed step.]]
+local run = {type = 'sequence', actions = {'right', 'right'}, seconds = 0.15, priority = 1}
+local special = {type = 'sequence', actions = {'defend', 'right', 'attack'}, seconds = 0.5, priority = 3}
+actions[#actions + 1] = {name = 'run', type = 'button', buffer = 0.15, trigger = run}
+actions[#actions + 1] = {name = 'forwardSpecial', type = 'button', buffer = 0.15, trigger = special}
+input.loadActions({actions = actions, directions = {back = 'left', forward = 'right'}})
+if input.consumePress('forwardSpecial') then print('Special') end  -- In fixedUpdate.]]
 
 local kButtons = {'defend', 'up', 'down', 'left', 'right', 'jump', 'attack'}
 local kActions = {actions = {
@@ -25,14 +25,21 @@ local kActions = {actions = {
     {name = 'down', type = 'button', bindings = {'key:s', 'key:down', 'button:dpadDown', 'axis:leftY+', 'virtual:down'}},
     {name = 'left', type = 'button', bindings = {'key:a', 'key:left', 'button:dpadLeft', 'axis:leftX-', 'virtual:left'}},
     {name = 'right', type = 'button', bindings = {'key:d', 'key:right', 'button:dpadRight', 'axis:leftX+', 'virtual:right'}},
-    {name = 'attack', type = 'button', bindings = {'key:j', 'button:west', 'virtual:attack'}},
-    {name = 'jump', type = 'button', bindings = {'key:k', 'key:space', 'button:south', 'virtual:jump'}},
-    {name = 'defend', type = 'button', bindings = {'key:l', 'button:north', 'virtual:defend'}},
+    {name = 'attack', type = 'button', bindings = {'key:j', 'button:west', 'virtual:attack'}, buffer = 0.15},
+    {name = 'jump', type = 'button', bindings = {'key:k', 'key:space', 'button:south', 'virtual:jump'}, buffer = 0.15},
+    {name = 'defend', type = 'button', bindings = {'key:l', 'button:north', 'virtual:defend'}, buffer = 0.15},
     {name = 'pad', type = 'vector', bindings = {'virtualStick:pad'}},
-}}
+    {name = 'run', type = 'button', buffer = 0.15, trigger = {type = 'sequence', actions = {'right', 'right'}, seconds = 0.15, priority = 1}},
+    {name = 'jumpAttack', type = 'button', buffer = 0.15, trigger = {type = 'sequence', actions = {'jump', 'attack'}, seconds = 0, priority = 2}},
+    {name = 'forwardSpecial', type = 'button', buffer = 0.15, trigger = {type = 'sequence', actions = {'defend', 'right', 'attack'}, seconds = 0.5, priority = 3}},
+    {name = 'upSpecial', type = 'button', buffer = 0.15, trigger = {type = 'sequence', actions = {'defend', 'up', 'attack'}, seconds = 0.5, priority = 4}},
+    {name = 'downSpecial', type = 'button', buffer = 0.15, trigger = {type = 'sequence', actions = {'defend', 'down', 'jump'}, seconds = 0.5, priority = 4}},
+}, directions = {back = 'left', forward = 'right'}}
+-- The buffer of 0.15 seconds keeps a press for 10 fixed steps of the 60 a second of the project.
+local kKeptSteps = 10
 local kFacings = {{id = '1', text = 'Right'}, {id = '-1', text = 'Left'}}
 local kHistory = 12
--- The commands as the legend lists them, with the steps the player types and the words the status uses.
+-- The moves as the legend lists them, with the steps the player types and the words the status uses.
 local kCommands = {
     {name = 'run', title = 'Run', words = 'a run', steps = {'forward', 'forward'}},
     {name = 'jumpAttack', title = 'Jump attack', words = 'a jump attack', steps = {'jump', 'attack'}},
@@ -51,38 +58,24 @@ local kFeet = 248 / 256
 
 function Commands:enter()
     self:loadActions(kActions)
-    self.buffer = input.newCommandBuffer({
-        buttons = kButtons,
-        lifetime = 10,
-        lifetimes = {up = 1, down = 1, left = 1, right = 1},
-        directions = {back = 'left', forward = 'right'},
-        commands = {
-            {name = 'run', steps = {'forward', 'forward'}, maxTicks = 9, priority = 1},
-            {name = 'jumpAttack', steps = {'jump', 'attack'}, maxTicks = 0, priority = 2, clearsHistory = false},
-            {name = 'forwardSpecial', steps = {'defend', 'forward', 'attack'}, priority = 3, lifetime = false},
-            {name = 'upSpecial', steps = {'defend', 'up', 'attack'}, priority = 4, lifetime = false},
-            {name = 'downSpecial', steps = {'defend', 'down', 'jump'}, priority = 4, lifetime = false},
-        },
-    })
     self.history = {}
     self.shown, self.age = nil, 0
     self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
     self.time = 0
     self:frame({
         code = Commands.code,
-        hint = 'Type commands with WASD or the arrows, J, K and L, a gamepad with the d-pad, west, south and north, or the touch buttons. Double tap forward to run, press jump and attack together, or press defend, a direction and attack or jump for the specials.',
+        hint = 'Type moves with WASD or the arrows, J, K and L, a gamepad with the d-pad, west, south and north, or the touch buttons. Double tap forward to run, press jump and attack together, or press defend, a direction and attack or jump for the specials.',
         play = true,
         controls = {
             ui.formField{label = 'Facing', ui.segmentedControl{id = 'facing', items = kFacings, selected = '1', onChange = function(event)
-                self.buffer.facing = tonumber(event.value)
+                input.actions().facing = tonumber(event.value)
             end}},
-            ui.formField{label = 'Hit stop', ui.toggle{id = 'frozen', text = 'Freeze the lifetimes', onChange = function(event)
-                self.buffer.frozen = event.checked
+            ui.formField{label = 'Hit stop', ui.toggle{id = 'frozen', text = 'Freeze the buffers', onChange = function(event)
+                input.actions().frozen = event.checked
             end}},
-            ui.button{id = 'consume', text = 'Consume the kept command', onClick = function()
-                local typed = self.buffer:peek()
-                if typed then
-                    self.buffer:consume(typed)
+            ui.button{id = 'consume', text = 'Consume the kept move', onClick = function()
+                if self.shown and input.consumePress(self.shown) then
+                    self.shown = nil
                 end
             end},
         },
@@ -100,6 +93,8 @@ end
 function Commands:exit()
     Commands.super.exit(self)
     input.clearVirtual()
+    input.actions().facing = 1
+    input.actions().frozen = false
 end
 
 -- The floating stick drives the four direction buttons, so touch types the same sequences as the keys.
@@ -111,35 +106,45 @@ function Commands:update(dt)
     input.setVirtualButton('up', y < -0.5)
     input.setVirtualButton('down', y > 0.5)
     self.time = self.time + dt
-    local kept = 'No command is kept'
+    local kept = 'No move is kept'
     for _, command in ipairs(kCommands) do
         if command.name == self.shown then
             kept = string.format('The buffer keeps %s, typed %d %s ago', command.words, self.age, self.age == 1 and 'step' or 'steps')
         end
     end
-    self:status(string.format('%s. Forward is %s, and %s.', kept, self.buffer.facing > 0 and 'right' or 'left', self.buffer.frozen and 'the lifetimes are frozen, as in a hit stop' or 'a press of a button lives for 10 steps'))
+    local actions = input.actions()
+    self:status(string.format('%s. Forward is %s, and %s.', kept, actions.facing > 0 and 'right' or 'left', actions.frozen and 'the buffers are frozen, as in a hit stop' or 'a press lives for 10 steps'))
 end
 
+-- One sequence at most presses on a step, and the kept move ages with the buffers of the map, which stop while it is frozen.
 function Commands:fixedUpdate(step)
-    local buffer = self.buffer
-    local before = buffer.tick
-    buffer:update(input.actions())
     for _, name in ipairs(kButtons) do
         if input.stepPressed(name) then
             table.insert(self.history, 1, name)
             self.history[kHistory + 1] = nil
         end
     end
-    local typed = buffer:peek()
-    self.age = typed == self.shown and self.age + (buffer.tick - before) or 0
-    self.shown = typed
+    local typed = nil
+    for _, command in ipairs(kCommands) do
+        if input.stepPressed(command.name) then
+            typed = command.name
+        end
+    end
+    if typed then
+        self.shown, self.age = typed, 0
+    elseif self.shown and not input.actions().frozen then
+        self.age = self.age + 1
+        if self.age >= kKeptSteps then
+            self.shown = nil
+        end
+    end
 end
 
 -- Draws the chip of a step with its left edge at `x` and its middle at `y`, and returns its width: a key with an arrow for a direction, which forward and back turn with the facing, or a pill in the color of the face button of a gamepad with the name of a button.
 function Commands:drawStep(step, x, y, size, lit, layer)
     local direction = step
     if step == 'forward' or step == 'back' then
-        direction = (step == 'forward') == (self.buffer.facing > 0) and 'right' or 'left'
+        direction = (step == 'forward') == (input.actions().facing > 0) and 'right' or 'left'
     end
     local angle = kArrows[direction]
     local radius = size / 2
@@ -177,10 +182,10 @@ function Commands:draw(area)
     local width = (area.width - margin * 2 - gap) * 0.5
     local height = math.min(300, area.height - 230)
 
-    -- The kept command, with the walker acting it out.
+    -- The kept move, with the walker acting it out.
     local kept = {margin, top, width, height}
     graphics2d.drawShape(kept, {radius = 18, color = Test.surface, borderWidth = self.shown and 3 or 2, borderColor = self.shown and Test.warm or Test.line})
-    graphics2d.drawText(nil, 'Kept command', margin + 24, top + 22, {size = 24, color = Test.muted, layer = 2})
+    graphics2d.drawText(nil, 'Kept move', margin + 24, top + 22, {size = 24, color = Test.muted, layer = 2})
     local title = 'None'
     for _, command in ipairs(kCommands) do
         if command.name == self.shown then
@@ -194,13 +199,13 @@ function Commands:draw(area)
     local frame = self:walkerFrame()
     local size = math.min(220, height - 30)
     graphics2d.drawShape({margin + width - 190, top + height - 34, 140, 24}, {kind = 'ellipse', color = '#55000000', layer = 2})
-    graphics2d.draw(self.walker, margin + width - 120, top + height - 22, {source = {frame % 8 * 256, frame // 8 * 256, 256, 256}, width = size, height = size, pivotY = kFeet, flipHorizontal = self.buffer.facing < 0, layer = 3})
+    graphics2d.draw(self.walker, margin + width - 120, top + height - 22, {source = {frame % 8 * 256, frame // 8 * 256, 256, 256}, width = size, height = size, pivotY = kFeet, flipHorizontal = input.actions().facing < 0, layer = 3})
 
-    -- The commands the buffer knows, the kept one lit.
+    -- The moves of the map, the kept one lit.
     local left = margin + width + gap
     local list = {left, top, width, height}
     graphics2d.drawShape(list, {radius = 18, color = Test.surface, borderWidth = 2, borderColor = Test.line})
-    graphics2d.drawText(nil, 'Commands', left + 24, top + 22, {size = 24, color = Test.muted, layer = 2})
+    graphics2d.drawText(nil, 'Moves', left + 24, top + 22, {size = 24, color = Test.muted, layer = 2})
     local row = math.min(56, (height - 64) / #kCommands)
     for index, command in ipairs(kCommands) do
         local y = top + 64 + (index - 0.5) * row

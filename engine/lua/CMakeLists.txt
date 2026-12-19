@@ -193,7 +193,6 @@ set(HAYLEN_LUA_SOURCES
   src/graphics/ScriptedGizmoHandle.cpp
   src/graphics/VideoBinding.cpp
   src/input/ActionMapBinding.cpp
-  src/input/CommandBufferBinding.cpp
   src/input/GamepadMotionBinding.cpp
   src/input/InputBinding.cpp
   src/input/InputRecordingBinding.cpp
