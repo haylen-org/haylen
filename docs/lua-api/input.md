@@ -1238,6 +1238,8 @@ Each binding is a string with a source and a name.
 | `stick:tilt` | The whole tilt, for vector actions. | `stick:tilt` |
 | `virtual:<name>` | A virtual button that `input.setVirtualButton` or a `touchButton` of the UI sets. | `virtual:attack` |
 | `virtualStick:<name>` | A virtual stick that `input.setVirtualStick` or a `touchStick` of the UI sets, for vector actions. | `virtualStick:move` |
+| `<layout>/<control>` | A control of a [device of a plugin](#devices-of-plugins): the length of its value, or its first two numbers as a stick for vector actions. | `<wheel>/horn`, `<wheel>/shifter` |
+| `<layout>/<control>+` or `<layout>/<control>-` | One direction of the first number of a control of a device of a plugin, from `0` to `1`. | `<wheel>/steer+`, `<pedals>/brake+` |
 
 Digital bindings count as `0` or `1`. Analog bindings, such as triggers and stick axes, count by how far they are pushed.
 
@@ -1247,6 +1249,22 @@ Digital bindings count as `0` or `1`. Analog bindings, such as triggers and stic
 - Key, gamepad button and axis bindings read as up for a press that the UI answers itself, as [`input.keyCaptured`](#inputkeycapturedkey) explains.
 - While a scene change holds input back, with the option `blockInput` of [`haylen.scene`](scene.md), every action reads as up and `0`. An action whose bindings are still held when the change ends stays up until they are released.
 - An action name that was never defined reads as up and `0`.
+
+A binding with modifiers is a table with the binding in `binding` and these keys.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `deadZone` | number | `0` | A value from `0` to `0.99`. What the binding reads under it counts as `0`, and what passes it stretches back to the whole range, so the binding still reaches `1`. A stick measures its length. |
+| `scale` | number | `1` | A number from `-100` to `100` that multiplies what the binding reads. |
+| `invertX` | boolean | `false` | Turns the sign of the `x` axis of a stick. Only a stick takes it. |
+| `invertY` | boolean | `false` | Turns the sign of the `y` axis of a stick, such as for a look that pulls down to look up. Only a stick takes it. |
+
+```lua
+local input = require('haylen.input')
+
+input.define({name = 'look', type = 'vector', bindings = {{binding = 'stick:right', deadZone = 0.15, invertY = true}}})
+input.define({name = 'steer', type = 'axis', positive = {'<wheel>/steer+'}, negative = {'<wheel>/steer-'}})
+```
 
 ### Documents
 
@@ -1272,7 +1290,7 @@ Replaces the default map with a document, given as a table or as the path of a J
 - An action without a name or a type raises `An action needs a name and a type.`.
 - An unknown type raises `The type of an action must be "button", "axis" or "vector", not "<type>".`.
 - A binding list that is not a list raises `The "<list>" of an action must be a list of bindings.`.
-- A bad binding raises `The input binding "<binding>" is invalid. Use a binding such as "key:space", "mouse:left", "button:south", "axis:leftX+" or "stick:left".`.
+- A bad binding raises `The input binding "<binding>" is invalid. Use a binding such as "key:space", "mouse:left", "button:south", "axis:leftX+", "stick:left", "tilt:x+" or "<wheel>/steer".`.
 - A name that two actions use raises `The action name "<name>" is used by more than one action.`.
 
 ```lua
@@ -2398,7 +2416,11 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | `An action needs a name and a type.` | An action lacks a string `name` or `type`. |
 | `The type of an action must be "button", "axis" or "vector", not "<type>".` | An action has another type. |
 | `The "<list>" of an action must be a list of bindings.` | A binding list is not a list. |
-| `The input binding "<binding>" is invalid. Use a binding such as "key:space", "mouse:left", "button:south", "axis:leftX+", "stick:left" or "tilt:x+".` | A binding is not a string in one of the forms of [Bindings](#bindings). |
+| `The input binding "<binding>" is invalid. Use a binding such as "key:space", "mouse:left", "button:south", "axis:leftX+", "stick:left", "tilt:x+" or "<wheel>/steer".` | A binding is not a string in one of the forms of [Bindings](#bindings). |
+| `Unknown key "<key>" in an input binding.` | A binding table has a key other than `binding`, `deadZone`, `scale`, `invertX` and `invertY`. |
+| `The "<key>" of an input binding must be a number from <lowest> to <highest>.` | The `deadZone` or the `scale` of a binding is out of its range. |
+| `The "<key>" of the input binding "<binding>" must be true or false.` | The `invertX` or `invertY` of a binding is no boolean. |
+| `Only a stick turns the sign of an axis, so the input binding "<binding>" takes no "<key>".` | A binding that is no stick has `invertX` or `invertY`. |
 | `The <type> action "<name>" does not read "<list>".` | An action has a binding list that its type never reads. |
 | `The vector action "<name>" takes only sticks in "bindings", not "<binding>".` | The `bindings` of a vector action hold something other than a stick. |
 | `The action name "<name>" is used by more than one action.` | Two actions of a document have the same name. |

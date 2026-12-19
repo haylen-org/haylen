@@ -10,6 +10,7 @@
 
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/input/ControlPath.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
@@ -19,6 +20,22 @@ namespace haylen::input {
 const std::array<std::pair<std::string_view, ActionMap::Action::Type>, 3> ActionMap::Action::kTypeNames{{{"button", Type::Button}, {"axis", Type::Axis}, {"vector", Type::Vector}}};
 
 std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view text) {
+    if (text.starts_with('<')) {
+        Binding binding{.source = Source::Control};
+        if (text.ends_with('+') || text.ends_with('-')) {
+            binding.directed = true;
+            binding.direction = text.back() == '+' ? 1.0F : -1.0F;
+            text.remove_suffix(1);
+        }
+
+        if (!ControlPath::isPath(text)) {
+            return std::nullopt;
+        }
+
+        binding.name = std::string(text);
+        return binding;
+    }
+
     const std::size_t separator = text.find(':');
     if (separator == std::string_view::npos) {
         return std::nullopt;
@@ -133,9 +150,50 @@ std::string ActionMap::Binding::toString() const {
         return "virtual:" + name;
     case Source::VirtualStick:
         return "virtualStick:" + name;
+    case Source::Control:
+        if (!directed) {
+            return name;
+        }
+
+        return name + (direction > 0.0F ? "+" : "-");
     }
 
     return {};
+}
+
+bool ActionMap::Binding::isStick() const noexcept {
+    const bool controlStick = source == Source::Control && !directed;
+    return source == Source::GamepadStick || source == Source::TiltStick || source == Source::VirtualStick || controlStick;
+}
+
+// What stays under the dead zone reads as nothing, and what passes it stretches back over the whole range, so the binding still reaches its full value.
+float ActionMap::Binding::modify(float value) const noexcept {
+    const float magnitude = std::fabs(value);
+    if (magnitude <= deadZone) {
+        return 0.0F;
+    }
+
+    const float stretched = (magnitude - deadZone) / (1.0F - deadZone);
+    return std::copysign(stretched, value) * scale;
+}
+
+math::Vec2 ActionMap::Binding::modify(math::Vec2 value) const noexcept {
+    const float length = value.getLength();
+    if (length <= deadZone) {
+        return {};
+    }
+
+    const float stretched = (length - deadZone) / (1.0F - deadZone);
+    math::Vec2 shaped = value * (stretched * scale / length);
+    if (invertX) {
+        shaped.x = -shaped.x;
+    }
+
+    if (invertY) {
+        shaped.y = -shaped.y;
+    }
+
+    return shaped;
 }
 
 std::optional<ActionMap::Action::Type> ActionMap::Action::typeFromName(std::string_view text) noexcept {
@@ -217,22 +275,89 @@ std::vector<ActionMap::Binding> ActionMap::parseBindings(const core::Json& actio
     }
 
     for (const core::Json& entry : *list) {
-        const std::string text = entry.is_string() ? entry.get<std::string>() : entry.dump();
-        const std::optional<Binding> binding = entry.is_string() ? Binding::parse(text) : std::nullopt;
-        if (!binding) {
-            throw std::invalid_argument("The input binding \"" + text + "\" is invalid. Use a binding such as \"key:space\", \"mouse:left\", \"button:south\", \"axis:leftX+\", \"stick:left\" or \"tilt:x+\".");
-        }
-
-        bindings.push_back(*binding);
+        bindings.push_back(parseBinding(entry));
     }
 
     return bindings;
 }
 
+// A binding is its text, or an object with the text in "binding" and its modifiers.
+ActionMap::Binding ActionMap::parseBinding(const core::Json& entry) {
+    const bool shaped = entry.is_object() && entry.contains("binding");
+    const core::Json& text = shaped ? entry.at("binding") : entry;
+    const std::string written = text.is_string() ? text.get<std::string>() : text.dump();
+    std::optional<Binding> binding = text.is_string() ? Binding::parse(written) : std::nullopt;
+    if (!binding) {
+        throw std::invalid_argument("The input binding \"" + written + "\" is invalid. Use a binding such as \"key:space\", \"mouse:left\", \"button:south\", \"axis:leftX+\", \"stick:left\", \"tilt:x+\" or \"<wheel>/steer\".");
+    }
+
+    if (!shaped) {
+        return *binding;
+    }
+
+    core::JsonValidator::requireKnownKeys(entry, {"binding", "deadZone", "scale", "invertX", "invertY"}, "an input binding");
+    binding->deadZone = readModifier(entry, "deadZone", 0.0F, 0.0F, 0.99F);
+    binding->scale = readModifier(entry, "scale", 1.0F, -100.0F, 100.0F);
+    for (const auto& [key, flag] : {std::pair{"invertX", &binding->invertX}, std::pair{"invertY", &binding->invertY}}) {
+        const auto field = entry.find(key);
+        if (field == entry.end()) {
+            continue;
+        }
+
+        if (!field->is_boolean()) {
+            throw std::invalid_argument("The \"" + std::string(key) + "\" of the input binding \"" + written + "\" must be true or false.");
+        }
+
+        if (!binding->isStick()) {
+            throw std::invalid_argument("Only a stick turns the sign of an axis, so the input binding \"" + written + "\" takes no \"" + std::string(key) + "\".");
+        }
+
+        *flag = field->get<bool>();
+    }
+
+    return *binding;
+}
+
+float ActionMap::readModifier(const core::Json& entry, const char* key, float fallback, float lowest, float highest) {
+    const auto field = entry.find(key);
+    if (field == entry.end()) {
+        return fallback;
+    }
+
+    const bool valid = field->is_number() && std::isfinite(field->get<double>()) && field->get<double>() >= lowest && field->get<double>() <= highest;
+    if (!valid) {
+        throw std::invalid_argument("The \"" + std::string(key) + "\" of an input binding must be a number from " + core::Json(core::JsonNumber::fromFloat(lowest)).dump() + " to " + core::Json(core::JsonNumber::fromFloat(highest)).dump() + ".");
+    }
+
+    return core::JsonNumber::toFloat(*field);
+}
+
 core::Json ActionMap::saveBindings(const std::vector<Binding>& list) {
     core::Json saved = core::Json::array();
     for (const Binding& binding : list) {
-        saved.push_back(binding.toString());
+        if (!binding.hasModifiers()) {
+            saved.push_back(binding.toString());
+            continue;
+        }
+
+        core::Json shaped = {{"binding", binding.toString()}};
+        if (binding.deadZone != 0.0F) {
+            shaped["deadZone"] = core::JsonNumber::fromFloat(binding.deadZone);
+        }
+
+        if (binding.scale != 1.0F) {
+            shaped["scale"] = core::JsonNumber::fromFloat(binding.scale);
+        }
+
+        if (binding.invertX) {
+            shaped["invertX"] = true;
+        }
+
+        if (binding.invertY) {
+            shaped["invertY"] = true;
+        }
+
+        saved.push_back(std::move(shaped));
     }
 
     return saved;
@@ -255,7 +380,7 @@ void ActionMap::validate(const Action& action) {
     }
 
     for (const Binding& binding : action.bindings) {
-        if (binding.source != Binding::Source::GamepadStick && binding.source != Binding::Source::TiltStick && binding.source != Binding::Source::VirtualStick) {
+        if (!binding.isStick()) {
             throw std::invalid_argument("The vector action \"" + action.name + "\" takes only sticks in \"bindings\", not \"" + binding.toString() + "\".");
         }
     }
@@ -401,6 +526,14 @@ float ActionMap::getBindingValue(const Binding& binding, const Input& input, con
     }
     case Binding::Source::VirtualButton:
         return devices.virtualControls && virtualInput.isButtonDown(getVirtualName(binding)) ? 1.0F : 0.0F;
+    case Binding::Source::Control: {
+        const math::Vec4 control = getControl(binding, input);
+        if (binding.directed) {
+            return std::max(0.0F, control.x * binding.direction);
+        }
+
+        return std::sqrt(control.x * control.x + control.y * control.y + control.z * control.z);
+    }
     case Binding::Source::GamepadStick:
     case Binding::Source::TiltStick:
     case Binding::Source::VirtualStick:
@@ -410,6 +543,12 @@ float ActionMap::getBindingValue(const Binding& binding, const Input& input, con
     return 0.0F;
 }
 
+// A control that no device of its layout has reads as at rest.
+math::Vec4 ActionMap::getControl(const Binding& binding, const Input& input) noexcept {
+    const std::optional<Input::ControlValue> control = input.findControl(binding.name);
+    return control ? control->value : math::Vec4{};
+}
+
 math::Vec2 ActionMap::getBindingVector(const Binding& binding, const Input& input, const VirtualInput& virtualInput) const noexcept {
     if (binding.source == Binding::Source::VirtualStick) {
         return devices.virtualControls ? virtualInput.getStick(getVirtualName(binding)) : math::Vec2{};
@@ -417,6 +556,11 @@ math::Vec2 ActionMap::getBindingVector(const Binding& binding, const Input& inpu
 
     if (binding.source == Binding::Source::TiltStick) {
         return getTilt(input);
+    }
+
+    if (binding.source == Binding::Source::Control) {
+        const math::Vec4 control = getControl(binding, input);
+        return {control.x, control.y};
     }
 
     if (binding.source != Binding::Source::GamepadStick || devices.gamepads == Devices::Gamepads::None) {
@@ -466,7 +610,7 @@ math::Vec2 ActionMap::getTilt(const Input& input) const noexcept {
 float ActionMap::getStrongest(const std::vector<Binding>& list, const Input& input, const VirtualInput& virtualInput) const noexcept {
     float result = 0.0F;
     for (const Binding& binding : list) {
-        result = std::max(result, getBindingValue(binding, input, virtualInput));
+        result = std::max(result, binding.modify(getBindingValue(binding, input, virtualInput)));
     }
 
     return result;
@@ -495,7 +639,7 @@ void ActionMap::update(const Input& input, const VirtualInput& virtualInput, boo
             };
 
             for (const Binding& binding : action.bindings) {
-                vector += getBindingVector(binding, input, virtualInput);
+                vector += binding.modify(getBindingVector(binding, input, virtualInput));
             }
 
             state.vector = vector.clampedLength(1.0F);
