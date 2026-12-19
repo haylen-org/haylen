@@ -177,7 +177,7 @@ void FrameRules::draw(int first, int count, int instances) const {
     }
 
     if (applied.indexType != Device::IndexType::None) {
-        const std::size_t indexSize = applied.indexType == Device::IndexType::UInt16 ? 2 : 4;
+        const std::size_t indexSize = applied.indexType == Device::IndexType::Uint16 ? 2 : 4;
         const std::size_t end = indexOffset + ((static_cast<std::size_t>(first) + static_cast<std::size_t>(count)) * indexSize);
         if (end > indexBytes) {
             throw ContractError(ContractError::Rule::Draw);

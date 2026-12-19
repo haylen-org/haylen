@@ -226,11 +226,11 @@ Gl::Enum Conversions::toPrimitive(Device::Primitive primitive) noexcept {
 }
 
 Gl::Enum Conversions::toIndexType(Device::IndexType type) noexcept {
-    return type == Device::IndexType::UInt16 ? Gl::kUnsignedShort : Gl::kUnsignedInt;
+    return type == Device::IndexType::Uint16 ? Gl::kUnsignedShort : Gl::kUnsignedInt;
 }
 
 std::size_t Conversions::getIndexSize(Device::IndexType type) noexcept {
-    return type == Device::IndexType::UInt16 ? 2 : 4;
+    return type == Device::IndexType::Uint16 ? 2 : 4;
 }
 
 Gl::Enum Conversions::toBlendFactor(Device::BlendFactor factor) noexcept {

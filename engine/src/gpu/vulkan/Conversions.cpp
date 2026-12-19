@@ -462,11 +462,11 @@ VkSampleCountFlagBits Conversions::toSampleCount(int count) noexcept {
 }
 
 VkIndexType Conversions::toIndexType(Device::IndexType type) noexcept {
-    return type == Device::IndexType::UInt32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
+    return type == Device::IndexType::Uint32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
 }
 
 std::size_t Conversions::getIndexSize(Device::IndexType type) noexcept {
-    return type == Device::IndexType::UInt32 ? 4 : 2;
+    return type == Device::IndexType::Uint32 ? 4 : 2;
 }
 
 VkBufferUsageFlags Conversions::toBufferUsage(const Device::BufferUsage& usage) noexcept {

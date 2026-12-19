@@ -155,9 +155,9 @@ TEST_P(GpuDrawTest, DrawsIndexedTrianglesOfBothIndexSizes) {
     const Device::Buffer shortBuffer = device().makeBuffer({.data = std::as_bytes(std::span(shortIndices)), .usage = {.index = true}, .label = "haylen-test-short-indices"});
     const Device::Buffer longBuffer = device().makeBuffer({.data = std::as_bytes(std::span(longIndices)), .usage = {.index = true}, .label = "haylen-test-long-indices"});
 
-    for (const Device::IndexType type : {Device::IndexType::UInt16, Device::IndexType::UInt32}) {
+    for (const Device::IndexType type : {Device::IndexType::Uint16, Device::IndexType::Uint32}) {
         const Device::Pipeline pipeline = makeColorPipeline("color", Device::Primitive::Triangles, type);
-        const bool shortType = type == Device::IndexType::UInt16;
+        const bool shortType = type == Device::IndexType::Uint16;
         beginPass();
         device().applyPipeline(pipeline);
         Device::Bindings bindings;
@@ -358,7 +358,7 @@ TEST_P(GpuDrawTest, RefusesPipelinesOfOtherAttachments) {
 
 // An indexed draw reads only the indices its buffer holds past the offset of the bindings.
 TEST_P(GpuDrawTest, RefusesIndexedDrawsPastTheEndOfTheirIndices) {
-    const Device::Pipeline pipeline = makeColorPipeline("color", Device::Primitive::Triangles, Device::IndexType::UInt16);
+    const Device::Pipeline pipeline = makeColorPipeline("color", Device::Primitive::Triangles, Device::IndexType::Uint16);
     const Device::Buffer corners = makeVertices(kCorners);
     const std::array<std::uint16_t, 6> indices{0, 1, 2, 2, 1, 3};
     const Device::Buffer indexBuffer = device().makeBuffer({.data = std::as_bytes(std::span(indices)), .usage = {.index = true}, .label = "haylen-test-indices"});

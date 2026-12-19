@@ -239,9 +239,9 @@ WGPUIndexFormat Conversion::toIndexFormat(Device::IndexType type) noexcept {
     switch (type) {
     case Device::IndexType::None:
         return WGPUIndexFormat_Undefined;
-    case Device::IndexType::UInt16:
+    case Device::IndexType::Uint16:
         return WGPUIndexFormat_Uint16;
-    case Device::IndexType::UInt32:
+    case Device::IndexType::Uint32:
         return WGPUIndexFormat_Uint32;
     }
 

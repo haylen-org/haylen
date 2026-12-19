@@ -459,7 +459,7 @@ TEST_F(NullDeviceTest, WritesBuffersBeforeTheirPassesAndDrawsWithinTheirIndices)
     const Device::Program program = device.makeProgram({.label = "empty"});
     const std::array<Device::VertexBufferLayout, 1> layouts{{{.stride = 8}}};
     const std::array<Device::ColorTarget, 1> targets{};
-    const Device::Pipeline pipeline = device.makePipeline({.program = program, .buffers = layouts, .indexType = Device::IndexType::UInt16, .colors = targets, .swapchain = true, .label = "indexed"});
+    const Device::Pipeline pipeline = device.makePipeline({.program = program, .buffers = layouts, .indexType = Device::IndexType::Uint16, .colors = targets, .swapchain = true, .label = "indexed"});
     device.beginPass({});
     device.applyPipeline(pipeline);
     Device::Bindings bindings;

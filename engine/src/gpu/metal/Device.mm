@@ -991,8 +991,8 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const bool stencil = desc.swapchain || (desc.depthStencil.format && ImageInfo::hasStencil(*desc.depthStencil.format));
     Native::PipelineEntry entry{.program = desc.program, .primitive = Formats::toPrimitiveType(desc.primitive), .cull = Formats::toCullMode(desc.cullMode), .winding = Formats::toWinding(desc.frontFace), .depthBias = desc.depthStencil.depthBias, .depthBiasSlope = desc.depthStencil.depthBiasSlope, .buffers = desc.buffers.size(), .description = description};
     if (desc.indexType != IndexType::None) {
-        entry.indexType = desc.indexType == IndexType::UInt32 ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16;
-        entry.indexSize = desc.indexType == IndexType::UInt32 ? 4 : 2;
+        entry.indexType = desc.indexType == IndexType::Uint32 ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16;
+        entry.indexSize = desc.indexType == IndexType::Uint32 ? 4 : 2;
     }
 
     NSError* error = nil;

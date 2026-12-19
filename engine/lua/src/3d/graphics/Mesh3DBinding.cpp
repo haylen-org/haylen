@@ -90,7 +90,7 @@ MeshData3D Mesh3DBinding::readData(lua_State* L, int index) {
 
     lua_getfield(L, index, "indices");
     if (!lua_isnil(L, -1)) {
-        data.indices = readIndices(L, lua_gettop(L), indexType.value_or(gpu::Device::IndexType::UInt32));
+        data.indices = readIndices(L, lua_gettop(L), indexType.value_or(gpu::Device::IndexType::Uint32));
     }
 
     lua_getfield(L, index, "submeshes");

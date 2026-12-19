@@ -148,9 +148,9 @@ DXGI_FORMAT Formats::getVertexFormat(Device::VertexFormat format) noexcept {
 
 DXGI_FORMAT Formats::getIndexFormat(Device::IndexType type) noexcept {
     switch (type) {
-    case Device::IndexType::UInt16:
+    case Device::IndexType::Uint16:
         return DXGI_FORMAT_R16_UINT;
-    case Device::IndexType::UInt32:
+    case Device::IndexType::Uint32:
         return DXGI_FORMAT_R32_UINT;
     case Device::IndexType::None:
         break;
