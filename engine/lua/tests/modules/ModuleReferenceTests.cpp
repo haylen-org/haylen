@@ -16,7 +16,7 @@
 #include "support/TestFiles.hpp"
 #include "support/TestPaths.hpp"
 
-namespace haylen::lua {
+namespace haylen::lua::modules {
 
 // Compares the API that Lua sees with the reference pages of the documentation in `docs/lua-api`.
 class ModuleReferenceTest : public ::testing::Test {
@@ -294,4 +294,4 @@ TEST_F(ModuleReferenceTest, EveryLuaExampleOfTheReferenceCompiles) {
     EXPECT_TRUE(failing.empty()) << "These examples of the reference do not compile:" << join(failing);
 }
 
-} // namespace haylen::lua
+} // namespace haylen::lua::modules

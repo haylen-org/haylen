@@ -156,6 +156,7 @@ set(HAYLEN_LUA_SOURCES
   src/core/EventsBinding.cpp
   src/core/FloatBufferBinding.cpp
   src/core/JobsBinding.cpp
+  src/core/LogBinding.cpp
   src/core/SceneBinding.cpp
   src/core/ScriptedLoadingView.cpp
   src/core/ScriptedScene.cpp
@@ -221,22 +222,32 @@ set(HAYLEN_LUA_SOURCES
   src/math/SpringBinding.cpp
   src/math/Transform3DBinding.cpp
   src/math/VectorBinding.cpp
+  src/modules/AccessibilityModule.cpp
+  src/modules/AiModule.cpp
   src/modules/Animation2DModule.cpp
   src/modules/Animation3DModule.cpp
   src/modules/AssetsModule.cpp
   src/modules/AudioModule.cpp
   src/modules/BuiltInModules.cpp
+  src/modules/CollectionsModule.cpp
   src/modules/ContentModule.cpp
   src/modules/ConversationModule.cpp
   src/modules/CoreModule.cpp
   src/modules/DebugModule.cpp
+  src/modules/DisplayModule.cpp
+  src/modules/EventsModule.cpp
   src/modules/GltfModule.cpp
   src/modules/Graphics2DModule.cpp
   src/modules/Graphics3DModule.cpp
+  src/modules/GraphicsModule.cpp
   src/modules/HotReloadModule.cpp
+  src/modules/ImGuiModule.cpp
   src/modules/InputModule.cpp
   src/modules/JobsModule.cpp
+  src/modules/Lighting2DModule.cpp
   src/modules/LocalizationModule.cpp
+  src/modules/LogModule.cpp
+  src/modules/MathModule.cpp
   src/modules/NativeModule.cpp
   src/modules/Navigation2DModule.cpp
   src/modules/Navigation3DModule.cpp
@@ -248,15 +259,24 @@ set(HAYLEN_LUA_SOURCES
   src/modules/Physics2DModule.cpp
   src/modules/Physics3DModule.cpp
   src/modules/PlatformModule.cpp
+  src/modules/PreferencesModule.cpp
   src/modules/Procedural2DModule.cpp
+  src/modules/SceneModule.cpp
+  src/modules/SignalModule.cpp
   src/modules/Spatial2DModule.cpp
   src/modules/Spatial3DModule.cpp
   src/modules/StorageModule.cpp
+  src/modules/SystemModule.cpp
   src/modules/Terrain3DModule.cpp
   src/modules/TextModule.cpp
   src/modules/TiledModule.cpp
+  src/modules/TimerModule.cpp
+  src/modules/TweenModule.cpp
+  src/modules/TypesModule.cpp
   src/modules/UiModule.cpp
   src/modules/VideoModule.cpp
+  src/modules/ViewportModule.cpp
+  src/modules/WindowModule.cpp
   src/net/MessagePackBinding.cpp
   src/net/NetBinding.cpp
   src/platform/AccessibilityBinding.cpp
@@ -313,6 +333,7 @@ set(HAYLEN_LUA_SOURCES
   src/ui/ScriptedScreen.cpp
   src/ui/TransformBinding.cpp
   src/ui/UiBinding.cpp
+  src/viewport/ViewportBinding.cpp
 )
 
 add_library(haylen-lua STATIC ${HAYLEN_LUA_SOURCES})
