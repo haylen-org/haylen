@@ -100,12 +100,6 @@ void ImageRules::checkMipmaps(const Description& image, const Device::Capabiliti
     }
 }
 
-void ImageRules::checkSampled(const Description& image) {
-    if (image.transient) {
-        throw ContractError(ContractError::Rule::Bindings);
-    }
-}
-
 void ImageRules::checkSampled(const Description& image, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities) {
     if (image.transient || image.type != slot.type || (image.sampleCount > 1) != slot.multisampled) {
         throw ContractError(ContractError::Rule::Bindings);

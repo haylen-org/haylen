@@ -46,7 +46,7 @@ class ProgramSlots final {
     ProgramSlots() = delete;
 
     // Throws `ContractError` of the rule `Program` for a binding outside the slots of the contract, a binding number below zero, a block without bytes or larger than the device takes, a storage buffer without bytes or with elements of part of a word, more storage buffers in a stage than the device reads, a multisampled texture slot that the device or the contract does not take, two storage buffers at one slot, or two other bindings of one kind and one stage at one slot, and returns what a device keeps of the slots.
-    static Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities);
+    [[nodiscard]] static Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities);
 
   private:
     [[nodiscard]] static Description describe(const Device::ProgramDesc& desc) noexcept;

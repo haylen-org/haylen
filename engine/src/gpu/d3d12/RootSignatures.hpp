@@ -4,7 +4,6 @@
 #include <wrl/client.h>
 
 #include <array>
-#include <cstdint>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -26,9 +25,7 @@ class RootSignatures final {
     struct Layout {
         Microsoft::WRL::ComPtr<ID3D12RootSignature> signature;
         std::array<int, Device::kMaxBlocks> blockParameters{};
-        std::array<std::uint32_t, Device::kMaxBlocks> blockSizes{};
         std::array<int, Device::kMaxStorageBuffers> storageParameters{};
-        std::array<std::uint32_t, Device::kMaxStorageBuffers> storageMinimums{};
         std::array<Table, 2> textures;
         std::array<Table, 2> samplers;
     };
