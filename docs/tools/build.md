@@ -813,6 +813,10 @@ On X11, SDL hears every press and release of a mouse twice, once from the device
 
 On Wayland, SDL names a display after the description or the model of its monitor, so two monitors of one model have the same name. It reads the name of each output that the compositor gives, such as `DP-1`, which stays with the connector of the monitor, and keeps it to itself. The patch publishes that name as the property `SDL_PROP_DISPLAY_WAYLAND_WL_OUTPUT_NAME_STRING` of the display, where the compositor names its outputs through `wl_output` version 4 or `xdg-output`, and the engine takes it as the id of the display.
 
+#### sdl-wayland-press-serial.patch
+
+On Wayland, a compositor moves a window only with the request `xdg_toplevel.move`, which names the seat and the serial of the press of a button that is still down, and it ignores a move of any other press. SDL keeps the seat and the serial of each press to itself, and moves a window only for the areas of its hit test, which it marks before the press and whose press it never hands to the app. So `window.startDrag()` could not move the window from the press that the app heard. The patch publishes the seat of the left button as the property `SDL_PROP_WINDOW_WAYLAND_PRESS_SEAT_POINTER` of the window while the button stays down on it, and the serial of its last press as `SDL_PROP_WINDOW_WAYLAND_PRESS_SERIAL_NUMBER`, and the engine moves the window with them, through the toplevel of the frame of libdecor too, since its move is the same request.
+
 #### box2d-material-contacts.patch
 
 Box2D recycles a contact between two shapes that moved less than about 5 centimeters or 11 degrees against each other since its last update. A recycled contact keeps its points and also the friction, restitution, rolling resistance and tangent speed it mixed from the shapes then. So a crate at rest on a belt that starts to run, or on a ramp that turns to ice, never felt the new material. The patch makes `b2Shape_SetFriction`, `b2Shape_SetRestitution` and `b2Shape_SetSurfaceMaterial` clear the recycling of every contact of the shape, so the next step updates those contacts with the new material.
