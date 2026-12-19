@@ -128,7 +128,7 @@ TEST_F(ObjectEventsTest, PassesTheErrorOfAListenerToTheCaller) {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::lua::ObjectEventsTest::Event> : EnumTable<haylen::lua::ObjectEventsTest::Event> {
-    static constexpr std::array<Entry, 2> haylen::core::EnumNames<Event>::kNames{{
+    static constexpr std::array<Entry, 2> kNames{{
         {"begin", Value::Begin},
         {"end", Value::End},
     }};
