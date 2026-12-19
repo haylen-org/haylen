@@ -368,12 +368,12 @@ std::vector<WebPage::Edit> WebPage::readEdits(const char* operations, std::span<
     for (const core::Json& operation : list) {
         const auto op = operation.is_object() ? operation.find("op") : operation.end();
         const std::string name = op != operation.end() && op->is_string() ? op->get<std::string>() : std::string();
-        const auto kind = std::ranges::find(kEditNames, name);
-        if (kind == kEditNames.end()) {
+        const std::optional<Edit::Kind> kind = EditOperations::fromName(name);
+        if (!kind) {
             throw RequestError("invalidRequest", "An edit is a \"write\", a \"remove\" or a \"rename\", not \"" + name + "\".");
         }
 
-        Edit edit{.kind = static_cast<Edit::Kind>(kind - kEditNames.begin())};
+        Edit edit{.kind = *kind};
         if (edit.kind == Edit::Kind::Rename) {
             edit.path = readPath(operation, "from");
             edit.target = readPath(operation, "to");
