@@ -5,6 +5,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::input {
@@ -25,16 +26,22 @@ struct Gesture {
     float scale = 1.0F;
     float rotation = 0.0F;
 
-    static constexpr std::array<std::pair<std::string_view, Type>, 5> kTypeNames{{
-        {"tap", Type::Tap},
-        {"doubleTap", Type::DoubleTap},
-        {"longPress", Type::LongPress},
-        {"swipe", Type::Swipe},
-        {"pinch", Type::Pinch},
-    }};
-
     // Returns `tap`, `doubleTap`, `longPress`, `swipe` or `pinch`.
     [[nodiscard]] static std::string_view typeName(Type value) noexcept;
 };
 
 } // namespace haylen::input
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::input::Gesture::Type> : EnumTable<haylen::input::Gesture::Type> {
+    static constexpr std::array<Entry, 5> kNames{{
+        {"tap", Value::Tap},
+        {"doubleTap", Value::DoubleTap},
+        {"longPress", Value::LongPress},
+        {"swipe", Value::Swipe},
+        {"pinch", Value::Pinch},
+    }};
+};
+
+} // namespace haylen::core

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadAxis.hpp"
@@ -77,12 +78,9 @@ class ActionMap final {
         [[nodiscard]] static Action fromJson(const core::Json& json);
         [[nodiscard]] core::Json toJson() const;
 
-        [[nodiscard]] static std::optional<Type> typeFromName(std::string_view text) noexcept;
-        [[nodiscard]] static std::string_view typeName(Type value) noexcept;
         [[nodiscard]] bool operator==(const Action&) const = default;
 
       private:
-        static const std::array<std::pair<std::string_view, Type>, 3> kTypeNames;
     };
 
     // The devices whose bindings a map reads: the keyboard, the mouse, every gamepad, one gamepad or none, and the virtual controls, whose names the prefix goes in front of, so `virtual:jump` reads the virtual button `p2.jump` in a map with the prefix `p2.`. The tilt bindings read the gamepads that the map reads.
@@ -215,3 +213,11 @@ class ActionMap final {
 };
 
 } // namespace haylen::input
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::input::ActionMap::Action::Type> : EnumTable<haylen::input::ActionMap::Action::Type> {
+    static constexpr std::array<Entry, 3> kNames{{{"button", Value::Button}, {"axis", Value::Axis}, {"vector", Value::Vector}}};
+};
+
+} // namespace haylen::core

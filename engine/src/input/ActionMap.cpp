@@ -16,8 +16,6 @@
 
 namespace haylen::input {
 
-const std::array<std::pair<std::string_view, ActionMap::Action::Type>, 3> ActionMap::Action::kTypeNames{{{"button", Type::Button}, {"axis", Type::Axis}, {"vector", Type::Vector}}};
-
 std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view text) {
     const std::size_t separator = text.find(':');
     if (separator == std::string_view::npos) {
@@ -29,7 +27,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
     Binding binding;
 
     if (kind == "key") {
-        const std::optional<Key> found = Controls::keyFromName(value);
+        const std::optional<Key> found = core::EnumNames<input::Key>::fromName(value);
         if (!found) {
             return std::nullopt;
         }
@@ -40,7 +38,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
     }
 
     if (kind == "mouse") {
-        const std::optional<MouseButton> found = Controls::mouseButtonFromName(value);
+        const std::optional<MouseButton> found = core::EnumNames<input::MouseButton>::fromName(value);
         if (!found) {
             return std::nullopt;
         }
@@ -51,7 +49,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
     }
 
     if (kind == "button") {
-        const std::optional<GamepadButton> found = Controls::gamepadButtonFromName(value);
+        const std::optional<GamepadButton> found = core::EnumNames<input::GamepadButton>::fromName(value);
         if (!found) {
             return std::nullopt;
         }
@@ -68,7 +66,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
 
         binding.direction = value.back() == '+' ? 1.0F : -1.0F;
         value.remove_suffix(1);
-        const std::optional<GamepadAxis> found = Controls::gamepadAxisFromName(value);
+        const std::optional<GamepadAxis> found = core::EnumNames<input::GamepadAxis>::fromName(value);
         if (!found) {
             return std::nullopt;
         }
@@ -116,13 +114,13 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
 std::string ActionMap::Binding::toString() const {
     switch (source) {
     case Source::Key:
-        return "key:" + std::string(Controls::keyName(key));
+        return "key:" + std::string(core::EnumNames<input::Key>::name(key));
     case Source::MouseButton:
-        return "mouse:" + std::string(Controls::mouseButtonName(mouseButton));
+        return "mouse:" + std::string(core::EnumNames<input::MouseButton>::name(mouseButton));
     case Source::GamepadButton:
-        return "button:" + std::string(Controls::gamepadButtonName(gamepadButton));
+        return "button:" + std::string(core::EnumNames<input::GamepadButton>::name(gamepadButton));
     case Source::GamepadAxis:
-        return "axis:" + std::string(Controls::gamepadAxisName(gamepadAxis)) + (direction > 0.0F ? "+" : "-");
+        return "axis:" + std::string(core::EnumNames<input::GamepadAxis>::name(gamepadAxis)) + (direction > 0.0F ? "+" : "-");
     case Source::GamepadStick:
         return rightStick ? "stick:right" : "stick:left";
     case Source::Tilt:
@@ -138,15 +136,6 @@ std::string ActionMap::Binding::toString() const {
     return {};
 }
 
-std::optional<ActionMap::Action::Type> ActionMap::Action::typeFromName(std::string_view text) noexcept {
-    const auto found = std::ranges::find(kTypeNames, text, &std::pair<std::string_view, Type>::first);
-    return found != kTypeNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view ActionMap::Action::typeName(Type value) noexcept {
-    return std::ranges::find(kTypeNames, value, &std::pair<std::string_view, Type>::second)->first;
-}
-
 ActionMap::Action ActionMap::Action::fromJson(const core::Json& json) {
     core::JsonValidator::requireKnownKeys(json, {"name", "type", "bindings", "positive", "negative", "up", "down", "left", "right", "buffer"}, "an action");
     const auto nameField = json.find("name");
@@ -155,7 +144,7 @@ ActionMap::Action ActionMap::Action::fromJson(const core::Json& json) {
         throw std::invalid_argument("An action needs a name and a type.");
     }
 
-    const std::optional<Type> actionType = typeFromName(typeField->get<std::string>());
+    const std::optional<Type> actionType = core::EnumNames<Type>::fromName(typeField->get<std::string>());
     if (!actionType) {
         throw std::invalid_argument("The type of an action must be \"button\", \"axis\" or \"vector\", not \"" + typeField->get<std::string>() + "\".");
     }
@@ -184,7 +173,7 @@ ActionMap::Action ActionMap::Action::fromJson(const core::Json& json) {
 }
 
 core::Json ActionMap::Action::toJson() const {
-    core::Json json = {{"name", name}, {"type", typeName(type)}};
+    core::Json json = {{"name", name}, {"type", core::EnumNames<Type>::name(type)}};
     const std::pair<const char*, const std::vector<Binding>*> fields[] = {
         {"bindings", &bindings}, {"positive", &positive}, {"negative", &negative}, {"up", &up}, {"down", &down}, {"left", &left}, {"right", &right},
     };
@@ -246,7 +235,7 @@ void ActionMap::validate(const Action& action) {
     };
     for (const auto& [field, list, read] : fields) {
         if (!read && !list->empty()) {
-            throw std::invalid_argument("The " + std::string(Action::typeName(action.type)) + " action \"" + action.name + "\" does not read \"" + field + "\".");
+            throw std::invalid_argument("The " + std::string(core::EnumNames<Action::Type>::name(action.type)) + " action \"" + action.name + "\" does not read \"" + field + "\".");
         }
     }
 

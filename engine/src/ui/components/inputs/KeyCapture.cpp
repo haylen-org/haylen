@@ -260,14 +260,14 @@ void KeyCapture::start(const input::Input& devices, std::uint64_t frame) {
 std::optional<std::string> KeyCapture::listen(const input::Input& devices) const {
     for (std::size_t code = 0; code < input::Controls::kKeyCount; ++code) {
         const auto pressed = static_cast<input::Key>(code);
-        if (devices.isKeyPressed(pressed) && input::Controls::keyName(pressed) != "unknown") {
-            return "key:" + std::string(input::Controls::keyName(pressed));
+        if (devices.isKeyPressed(pressed) && core::EnumNames<input::Key>::name(pressed) != "unknown") {
+            return "key:" + std::string(core::EnumNames<input::Key>::name(pressed));
         }
     }
 
     for (const input::MouseButton button : {input::MouseButton::Left, input::MouseButton::Right, input::MouseButton::Middle}) {
         if (devices.isMousePressed(button)) {
-            return "mouse:" + std::string(input::Controls::mouseButtonName(button));
+            return "mouse:" + std::string(core::EnumNames<input::MouseButton>::name(button));
         }
     }
 
@@ -275,14 +275,14 @@ std::optional<std::string> KeyCapture::listen(const input::Input& devices) const
         for (std::size_t index = 0; index < input::Controls::kGamepadButtonCount; ++index) {
             const auto button = static_cast<input::GamepadButton>(index);
             if (devices.isGamepadPressed(pad, button)) {
-                return "button:" + std::string(input::Controls::gamepadButtonName(button));
+                return "button:" + std::string(core::EnumNames<input::GamepadButton>::name(button));
             }
         }
 
         for (std::size_t index = 0; index < input::Controls::kGamepadAxisCount; ++index) {
             const float travel = devices.getGamepad(pad).axes[index] - resting[pad][index];
             if (std::abs(travel) > kAxisTravel) {
-                return "axis:" + std::string(input::Controls::gamepadAxisName(static_cast<input::GamepadAxis>(index))) + (travel > 0.0F ? "+" : "-");
+                return "axis:" + std::string(core::EnumNames<input::GamepadAxis>::name(static_cast<input::GamepadAxis>(index))) + (travel > 0.0F ? "+" : "-");
             }
         }
     }
