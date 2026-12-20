@@ -103,7 +103,7 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
     engine->frame(1.0 / 60.0);
 
     try {
-        (void)engine->getAssets().json("levels/forest.json");
+        (void)*engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json");
         FAIL() << "A synchronous load never waits for a download.";
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string(error.what()).find("loadAsync"), std::string::npos) << error.what();
@@ -121,7 +121,7 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
     ASSERT_TRUE(loaded) << failure;
     EXPECT_EQ((*std::static_pointer_cast<haylen::core::Json>(loaded))["trees"], 12);
     EXPECT_TRUE(engine->getContent().isLocal("levels/forest.json"));
-    EXPECT_EQ(engine->getAssets().json("levels/forest.json")["trees"], 12);
+    EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")->at("trees"), 12);
 
     // The statistics count the reads of the content and the downloads that brought the level and the music it prefetches.
     ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatistics().pendingDownloads == 0; }));
@@ -229,7 +229,7 @@ TEST_F(ContentManagerTest, BringsBackTheContentThatTheDeviceRemovedInTheBackgrou
     })) << "The removed content downloads again.";
     // clang-format on
     EXPECT_TRUE(std::filesystem::is_directory(storeFolder.getPath() / "segments")) << "The content that came back is in the folder of the store again.";
-    EXPECT_EQ(engine->getAssets().json("data/config.json")["level"], 1);
+    EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "data/config.json")->at("level"), 1);
     EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Idle);
 }
 
@@ -404,14 +404,14 @@ TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomething
     EXPECT_EQ(content.getGeneration(), 0U);
     EXPECT_TRUE(content.isLocal("data/config.json"));
     EXPECT_FALSE(content.isLocal("levels/forest.json"));
-    EXPECT_THROW((void)engine.getAssets().json("levels/forest.json"), std::runtime_error);
+    EXPECT_THROW((void)*engine.getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json"), std::runtime_error);
     EXPECT_THROW(content.check([](std::optional<haylen::content::ContentManager::Update>, std::optional<haylen::content::Error>) {}), std::logic_error);
 
     bool brought = false;
     content.acquire({"levels/forest.json"}, {}, [&brought](std::optional<haylen::content::Error> error) { brought = !error; });
     engine.frame(1.0 / 60.0);
     EXPECT_TRUE(brought);
-    EXPECT_EQ(engine.getAssets().json("levels/forest.json")["trees"], 12);
+    EXPECT_EQ(engine.getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")->at("trees"), 12);
 }
 
 // Development plays the folder of the app with the delivery of a release, so languages that a rule delivers later hold the start until they are brought.

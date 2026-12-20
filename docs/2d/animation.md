@@ -413,7 +413,7 @@ The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animatio
 class Runner final : public haylen::core::Scene {
   public:
     void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
-        const haylen::graphics::Texture sheet = engine.getAssets().texture("sprites/knight/run.png");
+        const haylen::graphics::Texture sheet = engine.getAssets().load<haylen::graphics::Texture>("texture", "sprites/knight/run.png");
         animator.add("run", haylen::animation2d::Animation::fromGrid(sheet, {.frameSize = {192.0F, 192.0F}, .framesPerSecond = 12.0F}));
         animator.play("run");
         hero.texture = sheet;

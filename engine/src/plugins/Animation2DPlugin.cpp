@@ -13,6 +13,8 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Package.hpp"
@@ -41,7 +43,7 @@ struct Animation2DPlugin::DecodedSkeleton {
 
 void Animation2DPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().registerType({
+    engine.getAssets().addType<std::shared_ptr<animation2d::SpriteAtlas>>({
         .name = "atlas",
         .extensions = {},
         .normalize = [&manager = engine.getAssets()](const core::Json& options) { return manager.normalizeOptions("texture", options); },
@@ -49,20 +51,20 @@ void Animation2DPlugin::start(core::Engine& engine) {
             auto decoded = std::make_shared<DecodedAtlas>();
             decoded->document = nlohmann::ordered_json::parse(request.bytes.begin(), request.bytes.end());
             decoded->imagePath = io::Path::join(io::Path::directory(request.path), animation2d::SpriteAtlas::imagePath(decoded->document));
-            decoded->image = graphics::TextureImage::decode(request.package->readAsset(decoded->imagePath), assets::Manager::textureOptionsFromJson(request.options), decoded->imagePath);
+            decoded->image = graphics::TextureImage::decode(request.package->readAsset(decoded->imagePath), graphics::TextureAssetOptions::read(request.options), decoded->imagePath);
             return decoded;
         },
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<void> result, const assets::Manager::Request& request) -> std::shared_ptr<void> {
             const auto& decoded = *std::static_pointer_cast<DecodedAtlas>(result);
             const auto resource = manager.share("texture", decoded.imagePath, request.options, [&](const assets::Manager::Request& texture) {
-                return device.createTexture(decoded.image, assets::Manager::textureOptionsFromJson(texture.options)).getResource();
+                return device.createTexture(decoded.image, graphics::TextureAssetOptions::read(texture.options)).getResource();
             });
             return std::make_shared<animation2d::SpriteAtlas>(animation2d::SpriteAtlas::parse(decoded.document, graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(resource))));
         },
-    });
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<animation2d::SpriteAtlas>(asset); }, getLifetime());
 
     // A skeleton reads its atlas and image with it on the worker thread, and shares the atlas and the texture with direct loads.
-    engine.getAssets().registerType({
+    engine.getAssets().addType<std::shared_ptr<animation2d::SkeletonData>>({
         .name = "skeleton",
         .extensions = {".skeleton"},
         .normalize = [&manager = engine.getAssets()](const core::Json& options) { return manager.normalizeOptions("texture", options); },
@@ -77,20 +79,20 @@ void Animation2DPlugin::start(core::Engine& engine) {
                 throw std::invalid_argument(core::JsonValidator::describe(failure, atlasText, "The atlas \"" + decoded->atlasPath + "\""));
             }
             decoded->atlas.imagePath = io::Path::join(io::Path::directory(decoded->atlasPath), animation2d::SpriteAtlas::imagePath(decoded->atlas.document));
-            decoded->atlas.image = graphics::TextureImage::decode(request.package->readAsset(decoded->atlas.imagePath), assets::Manager::textureOptionsFromJson(request.options), decoded->atlas.imagePath);
+            decoded->atlas.image = graphics::TextureImage::decode(request.package->readAsset(decoded->atlas.imagePath), graphics::TextureAssetOptions::read(request.options), decoded->atlas.imagePath);
             return decoded;
         },
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<void> result, const assets::Manager::Request& request) -> std::shared_ptr<void> {
             const auto& decoded = *std::static_pointer_cast<DecodedSkeleton>(result);
             const auto atlas = std::static_pointer_cast<animation2d::SpriteAtlas>(manager.share("atlas", decoded.atlasPath, request.options, [&](const assets::Manager::Request&) -> std::shared_ptr<void> {
                 const auto texture = manager.share("texture", decoded.atlas.imagePath, request.options, [&](const assets::Manager::Request& made) {
-                    return device.createTexture(decoded.atlas.image, assets::Manager::textureOptionsFromJson(made.options)).getResource();
+                    return device.createTexture(decoded.atlas.image, graphics::TextureAssetOptions::read(made.options)).getResource();
                 });
                 return std::make_shared<animation2d::SpriteAtlas>(animation2d::SpriteAtlas::parse(decoded.atlas.document, graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(texture))));
             }));
             return std::make_shared<animation2d::SkeletonData>(animation2d::SkeletonData::parse(decoded.document, atlas));
         },
-    });
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<animation2d::SkeletonData>(asset); }, getLifetime());
     // clang-format on
 }
 

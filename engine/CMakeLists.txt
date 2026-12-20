@@ -622,6 +622,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ShaderValues.cpp
   src/graphics/SvgDocument.cpp
   src/graphics/Texture.cpp
+  src/graphics/TextureAssetOptions.cpp
   src/graphics/TextureImage.cpp
   src/graphics/TextureResource.cpp
   src/graphics/TextureUploads.cpp
@@ -807,6 +808,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/EasingsService.cpp
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp
+  src/plugins/GraphicsPlugin.cpp
   src/plugins/HotReloadPlugin.cpp
   src/plugins/InputPlugin.cpp
   src/plugins/LocalizationPlugin.cpp
@@ -851,6 +853,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Document.cpp
   src/text/Effect.cpp
   src/text/Font.cpp
+  src/text/FontAssetOptions.cpp
   src/text/FontFamily.cpp
   src/text/FontFile.cpp
   src/text/Gradient.cpp

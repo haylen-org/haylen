@@ -278,7 +278,7 @@ TEST_F(SurfaceShaders3DTest, AnAppSurfaceSharesTheLibraryOfTheStandardSurfaceInE
 TEST_F(SurfaceShaders3DTest, RefusesASurfaceShaderCompiledWithAnotherVersionOfTheLibrary) {
     const std::vector<std::uint8_t> compiled = test::MaterialShaders::compile("stale", kGlowSource);
     fixture.package().setFile("content/shaders/stale.shader", test::MaterialShaders::withGrownLibraryBlock(compiled, "haylen_surface_draw", 16));
-    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/stale.shader");
+    const graphics::Shader shader = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/stale.shader");
 
     static_cast<void>(world->add({.mesh = makeQuad(), .materials = {Material3D::create({.model = Material3D::Model::Unlit, .shader = shader})}}));
     renderWorldEachFrame();
@@ -419,7 +419,7 @@ TEST_F(SurfaceShaders3DTest, ReloadsTheSurfaceShaderOfAMaterialInPlace) {
     const std::vector<std::uint8_t> edited = test::MaterialShaders::compile("glow", kEditedGlowSource);
     fixture.package().setFile("content/shaders/glow.shader", written);
     assets::Manager& assets = fixture.engine().getAssets();
-    const graphics::Shader shader = assets.shader("shaders/glow.shader");
+    const graphics::Shader shader = assets.load<graphics::Shader>("shader", "shaders/glow.shader");
     Material3D material = Material3D::create({.model = Material3D::Model::Unlit, .shader = shader});
     const std::array<float, 4> color{0.25F, 0.5F, 0.75F, 1.0F};
     material.set("glow_color", std::span<const float>(color));
@@ -446,7 +446,7 @@ TEST_F(SurfaceShaders3DTest, ReloadsTheSurfaceShaderOfAMaterialInPlace) {
 // A surface shader that writes the depth of the points it moves draws with the variants of `fragdepth` in every pass, and its draws take the rows of the matrix of the pass that give the w and the depth of a point and the eye of the pass: the camera of the view, and the direction of the sun along the parallel rays of its shadow map.
 TEST_F(SurfaceShaders3DTest, GivesASurfaceThatWritesItsDepthTheDepthAndTheEyeOfEachPass) {
     fixture.package().setFile("content/shaders/moved.shader", test::MaterialShaders::compile("moved", kMovedSource));
-    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/moved.shader");
+    const graphics::Shader shader = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/moved.shader");
     const std::vector<std::string_view> features = shader.getFeatures();
     EXPECT_NE(std::ranges::find(features, "fragdepth"), features.end());
     EXPECT_EQ(std::ranges::find(features, "lit"), features.end()) << "A feature that no variant takes is no feature of the package.";

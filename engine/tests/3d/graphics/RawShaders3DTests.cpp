@@ -40,13 +40,13 @@ class RawShaders3DTest : public ::testing::Test {
     // The raw shader of a source, which the app compiles as it compiles its other shaders.
     [[nodiscard]] graphics::Shader compile(const std::string& name, const char* source) {
         fixture.package().setFile("content/shaders/" + name + ".shader", test::MaterialShaders::compile(name, source));
-        return fixture.engine().getAssets().shader("shaders/" + name + ".shader");
+        return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/" + name + ".shader");
     }
 
     // The raw shader of `test::MaterialShaders::rawPattern`.
     [[nodiscard]] graphics::Shader getPattern() {
         fixture.package().setFile("content/shaders/pattern.shader", test::MaterialShaders::rawPattern());
-        return fixture.engine().getAssets().shader("shaders/pattern.shader");
+        return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/pattern.shader");
     }
 
     // A quad of 1 meter that stands on the ground and faces the camera, with or without its normals and texture coordinates.
