@@ -3,11 +3,12 @@ set(HAYLEN_TEST_SOURCES
   support/MaterialShadersTests.cpp
   support/TemporaryDirectoryTests.cpp
   support/TestPathsTests.cpp
-  2d/animation/AnimatedBatchTests.cpp
   2d/animation/AtlasBuilderTests.cpp
   2d/animation/Animation2DTests.cpp
+  2d/animation/BatchAnimator2DTests.cpp
   2d/animation/SkeletonTests.cpp
   2d/animation/SpriteAtlasTests.cpp
+  2d/graphics/AnimatedBatch2DTests.cpp
   2d/graphics/AtlasRegion2DTests.cpp
   2d/graphics/BoxTests.cpp
   2d/graphics/CameraRig2DTests.cpp

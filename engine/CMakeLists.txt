@@ -80,9 +80,9 @@ include(haylen-dependencies)
 include(haylen-embed)
 
 set(HAYLEN_ENGINE_SOURCES
-  src/2d/animation/AnimatedBatch.cpp
   src/2d/animation/Animation.cpp
   src/2d/animation/AtlasBuilder.cpp
+  src/2d/animation/BatchAnimator2D.cpp
   src/2d/animation/Animator.cpp
   src/2d/animation/Chain.cpp
   src/2d/animation/Skeleton.cpp
@@ -91,6 +91,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/SpriteAtlas.cpp
   src/2d/animation/StateGraph.cpp
   src/2d/animation/StateGraphPlayer.cpp
+  src/2d/graphics/AnimatedBatch2D.cpp
   src/2d/graphics/AtlasRegion2D.cpp
   src/2d/graphics/Box2D.cpp
   src/2d/graphics/Filter2D.cpp
