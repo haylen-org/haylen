@@ -1,4 +1,4 @@
--- Fields whose text a finger edits: a tap places the caret with its handle, a finger held still on a word selects it, and the handles drag the ends of the selection with the loupe over the line, while the keyboard moves the form up.
+-- Fields whose text a finger edits: a tap places the caret with its handle, a finger held still on a word selects it and opens the edit menu, and the handles drag the ends of the selection with the loupe over the line, while the keyboard moves the form up.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -11,14 +11,14 @@ TouchEditing.code = [[
 ui.textField{value = 'The tide comes in twice a day'}
 ui.textArea{rows = 4, value = notes}
 ui.secretField{contentType = 'password'}
--- A finger held on a word selects it, and the handles drag its ends.]]
+-- A held word opens the edit menu, and the handles drag its ends.]]
 
 TouchEditing.note = 'The harbor opens at dawn, when the fishing boats come back with the tide. '
     .. 'Nets dry on the stones of the pier until noon, and the market sells what the sea gave before the bell of the old tower rings twice.'
 
 function TouchEditing:enter()
     self:frame{
-        hint = 'Tap a field to place the caret, hold a finger on a word to select it, then drag the handles. The loupe shows the line under the finger, and the form rides above the keyboard.',
+        hint = 'Tap a field to place the caret, hold a finger on a word to select it and open the edit menu, then drag the handles. A right click opens the edit menu too. The loupe shows the line under the finger, and the form rides above the keyboard.',
         code = TouchEditing.code,
         content = {self:columns()},
     }
