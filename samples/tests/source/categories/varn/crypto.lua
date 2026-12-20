@@ -1,7 +1,7 @@
 -- Hashes, signatures, random bytes, codecs, identifiers and encryption with Varn's "crypto" module, checked against published test vectors where they exist.
-local async = require('async')
 local crypto = require('crypto')
 local haylen = require('haylen')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local VarnTest = require('categories.varn.varn-test')
@@ -68,7 +68,7 @@ function Crypto:run()
     self:set('value-base64', {text = base64})
 
     local first = crypto.uuidV7()
-    async.sleep(5):await()
+    timer.waitAsync(0.005):await()
     local second = crypto.uuidV7()
     self:check('uuid', 'UUIDs', first < second, 'A version 7 identifier sorts before one made 5 ms later, while version 4 is random.')
     self:set('value-uuid', {text = first})

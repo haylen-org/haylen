@@ -1,8 +1,8 @@
 -- Rows of results that run named checks inside a task of the test: a check passes with the text its body returns and fails with the error its body raises. It also waits on calls of the bridge.
-local async = require('async')
 local haylen = require('haylen')
 local json = require('json')
 local bridge = require('haylen.bridge')
+local timer = require('haylen.timer')
 
 local Results = require('harness.results')
 
@@ -67,7 +67,7 @@ function Checks.waitFor(condition, seconds)
         if condition() then
             return true
         end
-        async.sleep(10):await()
+        timer.waitAsync(0.01):await()
     end
     return condition()
 end

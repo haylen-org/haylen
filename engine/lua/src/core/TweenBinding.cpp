@@ -20,12 +20,11 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/NativeProperty.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "varn/async/Promise.h"
 
 namespace haylen::lua {
 
@@ -1047,13 +1046,24 @@ int TweenBinding::handleKill(lua_State* L) {
 }
 
 // Returns a promise that resolves with `true` when the tween next completes and with `false` when it is killed first.
-int TweenBinding::handleWait(lua_State* L) {
+// Waits with `handle:waitAsync({owner, cancel})` for the next completion of the tween, and rejects with the code `cancelled` when the tween stops first.
+int TweenBinding::handleWaitAsync(lua_State* L) {
     const std::shared_ptr<haylen::core::Tween> tween = check(L, 1);
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {lua::Promise::kTieOptions});
+    }
+
+    const lua::Promise promise(lua::Runtime::getEngine(L));
+    promise.tie(L, 2, "tween:waitAsync");
     // clang-format off
     const auto settle = [promise](bool completed) {
-        promise->resolveCustom([completed](lua_State* state) { lua_pushboolean(state, completed ? 1 : 0); });
+        if (!completed) {
+            promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The tween stopped before it completed."});
+            return;
+        }
+
+        promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
     };
     // clang-format on
 
@@ -1063,7 +1073,7 @@ int TweenBinding::handleWait(lua_State* L) {
         (void)tween->finished.connect(settle, {.once = true});
     }
 
-    varn::async::Promise::push(L, promise);
+    promise.push(L);
     return 1;
 }
 
@@ -1228,7 +1238,7 @@ int TweenBinding::timelineSize(lua_State* L) {
 
 template <typename T> void TweenBinding::installHandle(lua_State* L, bool withTimeline) {
     lua::ClassBuilder<T> builder(L);
-    builder.function("play", &lua::Binding::native<&handlePlay>).function("pause", &lua::Binding::native<&handlePause>).function("resume", &lua::Binding::native<&handleResume>).function("restart", &lua::Binding::native<&handleRestart>).function("reverse", &lua::Binding::native<&handleReverse>).function("seek", &lua::Binding::native<&handleSeek>).function("complete", &lua::Binding::native<&handleComplete>).function("kill", &lua::Binding::native<&handleKill>).function("wait", &lua::Binding::native<&handleWait>);
+    builder.function("play", &lua::Binding::native<&handlePlay>).function("pause", &lua::Binding::native<&handlePause>).function("resume", &lua::Binding::native<&handleResume>).function("restart", &lua::Binding::native<&handleRestart>).function("reverse", &lua::Binding::native<&handleReverse>).function("seek", &lua::Binding::native<&handleSeek>).function("complete", &lua::Binding::native<&handleComplete>).function("kill", &lua::Binding::native<&handleKill>).function("waitAsync", &lua::Binding::native<&handleWaitAsync>);
     builder.property("alive", &handleAlive).property("playing", &handlePlaying).property("paused", &handlePaused).property("reversed", &handleReversed).property("completed", &handleCompleted).property("progress", &handleProgress, &lua::Binding::native<&handleSetProgress>).property("time", &handleTime, &lua::Binding::native<&handleSetTime>).property("timeScale", &handleTimeScale, &lua::Binding::native<&handleSetTimeScale>).property("duration", &handleDuration).property("totalDuration", &handleTotalDuration).property("delay", &handleDelay).property("tag", &handleTag);
 
     if (withTimeline) {

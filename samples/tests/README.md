@@ -1174,7 +1174,7 @@ The modules of Varn, the Lua runtime of the engine, each lesson with its code an
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
-| `VRN-001` | Tasks and promises | Tasks that await promises, sleeps that never block a frame, rejections, caught failures, long loops that yield and callbacks as promises. |  |
+| `VRN-001` | Tasks and promises | Tasks that await promises, waits that never block a frame, rejections, caught failures, long loops that yield and callbacks as promises. |  |
 | `VRN-002` | Combinators | All, race, any, every outcome and a few at a time, on a timeline of the jobs they wait on. |  |
 | `VRN-003` | Deadlines and cancellation | Deadlines that give up waiting, tasks cancelled for good and tasks that end with their owner. |  |
 | `VRN-004` | HTTP requests | GET with a query, POST with JSON, other methods, error statuses and timeouts against a local server, and a server opened and closed. | web, android |

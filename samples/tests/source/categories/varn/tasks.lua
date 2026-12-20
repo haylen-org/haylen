@@ -12,22 +12,22 @@ Tasks.excerpts = {
     {'Tasks', [[
 local task = async.spawn(function()
     steps[#steps + 1] = 'task starts'
-    async.sleep(50):await()
+    timer.waitAsync(0.05):await()
     steps[#steps + 1] = 'task resumes'
 end)
 steps[#steps + 1] = 'spawn returns'
 
 local frame = haylen.frameIndex()
-async.sleep(250):await()
+timer.waitAsync(0.25):await()
 print(haylen.frameIndex() - frame)
 
 local entry = async.run(function()
-    async.sleep(50):await()
+    timer.waitAsync(0.05):await()
     finished = true
 end)]]},
     {'Promises', [[
 local ready = async.promise(function()
-    async.sleep(100):await()
+    timer.waitAsync(0.1):await()
     return 'ready'
 end)
 local pending = not ready:isDone()
@@ -38,7 +38,7 @@ local value, failure = async.promise(function()
 end):await()
 
 local ok, failure = pcall(function()
-    async.sleep(20):await()
+    timer.waitAsync(0.02):await()
     error('The map is broken.', 0)
 end)
 
@@ -78,28 +78,28 @@ function Tasks:order()
     local steps = {}
     local task = async.spawn(function()
         steps[#steps + 1] = 'task starts'
-        async.sleep(50):await()
+        timer.waitAsync(0.05):await()
         steps[#steps + 1] = 'task resumes'
     end)
     steps[#steps + 1] = 'spawn returns'
-    async.sleep(100):await()
+    timer.waitAsync(0.1):await()
 
     local order = table.concat(steps, ', ')
     self:check('order', 'Tasks', order == 'task starts, spawn returns, task resumes' and type(task.cancel) == 'function', string.format('The order was "%s", and "async.spawn" returned a handle with "cancel".', order))
 end
 
 function Tasks:sleep()
-    self.results:set('sleep', 'waiting', 'Sleep without blocking', 'Waiting for "async.sleep(250)".')
+    self.results:set('sleep', 'waiting', 'Wait without blocking', 'Waiting for "timer.waitAsync(0.25)".')
     local started, frame = datetime.now():millis(), haylen.frameIndex()
-    async.sleep(250):await()
+    timer.waitAsync(0.25):await()
 
     local waited, frames = datetime.now():millis() - started, haylen.frameIndex() - frame
-    self:check('sleep', 'Sleep without blocking', waited >= 240 and frames >= 2, string.format('Waited %d ms for "async.sleep(250)" while the app drew %d frames.', waited, frames))
+    self:check('sleep', 'Wait without blocking', waited >= 240 and frames >= 2, string.format('Waited %d ms for "timer.waitAsync(0.25)" while the app drew %d frames.', waited, frames))
 end
 
 function Tasks:promises()
     local ready = async.promise(function()
-        async.sleep(100):await()
+        timer.waitAsync(0.1):await()
         return 'ready'
     end)
     local pending = not ready:isDone()
@@ -116,7 +116,7 @@ end
 
 function Tasks:errors()
     local ok, failure = pcall(function()
-        async.sleep(20):await()
+        timer.waitAsync(0.02):await()
         error('The map is broken.', 0)
     end)
     self:check('errors', 'Errors in a task', not ok and failure == 'The map is broken.', string.format('The "pcall" around an await caught "%s", and the task went on.', tostring(failure)))
@@ -168,10 +168,10 @@ end
 function Tasks:entryTask()
     local finished = false
     local entry = async.run(function()
-        async.sleep(50):await()
+        timer.waitAsync(0.05):await()
         finished = true
     end)
-    async.sleep(100):await()
+    timer.waitAsync(0.1):await()
     self:check('run', 'Entry tasks', finished and type(entry.cancel) == 'function', 'The function of "async.run" ran to its end, and the app went on, because in the engine its end ends the task and not the app.')
 end
 

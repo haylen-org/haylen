@@ -1,11 +1,11 @@
 -- Profiler traces: a trace of a number of frames with the scopes of the frame thread, jobs of the workers, the named steps of an asset load and the time of the GPU, written to user storage off the frame thread and read back to count its spans by kind, which bars compare.
 local assets = require('haylen.assets')
-local async = require('async')
 local debugging = require('haylen.debug')
 local haylen = require('haylen')
 local json = require('json')
 local net = require('haylen.net')
 local storage = require('haylen.storage')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -19,7 +19,7 @@ Traces.code = [[
 debugging.startTrace({frames = 60})
 scene.spawn(self, function()
     assets.loadAsync('development/settings.json'):await()  -- Shows as read, decode and create spans.
-    while debugging.tracing() do async.sleep(50):await() end
+    while debugging.tracing() do timer.waitAsync(0.05):await() end
     local trace = debugging.stopTraceAsync('traces/test-project.json'):await()  -- Written on the I/O pool.
     print(trace.path, trace.spans, trace.dropped, debugging.frame().gpuMilliseconds)
 end)]]
@@ -82,7 +82,7 @@ function Traces:record()
         end
         assets.loadAsync(Traces.asset):await()
         while debugging.tracing() do
-            async.sleep(50):await()
+            timer.waitAsync(0.05):await()
         end
         local trace = debugging.stopTraceAsync(Traces.path):await()
         self:report(trace)

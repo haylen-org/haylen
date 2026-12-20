@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -31,6 +32,9 @@ class Promise final {
         std::string message;
         haylen::core::Json data;
     };
+
+    // The keys that every asynchronous function takes in its options table for `tie`, which its own keys join in `Table::checkFields`.
+    static constexpr std::array<std::string_view, 2> kTieOptions{"owner", "cancel"};
 
     explicit Promise(haylen::core::Engine& engine);
 
@@ -69,7 +73,7 @@ class Promise final {
     void reject(Failure failure) const;
     void rejectHandled(Failure failure) const;
 
-    // Rejects with the table at the top of the stack, which describes the failure with its message in the field `error` and anything else the app may act on, and pop it. Awaiters receive `nil`, the message and the table. They run on the frame thread, and the handled one never stops the app when nothing awaits it, like `rejectHandled`.
+    // Rejects with the table at the top of the stack, which describes the failure as `{code, message, data}` with anything else the app may act on, and pop it. Awaiters receive `nil`, the message and the table. They run on the frame thread, and the handled one never stops the app when nothing awaits it, like `rejectHandled`.
     void rejectFailure(lua_State* L) const;
     void rejectHandledFailure(lua_State* L) const;
     [[nodiscard]] bool isSettled() const;

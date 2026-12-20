@@ -9,9 +9,9 @@
 
 #include "core/ScriptedScene.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/TimerScheduler.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -27,33 +27,14 @@ int TimerBinding::start(lua_State* L, bool repeating) {
     luaL_checktype(L, 2, LUA_TFUNCTION);
     haylen::core::TimerScheduler::Options options;
     int count = -1;
-    int owner = 0;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         const std::span<const std::string_view> fields(kTimerFields);
         lua::Table::checkFields(L, 3, {repeating ? fields : fields.first(3)});
-        lua::Table::readField(L, 3, "processMode", options.processMode);
-        lua::Table::readField(L, 3, "unscaled", options.unscaled);
         lua::Table::readField(L, 3, "count", count);
-
-        if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
-
-    if (owner != 0) {
-        options.owner = lua::Owners::getLifetime(L, owner);
-    }
-
-    if (owner != 0 && options.processMode == haylen::core::ProcessMode::Inherit) {
-        options.parentMode = lua::core::ScriptedScene::followOwnerMode(L, owner);
-    }
-
+    const int owner = pushOwner(L, 3, options);
     auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
@@ -72,6 +53,58 @@ int TimerBinding::start(lua_State* L, bool repeating) {
     }
 
     lua::Userdata::emplace<Timer>(L, Timer{.connection = std::move(connection)});
+    return 1;
+}
+
+// Reads the `processMode` and `unscaled` of the options table at index and gives the timer the `owner` of the table, or the default owner, whose index on the stack it returns, or 0 without one. A timer that inherits its process mode follows the mode of its owner.
+int TimerBinding::pushOwner(lua_State* L, int options, haylen::core::TimerScheduler::Options& timerOptions) {
+    int owner = 0;
+    if (lua_istable(L, options)) {
+        lua::Table::readField(L, options, "processMode", timerOptions.processMode);
+        lua::Table::readField(L, options, "unscaled", timerOptions.unscaled);
+        if (lua_getfield(L, options, "owner") != LUA_TNIL) {
+            lua::Owners::checkOwner(L, -1);
+            owner = lua_gettop(L);
+        }
+    }
+
+    if (owner == 0) {
+        owner = lua::Owners::pushDefault(L);
+    }
+
+    if (owner == 0) {
+        return 0;
+    }
+
+    timerOptions.owner = lua::Owners::getLifetime(L, owner);
+    if (timerOptions.processMode == haylen::core::ProcessMode::Inherit) {
+        timerOptions.parentMode = lua::core::ScriptedScene::followOwnerMode(L, owner);
+    }
+
+    return owner;
+}
+
+// Waits with `timer.waitAsync(seconds, {owner, processMode, unscaled, cancel})` on the clock of the timers, so the wait stops with the pause and follows the time scale, and returns a promise that resolves with `true` once the time passed. An owner or a cancellation that ends first stops the timer and rejects the promise with the code `cancelled`.
+int TimerBinding::waitAsync(lua_State* L) {
+    const auto seconds = lua::Stack::read<float>(L, 1);
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {kWaitFields, kCancelFields});
+    }
+
+    haylen::core::TimerScheduler::Options options;
+    static_cast<void>(pushOwner(L, 2, options));
+    const lua::Promise promise(lua::Runtime::getEngine(L));
+    // clang-format off
+    auto settle = [promise] {
+        promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
+    };
+    // clang-format on
+
+    haylen::core::TimerScheduler& timers = lua::Runtime::getEngine(L).getService<haylen::core::TimerScheduler>();
+    auto connection = std::make_shared<haylen::core::Connection>(timers.after(seconds, std::move(settle), std::move(options)));
+    promise.tie(L, 2, "timer.waitAsync", [connection] { connection->disconnect(); });
+    promise.push(L);
     return 1;
 }
 
@@ -107,6 +140,7 @@ int TimerBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"after", &lua::Binding::native<&after>},
         {"every", &lua::Binding::native<&every>},
+        {"waitAsync", &lua::Binding::native<&waitAsync>},
         {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);

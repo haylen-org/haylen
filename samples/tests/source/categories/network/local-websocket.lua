@@ -4,6 +4,7 @@ local datetime = require('datetime')
 local haylen = require('haylen')
 local net = require('haylen.net')
 local socket = require('socket')
+local timer = require('haylen.timer')
 
 local localServer = require('categories.varn.local-server')
 local VarnTest = require('categories.varn.varn-test')
@@ -238,7 +239,7 @@ function LocalWebSocket:owned(url)
     if lost then
         closed, other = self:nextEvent(inbox, 'close')
     end
-    async.sleep(100):await()
+    timer.waitAsync(0.1):await()
     self:check('owner', name, closed ~= nil and closed[1] == 1000 and localServer.closes > closesBefore, string.format('Once the owner was collected the socket %s, and the server saw %d more close.', closed and string.format('closed with %d', closed[1]) or 'got ' .. LocalWebSocket.describe(other), localServer.closes - closesBefore))
 end
 

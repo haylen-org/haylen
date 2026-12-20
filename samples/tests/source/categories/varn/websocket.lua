@@ -3,6 +3,7 @@ local async = require('async')
 local datetime = require('datetime')
 local haylen = require('haylen')
 local net = require('haylen.net')
+local timer = require('haylen.timer')
 
 local Exchange = require('categories.varn.exchange')
 local localServer = require('categories.varn.local-server')
@@ -152,7 +153,7 @@ function WebSocket:closeSocket(socket)
     self.exchange:add(1, 'Close 1000 "Done."')
     socket:close(1000, 'Done.')
     local closed = self:nextEvent('close')
-    async.sleep(100):await()
+    timer.waitAsync(0.1):await()
     local heard = localServer.lastClose or {}
     self:check('close', 'Close', closed ~= nil and closed[1] == 1000 and localServer.closes > closesBefore and heard.code == 1000 and heard.reason == 'Done.', string.format('Closed with %s "%s", and the "close" handler of the server heard %s "%s".', tostring(closed and closed[1]), tostring(closed and closed[2]), tostring(heard.code), tostring(heard.reason)))
 end

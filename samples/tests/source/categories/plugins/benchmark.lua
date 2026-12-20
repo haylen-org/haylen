@@ -3,6 +3,7 @@ local async = require('async')
 local datetime = require('datetime')
 local debug = require('haylen.debug')
 local haylen = require('haylen')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local DemoTest = require('categories.plugins.demo-test')
@@ -95,7 +96,7 @@ end
 function Benchmark.nextFrame()
     local frame = haylen.frameIndex()
     repeat
-        async.sleep(1):await()
+        timer.waitAsync(0.001):await()
     until haylen.frameIndex() ~= frame
 end
 
@@ -210,7 +211,7 @@ function Benchmark:eventsPerFrame()
         values[#values + 1] = work
         parts[#parts + 1] = string.format('%d events 30 times per second %.2f ms with %d received', started.count, work, self.received)
         self:showChart('events', values)
-        async.sleep(2000):await()
+        timer.waitAsync(2):await()
     end
     self.results:set('events', 'pass', name, 'The mean work of a frame with ' .. table.concat(parts, ', ') .. '.')
 end

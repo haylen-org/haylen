@@ -4,6 +4,7 @@ local datetime = require('datetime')
 local haylen = require('haylen')
 local http = require('http')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 
 local localServer = require('categories.varn.local-server')
 local VarnTest = require('categories.varn.varn-test')
@@ -125,7 +126,7 @@ end
 function LocalHttp:finishOwned(owned)
     local left = owned.started + LocalHttp.slowMillis - datetime.now():millis()
     if left > 0 then
-        async.sleep(left):await()
+        timer.waitAsync(left / 1000):await()
     end
     local closedAfter = owned.closedAt and string.format('closed %d ms after the start', owned.closedAt - owned.started) or 'never closed'
     self:check('owner', 'Ended with its owner', owned.closedAt ~= nil and not owned.resumed, string.format('The task %s, and %s once "/slow" answered.', closedAfter, owned.resumed and 'it resumed' or 'it did not resume'))

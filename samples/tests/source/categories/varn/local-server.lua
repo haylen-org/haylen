@@ -1,6 +1,6 @@
 -- The local server of the Varn and network tests: one Varn HTTP app on 127.0.0.1 that answers JSON requests, measures uploads, streams server-sent events, a download and a body it writes in parts, and echoes WebSocket messages, so these tests never reach the internet. The first test that needs it starts it for every other, on a free port the system picks, and it runs until the app stops.
-local async = require('async')
 local http = require('http')
+local timer = require('haylen.timer')
 
 local localServer = {}
 
@@ -42,7 +42,7 @@ function localServer.start()
     end)
 
     app:get('/slow', function(ctx)
-        async.sleep(3000):await()
+        timer.waitAsync(3):await()
         ctx:text('Too late.')
     end)
 
@@ -52,7 +52,7 @@ function localServer.start()
             if not stream:send('tick', tostring(tick)):await() then
                 return
             end
-            async.sleep(150):await()
+            timer.waitAsync(0.15):await()
         end
         stream:close()
     end)
@@ -68,7 +68,7 @@ function localServer.start()
             if not ctx:write('Part ' .. part .. '\n'):await() then
                 return
             end
-            async.sleep(100):await()
+            timer.waitAsync(0.1):await()
         end
     end)
 

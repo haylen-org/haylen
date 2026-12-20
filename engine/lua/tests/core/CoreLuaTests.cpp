@@ -293,6 +293,53 @@ TEST(CoreLuaTest, ACancelledTimerNeverRunsAndLetsGoOfItsFunction) {
     EXPECT_EQ(fixture.lua("owner = nil collectgarbage() collectgarbage() return tostring(next(tracker)) .. ' ' .. tostring(keptTimer.active)"), "nil false");
 }
 
+// A wait counts on the clock of the timers, so it stops with the pause and follows the time scale, while an unscaled one counts real time, and its owner or its cancellation gives it up.
+TEST(CoreLuaTest, AWaitStopsWithThePauseAndFollowsTheTimeScale) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        haylen, timer, async = require('haylen'), require('haylen.timer'), require('async')
+        done = {}
+        function wait(name, seconds, options)
+            local waiting = timer.waitAsync(seconds, options)
+            async.spawn(function()
+                local value, message, failure = waiting:await()
+                done[name] = value and 'done' or (message .. ' ' .. failure.code)
+            end)
+        end
+        wait('paused', 0.2)
+        haylen.setPaused(true)
+    )");
+    // clang-format on
+    fixture.frames(10, 0.05);
+    EXPECT_EQ(fixture.lua("return tostring(done.paused)"), "nil");
+    fixture.runLua("haylen.setPaused(false)");
+    fixture.frames(6, 0.05);
+    EXPECT_EQ(fixture.lua("return tostring(done.paused)"), "done");
+
+    fixture.runLua("haylen.setTimeScale(0.5) wait('scaled', 0.2) wait('unscaled', 0.2, {unscaled = true})");
+    fixture.frames(6, 0.05);
+    EXPECT_EQ(fixture.lua("return tostring(done.scaled) .. ' ' .. tostring(done.unscaled)"), "nil done");
+    fixture.frames(6, 0.05);
+    EXPECT_EQ(fixture.lua("return tostring(done.scaled)"), "done");
+
+    // clang-format off
+    fixture.runLua(R"(
+        haylen.setTimeScale(1)
+        owner, cancellation = {}, haylen.newCancellation()
+        wait('owned', 0.2, {owner = owner})
+        wait('cancelled', 0.2, {cancel = cancellation})
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    fixture.frames(10, 0.05);
+    EXPECT_EQ(fixture.lua("return done.owned .. ' | ' .. done.cancelled"), "The call \"timer.waitAsync\" was cancelled. cancelled | The call \"timer.waitAsync\" was cancelled. cancelled");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("return select(2, pcall(timer.waitAsync, 1, {count = 2}))").find("Unknown option \"count\"."), std::string::npos);
+}
+
 TEST(CoreLuaTest, ControlsTheWindow) {
     test::LuaFixture fixture;
     fixture.runLua("window = require('haylen.window')");

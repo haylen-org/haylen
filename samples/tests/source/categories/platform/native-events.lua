@@ -1,6 +1,6 @@
 -- The events the native code of the plugin `platform-sample` sends through the bridge: the test checks that a ticker that native code runs on request sends its ticks from the language of the platform, next to the events the platform itself reports to the scene.
-local async = require('async')
 local haylen = require('haylen')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local SampleTest = require('categories.platform.sample-test')
@@ -108,7 +108,7 @@ end
 function NativeEvents.waitFor(condition, seconds)
     local deadline = haylen.elapsed() + seconds
     while not condition() and haylen.elapsed() < deadline do
-        async.sleep(10):await()
+        timer.waitAsync(0.01):await()
     end
     return condition()
 end

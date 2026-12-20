@@ -151,7 +151,7 @@ class TweenBinding final {
     static int handleSeek(lua_State* L);
     static int handleComplete(lua_State* L);
     static int handleKill(lua_State* L);
-    static int handleWait(lua_State* L);
+    static int handleWaitAsync(lua_State* L);
     static int handleAlive(lua_State* L);
     static int handlePlaying(lua_State* L);
     static int handlePaused(lua_State* L);

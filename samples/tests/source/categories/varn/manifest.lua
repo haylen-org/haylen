@@ -4,7 +4,7 @@ return {
     title = 'Varn',
     description = 'The modules of Varn, the Lua runtime of the engine, each lesson with its code and its live result.',
     tests = {
-        {code = 'VRN-001', dimension = '2d', title = 'Tasks and promises', description = 'Tasks that await promises, sleeps that never block a frame, rejections, caught failures, long loops that yield and callbacks as promises.', module = 'tasks'},
+        {code = 'VRN-001', dimension = '2d', title = 'Tasks and promises', description = 'Tasks that await promises, waits that never block a frame, rejections, caught failures, long loops that yield and callbacks as promises.', module = 'tasks'},
         {code = 'VRN-002', dimension = '2d', title = 'Combinators', description = 'All, race, any, every outcome and a few at a time, on a timeline of the jobs they wait on.', module = 'combinators'},
         {code = 'VRN-003', dimension = '2d', title = 'Deadlines and cancellation', description = 'Deadlines that give up waiting, tasks cancelled for good and tasks that end with their owner.', module = 'cancellation'},
         {code = 'VRN-004', dimension = '2d', title = 'HTTP requests', description = 'GET with a query, POST with JSON, other methods, error statuses and timeouts against a local server, and a server opened and closed.', module = 'http-requests',

@@ -1,12 +1,12 @@
 -- Loading screen that fades out: an island map that raises its terrain in its "load" hook behind a full-screen loading screen, which fades out over the finished map once the load is done and the screen stayed its minimum time. The map lists the events of the change in the order they came, so the right events show the right moments: the out half of the transition, the load on the covered screen, the fade of the loading screen and the in half.
 local assets = require('haylen.assets')
-local async = require('async')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local Journal = require('harness.journal')
@@ -87,7 +87,7 @@ function IslandMap:load(context)
         end
         if row % 12 == 0 then
             context:progress(row / kRows, string.format('Raising the island, row %d of %d', row, kRows))
-            async.sleep(90):await()
+            timer.waitAsync(0.09):await()
         end
     end
     self.image = image

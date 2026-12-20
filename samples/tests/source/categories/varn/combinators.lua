@@ -3,6 +3,7 @@ local async = require('async')
 local datetime = require('datetime')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local timer = require('haylen.timer')
 
 local Test = require('harness.test')
 local VarnTest = require('categories.varn.varn-test')
@@ -47,7 +48,7 @@ end):await()]]},
     {'The job of every lane', [[
 function Combinators:job(label, ms, failure)
     return async.promise(function()
-        async.sleep(ms):await()
+        timer.waitAsync(ms / 1000):await()
         if failure then
             error(failure, 0)
         end
@@ -136,7 +137,7 @@ function Combinators:job(label, ms, failure)
     group.running = group.running + 1
     group.peak = math.max(group.peak, group.running)
     return async.promise(function()
-        async.sleep(ms):await()
+        timer.waitAsync(ms / 1000):await()
         lane.finish = datetime.now():millis()
         group.running = group.running - 1
         if failure then

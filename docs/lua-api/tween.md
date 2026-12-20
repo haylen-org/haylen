@@ -726,9 +726,16 @@ spinning:kill()
 print(spinning.alive) -- false
 ```
 
-### handle:wait()
+### handle:waitAsync(options)
 
-Returns a Varn promise that resolves with `true` the next time the tween completes, or with `false` when it is killed first. A tween that already left the engine returns a promise that resolves at once: with `true` when it completed, and with `false` when it was killed before. A tween with `autoKill = false` that already completed waits for its next completion. A tween that its own `onComplete` kills still resolves with `true`. Await the promise with `:await()` inside `async.spawn` to write the steps of an animation as straight-line code.
+Returns a Varn promise that resolves with `true` the next time the tween completes. A tween that its own `onComplete` kills still completes for the code that waits. A tween with `autoKill = false` that already completed waits for its next completion, and a tween that already completed and left the engine resolves at once. Await the promise with `:await()` inside `async.spawn` to write the steps of an animation as straight-line code. The table `options` is optional:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the wait up when the owner ends first. |
+| `cancel` | `Cancellation` | none | Gives the wait up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first. |
+
+The promise rejects with the code `cancelled` and never stops the app in three cases. A tween that is killed first, or was killed before, gives the message `The tween stopped before it completed.`. An owner or a cancellation that ends the wait first gives `The call "tween:waitAsync" was cancelled.`, and the tween plays on. An unknown option raises `Unknown option "<key>".`.
 
 ```lua
 local tween = require('haylen.tween')
@@ -737,9 +744,9 @@ local async = require('async')
 local chest = {scale = 1, alpha = 1}
 
 async.spawn(function()
-    tween.to(chest, 0.2, {scale = 1.3}, {ease = 'backOut'}):wait():await()
-    local completed = tween.to(chest, 0.4, {alpha = 0}):wait():await()
-    print(completed and 'The chest opened.' or 'The chest animation stopped.')
+    tween.to(chest, 0.2, {scale = 1.3}, {ease = 'backOut'}):waitAsync():await()
+    local completed, message = tween.to(chest, 0.4, {alpha = 0}):waitAsync():await()
+    print(completed and 'The chest opened.' or message)
 end)
 ```
 
@@ -774,7 +781,7 @@ print(growing.time, ring.radius) -- 0.5 25.0
 
 ## Timeline
 
-A `Timeline`, named `haylen.Timeline` in messages, is the handle that [`tween.timeline`](#tweentimelineoptions) and [`tween.stagger`](#tweenstaggertargets-seconds-make-options) return. It is a [`Tween`](#tween) too, so everything that takes a tween takes a timeline. It has the methods `timeline:play()`, `timeline:pause()`, `timeline:resume()`, `timeline:restart()`, `timeline:reverse()`, `timeline:seek(position)`, `timeline:complete(withCallbacks)`, `timeline:kill()` and `timeline:wait()`. It has the properties `alive`, `playing`, `paused`, `reversed`, `completed`, `progress`, `time`, `timeScale`, `duration`, `totalDuration`, `delay` and `tag`. They work as they do for a tween, and `duration` is where the last item of the timeline ends. Reading a member that it does not have raises `The type "haylen.Timeline" has no member "<name>".`.
+A `Timeline`, named `haylen.Timeline` in messages, is the handle that [`tween.timeline`](#tweentimelineoptions) and [`tween.stagger`](#tweenstaggertargets-seconds-make-options) return. It is a [`Tween`](#tween) too, so everything that takes a tween takes a timeline. It has the methods `timeline:play()`, `timeline:pause()`, `timeline:resume()`, `timeline:restart()`, `timeline:reverse()`, `timeline:seek(position)`, `timeline:complete(withCallbacks)`, `timeline:kill()` and `timeline:waitAsync(options)`. It has the properties `alive`, `playing`, `paused`, `reversed`, `completed`, `progress`, `time`, `timeScale`, `duration`, `totalDuration`, `delay` and `tag`. They work as they do for a tween, and `duration` is where the last item of the timeline ends. Reading a member that it does not have raises `The type "haylen.Timeline" has no member "<name>".`.
 
 The methods below place items in the timeline and return it, so calls chain. An item is a tween or timeline handle, a number of seconds to wait or a function to call. Each `append` starts a new step at the end of the timeline, and `join` adds to the last step. The callback `onStep` reports each step that ends.
 

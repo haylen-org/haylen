@@ -1,8 +1,8 @@
-local async = require('async')
 local accessibility = require('haylen.accessibility')
 local haylen = require('haylen')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local Drive = require('drive')
@@ -47,7 +47,7 @@ function Tour.waitFor(check, message)
         if result then
             return result
         end
-        async.sleep(16):await()
+        timer.waitAsync(0.016):await()
     until haylen.elapsed() >= deadline
     error(message)
 end

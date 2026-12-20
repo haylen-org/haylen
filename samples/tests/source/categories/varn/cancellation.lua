@@ -4,6 +4,7 @@ local datetime = require('datetime')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 
 local Test = require('harness.test')
 local VarnTest = require('categories.varn.varn-test')
@@ -28,15 +29,15 @@ local task = async.spawn(function()
     local guard <close> = setmetatable({}, {
         __close = function() closed = true end,
     })
-    async.sleep(400):await()
+    timer.waitAsync(0.4):await()
     finished = true
 end)
-async.sleep(100):await()
+timer.waitAsync(0.1):await()
 task.cancel()]]},
     {'A task with an owner', [[
 local owner = {}
 scene.spawn(owner, function()
-    async.sleep(300):await()
+    timer.waitAsync(0.3):await()
     resumed = true
 end)
 owner = nil
@@ -54,7 +55,7 @@ end
 -- Returns a promise for `value` that takes `ms` milliseconds, and ends the lane that draws it.
 function Cancellation:job(ms, value, lane)
     return async.promise(function()
-        async.sleep(ms):await()
+        timer.waitAsync(ms / 1000):await()
         lane.finish = datetime.now():millis()
         return value
     end)
@@ -94,16 +95,16 @@ function Cancellation:cancelTask()
         local guard <close> = setmetatable({}, {
             __close = function() closed = true end,
         })
-        async.sleep(400):await()
+        timer.waitAsync(0.4):await()
         finished = true
     end)
-    async.sleep(100):await()
+    timer.waitAsync(0.1):await()
     task.cancel()
     lane.stopped = datetime.now():millis()
     local closedAtOnce = closed
 
     self.results:set('cancel', 'waiting', 'Cancel a task', 'Waiting past the end of its sleep.')
-    async.sleep(450):await()
+    timer.waitAsync(0.45):await()
     self:check('cancel', 'Cancel a task', closedAtOnce and not finished, (closedAtOnce and 'The task closed its variables at once' or 'The task kept its variables open') .. (finished and ', and it still resumed after its sleep.' or ', and it never resumed after its sleep, since a cancelled task never runs again.'))
 end
 
@@ -113,7 +114,7 @@ function Cancellation:owner()
     local lane = self:lane('A task of 300 ms whose owner went away at once', 300, 0)
     local owner = {}
     scene.spawn(owner, function()
-        async.sleep(300):await()
+        timer.waitAsync(0.3):await()
         resumed = true
     end)
     owner = nil
@@ -121,7 +122,7 @@ function Cancellation:owner()
     lane.stopped = datetime.now():millis()
 
     self.results:set('owner', 'waiting', 'A task with an owner', 'Waiting past the end of its sleep.')
-    async.sleep(350):await()
+    timer.waitAsync(0.35):await()
     self:check('owner', 'A task with an owner', not resumed, resumed and 'The task resumed after its owner was gone.' or 'The task never resumed once its owner was gone, the way the tasks of a test end when the test exits.')
 end
 

@@ -336,7 +336,7 @@ end)
 
 Some work takes time, such as loading a large image, waiting for a server or waiting for a timer. A frame must never wait for it, or the app would freeze. So such functions return a promise instead of the result. A promise is a value that settles later: it resolves with a result or rejects with an error.
 
-Engine functions that return promises include `assets.loadAsync`, `assets.preloadAsync`, `bridge.callAsync`, `jobs.spawn` and `handle:wait()` of a tween. Varn's `async.sleep` and its `http` requests return promises too.
+The name of every function of the engine that returns a promise ends with `Async`, such as `assets.loadAsync`, `assets.preloadAsync`, `bridge.callAsync`, `timer.waitAsync` and `handle:waitAsync()` of a tween. The `http` requests of Varn return promises too.
 
 ### Tasks and await
 
@@ -365,7 +365,7 @@ end)
 
 ### When tasks resume
 
-A task resumes during the poll of the event loop at the start of a frame, before the updates of that frame. The poll has a budget of a quarter of the frame time, between 1 and 8 milliseconds. It runs in passes. A promise that settles during a pass, such as the one of `async.sleep(0)` or `async.yield()`, resumes its task in the next pass. That pass runs in the same frame while the budget lasts, and in the next frame once it is spent. An `:await()` of a promise that already settled answers at once, without a pause.
+A task resumes during the poll of the event loop at the start of a frame, before the updates of that frame. The poll has a budget of a quarter of the frame time, between 1 and 8 milliseconds. It runs in passes. A promise that settles during a pass, such as the one of `async.yield()`, resumes its task in the next pass. That pass runs in the same frame while the budget lasts, and in the next frame once it is spent. An `:await()` of a promise that already settled answers at once, without a pause. The `async.sleep` of Varn counts the time of the clock and ignores the pause, the time scale and the process modes, so app code waits with [`timer.waitAsync`](../lua-api/timer.md#timerwaitasyncseconds-options), which follows them.
 
 So a loop of many small steps awaits `async.yield()` now and then to hand the frame back. A long computation that never awaits runs as a [job](#long-computations) instead. The debug overlay and `debug.stats().eventLoop` of [`haylen.debug`](../lua-api/debug.md#debugstats) show the budget and whether work was left for the next frame.
 
@@ -375,16 +375,17 @@ The functions `async.spawn` and `async.run` return the handle of the task. Its `
 
 ```lua
 local async = require('async')
+local timer = require('haylen.timer')
 
 local countdown = async.spawn(function()
     for seconds = 3, 1, -1 do
         print(seconds .. ' seconds left.')
-        async.sleep(1000):await()
+        timer.waitAsync(1):await()
     end
 end)
 
 async.spawn(function()
-    async.sleep(1500):await()
+    timer.waitAsync(1.5):await()
     countdown.cancel()
     print('The countdown was cancelled.')
 end)
