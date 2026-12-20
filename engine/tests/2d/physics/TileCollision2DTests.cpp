@@ -100,15 +100,14 @@ TEST(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     World world({.gravity = {}});
     TileCollision2D collision(world, map);
     ASSERT_EQ(collision.getBodies().size(), 5U);
-    EXPECT_TRUE(world.queryPoint({56.0F, 8.0F}).empty());
 
     // A tile layer that joins gets a body after the bodies of the layers under it, and a group that leaves takes the bodies of its layers along.
     map->addLayer({.name = "extra", .kind = tiled::Layer::Kind::Tile});
-    map->fill("extra", spatial2d::CellGrid(1, 1, 0), 1, 3, 0);
+    map->fill("extra", spatial2d::CellGrid(1, 1, 1), 1, 3, 0);
     collision.update();
     const std::vector<Body> joined = collision.getBodies();
     ASSERT_EQ(joined.size(), 6U);
-    EXPECT_FALSE(world.queryPoint({56.0F, 8.0F}).empty());
+    EXPECT_EQ(joined.back().getOutlines().size(), 1U);
     map->removeLayer("group");
     collision.update();
     ASSERT_EQ(collision.getBodies().size(), 5U);
@@ -120,9 +119,9 @@ TEST(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     }
 
     collision.update();
-    EXPECT_TRUE(world.queryPoint({56.0F, 8.0F}).empty());
     const std::vector<Body> rebuilt = collision.getBodies();
-    ASSERT_FALSE(rebuilt.empty());
+    ASSERT_EQ(rebuilt.size(), 5U);
+    EXPECT_TRUE(rebuilt.back().getOutlines().empty());
     collision.remove();
     EXPECT_FALSE(collision.isValid());
     EXPECT_FALSE(rebuilt.front().isValid());

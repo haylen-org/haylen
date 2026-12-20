@@ -214,8 +214,8 @@ TEST(Physics2DLuaTest, FollowsTheCollisionOfATiledMap) {
 
     EXPECT_EQ(fixture.lua("local bodies = collision:bodies() return #bodies .. ' ' .. bodies[1].type .. ' ' .. tostring(bodies[1].world == world) .. ' ' .. tostring(collision.valid) .. ' ' .. world.bodyCount"), "5 static true true 10");
 
-    // An edit of the map collides once the world steps.
-    EXPECT_EQ(fixture.lua("map:setTile('ground', 3, 0, 1) local before = #world:queryPoint(56, 8) world:step(1 / 60) return before .. ' ' .. #world:queryPoint(56, 8)"), "0 1");
+    // Digging a solid tile out of the ground takes its loop away once the world steps.
+    EXPECT_EQ(fixture.lua("local ground = collision:bodies()[1] map:setTile('ground', 3, 0, 1) local before = #ground:outlines() world:step(1 / 60) return before .. ' ' .. #ground:outlines()"), "4 3");
 
     // The collision ends with its owner or with "remove", which destroys its bodies.
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
