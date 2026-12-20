@@ -26,7 +26,7 @@ class WindowsServices final {
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
-    static void startFollowing();
+    static void launchPlatform();
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
     static void setWindowBackground(const math::Color& value);

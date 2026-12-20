@@ -44,8 +44,8 @@ class WebServices final {
 
   private:
     static void provide(RuntimePlugin& runtime, port::Provision window);
-    static void startFollowing();
-    static void stopFollowing();
+    static void launchPlatform();
+    static void endProcess();
     [[nodiscard]] static math::Insets getSafeAreaInsets();
     [[nodiscard]] static Orientation getOrientation();
     static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);

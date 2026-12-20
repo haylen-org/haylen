@@ -54,7 +54,7 @@ void HeadlessDevice::provide(RuntimePlugin& runtime) {
     }
 
     // clang-format off
-    runtime.setFollowing({.start = [this] { NativeWindow::install(this); }, .stop = [] { NativeWindow::install(nullptr); }});
+    runtime.setPhases({.launch = [this] { NativeWindow::install(this); }, .end = [] { NativeWindow::install(nullptr); }});
     // clang-format on
 }
 

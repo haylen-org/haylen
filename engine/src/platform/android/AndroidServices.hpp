@@ -39,7 +39,7 @@ class AndroidServices final {
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
-    static void startFollowing();
+    static void launchPlatform();
     [[nodiscard]] static math::Insets getSafeAreaInsets();
     [[nodiscard]] static Orientation getOrientation();
     static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);

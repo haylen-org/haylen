@@ -68,10 +68,10 @@ void WindowsServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce)));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<WindowsLinks>()));
-    runtime.setFollowing({.start = &WindowsServices::startFollowing, .stop = {}});
+    runtime.setPhases({.launch = &WindowsServices::launchPlatform, .end = {}});
 }
 
-void WindowsServices::startFollowing() {
+void WindowsServices::launchPlatform() {
     WindowsSystem::reportTheme();
     WindowsSystem::reportLanguages();
     WindowsSystem::reportAccessibility();

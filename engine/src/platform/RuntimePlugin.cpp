@@ -16,7 +16,7 @@ void RuntimePlugin::define(core::PluginDefinition& definition) {
         definition.provide(provision.service, provision.object);
     }
 
-    definition.hookLaunch<&RuntimePlugin::follow>(core::PluginDefinition::kPlatform);
+    definition.hookLaunch<&RuntimePlugin::launchPlatform>(core::PluginDefinition::kPlatform);
 }
 
 void RuntimePlugin::provide(port::Provision provision) {
@@ -27,18 +27,18 @@ bool RuntimePlugin::provides(std::string_view service) const noexcept {
     return std::ranges::any_of(provisions, [service](const port::Provision& provision) { return provision.service == service; });
 }
 
-void RuntimePlugin::follow(core::Kernel&) {
-    if (following.start) {
-        following.start();
+void RuntimePlugin::launchPlatform(core::Kernel&) {
+    if (phases.launch) {
+        phases.launch();
     }
 
-    followed = true;
+    launched = true;
 }
 
-// A process that ends before its platform phase never followed the system, so it stops nothing.
+// A process that ends before its platform phase launched nothing, so it ends nothing.
 void RuntimePlugin::stopProcess(core::Kernel&) {
-    if (std::exchange(followed, false) && following.stop) {
-        following.stop();
+    if (std::exchange(launched, false) && phases.end) {
+        phases.end();
     }
 }
 

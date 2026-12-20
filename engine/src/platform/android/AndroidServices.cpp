@@ -82,11 +82,11 @@ void AndroidServices::provide(RuntimePlugin& runtime) {
         runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&AndroidServices::openVideo)));
     }
 
-    runtime.setFollowing({.start = &AndroidServices::startFollowing, .stop = {}});
+    runtime.setPhases({.launch = &AndroidServices::launchPlatform, .end = {}});
 }
 
 // Android drops the packets of a request to the local network while the app does not hold the permission for it, so the HTTP requests that fail say so while the app does not hold it, which is the state of the permission and no guess about the address.
-void AndroidServices::startFollowing() {
+void AndroidServices::launchPlatform() {
     // clang-format off
     varn::http::client::FailureNote::install([](const std::string&) {
         return JavaBridge::isLocalNetworkAllowed() ? std::string() : std::string("The app does not hold the permission \"android.permission.ACCESS_LOCAL_NETWORK\", so Android blocks a request to the local network until a plugin of the app declares it in the manifest and the person grants it.");
