@@ -23,12 +23,12 @@ class PropertyEditors final {
   public:
     // What an editor shows: the name of the property, the type of its value, whether the person may change it, and the range, the unit and the choices of the property. A type is a kind of value, such as `number` or `color`, `choice` for an enum, a value of a style, such as `paint`, or a type that a plugin names. The property is the property of the type registry that the value belongs to, or null for a value that a tool describes itself, such as a value of a style.
     struct Field {
-        std::string_view name;
-        std::string_view type;
+        std::string_view name{};
+        std::string_view type{};
         bool readOnly = false;
-        std::optional<core::TypeDescriptor::Range> range;
-        std::string_view unit;
-        std::span<const std::string> choices;
+        std::optional<core::TypeDescriptor::Range> range{};
+        std::string_view unit{};
+        std::span<const std::string> choices{};
         const core::TypeDescriptor::Property* property = nullptr;
     };
 
