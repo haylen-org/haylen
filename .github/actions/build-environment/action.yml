@@ -31,7 +31,7 @@ inputs:
     default: "25"
   sccache-version:
     description: The release of sccache that compiles every source of the job, its newest one.
-    default: "v0.20.0"
+    default: "v0.22.0"
   xcode:
     description: The exact version of Xcode that the jobs of macOS build with, the newest one of their image.
     default: "27.2"
@@ -218,9 +218,9 @@ runs:
       run: |
         version="${{ inputs.sccache-version }}"
         case "${{ runner.os }}-${{ runner.arch }}" in
-          Linux-X64) target="x86_64-unknown-linux-musl" sum="c3c5db9cd7e3be12b7bab350d8fe8ae7dcfb7269d5432b269e0dffa1a87c6ed2" ;;
-          macOS-ARM64) target="aarch64-apple-darwin" sum="da98c2072d7b62598ef575dde53f6c16ca2aa4c3fce486943ff965350c179b7b" ;;
-          Windows-X64) target="x86_64-pc-windows-msvc" sum="5d8df6ca7eb421dd0782bd8dc283a2086a5efb2f975a6858e30fd00e763638c2" ;;
+          Linux-X64) target="x86_64-unknown-linux-musl" sum="4b3f16ecc0fb2062961848ec79443fe1a925be80b9d1f9a6985a4fbd839e357c" ;;
+          macOS-ARM64) target="aarch64-apple-darwin" sum="6dc66b4708994e0fae454f290ec010cb54eb3e1d409580c1c4bd5e99aad0d2ab" ;;
+          Windows-X64) target="x86_64-pc-windows-msvc" sum="f3e893fc0fda950e02e2537fb4b9d2437d1cd5885bdf663daa0632c4d2e3bc76" ;;
           *)
             echo "::error::The step \"Install sccache\" pins no release of sccache $version for ${{ runner.os }} on ${{ runner.arch }}. Add the archive of that system with its SHA-256."
             exit 1
