@@ -86,6 +86,8 @@ bool InputRouter::handle(const platform::Event& event) {
         return handle(TextEvent{.kind = TextEvent::Kind::Action, .edit = event.textEdit, .action = event.textAction});
     case Type::TextAutofilled:
         return handle(TextEvent{.kind = TextEvent::Kind::Autofill, .edit = event.textEdit});
+    case Type::TextCommand:
+        return handle(TextEvent{.kind = TextEvent::Kind::Command, .edit = event.textEdit, .command = event.textCommand});
     case Type::MouseDown:
     case Type::MouseUp:
     case Type::MouseMove: {

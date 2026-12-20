@@ -2,6 +2,7 @@
 
 #include <array>
 #include <charconv>
+#include <utility>
 
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
@@ -14,7 +15,12 @@ using Element = platform::AccessibilityElement;
 void AccessibilityTree::beginFrame() noexcept {
     count = 0;
     focused = 0;
+    fieldLabel = {};
     levels.clear();
+}
+
+std::string_view AccessibilityTree::beginFieldLabel(std::string_view label) noexcept {
+    return std::exchange(fieldLabel, label);
 }
 
 // A node that the app hides from screen readers hides its children too, and a node that its kind leaves out still becomes an element when the app gives it a role or a label.
@@ -36,6 +42,12 @@ void AccessibilityTree::enter(Context& context, const Component& component, ImGu
 
     if (common.accessibilityRole) {
         element.role = *common.accessibilityRole;
+    }
+
+    // The label of the field takes the place of the label that the control gives itself, such as the placeholder of a text field, while a label that the app gives the control wins over both.
+    if (!fieldLabel.empty()) {
+        element.label.assign(fieldLabel);
+        fieldLabel = {};
     }
 
     if (!common.accessibilityLabel.isEmpty()) {

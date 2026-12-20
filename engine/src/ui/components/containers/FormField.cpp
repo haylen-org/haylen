@@ -2,9 +2,11 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -70,8 +72,12 @@ void FormField::arrangeContent(LayoutContext& layout, const math::Rect& bounds) 
     noteHeight = note.empty() ? 0.0F : Typography::measureParagraph(context, Theme::Font::Caption, note, bounds.width).y;
 }
 
+// Screen readers read the control of the field by the label of the field, as the label names the control for the people who see it.
 void FormField::render(Context& context, const math::Rect&) {
+    AccessibilityTree& accessibility = context.getAccessibility();
+    const std::string_view outer = accessibility.beginFieldLabel(context.getText(label));
     drawChildren(context);
+    accessibility.endFieldLabel(outer);
 }
 
 // The label paints above the control and the note below it, around the place of the children.

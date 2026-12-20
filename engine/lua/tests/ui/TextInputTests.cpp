@@ -5,6 +5,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -16,7 +17,12 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/AppTextField.hpp"
+#include "haylen/input/MouseButton.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
@@ -25,6 +31,7 @@
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/LuaUiFixture.hpp"
@@ -124,6 +131,33 @@ class TextInputTest : public ::testing::Test {
         fixture.frames(1);
         getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyUp, .key = key, .modifiers = modifiers});
         fixture.frames(1);
+    }
+
+    // Returns the element of the last accessibility tree whose label is the text, such as a command of the edit menu of the UI, which throws when there is none.
+    haylen::platform::AccessibilityElement findElement(std::string_view label) {
+        const std::vector<haylen::platform::HeadlessDevice::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
+        if (trees.empty()) {
+            throw std::runtime_error("The platform received no accessibility tree.");
+        }
+
+        const auto found = std::ranges::find(trees.back().elements, label, &haylen::platform::AccessibilityElement::label);
+        if (found == trees.back().elements.end()) {
+            throw std::runtime_error("The last accessibility tree has no element \"" + std::string(label) + "\".");
+        }
+
+        return *found;
+    }
+
+    // Clicks a button of the mouse at a point in framebuffer pixels, where the elements of the accessibility tree lie.
+    void click(haylen::math::Vec2 point, haylen::input::MouseButton button = haylen::input::MouseButton::Left) {
+        send({.type = haylen::platform::Event::Type::MouseMove, .position = point});
+        send({.type = haylen::platform::Event::Type::MouseDown, .mouseButton = button, .position = point});
+        send({.type = haylen::platform::Event::Type::MouseUp, .mouseButton = button, .position = point});
+    }
+
+    // Returns the place of a point of the UI in framebuffer pixels, where the events of the mouse lie.
+    haylen::math::Vec2 toFramebuffer(haylen::math::Vec2 point) {
+        return getEngine().getViewport().toFramebuffer(point + getEngine().getViewport().getVisibleRect().getMin());
     }
 
     test::LuaFixture fixture;
@@ -1034,6 +1068,99 @@ TEST_F(TextInputTest, EndsEditingWhenTheMousePressesAnotherControl) {
     send({.type = haylen::platform::Event::Type::MouseUp, .position = button});
     EXPECT_FALSE(getInput().isEditing());
     EXPECT_NE(std::ranges::find(events, std::string("save:click {}")), events.end());
+}
+
+// Where the system has no edit menu, a right click opens the menu of the UI at the pointer, whose commands select, cut and paste the text through the clipboard of the system, while a press on the menu keeps the field editing. A right click inside the selection keeps it.
+TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiAtARightClickWhereTheSystemHasNone) {
+    using Command = TextInput::EditCommand;
+    fixture.device().setNativeTextInput(false);
+    fixture.device().setAccessibilityTreeWanted(true);
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Red fox", "width": 400}]})");
+    const haylen::ui::TextSession& session = getUi().getBackend().getTextSession();
+    const haylen::math::Rect name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Vec2 end = toFramebuffer({name.getRight() - 8.0F, name.getCenter().y});
+
+    click(end, haylen::input::MouseButton::Right);
+    ASSERT_TRUE(getInput().isEditing());
+    ASSERT_TRUE(session.getEditMenu().has_value());
+    EXPECT_TRUE(session.getEditMenu()->atPoint);
+    EXPECT_EQ(session.getEditMenu()->commands, (std::vector{Command::Paste, Command::SelectAll}));
+
+    click(findElement("Select All").bounds.getCenter());
+    ASSERT_TRUE(getInput().isEditing());
+    EXPECT_EQ(getPublished().selectionStart, 0);
+    EXPECT_EQ(getPublished().selectionEnd, 7);
+    EXPECT_FALSE(session.getEditMenu().has_value());
+
+    click(end, haylen::input::MouseButton::Right);
+    ASSERT_TRUE(session.getEditMenu().has_value());
+    EXPECT_EQ(session.getEditMenu()->commands, (std::vector{Command::Cut, Command::Copy, Command::Paste}));
+    click(findElement("Cut").bounds.getCenter());
+    EXPECT_EQ(getPublished().text, "");
+    EXPECT_EQ(fixture.device().getClipboard(), "Red fox");
+    EXPECT_EQ(getLastEvent(), R"(name:change {"value":""})");
+
+    fixture.device().setClipboard("Blue whale", [](haylen::platform::SystemAnswer) {});
+    click(end, haylen::input::MouseButton::Right);
+    click(findElement("Paste").bounds.getCenter());
+    EXPECT_TRUE(getInput().isEditing());
+    EXPECT_EQ(getPublished().text, "Blue whale");
+    EXPECT_EQ(getPublished().selectionStart, 10);
+}
+
+// A finger held still on a word opens the menu of the UI as a row over the word, and its paste waits for the system to answer the read of the clipboard, so a read that the person refuses pastes nothing.
+TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiOverTheWordAFingerHolds) {
+    fixture.device().setNativeTextInput(false);
+    fixture.device().setAccessibilityTreeWanted(true);
+    auto gui = mount(R"({"kind": "column", "padding": 200, "children": [{"kind": "textField", "id": "name", "value": "Red fox", "width": 400}]})");
+    const haylen::ui::TextSession& session = getUi().getBackend().getTextSession();
+    const haylen::math::Rect name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    const haylen::math::Vec2 word{name.x + 20.0F, name.getCenter().y};
+    touch(haylen::platform::Event::Type::TouchBegan, word);
+    fixture.frames(static_cast<int>(getUi().getContext().getMetric(haylen::ui::Theme::Metric::LongPressDuration) * 60.0F) + 4);
+    touch(haylen::platform::Event::Type::TouchEnded, word);
+    fixture.frames(3);
+
+    ASSERT_TRUE(getInput().isEditing());
+    ASSERT_TRUE(session.getEditMenu().has_value());
+    EXPECT_FALSE(session.getEditMenu()->atPoint);
+    EXPECT_EQ(getPublished().selectionStart, 0);
+    EXPECT_EQ(getPublished().selectionEnd, 3);
+    EXPECT_LE(findElement("Paste").bounds.getBottom(), getPublished().bounds.y);
+
+    fixture.device().setClipboard("Blue", [](haylen::platform::SystemAnswer) {});
+    fixture.device().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The person refused the paste."});
+    const haylen::math::Vec2 paste = findElement("Paste").bounds.getCenter();
+    send({.type = haylen::platform::Event::Type::TouchBegan, .touches = {{{.id = 2, .position = paste, .changed = true}}}, .touchCount = 1});
+    send({.type = haylen::platform::Event::Type::TouchEnded, .touches = {{{.id = 2, .position = paste, .changed = true}}}, .touchCount = 1});
+    fixture.frames(2);
+    EXPECT_TRUE(getInput().isEditing());
+    EXPECT_EQ(getPublished().text, "Red fox");
+    EXPECT_FALSE(session.getEditMenu().has_value());
+}
+
+// The return keys walk a form as the keyboards of phones do: `next` moves the editing to the next field of the form, and `go` sends the form and ends the editing, while the fields keep what the person typed.
+TEST_F(TextInputTest, WalksAFormWithItsReturnKeysAndSendsIt) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "form", "id": "signIn", "children": [
+        {"kind": "textField", "id": "email", "keyboard": "email", "returnKey": "next"},
+        {"kind": "secretField", "id": "password", "returnKey": "go"}
+    ]})");
+    // clang-format on
+    focus(*gui, "email");
+    edit("ilha@haylen.dev", 15, 15);
+    act(TextInput::Action::Submit);
+    fixture.frames(2);
+    const TextInput::Field password = getPublished();
+    EXPECT_EQ(password.options.keyboard, TextInput::Keyboard::Password);
+
+    edit("mar", 3, 3);
+    events.clear();
+    act(TextInput::Action::Submit);
+    EXPECT_FALSE(getInput().isEditing());
+    EXPECT_TRUE(std::ranges::any_of(events, [](const std::string& event) { return event.starts_with("signIn:submit"); }));
+    EXPECT_EQ(getInput().getVisibleFields()[0].text, "ilha@haylen.dev");
+    EXPECT_EQ(getInput().getVisibleFields()[1].text, "mar");
 }
 
 } // namespace haylen::lua::ui

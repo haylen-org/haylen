@@ -403,7 +403,7 @@ ui.mount(ui.carousel{
 
 ### ui.formField(properties)
 
-A form field shows a label above one child control, and a help line or an error line under it. The error replaces the help and uses the `dangerText` color.
+A form field shows a label above one child control, and a help line or an error line under it. The error replaces the help and uses the `dangerText` color. Screen readers read the control by the label of the field, unless the control has an `accessibilityLabel` of its own.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -860,7 +860,7 @@ The focused field edits through the native text input of the platform. On phones
 | `placeholder` | text | none | A hint shown while the field is empty, where its text starts. The caret of the focused empty field stands before the hint, a theme `caretWidth` apart from it. |
 | `maxLength` | integer from 0 to 1048576 | `0` | The largest length in characters, which are Unicode code points. The value `0` sets no limit. |
 | `keyboard` | string | `'text'` | The on-screen keyboard: `'text'` for letters, `'number'` for digits, `'decimal'` for digits with a decimal separator, `'phone'` for a phone pad, and `'email'`, `'url'` or `'search'` for letters with the keys of addresses, links or searches. Text areas and secret fields have keyboards of their own. |
-| `returnKey` | string | `'default'` | The label of the return key of the on-screen keyboard: `'default'`, `'done'`, `'go'`, `'next'`, `'search'` or `'send'`. With `'next'`, the return key moves the focus to the next field, like Tab, instead of reporting `submit`. |
+| `returnKey` | string | `'default'` | The label of the return key of the on-screen keyboard: `'default'`, `'done'`, `'go'`, `'next'`, `'search'` or `'send'`. With `'next'`, the return key moves the editing to the next text field of its `form`, or to the next field outside every form, instead of reporting `submit`, and the last field of the form reports `submit`, which sends the form. |
 | `autocorrect` | boolean | `false` | Whether the on-screen keyboard corrects spelling and offers suggestions in its bar. Inline predictions never show, and macOS never corrects a field, since the hidden native field would change text the user does not see. A field without autocorrection asks the keyboard for no suggestions, and some keyboards of Android, such as Gboard, still show their candidates, whose tap types into the field like any key. |
 | `autocapitalize` | string | `'sentences'` for `'text'` and text areas, `'none'` otherwise | Which letters the keyboard capitalizes on its own: `'none'`, `'sentences'`, `'words'` or `'characters'`. |
 | `contentType` | string | `'none'` | What the field holds, so the system offers to fill it from its password and autofill services, such as a saved password, a code that arrived in a message or the address of the person: `'none'`, `'username'`, `'password'`, `'newPassword'`, `'oneTimeCode'`, `'email'`, `'phone'`, `'name'`, `'givenName'`, `'familyName'`, `'streetAddress'`, `'postalCode'`, `'city'`, `'country'`, `'creditCardNumber'`, `'creditCardExpiration'`, `'creditCardSecurityCode'`, `'url'`. |

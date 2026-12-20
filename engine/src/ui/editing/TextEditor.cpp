@@ -114,7 +114,7 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
     const bool right = arrows && ImGui::IsKeyPressed(ImGuiKey_RightArrow);
     const bool up = arrows && editing.multiline && ImGui::IsKeyPressed(ImGuiKey_UpArrow);
     const bool down = arrows && editing.multiline && ImGui::IsKeyPressed(ImGuiKey_DownArrow);
-    if (!pressed && !dragged && !editing.handle && left == right && up == down) {
+    if (!pressed && !dragged && !editing.handle && !editing.menuPoint && left == right && up == down) {
         return;
     }
 
@@ -135,6 +135,20 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
     // clang-format on
 
     TextHandles& handles = editing.session->getHandles();
+    if (editing.menuPoint) {
+        handles.hide();
+        editing.session->notePress();
+        const int caret = toBytes(field.hitTest(*editing.menuPoint - origin));
+        const int first = std::min(data.SelectionStart, data.SelectionEnd);
+        const int last = std::max(data.SelectionStart, data.SelectionEnd);
+        if (editing.menuStartsEditing || first == last || caret < first || caret > last) {
+            select(caret, caret);
+        }
+
+        editing.session->requestEditMenu(*editing.menuPoint);
+        return;
+    }
+
     if (editing.handle) {
         const int caret = toBytes(field.hitTest(editing.handle->point - origin));
         const bool start = editing.handle->handle == TextHandles::Handle::Start;
@@ -157,6 +171,10 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
         if (editing.tapWord || (!editing.tap && press.clicks == 2)) {
             const auto [begin, end] = field.getWord(toPosition(buffer, caret));
             select(toBytes(begin), toBytes(end));
+            if (editing.tapWord) {
+                editing.session->requestEditMenu(std::nullopt);
+            }
+
             return;
         }
 
@@ -241,30 +259,57 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
     const ImGuiID tapX = ImGui::GetID("##tapX");
     const ImGuiID tapY = ImGui::GetID("##tapY");
     const ImGuiID tapWord = ImGui::GetID("##tapWord");
+    const ImGuiID tapMenu = ImGui::GetID("##tapMenu");
     if (const std::optional<EditingPress> place = focused ? std::nullopt : findEditingPress(context, id)) {
         storage.SetBool(tapped, true);
         storage.SetFloat(tapX, place->position.x);
         storage.SetFloat(tapY, place->position.y);
         storage.SetBool(tapWord, place->word);
+        storage.SetBool(tapMenu, false);
     }
 
     const Component* node = context.getDrawingNode();
-    if (node != nullptr && node->getPointerState().getHoveredPart() == id) {
+    const bool hovered = node != nullptr && node->getPointerState().getHoveredPart() == id;
+    if (hovered) {
         ImGui::SetMouseCursor(ImGuiMouseCursor_TextInput);
     }
 
+    // A right click opens the edit menu of the field, and starts the editing of a field that does not edit yet.
     const PointerFrame& pointer = context.getBackend().getPointer();
-    const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? pointer.getPosition() : std::nullopt;
-    if (focused && began && !editing.bounds.contains(*began) && !editing.session->isOnHandle(*began)) {
+    const std::optional<math::Vec2> position = pointer.getPosition();
+    if (hovered && position && pointer.hasBegun(input::MouseButton::Right) && editing.bounds.contains(*position)) {
+        if (focused) {
+            editing.menuPoint = *position;
+        } else {
+            storage.SetBool(tapped, true);
+            storage.SetFloat(tapX, position->x);
+            storage.SetFloat(tapY, position->y);
+            storage.SetBool(tapWord, false);
+            storage.SetBool(tapMenu, true);
+        }
+    }
+
+    const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
+    if (focused && began && !editing.bounds.contains(*began) && !editing.session->isOnEditingControl(*began)) {
         ImGui::ClearActiveID();
     }
 
-    // The focus reaches the field a frame or two after it is asked for, so the tap waits until the field edits and places the caret in the frame the editing starts.
+    // The focus reaches the field a frame or two after it is asked for, so the tap waits until the field edits and places the caret, or opens the menu of a right click, in the frame the editing starts. The field that a return key labelled `next` moves to takes the focus without closing the native input of the field before it.
     if (storage.GetBool(tapped) && focused) {
         storage.SetBool(tapped, false);
     } else if (storage.GetBool(tapped)) {
-        editing.tap = math::Vec2{storage.GetFloat(tapX), storage.GetFloat(tapY)};
-        editing.tapWord = storage.GetBool(tapWord);
+        const math::Vec2 tap{storage.GetFloat(tapX), storage.GetFloat(tapY)};
+        if (storage.GetBool(tapMenu)) {
+            editing.menuPoint = tap;
+            editing.menuStartsEditing = true;
+        } else {
+            editing.tap = tap;
+            editing.tapWord = storage.GetBool(tapWord);
+        }
+
+        editing.session->noteFocusRequest();
+        ImGui::SetKeyboardFocusHere();
+    } else if (editing.session->takeFocus(id)) {
         editing.session->noteFocusRequest();
         ImGui::SetKeyboardFocusHere();
     } else if (options.focus) {
@@ -556,6 +601,9 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
     result.selectionChanged = keepSelection(context, value, state, laidField, origin - offset, look);
     result.caretChanged = keepCaret(editing, state, laidField, caret, placed, offset, look);
     placeHandles(editing, state, value, laidField, placed, geometry, id, look);
+    if (session.isEditMenuRequested(id)) {
+        session.placeEditMenu(getMenuTarget(look, session.getCaretRect()));
+    }
 
     context.getFocus().addTarget(id, bounds);
     Widgets::showFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));
@@ -654,6 +702,19 @@ bool TextEditor::keepComposition(Context& context, const TextSession& session, I
 }
 
 // A length limit counts code points and never cuts a character in half.
+math::Rect TextEditor::getMenuTarget(const Look& look, const math::Rect& caret) {
+    if (look.selection.empty()) {
+        return caret;
+    }
+
+    math::Rect target = look.selection.front();
+    for (const math::Rect& box : look.selection) {
+        target = target.merged(box);
+    }
+
+    return target.translated(look.offset);
+}
+
 bool TextEditor::limit(std::string& value, int maxLength) {
     if (maxLength <= 0) {
         return false;

@@ -131,9 +131,13 @@ class TextEditor final {
         int cursor = -1;
         int anchor = -1;
 
-        // Where a finger tapped the field that the tap began to edit, which places the caret once the field edits, or held it long, which selects the word there.
+        // Where a finger tapped the field that the tap began to edit, which places the caret once the field edits, or held it long, which selects the word there and opens the edit menu.
         std::optional<math::Vec2> tap{};
         bool tapWord = false;
+
+        // Where a right click opens the edit menu of the field, which keeps a selection it lands inside and places the caret elsewhere, or places the caret where the click starts the editing.
+        std::optional<math::Vec2> menuPoint{};
+        bool menuStartsEditing = false;
 
         // Where a finger drags a handle of the field, which moves the end of the selection or the caret that the handle holds.
         std::optional<TextHandles::Target> handle{};
@@ -209,6 +213,9 @@ class TextEditor final {
 
     // Keeps the underlines of the text the input method composes in the focused field, in the coordinates of the look, and returns whether they changed.
     [[nodiscard]] static bool keepComposition(Context& context, const TextSession& session, ImGuiID id, const TextFieldLayout* field, math::Vec2 origin, Look& look);
+
+    // Returns what the edit menu of a field points at in UI coordinates: the boxes of its selection together, or its caret without a selection.
+    [[nodiscard]] static math::Rect getMenuTarget(const Look& look, const math::Rect& caret);
 
     // Shortens a value to its most characters and tells whether it was longer.
     static bool limit(std::string& value, int maxLength);

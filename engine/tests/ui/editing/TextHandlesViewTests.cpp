@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -94,6 +96,30 @@ TEST_F(TextHandlesViewTest, SelectsAWordAndDragsItsEndWithTheLoupe) {
     EXPECT_EQ(getInput().getPublished().back().selectionStart, 0);
     EXPECT_EQ(getInput().getPublished().back().selectionEnd, 11);
     EXPECT_EQ(getHandles().getShapes().size(), 2U);
+}
+
+// A finger held still on a word opens the edit menu of the system over the word, whose cut and select all the field carries out, while its paste stays the paste of the system into the native field.
+TEST_F(TextHandlesViewTest, OpensTheEditMenuOfTheSystemOverTheWordAFingerHolds) {
+    hold({field.x + 24.0F, field.getCenter().y});
+    ASSERT_TRUE(getInput().isEditing());
+    const std::optional<platform::HeadlessTextInput::EditMenu>& menu = getInput().getEditMenu();
+    ASSERT_TRUE(menu.has_value());
+    const std::vector<platform::TextInput::EditCommand> all{platform::TextInput::EditCommand::Cut, platform::TextInput::EditCommand::Copy, platform::TextInput::EditCommand::Paste, platform::TextInput::EditCommand::SelectAll};
+    EXPECT_EQ(menu->commands, all);
+    EXPECT_GT(menu->target.width, 0.0F);
+    EXPECT_TRUE(getInput().getPublished().back().bounds.contains(menu->target.getCenter()));
+
+    const std::uint64_t edited = menu->field;
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextCommand, .textEdit = {.field = edited}, .textCommand = platform::TextInput::EditCommand::Cut});
+    ui.frames(2);
+    EXPECT_EQ(getInput().getPublished().back().text, " tide");
+    EXPECT_EQ(ui.getFixture().device().getClipboard(), "Island");
+    EXPECT_FALSE(getInput().getEditMenu().has_value());
+
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextCommand, .textEdit = {.field = edited}, .textCommand = platform::TextInput::EditCommand::SelectAll});
+    ui.frames(2);
+    EXPECT_EQ(getInput().getPublished().back().selectionStart, 0);
+    EXPECT_EQ(getInput().getPublished().back().selectionEnd, 5);
 }
 
 // A finger on a handle belongs to the handle, so a tap on it neither ends the editing nor moves the caret.

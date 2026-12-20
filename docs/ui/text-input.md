@@ -28,14 +28,18 @@ The revision grows only when the UI itself changes the field. That happens when 
 
 Return, tab and escape of the native field arrive as actions:
 
-- Submit reports `submit` and lets the field go. A return key labelled next moves on to the next field, like tab.
-- Next moves the focus to the next field, like tab.
+- Submit reports `submit` and lets the field go. A return key labelled next moves the editing to the next text field of the form of the field, or to the next field outside every form, in the order the fields draw, as the keyboards of phones do. The native field keeps editing meanwhile, so the keyboard stays open. The last field of a form reports `submit` instead, which sends the form.
+- Next, the tab of a hardware keyboard, moves the focus to the next control, like tab.
 - Cancel brings back the text that the field had when it took the focus, and lets the field go.
 - A keyboard that the user closed lets the field go and keeps its text on iOS, iPadOS and the web, where the system ends the editing with it. On Android the field keeps editing, as a native field keeps the focus, and back lets it go.
 
 Once the person sends a form, the UI tells the platform with `submitForm`, and a system with a password or autofill service offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing. When the person picks a saved value for one field of a form, such as an account and its password, the system fills every field of the form that shows on the screen. Each value comes back as a `textAutofilled` event with the field and its whole new text, also for a field that was not editing, and it carries no selection or composition, since it replaces what the field held.
 
 A platform with an edit menu of its own shows it for a field when the UI asks, with the commands that the field offers: cut, copy, paste and select all. The command that the person picks comes back as a `textCommand` event, which the UI carries out on the field. A platform without such a menu answers `unsupported`, as Windows and Linux do, and the UI shows its own menu.
+
+The UI asks for the edit menu when a finger holds still on a word, which selects the word and points the menu at it, and when a right click lands on a field, which starts the editing, keeps a selection that it lands inside, places the caret anywhere else and opens the menu at the pointer. The menu offers cut and copy while the field selects text that is no secret, paste always, and select all while some of the text is not selected, and it hides once the text or the selection changes or the editing ends. The UI carries out cut, copy and select all on the field, and a secret field hands nothing to the clipboard. A paste that the UI carries out, from its own menu or from a `textCommand` event, reads the clipboard of the system at each paste, as [`system.clipboard`](../lua-api/system.md#systemclipboard) does, which may ask the person, as a browser does, and pastes the text over the selection once the system answers, while a read that the person refuses pastes nothing. A field of one line takes the text without its line breaks.
+
+The menu of the UI is a row of commands over the selection for a finger, and a column of commands at the pointer for a right click, with the surface and the rows of the other menus. It draws above the GUIs, a press on it neither ends nor moves the editing, and a screen reader reaches each command as a button.
 
 An action ends only the editing of its own field. The native field reports it after the person may have pressed another control already, such as the dismiss that the page sends when a tap on the next field takes the focus from the element that edited, so an action that arrives once its field no longer edits ends nothing and never takes the press of that control.
 

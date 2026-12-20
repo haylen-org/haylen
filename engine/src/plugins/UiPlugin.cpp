@@ -73,6 +73,7 @@
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
 #include "ui/components/BuiltInComponents.hpp"
+#include "ui/editing/TextEditMenuView.hpp"
 #include "ui/editing/TextHandlesView.hpp"
 #include "ui/editing/TextSession.hpp"
 #include "ui/layers/DebugLayer.hpp"
@@ -181,6 +182,7 @@ void UiPlugin::start(core::Engine& engine) {
     navigation = std::make_unique<ui::Navigation>(engine, *this);
     presentationView = std::make_unique<ui::PresentationView>(*backend, *context, *guiLayer);
     textHandlesView = std::make_unique<ui::TextHandlesView>(*context, *guiLayer, backend->getTextSession(), engine.getSystem().getInfo().os);
+    textEditMenuView = std::make_unique<ui::TextEditMenuView>(*context, *guiLayer, backend->getTextSession());
     messageView = std::make_unique<ui::MessageView>(*context, *guiLayer, engine.getAccessibility());
     // clang-format off
     focus.setBackHandler([this] {
@@ -220,6 +222,7 @@ void UiPlugin::stop(core::Engine& engine) {
     focus.setBackHandler({});
     backRequested = false;
     presentationView.reset();
+    textEditMenuView.reset();
     textHandlesView.reset();
     messageView.reset();
     for (const Mounted& entry : guis) {
@@ -931,6 +934,7 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     beginWindow("##haylen-guis", ImGuiWindowFlags_NoNavInputs);
     drawGuis(under, drawnGuis.size(), false);
     textHandlesView->draw(backend->getLiftedSafeRect());
+    textEditMenuView->draw(backend->getLiftedSafeRect());
     messageView->draw(navigation->getMessages(), getMessageArea());
     if (context->getAccessibility().isEnabled()) {
         layers.describeAccessibility(context->getAccessibility(), *context);

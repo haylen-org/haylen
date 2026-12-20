@@ -160,6 +160,30 @@ TEST_F(AccessibilityTreeTest, DescribesEveryKindWithItsRoleLabelValueAndState) {
     EXPECT_TRUE(get("Ana, 120").has(Element::Selected));
 }
 
+// The control of a form field reads by the label of the field instead of the placeholder it gives itself, a label that the app gives the control wins, and the label of the field names only its control and never a node after it.
+TEST_F(AccessibilityTreeTest, ReadsTheControlOfAFormFieldByTheLabelOfTheField) {
+    // clang-format off
+    fixture.runLua(R"(
+        gui = ui.mount(ui.form{
+            ui.formField{label = 'Email', help = 'We never share it.', ui.textField{value = 'ana@island.dev', placeholder = 'you@example.com'}},
+            ui.formField{label = 'Password', ui.row{ui.secretField{value = 'abc'}, ui.button{text = 'Show'}}},
+            ui.formField{label = 'Title', ui.textField{placeholder = 'A title', accessibilityLabel = 'Title of the post'}},
+            ui.textField{placeholder = 'Search'},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(3);
+
+    EXPECT_EQ(get("Email").role, Element::Role::TextField);
+    EXPECT_EQ(get("Email").value, "ana@island.dev");
+    EXPECT_EQ(find("you@example.com"), nullptr);
+    EXPECT_EQ(get("Password").value, "•••");
+    EXPECT_EQ(get("Show").role, Element::Role::Button);
+    EXPECT_EQ(get("Title of the post").role, Element::Role::TextField);
+    EXPECT_EQ(find("Title"), nullptr);
+    EXPECT_EQ(get("Search").role, Element::Role::TextField);
+}
+
 TEST_F(AccessibilityTreeTest, SendsTheTreeOnlyWhenItChanges) {
     fixture.runLua("gui = ui.mount(ui.column{ui.label{id = 'score', text = 'Score 1'}}, {placement = 'screen'})");
     fixture.frames(3);

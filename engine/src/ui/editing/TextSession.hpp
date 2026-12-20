@@ -22,6 +22,14 @@ namespace haylen::ui {
 // Keeps the focused text field of the UI in step with the native field of the platform. The UI publishes the field with a revision that grows only when the UI itself changes the text or the selection, and applies an edit of the native field inside the ImGui callback of the field when the edit answers the current revision. Nothing is published while the input method composes, so a composition is never interrupted. Rectangles are in UI coordinates unless they cross to the platform, which works in framebuffer pixels.
 class TextSession final {
   public:
+    // The edit menu that the UI shows itself where the system has none: the field it edits, the selection or the point it opens at in UI coordinates, whether a mouse opened it at that point, and its commands.
+    struct EditMenu {
+        ImGuiID field = 0;
+        math::Rect target;
+        bool atPoint = false;
+        std::vector<platform::TextInput::EditCommand> commands;
+    };
+
     explicit TextSession(platform::TextInput& platformInput) : input(platformInput) {}
     ~TextSession();
 
@@ -39,6 +47,49 @@ class TextSession final {
     // Keeps a submit, cancel or dismiss of the platform for the focused field until its editor applies it.
     void receiveAction(platform::TextInput::Action value) noexcept {
         action = value;
+    }
+
+    // Keeps a command of an edit menu for the field being edited, which it carries out as it draws next: cut and copy put the selection on the clipboard, and the cut takes it out of the text, while select all selects the whole text. A secret field hands nothing to the clipboard.
+    void receiveCommand(platform::TextInput::EditCommand value) noexcept {
+        command = value;
+    }
+
+    // Keeps the text of the clipboard that a paste of an edit menu read for a field, which replaces the selection of the field as it draws next while the field still edits. A field of one line takes the text without its line breaks.
+    void receivePaste(std::uint64_t field, std::string value);
+
+    // Moves the editing to the next field of the form of the field being edited, or to the next field outside every form, in the order the fields drew, and returns whether there is one.
+    [[nodiscard]] bool focusNextField();
+
+    // Returns whether the field takes the focus that `focusNextField` moved to it, once.
+    [[nodiscard]] bool takeFocus(ImGuiID id) noexcept;
+
+    // Asks for the edit menu of the field being edited, at a point for a mouse or over the selection for a finger. It shows at the end of the frame, once the field placed its selection, through the edit menu of the system, or through the one of the UI where the system has none.
+    void requestEditMenu(std::optional<math::Vec2> point) noexcept {
+        menuRequest = MenuRequest{.point = point};
+    }
+
+    // Returns whether the field asked for the edit menu in this frame, which it then points at its selection with `placeEditMenu`.
+    [[nodiscard]] bool isEditMenuRequested(ImGuiID id) const noexcept {
+        return menuRequest.has_value() && id == active;
+    }
+
+    // Points the edit menu that the field asked for at its selection, or its caret without one, in UI coordinates.
+    void placeEditMenu(const math::Rect& selection) noexcept;
+
+    // The edit menu that the UI shows itself, while the system has none for the field.
+    [[nodiscard]] const std::optional<EditMenu>& getEditMenu() const noexcept {
+        return editMenu;
+    }
+
+    // Closes the edit menu of the UI, as a command that the person picked in it does.
+    void closeEditMenu() noexcept {
+        editMenu.reset();
+        editMenuArea = {};
+    }
+
+    // Records where the edit menu of the UI draws, in UI coordinates, whose presses neither end nor move the editing.
+    void setEditMenuArea(const math::Rect& area) noexcept {
+        editMenuArea = area;
     }
 
     // Takes the area the on-screen keyboard covers, which the platform reports at every step of the animation of the keyboard, so the UI moves with it.
@@ -119,9 +170,9 @@ class TextSession final {
         return handleLook;
     }
 
-    // Whether a press at a point goes to a handle, so it neither ends nor moves the editing.
-    [[nodiscard]] bool isOnHandle(math::Vec2 point) const {
-        return handles.isShown() && handles.hitTest(point).has_value();
+    // Whether a press at a point goes to a handle or to the edit menu of the UI, so it neither ends nor moves the editing.
+    [[nodiscard]] bool isOnEditingControl(math::Vec2 point) const {
+        return (handles.isShown() && handles.hitTest(point).has_value()) || (editMenu && editMenuArea.contains(point));
     }
 
     // Publishes the focused field and the fields on screen to the platform at the end of the frame. Without a focused field, it publishes the plain keyboard when `plainKeyboard` asks for it and ends editing otherwise.
@@ -160,6 +211,12 @@ class TextSession final {
     }
 
   private:
+    // An edit menu that the field being edited asked for, at the point of a mouse or over the selection of a finger, with the target that the field gave it once it placed its selection.
+    struct MenuRequest {
+        std::optional<math::Vec2> point;
+        std::optional<math::Rect> target{};
+    };
+
     struct Entry {
         ImGuiID id = 0;
         math::Rect bounds;
@@ -182,6 +239,12 @@ class TextSession final {
     static void apply(ImGuiInputTextCallbackData& data, const platform::TextInput::Edit& edit);
     [[nodiscard]] static std::pair<int, int> getSelection(const ImGuiInputTextCallbackData& data);
 
+    // Carries out the paste and the command of an edit menu that wait for the field being edited.
+    void runCommand(ImGuiInputTextCallbackData& data);
+    static void replaceSelection(ImGuiInputTextCallbackData& data, std::string_view value);
+    void showEditMenu();
+    void hideEditMenus();
+
     [[nodiscard]] bool isOpenedByAHeldPress() const;
     [[nodiscard]] math::Rect toFramebuffer(const math::Rect& rect) const noexcept;
     void publishVisibleFields();
@@ -202,6 +265,14 @@ class TextSession final {
     TextHandles handles;
     const TextEditor::Look* handleLook = nullptr;
     std::optional<platform::TextInput::Action> action;
+    std::optional<platform::TextInput::EditCommand> command;
+    std::optional<std::string> pasted;
+    std::string copied;
+    ImGuiID focusTarget = 0;
+    std::optional<MenuRequest> menuRequest;
+    std::optional<EditMenu> editMenu;
+    math::Rect editMenuArea;
+    bool systemMenuShown = false;
     ImGuiID active = 0;
     bool activeThisFrame = false;
     bool focusRequested = false;
