@@ -817,6 +817,50 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 | `read(offset: u64, target: view)` | `u64` | `any` | `invalid`, `failed` | Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file. |
 | `release()` | Nothing | `any` | None | Lets the reader go, which closes the file once nothing else reads it. |
 
+## The context localization
+
+The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release.
+
+### `haylen.localization.CatalogSource`
+
+An interface. A source of texts that a plugin adds to the catalog, such as one that downloads the texts of each language from a server. The texts of a source lie over the texts of the package, key by key, and the texts of a source added later lie over those of a source added before it. The C++ layer calls it through `localization::CatalogSourceClient` and implements it through `localization::CatalogSourceProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `load(language: string)` | Nothing | `frame` | `failed` | Asks the source for the texts of a language, once a language becomes the current or the fallback language for the first time since the source was added. The source answers with `CatalogSources.deliver`, at once or later, and delivers again whenever its texts change. |
+
+### `haylen.localization.Catalogs`
+
+A singleton service. The catalog of one engine, whose texts the interface of the app and the scripts read in the current language. Keys missing from the current language come from the fallback language, and keys missing from both come back unchanged so the gap shows on screen. The C++ layer calls it through `localization::CatalogsClient` and implements it through `localization::CatalogsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getLanguage()` | `string` | `frame` | None | Returns the current language, which is empty until a language is added. |
+| `getFallback()` | `string` | `frame` | None | Returns the fallback language, whose texts fill the keys that the current language lacks. |
+| `setLanguage(language: string)` | Nothing | `frame` | `invalid` | Picks the language of the app, which stays picked while languages are added, so the current language is the added one closest to it, or the fallback language when none is close. |
+| `followSystem()` | Nothing | `frame` | None | Lets the current language follow the languages that the person prefers on the system again. |
+| `has(key: string)` | `bool` | `frame` | None | Returns whether the current or the fallback language holds a text for the key. |
+| `getText(key: string, arguments: variant)` | `string` | `frame` | `invalid` | Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service. |
+
+#### The event `Catalogs.LanguageChanged` of localization
+
+The current language changed, because the app picked one, the languages of the system changed, the fallback changed or the app added a language that matches better. It arrives at the start of the frame after the change.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `language` | `string` | The current language. |
+| `previous` | `string` | The language that was current before, which is empty when no language was current. |
+
+### `haylen.localization.CatalogSources`
+
+A registry service. The sources of texts that plugins add to the catalog, whose texts lie over the texts of the package while their owners last. The C++ layer calls it through `localization::CatalogSourcesClient` and implements it through `localization::CatalogSourcesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, source: object<CatalogSource>, owner: owner)` | `handle<CatalogSource>` | `frame` | `invalid`, `stale` | Adds a source under an owner, whose end removes the source with its texts. The engine asks the source for the current and the fallback language at once. |
+| `remove(source: handle<CatalogSource>)` | Nothing | `frame` | `stale` | Removes a source with its texts, so the texts under them show again. |
+| `deliver(source: handle<CatalogSource>, language: string, texts: string)` | Nothing | `frame` | `invalid`, `stale` | Hands the catalog the texts of a language from a source, which replace what the source delivered for that language before. The texts are read as a language file of the package is read, and they show from the next frame when the language is the current or the fallback language, while the texts of any other language wait until it becomes one. |
+
 ## The context platform
 
 The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the outputs of the app on other displays, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.

@@ -1,16 +1,17 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
+#include <memory>
 #include <set>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-#include "haylen/core/TypeBuilder.hpp"
-#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/localization/Catalog.hpp"
 
 namespace haylen::assets {
@@ -21,30 +22,26 @@ namespace haylen::io {
 class Package;
 }
 
-namespace haylen::plugins {
+namespace haylen::localization {
 
-// Owns the translated text of the app. It loads the languages that the `localization` section of `haylen.json` names before any script runs, holding the start of the app while their files come to the device, hands the catalog the languages of the system whenever they change, and publishes `languageChanged` at the start of the frame after the current language changed, whatever changed it.
+class CatalogsService;
+class CatalogSourcesService;
+
+// The built-in plugin `haylen.localization`, which owns the translated text of the app. It loads the languages that the `localization` section of `haylen.json` names before any script runs, holding the start of the app while their files come to the device, hands the catalog the languages of the system whenever they change, asks the sources of texts of plugins for every language that becomes the current or the fallback language, and publishes `LanguageChanged` at the start of the frame after the current language changed, whatever changed it. C++ reaches the catalog as the service `localization::Catalog`, and plugins of every language reach it through `haylen.localization.Catalogs` and add their sources through `haylen.localization.CatalogSources`.
 class LocalizationPlugin final : public core::Plugin {
   public:
-    // The language of the catalog changed, with the language before it, which the plugin registers when it starts.
-    struct LanguageChanged {
-        std::string_view language;
-        std::string_view previous;
-
-        static void describe(core::TypeBuilder<LanguageChanged>& type) {
-            type.name("LanguageChanged").category(core::TypeDescriptor::Category::Event).field<&LanguageChanged::language>("language").field<&LanguageChanged::previous>("previous");
-        }
-    };
-
     static constexpr std::string_view kService = "haylen.localization.Localization";
+
+    LocalizationPlugin();
+    ~LocalizationPlugin() override;
+
+    LocalizationPlugin(const LocalizationPlugin&) = delete;
+    LocalizationPlugin& operator=(const LocalizationPlugin&) = delete;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
+    void stop(core::Engine& engine) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
-
-    [[nodiscard]] localization::Catalog& getCatalog() noexcept {
-        return catalog;
-    }
 
     // Adds every JSON file of a content folder as the language its file is named after, such as `locale/pt-BR.json` or `locale/pt_BR.json`, and returns those languages in their canonical form.
     std::vector<std::string> loadFolder(const io::Package& package, std::string_view folder);
@@ -63,11 +60,18 @@ class LocalizationPlugin final : public core::Plugin {
     std::string addFile(const io::Package& package, const std::string& file);
     void loadConfiguredLanguages(core::Engine& engine);
 
-    localization::Catalog catalog;
+    Catalog catalog;
+    std::unique_ptr<CatalogsService> catalogs;
+    std::unique_ptr<CatalogSourcesService> sources;
     std::set<std::string, std::less<>> folders;
 
-    // The current language that `languageChanged` last told the app about.
+    // The current language that `LanguageChanged` last told the app about, and the fallback language that the sources were last asked for.
     std::string announced;
+    std::string fallback;
+
+    std::uint32_t languageChangedType = 0;
+    HaylenObject typesObject{};
+    HaylenObject eventsObject{};
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::localization

@@ -510,6 +510,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/UpdateScreen.cpp
   src/content/Updater.cpp
   src/conversation/Conversation.cpp
+  src/conversation/ConversationPlugin.cpp
   src/conversation/ConversationState.cpp
   src/conversation/Expression.cpp
   src/core/AppConfig.cpp
@@ -669,9 +670,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/io/ZipPackage.cpp
   src/io/ZipReader.cpp
   src/localization/Catalog.cpp
+  src/localization/CatalogSourcesService.cpp
+  src/localization/CatalogsService.cpp
   src/localization/DateFormat.cpp
   src/localization/LanguageTag.cpp
   src/localization/ListFormat.cpp
+  src/localization/LocalizationPlugin.cpp
   src/localization/LocaleData.cpp
   src/localization/NumberFormat.cpp
   src/localization/PluralRules.cpp
@@ -813,7 +817,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/AudioPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
   src/plugins/ContentPlugin.cpp
-  src/plugins/ConversationPlugin.cpp
   src/plugins/DebugPlugin.cpp
   src/plugins/DevicesService.cpp
   src/plugins/FiltersService.cpp
@@ -826,7 +829,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/HotReloadPlugin.cpp
   src/plugins/HttpTransportPlugin.cpp
   src/plugins/InputPlugin.cpp
-  src/plugins/LocalizationPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp
   src/plugins/NetPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp

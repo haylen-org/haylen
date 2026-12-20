@@ -1,4 +1,4 @@
-#include "plugins/ConversationPlugin.hpp"
+#include "conversation/ConversationPlugin.hpp"
 
 #include <memory>
 
@@ -6,7 +6,7 @@
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/core/Engine.hpp"
 
-namespace haylen::plugins {
+namespace haylen::conversation {
 
 void ConversationPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.conversation");
@@ -21,11 +21,11 @@ void ConversationPlugin::start(core::Engine& engine) {
         .extensions = {".conversation"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) {
-            return std::make_shared<conversation::Conversation>(conversation::Conversation::parse(core::Json::parse(request.bytes.begin(), request.bytes.end())));
+            return std::make_shared<Conversation>(Conversation::parse(core::Json::parse(request.bytes.begin(), request.bytes.end())));
         },
         .finalize = [](std::shared_ptr<conversation::Conversation> decoded, const assets::Manager::Request&) { return decoded; },
     }, getLifetime());
     // clang-format on
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::conversation

@@ -148,6 +148,39 @@ end)
 
 A settings screen usually offers the languages of the app and one more entry that follows the device. The entry calls `localization.followSystem`, and the others call `localization.setLanguage` and keep the choice in [`haylen.preferences`](../lua-api/preferences.md).
 
+## Texts from plugins
+
+A plugin can bring texts that are not in the package, such as a service that updates the texts of the app from a server without a new release. It adds a source of texts to `haylen.localization.CatalogSources` of the [plugin contract](../reference/contract.md), under an owner whose end removes the source with its texts. The engine asks each source once for every language that becomes the current or the fallback language, and the source answers with `deliver` whenever it has the texts, at once or after a download, and again whenever they change on the server.
+
+The texts of a source are the JSON text of a language file, read the way a file of the package is read, so a mistake fails the call with the same sentence. They lie over the texts of the package key by key, and a source added later lies over one added before it. The texts of the current or the fallback language show in the next frame, also in an app that redraws on change, while the texts of another language wait until that language shows.
+
+```cpp
+// A source that downloads the texts of each language, which the plugin adds once it starts.
+class ServerTexts final : public haylen::localization::CatalogSourceProvider {
+  public:
+    void load(std::string_view language) override {
+        download(std::string(language));
+    }
+
+    // Called on the frame thread once the download of a language finished.
+    void downloaded(const std::string& language, const std::string& json) {
+        sources.deliver(handle, language, json);
+    }
+
+    haylen::localization::CatalogSourcesClient sources;
+    HaylenHandle handle = 0;
+
+  private:
+    // Starts the download of the texts of a language from the server of the app.
+    void download(std::string language);
+};
+
+server.sources = haylen::localization::CatalogSourcesClient(sourcesObject);
+server.handle = server.sources.add("remote-texts.Server", server.getClient(), owner);
+```
+
+Plugins of every language read the catalog through `haylen.localization.Catalogs`, which returns the current and the fallback language, picks a language, fills a text with its arguments and publishes `LanguageChanged` with every change of the current language. C++ code of the engine reads the catalog itself as the service `haylen::localization::Catalog`.
+
 ## Plurals and placeholders
 
 A placeholder such as `{name}` takes the value of the argument of that name. A key whose value lists plural categories, such as `one` and `other`, picks its form from the argument `count`, by the rules of the language that holds the text. Russian, Arabic and Polish have more forms than English, and the rules of the engine know them. The [text section](../lua-api/localization.md#localizationtextkey-arguments) of the reference shows every case.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>
@@ -18,11 +19,19 @@ namespace haylen::localization {
 // Translated text by key in the languages the app adds. The current language follows the languages the person prefers on the system, most preferred first, until the app chooses one, and either way it is the added language closest to what is wanted, then the fallback language. Keys missing from the current language come from the fallback language, and keys missing from both come back unchanged so the gap shows on screen. Every language tag may be written with `-` or `_` and in any case, and the catalog keeps it in the canonical form of BCP 47, such as `pt-BR`.
 class Catalog final {
   public:
+    static constexpr std::string_view kService = "haylen.localization.Catalog";
+
     // The entry of a language table that declares the direction its language writes in, `leftToRight` or `rightToLeft`.
     static constexpr std::string_view kDirectionKey = "@direction";
 
     // Adds or merges a language table. Nested objects become dotted keys, and an object whose keys are only plural categories, `zero`, `one`, `two`, `few`, `many` and `other`, with always `other`, is a plural form. The `@direction` entry declares the direction of the language, which is left to right until a table declares otherwise. The first language added is the fallback language until the app names another.
     void add(const std::string& name, const core::Json& table);
+
+    // Replaces the texts of a language in a layer, such as the layer of a source of texts that a plugin added, which lies over the tables that `add` merged, key by key, while a layer of a higher number lies over one of a lower number. The table is read as `add` reads it, and it adds no language, so its texts show only while its language is the current or the fallback language.
+    void setLayer(std::uint64_t layer, const std::string& name, const core::Json& table);
+
+    // Removes every text of a layer, so the texts under it show again.
+    void removeLayer(std::uint64_t layer);
 
     // Chooses the language of the app, which stays chosen while languages are added, so the current language is the added one closest to it, or the fallback language when none is close.
     void setLanguage(std::string_view value);
@@ -82,6 +91,13 @@ class Catalog final {
 
   private:
     using Table = std::map<std::string, core::Json, std::less<>>;
+    using Tables = std::map<std::string, Table, std::less<>>;
+
+    // The texts of a layer by language.
+    struct Layer {
+        std::uint64_t number = 0;
+        Tables tables;
+    };
 
     static constexpr std::size_t kMaxDepth = 32;
 
@@ -91,10 +107,15 @@ class Catalog final {
     // A plural form holds only texts of plural categories, and always `other`.
     [[nodiscard]] static bool isPlural(const core::Json& value);
     static void flatten(const std::string& path, const core::Json& value, std::size_t depth, Table& entries);
+
+    // Adds the entries of a language table to the table of its language, and returns the direction that the table declares.
+    [[nodiscard]] static std::optional<text::Direction> read(const std::string& tag, const core::Json& table, Table& entries);
     static void checkArguments(const core::Json& arguments);
     static void appendFormatted(std::string& text, std::string_view pattern, const core::Json& arguments);
     static void appendArgument(std::string& text, const core::Json& value);
     [[nodiscard]] static std::string translatePseudo(std::string_view pattern);
+
+    [[nodiscard]] static const core::Json* findEntry(const Tables& source, std::string_view tag, std::string_view key);
 
     // Returns the entry and the language that holds it.
     [[nodiscard]] std::pair<const core::Json*, const std::string*> find(std::string_view key) const;
@@ -103,7 +124,10 @@ class Catalog final {
     // Makes the current language the added language closest to the choice of the app, or to the first language of the system that has one, and the fallback language otherwise.
     void resolveLanguage();
 
-    std::map<std::string, Table, std::less<>> tables;
+    Tables tables;
+
+    // The layers in ascending order of their numbers.
+    std::vector<Layer> layers;
     std::map<std::string, text::Direction, std::less<>> directions;
     std::vector<std::string> languages;
     std::vector<std::string> systemLanguages;
