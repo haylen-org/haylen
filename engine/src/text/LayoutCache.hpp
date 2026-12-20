@@ -9,17 +9,18 @@
 
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
+#include "text/LayoutBuilder.hpp"
 
 namespace haylen::text {
 
-// Keeps the layouts of plain text a font or family made most recently, by text and by the fields of the style that change the layout, so labels and text drawn every frame shape once.
+// Keeps the layouts of plain text a font or family made most recently, by text and by the fields of the style that change the layout, so labels and text drawn every frame shape once. Once the cache is full, a new layout takes the place of the one used longest ago with its key, its strings and, when nothing else holds that layout, its lists, and the cache keeps the storage the builder works in, so laying out new text allocates nothing once that storage has grown to the sizes in use.
 class LayoutCache final {
   public:
-    // Returns the cached layout of the text in the style, or nothing, without allocating. A size, maximum width, maximum height, minimum scale or line spacing that is not finite throws `std::invalid_argument`.
-    [[nodiscard]] std::shared_ptr<const Layout> find(std::string_view text, const Style& style);
+    // A cache that lays text out with the family, or with the lone font when there is no family.
+    LayoutCache(const FontFamily* textFamily, Font* textFont);
 
-    // Caches the layout of the text in the style and returns it.
-    std::shared_ptr<const Layout> store(std::string_view text, const Style& style, Layout layout);
+    // Returns the layout of the text in the style, which the cache lays out when it does not hold it yet. A size, maximum width, maximum height, minimum scale or line spacing that is not finite throws `std::invalid_argument`.
+    [[nodiscard]] std::shared_ptr<const Layout> layout(std::string_view text, const Style& style);
 
     // Drops the layouts that waited for a font of the system, so they are laid out again with the faces that arrived since.
     void dropWaitingForFonts();
@@ -60,15 +61,24 @@ class LayoutCache final {
         std::string text;
         std::string language;
         Key key;
-        std::shared_ptr<const Layout> layout;
+        std::shared_ptr<Layout> layout;
     };
 
     static constexpr std::size_t kCapacity = 512;
 
     [[nodiscard]] static Key makeKey(std::string_view text, const Style& style) noexcept;
 
+    [[nodiscard]] std::shared_ptr<const Layout> find(std::string_view text, const Style& style);
+    [[nodiscard]] std::shared_ptr<const Layout> store(std::string_view text, const Style& style);
+
+    const FontFamily* family;
+    Font* font;
     std::list<Entry> entries;
     std::unordered_map<Key, std::list<Entry>::iterator, KeyHash> index;
+    LayoutBuilder::Workspace workspace;
+
+    // The layout the next text is laid out in: one that an entry gave up when a new layout took its place, or a new one.
+    std::shared_ptr<Layout> next;
 };
 
 } // namespace haylen::text

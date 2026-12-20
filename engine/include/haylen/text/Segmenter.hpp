@@ -1,12 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string_view>
 #include <vector>
 
 namespace haylen::text {
 
-// Splits text into the pieces layout works with, by the rules of Unicode: the scripts of its runs, its grapheme clusters and the places where a line may break.
+// Splits text into the pieces layout works with, by the rules of Unicode: the scripts of its runs, its grapheme clusters and the places where a line may break. A segmenter keeps the storage of the libraries it runs and writes into lists its caller keeps, so segmenting text again allocates nothing once that storage has grown to the length of the text.
 class Segmenter final {
   public:
     // What a line may do after a code point. A line takes an overflow break only when the word around it is wider than a whole line, such as after a slash of a path, so a name stays whole while it fits.
@@ -17,14 +18,19 @@ class Segmenter final {
         Mandatory,
     };
 
-    // Returns the ISO 15924 tag of the script of every code point, where punctuation, digits and marks take the script of the run around them.
-    [[nodiscard]] static std::vector<std::uint32_t> getScripts(std::u32string_view text);
+    Segmenter();
+    ~Segmenter();
+    Segmenter(const Segmenter&) = delete;
+    Segmenter& operator=(const Segmenter&) = delete;
 
-    // Returns whether a grapheme cluster, a letter with its marks or an emoji sequence, starts at every code point.
-    [[nodiscard]] static std::vector<bool> getGraphemeStarts(std::u32string_view text);
+    // Writes the ISO 15924 tag of the script of every code point, where punctuation, digits and marks take the script of the run around them.
+    void findScripts(std::u32string_view text, std::vector<std::uint32_t>& scripts);
 
-    // Returns whether a line may break after every code point by the Unicode line breaking rules, tailored to the language when it has rules of its own, such as Japanese and Chinese, and between the phrases of Thai. A slash, and a hyphen-minus inside a name, give only overflow breaks, so paths, addresses, identifiers and dates break at their joints only when they are wider than a line.
-    [[nodiscard]] static std::vector<Break> getLineBreaks(std::u32string_view text, std::string_view language);
+    // Writes whether a grapheme cluster, a letter with its marks or an emoji sequence, starts at every code point.
+    void findGraphemeStarts(std::u32string_view text, std::vector<bool>& starts);
+
+    // Writes whether a line may break after every code point by the Unicode line breaking rules, tailored to the language when it has rules of its own, such as Japanese and Chinese, and between the phrases of Thai. A slash, and a hyphen-minus inside a name, give only overflow breaks, so paths, addresses, identifiers and dates break at their joints only when they are wider than a line.
+    void findLineBreaks(std::u32string_view text, std::string_view language, std::vector<Break>& found);
 
     // Tailors the breaks of a run of code from `begin` to `end`, which breaks only between its tokens: a string, from a quote to the same quote, gives only overflow breaks, and the indentation of a line never ends it.
     static void keepCode(std::u32string_view text, std::size_t begin, std::size_t end, std::vector<Break>& found);
@@ -47,15 +53,20 @@ class Segmenter final {
     [[nodiscard]] static char32_t getMirror(char32_t codePoint) noexcept;
 
   private:
+    // The script locator of SheenBidi, the breaks that libunibreak writes, the language tag it reads and the grapheme starts of Thai runs.
+    struct Workspace;
+
     static constexpr char32_t kFirstSkinTone = U'\U0001F3FB';
     static constexpr char32_t kLastSkinTone = U'\U0001F3FF';
     static constexpr char32_t kFirstRegionalIndicator = U'\U0001F1E6';
     static constexpr char32_t kLastRegionalIndicator = U'\U0001F1FF';
 
     static void keepNames(std::u32string_view text, std::vector<Break>& found);
-    static void addThaiPhrases(std::u32string_view text, std::vector<Break>& found);
+    void addThaiPhrases(std::u32string_view text, std::vector<Break>& found);
     [[nodiscard]] static bool isLetterOrDigit(char32_t codePoint) noexcept;
     [[nodiscard]] static bool isQuote(char32_t codePoint) noexcept;
+
+    std::unique_ptr<Workspace> workspace;
 };
 
 } // namespace haylen::text
