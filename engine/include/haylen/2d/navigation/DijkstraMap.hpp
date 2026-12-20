@@ -1,11 +1,16 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
 
 #include "haylen/2d/navigation/Grid.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TaskHandle.hpp"
 
 namespace haylen::navigation2d {
 
@@ -22,6 +27,11 @@ class DijkstraMap final {
 
     // Throws `std::invalid_argument` when a source value is not finite, which lets background computations reject bad sources before they start.
     static void requireValid(std::span<const Source> sources);
+
+    using MapCallback = std::function<void(core::JobSystem::Result<DijkstraMap>)>;
+
+    // Computes the map of the grid, such as the one of `Grid::getSnapshot`, on the task pool, and calls back on the frame thread with it. Sources that are not finite throw at once. The end of the owner drops the callback.
+    static core::TaskHandle computeAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, std::vector<Source> sources, bool diagonal, MapCallback callback, core::Lifetime owner = {});
 
     // Turns the map into a flee map. Every value is multiplied by the coefficient, which must be negative, and the walk runs again, so the cells farthest from the sources become the lowest while dead ends stay higher. Around -1.2 makes walkers prefer open escape routes to corners.
     void flee(const Grid& grid, float coefficient = -1.2F);

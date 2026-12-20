@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
+#include <utility>
 
 namespace haylen::navigation2d {
 
@@ -38,6 +39,18 @@ void GridSearch::requireValid(const Grid& grid, const Options& options) {
     if (options.jumpPoint && !grid.hasUniformCost()) {
         throw std::invalid_argument("Jump point search needs a grid where every cell costs 1.");
     }
+}
+
+core::TaskHandle GridSearch::findPathAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, Grid::Cell start, Grid::Cell goal, const Options& options, PathCallback callback, core::Lifetime owner) {
+    requireValid(*grid, options);
+
+    // clang-format off
+    return jobs.run([grid = std::move(grid), start, goal, options] {
+        GridSearch search;
+        const std::span<const Grid::Cell> path = search.findPath(*grid, start, goal, options);
+        return std::vector<Grid::Cell>(path.begin(), path.end());
+    }, std::move(callback), {.owner = std::move(owner)});
+    // clang-format on
 }
 
 void GridSearch::begin(std::size_t cells) {

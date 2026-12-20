@@ -2,11 +2,16 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
+#include <memory>
 #include <span>
 #include <vector>
 
 #include "haylen/2d/navigation/Grid.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TaskHandle.hpp"
 
 namespace haylen::navigation2d {
 
@@ -23,6 +28,11 @@ class HierarchicalPathfinder final {
 
     // Throws `std::invalid_argument` when the grid is not square or the clusters are smaller than 2 cells, which lets background builds reject bad arguments before they start.
     static void requireValid(const Grid& grid, const Options& value);
+
+    using BuildCallback = std::function<void(core::JobSystem::Result<HierarchicalPathfinder>)>;
+
+    // Builds the path finder of the grid, such as the one of `Grid::getSnapshot`, on the task pool, and calls back on the frame thread with it. Options that do not suit the grid throw at once. The end of the owner drops the callback.
+    static core::TaskHandle buildAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, const Options& value, BuildCallback callback, core::Lifetime owner = {});
 
     // Rebuilds the clusters that hold the cells from first to last, both included, after their walkability or costs changed.
     void update(const Grid& grid, Grid::Cell first, Grid::Cell last);

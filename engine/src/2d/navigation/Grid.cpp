@@ -30,6 +30,7 @@ void Grid::requireInside(Cell cell) const {
 void Grid::setWalkable(Cell cell, bool value) {
     requireInside(cell);
     walkable[indexOf(cell)] = value ? 1 : 0;
+    snapshot.reset();
 }
 
 void Grid::setCost(Cell cell, float value) {
@@ -47,6 +48,15 @@ void Grid::setCost(Cell cell, float value) {
     }
 
     cost = value;
+    snapshot.reset();
+}
+
+std::shared_ptr<const Grid> Grid::getSnapshot() {
+    if (!snapshot) {
+        snapshot = std::make_shared<const Grid>(*this);
+    }
+
+    return snapshot;
 }
 
 float Grid::getCost(Cell cell) const {
