@@ -435,6 +435,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ai/StateMachine.cpp
   src/ai/UtilitySelector.cpp
   src/assets/GroupManifest.cpp
+  src/assets/LoadError.cpp
   src/assets/Manager.cpp
   src/audio/BufferSource.cpp
   src/audio/Delay.cpp

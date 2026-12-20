@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "haylen/assets/GroupManifest.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -147,7 +148,7 @@ class Manager final {
     [[nodiscard]] core::Json normalizeOptions(std::string_view type, const core::Json& options) const;
     [[nodiscard]] std::shared_ptr<void> load(std::string_view type, std::string_view path, const core::Json& options = core::Json::object());
 
-    // Load an asset as the value that its type hands out, such as a `graphics::Texture` of the type `texture`, and throw `std::invalid_argument` for a type that hands out another kind of value.
+    // Load an asset as the value that its type hands out, such as a `graphics::Texture` of the type `texture`. A load that fails throws a `LoadError` with its reason, such as `LoadError::Problem::OtherKind` for a type that hands out another kind of value.
     template <typename T> [[nodiscard]] T load(std::string_view type, std::string_view path, const core::Json& options = core::Json::object()) {
         const std::shared_ptr<const View<T>> view = getView<T>(type);
         return (*view)(load(type, path, options));
@@ -260,7 +261,7 @@ class Manager final {
         std::shared_ptr<Request> request;
         std::shared_ptr<const TypeEntry> source;
         std::shared_ptr<void> decoded{};
-        std::string error;
+        std::optional<LoadError> error{};
         std::vector<std::shared_ptr<void>> held{};
     };
 
@@ -281,8 +282,11 @@ class Manager final {
         bool loaded = false;
     };
 
+    // What a load hands the parts of the manager that wait for it: the asset, or the error that ended the load.
+    using Done = std::function<void(std::shared_ptr<void>, const std::optional<LoadError>&)>;
+
     struct Pending {
-        std::vector<Callback> callbacks;
+        std::vector<Done> callbacks;
     };
 
     // A cached asset with the type, path and options it was loaded with, so a changed file finds every asset read from it.
@@ -315,7 +319,7 @@ class Manager final {
     [[nodiscard]] std::shared_ptr<void> findCached(const std::string& key) const;
     [[nodiscard]] std::vector<GroupManifest::Entry> expand(const std::vector<GroupManifest::Entry>& entries) const;
     void readAsync(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback);
-    void startLoad(Request request, Callback callback);
+    void startLoad(Request request, Done callback);
     void readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source);
 
     // Queues a decoded asset for its finalizer once the assets it needs are loaded.
@@ -336,7 +340,7 @@ class Manager final {
     void loadGroup(const std::string& groupName, std::uint64_t generation, std::vector<Request> requests);
     [[nodiscard]] static float getProgress(const Group& group) noexcept;
     void reportGroupProgress(Group& group) const;
-    void finish(const std::string& key, const std::shared_ptr<void>& asset, const std::string& error);
+    void finish(const std::string& key, const std::shared_ptr<void>& asset, const std::optional<LoadError>& error);
 
     // Wraps a new asset so the manager learns when its last holder lets go, and announces it.
     [[nodiscard]] std::shared_ptr<void> track(std::shared_ptr<void> asset, const Request& request) const;

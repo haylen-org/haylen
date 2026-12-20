@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -204,9 +205,9 @@ TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
     const auto grid = std::static_pointer_cast<Font>(assets.load("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8}, {"cellHeight", 8}, {"filter", "nearest"}}));
     EXPECT_TRUE(grid->hasGlyph(U'9'));
     EXPECT_EQ(assets.load("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8}, {"cellHeight", 8}}), assets.load("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8.0}, {"cellHeight", 8.0}, {"spacing", {0, 0}}}));
-    EXPECT_THROW((void)assets.load("gridFont", "fonts/grid.png", {{"cellWidth", 8}, {"cellHeight", 8}}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"spacing", 2}}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"advance", "wide"}}), std::invalid_argument);
+    EXPECT_THROW((void)assets.load("gridFont", "fonts/grid.png", {{"cellWidth", 8}, {"cellHeight", 8}}), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"spacing", 2}}), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"advance", "wide"}}), haylen::assets::LoadError);
 
     fixture.frames(1);
     // clang-format off
