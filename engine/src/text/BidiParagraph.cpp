@@ -13,8 +13,16 @@ struct BidiParagraph::Analysis {
     bool rightToLeft = false;
 };
 
+BidiParagraph::BidiParagraph() : analysis(std::make_unique<Analysis>()) {}
+
+BidiParagraph::BidiParagraph(std::u32string_view text, Direction direction) : BidiParagraph() {
+    analyze(text, direction);
+}
+
 // An empty paragraph reads in the direction it was given, and left to right when that is automatic.
-BidiParagraph::BidiParagraph(std::u32string_view text, Direction direction) : analysis(std::make_unique<Analysis>()) {
+void BidiParagraph::analyze(std::u32string_view text, Direction direction) {
+    analysis->paragraph.reset();
+    analysis->algorithm.reset();
     analysis->rightToLeft = direction == Direction::RightToLeft;
 
     if (text.empty()) {
@@ -33,6 +41,7 @@ BidiParagraph::BidiParagraph(std::u32string_view text, Direction direction) : an
     analysis->paragraph.reset(SBAlgorithmCreateParagraph(analysis->algorithm.get(), 0, text.size(), base));
 
     if (SBParagraphGetLength(analysis->paragraph.get()) != text.size()) {
+        analysis->paragraph.reset();
         throw std::invalid_argument("Text laid out as one paragraph cannot hold a paragraph separator before its end.");
     }
 
@@ -49,21 +58,18 @@ std::uint8_t BidiParagraph::getLevel(std::size_t index) const noexcept {
     return analysis->paragraph ? SBParagraphGetLevelsPtr(analysis->paragraph.get())[index] : 0;
 }
 
-std::vector<BidiParagraph::Run> BidiParagraph::getVisualRuns(std::size_t begin, std::size_t end) const {
-    std::vector<Run> runs;
+void BidiParagraph::findVisualRuns(std::size_t begin, std::size_t end, std::vector<Run>& runs) const {
+    runs.clear();
     if (!analysis->paragraph || begin >= end) {
-        return runs;
+        return;
     }
 
     const std::unique_ptr<const _SBLine, decltype(&SBLineRelease)> line(SBParagraphCreateLine(analysis->paragraph.get(), begin, end - begin), &SBLineRelease);
     const SBRun* found = SBLineGetRunsPtr(line.get());
     const SBUInteger count = SBLineGetRunCount(line.get());
-    runs.reserve(count);
     for (SBUInteger index = 0; index < count; ++index) {
         runs.push_back({.begin = found[index].offset, .end = found[index].offset + found[index].length, .level = found[index].level});
     }
-
-    return runs;
 }
 
 } // namespace haylen::text

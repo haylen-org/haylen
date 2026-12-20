@@ -1,14 +1,12 @@
 #include "haylen/text/Font.hpp"
 
-#include "text/LayoutBuilder.hpp"
 #include "text/LayoutCache.hpp"
-#include "text/TextFit.hpp"
 
 namespace haylen::text {
 
 debug::ObjectCounter& Font::counter = *new debug::ObjectCounter("Font", debug::ObjectCounter::Kind::Native);
 
-Font::Font(Metrics fontMetrics) : metrics(fontMetrics), layouts(std::make_unique<LayoutCache>()) {}
+Font::Font(Metrics fontMetrics) : metrics(fontMetrics), layouts(std::make_unique<LayoutCache>(nullptr, this)) {}
 
 Font::~Font() = default;
 
@@ -44,11 +42,7 @@ float Font::toDistance(float pixels, float size) const noexcept {
 }
 
 std::shared_ptr<const Layout> Font::layout(std::string_view text, const Style& style) {
-    if (std::shared_ptr<const Layout> cached = layouts->find(text, style)) {
-        return cached;
-    }
-
-    return layouts->store(text, style, TextFit::layout(style, [this, text](const Style& laid) { return LayoutBuilder::layoutPlainText(text, laid, nullptr, this); }));
+    return layouts->layout(text, style);
 }
 
 math::Vec2 Font::measure(std::string_view text, const Style& style) {

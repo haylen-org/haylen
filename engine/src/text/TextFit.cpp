@@ -5,37 +5,36 @@
 namespace haylen::text {
 
 // Text that fits at its size keeps it, text that does not fit even at the smallest size takes that size, and otherwise the range between the two halves until the largest size that fits is known closely.
-Layout TextFit::layout(const Style& style, const Builder& build) {
-    Style laid = style;
+void TextFit::layout(std::string_view text, const Style& style, const FontFamily* family, Font* font, LayoutBuilder::Workspace& workspace, Layout& laid) {
+    Style fitted = style;
     if (!style.wrap) {
-        laid.maxWidth = 0.0F;
+        fitted.maxWidth = 0.0F;
     }
 
-    Layout full = build(laid);
-    if (style.minScale >= 1.0F || fits(full, style)) {
-        return full;
+    LayoutBuilder::layoutPlainText(text, fitted, family, font, workspace, laid);
+    if (style.minScale >= 1.0F || fits(laid, style)) {
+        return;
     }
 
     float low = style.size * style.minScale;
     float high = style.size;
-    laid.size = low;
-    Layout best = build(laid);
-    if (!fits(best, style)) {
-        return best;
+    fitted.size = low;
+    LayoutBuilder::layoutPlainText(text, fitted, family, font, workspace, laid);
+    if (!fits(laid, style)) {
+        return;
     }
 
+    Layout& tried = workspace.trial;
     for (int step = 0; step < kSteps; ++step) {
-        laid.size = (low + high) * 0.5F;
-        Layout tried = build(laid);
+        fitted.size = (low + high) * 0.5F;
+        LayoutBuilder::layoutPlainText(text, fitted, family, font, workspace, tried);
         if (fits(tried, style)) {
-            low = laid.size;
-            best = std::move(tried);
+            low = fitted.size;
+            std::swap(laid, tried);
         } else {
-            high = laid.size;
+            high = fitted.size;
         }
     }
-
-    return best;
 }
 
 bool TextFit::fits(const Layout& layout, const Style& style) noexcept {

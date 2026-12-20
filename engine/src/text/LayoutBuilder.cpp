@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <numeric>
+#include <optional>
+#include <span>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "haylen/core/Utf8.hpp"
@@ -10,39 +13,119 @@
 
 namespace haylen::text {
 
-LayoutBuilder::LayoutBuilder(const RichTextDocument& source, const RichTextOptions& layoutOptions, const RichTextRegistry& textRegistry) : LayoutBuilder(source, layoutOptions, &textRegistry, layoutOptions.family.get(), nullptr) {}
+LayoutBuilder::LayoutBuilder(const RichTextDocument& source, const RichTextOptions& layoutOptions, const RichTextRegistry& textRegistry, Workspace& storage, Layout& laid) : LayoutBuilder(source, layoutOptions, &textRegistry, layoutOptions.family.get(), nullptr, std::nullopt, storage, laid) {}
 
-LayoutBuilder::LayoutBuilder(const RichTextDocument& source, const RichTextOptions& layoutOptions, const RichTextRegistry* textRegistry, const FontFamily* baseFamily, Font* baseFont) : document(source), options(layoutOptions), registry(textRegistry), family(baseFamily), loneFont(baseFont), styleFonts(source.styles.size()) {}
+LayoutBuilder::LayoutBuilder(const RichTextDocument& source, const RichTextOptions& layoutOptions, const RichTextRegistry* textRegistry, const FontFamily* baseFamily, Font* baseFont, std::optional<std::u32string_view> plain, Workspace& storage, Layout& laid) : document(source), options(layoutOptions), registry(textRegistry), family(baseFamily), loneFont(baseFont), plainText(plain), workspace(storage), layout(laid) {}
 
-// The carriage return of CRLF stays at the end of its paragraph, where it draws nothing, so the characters keep counting the code points of the text.
-Layout LayoutBuilder::layoutPlainText(std::string_view text, const Style& style, const FontFamily* baseFamily, Font* baseFont) {
-    RichTextDocument plain{.styles = {RichTextDocument::Style{.underline = style.underline, .strike = style.strike}}};
-    const std::u32string codePoints = core::Utf8::decode(text);
-    // clang-format off
-    const auto endsParagraph = [&codePoints](std::size_t index) {
-        const bool crlf = codePoints[index] == U'\r' && index + 1 < codePoints.size() && codePoints[index + 1] == U'\n';
-        return Segmenter::isParagraphSeparator(codePoints[index]) && !crlf;
-    };
-    // clang-format on
-
-    std::size_t start = 0;
-    while (start <= codePoints.size()) {
-        std::size_t end = start;
-        while (end < codePoints.size() && !endsParagraph(end)) {
-            ++end;
-        }
-
-        RichTextDocument::Paragraph& paragraph = plain.paragraphs.emplace_back();
-        if (end > start) {
-            paragraph.inlines.push_back({.kind = RichTextDocument::Inline::Kind::Text, .text = codePoints.substr(start, end - start)});
-        }
-
-        start = end + 1;
-    }
+void LayoutBuilder::layoutPlainText(std::string_view text, const Style& style, const FontFamily* baseFamily, Font* baseFont, Workspace& storage, Layout& laid) {
+    RichTextDocument& plain = storage.plain;
+    plain.styles.resize(1);
+    plain.styles.front() = RichTextDocument::Style{.underline = style.underline, .strike = style.strike};
+    core::Utf8::decode(text, storage.plainText);
 
     // A plain layout serves its text in every color, so its lines are white and take the color of the style as they draw.
     const RichTextOptions plainOptions{.size = style.size, .bold = style.bold, .italic = style.italic, .color = math::Color::white(), .maxWidth = style.maxWidth, .balance = style.balance, .align = style.align, .direction = style.direction, .language = style.language, .lineSpacing = style.lineSpacing, .lineHeight = style.lineHeight, .ligatures = style.ligatures, .code = style.code};
-    return LayoutBuilder(plain, plainOptions, nullptr, baseFamily, baseFont).build();
+    LayoutBuilder(plain, plainOptions, nullptr, baseFamily, baseFont, storage.plainText, storage, laid).build();
+}
+
+// A paragraph of plain text ends before its separator, and the carriage return of CRLF stays at the end of its paragraph, where it draws nothing, so the characters keep counting the code points of the text.
+std::size_t LayoutBuilder::findParagraphEnd(std::u32string_view text, std::size_t start) noexcept {
+    std::size_t end = start;
+    while (end < text.size()) {
+        const bool crlf = text[end] == U'\r' && end + 1 < text.size() && text[end + 1] == U'\n';
+        if (Segmenter::isParagraphSeparator(text[end]) && !crlf) {
+            break;
+        }
+
+        ++end;
+    }
+
+    return end;
+}
+
+void LayoutBuilder::Source::clear() noexcept {
+    text.clear();
+    styles.clear();
+    objects.clear();
+    pauses.clear();
+}
+
+void LayoutBuilder::Flow::clear() noexcept {
+    text.clear();
+    dropCapText.clear();
+    rightToLeft = false;
+    pieces.clear();
+    glyphs.clear();
+    lines.clear();
+    order.clear();
+    dropCap.clear();
+    dropCapOrder.clear();
+    marker.clear();
+    markerOrder.clear();
+    dropCapAscent = 0.0F;
+    dropCapDescent = 0.0F;
+    dropCapCapHeight = 0.0F;
+    dropCapBaseline = 0.0F;
+    dropCapReach = 0.0F;
+    dropCapShift = 0.0F;
+    hangShift = 0.0F;
+    emptyAscent = 0.0F;
+    emptyDescent = 0.0F;
+    naturalWidth = 0.0F;
+    minimumWidth = 0.0F;
+}
+
+void LayoutBuilder::Block::clear() noexcept {
+    paragraph = nullptr;
+    flow.clear();
+    table.reset();
+    height = 0.0F;
+    trailing = 0.0F;
+    naturalWidth = 0.0F;
+    minimumWidth = 0.0F;
+}
+
+LayoutBuilder::Block& LayoutBuilder::Blocks::add() {
+    if (count == items.size()) {
+        items.emplace_back();
+    }
+
+    Block& block = items[count++];
+    block.clear();
+    return block;
+}
+
+void LayoutBuilder::Blocks::clear() noexcept {
+    count = 0;
+}
+
+const LayoutBuilder::Block* LayoutBuilder::Blocks::begin() const noexcept {
+    return items.data();
+}
+
+const LayoutBuilder::Block* LayoutBuilder::Blocks::end() const noexcept {
+    return items.data() + count;
+}
+
+const LayoutBuilder::Block& LayoutBuilder::Blocks::back() const noexcept {
+    return items[count - 1];
+}
+
+void LayoutBuilder::clear(Layout& laid) noexcept {
+    laid.looks.clear();
+    laid.glyphs.clear();
+    laid.boxes.clear();
+    laid.images.clear();
+    laid.links.clear();
+    laid.hints.clear();
+    laid.characters.clear();
+    laid.lines.clear();
+    laid.size = {};
+    laid.minimumWidth = 0.0F;
+    laid.lineCount = 0;
+    laid.waitingForImages = false;
+    laid.waitingForFonts = false;
+    laid.families.clear();
 }
 
 float LayoutBuilder::getIndentUnit() const noexcept {
@@ -82,7 +165,7 @@ float LayoutBuilder::alignOffset(Alignment align, float room, float width) noexc
 }
 
 const LayoutBuilder::StyleFont& LayoutBuilder::getStyleFont(std::size_t style) {
-    std::optional<StyleFont>& cached = styleFonts[style];
+    std::optional<StyleFont>& cached = workspace.styleFonts[style];
     if (cached) {
         return *cached;
     }
@@ -119,8 +202,8 @@ const LayoutBuilder::StyleFont& LayoutBuilder::getStyleFont(std::size_t style) {
 // Synthetic bold spreads the glyphs of a distance field font along their baselines by its weight, which keeps at least half the width of the counter of the letter o, so a heavy face keeps its holes open, and draws a bitmap font twice one native pixel apart.
 std::size_t LayoutBuilder::getLook(std::size_t style, const FontFamily::Selection& face) {
     const auto key = std::make_pair(style, static_cast<const Font*>(face.font));
-    if (const auto found = looks.find(key); found != looks.end()) {
-        return found->second;
+    if (const auto found = std::ranges::find(workspace.looks, key); found != workspace.looks.end()) {
+        return static_cast<std::size_t>(found - workspace.looks.begin());
     }
 
     const RichTextDocument::Style& described = document.styles[style];
@@ -152,7 +235,7 @@ std::size_t LayoutBuilder::getLook(std::size_t style, const FontFamily::Selectio
     look.gradient = described.gradient;
 
     layout.looks.push_back(look);
-    looks.emplace(key, layout.looks.size() - 1);
+    workspace.looks.push_back(key);
     return layout.looks.size() - 1;
 }
 
@@ -178,13 +261,16 @@ void LayoutBuilder::shapeRun(const Source& source, std::size_t begin, std::size_
     const float factor = font.size / drawing.getNativeSize();
 
     // Code keeps a glyph for every letter, so it never takes ligatures.
+    std::vector<Font::ShapedGlyph>& shapedGlyphs = workspace.shapedGlyphs;
     shapedGlyphs.clear();
     const bool ligatures = options.ligatures && !isCode(style);
     drawing.shape({.text = source.text, .begin = begin, .end = end, .script = script, .language = options.language, .rightToLeft = level % 2 != 0, .ligatures = ligatures}, shapedGlyphs);
-    std::vector<std::size_t>& byCluster = clusterOrder;
+
+    // The glyphs of a cluster keep their visual order, which sorting by cluster and then by place keeps without the buffer a stable sort takes.
+    std::vector<std::size_t>& byCluster = workspace.clusterOrder;
     byCluster.resize(shapedGlyphs.size());
     std::iota(byCluster.begin(), byCluster.end(), std::size_t{0});
-    std::ranges::stable_sort(byCluster, {}, [this](std::size_t index) { return shapedGlyphs[index].cluster; });
+    std::ranges::sort(byCluster, {}, [&shapedGlyphs](std::size_t index) { return std::make_pair(shapedGlyphs[index].cluster, index); });
 
     std::size_t next = 0;
     while (next < byCluster.size()) {
@@ -231,11 +317,14 @@ bool LayoutBuilder::isCode(std::size_t style) const noexcept {
 }
 
 // Every grapheme cluster picks the font that draws it, spaces and punctuation keeping the font before them, and runs of one style, font, level and script shape together with the whole paragraph as their context. Objects and line breaks stand alone, and a pause stays with the piece after it, so a line never wraps between them. Runs of code break only between their tokens.
-std::vector<LayoutBuilder::Piece> LayoutBuilder::shape(const Source& source, const BidiParagraph& bidi, std::vector<PlacedGlyph>& glyphs) {
+void LayoutBuilder::shape(const Source& source, const BidiParagraph& bidi, std::vector<Piece>& pieces, std::vector<PlacedGlyph>& glyphs) {
     const std::u32string_view text = source.text;
-    const std::vector<std::uint32_t> scripts = Segmenter::getScripts(text);
-    const std::vector<bool> graphemes = Segmenter::getGraphemeStarts(text);
-    std::vector<Segmenter::Break> breaks = Segmenter::getLineBreaks(text, options.language);
+    std::vector<std::uint32_t>& scripts = workspace.scripts;
+    std::vector<bool>& graphemes = workspace.graphemes;
+    std::vector<Segmenter::Break>& breaks = workspace.breaks;
+    workspace.segmenter.findScripts(text, scripts);
+    workspace.segmenter.findGraphemeStarts(text, graphemes);
+    workspace.segmenter.findLineBreaks(text, options.language, breaks);
     for (std::size_t codeBegin = 0; codeBegin < text.size();) {
         std::size_t codeEnd = codeBegin;
         while (codeEnd < text.size() && isCode(source.styles[codeEnd])) {
@@ -250,7 +339,7 @@ std::vector<LayoutBuilder::Piece> LayoutBuilder::shape(const Source& source, con
     }
 
     // A code point makes at most one piece and most often one glyph, so the lists take their room once.
-    std::vector<Piece> pieces;
+    pieces.clear();
     pieces.reserve(text.size() + source.pauses.size());
     glyphs.reserve(glyphs.size() + text.size());
     std::size_t nextPause = 0;
@@ -271,8 +360,7 @@ std::vector<LayoutBuilder::Piece> LayoutBuilder::shape(const Source& source, con
     };
     // clang-format on
 
-    std::vector<Piece> shaped;
-    shaped.reserve(text.size());
+    std::vector<Piece>& shaped = workspace.shaped;
     std::size_t runBegin = 0;
     FontFamily::Selection runFace;
     Font* previous = nullptr;
@@ -341,8 +429,6 @@ std::vector<LayoutBuilder::Piece> LayoutBuilder::shape(const Source& source, con
     for (; nextPause < source.pauses.size(); ++nextPause) {
         pieces.push_back({.kind = Piece::Kind::Pause, .begin = text.size(), .end = text.size(), .pause = source.pauses[nextPause].second});
     }
-
-    return pieces;
 }
 
 // Centered objects center on the middle of the text of their style, and top and bottom ones take their place once the line knows its height.
@@ -416,10 +502,16 @@ LayoutBuilder::Piece LayoutBuilder::measureImage(const RichTextDocument::Inline&
 
 // A drop cap or a list marker reads in the direction of its paragraph and never wraps, so it keeps its pieces in reading order and the order they stand in from the left.
 void LayoutBuilder::shapeAside(Flow& flow, std::u32string_view text, std::size_t style, std::vector<Piece>& pieces, std::vector<std::size_t>& order) {
-    const Source source{.text = std::u32string(text), .styles = std::vector<std::size_t>(text.size(), style)};
-    const BidiParagraph bidi(source.text, flow.rightToLeft ? Direction::RightToLeft : Direction::LeftToRight);
-    pieces = shape(source, bidi, flow.glyphs);
-    order = orderPieces(pieces, 0, pieces.size(), bidi);
+    Source& source = workspace.aside;
+    source.clear();
+    source.text.assign(text);
+    source.styles.assign(text.size(), style);
+
+    BidiParagraph& bidi = workspace.asideBidi;
+    bidi.analyze(source.text, flow.rightToLeft ? Direction::RightToLeft : Direction::LeftToRight);
+    shape(source, bidi, pieces, flow.glyphs);
+    order.clear();
+    orderPieces(pieces, 0, pieces.size(), bidi, order);
 }
 
 // A line may wrap, or must end, before a piece where the Unicode line breaking rules say so, and a pause stays with what follows it, so the line breaks before the pause.
@@ -432,9 +524,8 @@ bool LayoutBuilder::isBreak(Segmenter::Break kind) noexcept {
     return kind == Segmenter::Break::Allowed || kind == Segmenter::Break::Mandatory;
 }
 
-// The drawable pieces of a line from left to right: the runs of the line in the order the bidirectional algorithm shows them, each read forward or backward by the direction of its level.
-std::vector<std::size_t> LayoutBuilder::orderPieces(const std::vector<Piece>& pieces, std::size_t begin, std::size_t end, const BidiParagraph& bidi) {
-    std::vector<std::size_t> order;
+// Adds the drawable pieces of a line from left to right to the order: the runs of the line in the order the bidirectional algorithm shows them, each read forward or backward by the direction of its level.
+void LayoutBuilder::orderPieces(const std::vector<Piece>& pieces, std::size_t begin, std::size_t end, const BidiParagraph& bidi, std::vector<std::size_t>& order) {
     std::size_t first = end;
     std::size_t last = begin;
     for (std::size_t index = begin; index < end; ++index) {
@@ -445,11 +536,12 @@ std::vector<std::size_t> LayoutBuilder::orderPieces(const std::vector<Piece>& pi
     }
 
     if (first >= last) {
-        return order;
+        return;
     }
 
-    order.reserve(last - first);
-    for (const BidiParagraph::Run& run : bidi.getVisualRuns(pieces[first].begin, pieces[last - 1].end)) {
+    std::vector<BidiParagraph::Run>& runs = workspace.runs;
+    bidi.findVisualRuns(pieces[first].begin, pieces[last - 1].end, runs);
+    for (const BidiParagraph::Run& run : runs) {
         const std::size_t start = order.size();
 
         for (std::size_t index = first; index < last; ++index) {
@@ -464,8 +556,6 @@ std::vector<std::size_t> LayoutBuilder::orderPieces(const std::vector<Piece>& pi
             std::reverse(order.begin() + static_cast<std::ptrdiff_t>(start), order.end());
         }
     }
-
-    return order;
 }
 
 void LayoutBuilder::closeLine(Flow& flow, Line& line, float& top) const {
@@ -526,6 +616,7 @@ void LayoutBuilder::breakLines(Flow& flow, float available) {
 // A line that ends its paragraph or a line break and holds one word alone takes the last word of the wrapped line before it, when that line keeps a word of its own and both words fit on the last line, so the lines wrap again with a break before that word.
 void LayoutBuilder::keepLastWords(Flow& flow, float available) {
     const std::vector<Piece>& pieces = flow.pieces;
+    std::vector<std::size_t>& forcedBreaks = workspace.forcedBreaks;
     forcedBreaks.clear();
     for (std::size_t index = 1; index < flow.lines.size(); ++index) {
         const Line& line = flow.lines[index];
@@ -743,32 +834,44 @@ void LayoutBuilder::placeDropCap(Flow& flow) {
     flow.dropCapReach = flow.dropCapBaseline - capitalsTop;
 }
 
-std::vector<LayoutBuilder::Block> LayoutBuilder::measureBlocks(const std::vector<RichTextDocument::Paragraph>& paragraphs, float width) {
-    std::vector<Block> blocks;
-    blocks.reserve(paragraphs.size());
+void LayoutBuilder::measureText(float width, Blocks& blocks) {
+    if (!plainText) {
+        measureBlocks(document.paragraphs, width, blocks);
+        return;
+    }
+
+    blocks.clear();
+    const std::u32string_view text = *plainText;
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const std::size_t end = findParagraphEnd(text, start);
+        measurePlainParagraph(text.substr(start, end - start), width, blocks.add());
+        start = end + 1;
+    }
+}
+
+void LayoutBuilder::measureBlocks(const std::vector<RichTextDocument::Paragraph>& paragraphs, float width, Blocks& blocks) {
+    blocks.clear();
     for (const RichTextDocument::Paragraph& paragraph : paragraphs) {
+        Block& block = blocks.add();
         switch (paragraph.kind) {
         case RichTextDocument::Paragraph::Kind::Text:
-            blocks.push_back(measureParagraph(paragraph, width));
+            measureParagraph(paragraph, width, block);
             break;
         case RichTextDocument::Paragraph::Kind::Rule:
-            blocks.push_back(measureRule(paragraph));
+            measureRule(paragraph, block);
             break;
         case RichTextDocument::Paragraph::Kind::Table:
-            blocks.push_back(measureTable(paragraph, width));
+            measureTable(paragraph, width, block);
             break;
         }
     }
-
-    return blocks;
 }
 
-LayoutBuilder::Block LayoutBuilder::measureParagraph(const RichTextDocument::Paragraph& paragraph, float width) {
-    Block block{.paragraph = &paragraph};
-    Flow& flow = block.flow;
-
+void LayoutBuilder::measureParagraph(const RichTextDocument::Paragraph& paragraph, float width, Block& block) {
     // The paragraph becomes one text, where an object replacement character stands for each image or icon and a line separator for each line break.
-    Source source;
+    Source& source = workspace.source;
+    source.clear();
     for (const RichTextDocument::Inline& item : paragraph.inlines) {
         switch (item.kind) {
         case RichTextDocument::Inline::Kind::Text:
@@ -791,16 +894,33 @@ LayoutBuilder::Block LayoutBuilder::measureParagraph(const RichTextDocument::Par
         }
     }
 
-    const BidiParagraph bidi(source.text, getDirection(paragraph));
+    measureFlow(paragraph, paragraph.inlines.empty() ? std::nullopt : std::optional(paragraph.inlines.front().style), width, block);
+}
+
+// A paragraph of plain text takes the one style of the text and the settings of a paragraph of rich text without any of its own.
+void LayoutBuilder::measurePlainParagraph(std::u32string_view text, float width, Block& block) {
+    Source& source = workspace.source;
+    source.clear();
+    source.text.assign(text);
+    source.styles.assign(text.size(), 0);
+    measureFlow(workspace.plainParagraph, text.empty() ? std::nullopt : std::optional<std::size_t>(0), width, block);
+}
+
+// An empty line is as tall as the text of its paragraph would be, in the style of its first part, or as the base text when it has none.
+void LayoutBuilder::measureFlow(const RichTextDocument::Paragraph& paragraph, std::optional<std::size_t> firstStyle, float width, Block& block) {
+    block.paragraph = &paragraph;
+    Flow& flow = block.flow;
+    const Source& source = workspace.source;
+    BidiParagraph& bidi = workspace.bidi;
+    bidi.analyze(source.text, getDirection(paragraph));
     flow.rightToLeft = bidi.isRightToLeft();
-    flow.pieces = shape(source, bidi, flow.glyphs);
+    shape(source, bidi, flow.pieces, flow.glyphs);
     flow.text = source.text;
 
-    // An empty line is as tall as the text of its paragraph would be, or as the base text when it has none.
     const Font* emptyFont = family != nullptr ? family->getFaces().regular.get() : loneFont;
     float emptySize = options.size * options.scale;
-    if (!paragraph.inlines.empty()) {
-        const StyleFont& first = getStyleFont(paragraph.inlines.front().style);
+    if (firstStyle) {
+        const StyleFont& first = getStyleFont(*firstStyle);
         emptyFont = first.face.font;
         emptySize = first.size;
     }
@@ -832,7 +952,9 @@ LayoutBuilder::Block LayoutBuilder::measureParagraph(const RichTextDocument::Par
     breakLines(flow, width > 0.0F ? std::max(width - indent, 1.0F) : 0.0F);
 
     for (Line& line : flow.lines) {
-        line.order = orderPieces(flow.pieces, line.begin, line.end, bidi);
+        line.orderBegin = flow.order.size();
+        orderPieces(flow.pieces, line.begin, line.end, bidi, flow.order);
+        line.orderEnd = flow.order.size();
         flow.naturalWidth = std::max(flow.naturalWidth, line.shift + line.width);
     }
 
@@ -847,10 +969,9 @@ LayoutBuilder::Block LayoutBuilder::measureParagraph(const RichTextDocument::Par
     block.trailing = linesHeight >= dropCapBottom ? (last.ascent + last.descent) * (options.lineSpacing - 1.0F) : 0.0F;
     block.naturalWidth = indent + flow.naturalWidth;
     block.minimumWidth = indent + std::max(flow.minimumWidth, flow.dropCapShift);
-    return block;
 }
 
-void LayoutBuilder::takeTallest(const std::vector<Block>& blocks) {
+void LayoutBuilder::takeTallest(const Blocks& blocks) {
     for (const Block& block : blocks) {
         for (const Line& line : block.flow.lines) {
             uniformAscent = std::max(uniformAscent, line.ascent);
@@ -861,33 +982,36 @@ void LayoutBuilder::takeTallest(const std::vector<Block>& blocks) {
             continue;
         }
 
-        for (const std::vector<Block>& cell : block.table->cells) {
+        for (const Blocks& cell : block.table->cells) {
             takeTallest(cell);
         }
     }
 }
 
-LayoutBuilder::Block LayoutBuilder::measureRule(const RichTextDocument::Paragraph& paragraph) {
+void LayoutBuilder::measureRule(const RichTextDocument::Paragraph& paragraph, Block& block) const {
     const float margin = options.size * options.scale * kRuleMarginEms;
-    return {.paragraph = &paragraph, .height = paragraph.ruleThickness * options.scale + margin * 2.0F};
+    block.paragraph = &paragraph;
+    block.height = paragraph.ruleThickness * options.scale + margin * 2.0F;
 }
 
 // Columns take the width their content wants. When the table would be wider than the text, each column gives up room in proportion to how far it can shrink before its widest word no longer fits. A table reads in the direction of its first paragraph unless it has its own, so its first column stands at the right of a right-to-left table.
-LayoutBuilder::Block LayoutBuilder::measureTable(const RichTextDocument::Paragraph& paragraph, float width) {
+void LayoutBuilder::measureTable(const RichTextDocument::Paragraph& paragraph, float width, Block& block) {
     const RichTextDocument::Table& table = document.tables[paragraph.table];
     const std::size_t columns = table.columns;
     std::vector<float> natural(columns, 0.0F);
     std::vector<float> minimum(columns, 0.0F);
     std::optional<bool> firstRightToLeft;
+    Blocks unbounded;
     for (std::size_t index = 0; index < table.cells.size(); ++index) {
         const RichTextDocument::Cell& cell = table.cells[index];
         const float padding = cell.padding * options.scale * 2.0F;
-        for (const Block& block : measureBlocks(cell.paragraphs, 0.0F)) {
-            natural[index % columns] = std::max(natural[index % columns], block.naturalWidth + padding);
-            minimum[index % columns] = std::max(minimum[index % columns], block.minimumWidth + padding);
+        measureBlocks(cell.paragraphs, 0.0F, unbounded);
+        for (const Block& measured : unbounded) {
+            natural[index % columns] = std::max(natural[index % columns], measured.naturalWidth + padding);
+            minimum[index % columns] = std::max(minimum[index % columns], measured.minimumWidth + padding);
 
-            if (!firstRightToLeft && block.paragraph->kind == RichTextDocument::Paragraph::Kind::Text) {
-                firstRightToLeft = block.flow.rightToLeft;
+            if (!firstRightToLeft && measured.paragraph->kind == RichTextDocument::Paragraph::Kind::Text) {
+                firstRightToLeft = measured.flow.rightToLeft;
             }
         }
     }
@@ -908,10 +1032,11 @@ LayoutBuilder::Block LayoutBuilder::measureTable(const RichTextDocument::Paragra
     for (std::size_t index = 0; index < table.cells.size(); ++index) {
         const RichTextDocument::Cell& cell = table.cells[index];
         const float padding = cell.padding * options.scale * 2.0F;
-        std::vector<Block> blocks = measureBlocks(cell.paragraphs, std::max(laid.columns[index % columns] - padding, 1.0F));
+        Blocks& blocks = laid.cells.emplace_back();
+        measureBlocks(cell.paragraphs, std::max(laid.columns[index % columns] - padding, 1.0F), blocks);
         float height = padding;
-        for (const Block& block : blocks) {
-            height += block.height;
+        for (const Block& measured : blocks) {
+            height += measured.height;
         }
 
         if (!blocks.empty()) {
@@ -919,27 +1044,29 @@ LayoutBuilder::Block LayoutBuilder::measureTable(const RichTextDocument::Paragra
         }
 
         laid.rows[index / columns] = std::max(laid.rows[index / columns], height);
-        laid.cells.push_back(std::move(blocks));
     }
 
-    Block block{.paragraph = &paragraph};
+    block.paragraph = &paragraph;
     block.height = std::accumulate(laid.rows.begin(), laid.rows.end(), 0.0F);
     block.naturalWidth = indent + std::accumulate(laid.columns.begin(), laid.columns.end(), 0.0F);
     block.minimumWidth = indent + minimumSum;
     block.table = std::move(laid);
-    return block;
 }
 
-Layout LayoutBuilder::build() {
+void LayoutBuilder::build() {
+    clear(layout);
+    workspace.styleFonts.assign(document.styles.size(), std::nullopt);
+    workspace.looks.clear();
     if (options.family) {
         layout.families.push_back(options.family);
     }
 
     // Uniform lines take the tallest ascent and the tallest descent of every line of the text, table cells included, so the text breaks into lines again once it knows them.
-    std::vector<Block> blocks = measureBlocks(document.paragraphs, options.maxWidth);
+    Blocks& blocks = workspace.blocks;
+    measureText(options.maxWidth, blocks);
     if (options.lineHeight == LineHeight::Uniform) {
         takeTallest(blocks);
-        blocks = measureBlocks(document.paragraphs, options.maxWidth);
+        measureText(options.maxWidth, blocks);
     }
 
     float width = std::max(options.maxWidth, 0.0F);
@@ -962,10 +1089,9 @@ Layout LayoutBuilder::build() {
     layout.characters.reserve(characters);
 
     layout.size = {width, emitBlocks(blocks, {}, width)};
-    return std::move(layout);
 }
 
-float LayoutBuilder::emitBlocks(const std::vector<Block>& blocks, math::Vec2 origin, float width) {
+float LayoutBuilder::emitBlocks(const Blocks& blocks, math::Vec2 origin, float width) {
     float y = origin.y;
     for (const Block& block : blocks) {
         switch (block.paragraph->kind) {
@@ -1002,7 +1128,8 @@ void LayoutBuilder::emitParagraph(const Block& block, math::Vec2 origin, float w
     const std::size_t textStart = textOffset + flow.dropCapText.size();
 
     // The drop cap reads first and stands at the top of the paragraph.
-    std::vector<std::size_t> dropCharacters(flow.dropCap.size());
+    std::vector<std::size_t>& dropCharacters = workspace.dropCharacters;
+    dropCharacters.assign(flow.dropCap.size(), 0);
     float dropWidth = 0.0F;
     for (std::size_t index = 0; index < flow.dropCap.size(); ++index) {
         dropCharacters[index] = addCharacter(flow.dropCap[index], textOffset, rightToLeft);
@@ -1029,7 +1156,8 @@ void LayoutBuilder::emitParagraph(const Block& block, math::Vec2 origin, float w
         const float lineHeight = line.ascent + line.descent;
 
         // Characters take their numbers in reading order before the line places them.
-        std::vector<std::size_t> characters(line.end - line.begin, 0);
+        std::vector<std::size_t>& characters = workspace.characters;
+        characters.assign(line.end - line.begin, 0);
         const std::size_t firstCharacter = layout.characters.size();
 
         for (std::size_t index = line.begin; index < line.end; ++index) {
@@ -1071,9 +1199,9 @@ void LayoutBuilder::emitParagraph(const Block& block, math::Vec2 origin, float w
             }
         }
 
-        std::vector<Placed> placed;
-        placed.reserve(line.order.size());
-        for (const std::size_t index : line.order) {
+        std::vector<Placed>& placed = workspace.placed;
+        placed.clear();
+        for (const std::size_t index : std::span(flow.order).subspan(line.orderBegin, line.orderEnd - line.orderBegin)) {
             const Piece& piece = flow.pieces[index];
             const std::size_t character = characters[index - line.begin];
             emitPiece(flow, flow.text, piece, {x, baseline}, lineTop, lineHeight, character);
