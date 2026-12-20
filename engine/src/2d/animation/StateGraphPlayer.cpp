@@ -3,8 +3,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/animation/AnimatedBatch.hpp"
 #include "haylen/2d/animation/Animator.hpp"
+#include "haylen/2d/animation/BatchAnimator2D.hpp"
 #include "haylen/2d/animation/Skeleton.hpp"
 
 namespace haylen::animation2d {
@@ -14,7 +14,7 @@ StateGraphPlayer::StateGraphPlayer(std::shared_ptr<const StateGraph> stateGraph,
         throw std::invalid_argument("A state graph player needs an animator or an animated batch.");
     }
 
-    if (const auto* sprite = std::get_if<BatchSprite>(&target); sprite != nullptr && (!sprite->batch || sprite->index >= sprite->batch->size())) {
+    if (const auto* member = std::get_if<BatchMember>(&target); member != nullptr && (!member->animator || member->index >= member->animator->size())) {
         throw std::invalid_argument("A state graph player needs a sprite of its animated batch.");
     }
 
@@ -93,8 +93,8 @@ bool StateGraphPlayer::hasAnimation(const std::string& name) const {
         return (*animator)->has(name);
     }
 
-    if (const auto* sprite = std::get_if<BatchSprite>(&target)) {
-        return sprite->batch->hasAnimation(name);
+    if (const auto* member = std::get_if<BatchMember>(&target)) {
+        return member->animator->hasAnimation(name);
     }
 
     return std::get<SkeletonTrack>(target).skeleton->getData().findAnimation(name) != nullptr;
@@ -105,8 +105,8 @@ float StateGraphPlayer::getTargetTime() const {
         return (*animator)->getTime();
     }
 
-    if (const auto* sprite = std::get_if<BatchSprite>(&target)) {
-        return sprite->batch->getTime(sprite->index);
+    if (const auto* member = std::get_if<BatchMember>(&target)) {
+        return member->animator->getTime(member->index);
     }
 
     const SkeletonTrack& track = std::get<SkeletonTrack>(target);
@@ -118,8 +118,8 @@ float StateGraphPlayer::getTargetCycle() const {
         return (*animator)->getAnimation(playing).getCycleDuration();
     }
 
-    if (const auto* sprite = std::get_if<BatchSprite>(&target)) {
-        return sprite->batch->getCycleDuration(sprite->index);
+    if (const auto* member = std::get_if<BatchMember>(&target)) {
+        return member->animator->getCycleDuration(member->index);
     }
 
     return std::get<SkeletonTrack>(target).skeleton->getData().findAnimation(playing)->duration;
@@ -139,11 +139,11 @@ void StateGraphPlayer::playOnTarget(const std::string& name, bool keepTime, floa
         return;
     }
 
-    if (const auto* sprite = std::get_if<BatchSprite>(&target)) {
-        sprite->batch->play(sprite->index, name, true);
+    if (const auto* member = std::get_if<BatchMember>(&target)) {
+        member->animator->play(member->index, name, true);
 
         if (keepTime) {
-            sprite->batch->seek(sprite->index, time);
+            member->animator->seek(member->index, time);
         }
 
         return;

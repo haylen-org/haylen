@@ -805,6 +805,43 @@ class Knights final {
 };
 ```
 
+## Animated batches
+
+An animated batch draws a crowd of sprites of one texture that each play an animation of a shared set, such as villagers, bullets or coins. The class `graphics2d::AnimatedBatch2D` is a sprite batch with an `animation2d::BatchAnimator2D`, which plays the animations of the sprites with their own time and speed, as the [animation guide](animation.md#animated-batches) explains. The method `getAnimator()` returns that animator, whose `update(deltaSeconds, jobs)` advances every sprite and whose `play`, `seek` and `completed` act on the sprites by their index. Every time a sprite comes to show another frame, the batch writes the source, size and pivot of that frame into its sprite, scaled by the scale of the sprite and mirrored where it flips, as `AtlasRegion2D` does. The method `draw(renderer, order)` then draws every sprite in one call. The animations of a batch share its texture, and an animation of another texture raises `std::invalid_argument`. A batch stays where it was made, since its animator reports the frames to it. In Lua, `animation2d.newAnimatedBatch` makes one, as the [`haylen.animation2d` reference](../lua-api/animation2d.md#animatedbatch) shows.
+
+```cpp
+#include "haylen/2d/animation/Animation.hpp"
+#include "haylen/2d/graphics/AnimatedBatch2D.hpp"
+#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/graphics/Texture.hpp"
+
+class Crowd final {
+  public:
+    explicit Crowd(const haylen::graphics::Texture& sheet) : villagers(sheet) {
+        villagers.addAnimation("walk", haylen::animation2d::Animation::fromGrid(sheet, {.frameSize = {32.0F, 32.0F}, .framesPerSecond = 10.0F}));
+        for (int index = 0; index < 2000; ++index) {
+            const float x = static_cast<float>(index % 50) * 40.0F;
+            const float y = static_cast<float>(index / 50) * 40.0F;
+            (void)villagers.add({.position = {x, y}}, "walk", 0.8F + static_cast<float>(index % 5) * 0.1F);
+        }
+    }
+
+    void update(float deltaSeconds, haylen::core::JobSystem& jobs) {
+        villagers.getAnimator().update(deltaSeconds, &jobs);
+    }
+
+    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera& camera) const {
+        renderer.beginWorld(camera);
+        villagers.draw(renderer, {.layer = 1});
+    }
+
+  private:
+    haylen::graphics2d::AnimatedBatch2D villagers;
+};
+```
+
 ## Recoloring by parts
 
 Recoloring by parts lets one set of images make every outfit of a character. A sprite or a sprite batch whose draw order has a `partMask` draws with the recolor program. The base is a white or gray sprite. The mask is a texture with the layout of the base. It marks every part in red, green, blue or yellow, such as the hat, the shirt, the trousers and the boots.

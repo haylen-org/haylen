@@ -6,7 +6,7 @@
 #include <span>
 #include <string_view>
 
-#include "haylen/2d/animation/AnimatedBatch.hpp"
+#include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/lua/Type.hpp"
 #include "runtime/Owners.hpp"
 
@@ -14,9 +14,9 @@ struct lua_State;
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::animation2d::AnimatedBatch> {
+template <> struct Type<haylen::graphics2d::AnimatedBatch2D> {
     static constexpr const char* kName = "haylen.AnimatedBatch";
-    using Storage = std::shared_ptr<haylen::animation2d::AnimatedBatch>;
+    using Storage = std::shared_ptr<haylen::graphics2d::AnimatedBatch2D>;
 };
 
 } // namespace haylen::lua
@@ -37,11 +37,11 @@ class AnimatedBatchBinding final {
     // The state of the Lua call that advances a batch, where its complete listeners run.
     inline static lua_State* advancing = nullptr;
 
-    [[nodiscard]] static haylen::animation2d::AnimatedBatch& check(lua_State* L);
-    [[nodiscard]] static std::size_t checkIndex(lua_State* L, int index, const haylen::animation2d::AnimatedBatch& batch);
+    [[nodiscard]] static haylen::graphics2d::AnimatedBatch2D& check(lua_State* L);
+    [[nodiscard]] static std::size_t checkIndex(lua_State* L, int index, const haylen::graphics2d::AnimatedBatch2D& batch);
 
     // Applies the animation keys of a sprite table to the sprite at the index.
-    static void readAnimationFields(lua_State* L, int table, haylen::animation2d::AnimatedBatch& batch, std::size_t index);
+    static void readAnimationFields(lua_State* L, int table, haylen::graphics2d::AnimatedBatch2D& batch, std::size_t index);
     template <typename Advance> static void advance(lua_State* L, Advance&& body);
     static void notifyEnded(const lua::Owners::Function& function, lua_State* main, std::span<const std::size_t> ended);
     static void callEnded(const lua::Owners::Function& function, lua_State* state, std::span<const std::size_t> ended, bool reported);

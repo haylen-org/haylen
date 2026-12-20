@@ -91,7 +91,7 @@ void Animation2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
 }
 
 bool Animation2DPlugin::isMoving() const {
-    return animators.any([](const animation2d::Animator& animator) { return animator.isPlaying() && !animator.isFinished() && animator.speed != 0.0F; }) || skeletons.any([](const animation2d::Skeleton& skeleton) { return skeleton.isPlaying(); }) || batches.any([](const animation2d::AnimatedBatch& batch) { return batch.isPlaying(); });
+    return animators.any([](const animation2d::Animator& animator) { return animator.isPlaying() && !animator.isFinished() && animator.speed != 0.0F; }) || skeletons.any([](const animation2d::Skeleton& skeleton) { return skeleton.isPlaying(); }) || batches.any([](const animation2d::BatchAnimator2D& batch) { return batch.isPlaying(); });
 }
 
 void Animation2DPlugin::track(const std::shared_ptr<animation2d::Animator>& animator) {
@@ -102,7 +102,7 @@ void Animation2DPlugin::track(const std::shared_ptr<animation2d::Skeleton>& skel
     skeletons.add(skeleton);
 }
 
-void Animation2DPlugin::track(const std::shared_ptr<animation2d::AnimatedBatch>& batch) {
+void Animation2DPlugin::track(const std::shared_ptr<animation2d::BatchAnimator2D>& batch) {
     batches.add(batch);
 }
 

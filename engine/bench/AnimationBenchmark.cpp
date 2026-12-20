@@ -10,8 +10,9 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/animation/AnimatedBatch.hpp"
 #include "haylen/2d/animation/Animation.hpp"
+#include "haylen/2d/animation/BatchAnimator2D.hpp"
+#include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -84,7 +85,7 @@ class AnimationBenchmark final {
     }
 
     // Fills a batch with 100000 walkers on a grid of 400 columns, 4 units apart.
-    static void addWalkers(animation2d::AnimatedBatch& batch, const graphics::Texture& texture) {
+    static void addWalkers(graphics2d::AnimatedBatch2D& batch, const graphics::Texture& texture) {
         batch.addAnimation("walk", animation2d::Animation::fromGrid(texture, {.frameSize = {32.0F, 32.0F}, .framesPerSecond = 12.0F}));
         batch.reserve(100000);
         for (int index = 0; index < 100000; ++index) {
@@ -93,12 +94,12 @@ class AnimationBenchmark final {
     }
 
     static void measureBatch(core::Engine& engine, const graphics::Texture& texture, bool parallel) {
-        animation2d::AnimatedBatch batch(texture);
+        graphics2d::AnimatedBatch2D batch(texture);
         addWalkers(batch, texture);
         const auto start = std::chrono::steady_clock::now();
 
         for (int frame = 0; frame < kFrames; ++frame) {
-            batch.update(1.0F / 60.0F, parallel ? &engine.getJobs() : nullptr);
+            batch.getAnimator().update(1.0F / 60.0F, parallel ? &engine.getJobs() : nullptr);
         }
 
         report(std::string("Animated batch of 100000 sprites, ") + (parallel ? "job system" : "one thread"), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kFrames);
@@ -106,7 +107,7 @@ class AnimationBenchmark final {
 
     // Times the draw of the batch, which advances on the job system every frame, and the whole frames around it, with a camera that shows every sprite.
     static void measureDraw(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture) {
-        animation2d::AnimatedBatch batch(texture);
+        graphics2d::AnimatedBatch2D batch(texture);
         addWalkers(batch, texture);
         graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         graphics2d::Camera camera;
@@ -119,7 +120,7 @@ class AnimationBenchmark final {
 
         for (int frame = 0; frame < kFrames; ++frame) {
             const auto began = std::chrono::steady_clock::now();
-            batch.update(1.0F / 60.0F, &engine.getJobs());
+            batch.getAnimator().update(1.0F / 60.0F, &engine.getJobs());
             engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();

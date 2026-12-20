@@ -172,7 +172,7 @@ scene.push({
 
 ## Animated batches
 
-An animator costs a few calls from Lua in every frame, which adds up for a crowd of hundreds. An `AnimatedBatch` is a [sprite batch](../lua-api/graphics2d.md#spritebatch) whose sprites each play an animation from a shared set, with their own time, speed and scale. The batch advances every sprite in C++, so a crowd of thousands costs one call to update and one call to draw. Batches of 4096 sprites or more advance on the worker pool.
+An animator costs a few calls from Lua in every frame, which adds up for a crowd of hundreds. An `AnimatedBatch` is a [sprite batch](../lua-api/graphics2d.md#spritebatch) whose sprites each play an animation from a shared set, with their own time, speed and scale. The batch advances every sprite in C++, so a crowd of thousands costs one call to update and one call to draw. Batches of 4096 sprites or more advance on the worker pool. In C++, the batch is `graphics2d::AnimatedBatch2D`, which draws the sprites, and its `animation2d::BatchAnimator2D` plays their animations, as the [graphics guide](graphics.md#animated-batches) shows.
 
 Sprites in a batch are numbered from 1. Removing a sprite renumbers the sprites after it. Listen to the `'complete'` event to learn which sprites finished a one-shot animation, once per update.
 
@@ -396,7 +396,7 @@ The command `haylen engine bench --suite animation` measures this on the headles
 
 ## From C++
 
-The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `Animation`, `SpriteFrame`, `Animator`, `AnimatedBatch`, `StateGraph`, `StateGraphPlayer`, `SkeletonData`, `Skeleton`, `SkeletonAnimation`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. They keep the clips, the poses and the atlas data, and the renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite and `graphics2d::SkeletonRenderer2D` draws the pose of a skeleton, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
+The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `Animation`, `SpriteFrame`, `Animator`, `BatchAnimator2D`, `StateGraph`, `StateGraphPlayer`, `SkeletonData`, `Skeleton`, `SkeletonAnimation`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. They keep the clips, the poses and the atlas data, and the renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite, `graphics2d::AnimatedBatch2D` draws the sprites that a `BatchAnimator2D` plays and `graphics2d::SkeletonRenderer2D` draws the pose of a skeleton, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
 
 ```cpp
 #include "haylen/2d/animation/Animation.hpp"

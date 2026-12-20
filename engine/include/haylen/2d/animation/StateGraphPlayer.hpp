@@ -13,15 +13,15 @@
 
 namespace haylen::animation2d {
 
-class AnimatedBatch;
 class Animator;
+class BatchAnimator2D;
 class Skeleton;
 
-// Runs a state graph on a target that holds the animations its states name: an animator, one sprite of an animated batch, or one track of a skeleton, which crossfades by the fade of each transition, so players on several tracks of one skeleton make layers. A player keeps the values of the parameters and the state, picks the animation of directional states by their vector, and takes the first transition whose source, exit time and condition allow it on each update, consuming the triggers its condition reads. It switches the animations of its target and never advances it, so the target updates as it always does.
+// Runs a state graph on a target that holds the animations its states name: an animator, one member of a batch animator, such as a sprite of an animated batch, or one track of a skeleton, which crossfades by the fade of each transition, so players on several tracks of one skeleton make layers. A player keeps the values of the parameters and the state, picks the animation of directional states by their vector, and takes the first transition whose source, exit time and condition allow it on each update, consuming the triggers its condition reads. It switches the animations of its target and never advances it, so the target updates as it always does.
 class StateGraphPlayer final {
   public:
-    struct BatchSprite {
-        std::shared_ptr<AnimatedBatch> batch;
+    struct BatchMember {
+        std::shared_ptr<BatchAnimator2D> animator;
         std::size_t index = 0;
     };
 
@@ -30,7 +30,7 @@ class StateGraphPlayer final {
         std::size_t track = 0;
     };
 
-    using Target = std::variant<std::shared_ptr<Animator>, BatchSprite, SkeletonTrack>;
+    using Target = std::variant<std::shared_ptr<Animator>, BatchMember, SkeletonTrack>;
 
     // Starts in the initial state. Throws `std::invalid_argument` when the target lacks an animation a state plays.
     StateGraphPlayer(std::shared_ptr<const StateGraph> stateGraph, Target playTarget);

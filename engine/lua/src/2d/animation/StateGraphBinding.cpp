@@ -7,6 +7,7 @@
 #include "2d/animation/AnimatedBatchBinding.hpp"
 #include "2d/animation/SkeletonBinding.hpp"
 #include "haylen/2d/animation/Animator.hpp"
+#include "haylen/2d/animation/BatchAnimator2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -65,7 +66,7 @@ int StateGraphBinding::newPlayer(lua_State* L) {
         luaL_argcheck(L, track >= 1, 3, "tracks are numbered from one");
         target = haylen::animation2d::StateGraphPlayer::SkeletonTrack{.skeleton = lua::Userdata::checkShared<haylen::animation2d::Skeleton>(L, 2), .track = static_cast<std::size_t>(track - 1)};
     } else {
-        const std::shared_ptr<haylen::animation2d::AnimatedBatch>& batch = lua::Userdata::checkShared<haylen::animation2d::AnimatedBatch>(L, 2);
+        const std::shared_ptr<haylen::graphics2d::AnimatedBatch2D>& batch = lua::Userdata::checkShared<haylen::graphics2d::AnimatedBatch2D>(L, 2);
         lua_Integer sprite = 0;
         if (!lua_isnoneornil(L, 3)) {
             luaL_checktype(L, 3, LUA_TTABLE);
@@ -77,7 +78,9 @@ int StateGraphBinding::newPlayer(lua_State* L) {
             return luaL_error(L, "A state graph player of an animated batch needs the number of one of its sprites in \"sprite\".");
         }
 
-        target = haylen::animation2d::StateGraphPlayer::BatchSprite{.batch = batch, .index = static_cast<std::size_t>(sprite - 1)};
+        // The player keeps the batch alive through its animator, which the batch holds.
+        std::shared_ptr<haylen::animation2d::BatchAnimator2D> animator(batch, &batch->getAnimator());
+        target = haylen::animation2d::StateGraphPlayer::BatchMember{.animator = std::move(animator), .index = static_cast<std::size_t>(sprite - 1)};
     }
 
     lua::Userdata::emplace<haylen::animation2d::StateGraphPlayer>(L, std::make_shared<haylen::animation2d::StateGraphPlayer>(graph, std::move(target)));

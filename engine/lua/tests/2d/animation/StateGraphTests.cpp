@@ -5,11 +5,12 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/animation/AnimatedBatch.hpp"
 #include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/Animator.hpp"
+#include "haylen/2d/animation/BatchAnimator2D.hpp"
 #include "haylen/2d/animation/StateGraph.hpp"
 #include "haylen/2d/animation/StateGraphPlayer.hpp"
+#include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -140,20 +141,21 @@ TEST_F(StateGraphTest, PicksDirectionsWithHysteresisAndKeepsTheTime) {
 TEST_F(StateGraphTest, DrivesASpriteOfAnAnimatedBatch) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 16));
-    const auto batch = std::make_shared<haylen::animation2d::AnimatedBatch>(texture);
+    const auto batch = std::make_shared<haylen::graphics2d::AnimatedBatch2D>(texture);
     for (const char* name : {"idle", "walk"}) {
         batch->addAnimation(name, haylen::animation2d::Animation::fromGrid(texture, {.frameSize = {16.0F, 16.0F}}));
     }
 
     (void)batch->add({}, "idle");
     (void)batch->add({}, "idle");
+    const std::shared_ptr<haylen::animation2d::BatchAnimator2D> animator(batch, &batch->getAnimator());
     const auto graph = std::make_shared<haylen::animation2d::StateGraph>(haylen::animation2d::StateGraph::parse(haylen::core::Json::parse(R"({"parameters": {"moving": false}, "states": {"idle": {"animation": "idle"}, "walk": {"animation": "walk"}}, "transitions": [{"from": "idle", "to": "walk", "when": "moving"}]})")));
-    haylen::animation2d::StateGraphPlayer player(graph, haylen::animation2d::StateGraphPlayer::BatchSprite{.batch = batch, .index = 1});
+    haylen::animation2d::StateGraphPlayer player(graph, haylen::animation2d::StateGraphPlayer::BatchMember{.animator = animator, .index = 1});
     player.setBoolean("moving", true);
     player.update(0.0F);
-    EXPECT_EQ(batch->getAnimation(1), "walk");
-    EXPECT_EQ(batch->getAnimation(0), "idle");
-    EXPECT_THROW(haylen::animation2d::StateGraphPlayer(std::make_shared<haylen::animation2d::StateGraph>(haylen::animation2d::StateGraph::parse(haylen::core::Json::parse(kGraph))), haylen::animation2d::StateGraphPlayer::BatchSprite{.batch = batch, .index = 0}), std::invalid_argument);
+    EXPECT_EQ(animator->getAnimation(1), "walk");
+    EXPECT_EQ(animator->getAnimation(0), "idle");
+    EXPECT_THROW(haylen::animation2d::StateGraphPlayer(std::make_shared<haylen::animation2d::StateGraph>(haylen::animation2d::StateGraph::parse(haylen::core::Json::parse(kGraph))), haylen::animation2d::StateGraphPlayer::BatchMember{.animator = animator, .index = 0}), std::invalid_argument);
 }
 
 TEST_F(StateGraphTest, ExplainsBadDescriptions) {

@@ -1,0 +1,204 @@
+#include "haylen/2d/animation/BatchAnimator2D.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/core/JobSystem.hpp"
+
+namespace haylen::animation2d {
+
+void BatchAnimator2D::addAnimation(std::string name, Animation animation) {
+    if (name.empty() || animation.frames.empty()) {
+        throw std::invalid_argument("An animation of an animated batch needs a name and at least one frame.");
+    }
+
+    animation.validate();
+
+    if (!animations.empty() && animation.countsTicks() != ticks) {
+        throw std::invalid_argument("The animations of an animated batch all count seconds or all count ticks.");
+    }
+
+    ticks = animation.countsTicks();
+
+    const auto found = std::ranges::find(names, name);
+    if (found != names.end()) {
+        const auto slot = static_cast<std::size_t>(found - names.begin());
+        animations[slot] = std::move(animation);
+        for (std::size_t index = 0; index < states.size(); ++index) {
+            if (states[index].animation == slot) {
+                states[index].frame = static_cast<std::uint32_t>(animations[slot].frameAt(states[index].time));
+                reportFrame(index);
+            }
+        }
+
+        return;
+    }
+
+    names.push_back(std::move(name));
+    animations.push_back(std::move(animation));
+}
+
+bool BatchAnimator2D::hasAnimation(std::string_view name) const noexcept {
+    return std::ranges::find(names, name) != names.end();
+}
+
+std::vector<std::string> BatchAnimator2D::getAnimationNames() const {
+    return names;
+}
+
+std::uint32_t BatchAnimator2D::findAnimation(std::string_view name) const {
+    const auto found = std::ranges::find(names, name);
+    if (found == names.end()) {
+        throw std::invalid_argument("The animation \"" + std::string(name) + "\" does not exist in this animated batch.");
+    }
+
+    return static_cast<std::uint32_t>(found - names.begin());
+}
+
+void BatchAnimator2D::check(std::size_t index) const {
+    if (index >= states.size()) {
+        throw std::out_of_range("Animated batch index is out of range.");
+    }
+}
+
+std::size_t BatchAnimator2D::add(std::string_view animation, float speed) {
+    const std::uint32_t slot = findAnimation(animation);
+    states.push_back({.animation = slot, .speed = speed});
+    return states.size() - 1;
+}
+
+void BatchAnimator2D::remove(std::size_t index) {
+    check(index);
+    states.erase(states.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
+void BatchAnimator2D::clear() noexcept {
+    states.clear();
+    endedMembers.clear();
+}
+
+void BatchAnimator2D::reserve(std::size_t count) {
+    states.reserve(count);
+}
+
+void BatchAnimator2D::play(std::size_t index, std::string_view animation, bool restart) {
+    check(index);
+    const std::uint32_t slot = findAnimation(animation);
+    State& state = states[index];
+    if (state.animation == slot && !restart) {
+        return;
+    }
+
+    state = {.animation = slot, .speed = state.speed};
+    reportFrame(index);
+}
+
+const std::string& BatchAnimator2D::getAnimation(std::size_t index) const {
+    check(index);
+    return names[states[index].animation];
+}
+
+std::size_t BatchAnimator2D::getFrame(std::size_t index) const {
+    check(index);
+    return states[index].frame;
+}
+
+float BatchAnimator2D::getTime(std::size_t index) const {
+    check(index);
+    return states[index].time;
+}
+
+const SpriteFrame& BatchAnimator2D::getShownFrame(std::size_t index) const {
+    check(index);
+    const State& state = states[index];
+    return animations[state.animation].frames[state.frame];
+}
+
+void BatchAnimator2D::seek(std::size_t index, float value) {
+    check(index);
+    State& state = states[index];
+    state.time = value;
+    state.frame = static_cast<std::uint32_t>(animations[state.animation].frameAt(value));
+    reportFrame(index);
+}
+
+float BatchAnimator2D::getCycleDuration(std::size_t index) const {
+    check(index);
+    return animations[states[index].animation].getCycleDuration();
+}
+
+float BatchAnimator2D::getSpeed(std::size_t index) const {
+    check(index);
+    return states[index].speed;
+}
+
+void BatchAnimator2D::setSpeed(std::size_t index, float value) {
+    check(index);
+    states[index].speed = value;
+}
+
+void BatchAnimator2D::update(float deltaSeconds, core::JobSystem* jobs) {
+    if (ticks) {
+        throw std::logic_error("The animations of the animated batch count ticks, so it advances with \"step\".");
+    }
+
+    advance(deltaSeconds, jobs);
+}
+
+void BatchAnimator2D::step(std::uint32_t count, core::JobSystem* jobs) {
+    if (!ticks && !animations.empty()) {
+        throw std::logic_error("The animations of the animated batch count seconds, so it cannot step by ticks.");
+    }
+
+    advance(static_cast<float>(count), jobs);
+}
+
+void BatchAnimator2D::advance(float amount, core::JobSystem* jobs) {
+    // clang-format off
+    const auto run = [this, amount](std::size_t begin, std::size_t end) {
+        for (std::size_t index = begin; index < end; ++index) {
+            State& state = states[index];
+            const Animation& animation = animations[state.animation];
+            state.time += amount * state.speed;
+            state.justEnded = !state.ended && animation.loop == Animation::Loop::Once && state.time >= animation.getDuration();
+            state.ended = state.ended || state.justEnded;
+            const auto shown = static_cast<std::uint32_t>(animation.frameAt(state.time));
+            if (shown != state.frame) {
+                state.frame = shown;
+                reportFrame(index);
+            }
+        }
+    };
+    // clang-format on
+    if (jobs != nullptr && states.size() >= kParallelMembers) {
+        jobs->parallelFor(0, states.size(), kParallelGrain, run);
+    } else {
+        run(0, states.size());
+    }
+
+    endedMembers.clear();
+    for (std::size_t index = 0; index < states.size(); ++index) {
+        if (states[index].justEnded) {
+            endedMembers.push_back(index);
+        }
+    }
+
+    // A listener may update the batch again, which fills the list anew, so the listeners hear a copy of it.
+    if (!endedMembers.empty()) {
+        const std::vector<std::size_t> ended = endedMembers;
+        completed.emit(ended);
+    }
+}
+
+void BatchAnimator2D::reportFrame(std::size_t index) const {
+    if (onFrame) {
+        onFrame(index);
+    }
+}
+
+bool BatchAnimator2D::isPlaying() const noexcept {
+    return std::ranges::any_of(states, [](const State& state) { return !state.ended && state.speed != 0.0F; });
+}
+
+} // namespace haylen::animation2d
