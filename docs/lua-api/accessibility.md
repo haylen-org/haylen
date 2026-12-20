@@ -207,6 +207,8 @@ Every role reaches the screen readers of every platform as the role that the pla
 
 UIKit and TalkBack have no role for a menu item, so an item of a menu reads as a button there.
 
+ARIA makes the children of a button, a check box, a switch, a radio button, a tab, a slider, a progress bar and an image presentational, so a screen reader reads such an element as one, and its children are not elements of their own on the web.
+
 ## What follows the settings
 
 The engine follows the settings on its own where it can, and leaves the rest to the app.

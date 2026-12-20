@@ -1003,7 +1003,9 @@ class HaylenAccessibilityMirror {
         node.addEventListener("click", () => this.clicked(node));
         node.addEventListener("focus", () => this.focusedNode(node));
         node.addEventListener("keydown", (event) => this.keyDown(node, event));
+        // The content box has no role of its own, so the children of a list or a menu are its items in the tree of the screen reader.
         const content = document.createElement("div");
+        content.setAttribute("role", "none");
         content.style.cssText = "position:absolute;width:0;height:0;margin:0;padding:0;";
         node.appendChild(content);
         node.haylenId = element.id;
@@ -1088,23 +1090,90 @@ class HaylenAccessibilityMirror {
         node.haylenContent.style.top = -element.offset[1] * scale + "px";
     }
 
-    // Whether the element of the page comes before another among the children of their parent, by their order and then by their id.
-    static precedes(node, other) {
+    // Compares two elements of the page among the children of their parent, by their order and then by their id.
+    static compare(node, other) {
         const element = node.haylenElement;
         const sibling = other.haylenElement;
-        return element.order !== sibling.order ? element.order < sibling.order : element.id < sibling.id;
+        return element.order !== sibling.order ? element.order - sibling.order : element.id - sibling.id;
     }
 
-    // Puts an element of the page among the children of its parent in their order, past the live regions of the layer.
-    insert(node) {
-        const parentId = node.haylenElement.parent;
-        const parent = parentId === 0 ? this.layer : this.nodes.get(parentId).haylenContent;
-        let next = parent.firstChild;
-        while (next !== null && (next.haylenElement === undefined || HaylenAccessibilityMirror.precedes(next, node))) {
-            next = next.nextSibling;
+    // The positions of a longest run of growing ranks among the positions given in their order, found by patience sorting.
+    static growing(positions, ranks) {
+        const tails = [];
+        const previous = new Array(positions.length);
+        for (let place = 0; place < positions.length; ++place) {
+            const rank = ranks[positions[place]];
+            let low = 0;
+            let high = tails.length;
+            while (low < high) {
+                const middle = (low + high) >> 1;
+                if (ranks[positions[tails[middle]]] < rank) {
+                    low = middle + 1;
+                } else {
+                    high = middle;
+                }
+            }
+
+            previous[place] = low > 0 ? tails[low - 1] : -1;
+            tails[low] = place;
         }
 
-        parent.insertBefore(node, next);
+        const run = [];
+        for (let place = tails.length > 0 ? tails[tails.length - 1] : -1; place >= 0; place = previous[place]) {
+            run.push(positions[place]);
+        }
+
+        return run;
+    }
+
+    // The positions of the children that keep their places: a longest run of children that already lie in their order, which always holds the child with the focus of the page.
+    static staying(ranks, focused) {
+        const all = Array.from(ranks.keys());
+        if (focused < 0) {
+            return HaylenAccessibilityMirror.growing(all, ranks);
+        }
+
+        const before = all.filter((position) => position < focused && ranks[position] < ranks[focused]);
+        const after = all.filter((position) => position > focused && ranks[position] > ranks[focused]);
+        const run = HaylenAccessibilityMirror.growing(before, ranks);
+        run.push(focused);
+        return run.concat(HaylenAccessibilityMirror.growing(after, ranks));
+    }
+
+    // Moves an element of the page before another child of its holder, or to its end, through `moveBefore` where the browser has it, which keeps the focus and the state of what moves, and an element that joins from outside the page, such as one that just came, joins through `insertBefore`.
+    static move(holder, node, next) {
+        if (typeof holder.moveBefore === "function" && holder.isConnected && node.isConnected) {
+            holder.moveBefore(node, next);
+        } else {
+            holder.insertBefore(node, next);
+        }
+    }
+
+    // Puts the children of a parent in their order with the elements that join it and moves only the children that must move, so the child with the focus of the page stays where it is and the browser keeps the focus without the mirror giving it again. The children of the root lie in the layer past its live regions, and the children of an element in its content box, where a child that leaves for another parent stays until that parent takes it.
+    arrange(parentId, joining) {
+        const holder = parentId === 0 ? this.layer : this.nodes.get(parentId).haylenContent;
+        const children = [];
+        for (let child = holder.firstChild; child !== null; child = child.nextSibling) {
+            if (child.haylenElement !== undefined && child.haylenElement.parent === parentId) {
+                children.push(child);
+            }
+        }
+
+        const ordered = children.concat(joining).sort(HaylenAccessibilityMirror.compare);
+        const ranks = new Map(ordered.map((node, rank) => [node, rank]));
+        const active = document.activeElement;
+        const focused = children.findIndex((child) => child.contains(active));
+        const staying = HaylenAccessibilityMirror.staying(children.map((child) => ranks.get(child)), focused);
+        const kept = new Set(staying.map((position) => children[position]));
+        let next = null;
+        for (let rank = ordered.length - 1; rank >= 0; --rank) {
+            const node = ordered[rank];
+            if (!kept.has(node)) {
+                HaylenAccessibilityMirror.move(holder, node, next);
+            }
+
+            next = node;
+        }
     }
 
     // Covers the canvas with the layer and places every element again when the size of a canvas pixel in CSS pixels changed.
@@ -1146,7 +1215,8 @@ class HaylenAccessibilityMirror {
         }
 
         this.place();
-        const moved = [];
+        // The parents whose children came, left for another parent or changed their order, each with the elements that join it.
+        const arranging = new Map();
         for (const element of changes.elements) {
             let node = this.nodes.get(element.id);
             if (!node) {
@@ -1155,8 +1225,14 @@ class HaylenAccessibilityMirror {
             }
 
             const previous = node.haylenElement;
-            if (previous === null || previous.parent !== element.parent || previous.order !== element.order) {
-                moved.push(node);
+            const joins = previous === null || previous.parent !== element.parent;
+            if (joins || previous.order !== element.order) {
+                const joining = arranging.get(element.parent) ?? [];
+                if (joins) {
+                    joining.push(node);
+                }
+
+                arranging.set(element.parent, joining);
             }
 
             node.haylenElement = element;
@@ -1164,13 +1240,8 @@ class HaylenAccessibilityMirror {
             HaylenAccessibilityMirror.position(node, this.scale);
         }
 
-        // The elements that move leave their places first, so every element joins siblings that already lie in their order.
-        for (const node of moved) {
-            node.remove();
-        }
-
-        for (const node of moved) {
-            this.insert(node);
+        for (const [parentId, joining] of arranging) {
+            this.arrange(parentId, joining);
         }
 
         if (changes.focused !== this.focused) {

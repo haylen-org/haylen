@@ -1,6 +1,7 @@
 #import "platform/apple/HaylenAccessibilityView.h"
 
 #include <optional>
+#include <vector>
 
 #include "haylen/math/Rect.hpp"
 #include "platform/NativeWindow.hpp"
@@ -55,10 +56,11 @@ using haylen::platform::AccessibilityElements;
 #endif
 }
 
-// The view keeps one object for every element id, creates or updates only the elements that the update changed and orders the objects again only when an element came, went or moved, which tells the screen reader that the layout changed, with the element to move to when the focus moved.
+// The view keeps one object for every element id, creates or updates only the elements that the update changed and orders the objects again only when an element came, went or moved, or when the view takes its first elements, whose first update may name only some of them. It tells the screen reader that the layout changed when the objects moved or an element moved its frame or the frames of its children, such as an area that scrolled, with the element to move to when the focus moved.
 - (void)updateElements:(const std::shared_ptr<const AccessibilityElements>&)value changes:(const AccessibilityElements::Changes&)changes {
+    const BOOL fresh = elements != value;
     elements = value;
-    if (changes.replaces) {
+    if (fresh || changes.replaces) {
         [known removeAllObjects];
     }
 
@@ -66,29 +68,27 @@ using haylen::platform::AccessibilityElements;
         [known removeObjectForKey:@(id)];
     }
 
+    BOOL moved = NO;
     for (const std::uint64_t id : changes.changed) {
         const std::optional<AccessibilityElements::Entry> entry = elements->find(id);
-        NSNumber* key = @(id);
-        HaylenAccessibilityElement* object = known[key];
+        HaylenAccessibilityElement* object = known[@(id)];
         if (object == nil) {
-            object = [[HaylenAccessibilityElement alloc] initWithIdentifier:id view:self];
-            known[key] = object;
+            object = [self addObjectOf:id];
         }
 
-        [object update:entry->element];
+        moved = [object update:*entry] || moved;
     }
 
-    if (changes.structureChanged) {
-        NSMutableArray<HaylenAccessibilityElement*>* ordered = [NSMutableArray arrayWithCapacity:known.count];
-        [self appendChildrenOf:0 to:ordered];
-        shown = ordered;
+    const BOOL reordered = fresh || changes.structureChanged;
+    if (reordered) {
+        shown = [self objectsOfChildrenOf:0];
     }
 
     const BOOL refocused = changes.focused != focusedId;
     focusedId = changes.focused;
     HaylenAccessibilityElement* target = focusedId != 0 ? known[@(focusedId)] : nil;
 #if TARGET_OS_OSX
-    if (changes.structureChanged) {
+    if (reordered || moved) {
         NSAccessibilityPostNotification(self, NSAccessibilityLayoutChangedNotification);
     }
 
@@ -96,18 +96,59 @@ using haylen::platform::AccessibilityElements;
         NSAccessibilityPostNotification(target, NSAccessibilityFocusedUIElementChangedNotification);
     }
 #else
-    if (changes.structureChanged || (refocused && target != nil)) {
+    if (reordered || moved || (refocused && target != nil)) {
         UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, refocused ? target : nil);
     }
 #endif
 }
 
-// The objects follow the order that a reader moves through the elements, each element before its children.
+- (HaylenAccessibilityElement*)addObjectOf:(std::uint64_t)identifier {
+    HaylenAccessibilityElement* object = [[HaylenAccessibilityElement alloc] initWithIdentifier:identifier view:self];
+    known[@(identifier)] = object;
+    return object;
+}
+
+#if TARGET_OS_OSX
+// The objects of the children of an element, or of the roots for 0, in the order that a reader moves through them. Each object holds the objects of its own children and names its parent, or the view for a root, so AppKit reads lists, menus, areas that scroll and dialogs as the containers of their items. An element that no update named since the view took the elements gets its object here.
+- (NSArray<HaylenAccessibilityElement*>*)objectsOfChildrenOf:(std::uint64_t)parent {
+    id parentObject = parent != 0 ? known[@(parent)] : self;
+    const std::vector<std::uint64_t> children = elements->getChildren(parent);
+    NSMutableArray<HaylenAccessibilityElement*>* objects = [NSMutableArray arrayWithCapacity:children.size()];
+    for (const std::uint64_t id : children) {
+        HaylenAccessibilityElement* object = [self knownObjectOf:id];
+        object.accessibilityParent = parentObject;
+        object.accessibilityChildren = [self objectsOfChildrenOf:id];
+        [objects addObject:object];
+    }
+
+    return objects;
+}
+#else
+// The objects of the descendants of an element, or of the whole tree for 0, in the order that a reader moves through them, each element before its children, since UIKit reads the elements of one container as a flat list. An element that no update named since the view took the elements gets its object here.
+- (NSArray<HaylenAccessibilityElement*>*)objectsOfChildrenOf:(std::uint64_t)parent {
+    NSMutableArray<HaylenAccessibilityElement*>* ordered = [NSMutableArray arrayWithCapacity:known.count];
+    [self appendChildrenOf:parent to:ordered];
+    return ordered;
+}
+
 - (void)appendChildrenOf:(std::uint64_t)parent to:(NSMutableArray<HaylenAccessibilityElement*>*)ordered {
     for (const std::uint64_t id : elements->getChildren(parent)) {
-        [ordered addObject:known[@(id)]];
+        [ordered addObject:[self knownObjectOf:id]];
         [self appendChildrenOf:id to:ordered];
     }
+}
+#endif
+
+- (HaylenAccessibilityElement*)knownObjectOf:(std::uint64_t)identifier {
+    HaylenAccessibilityElement* object = known[@(identifier)];
+    if (object != nil) {
+        return object;
+    }
+
+    const std::optional<AccessibilityElements::Entry> entry = elements->find(identifier);
+    object = [self addObjectOf:identifier];
+    [object update:*entry];
+    return object;
 }
 
 - (CGRect)frameOfElement:(std::uint64_t)identifier {
@@ -169,7 +210,11 @@ using haylen::platform::AccessibilityElements;
     return static_cast<NSInteger>(shown.count);
 }
 
-- (id)accessibilityElementAtIndex:(NSInteger)index {
+- (nullable id)accessibilityElementAtIndex:(NSInteger)index {
+    if (index < 0 || static_cast<NSUInteger>(index) >= shown.count) {
+        return nil;
+    }
+
     return shown[static_cast<NSUInteger>(index)];
 }
 

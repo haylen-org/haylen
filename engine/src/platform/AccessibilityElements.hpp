@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/EnumNames.hpp"
@@ -38,7 +39,7 @@ class AccessibilityElements final {
         bool clipsChildren = false;
     };
 
-    // Applies the changes of an update. Throws `core::ContractError` with `unsupported` for a state, an action, a live region or text runs that the screen readers of the platforms do not take, and with `invalid` for an element without an id or with a role that the contract lacks, which both leave the elements as they were, or for an element under an element that the update leaves out, which leaves no element.
+    // Applies the changes of an update. Throws `core::ContractError` with `unsupported` for a state, an action, a live region or text runs that the screen readers of the platforms do not take, and with `invalid` for an element without an id, with a role that the contract lacks or under an element that the tree lacks once the update is in place, which all leave the elements as they were.
     Changes apply(const AccessibilityClient::Update& update);
 
     [[nodiscard]] std::optional<Entry> find(std::uint64_t id) const;
@@ -98,12 +99,14 @@ class AccessibilityElements final {
         return true;
     }
 
+    void checkPlaces(const AccessibilityClient::Update& update);
+    [[nodiscard]] bool leadsToRoot(std::uint64_t parent, bool replaces) const;
+    [[nodiscard]] bool isRemoved(std::uint64_t id) const;
     void store(const AccessibilityClient::Element& element);
     void removeBranch(std::uint64_t id);
     void detach(std::uint64_t id, std::uint64_t parent);
     void attach(std::uint64_t id, std::uint64_t parent);
     void clear();
-    [[nodiscard]] bool isRooted(std::uint64_t id) const;
     [[nodiscard]] std::vector<std::uint64_t>& getChildList(std::uint64_t parent);
     [[nodiscard]] Placement place(std::uint64_t id) const;
     [[nodiscard]] std::uint64_t findAtLocked(std::uint64_t parent, math::Vec2 point) const;
@@ -113,6 +116,9 @@ class AccessibilityElements final {
     std::vector<std::uint64_t> roots;
     std::vector<std::uint64_t> changed;
     std::vector<std::uint64_t> removed;
+    // The ids and parents of the elements of the update and the ids that it removes, sorted, which the check of the update reads.
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> given;
+    std::vector<std::uint64_t> removing;
     // The elements of the update that came or moved, which join their parents once the update is in place.
     std::vector<std::uint64_t> pending;
     std::uint64_t focused = 0;
