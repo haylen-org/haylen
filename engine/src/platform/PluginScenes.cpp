@@ -7,7 +7,7 @@ namespace haylen::platform {
 
 void PluginScenes::add(std::string_view plugin, const Declaration& scene) {
     if (isEngineRole(scene.role)) {
-        throw std::runtime_error("The plugin \"" + std::string(plugin) + "\" declares a scene of the role \"" + scene.role + "\", which the engine runs itself, so its scene does not run. Remove the \"appleScene\" contribution of that role from its \"plugin.json\".");
+        throw std::runtime_error("The plugin \"" + std::string(plugin) + "\" declares a scene of the role \"" + scene.role + "\", which the engine runs itself, so its scene does not run. Remove the \"apple.scene\" contribution of that role from its \"plugin.json\".");
     }
 
     if (const Scene* earlier = find(scene.role)) {

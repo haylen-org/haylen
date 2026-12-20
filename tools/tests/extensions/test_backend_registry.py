@@ -1,3 +1,4 @@
+import dataclasses
 import re
 
 import pytest
@@ -7,6 +8,7 @@ from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.extensions.contract import Contract
 from haylen.model.app_kind import AppKind
+from haylen.model.platform_description import PlatformDescription
 from haylen.model.target_environment import TargetEnvironment
 from tests.support.fake_backend import FakeBackend
 from tests.support.fake_port import FakePort
@@ -14,6 +16,12 @@ from tests.support.tooling_fixture import ToolingFixture
 
 
 class BackendRegistryTest:
+    class StrayBackend(FakeBackend):
+        """A backend whose name is not the one its contribution types start with."""
+
+        def describe(self) -> PlatformDescription:
+            return dataclasses.replace(super().describe(), name="stray-kit")
+
     def test_finds_a_target_with_its_backend(self, tmp_path):
         registry = ToolingFixture(tmp_path).registry()
         target = registry.target("fake-simulator")
@@ -33,6 +41,13 @@ class BackendRegistryTest:
     def test_refuses_two_backends_of_one_target(self, tmp_path):
         registry = ToolingFixture(tmp_path).registry([FakeBackend, FakeBackend.variant("Twin")])
         with pytest.raises(IncompatibleExtensionError, match=re.escape('The backends "FakeBackend" and "Twin" both declare the target "fake"')):
+            registry.target("fake")
+
+    def test_a_backend_names_its_contribution_types_after_itself(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        registry = BackendRegistry(fixture.context, [("stray", lambda: BackendRegistryTest.StrayBackend)], [])
+        message = 'The backend "stray" declares the contribution type "fake.package". Its types are types of the core or start with "strayKit.", such as "strayKit.package".'
+        with pytest.raises(IncompatibleExtensionError, match=re.escape(message)):
             registry.target("fake")
 
     def test_no_default_target_without_a_backend_that_marks_one(self, tmp_path):

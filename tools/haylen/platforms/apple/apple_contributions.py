@@ -4,6 +4,7 @@ from typing import ClassVar
 
 from haylen.core.frozen import Frozen
 from haylen.model.contribution_type import ContributionType
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.merge_mode import MergeMode
 from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
@@ -19,17 +20,17 @@ class AppleContributions:
     # App extensions build for every Apple platform but Mac Catalyst, whose apps take none.
     EXTENSION_PLATFORMS = frozenset({"ios", "tvos", "visionos", "macos"})
 
-    SCENE = "appleScene"
-    SWIFT_PACKAGE = "swiftPackage"
-    FRAMEWORK = "framework"
-    BINARY_FRAMEWORK = "binaryFramework"
-    INFO_PLIST = "infoPlist"
-    ENTITLEMENTS = "entitlements"
-    PRIVACY = "privacy"
-    RESOURCE = "appleResource"
-    BUILD_SCRIPT = "buildScript"
-    APP_EXTENSION = "appExtension"
-    ASSET_PACKS = "assetPacks"
+    SCENE = "apple.scene"
+    SWIFT_PACKAGE = "apple.swiftPackage"
+    FRAMEWORK = "apple.framework"
+    BINARY_FRAMEWORK = "apple.binaryFramework"
+    INFO_PLIST = "apple.infoPlist"
+    ENTITLEMENTS = "apple.entitlements"
+    PRIVACY = "apple.privacy"
+    RESOURCE = "apple.resource"
+    BUILD_SCRIPT = "apple.buildScript"
+    APP_EXTENSION = "apple.appExtension"
+    ASSET_PACKS = "apple.assetPacks"
 
     # The sections of `haylen.json`: `apple` for every Apple platform and one per platform.
     APPLE_SECTION = "apple"
@@ -134,6 +135,7 @@ class AppleContributions:
             MergeMode.EXCLUSIVE,
             "A scene of a role of the system that the plugin runs with its own delegate, which joins the scene manifest of the Info.plist.",
         )
+        types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(platforms, "joins the URL types of the Info.plist")
         return MappingProxyType(types)
 
     @staticmethod

@@ -11,6 +11,7 @@ from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.configuration import Configuration
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.plugin_list import PluginList
 from haylen.model.plugin_part import PluginPart
@@ -172,14 +173,24 @@ class AppleProject:
         """The merged values of a dictionary contribution as one layer with the origins of all its owners, or no layer."""
         return [(AppleProject.origin(contribution), contribution.fields["values"]) for contribution in self.project.of_type(kind)]
 
+    def url_schemes(self) -> list[tuple[str, Mapping[str, object]]]:
+        """The URL types of the `urlScheme` contributions, one layer of `CFBundleURLTypes` for each scheme, named after the bundle identifier and the scheme."""
+        layers = []
+        for contribution in self.project.of_type(CoreContributions.URL_SCHEME):
+            scheme = str(contribution.field("scheme"))
+            url_type = {"CFBundleURLName": f"$(HAYLEN_BUNDLE_IDENTIFIER).{scheme}", "CFBundleURLSchemes": [scheme]}
+            layers.append((AppleProject.origin(contribution), {"CFBundleURLTypes": [url_type]}))
+        return layers
+
     def write_info_plist(self, template: Path) -> None:
-        """Writes the Info.plist of the app target: the one of the template, or the one that `files` gives, with the keys of the engine, the scenes of the `appleScene` contributions in the scene manifest and the `infoPlist` keys of the plugins and the app. The keys of the template that `InfoPlistKeys.FIXED` names hold their values, and its other keys are defaults that the plugins and the app replace."""
+        """Writes the Info.plist of the app target: the one of the template, or the one that `files` gives, with the keys of the engine, the scenes of the `apple.scene` contributions in the scene manifest, the URL types of the `urlScheme` contributions and the `apple.infoPlist` keys of the plugins and the app. The keys of the template that `InfoPlistKeys.FIXED` names hold their values, and its other keys are defaults that the plugins and the app replace."""
         values = PropertyLists.read(template)
         fixed = {key: value for key, value in values.items() if key in InfoPlistKeys.FIXED}
         base = (f"the Info.plist `{Repository.shown(template)}`", fixed)
         engine = (f"the engine from `{self.product.app.origin}`", InfoPlistKeys.of(self.product.app, self.target))
         scenes = AppleScenes.layers(self.project.of_type(AppleContributions.SCENE))
-        joined = PropertyLists.join([base, engine, *scenes, *self.contributed(AppleContributions.INFO_PLIST)], f'the Info.plist of "{self.target.name}"')
+        schemes = self.url_schemes()
+        joined = PropertyLists.join([base, engine, *scenes, *schemes, *self.contributed(AppleContributions.INFO_PLIST)], f'the Info.plist of "{self.target.name}"')
         for key, value in values.items():
             joined.setdefault(key, value)
         self.tree.write_bytes(AppleProject.INFO_PLIST, PropertyLists.dumps(joined))

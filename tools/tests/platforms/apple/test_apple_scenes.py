@@ -14,10 +14,10 @@ from tests.platforms.apple.apple_fixture import AppleFixture
 
 
 class AppleScenesTest:
-    """The scenes of roles of the system that plugins run with `appleScene` contributions: they join the scene manifest of the Info.plist under the id of their plugin, one plugin owns each role and no plugin takes a role of the engine."""
+    """The scenes of roles of the system that plugins run with `apple.scene` contributions: they join the scene manifest of the Info.plist under the id of their plugin, one plugin owns each role and no plugin takes a role of the engine."""
 
     CAR_ROLE = "CPTemplateApplicationSceneSessionRoleApplication"
-    CAR: ClassVar[dict[str, object]] = {"type": "appleScene", "platforms": ["ios"], "role": CAR_ROLE, "delegateClass": "CarSceneDelegate", "sceneClass": "CPTemplateApplicationScene"}
+    CAR: ClassVar[dict[str, object]] = {"type": "apple.scene", "platforms": ["ios"], "role": CAR_ROLE, "delegateClass": "CarSceneDelegate", "sceneClass": "CPTemplateApplicationScene"}
 
     @pytest.fixture
     def apple(self, tmp_path, monkeypatch) -> AppleFixture:
@@ -51,7 +51,7 @@ class AppleScenesTest:
         app = apple.app({"plugins": {"car": {}, "maps": {}}})
         self.plugin(apple, app, "car", AppleScenesTest.CAR)
         self.plugin(apple, app, "maps", AppleScenesTest.CAR)
-        message = f'The contribution "appleScene" with "role" "{AppleScenesTest.CAR_ROLE}" comes from one owner of an app, and both "car" at '
+        message = f'The contribution "apple.scene" with "role" "{AppleScenesTest.CAR_ROLE}" comes from one owner of an app, and both "car" at '
         with pytest.raises(InvalidContributionError, match=re.escape(message) + r'.* and "maps" at '):
             apple.resolve(app)
 
@@ -78,7 +78,7 @@ class AppleScenesTest:
     def test_macos_runs_no_scenes(self, apple):
         app = apple.app({"plugins": {"car": {}}})
         apple.plugin(app, "car", {"platforms": ["macos"], "contributions": [{**AppleScenesTest.CAR, "platforms": ["macos"]}]})
-        with pytest.raises(UnsupportedTargetError, match=r'"appleScene" .* is of a type that no backend of "macos" reads'):
+        with pytest.raises(UnsupportedTargetError, match=r'"apple.scene" .* is of a type that no backend of "macos" reads'):
             apple.resolve(app, "macos")
 
     def test_the_runtime_keeps_the_same_roles_of_the_engine(self):

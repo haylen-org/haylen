@@ -67,7 +67,10 @@ class ProjectResolver:
         types = ProjectResolver.contribution_types(self.registry, description.platform)
         resolved = self.plugins.for_platform(loaded, description.platform, types, entry.description.plugin_parts)
         overrides = ProjectResolver.override_contributions(app, sections, self.registry.override_sections(), description.platform)
-        contributions = ContributionMerger(types).merge((*resolved.contributions, *overrides))
+        merged = ContributionMerger(types).merge((*resolved.contributions, *overrides))
+        # Every backend of the platform checks the contributions, and the build takes only those of its own backend and the oldest system version of the core.
+        delivered = {*entry.description.contribution_types, CoreContributions.MINIMUM_SYSTEM_VERSION}
+        contributions = tuple(contribution for contribution in merged if contribution.type in delivered)
         minimum = ProjectResolver.minimum_system_version(app, sections, resolved.contributions, description.platform)
         graphics = tuple(app.section("window").get("graphicsApis", ()))
         native = ProjectResolver.native_libraries(app, resolved.plugins, description.platform)

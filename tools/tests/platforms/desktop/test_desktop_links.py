@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.core.host import Host
 from haylen.model.app_manifest import AppManifest
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
@@ -27,6 +28,13 @@ class DesktopLinksTest:
     def test_plugins_declare_the_url_schemes_of_their_links_on_the_desktops(self, fixture: DesktopFixture):
         product = fixture.resolve(self.app(fixture), "linux")
         assert DesktopLinks.schemes(product.primary) == ("island-links", "island")
+
+    def test_the_player_of_linux_takes_no_url_scheme_that_only_the_desktop_backend_registers(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
+        fixture = DesktopFixture(tmp_path, monkeypatch)
+        product = fixture.resolve(self.app(fixture), "player")
+        assert product.primary.platform == "linux"
+        assert DesktopLinks.schemes(product.primary) == ()
 
     def test_a_url_scheme_has_the_form_of_a_scheme(self, fixture: DesktopFixture):
         app = fixture.app({"plugins": {"links": {}}}, "island")

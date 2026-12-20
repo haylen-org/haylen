@@ -35,7 +35,7 @@ void ApplePlugins::load() {
         const char* name = listed.className->c_str();
         Class type = NSClassFromString(@(name));
         if (type == nil) {
-            core::Log::error("The class \"{}\" of the plugin \"{}\" is missing from the app, so the plugin runs without its native part. The \"appleSources\" of the plugin do not define it, or a Swift class of them names itself without \"@objc({})\".", name, listed.id, name);
+            core::Log::error("The class \"{}\" of the plugin \"{}\" is missing from the app, so the plugin runs without its native part. The \"sources\" of the Apple part of the plugin do not define it, or a Swift class of them names itself without \"@objc({})\".", name, listed.id, name);
             continue;
         }
 

@@ -12,6 +12,7 @@ from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_kind import AppKind
 from haylen.model.app_target import AppTarget
 from haylen.model.contribution_type import ContributionType
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.engine_target import EngineTarget
 from haylen.model.override_section import OverrideSection
 from haylen.model.platform_description import PlatformDescription
@@ -87,10 +88,22 @@ class BackendRegistry:
             return None
         return BackendRegistry.Port(name, port, description)
 
+    @staticmethod
+    def type_prefix(backend: str) -> str:
+        """The name of a backend in camelCase, which the contribution types of the backend take in front, such as `testPort` for `test-port`."""
+        first, *others = backend.split("-")
+        return first + "".join(word.capitalize() for word in others)
+
     def check_names(self) -> None:
-        """Refuses two extensions that declare one target, one section of `haylen.json` or one contribution type of a platform, since nothing could tell which one serves it."""
+        """Refuses a contribution type that is neither a type of the core nor named after its backend, and two extensions that declare one target, one section of `haylen.json` or one contribution type of a platform, since nothing could tell which one serves it."""
         seen: dict[str, str] = {}
         for entry in self.entries:
+            prefix = BackendRegistry.type_prefix(entry.description.name)
+            for kind in entry.description.contribution_types.values():
+                if kind.name not in CoreContributions.NAMES and not kind.name.startswith(f"{prefix}."):
+                    self.problems.append(
+                        f'The backend "{entry.name}" declares the contribution type "{kind.name}". Its types are types of the core or start with "{prefix}.", such as "{prefix}.{kind.name.rpartition(".")[2]}".'
+                    )
             names = [f'the target "{target.name}"' for target in entry.description.targets]
             names += [f'the section "platforms.{section}"' for section in entry.description.override_sections]
             names += [f'the contribution type "{kind.name}" on "{platform}"' for kind in entry.description.contribution_types.values() for platform in kind.platforms]

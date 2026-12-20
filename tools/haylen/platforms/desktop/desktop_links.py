@@ -4,6 +4,7 @@ from pathlib import Path
 
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.resolved_project import ResolvedProject
 from haylen.platforms.desktop.desktop_app import DesktopApp
 
@@ -11,7 +12,6 @@ from haylen.platforms.desktop.desktop_app import DesktopApp
 class DesktopLinks:
     """The links of the URL schemes that open a Windows or Linux app, which the `urlScheme` contributions of its plugins declare. Windows and Linux start a new process of the app for every link, with the link after `--link`: the installer of Windows registers the schemes, the desktop entry of Linux names them, and a run of the installed app of the build folder registers them for the person, so links reach the app while it is being made."""
 
-    CONTRIBUTION = "urlScheme"
     SCRIPT = "links.iss"
 
     def __init__(self, context: ToolingContext) -> None:
@@ -19,7 +19,7 @@ class DesktopLinks:
 
     @staticmethod
     def schemes(project: ResolvedProject) -> tuple[str, ...]:
-        return tuple(str(contribution.field("scheme")) for contribution in project.of_type(DesktopLinks.CONTRIBUTION))
+        return tuple(str(contribution.field("scheme")) for contribution in project.of_type(CoreContributions.URL_SCHEME))
 
     @staticmethod
     def inno_text(value: str) -> str:

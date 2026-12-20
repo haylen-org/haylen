@@ -40,7 +40,7 @@ from testport.port_verifier import PortVerifier
 
 
 class PortBackend(PlatformBackend):
-    """The backend of the target `test-port`, which a developer installs into the environment of the tooling from outside it, like the backend of a platform whose SDK is private. It builds a Lua app against the SDK of whichever engine port builds the engine of the system `test-port`, through a CMake project that calls `haylen_add_app` and links the parts of the plugins of the type `testPortPart`, copies the executable with its content into the products of the app, verifies the executable, its content and its parts, and runs it on this machine, where the test port plays it without a window. It builds the Debug configuration, which ships the package as it is."""
+    """The backend of the target `test-port`, which a developer installs into the environment of the tooling from outside it, like the backend of a platform whose SDK is private. It builds a Lua app against the SDK of whichever engine port builds the engine of the system `test-port`, through a CMake project that calls `haylen_add_app` and links the parts of the plugins of the type `testPort.part`, copies the executable with its content into the products of the app, verifies the executable, its content and its parts, and runs it on this machine, where the test port plays it without a window. It builds the Debug configuration, which ships the package as it is."""
 
     NAME = "test-port"
     VERSION = Repository.engine_version()

@@ -24,7 +24,14 @@ class AndroidBackendTest:
 
         assert registry.problems == []
         assert (port.name, target.name) == ("android", "android")
-        assert sorted(registry.contribution_types("android")) == ["assetPacks", "gradlePlugin", "manifestPlaceholder", "mavenRepository", "projectFile"]
+        assert sorted(registry.contribution_types("android")) == [
+            "android.assetPacks",
+            "android.gradlePlugin",
+            "android.manifestPlaceholder",
+            "android.mavenRepository",
+            "android.projectFile",
+            "urlScheme",
+        ]
         assert registry.plugin_parts() == {"android": frozenset({"android"})}
         assert list(registry.override_sections()) == ["android"]
 

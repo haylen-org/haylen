@@ -9,9 +9,9 @@ from haylen.model.resolved_project import ResolvedProject
 
 @dataclass(frozen=True)
 class LinkedParts:
-    """The parts of the plugins of an app for the test port, the contributions of the type `testPortPart`: the C++ sources of each plugin that the executable of the app compiles in, by their path inside the plugin folder, and the C functions that Lua reaches through `native.load` with the id of the plugin, which the source of the registration registers before `main` runs."""
+    """The parts of the plugins of an app for the test port, the contributions of the type `testPort.part`: the C++ sources of each plugin that the executable of the app compiles in, by their path inside the plugin folder, and the C functions that Lua reaches through `native.load` with the id of the plugin, which the source of the registration registers before `main` runs."""
 
-    TYPE = "testPortPart"
+    TYPE = "testPort.part"
     SCHEMA: ClassVar[dict[str, object]] = {
         "type": "object",
         "additionalProperties": False,

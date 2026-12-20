@@ -22,11 +22,11 @@ class AppleProjectTest:
         "platforms": ["ios", "macos"],
         "parts": {"lua": {}, "apple": {"class": "CameraPlugin", "sources": "apple"}},
         "contributions": [
-            {"type": "framework", "platforms": ["ios", "macos"], "name": "AVFoundation.framework"},
-            {"type": "swiftPackage", "platforms": ["ios", "macos"], "name": "Lens", "url": "https://example.com/lens.git", "exactVersion": "2.1.0", "products": ["Lens"]},
-            {"type": "binaryFramework", "platforms": ["ios"], "path": "apple/Vendor.xcframework", "embed": True},
-            {"type": "infoPlist", "platforms": ["ios", "macos"], "values": {"NSCameraUsageDescription": "Scans codes."}},
-            {"type": "buildScript", "platforms": ["ios"], "name": "Stamp", "script": "echo stamp"},
+            {"type": "apple.framework", "platforms": ["ios", "macos"], "name": "AVFoundation.framework"},
+            {"type": "apple.swiftPackage", "platforms": ["ios", "macos"], "name": "Lens", "url": "https://example.com/lens.git", "exactVersion": "2.1.0", "products": ["Lens"]},
+            {"type": "apple.binaryFramework", "platforms": ["ios"], "path": "apple/Vendor.xcframework", "embed": True},
+            {"type": "apple.infoPlist", "platforms": ["ios", "macos"], "values": {"NSCameraUsageDescription": "Scans codes."}},
+            {"type": "apple.buildScript", "platforms": ["ios"], "name": "Stamp", "script": "echo stamp"},
         ],
     }
 
@@ -108,7 +108,7 @@ class AppleProjectTest:
 
     def test_a_resource_of_a_plugin_never_takes_the_name_of_the_plugin_list(self, apple):
         app = apple.app({"plugins": {"camera": {}}})
-        folder = apple.plugin(app, "camera", {"platforms": ["ios"], "contributions": [{"type": "appleResource", "platforms": ["ios"], "path": PluginList.FILE}]})
+        folder = apple.plugin(app, "camera", {"platforms": ["ios"], "contributions": [{"type": "apple.resource", "platforms": ["ios"], "path": PluginList.FILE}]})
         (folder / PluginList.FILE).write_text("{}\n", encoding="utf-8")
         with pytest.raises(InvalidContributionError, match=re.escape(f'The plugin "camera" places "{PluginList.FILE}" at the root of the app bundle, where the app keeps the list of its plugins.')):
             apple.prepare(app)
@@ -123,15 +123,15 @@ class AppleProjectTest:
     def test_two_plugins_with_one_swift_package_of_different_versions_fail(self, apple):
         app = apple.app({"plugins": {"first": {}, "second": {}}})
         for name, version in (("first", "2.1.0"), ("second", "2.2.0")):
-            package = {"type": "swiftPackage", "platforms": ["ios"], "name": "Lens", "url": "https://example.com/lens.git", "exactVersion": version, "products": ["Lens"]}
+            package = {"type": "apple.swiftPackage", "platforms": ["ios"], "name": "Lens", "url": "https://example.com/lens.git", "exactVersion": version, "products": ["Lens"]}
             apple.plugin(app, name, {"platforms": ["ios"], "contributions": [package]})
         with pytest.raises(InvalidContributionError, match=r'"first" .* and "second"'):
             apple.resolve(app)
 
     def test_a_build_script_runs_on_every_build_only_when_its_plugin_says_so(self, apple):
         app = apple.app({"plugins": {"upload": {}, "stamp": {}}})
-        upload = {"type": "buildScript", "platforms": ["ios"], "name": "Upload", "script": "echo upload", "basedOnDependencyAnalysis": False}
-        stamp = {"type": "buildScript", "platforms": ["ios"], "name": "Stamp", "script": "echo stamp"}
+        upload = {"type": "apple.buildScript", "platforms": ["ios"], "name": "Upload", "script": "echo upload", "basedOnDependencyAnalysis": False}
+        stamp = {"type": "apple.buildScript", "platforms": ["ios"], "name": "Stamp", "script": "echo stamp"}
         apple.plugin(app, "upload", {"platforms": ["ios"], "contributions": [upload]})
         apple.plugin(app, "stamp", {"platforms": ["ios"], "contributions": [stamp]})
         scripts = AppleFixture.spec(apple.prepare(app))["targets"]["App"]["postBuildScripts"]
@@ -142,7 +142,7 @@ class AppleProjectTest:
 
     def test_a_build_script_takes_only_a_boolean_for_its_dependency_analysis(self, apple):
         app = apple.app({"plugins": {"upload": {}}})
-        upload = {"type": "buildScript", "platforms": ["ios"], "name": "Upload", "script": "echo upload", "basedOnDependencyAnalysis": "no"}
+        upload = {"type": "apple.buildScript", "platforms": ["ios"], "name": "Upload", "script": "echo upload", "basedOnDependencyAnalysis": "no"}
         apple.plugin(app, "upload", {"platforms": ["ios"], "contributions": [upload]})
         with pytest.raises(UnsupportedTargetError) as raised:
             apple.resolve(app)
@@ -276,7 +276,7 @@ class AppleProjectTest:
 
     def test_an_extension_builds_as_a_target_that_the_app_embeds(self, apple):
         app = apple.app({"plugins": {"shelf": {}}})
-        extension = {"type": "appExtension", "platforms": ["tvos"], "name": "Shelf", "kind": "appExtension", "point": "com.apple.tv-top-shelf", "sources": "shelf"}
+        extension = {"type": "apple.appExtension", "platforms": ["tvos"], "name": "Shelf", "kind": "appExtension", "point": "com.apple.tv-top-shelf", "sources": "shelf"}
         folder = apple.plugin(app, "shelf", {"platforms": ["tvos"], "contributions": [extension]})
         (folder / "shelf").mkdir()
         prepared = apple.prepare(app, "tvos-simulator")
@@ -284,6 +284,16 @@ class AppleProjectTest:
         assert spec["targets"]["Shelf"]["type"] == "app-extension"
         assert {"target": "Shelf", "embed": True} in spec["targets"]["App"]["dependencies"]
         assert AppleFixture.plist(prepared, "extensions/Shelf/Info.plist")["NSExtension"] == {"NSExtensionPointIdentifier": "com.apple.tv-top-shelf"}
+
+    def test_the_url_schemes_of_plugins_join_the_url_types_of_the_info_plist(self, apple):
+        app = apple.app({"plugins": {"links": {}}})
+        schemes = [{"type": "urlScheme", "platforms": ["ios"], "scheme": "island"}, {"type": "urlScheme", "platforms": ["ios"], "scheme": "island-links"}]
+        apple.plugin(app, "links", {"platforms": ["ios"], "contributions": schemes})
+        url_types = AppleFixture.plist(apple.prepare(app), "Info.plist")["CFBundleURLTypes"]
+        assert url_types == [
+            {"CFBundleURLName": "$(HAYLEN_BUNDLE_IDENTIFIER).island", "CFBundleURLSchemes": ["island"]},
+            {"CFBundleURLName": "$(HAYLEN_BUNDLE_IDENTIFIER).island-links", "CFBundleURLSchemes": ["island-links"]},
+        ]
 
     def test_the_build_of_the_app_is_the_project_version_and_its_version_the_marketing_version(self, apple):
         built = apple.prepare(apple.app({"version": "2.4.1", "build": 37}, "built"))
