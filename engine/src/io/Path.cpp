@@ -1,5 +1,7 @@
 #include "haylen/io/Path.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <stdexcept>
 #include <vector>
 
@@ -65,6 +67,12 @@ std::string_view Path::extension(std::string_view path) noexcept {
     }
 
     return path.substr(dot);
+}
+
+std::string Path::lowercaseExtension(std::string_view path) {
+    std::string result(extension(path));
+    std::ranges::transform(result, result.begin(), [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
+    return result;
 }
 
 std::string_view Path::directory(std::string_view path) noexcept {

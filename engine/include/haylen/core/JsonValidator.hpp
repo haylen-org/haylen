@@ -29,6 +29,9 @@ class JsonValidator final {
     // Says in plain words what a failure of the JSON reader found in what the subject names, such as `The asset "maps/cave.json" lacks the key "width".`, without the wording of the reader. A mistake of syntax and a number too large to read name their line and column in the text that was read.
     [[nodiscard]] static std::string describe(const Json::exception& failure, std::string_view text, std::string_view subject);
 
+    // The text of a value for a message that shows what was given, such as `The texture filter must be "nearest" or "linear", not 3.`, with any text that is not UTF-8 replaced.
+    [[nodiscard]] static std::string quote(const Json& value);
+
   private:
     static constexpr int kNumberOverflow = 406;
 

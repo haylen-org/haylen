@@ -608,7 +608,7 @@ In C++, `assets::Manager::shader(path)` loads a `graphics::Shader` (`engine/incl
 
 class RippleScene final : public haylen::core::Scene {
   public:
-    explicit RippleScene(haylen::core::Engine& engine) : ripple(engine.getAssets().shader("shaders/ripple.shader")) {
+    explicit RippleScene(haylen::core::Engine& engine) : ripple(engine.getAssets().load<haylen::graphics::Shader>("shader", "shaders/ripple.shader")) {
         ripple.set("strength", 0.01F);
         ripple.set("tint", haylen::math::Color{0.75F, 0.88F, 1.0F, 1.0F});
     }

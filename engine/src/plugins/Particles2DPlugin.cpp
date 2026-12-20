@@ -14,6 +14,8 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/io/Package.hpp"
 
 namespace haylen::plugins {
@@ -31,7 +33,7 @@ core::Json Particles2DPlugin::normalizeEffectOptions(const core::Json& options) 
         return core::Json::object();
     }
 
-    (void)assets::Manager::textureOptionsFromJson(options);
+    (void)graphics::TextureAssetOptions::read(options);
     return options;
 }
 
@@ -69,7 +71,7 @@ particles2d::ImageShape::Options Particles2DPlugin::shapeOptionsFromJson(const c
 
 void Particles2DPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().registerType({
+    engine.getAssets().addType<std::shared_ptr<particles2d::Effect>>({
         .name = "particles",
         .extensions = {".particles"},
         .normalize = [](const core::Json& options) { return normalizeEffectOptions(options); },
@@ -94,8 +96,8 @@ void Particles2DPlugin::start(core::Engine& engine) {
 
             return needed;
         },
-    });
-    engine.getAssets().registerType({
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<particles2d::Effect>(asset); }, getLifetime());
+    engine.getAssets().addType<std::shared_ptr<particles2d::ImageShape>>({
         .name = "imageShape",
         .extensions = {},
         .normalize = [](const core::Json& options) {
@@ -106,7 +108,7 @@ void Particles2DPlugin::start(core::Engine& engine) {
             return std::make_shared<particles2d::ImageShape>(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), shapeOptionsFromJson(request.options));
         },
         .finalize = [](std::shared_ptr<void> result, const assets::Manager::Request&) { return result; },
-    });
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<particles2d::ImageShape>(asset); }, getLifetime());
     // clang-format on
 }
 

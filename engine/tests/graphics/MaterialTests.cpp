@@ -24,6 +24,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -131,7 +132,7 @@ TEST_F(MaterialTest, DrawsEveryKindOfDrawAndPostProcessesCanvases) {
     const std::string compiled(test::MaterialShaders::tint().begin(), test::MaterialShaders::tint().end());
     test::EngineFixture fixture({{"content/shaders/tint.shader", compiled}});
     graphics::Device& device = fixture.engine().getGraphics();
-    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/tint.shader");
+    const graphics::Shader shader = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/tint.shader");
     graphics2d::Material material(shader);
     material.set("strength", 1.0F);
     const graphics2d::Material post(shader);
@@ -182,7 +183,7 @@ TEST_F(MaterialTest, DrawsWithAShaderThatNeverSamplesItsTexture) {
     const std::vector<std::uint8_t> bytes = test::MaterialShaders::compile("glow", test::MaterialShaders::kGlowSource);
     test::EngineFixture fixture({{"content/shaders/glow.shader", std::string(bytes.begin(), bytes.end())}});
     graphics::Device& device = fixture.engine().getGraphics();
-    const graphics2d::Material material(fixture.engine().getAssets().shader("shaders/glow.shader"));
+    const graphics2d::Material material(fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/glow.shader"));
     const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
     const std::array<math::Vec2, 3> points{math::Vec2{0.0F, 0.0F}, math::Vec2{20.0F, 10.0F}, math::Vec2{40.0F, 0.0F}};
 
@@ -211,7 +212,7 @@ TEST_F(MaterialTest, TakesDepthTexturesOnlyInTexturesOfTheSampleTypeDepth) {
     test::EngineFixture fixture({{"content/shaders/fog.shader", std::string(bytes.begin(), bytes.end())}});
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::RenderTarget scene = device.createRenderTarget(4, 4, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .depthTexture = true});
-    graphics2d::Material fog(fixture.engine().getAssets().shader("shaders/fog.shader"));
+    graphics2d::Material fog(fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/fog.shader"));
     EXPECT_NO_THROW(fog.setTexture("scene_depth", scene.getDepthTexture()));
 
     try {
@@ -230,7 +231,7 @@ TEST_F(MaterialTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
     const std::vector<std::uint8_t> bytes = test::MaterialShaders::compile("sky", test::MaterialShaders::kSkySource);
     test::EngineFixture fixture({{"content/shaders/sky.shader", std::string(bytes.begin(), bytes.end())}});
     graphics::Device& device = fixture.engine().getGraphics();
-    graphics2d::Material material(fixture.engine().getAssets().shader("shaders/sky.shader"));
+    graphics2d::Material material(fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/sky.shader"));
     const graphics::Texture cube = device.createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Cube, .width = 4, .height = 4, .layers = 6}, math::Color::white());
     const graphics::Texture flat = device.createTexture(graphics::Image(4, 4, math::Color::white()));
     EXPECT_THROW(material.setTexture("sky_texture", flat), std::invalid_argument);
@@ -268,7 +269,7 @@ TEST_F(MaterialTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
 TEST_F(MaterialTest, RefusesShadersThatReadTheSamplesOfMultisampledTextures) {
     const std::vector<std::uint8_t> bytes = test::MaterialShaders::compile("samples", test::MaterialShaders::kSamplesSource);
     test::EngineFixture fixture({{"content/shaders/samples.shader", std::string(bytes.begin(), bytes.end())}});
-    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/samples.shader");
+    const graphics::Shader shader = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/samples.shader");
     ASSERT_NE(shader.findTexture("view_samples"), nullptr);
     EXPECT_TRUE(shader.findTexture("view_samples")->multisampled);
 
@@ -302,10 +303,10 @@ TEST_F(MaterialTest, ReloadsItsShaderInPlace) {
     const std::string compiled(test::MaterialShaders::tint().begin(), test::MaterialShaders::tint().end());
     test::EngineFixture fixture({{"content/shaders/tint.shader", compiled}});
     assets::Manager& assets = fixture.engine().getAssets();
-    const graphics::Shader shader = assets.shader("shaders/tint.shader");
+    const graphics::Shader shader = assets.load<graphics::Shader>("shader", "shaders/tint.shader");
     graphics2d::Material material(shader);
     material.set("strength", 0.25F);
-    EXPECT_EQ(assets.shader("shaders/tint.shader"), shader);
+    EXPECT_EQ(assets.load<graphics::Shader>("shader", "shaders/tint.shader"), shader);
 
     // A reload keeps every handle and the values that still fit, and the next draws create the programs again.
     fixture.package().setFile("content/shaders/tint.shader", test::TestFiles::bytes(compiled));

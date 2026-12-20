@@ -32,6 +32,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
@@ -858,7 +859,7 @@ TEST_F(ShaderTest, PreparesTheProgramsOfAShaderAssetThatReloads) {
     const std::string package = writePortPrograms(kPrograms);
     test::EngineFixture fixture({{"content/shaders/many.shader", package}}, nullptr, portDevice());
     assets::Manager& assets = fixture.engine().getAssets();
-    const graphics::Shader shader = assets.shader("shaders/many.shader");
+    const graphics::Shader shader = assets.load<graphics::Shader>("shader", "shaders/many.shader");
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return getGpu(fixture).getPreparedPrograms() == kPrograms; }));
 
     fixture.package().setFile("content/shaders/many.shader", test::TestFiles::bytes(package));

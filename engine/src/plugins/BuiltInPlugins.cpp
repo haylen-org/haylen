@@ -26,6 +26,7 @@
 #include "plugins/AudioPlugin.hpp"
 #include "plugins/ContentPlugin.hpp"
 #include "plugins/ConversationPlugin.hpp"
+#include "plugins/GraphicsPlugin.hpp"
 #include "plugins/InputPlugin.hpp"
 #include "plugins/ReturnHoldPlugin.hpp"
 #include "plugins/ScenesPlugin.hpp"
@@ -41,6 +42,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<InputPlugin>(host.getTextInput()));
     set.addBuiltIn(std::make_unique<TimersPlugin>());
     set.addBuiltIn(std::make_unique<TweensPlugin>());
+    set.addBuiltIn(std::make_unique<GraphicsPlugin>());
     set.addBuiltIn(std::make_unique<Graphics2DPlugin>());
     set.addBuiltIn(std::make_unique<Graphics3DPlugin>());
     set.addBuiltIn(std::make_unique<ContentPlugin>());

@@ -10,6 +10,8 @@
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/math/Insets.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/SpriteAtlasFiles.hpp"
@@ -122,7 +124,7 @@ TEST(SpriteAtlasTest, LoadsThroughAssetsAndSharesItsTexture) {
     haylen::assets::Manager& assets = fixture.engine().getAssets();
 
     const auto atlas = std::static_pointer_cast<SpriteAtlas>(assets.load("atlas", "ui/hero.json"));
-    EXPECT_EQ(atlas->getTexture(), assets.texture("ui/hero.png"));
+    EXPECT_EQ(atlas->getTexture(), assets.load<graphics::Texture>("texture", "ui/hero.png"));
     EXPECT_EQ(std::static_pointer_cast<SpriteAtlas>(assets.load("atlas", "ui/hero.json", {{"filter", "nearest"}})), atlas);
 
     std::shared_ptr<SpriteAtlas> smooth;
@@ -133,7 +135,7 @@ TEST(SpriteAtlasTest, LoadsThroughAssetsAndSharesItsTexture) {
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return smooth != nullptr; }));
     EXPECT_NE(smooth, atlas);
-    EXPECT_EQ(smooth->getTexture(), assets.texture("ui/hero.png", {.filter = haylen::graphics::Texture::Filter::Linear}));
+    EXPECT_EQ(smooth->getTexture(), assets.load<graphics::Texture>("texture", "ui/hero.png", graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear})));
 
     std::string error;
     assets.loadAsync("atlas", "ui/missing.json", [&](std::shared_ptr<void>, std::string message) { error = message; });

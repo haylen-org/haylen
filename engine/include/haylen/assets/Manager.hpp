@@ -9,22 +9,20 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <typeindex>
+#include <typeinfo>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "haylen/assets/GroupManifest.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
-#include "haylen/graphics/Shader.hpp"
-#include "haylen/graphics/Texture.hpp"
-#include "haylen/graphics/VectorImage.hpp"
-#include "haylen/text/Font.hpp"
-#include "haylen/text/TrueTypeFont.hpp"
 
 namespace haylen::io {
 class Package;
@@ -35,11 +33,6 @@ namespace haylen::core {
 class EventBus;
 class JobSystem;
 } // namespace haylen::core
-
-namespace haylen::graphics {
-class ColorLut;
-class Device;
-} // namespace haylen::graphics
 
 namespace haylen::assets {
 
@@ -66,7 +59,10 @@ class Manager final {
     using Decoder = std::function<std::shared_ptr<void>(Request&)>;
     using Finalizer = std::function<std::shared_ptr<void>(std::shared_ptr<void>, const Request&)>;
 
-    // Loader for one kind of asset. The function `normalize` validates the options and returns their canonical form, so equal options share one cached asset. The function `decode` runs on a worker thread with the file bytes and builds plain data that only its result holds, and `finalize` and `reload` run on the frame thread, where GPU resources may be created and the asset may reach the graphics device. An asset for whose normalized options `streams` returns true never has its file read whole: its decoder receives a reader of the file instead and runs on the I/O pool, since it reads as it decodes, so files of any size, such as long music, load in bounded memory.
+    // Turns the object that a finalizer made into the value that typed loads hand out, such as a texture around the resource that the cache shares, so every load of one asset shares one object.
+    template <typename T> using View = std::function<T(const std::shared_ptr<void>&)>;
+
+    // Loader for one kind of asset, which the plugin that owns the kind of object adds, such as the textures of the graphics plugin. The function `normalize` validates the options and returns their canonical form, so equal options share one cached asset. The function `decode` runs on a worker thread with the file bytes and builds plain data that only its result holds, and `finalize` and `reload` run on the frame thread, where GPU resources may be created and the asset may reach the graphics device. An asset for whose normalized options `streams` returns true never has its file read whole: its decoder receives a reader of the file instead and runs on the I/O pool, since it reads as it decodes, so files of any size, such as long music, load in bounded memory.
     struct Type {
         std::string name;
         std::vector<std::string> extensions{};
@@ -129,44 +125,46 @@ class Manager final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphics::Device& graphicsDevice, core::EventBus& eventBus);
+    Manager(io::Package& contentPackage, core::JobSystem& jobSystem, core::EventBus& eventBus);
     ~Manager();
 
     Manager(const Manager&) = delete;
     Manager& operator=(const Manager&) = delete;
 
-    // Texture options travel as `{"filter": "nearest" or "linear", "wrap": "clamp", "repeat" or "mirror"}` in asset requests.
-    // The keys of the options of a texture, which every asset that makes textures takes.
-    static constexpr std::array<std::string_view, 12> kTextureOptionKeys{"filter", "wrap", "wrapU", "wrapV", "wrapW", "mipmaps", "anisotropy", "lodBias", "minLod", "maxLod", "borderColor", "colorSpace"};
+    // Adds a type of asset whose typed loads hand out `T`, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for a type without a name, an option normalizer, a decoder or a finalizer, and for a name that another type has.
+    template <typename T> core::Connection addType(Type type, View<T> view, core::Lifetime owner) {
+        return addEntry(std::move(type), typeid(T), std::make_shared<const View<T>>(std::move(view)), std::move(owner), false);
+    }
 
-    [[nodiscard]] static graphics::Texture::Options textureOptionsFromJson(const core::Json& options);
+    // Replaces how a type of asset loads, until the owner ends or the connection is disconnected, when the type it replaced loads again. Throws `std::invalid_argument` for a name that no type has and for a type whose typed loads hand out another kind of value than the type it replaces.
+    template <typename T> core::Connection replaceType(Type type, View<T> view, core::Lifetime owner) {
+        return addEntry(std::move(type), typeid(T), std::make_shared<const View<T>>(std::move(view)), std::move(owner), true);
+    }
 
-    // The options of a texture among the options of another asset, such as a grid font that makes the texture of its page.
-    [[nodiscard]] static core::Json pickTextureOptions(const core::Json& options);
-    [[nodiscard]] static core::Json textureOptionsToJson(graphics::Texture::Options options);
-    [[nodiscard]] static graphics::Texture::Wrap readWrap(const core::Json& value, const char* key);
-    [[nodiscard]] static float readLevel(const core::Json& options, const char* key, float fallback);
-
-    void registerType(Type type);
     [[nodiscard]] bool hasType(std::string_view name) const noexcept;
     [[nodiscard]] std::string getTypeForPath(std::string_view path) const;
 
     [[nodiscard]] core::Json normalizeOptions(std::string_view type, const core::Json& options) const;
     [[nodiscard]] std::shared_ptr<void> load(std::string_view type, std::string_view path, const core::Json& options = core::Json::object());
 
+    // Load an asset as the value that its type hands out, such as a `graphics::Texture` of the type `texture`, and throw `std::invalid_argument` for a type that hands out another kind of value.
+    template <typename T> [[nodiscard]] T load(std::string_view type, std::string_view path, const core::Json& options = core::Json::object()) {
+        const std::shared_ptr<const View<T>> view = getView<T>(type);
+        return (*view)(load(type, path, options));
+    }
+
     // Returns the cached asset for the type, path and options, or caches what `make` builds. Composite assets use it to share their dependencies with direct loads.
     std::shared_ptr<void> share(std::string_view type, std::string_view path, const core::Json& options, const std::function<std::shared_ptr<void>(const Request&)>& make);
     // Loads in the background and calls back on the frame thread with the asset or the error message, unless the owner ended by then. The asynchronous loads and reads below take an owner the same way.
     void loadAsync(std::string_view type, std::string_view path, Callback callback, const core::Json& options = core::Json::object(), core::Lifetime owner = {});
+    template <typename T> void loadAsync(std::string_view type, std::string_view path, std::function<void(T, std::string)> callback, const core::Json& options = core::Json::object(), core::Lifetime owner = {}) {
+        // clang-format off
+        loadAsync(type, path, [view = getView<T>(type), callback = std::move(callback)](const std::shared_ptr<void>& asset, std::string error) {
+            callback(asset ? (*view)(asset) : T{}, std::move(error));
+        }, options, std::move(owner));
+        // clang-format on
+    }
 
-    [[nodiscard]] graphics::Texture texture(std::string_view path, graphics::Texture::Options options = {});
-    void textureAsync(std::string_view path, std::function<void(graphics::Texture, std::string)> callback, graphics::Texture::Options options = {}, core::Lifetime owner = {});
-    [[nodiscard]] std::shared_ptr<text::Font> font(std::string_view path, text::TrueTypeFont::Options options = {});
-
-    // Loads a `.shader` file that `haylen app shaders` compiled, which reloads in place when the file changes.
-    [[nodiscard]] graphics::Shader shader(std::string_view path);
-    [[nodiscard]] graphics::VectorImage vectorImage(std::string_view path);
-    [[nodiscard]] core::Json json(std::string_view path);
     [[nodiscard]] std::string text(std::string_view path) const;
     [[nodiscard]] std::vector<std::uint8_t> bytes(std::string_view path) const;
 
@@ -233,15 +231,34 @@ class Manager final {
   private:
     static constexpr double kDefaultUploadBudget = 0.004;
 
-    // The table of a color table asset by the extension of its file: a `.cube` file, a `.3dl` file, or an image that holds a strip of tiles.
-    [[nodiscard]] static graphics::ColorLut decodeColorLut(const Request& request);
-    [[nodiscard]] graphics::Texture makeColorLutTexture(const graphics::ColorLut& lut) const;
+    // A type that a plugin added, which ends with its owner, when the type that it replaced loads again.
+    struct TypeEntry final : core::Connection::Link {
+        Type type;
+        std::type_index held = typeid(void);
+        std::shared_ptr<const void> view;
+        core::Lifetime owner;
+        bool connected = true;
+        bool blocked = false;
+
+        void disconnect() override {
+            connected = false;
+        }
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return connected && !owner.isEnded();
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+    };
 
     // A decoded asset waiting on the frame thread for its finalizer, or the error that ended its load, with the dependencies it holds in the cache until it is finalized.
     struct Upload {
         std::string key;
         std::shared_ptr<Request> request;
-        Finalizer finalize;
+        std::shared_ptr<const TypeEntry> source;
         std::shared_ptr<void> decoded{};
         std::string error;
         std::vector<std::shared_ptr<void>> held{};
@@ -279,24 +296,30 @@ class Manager final {
     // Publishes the asset events from any thread for as long as the manager lives, because the last holder of an asset may let go anywhere.
     struct Publisher;
 
-    [[nodiscard]] static std::string lowercase(std::string_view text);
-    [[nodiscard]] static std::string describe(const core::Json& value);
-    [[nodiscard]] static text::TrueTypeFont::Options fontOptionsFromJson(const core::Json& options);
-    [[nodiscard]] static float readFontSize(const core::Json& options, const char* key, float fallback);
-    [[nodiscard]] static int readFontInteger(const core::Json& options, const char* key, int fallback);
-    [[nodiscard]] static core::Json fontOptionsToJson(const text::TrueTypeFont::Options& options);
     [[nodiscard]] static std::string cacheKey(std::string_view type, std::string_view path, const core::Json& options);
 
-    [[nodiscard]] const Type& getType(std::string_view name) const;
+    core::Connection addEntry(Type type, std::type_index held, std::shared_ptr<const void> view, core::Lifetime owner, bool replacing);
+
+    // The type of a name that loads now, the last one added whose owner lives, or nothing for a name that no type has.
+    [[nodiscard]] std::shared_ptr<const TypeEntry> findType(std::string_view name) const;
+    [[nodiscard]] std::shared_ptr<const TypeEntry> getType(std::string_view name) const;
+
+    template <typename T> [[nodiscard]] std::shared_ptr<const View<T>> getView(std::string_view name) const {
+        const std::shared_ptr<const TypeEntry> entry = getType(name);
+        requireHeld(*entry, typeid(T));
+        return std::static_pointer_cast<const View<T>>(entry->view);
+    }
+
+    static void requireHeld(const TypeEntry& entry, std::type_index held);
     [[nodiscard]] Request makeRequest(std::string_view typeName, std::string_view path, const core::Json& options) const;
     [[nodiscard]] std::shared_ptr<void> findCached(const std::string& key) const;
     [[nodiscard]] std::vector<GroupManifest::Entry> expand(const std::vector<GroupManifest::Entry>& entries) const;
     void readAsync(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback);
     void startLoad(Request request, Callback callback);
-    void readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const Type& assetType);
+    void readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source);
 
     // Queues a decoded asset for its finalizer once the assets it needs are loaded.
-    void queueUpload(Upload upload, const Type& assetType);
+    void queueUpload(Upload upload);
 
     // Gives the request the bytes of its file, or a reader of it for an asset that streams.
     void readFile(Request& request, bool streamed) const;
@@ -321,8 +344,7 @@ class Manager final {
 
     io::Package& package;
     core::JobSystem& jobs;
-    graphics::Device& device;
-    std::unordered_map<std::string, Type> types;
+    std::unordered_map<std::string, std::vector<std::shared_ptr<TypeEntry>>> types;
     std::unordered_map<std::string, Cached> cache;
     std::unordered_map<std::string, Pending> pending;
     std::unordered_map<std::string, Group> groups;
