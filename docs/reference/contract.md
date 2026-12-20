@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 46 of the contract.
+The engine follows version 47 of the contract.
 
 ## The context core
 
@@ -1818,7 +1818,7 @@ Without a provider: This platform has no text input of its own, so the app types
 | `finish()` | Nothing | `frame` | None | Ends editing and hides the keyboard. |
 | `setVisibleFields(fields: list<struct<Field>>, tapSlop: f32)` | Nothing | `frame` | `unsupported` | Lists the text fields on the screen, so a system that opens its keyboard only inside a gesture of the person focuses its field as soon as one is tapped, and a system that fills the fields of a form fills those of the form at once, each as a `textAutofilled` event. A press taps a field only while it travels less than the slop. |
 | `submitForm(form: u64)` | Nothing | `frame` | None | Tells the system that the person sent the form, so it offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing. |
-| `showEditMenu(field: u64, target: rect, commands: list<enum<EditCommand>>)` | Nothing | `frame` | `unsupported` | Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Fails with `unsupported` where the system has no such menu, so the UI shows its own. |
+| `showEditMenu(field: u64, target: rect, commands: list<enum<EditCommand>>)` | Nothing | `frame` | `unsupported` | Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Paste is the exception: the system pastes into its own field, since it reads the clipboard without asking the person only for a paste that the person started in a control of the system, and the text comes back as the `textEdited` event. Fails with `unsupported` where the system has no such menu or shows none for the field, so the UI shows its own. |
 | `hideEditMenu()` | Nothing | `frame` | None | Hides the edit menu of the system. |
 
 #### The enum `TextInput.Keyboard` of platform

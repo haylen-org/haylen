@@ -2212,7 +2212,7 @@
         },
         {
           "name": "showEditMenu",
-          "documentation": "Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Fails with `unsupported` where the system has no such menu, so the UI shows its own.",
+          "documentation": "Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Paste is the exception: the system pastes into its own field, since it reads the clipboard without asking the person only for a paste that the person started in a control of the system, and the text comes back as the `textEdited` event. Fails with `unsupported` where the system has no such menu or shows none for the field, so the UI shows its own.",
           "thread": "frame",
           "errors": ["unsupported"],
           "parameters": [

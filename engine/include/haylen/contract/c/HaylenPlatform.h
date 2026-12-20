@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f48eddd1320830333410cfc869863552d836752cea4aaa0d98f22647e6d12155`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `88774cf46ac92590093b2015926fb567af119aed8777c72dcb896cfe69326f01`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1206,7 +1206,7 @@ typedef struct HaylenPlatformTextInputTable {
     HaylenResult (*setVisibleFields)(void* self, const HaylenPlatformTextInputField* fields, size_t fieldsCount, float tapSlop, HaylenError* error);
     // Tells the system that the person sent the form, so it offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing.
     void (*submitForm)(void* self, uint64_t form);
-    // Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Fails with `unsupported` where the system has no such menu, so the UI shows its own.
+    // Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Paste is the exception: the system pastes into its own field, since it reads the clipboard without asking the person only for a paste that the person started in a control of the system, and the text comes back as the `textEdited` event. Fails with `unsupported` where the system has no such menu or shows none for the field, so the UI shows its own.
     HaylenResult (*showEditMenu)(void* self, uint64_t field, HaylenRect target, const uint32_t* commands, size_t commandsCount, HaylenError* error);
     // Hides the edit menu of the system.
     void (*hideEditMenu)(void* self);
