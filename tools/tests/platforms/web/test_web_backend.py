@@ -61,6 +61,20 @@ class WebBackendTest:
             assert "plugins/banner/plugin.json" in archive.namelist()
         assert "haylen_add_app(haylen LUA CONTENT" in (project / WebProject.RUNTIME / "CMakeLists.txt").read_text(encoding="utf-8")
 
+    def test_the_runtime_links_the_engine_parts_of_the_plugins_and_lists_them(self, fixture: DesktopFixture):
+        app = fixture.app({"plugins": {"camera-kit": {}}}, "camera")
+        engine = {"engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}
+        camera = fixture.plugin(app, "camera-kit", ["web"], [], {"engine/CMakeLists.txt": ""}, None, engine)
+        product = fixture.resolve(app, "web")
+
+        runtime = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project / WebProject.RUNTIME
+        cmake = (runtime / "CMakeLists.txt").read_text(encoding="utf-8")
+
+        assert 'target_sources(haylen PRIVATE "${CMAKE_CURRENT_LIST_DIR}/HaylenAppPlugins.cpp")' in cmake
+        assert f"  add_subdirectory([[{(camera.resolve() / 'engine').as_posix()}]] [[haylen-plugins/camera-kit]])" in cmake
+        assert "target_link_libraries(haylen PRIVATE haylen-plugin-camera-kit)" in cmake
+        assert '{"camera-kit", &haylen_plugin_camera_kit}' in (runtime / "HaylenAppPlugins.cpp").read_text(encoding="utf-8")
+
     def test_the_page_speaks_the_fallback_language_of_the_app(self, fixture: DesktopFixture):
         for name, document, expected in (
             ("english", {}, "en"),

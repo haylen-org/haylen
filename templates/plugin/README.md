@@ -39,7 +39,7 @@ Each of them lists the plugin in the `plugins` section of `haylen.json`. The val
 | iOS, iPadOS, Mac Catalyst, tvOS, visionOS, macOS | `apple/{{NAME}}Plugin.swift` | None. |
 | Android | The library module in `android/` | None. |
 | Web | `web/{{ID}}.js` | None. |
-| Windows, Linux, and macOS in the desktop player | The C++ library of `engine/` | None. The backend builds the library with CMake against the installed SDK of the engine and places it next to the app, and the Lua API loads it. |
+| Windows, Linux, and macOS in the desktop player | The C++ library of `native/`, which `native` of `plugin.json` declares | None. The backend builds the library with CMake against the installed SDK of the engine and places it next to the app, and the Lua API loads it. |
 
 ## Parameters
 

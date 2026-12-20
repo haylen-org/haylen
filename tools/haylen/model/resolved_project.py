@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from haylen.core.frozen import Frozen
 from haylen.model.app_manifest import AppManifest
 from haylen.model.configuration import Configuration
+from haylen.model.engine_part import EnginePart
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.native_library import NativeLibrary
 from haylen.model.package_layout import PackageLayout
@@ -15,7 +16,7 @@ from haylen.model.target import Target
 
 @dataclass(frozen=True)
 class ResolvedProject:
-    """Everything one effective target builds, resolved once from `haylen.json` and the plugins and never changed: the app, the target of its one architecture with the oldest system version that the resolution settled, the SDK slice, the plugins in load order with their parameters, the merged contributions, the settings of the app for the platform, the native libraries, the permissions and the oldest system version. Backends consume it and never resolve plugins again. Its paths name inputs that may change, so a backend detects changes before it reuses a preparation."""
+    """Everything one effective target builds, resolved once from `haylen.json` and the plugins and never changed: the app, the target of its one architecture with the oldest system version that the resolution settled, the SDK slice, the plugins in load order with their parameters, the merged contributions, the settings of the app for the platform, the native libraries, the engine parts of the plugins, the permissions and the oldest system version. Backends consume it and never resolve plugins again. Its paths name inputs that may change, so a backend detects changes before it reuses a preparation."""
 
     app: AppManifest
     package: PackageLayout
@@ -28,6 +29,7 @@ class ResolvedProject:
     settings: Mapping[str, Mapping[str, object]]
     defaulted_settings: Mapping[str, frozenset[str]]
     native_libraries: tuple[NativeLibrary, ...]
+    engine_parts: tuple[EnginePart, ...]
     permissions: Mapping[str, str]
     minimum_system_version: ResolvedValue
 
@@ -61,5 +63,6 @@ class ResolvedProject:
             "contributions": [contribution.describe() for contribution in self.contributions],
             "settings": self.setting_origins(),
             "nativeLibraries": [{"name": library.name, "owner": library.owner, "static": library.static} for library in self.native_libraries],
+            "engineParts": [{"plugin": part.id, "entry": part.entry} for part in self.engine_parts],
             "permissions": dict(self.permissions),
         }

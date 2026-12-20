@@ -140,8 +140,8 @@ class AppleContributions:
 
     @staticmethod
     def parts() -> Mapping[str, frozenset[str]]:
-        """The parts of plugins that the Apple backend reads: the Apple part on every Apple platform and the engine part on macOS, the one Apple platform whose apps load the library of a plugin."""
-        return MappingProxyType({PluginPart.APPLE: AppleContributions.PLATFORMS, PluginPart.ENGINE: frozenset({"macos"})})
+        """The parts of plugins that the Apple backend reads: the Apple part and the engine part, which the app links in, on every Apple platform."""
+        return MappingProxyType({PluginPart.APPLE: AppleContributions.PLATFORMS, PluginPart.ENGINE: AppleContributions.PLATFORMS})
 
     @staticmethod
     def sections() -> Mapping[str, OverrideSection]:

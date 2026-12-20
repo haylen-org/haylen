@@ -145,6 +145,38 @@ class ProjectResolverTest:
         with pytest.raises(InvalidManifestError, match=re.escape('names "desk", for which no installed backend builds apps.')):
             fixture.resolve(prebuilt)
 
+    def test_resolves_the_engine_parts_and_the_native_libraries_of_the_plugins(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"camera-kit": {}, "maps": {}}})
+        native = {"native": {"camera-kit": {"cmake": "native", "platforms": ["fake"]}}}
+        camera = fixture.plugin(app, "camera-kit", {"parts": {"lua": {}, "engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}, **native})
+        for folder in ("engine", "native"):
+            (camera / folder).mkdir()
+            (camera / folder / "CMakeLists.txt").write_text("", encoding="utf-8")
+        fixture.plugin(app, "maps", {})
+
+        project = fixture.resolve(app).primary
+
+        assert [(part.id, part.cmake, part.entry, part.target) for part in project.engine_parts] == [
+            ("camera-kit", camera.resolve() / "engine", "haylen_plugin_camera_kit", "haylen-plugin-camera-kit")
+        ]
+        assert [(library.name, library.owner) for library in project.native_libraries] == [("camera-kit", "camera-kit")]
+        assert project.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit"}]
+
+    def test_two_native_libraries_of_one_name_fail(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"camera-kit": {}}, "native": {"vendor": {"cmake": "native", "platforms": ["fake"]}}})
+        (app / "native").mkdir()
+        (app / "native" / "CMakeLists.txt").write_text("", encoding="utf-8")
+        camera = fixture.plugin(app, "camera-kit", {"native": {"vendor": {"cmake": "native", "platforms": ["fake"]}}})
+        (camera / "native").mkdir()
+        (camera / "native" / "CMakeLists.txt").write_text("", encoding="utf-8")
+
+        with pytest.raises(InvalidManifestError, match=re.escape('The plugin "camera-kit" adds the native library "vendor", which the app or another plugin adds too. Rename one of them.')):
+            fixture.resolve(app)
+
     def test_merges_the_settings_of_the_app_with_the_plugins_and_names_conflicts(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()

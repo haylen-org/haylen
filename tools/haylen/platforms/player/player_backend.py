@@ -29,6 +29,7 @@ from haylen.model.target import Target
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.native.desktop_system import DesktopSystem
+from haylen.native.host_engine_parts import HostEngineParts
 from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
@@ -36,7 +37,7 @@ from haylen.pipeline.preparation import Preparation
 
 
 class PlayerBackend(PlatformBackend):
-    """The backend of the target `player`, which runs a Lua app in the desktop player of the SDK of this machine in development, with hot reload of the app and its plugins, and compiles nothing of the engine or of the app. Its preparation stages the package with every plugin at `plugins/<id>/` and places the native libraries of the app and its plugins for this machine in the folder that the player searches first. It is the default target of Lua apps on macOS, Windows and Linux, and it ships no release, which the targets of each platform build."""
+    """The backend of the target `player`, which runs a Lua app in the desktop player of the SDK of this machine in development, with hot reload of the app and its plugins, and compiles nothing of the engine or of the app. Its preparation stages the package with every plugin at `plugins/<id>/` places the native libraries of the app and its plugins for this machine in the folder that the player searches first, and builds the engine parts of the plugins as libraries that the player loads from the list that `--plugins` names. It is the default target of Lua apps on macOS, Windows and Linux, and it ships no release, which the targets of each platform build."""
 
     NAME = "player"
     VERSION = Repository.engine_version()
@@ -86,12 +87,15 @@ class PlayerBackend(PlatformBackend):
                 f'The player runs apps in development alone, so it has no "Release" configuration. Build the release of `{Repository.shown(product.app.folder)}` for the target of a platform, such as "windows" or "ios".'
             )
         preparation = Preparation(self.context, product, folders, PlayerBackend.NAME, PlayerBackend.VERSION, None)
-        if preparation.is_current() and folders.package.is_dir() and HostNativeLibraries.folder(folders).is_dir():
+        project = product.primary
+        if preparation.is_current() and folders.package.is_dir() and HostNativeLibraries.folder(folders).is_dir() and HostEngineParts.file(folders).is_file():
             return preparation.unchanged(folders.project)
 
         product.package.stage(folders.package)
-        project = product.primary
-        HostNativeLibraries(self.context).place(project, project.sdk.file("cmake"), folders.build / "libraries", HostNativeLibraries.folder(folders), PrefixMaps.of(product, folders))
+        package = project.sdk.file("cmake")
+        maps = PrefixMaps.of(product, folders)
+        HostNativeLibraries(self.context).place(project, package, folders.build / "libraries", HostNativeLibraries.folder(folders), maps)
+        HostEngineParts(self.context).place(project, package, folders.build / "engine-parts", HostEngineParts.folder(folders), maps)
         return preparation.finish(GeneratedTree(folders.project), folders.project)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
@@ -104,7 +108,7 @@ class PlayerBackend(PlatformBackend):
             )
         package = prepared.folders.package
         components = tuple(ProductComponent(entry.target, package, "package") for entry in prepared.product.projects)
-        return BuildProduct(prepared, package, "package", components, (player, HostNativeLibraries.folder(prepared.folders)))
+        return BuildProduct(prepared, package, "package", components, (player, HostNativeLibraries.folder(prepared.folders), HostEngineParts.file(prepared.folders)))
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         """Checks the staged package: its manifest, its entry point and every plugin at `plugins/<id>/` with its manifest and Lua modules."""
@@ -122,11 +126,12 @@ class PlayerBackend(PlatformBackend):
         return VerificationReport(tuple(checks))
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
-        """Runs the staged package in the player in development, which connects to the development server of the run through the loopback address of this machine."""
+        """Runs the staged package in the player in development, which connects to the development server of the run through the loopback address of this machine, with the folder of the native libraries and the list of the engine parts of the plugins."""
         player = product.prepared.product.primary.sdk.file("player")
         package = product.prepared.folders.package
         native = HostNativeLibraries.folder(product.prepared.folders)
-        options = ["--native", native] if any(native.iterdir()) else []
+        options: list[object] = ["--native", native] if any(native.iterdir()) else []
+        options += ["--plugins", HostEngineParts.file(product.prepared.folders)]
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
             environment = PlayerBackend.METAL_CAPTURE if run.developing and Host.system() == "macos" else None
             run.show(f"{PlayerBackend.DEVICES[Host.system()]}, in the player")

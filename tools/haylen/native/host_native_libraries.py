@@ -40,17 +40,17 @@ class HostNativeLibraries:
             if library.cmake is None:
                 placed.append(HostNativeLibraries.copy_into(HostNativeLibraries.prebuilt(library, project.platform), folder))
                 continue
-            built = self.build(library, project.platform, package, builds / library.name, maps)
+            built = self.build(library.cmake, library.name, f'the native library "{library.name}"', project.platform, package, builds / library.name, maps)
             placed.append(HostNativeLibraries.copy_into(built, folder))
         return tuple(placed)
 
-    def build(self, library: NativeLibrary, platform: str, package: Path, folder: Path, maps: PrefixMaps) -> Path:
-        """Configures and builds the target of a library, which takes the name of the library, as a shared library, and returns the file it built."""
+    def build(self, source: Path, target: str, title: str, platform: str, package: Path, folder: Path, maps: PrefixMaps) -> Path:
+        """Configures the CMake project in `source` and builds its target as a shared library of that name, which `title` names in the steps, and returns the file it built."""
         output = folder / "out"
         command: list[object] = [
             "cmake",
             "-S",
-            library.cmake,
+            source,
             "-B",
             folder / "build",
             *CMakeTree.generator(),
@@ -67,16 +67,14 @@ class HostNativeLibraries:
         command += LinuxToolchain.cmake_options(compilers)
         tree = CMakeTree(self.context, folder / "build")
         tree.clear_for(compilers)
-        self.context.terminal.step(f'Building the native library "{library.name}" in `{Repository.shown(folder)}`')
+        self.context.terminal.step(f"Building {title} in `{Repository.shown(folder)}`")
         tree.configure(command)
-        tree.build([library.name], "Release")
+        tree.build([target], "Release")
 
-        name = HostNativeLibraries.SHARED_LIBRARIES[platform].format(name=library.name)
+        name = HostNativeLibraries.SHARED_LIBRARIES[platform].format(name=target)
         built = output / name
         if not built.is_file():
-            raise BuildError(
-                f'The CMake target "{library.name}" of `{Repository.shown(library.cmake)}` built no "{name}" into `{Repository.shown(output)}`. Make the target a library named after the native library.'
-            )
+            raise BuildError(f'The CMake target "{target}" of `{Repository.shown(source)}` built no "{name}" into `{Repository.shown(output)}`. Make the target a library of that name.')
         return built
 
     @staticmethod
