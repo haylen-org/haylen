@@ -51,8 +51,8 @@ class DisplayList final {
     void enter(const Node& node);
     void leave() noexcept;
 
-    // Cuts the nodes that enter until `popClip` to a rectangle in UI units, inside the clips around it.
-    void pushClip(const math::Rect& rect);
+    // Cuts the nodes of a window that enter until `popClip` to a rectangle in UI units, inside the clips around it in the same window. The clips of the window of the GUI never cut a window of a node, such as a popup that hangs past the area that scrolls around its control.
+    void pushClip(const math::Rect& rect, std::uint32_t window);
     void popClip() noexcept;
 
     // Forgets every node, such as when the GUI stops drawing.
@@ -75,8 +75,16 @@ class DisplayList final {
     }
 
   private:
+    struct Clip {
+        math::Rect rect;
+        std::uint32_t window = 0;
+    };
+
+    // The innermost clip still open in a window, or none.
+    [[nodiscard]] std::int32_t findOpenClip(std::uint32_t window) const noexcept;
+
     std::vector<Entry> entries;
-    std::vector<math::Rect> clips;
+    std::vector<Clip> clips;
     std::vector<std::int32_t> openEntries;
     std::vector<std::int32_t> openClips;
 };

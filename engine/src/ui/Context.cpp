@@ -763,11 +763,11 @@ std::optional<math::Rect> Context::getClip() const {
     return toNodes.apply(ImGuiConverter::toRect(ImGui::GetCurrentWindow()->ClipRect));
 }
 
-void Context::pushClip(const math::Rect& bounds) const {
+void Context::pushClip(const math::Rect& bounds) {
     const math::Rect clip = getWindowReshape().apply(bounds);
     ImGui::PushClipRect(ImGuiConverter::toImVec2(clip.getMin()), ImGuiConverter::toImVec2(clip.getMax()), true);
     if (displayList != nullptr) {
-        displayList->pushClip(bounds);
+        displayList->pushClip(bounds, getPointerWindow());
     }
 }
 
