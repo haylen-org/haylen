@@ -234,7 +234,7 @@ void Mesh3DBinding::readInterleaved(lua_State* L, int value, MeshData3D& data) {
     lua_getfield(L, value, "attributes");
     luaL_checktype(L, -1, LUA_TTABLE);
     for (std::size_t attribute = 0; attribute < kSemantics.size(); ++attribute) {
-        const std::string_view name = core::EnumNames<MeshData3D::Semantic>::name(kSemantics[attribute]);
+        const std::string_view name = haylen::core::EnumNames<MeshData3D::Semantic>::name(kSemantics[attribute]);
         std::optional<std::size_t> offset;
         lua::Table::readField(L, -1, name.data(), offset);
         if (offset) {
