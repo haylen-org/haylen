@@ -3,17 +3,12 @@
 #include <limits>
 #include <utility>
 
-#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/spatial/AabbTree.hpp"
 #include "haylen/2d/spatial/HashGrid.hpp"
 #include "haylen/2d/spatial/KdTree.hpp"
 #include "haylen/2d/spatial/QuadTree.hpp"
-#include "haylen/2d/spatial/ScreenPicker.hpp"
-#include "haylen/core/Engine.hpp"
-#include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
-#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
@@ -319,16 +314,6 @@ template <typename Structure> int SpatialIndexBinding::nearestList(lua_State* L)
     return 1;
 }
 
-// Lists the values under a screen point with `pick(camera, x, y)`, where the point is in design coordinates like pointer positions.
-template <typename Structure> int SpatialIndexBinding::pick(lua_State* L) {
-    const Structure& structure = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1).index;
-    const haylen::spatial2d::ScreenPicker picker(lua::Userdata::check<haylen::graphics2d::Camera>(L, 2), lua::Runtime::getEngine(L).getViewport().getVisibleRect());
-    std::vector<std::uint64_t> ids;
-    picker.pick(structure, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, ids);
-    pushValues(L, ids);
-    return 1;
-}
-
 template <typename Structure> int SpatialIndexBinding::clear(lua_State* L) {
     lua::Userdata::check<ScriptedIndex<Structure>>(L, 1).index.clear();
     resetTables(L, 1);
@@ -366,7 +351,7 @@ int SpatialIndexBinding::margin(lua_State* L) {
 }
 
 template <typename Structure> lua::ClassBuilder<ScriptedIndex<Structure>>& SpatialIndexBinding::addQueries(lua::ClassBuilder<ScriptedIndex<Structure>>& builder) {
-    return builder.function("remove", &lua::Binding::native<&remove<Structure>>).function("has", &lua::Binding::native<&has<Structure>>).function("query", &lua::Binding::native<&query<Structure>>).function("queryCircle", &lua::Binding::native<&queryCircle<Structure>>).function("queryPoint", &lua::Binding::native<&queryPoint<Structure>>).function("raycast", &lua::Binding::native<&raycast<Structure>>).function("nearest", &lua::Binding::native<&nearest<Structure>>).function("kNearest", &lua::Binding::native<&nearestList<Structure>>).function("pick", &lua::Binding::native<&pick<Structure>>).function("clear", &lua::Binding::native<&clear<Structure>>).property("size", &size<Structure>);
+    return builder.function("remove", &lua::Binding::native<&remove<Structure>>).function("has", &lua::Binding::native<&has<Structure>>).function("query", &lua::Binding::native<&query<Structure>>).function("queryCircle", &lua::Binding::native<&queryCircle<Structure>>).function("queryPoint", &lua::Binding::native<&queryPoint<Structure>>).function("raycast", &lua::Binding::native<&raycast<Structure>>).function("nearest", &lua::Binding::native<&nearest<Structure>>).function("kNearest", &lua::Binding::native<&nearestList<Structure>>).function("clear", &lua::Binding::native<&clear<Structure>>).property("size", &size<Structure>);
 }
 
 void SpatialIndexBinding::addFunctions(lua_State* L) {

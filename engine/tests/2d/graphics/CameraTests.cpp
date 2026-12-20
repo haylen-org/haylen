@@ -1,10 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <array>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
@@ -15,6 +13,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Ray2D.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
@@ -40,96 +39,38 @@ TEST_F(CameraTest, GivesTheListenerOfWhatItsViewShows) {
     EXPECT_EQ(listener.velocity, math::Vec3{});
 }
 
-TEST_F(CameraTest, FollowsThroughTheDeadZoneSmoothingAndLimits) {
+// The limits keep the view inside them, and a limit smaller than the view centers the view on it.
+TEST_F(CameraTest, SnapsInsideItsLimits) {
     Camera camera;
     camera.limits = math::Rect{0.0F, 0.0F, 1000.0F, 1000.0F};
-    camera.deadZone = {20.0F, 20.0F};
-    camera.follow({5.0F, 5.0F}, 1.0F, kScreen);
+    camera.snapTo({5.0F, 5.0F}, kScreen);
     EXPECT_EQ(camera.position, math::Vec2(100.0F, 50.0F));
+    EXPECT_EQ(camera.limitPosition({500.0F, 990.0F}, kScreen), math::Vec2(500.0F, 950.0F));
 
-    // The target moves ten units each way from the goal before the view follows it.
-    camera.snapTo({500.0F, 500.0F}, kScreen);
-    camera.follow({505.0F, 500.0F}, 1.0F, kScreen);
-    EXPECT_EQ(camera.position, math::Vec2(500.0F, 500.0F));
-    camera.follow({600.0F, 500.0F}, 1.0F, kScreen);
-    EXPECT_FLOAT_EQ(camera.position.x, 590.0F);
-
-    camera.positionSmoothing = true;
-    camera.follow({700.0F, 500.0F}, 0.1F, kScreen);
-    EXPECT_NEAR(camera.position.x, 590.0F + 100.0F * (1.0F - std::exp(-0.5F)), 1e-3F);
-    camera.resetSmoothing(kScreen);
-    EXPECT_FLOAT_EQ(camera.position.x, 690.0F);
-
-    // A limit smaller than the view centers the view on it.
     camera.limits = math::Rect{0.0F, 0.0F, 100.0F, 50.0F};
     camera.clampToLimits(kScreen);
     EXPECT_EQ(camera.position, math::Vec2(50.0F, 25.0F));
-
-    // With limit smoothing the view eases toward the limit instead of stopping at it.
-    Camera eased;
-    eased.limits = math::Rect{0.0F, 0.0F, 1000.0F, 1000.0F};
-    eased.positionSmoothing = true;
-    eased.limitSmoothing = true;
-    eased.snapTo({500.0F, 500.0F}, kScreen);
-    eased.follow({-400.0F, 500.0F}, 0.1F, kScreen);
-    EXPECT_NEAR(eased.position.x, 500.0F - 400.0F * (1.0F - std::exp(-0.5F)), 1e-3F);
+    camera.limits.reset();
+    EXPECT_EQ(camera.limitPosition({-7.0F, 3.0F}, kScreen), math::Vec2(-7.0F, 3.0F));
 }
 
-TEST_F(CameraTest, DragsInsideItsMarginsAndRestsAtTheDragOffset) {
+// The ray runs in the world from the middle of the view to the point under the screen point, through the viewport and the zoom.
+TEST_F(CameraTest, GivesTheRayFromTheMiddleOfTheViewToAScreenPoint) {
     Camera camera;
-    camera.dragHorizontal = true;
-    camera.dragMargins = {0.5F, 0.2F, 0.25F, 0.2F};
-    camera.snapTo({}, kScreen);
+    camera.position = {1000.0F, 500.0F};
+    camera.viewport = math::Rect{400.0F, 0.0F, 400.0F, 600.0F};
+    camera.setZoom({2.0F, 2.0F});
+    const math::Rect screen{0.0F, 0.0F, 800.0F, 600.0F};
 
-    // Half the view is 100 units wide, so the target moves 50 units left and 25 units right freely.
-    camera.follow({-40.0F, 10.0F}, 1.0F, kScreen);
-    EXPECT_EQ(camera.position, math::Vec2(0.0F, 10.0F));
-    camera.follow({-60.0F, 10.0F}, 1.0F, kScreen);
-    EXPECT_FLOAT_EQ(camera.position.x, -10.0F);
-    camera.follow({30.0F, 10.0F}, 1.0F, kScreen);
-    EXPECT_FLOAT_EQ(camera.position.x, 5.0F);
-
-    // The vertical axis does not drag, so the target rests on the margin the offset points at.
-    camera.dragOffset = {0.0F, -1.0F};
-    camera.follow({30.0F, 10.0F}, 1.0F, kScreen);
-    EXPECT_FLOAT_EQ(camera.position.y, 0.0F);
-    camera.dragOffset = {0.0F, 1.0F};
-    camera.follow({30.0F, 10.0F}, 1.0F, kScreen);
-    EXPECT_FLOAT_EQ(camera.position.y, 20.0F);
-
-    camera.align(kScreen);
-    EXPECT_FLOAT_EQ(camera.position.x, 5.0F);
-    camera.follow({30.0F, 10.0F}, 1.0F, kScreen);
-    EXPECT_FLOAT_EQ(camera.position.x, 30.0F);
-
-    Camera still;
-    still.position = {7.0F, 3.0F};
-    still.align(kScreen);
-    still.resetSmoothing(kScreen);
-    EXPECT_EQ(still.position, math::Vec2(7.0F, 3.0F));
+    const math::Ray2D aim = camera.screenRay({700.0F, 300.0F}, screen);
+    EXPECT_NEAR(aim.origin.x, 1000.0F, 1e-3F);
+    EXPECT_NEAR(aim.origin.y, 500.0F, 1e-3F);
+    EXPECT_NEAR(aim.direction.x, 1.0F, 1e-5F);
+    EXPECT_NEAR(aim.length, 50.0F, 1e-3F);
+    EXPECT_NEAR(aim.getEnd().x, camera.screenToWorld({700.0F, 300.0F}, screen).x, 1e-3F);
 }
 
-TEST_F(CameraTest, LooksAheadOfAMovingTarget) {
-    Camera camera;
-    camera.lookAheadTime = 0.5F;
-    camera.lookAheadSmoothingSpeed = 1000.0F;
-    camera.maxLookAhead = 1000.0F;
-    camera.snapTo({}, kScreen);
-
-    for (int step = 1; step <= 10; ++step) {
-        camera.follow({static_cast<float>(step) * 10.0F, 0.0F}, 0.1F, kScreen);
-    }
-
-    // The target moves at 100 units per second, so the view leads it by 50 units.
-    EXPECT_NEAR(camera.position.x, 150.0F, 1e-2F);
-    camera.maxLookAhead = 20.0F;
-    camera.follow({110.0F, 0.0F}, 0.1F, kScreen);
-    EXPECT_NEAR(camera.position.x, 130.0F, 1e-2F);
-    camera.follow({110.0F, 0.0F}, 0.0F, kScreen);
-    EXPECT_NEAR(camera.position.x, 130.0F, 1e-2F);
-}
-
-TEST_F(CameraTest, ZoomsWithinLimitsAroundPointsAndFramesTargets) {
+TEST_F(CameraTest, ZoomsWithinLimitsAroundPoints) {
     Camera camera;
     camera.setZoom({2.0F, 30.0F});
     EXPECT_EQ(camera.getZoom(), math::Vec2(2.0F, 20.0F));
@@ -151,27 +92,6 @@ TEST_F(CameraTest, ZoomsWithinLimitsAroundPointsAndFramesTargets) {
     EXPECT_EQ(camera.getZoom(), math::Vec2(2.0F, 2.0F));
     EXPECT_NEAR(after.x, before.x, 1e-3F);
     EXPECT_NEAR(after.y, before.y, 1e-3F);
-
-    // Padded by 10 units the points span 120 by 60 units, which fit the 200 by 100 view at a zoom of 5/3.
-    Camera framing;
-    const std::array<math::Vec2, 3> points{math::Vec2{0.0F, 0.0F}, math::Vec2{100.0F, 0.0F}, math::Vec2{50.0F, 40.0F}};
-    framing.frame(points, 10.0F, 1.0F, kScreen);
-    EXPECT_NEAR(framing.getZoom().x, 5.0F / 3.0F, 1e-4F);
-    EXPECT_EQ(framing.position, math::Vec2(50.0F, 20.0F));
-    framing.setMaxZoom(1.0F);
-    framing.frame(std::array<math::Vec2, 1>{math::Vec2{5.0F, 5.0F}}, 0.0F, 1.0F, kScreen);
-    EXPECT_EQ(framing.getZoom(), math::Vec2(1.0F, 1.0F));
-    framing.positionSmoothing = true;
-    framing.setZoom({0.5F, 0.5F});
-    framing.frame(points, 10.0F, 0.1F, kScreen);
-    EXPECT_GT(framing.getZoom().x, 0.5F);
-    EXPECT_LT(framing.getZoom().x, 1.0F);
-    EXPECT_THROW(framing.frame({}, 0.0F, 1.0F, kScreen), std::invalid_argument);
-
-    Camera topLeft;
-    topLeft.anchor = Camera::Anchor::TopLeft;
-    topLeft.frame(points, 10.0F, 1.0F, kScreen);
-    EXPECT_NEAR(topLeft.worldToScreen({50.0F, 20.0F}, kScreen).x, 100.0F, 1e-3F);
 }
 
 // A zoom that is not a number would spread through every transform of the view, so it is rejected and the zoom stays as it was.
@@ -181,7 +101,6 @@ TEST_F(CameraTest, RejectsAZoomThatIsNotANumber) {
     EXPECT_THROW(camera.setZoom({std::nanf(""), 1.0F}), std::invalid_argument);
     EXPECT_THROW(camera.setZoom({1.0F, std::nanf("")}), std::invalid_argument);
     EXPECT_THROW(camera.zoomAt(std::nanf(""), {100.0F, 50.0F}, kScreen), std::invalid_argument);
-    EXPECT_THROW(camera.frame(std::array<math::Vec2, 1>{math::Vec2{std::nanf(""), 0.0F}}, 0.0F, 1.0F, kScreen), std::invalid_argument);
     EXPECT_EQ(camera.getZoom(), math::Vec2(2.0F, 2.0F));
 
     // Infinite zooms still stop at the limits.
@@ -220,7 +139,7 @@ TEST_F(CameraTest, AnchorsRotatesAndConvertsThroughViewports) {
     smooth.rotation = 1.0F;
     smooth.update(0.1F);
     EXPECT_NEAR(smooth.getRenderRotation(), 1.0F - std::exp(-0.5F), 1e-4F);
-    smooth.resetSmoothing(kScreen);
+    smooth.resetSmoothing();
     EXPECT_FLOAT_EQ(smooth.getRenderRotation(), 1.0F);
 }
 
@@ -301,8 +220,6 @@ TEST_F(CameraTest, DrawsItsDebugShapes) {
     const math::Rect screen = fixture.engine().getViewport().getVisibleRect();
     Camera camera;
     camera.limits = math::Rect{-2000.0F, -2000.0F, 4000.0F, 4000.0F};
-    camera.deadZone = {40.0F, 40.0F};
-    camera.follow({10.0F, 10.0F}, 0.1F, screen);
 
     // clang-format off
     const auto vertices = [&] {
@@ -313,10 +230,10 @@ TEST_F(CameraTest, DrawsItsDebugShapes) {
     };
     // clang-format on
 
-    // The view, the limits and the box of the target are closed strokes of five cross sections each, and the cross of the target two lines of four, at four vertices a section.
-    EXPECT_EQ(vertices(), 92U);
-    camera.anchor = Camera::Anchor::TopLeft;
+    // The view and the limits are closed strokes of five cross sections each, at four vertices a section.
     EXPECT_EQ(vertices(), 40U);
+    camera.limits.reset();
+    EXPECT_EQ(vertices(), 20U);
 }
 
 TEST(ParallaxTest, ScrollsRepeatsAndStopsOutsideItsLimits) {

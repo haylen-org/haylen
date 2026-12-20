@@ -5,15 +5,12 @@
 
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ShapeBinding.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/physics/RayBatch.hpp"
 #include "haylen/2d/physics/RayDebugDraw.hpp"
 #include "haylen/2d/physics/World.hpp"
-#include "haylen/2d/spatial/ScreenPicker.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
-#include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -319,24 +316,21 @@ int WorldRaycastBinding::raycastBatch(lua_State* L) {
     return 0;
 }
 
-// Lists the shapes under a screen point with `pick(camera, x, y[, {radius, category, mask}])`, nearest first, where the point and the radius are in design coordinates like pointer positions, so a finger finds thin bodies near it.
+// Lists the shapes at a world point with `pick(x, y[, {radius, category, mask}])`, nearest first, where the radius in world units finds thin bodies near the point too, such as under a finger.
 int WorldRaycastBinding::pick(lua_State* L) {
     const haylen::physics2d::World& world = lua::Userdata::check<haylen::physics2d::World>(L, 1);
-    const haylen::spatial2d::ScreenPicker picker(lua::Userdata::check<haylen::graphics2d::Camera>(L, 2), lua::Runtime::getEngine(L).getViewport().getVisibleRect());
-    const haylen::math::Vec2 screen{lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
-    const haylen::math::Vec2 point = picker.toWorld(screen);
+    const haylen::math::Vec2 point{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
     haylen::physics2d::CollisionFilter filter;
     float radius = 0.0F;
-    if (!lua_isnoneornil(L, 5)) {
-        luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kPickFields});
-        filter = ShapeBinding::readFilter(L, 5, {});
-        lua::Table::readField(L, 5, "radius", radius);
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        lua::Table::checkFields(L, 4, {kPickFields});
+        filter = ShapeBinding::readFilter(L, 4, {});
+        lua::Table::readField(L, 4, "radius", radius);
     }
 
-    luaL_argcheck(L, radius >= 0.0F, 5, "the radius must be zero or more");
-    const float reach = radius > 0.0F ? haylen::math::Vec2::distance(point, picker.toWorld(screen + haylen::math::Vec2{radius, 0.0F})) : 0.0F;
-    Physics2DBinding::pushList(L, 1, world.pick(point, reach, filter));
+    luaL_argcheck(L, radius >= 0.0F, 4, "the radius must be zero or more");
+    Physics2DBinding::pushList(L, 1, world.pick(point, radius, filter));
     return 1;
 }
 

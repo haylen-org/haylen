@@ -1,14 +1,16 @@
 #include "haylen/2d/spatial/OverlapWorld.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/debug/DebugDraw.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::spatial2d {
 
@@ -226,7 +228,23 @@ void OverlapWorld::collect(std::vector<Contact>& contacts) const {
     }
 }
 
-void OverlapWorld::debugDraw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& drawOrder) const {
+// The outline lies inside the rectangle, and a box too thin to hold two lines fills as one line along its middle.
+void OverlapWorld::drawOutline(debug::DebugDraw& target, const math::Rect& rect, math::Color color) {
+    const math::Vec2 center = rect.getCenter();
+    if (kDebugThickness * 2.0F >= std::min(rect.width, rect.height)) {
+        const bool wide = rect.width >= rect.height;
+        const math::Vec3 start = wide ? math::Vec3{rect.getLeft(), center.y, 0.0F} : math::Vec3{center.x, rect.getTop(), 0.0F};
+        const math::Vec3 end = wide ? math::Vec3{rect.getRight(), center.y, 0.0F} : math::Vec3{center.x, rect.getBottom(), 0.0F};
+        target.drawLine(start, end, wide ? rect.height : rect.width, color);
+        return;
+    }
+
+    const float inset = kDebugThickness * 0.5F;
+    const std::array<math::Vec3, 4> corners{math::Vec3{rect.getLeft() + inset, rect.getTop() + inset, 0.0F}, math::Vec3{rect.getRight() - inset, rect.getTop() + inset, 0.0F}, math::Vec3{rect.getRight() - inset, rect.getBottom() - inset, 0.0F}, math::Vec3{rect.getLeft() + inset, rect.getBottom() - inset, 0.0F}};
+    target.drawPolyline(corners, true, kDebugThickness, color);
+}
+
+void OverlapWorld::debugDraw(debug::DebugDraw& target) const {
     for (const std::uint32_t id : order) {
         const Entity& entity = entities[id - 1];
         if (entity.set == 0) {
@@ -235,7 +253,7 @@ void OverlapWorld::debugDraw(graphics2d::Renderer2D& renderer, const graphics2d:
 
         for (const Box& box : sets[entity.set - 1].boxes) {
             const float hue = static_cast<float>(box.kind) * 0.61803398875F;
-            renderer.drawRectOutline(placeBox(entity, box.rect), 2.0F, math::Color::fromHsv(hue - std::floor(hue), 0.75F, 1.0F), drawOrder);
+            drawOutline(target, placeBox(entity, box.rect), math::Color::fromHsv(hue - std::floor(hue), 0.75F, 1.0F));
         }
     }
 }

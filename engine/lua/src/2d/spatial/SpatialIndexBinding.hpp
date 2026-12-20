@@ -56,7 +56,6 @@ class SpatialIndexBinding final {
     template <typename Structure> static int raycast(lua_State* L);
     template <typename Structure> static int nearest(lua_State* L);
     template <typename Structure> static int nearestList(lua_State* L);
-    template <typename Structure> static int pick(lua_State* L);
     template <typename Structure> static int clear(lua_State* L);
     template <typename Structure> static int size(lua_State* L);
     static int cellSize(lua_State* L);

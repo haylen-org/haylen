@@ -1,4 +1,4 @@
--- Debug drawing: `camera:drawDebug` draws the view as the screen shows it, the limits, the box where the target moves freely and a cross on the target, here from a zoomed-out overview in the panel beside the view, so it never covers what the camera follows.
+-- Debug drawing: `camera:drawDebug` draws the view as the screen shows it and the limits, and `rig:drawDebug` the box where the target moves freely and a cross on the target, here from a zoomed-out overview in the panel beside the view, so it never covers what the camera follows.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -16,7 +16,8 @@ Debug.code = [[
 local overview = graphics2d.newCamera()
 overview.zoom, overview.position = {0.1, 0.1}, {0, 0}
 graphics2d.beginTarget(map, overview, {clear = '#FF2AA6BC', visibilityMask = 4})
-camera:drawDebug({layer = 10, visibility = 4})  -- The view, the limits, the free box and the target of the main camera.
+camera:drawDebug({layer = 10, visibility = 4})  -- The view and the limits of the main camera.
+rig:drawDebug({layer = 10, visibility = 4})  -- The free box and the target of its rig.
 ui.setImage('@overview', map)  -- The panel shows the target of the overview.]]
 
 -- The overview renders the island at a tenth of its size into a target that the panel shows.
@@ -24,7 +25,7 @@ Debug.zoom = 0.1
 Debug.image = '@overview'
 -- The height that gives the overview the shape of the island across the panel.
 Debug.imageHeight = 236
--- The colors `camera:drawDebug` draws with, which the legend names.
+-- The colors `camera:drawDebug` and `rig:drawDebug` draw with, which the legend names.
 Debug.legend = {{'View', '#FFFFFFFF'}, {'Limits', '#FFFF5A4A'}, {'Free box', '#FFFFD84A'}, {'Target', '#FF4AD8FF'}}
 Debug.limits = m.rect(-1800, -1000, 3600, 2000)
 Debug.route = {{-400, 230, 0.6}, {800, 640}, {1500, 560, 0.6}, {800, 640}, {-1000, 60, 0.6}, {-1700, 330, 0.6}}
@@ -36,12 +37,8 @@ function Debug:init(entry)
     self.walker = Walker(-1000, 60, {action = 'move', route = Debug.route})
     self.camera = graphics2d.newCamera()
     self.camera.limits = Debug.limits
-    self.camera.positionSmoothing = true
-    self.camera.dragHorizontal = true
-    self.camera.dragVertical = true
-    self.camera.dragMargins = {0.4, 0.3, 0.4, 0.3}
-    self.camera.lookAheadTime = 0.2
-    self.camera:snapTo(self.walker.x, self.walker.y)
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, dragHorizontal = true, dragVertical = true, dragMargins = {0.4, 0.3, 0.4, 0.3}, lookAheadTime = 0.2})
+    self.rig:snapTo(self.walker.x, self.walker.y)
     local bounds = World.bounds
     self.target = graphics.newRenderTarget(bounds.width * Debug.zoom, bounds.height * Debug.zoom, {filter = 'linear'})
     self.overview = graphics2d.newCamera()
@@ -83,7 +80,7 @@ function Debug:update(dt)
         return
     end
     self.walker:update(dt, self.world, self.camera)
-    self.camera:follow(self.walker.x, self.walker.y, dt)
+    self.rig:update(self.walker.x, self.walker.y, dt)
     self.camera:update(dt)
     local view = self.camera:visibleBounds()
     self:status(string.format('The view shows %d by %d units of the island around %d, %d.', math.floor(view.width + 0.5), math.floor(view.height + 0.5), math.floor(self.camera.x + 0.5), math.floor(self.camera.y + 0.5)))
@@ -94,6 +91,7 @@ function Debug:draw(area)
     self.walker:draw()
     if self.onMain then
         self.camera:drawDebug({layer = 10})
+        self.rig:drawDebug({layer = 10})
     end
 end
 
@@ -115,6 +113,7 @@ function Debug:render()
     graphics2d.drawCircle(self.walker.x, self.walker.y, 7 * unit, '#FFFFD040', {layer = 31, visibility = World.map})
     graphics2d.drawRing(self.walker.x, self.walker.y, 7 * unit, 2 * unit, '#FF1E1B33', {layer = 31, visibility = World.map})
     self.camera:drawDebug({layer = 10, visibility = World.map})
+    self.rig:drawDebug({layer = 10, visibility = World.map})
 end
 
 return Debug

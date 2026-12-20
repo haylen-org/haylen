@@ -29,8 +29,8 @@ function Blend:init(entry)
     self.world = World()
     self.walker = Walker(-1300, 200, {action = 'move', route = Blend.route})
     self.camera = graphics2d.newCamera()
-    self.camera.positionSmoothing = true
-    self.camera:snapTo(self.walker.x, self.walker.y)
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true})
+    self.rig:snapTo(self.walker.x, self.walker.y)
     self.landmark = graphics2d.newCamera()
     self.landmark.position = {World.shrine.x, World.shrine.y - 90}
     self.landmark.zoom = {1.5, 1.5}
@@ -75,7 +75,7 @@ function Blend:update(dt)
     end
     self.landmark.viewport = self.stage
     self.walker:update(dt, self.world, self.blended or self.camera)
-    self.camera:follow(self.walker.x, self.walker.y, dt)
+    self.rig:update(self.walker.x, self.walker.y, dt)
     self.camera:update(dt)
     self.blended = graphics2d.blendCameras(self.camera, self.landmark, self.cut.amount)
     local amount = self.cut.amount

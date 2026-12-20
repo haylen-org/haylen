@@ -1,7 +1,5 @@
 #pragma once
 
-#include <vector>
-
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -19,19 +17,13 @@ class CameraBinding final {
     // Reads the seconds a camera moves forward by, which are finite and not negative.
     [[nodiscard]] static float readSeconds(lua_State* L, int index);
 
-  private:
-    // Kept from call to call on the frame thread, so points framed every frame allocate nothing once they have grown.
-    inline static std::vector<haylen::math::Vec2> framedPoints;
-
     [[nodiscard]] static haylen::math::Vec2 readPoint(lua_State* L, int index);
     static int pushPoint(lua_State* L, haylen::math::Vec2 point);
 
-    static int follow(lua_State* L);
+  private:
     static int update(lua_State* L);
-    static int frame(lua_State* L);
     static int clampToLimits(lua_State* L);
     static int resetSmoothing(lua_State* L);
-    static int align(lua_State* L);
     static int snapTo(lua_State* L);
     static int zoomAt(lua_State* L);
     static int shake(lua_State* L);
@@ -41,15 +33,12 @@ class CameraBinding final {
     static int viewSize(lua_State* L);
     static int worldToScreen(lua_State* L);
     static int screenToWorld(lua_State* L);
+    static int screenRay(lua_State* L);
     static int drawDebug(lua_State* L);
     static int getX(lua_State* L);
     static int setX(lua_State* L);
     static int getY(lua_State* L);
     static int setY(lua_State* L);
-    static int getDeadZone(lua_State* L);
-    static int setDeadZone(lua_State* L);
-    static int getDragMargins(lua_State* L);
-    static int setDragMargins(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics2d

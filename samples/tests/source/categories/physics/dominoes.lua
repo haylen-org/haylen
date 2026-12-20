@@ -151,7 +151,8 @@ function Dominoes:update(dt)
     end
     local pointer = self.pointer
     if pointer.pressed and not ui.usingPointer() then
-        for _, shape in ipairs(self.world:pick(self.camera, pointer.x, pointer.y, {radius = 20})) do
+        local x, y = self.camera:screenToWorld(pointer.x, pointer.y)
+        for _, shape in ipairs(self.world:pick(x, y, {radius = 20 / self.camera.zoom.x})) do
             if shape.body.data and shape.body.data.domino then
                 self:topple(shape.body)
                 break

@@ -232,7 +232,7 @@ end
 
 function casts.pick(test)
     local origin = Raycasts.origin
-    local picked = test.world:pick(test.camera, test.pointer.x, test.pointer.y)
+    local picked = test.world:pick(test.camera:screenToWorld(test.pointer.x, test.pointer.y))
     local visible = test.world:lineOfSight(origin[1], origin[2], test.target[1], test.target[2], {mask = Raycasts.walls})
     local names = {}
     for _, shape in ipairs(picked) do

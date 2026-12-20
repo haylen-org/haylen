@@ -735,7 +735,7 @@ scene.push({
         self.camera = graphics2d.newCamera()
     end,
     update = function(self, dt)
-        self.camera:follow(400, 300, dt)
+        self.camera.position = {400, 300}
         audio.setListener(self.camera:audioListener())
     end,
 })

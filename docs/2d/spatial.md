@@ -160,7 +160,7 @@ Every structure answers the same questions:
 | What does this ray cross, and in what order? | [`structure:raycast`](../lua-api/spatial2d.md#structureraycastx1-y1-x2-y2-limit) |
 | What is closest, or what is the closest one that fits? | [`structure:nearest`](../lua-api/spatial2d.md#structurenearestx-y-maxdistance-accept) |
 | What are the closest few? | [`structure:kNearest`](../lua-api/spatial2d.md#structureknearestx-y-count-maxdistance) |
-| What is under the cursor or the finger? | [`structure:pick`](../lua-api/spatial2d.md#structurepickcamera-x-y) |
+| What is under the cursor or the finger? | [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) and [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointx-y) |
 
 The answers come in a fixed order. Area, circle and point queries list values in the order they were added, and ray and nearest queries list them by distance. So the same game state gives the same answer on every device and in every replay, which keeps lockstep multiplayer and replays in step.
 
@@ -222,7 +222,7 @@ scene.push({
             local dragEnd = m.vec2(camera:screenToWorld(input.mousePosition()))
             if self.dragStart:distance(dragEnd) < 4 then
                 -- A click without a drag selects what lies under the cursor.
-                selectOnly(units:pick(camera, input.mousePosition()))
+                selectOnly(units:queryPoint(dragEnd.x, dragEnd.y))
             else
                 selectOnly(units:query(m.fromMinMax(self.dragStart:min(dragEnd), self.dragStart:max(dragEnd))))
             end
@@ -232,7 +232,7 @@ scene.push({
 })
 ```
 
-The method `structure:pick` takes screen points in design coordinates, like the pointer positions of `haylen.input`, and converts them through the camera. For a touch screen, give it the position of the touch. For a game with physics bodies, [`spatial2d.screenRay`](../lua-api/spatial2d.md#spatial2dscreenraycamera-x-y) turns the cursor into a ray for `world:raycast` of `haylen.physics2d`.
+The method `camera:screenToWorld` takes screen points in design coordinates, like the pointer positions of `haylen.input`, so for a touch screen it takes the position of the touch. For a game with physics bodies, [`camera:screenRay`](../lua-api/graphics2d.md#camerascreenrayx-y) turns the cursor into a ray for `world:raycast` of `haylen.physics2d`.
 
 ## Grid algorithms
 
@@ -372,11 +372,10 @@ print(rooms:connected(1, 3), rooms:connected(1, 5), rooms.setCount) -- true fals
 
 ## Screen picking
 
-The cursor lives on the screen, and the world lives behind a camera that moves, zooms and rotates. Three tools bridge the two:
+The cursor lives on the screen, and the world lives behind a camera that moves, zooms and rotates. The camera bridges the two, and the structures then work in world coordinates alone:
 
-- The method [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) of `haylen.graphics2d` turns a screen point into a world point.
-- The method [`structure:pick`](../lua-api/spatial2d.md#structurepickcamera-x-y) lists the values of a structure under a screen point.
-- The function [`spatial2d.screenRay`](../lua-api/spatial2d.md#spatial2dscreenraycamera-x-y) returns the ray from the center of the view to the world point under the cursor. It is ready for any ray cast, such as the aim of a turret in the middle of the screen.
+- The method [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) of `haylen.graphics2d` turns a screen point into a world point, which [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointx-y) takes to list the values under the cursor.
+- The method [`camera:screenRay`](../lua-api/graphics2d.md#camerascreenrayx-y) returns the ray from the center of the view to the world point under the cursor. It is ready for any ray cast, such as the aim of a turret in the middle of the screen.
 
 Screen points are in design coordinates, like the positions that `input.mousePosition()` and the touches of [`haylen.input`](../lua-api/input.md) report, so the same code serves mouse and touch.
 
@@ -457,4 +456,4 @@ The command `haylen engine bench --suite algorithms` times the AABB and k-d tree
 
 ## C++
 
-The C++ types live in `haylen/2d/spatial/` in the namespace `haylen::spatial2d`: `HashGrid`, `QuadTree`, `AabbTree`, `KdTree`, `CellGrid`, `UnionFind`, `OverlapWorld`, `ScreenPicker` and the algorithms `GridRay`, `Bresenham`, `FieldOfView`, `VisibilityPolygon`, `FloodFill` and `ConnectedComponents`.
+The C++ types live in `haylen/2d/spatial/` in the namespace `haylen::spatial2d`: `HashGrid`, `QuadTree`, `AabbTree`, `KdTree`, `CellGrid`, `UnionFind`, `OverlapWorld` and the algorithms `GridRay`, `Bresenham`, `FieldOfView`, `VisibilityPolygon`, `FloodFill` and `ConnectedComponents`.

@@ -1,4 +1,4 @@
--- Limits: the view stays inside a world rectangle while following. With limit smoothing it eases into the edge instead of stopping at it, and limits smaller than the view center it.
+-- Limits: the view stays inside a world rectangle while a rig follows. With limit smoothing it eases into the edge instead of stopping at it, and limits smaller than the view center it.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -14,9 +14,9 @@ local Limits = haylen.class('Limits', CameraTest)
 
 Limits.code = [[
 camera.limits = {-1800, -1000, 3600, 2000}
-camera.positionSmoothing = true
-camera.limitSmoothing = true  -- Eases into the edge instead of stopping at it.
-camera:follow(walker.x, walker.y, dt)]]
+local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
+rig.limitSmoothing = true  -- Eases into the edge instead of stopping at it.
+rig:update(walker.x, walker.y, dt)]]
 
 Limits.glowColor = '#66FFE08A'
 Limits.sizes = {wide = {-1800, -1000, 3600, 2000}, narrow = {-1480, -620, 1000, 760}}
@@ -28,11 +28,10 @@ function Limits:init(entry)
     self.world = World()
     self.walker = Walker(-900, 180, {action = 'move', route = Limits.route})
     self.camera = graphics2d.newCamera()
-    self.camera.positionSmoothing = true
-    self.camera.limitSmoothing = true
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, limitSmoothing = true})
     self.size = 'wide'
     self.camera.limits = Limits.sizes.wide
-    self.camera:snapTo(self.walker.x, self.walker.y)
+    self.rig:snapTo(self.walker.x, self.walker.y)
     -- Glows that fade away from the edge they lie along, across and down, so the edge the view rests against shows even when the view shows nothing past it.
     local across, down = graphics.newImage(64, 4), graphics.newImage(4, 64)
     across:fillGradient({angle = 0, stops = {{0, '#FFFFFFFF'}, {1, '#00FFFFFF'}}})
@@ -49,7 +48,7 @@ function Limits:enter()
         play = true,
         controls = {
             ui.toggle{id = 'smoothing', text = 'Limit smoothing', checked = true, onChange = function(event)
-                self.camera.limitSmoothing = event.checked
+                self.rig.limitSmoothing = event.checked
             end},
             ui.formField{label = 'Limits', ui.radioGroup{id = 'size', selected = 'wide', items = {{id = 'wide', text = 'Wider than the view'}, {id = 'narrow', text = 'Narrower, so the view centers'}}, onChange = function(event)
                 self.size = event.value
@@ -85,7 +84,7 @@ end
 function Limits:update(dt)
     Limits.super.update(self, dt)
     self.walker:update(dt, self.world, self.camera)
-    self.camera:follow(self.walker.x, self.walker.y, dt)
+    self.rig:update(self.walker.x, self.walker.y, dt)
     self.camera:update(dt)
     self:status(self:against())
 end

@@ -234,22 +234,25 @@ scene.push({
 
 ## Cameras and parallax
 
-A camera, `graphics2d::Camera`, decides which part of the world a world or render target canvas shows. Its position is the point the view shows. The method `follow` moves the camera toward a target through these steps:
+A camera, `graphics2d::Camera`, decides which part of the world a world or render target canvas shows. Its position is the point the view shows, which the app sets or a camera rig moves after a target. A camera rig, `graphics2d::CameraRig2D`, moves its camera toward a target through these steps:
 
 - The dead zone, an area where the target moves without moving the view.
 - The drag margins on each side, with their drag offset.
 - The look-ahead, which leads the target by its velocity.
 - The position smoothing.
-- The limits, with optional limit smoothing.
+- The limits of the camera, with optional limit smoothing.
 
-The method `update` advances the shake, the flash and the rotation smoothing. The frequency, direction and amount of the shake are settings. Every world canvas of the camera draws the flash over what it holds as it closes.
+The kind of a rig says what it follows. A rig of the kind `follow` follows one target, or the middle of several targets with a zoom that fits them all. A rig of the kind `zones` follows a target through the zones of a level. A zone is an area that gives the camera its own limits, which default to the area, its own zoom and its own offset while the target is inside it. Where zones overlap, the zone of highest priority wins, and between equal zones the camera stays in the zone the target is already in. The rig eases the limits, zoom and offset into a zone it enters over its blend time, along a smoothstep curve. Limits that arrive from outside every zone ease through the limit smoothing of the rig instead. A rig of the kind `rail` follows the point of its rail nearest the target, where a rail is a line such as the track of a side-scrolling level. One camera takes one rig at a time, and a game hands the camera to another rig to change how it follows, such as from the zones of a level to the rail of a chase.
+
+The method `update` of the camera advances the shake, the flash and the rotation smoothing. The frequency, direction and amount of the shake are settings. Every world canvas of the camera draws the flash over what it holds as it closes.
 
 The zoom has two axes and limits. These methods help with common needs:
 
 - The method `zoomAt` zooms around a point of the screen, for pinch and wheel input.
-- The method `frame` keeps several targets in view.
+- The method `frame` of a rig of the kind `follow` keeps several targets in view.
 - The function `Camera::blend` returns a view between two cameras, for smooth cuts.
-- The method `drawDebug` draws the view, the limits and the drag box.
+- The method `drawDebug` draws the view and the limits, and the method `drawDebug` of a rig draws its drag box and its target.
+- The method `screenRay` returns the world ray from the middle of the view to the point under a screen point, which the ray casts of the spatial structures and the physics take.
 
 A camera with a `viewport` draws into that rectangle of the screen, and every canvas of the viewport clips to it. This is how one frame draws split screens and minimaps with several cameras.
 
@@ -259,13 +262,13 @@ local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
 camera.limits = {0, 0, 4000, 1200}
-camera.positionSmoothing = true
+local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
 local player = {x = 100, y = 600}
 
 scene.push({
     update = function(self, dt)
         player.x = player.x + 200 * dt
-        camera:follow(player.x, player.y, dt)
+        rig:update(player.x, player.y, dt)
         camera:update(dt)
     end,
     render = function(self)
@@ -275,11 +278,9 @@ scene.push({
 })
 ```
 
-A camera rig, `graphics2d::CameraRig`, directs a camera through the zones of a level and along a rail. A zone is an area that gives the camera its own limits, which default to the area, its own zoom and its own offset while the target is inside it. Where zones overlap, the zone of highest priority wins, and between equal zones the camera stays in the zone the target is already in. The rig eases the limits, zoom and offset into a zone it enters over its blend time, along a smoothstep curve. Limits that arrive from outside every zone ease through the limit smoothing of the camera instead. A rail is a line, such as the track of a side-scrolling level, and the camera follows the point of the rail nearest the target. The rig then moves the camera with `follow`, so the dead zone, the drag margins and the smoothing still apply.
-
 A pixel canvas, `graphics2d::PixelCanvas`, renders pixel art at a low resolution. It draws into a render target one pixel larger on every side, through a copy of the camera whose drawn position is rounded to whole pixels of the canvas. Then it draws the target scaled up, with its source moved by the part of a pixel that the camera lay between. The art keeps whole pixels while the screen scrolls in its own small steps, which smooths the slow scrolling of a canvas scaled several times. A turned view keeps whole pixels without the smooth shift.
 
-A parallax layer, `graphics2d::Parallax`, scrolls a texture at its own rate as the camera moves, which suggests depth. It repeats its texture on either axis over the part of the world the camera sees, scrolls by itself over time and stops following the camera outside its limits. Its offset also moves static batches through `drawStatic`, so baked layers get parallax without baking again. The [camera](../lua-api/graphics2d.md#camera), [camera rig](../lua-api/graphics2d.md#camerarig), [pixel canvas](../lua-api/graphics2d.md#pixelcanvas) and [parallax](../lua-api/graphics2d.md#parallax) references describe every setting.
+A parallax layer, `graphics2d::Parallax`, scrolls a texture at its own rate as the camera moves, which suggests depth. It repeats its texture on either axis over the part of the world the camera sees, scrolls by itself over time and stops following the camera outside its limits. Its offset also moves static batches through `drawStatic`, so baked layers get parallax without baking again. The [camera](../lua-api/graphics2d.md#camera), [camera rig](../lua-api/graphics2d.md#camerarig2d), [pixel canvas](../lua-api/graphics2d.md#pixelcanvas) and [parallax](../lua-api/graphics2d.md#parallax) references describe every setting.
 
 ## Draw order
 

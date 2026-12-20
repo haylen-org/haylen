@@ -1,4 +1,4 @@
--- Dead zone and drag margins: the view stays put while the walker moves inside a box around its center, a fixed dead zone in world units or drag margins in fractions of the view.
+-- Dead zone and drag margins: a follow rig keeps the view put while the walker moves inside a box around its center, a fixed dead zone in world units or drag margins in fractions of the view.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -12,11 +12,12 @@ local actions = require('categories.camera.actions')
 local Follow = haylen.class('Follow', CameraTest)
 
 Follow.code = [[
-camera.deadZone = {420, 260}  -- The walker moves inside this box without moving the view.
-camera.dragHorizontal = true
-camera.dragVertical = true
-camera.dragMargins = {0.5, 0.35, 0.5, 0.35}  -- Or inside margins in fractions of half the view.
-camera:follow(walker.x, walker.y, dt)]]
+local rig = graphics2d.newCameraRig('follow', camera)
+rig.deadZone = {420, 260}  -- The walker moves inside this box without moving the view.
+rig.dragHorizontal = true
+rig.dragVertical = true
+rig.dragMargins = {0.5, 0.35, 0.5, 0.35}  -- Or inside margins in fractions of half the view.
+rig:update(walker.x, walker.y, dt)]]
 
 Follow.modes = {{id = 'none', text = 'Nothing, locked on'}, {id = 'deadZone', text = 'Dead zone of 420 by 260'}, {id = 'drag', text = 'Drag margins of half the view'}}
 Follow.margins = {0.5, 0.35, 0.5, 0.35}
@@ -28,7 +29,8 @@ function Follow:init(entry)
     self.world = World()
     self.walker = Walker(-1000, 60, {action = 'move', route = Follow.route})
     self.camera = graphics2d.newCamera()
-    self.camera:snapTo(self.walker.x, self.walker.y)
+    self.rig = graphics2d.newCameraRig('follow', self.camera)
+    self.rig:snapTo(self.walker.x, self.walker.y)
     self.mode = 'deadZone'
     self:apply()
 end
@@ -47,12 +49,12 @@ function Follow:enter()
 end
 
 function Follow:apply()
-    local camera = self.camera
-    camera.deadZone = self.mode == 'deadZone' and {420, 260} or {0, 0}
-    camera.dragHorizontal = self.mode == 'drag'
-    camera.dragVertical = self.mode == 'drag'
-    camera.dragMargins = Follow.margins
-    camera:align()
+    local rig = self.rig
+    rig.deadZone = self.mode == 'deadZone' and {420, 260} or {0, 0}
+    rig.dragHorizontal = self.mode == 'drag'
+    rig.dragVertical = self.mode == 'drag'
+    rig.dragMargins = Follow.margins
+    rig:align()
 end
 
 -- Returns the box around the view center where the walker moves without moving the view, or nothing when the view locks on.
@@ -73,7 +75,7 @@ function Follow:update(dt)
     self.walker:update(dt, self.world, self.camera)
     local camera = self.camera
     local x, y = camera.x, camera.y
-    camera:follow(self.walker.x, self.walker.y, dt)
+    self.rig:update(self.walker.x, self.walker.y, dt)
     camera:update(dt)
     if self.mode == 'none' then
         self:status('The view stays locked on the walker.')

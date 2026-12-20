@@ -33,7 +33,7 @@ A position of 2D lives in one of three spaces:
 | World units | The positions of the world that a camera looks at, the units of sprites, bodies, maps and nodes. | World canvases and render target canvases, through their camera. |
 | Pixels | The pixels of the framebuffer or of a render target. | Captures, readbacks and the pixel rectangle of the viewport. |
 
-A camera maps world units to design units with its position, rotation and zoom, so a camera without zoom shows one world unit as one design unit. The viewport maps design units to pixels by the scaling policy of the app. The [2D graphics guide](graphics.md#design-units-and-the-viewport) explains the viewport, and the camera converts between the spaces with `camera:screenToWorld` and `camera:worldToScreen`.
+A camera maps world units to design units with its position, rotation and zoom, so a camera without zoom shows one world unit as one design unit. The viewport maps design units to pixels by the scaling policy of the app. The [2D graphics guide](graphics.md#design-units-and-the-viewport) explains the viewport, and the camera converts between the spaces with `camera:screenToWorld` and `camera:worldToScreen`. The method `camera:screenRay` gives the world ray from the middle of the view to the point under a screen point, so every query of the world, such as a pick, a query of a spatial structure or a ray cast, takes world points and rays that the camera converted first.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -42,7 +42,8 @@ local input = require('haylen.input')
 local camera = graphics2d.newCamera()
 
 local worldX, worldY = camera:screenToWorld(input.mousePosition())
-print(worldX, worldY)
+local x1, y1, x2, y2 = camera:screenRay(input.mousePosition())
+print(worldX, worldY, x1, y1, x2, y2)
 ```
 
 ## Units

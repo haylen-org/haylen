@@ -19,7 +19,7 @@ local car = physics2d.newVehicle(world, options)  -- With rearWheel and frontWhe
 car.throttle, car.brake = input.value('throttle'), input.down('brake') and 1 or 0  -- From -1 to 1.
 road:addChain(points, false, {friction = 0.9})
 camera.limits = {-400, -1600, 9400, 2500}  -- The view never leaves the road.
-camera:follow(car.chassis.x, car.chassis.y - 150, dt)]]
+rig:update(car.chassis.x, car.chassis.y - 150, dt)  -- The rig of graphics2d.newCameraRig('follow', camera).]]
 
 Vehicle.actions = {
     {name = 'throttle', type = 'axis', positive = {'key:d', 'key:right', 'axis:rightTrigger+', 'axis:leftX+', 'button:dpadRight', 'virtual:gas'}, negative = {'key:a', 'key:left', 'axis:leftTrigger+', 'axis:leftX-', 'button:dpadLeft', 'virtual:reverse'}},
@@ -59,9 +59,8 @@ function Vehicle:enter()
     self.drive = 'all'
     self.antiRoll = 0.5
     self.carTexture = assets.texture('physics/car.png', {filter = 'linear'})
-    self.camera.positionSmoothing = true
-    self.camera.positionSmoothingSpeed = 4
     self.camera.limits = {Vehicle.start, -1600, Vehicle.roadLength - Vehicle.start, 2500}
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 4})
     self:build()
 end
 
@@ -88,7 +87,7 @@ function Vehicle:build()
     end
 
     self:place(0, 200)
-    self.camera:snapTo(0, 50)
+    self.rig:snapTo(0, 50)
 end
 
 function Vehicle:surfaceAt(x)
@@ -133,7 +132,7 @@ function Vehicle:update(dt)
     self.car.throttle = input.value('throttle')
     self.car.brake = input.down('brake') and 1 or 0
     local chassis = self.car.chassis
-    self.camera:follow(chassis.x + chassis.velocity.x * 0.3, chassis.y - 150, dt)
+    self.rig:update(chassis.x + chassis.velocity.x * 0.3, chassis.y - 150, dt)
     local speed = math.floor(math.abs(self.car.speed) * Vehicle.metersPerUnit * 3.6 + 0.5)
     local where = self.car.grounded and 'on the road' or 'in the air'
     local driving = self.car.brake > 0 and 'braking' or self.car.throttle > 0.05 and 'speeding up' or self.car.throttle < -0.05 and 'reversing' or 'coasting'

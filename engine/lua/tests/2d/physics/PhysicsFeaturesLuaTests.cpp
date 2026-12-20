@@ -403,16 +403,14 @@ TEST_F(PhysicsFeaturesLuaTest, MovesCharactersAndDragsBodies) {
     EXPECT_EQ(lua("hand:release() return tostring(hand.holding) .. ' ' .. tostring(hand.body) .. ' ' .. tostring(hand:grab(5000, 5000))"), "false nil nil");
     EXPECT_NE(lua("physics2d.newGrabber(world, {strength = 0})").find("A grabber needs a positive strength"), std::string::npos);
 
-    // A pick with a radius finds a thin rod near the pointer, nearest first.
+    // A pick with a radius finds a thin rod near the point, nearest first.
     // clang-format off
     fixture.runLua(R"(
         rod = world:createBody({type = 'static', x = 1000, y = 0})
         rod:addBox(4, 200)
-        camera = require('haylen.graphics2d').newCamera()
-        camera.anchor = 'topLeft'
     )");
     // clang-format on
-    EXPECT_EQ(lua("return #world:pick(camera, 1010, 0) .. ' ' .. tostring(world:pick(camera, 1010, 0, {radius = 12})[1].body == rod)"), "0 true");
+    EXPECT_EQ(lua("return #world:pick(1010, 0) .. ' ' .. tostring(world:pick(1010, 0, {radius = 12})[1].body == rod)"), "0 true");
 }
 
 TEST_F(PhysicsFeaturesLuaTest, PushesBodiesWithFieldsAndDrivesTopDownCars) {

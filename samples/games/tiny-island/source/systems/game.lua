@@ -40,9 +40,8 @@ function game.new(class)
 
     self.camera = graphics2d.newCamera()
     self.camera.limits = self.island.bounds
-    self.camera.positionSmoothing = true
-    self.camera.positionSmoothingSpeed = 6
-    self.camera:snapTo(self.island.start.x, self.island.start.y)
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 6})
+    self.rig:snapTo(self.island.start.x, self.island.start.y)
 
     self.cycle = dayNight.new(config.cycle, {day = '#FFFFFFFF', dawn = '#FFFFD9BF', dusk = '#FFF2A57E', night = '#FF26306E'}, config.cycle.dawn)
     self.cycle.onPhase = function(phase)
@@ -495,7 +494,7 @@ function game:update(dt)
     self.effects:update(dt)
 
     local x, y = self.player:position()
-    self.camera:follow(x, y, dt)
+    self.rig:update(x, y, dt)
     audio.setListener({position = m.vec3(x, y, 0)})
     self.camera:update(dt)
 end

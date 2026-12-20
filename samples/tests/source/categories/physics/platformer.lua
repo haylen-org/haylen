@@ -65,9 +65,8 @@ function Platformer:enter()
         },
     }
     self.assists = true
-    self.camera.positionSmoothing = true
-    self.camera.positionSmoothingSpeed = 6
     self.camera.limits = Platformer.limits
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 6})
     self.heroArt = Hero(Platformer.height)
     self.coin = assets.texture('physics/coin.png', {filter = 'linear'})
     self.flag = assets.texture('physics/flag.png', {filter = 'linear'})
@@ -116,7 +115,7 @@ function Platformer:build()
     self.hero = physics2d.newMover(self.world, {x = 0, y = 400 - Platformer.height / 2 - 2, radius = Platformer.radius, height = Platformer.height, stepHeight = 22, snapDistance = 16, maxSlope = math.rad(50)})
     self.velocity = m.vec2(0, 0)
     self.coyote, self.buffer, self.jumping = 0, 0, false
-    self.camera:snapTo(0, 200)
+    self.rig:snapTo(0, 200)
 end
 
 function Platformer:exit()
@@ -133,7 +132,7 @@ function Platformer:update(dt)
         self.buffer = Platformer.bufferTime
     end
     local hero = self.hero
-    self.camera:follow(hero.x + self.velocity.x * 0.2, hero.y - 80, dt)
+    self.rig:update(hero.x + self.velocity.x * 0.2, hero.y - 80, dt)
     self.heroArt:update(dt, self.velocity.x, hero.grounded)
     self.pickup:update(dt)
     self.confetti:update(dt)
