@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <exception>
+#include <tuple>
 #include <utility>
 
 #include "haylen/core/AppConfig.hpp"
@@ -9,10 +10,13 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/ActionMap.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
+#include "haylen/storage/SettingsStore.hpp"
 #include "platform/ContractGamepads.hpp"
 
 namespace haylen::plugins {
@@ -47,6 +51,24 @@ void InputPlugin::start(core::Engine& owner) {
     events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { releaseHeld(); }, first);
     events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { releaseHeld(); }, first);
     events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { releaseHeld(); }, first);
+
+    if (storage::SettingsStore* settings = owner.findService<storage::SettingsStore>()) {
+        storage::SettingsStore::Section section{.capture = [this](core::Json stored) { return captureActions(std::move(stored)); }, .apply = [this](const core::Json& stored) { applyActions(stored); }};
+        std::ignore = settings->add("input", std::move(section), getLifetime());
+    }
+}
+
+core::Json InputPlugin::captureActions(core::Json stored) const {
+    stored["actions"] = actions.getDefault()->save();
+    return stored;
+}
+
+// A stored action map replaces the current one.
+void InputPlugin::applyActions(const core::Json& stored) {
+    const core::Json map = storage::SettingsStore::readField(stored, "input", "actions", core::Json::value_t::object);
+    if (!map.is_null()) {
+        actions.getDefault()->load(map);
+    }
 }
 
 // The listeners hold values of the scripts of the app, which they let go of before the plugin that runs the scripts closes their runtime, and the sensors of the gamepads stop with the app.

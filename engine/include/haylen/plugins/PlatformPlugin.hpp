@@ -3,13 +3,18 @@
 #include <memory>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/platform/VideoStream.hpp"
 
+namespace haylen::platform {
+class Window;
+}
+
 namespace haylen::plugins {
 
-// Connects the replies and events of native code and the actions of screen readers to the app while it runs, keeps the textures of the video streams that the app draws current at the start of every frame.
+// Connects the replies and events of native code and the actions of screen readers to the app while it runs, keeps the textures of the video streams that the app draws current at the start of every frame. The fullscreen of the window is the section `window` of the settings of the storage, under `window.fullscreen`.
 class PlatformPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.platform.Platform";
@@ -26,6 +31,9 @@ class PlatformPlugin final : public core::Plugin {
     void watch(std::shared_ptr<platform::VideoStream> stream);
 
   private:
+    [[nodiscard]] static core::Json captureWindow(const platform::Window& window, core::Json stored);
+    static void applyWindow(platform::Window& window, const core::Json& stored);
+
     // Whether a video stream received a frame that the next frame shows.
     [[nodiscard]] bool isMoving() const;
 

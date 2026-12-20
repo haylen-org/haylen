@@ -178,7 +178,7 @@ print(#storage.list() .. ' files in total.')
 
 Makes the writes so far durable on platforms that buffer storage. On the web it copies the file system of the page to IndexedDB. Elsewhere the writes are already on the disk, so it returns at once. Call it after you save important data, such as at the end of a level.
 
-The engine also flushes by itself when the app goes to the background. It does so after the listeners of the `appBackground` event of [`haylen.events`](events.md) have run, so what they save is durable too. The [lifecycle guide](../core/lifecycle.md#app-states) explains the background.
+The engine also flushes by itself when the app goes to the background. It does so on the I/O pool after the listeners of the `appBackground` event of [`haylen.events`](events.md) have run, behind the calls with `Async` that they started, so what they save is durable too. The [lifecycle guide](../core/lifecycle.md#app-states) explains the background.
 
 ```lua
 local storage = require('haylen.storage')

@@ -27,8 +27,7 @@ void ResumeState::load() {
         throw std::runtime_error("The resume state \"" + path + "\" is damaged, so the app starts without it.");
     }
 
-    const double now = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
-    restored = Restored{.value = stored.at("value"), .age = std::max(0.0, now - savedAt->get<double>())};
+    restored = Restored{.value = stored.at("value"), .age = std::max(0.0, now() - savedAt->get<double>())};
 }
 
 void ResumeState::set(core::Json state) {
@@ -42,8 +41,7 @@ void ResumeState::save() {
         return;
     }
 
-    const double now = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
-    userStorage.writeText(path, core::Json{{"savedAt", now}, {"value", value}}.dump(), UserStorage::Durability::Durable);
+    userStorage.writeText(path, core::Json{{"savedAt", now()}, {"value", value}}.dump(), UserStorage::Durability::Durable);
     userStorage.flush();
     written = true;
 }
@@ -55,6 +53,39 @@ void ResumeState::discard() {
 
     userStorage.remove(path);
     userStorage.flush();
+}
+
+double ResumeState::now() {
+    return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+// The time of the save is the time of the call, when the app went to the background, and not the time that the I/O pool reached it.
+core::TaskHandle ResumeState::saveAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner) {
+    if (value.is_null()) {
+        return discardAsync(std::move(done), std::move(owner));
+    }
+
+    written = true;
+    // clang-format off
+    return userStorage.queue([&storage = userStorage, file = path, saved = core::Json{{"savedAt", now()}, {"value", value}}] {
+        storage.writeText(file, saved.dump(), UserStorage::Durability::Durable);
+        return std::monostate{};
+    }, std::move(done), UserStorage::Durability::Durable, std::move(owner));
+    // clang-format on
+}
+
+core::TaskHandle ResumeState::discardAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner) {
+    const bool removing = std::exchange(written, false);
+    const UserStorage::Durability durability = removing ? UserStorage::Durability::Durable : UserStorage::Durability::Atomic;
+    // clang-format off
+    return userStorage.queue([&storage = userStorage, file = path, removing] {
+        if (removing) {
+            storage.remove(file);
+        }
+
+        return std::monostate{};
+    }, std::move(done), durability, std::move(owner));
+    // clang-format on
 }
 
 } // namespace haylen::storage

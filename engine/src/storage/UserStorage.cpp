@@ -10,12 +10,14 @@
 
 #include "content/StoreFile.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/storage/StoredJson.hpp"
 
 namespace haylen::storage {
 
 // A storage that refuses its calls leaves the folder as it is, since the platform keeps it from the app.
-UserStorage::UserStorage(std::filesystem::path folder, std::function<void()> onFlush, std::string refusal) : root(std::move(folder)), persist(std::move(onFlush)), refusalReason(std::move(refusal)) {
+UserStorage::UserStorage(core::JobSystem& owningJobs, std::filesystem::path folder, std::function<void()> onFlush, std::string refusal) : jobs(owningJobs), root(std::move(folder)), persist(std::move(onFlush)), refusalReason(std::move(refusal)), operations(owningJobs, core::JobSystem::Pool::Io) {
     if (!isAvailable()) {
         return;
     }
@@ -207,6 +209,59 @@ void UserStorage::flush() {
     if (persist) {
         persist();
     }
+}
+
+core::TaskHandle UserStorage::readAsync(std::string path, Done<std::vector<std::uint8_t>> done, core::Lifetime owner) {
+    return queue([this, path = std::move(path)] { return read(path); }, std::move(done), Durability::Atomic, std::move(owner));
+}
+
+core::TaskHandle UserStorage::readTextAsync(std::string path, Done<std::string> done, core::Lifetime owner) {
+    return queue([this, path = std::move(path)] { return readText(path); }, std::move(done), Durability::Atomic, std::move(owner));
+}
+
+core::TaskHandle UserStorage::readJsonAsync(std::string path, Done<core::Json> done, core::Lifetime owner) {
+    return queue([this, path = std::move(path)] { return core::JsonValidator::parse(readText(path), path); }, std::move(done), Durability::Atomic, std::move(owner));
+}
+
+core::TaskHandle UserStorage::writeAsync(std::string path, std::vector<std::uint8_t> bytes, Done<std::monostate> done, core::Lifetime owner) {
+    // clang-format off
+    return queue([this, path = std::move(path), bytes = std::move(bytes)] {
+        write(path, bytes);
+        return std::monostate{};
+    }, std::move(done), Durability::Atomic, std::move(owner));
+    // clang-format on
+}
+
+core::TaskHandle UserStorage::writeTextAsync(std::string path, std::string text, Done<std::monostate> done, core::Lifetime owner) {
+    // clang-format off
+    return queue([this, path = std::move(path), text = std::move(text)] {
+        writeText(path, text);
+        return std::monostate{};
+    }, std::move(done), Durability::Atomic, std::move(owner));
+    // clang-format on
+}
+
+// The value is checked on the calling thread, so a value that JSON cannot hold fails where it was handed over, and its text is made on the I/O pool.
+core::TaskHandle UserStorage::writeJsonAsync(std::string path, core::Json value, Done<std::monostate> done, core::Lifetime owner) {
+    StoredJson::validate(value);
+    // clang-format off
+    return queue([this, path = std::move(path), value = std::move(value)] {
+        writeText(path, value.dump(2));
+        return std::monostate{};
+    }, std::move(done), Durability::Atomic, std::move(owner));
+    // clang-format on
+}
+
+core::TaskHandle UserStorage::removeAsync(std::string path, Done<bool> done, core::Lifetime owner) {
+    return queue([this, path = std::move(path)] { return remove(path); }, std::move(done), Durability::Atomic, std::move(owner));
+}
+
+core::TaskHandle UserStorage::listAsync(std::string directory, Done<std::vector<std::string>> done, core::Lifetime owner) {
+    return queue([this, directory = std::move(directory)] { return list(directory); }, std::move(done), Durability::Atomic, std::move(owner));
+}
+
+std::exception_ptr UserStorage::drain() {
+    return operations.drain();
 }
 
 } // namespace haylen::storage

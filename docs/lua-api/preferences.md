@@ -141,7 +141,7 @@ scene.push({
 
 ## Engine preferences
 
-Some choices of the player live in the engine itself: the volumes of the audio buses, the full screen and the action map. These two functions copy them into the preferences and back.
+Some choices of the player live in the engine itself: the volumes of the audio buses, the full screen and the action map. These two functions copy them into the preferences and back. Each subsystem keeps its choices in a section of its own, an object under one key, and a plugin adds its section the same way, as the [storage guide](../core/storage.md#settings-of-the-subsystems) shows.
 
 | Key | Value |
 | --- | --- |
@@ -152,7 +152,7 @@ Some choices of the player live in the engine itself: the volumes of the audio b
 
 ### preferences.capture()
 
-Stores the engine preferences under the keys of the table above. Buses that the app has not created keep the values stored for them. It does not write the file, so call `preferences.save` after it. A stored `audio.volume` or `audio.muted` that is not a table raises `The preference "<key>" has a value of the wrong type.`.
+Stores the engine preferences under the keys of the table above. Buses that the app has not created keep the values stored for them, and the keys that the app stores in a section, such as `audio.ambience`, stay. It does not write the file, so call `preferences.save` after it. A stored `audio`, `window` or `input` that is not a table, and a stored `audio.volume` or `audio.muted` that is not a table, raise `The preference "<key>" has a value of the wrong type.`, the first ones with the sentence `It holds settings of the engine, which are an object.` after it.
 
 ```lua
 local audio = require('haylen.audio')
@@ -174,7 +174,7 @@ Applies the engine preferences that are stored under the keys of the table above
 - Buses that the app has not created yet are skipped.
 - A stored action map replaces the current one. An invalid one raises the errors of [`input.loadActions`](input.md#inputloadactionsdocument).
 - A stored value of the wrong type raises `The preference "<key>" has a value of the wrong type.`.
-- A bus value of the wrong type in `audio.volume` or `audio.muted` raises `The preference "<key>" has a value of the wrong type for the bus "<bus>".`.
+- A bus value of the wrong type in `audio.volume` or `audio.muted` raises `The preference "<key>.<bus>" has a value of the wrong type.`, such as `audio.muted.voice`.
 
 ```lua
 local audio = require('haylen.audio')
@@ -224,7 +224,7 @@ scene.push({
 | `The preferences file "preferences.json" is damaged.` | The function `preferences.load` found a file that is not a JSON object. |
 | `The storage file "preferences.json" could not be read.` | The function `preferences.load` could not read the file. |
 | `The preference "<key>" has a value of the wrong type.` | The function `preferences.apply` or `preferences.capture` found an engine key with a value of another type. |
-| `The preference "<key>" has a value of the wrong type for the bus "<bus>".` | The function `preferences.apply` found a bus in `audio.volume` or `audio.muted` with a value of another type. |
+| `The preference "<key>" has a value of the wrong type. It holds settings of the engine, which are an object.` | The function `preferences.apply` or `preferences.capture` found a section of the engine, `audio`, `window` or `input`, that is not a table. |
 | `A <type> cannot be converted to JSON.` | The value of `preferences.set` or the default of `preferences.get` holds a function, a thread or a userdata. |
 | `A <type> key cannot be converted to JSON.` | The value of `preferences.set` holds a table with a key that is not a string or a number. |
 | `A string that is not valid UTF-8 cannot be converted to JSON.` | The value of `preferences.set` holds a string that is not valid UTF-8. |

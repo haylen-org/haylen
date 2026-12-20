@@ -13,12 +13,13 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TaskHandle.hpp"
+#include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::storage {
 
-class UserStorage;
-
-// Named save slots kept as JSON files in user storage. Each file holds the saved data, a small summary for load menus, the save version of the app, a revision that counts the writes of the slot and a checksum of the rest, and the previous file of a slot stays as its backup, which a read falls back to when the slot is damaged. Writes flush the file and its folder to the disk before and after they replace it, so a crash or a loss of power leaves the old slot or the new one. Slot names use letters, digits, dashes and underscores. Every method may run on any thread, and migrations run on the thread of the read.
+// Named save slots kept as JSON files in user storage. Each file holds the saved data, a small summary for load menus, the save version of the app, a revision that counts the writes of the slot and a checksum of the rest, and the previous file of a slot stays as its backup, which a read falls back to when the slot is damaged. Writes flush the file and its folder to the disk before and after they replace it, so a crash or a loss of power leaves the old slot or the new one. Slot names use letters, digits, dashes and underscores. Every method may run on any thread, and migrations run on the thread of the read. The asynchronous forms run with the operations of the user storage on the I/O pool and answer on the frame thread, so their migrations run on the I/O pool.
 class SaveSlots final {
   public:
     struct Info {
@@ -81,6 +82,14 @@ class SaveSlots final {
     // Takes a file that `exportSlot` returned and returns whether it replaced the slot. Throws `std::invalid_argument` for bytes that are not a whole slot.
     bool importSlot(std::string_view slot, std::string_view bytes, ImportPolicy policy);
 
+    // Throws at once for data or a summary that JSON text cannot hold, answers the other failures of `write`, such as a bad slot name, and makes the slot durable before it answers.
+    core::TaskHandle writeAsync(std::string slot, core::Json data, core::Json summary, UserStorage::Done<Info> done, core::Lifetime owner = {});
+    core::TaskHandle readAsync(std::string slot, UserStorage::Done<std::optional<core::Json>> done, core::Lifetime owner = {});
+    core::TaskHandle readStoredAsync(std::string slot, UserStorage::Done<std::optional<Stored>> done, core::Lifetime owner = {});
+    core::TaskHandle getInfoAsync(std::string slot, UserStorage::Done<std::optional<Info>> done, core::Lifetime owner = {});
+    core::TaskHandle removeAsync(std::string slot, UserStorage::Done<bool> done, core::Lifetime owner = {});
+    core::TaskHandle listAsync(UserStorage::Done<std::vector<Info>> done, core::Lifetime owner = {});
+
   private:
     static constexpr std::string_view kExtension = ".json";
     static constexpr std::string_view kBackupExtension = ".backup.json";
@@ -94,6 +103,10 @@ class SaveSlots final {
     // Parses a stored file and returns it when its fields and its checksum hold.
     [[nodiscard]] static std::optional<core::Json> parse(std::string_view text);
     [[nodiscard]] static Info infoOf(std::string_view slot, const core::Json& saved, bool recovered);
+
+    // Throws `std::invalid_argument` for data or a summary that JSON text cannot hold.
+    static void requireStorable(const core::Json& data, const core::Json& summary);
+    Info store(std::string_view slot, const core::Json& data, const core::Json& summary);
 
     [[nodiscard]] std::string pathOf(std::string_view slot) const;
     [[nodiscard]] std::string backupOf(std::string_view slot) const;

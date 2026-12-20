@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -210,7 +209,7 @@ TEST(StorageLuaTest, KeepsBusesWhoseNamesHoldDotsApart) {
     // clang-format on
     EXPECT_EQ(fixture.lua("return audio.busVolume('voice') .. ' ' .. audio.busVolume('voice.lines') .. ' ' .. tostring(audio.busMuted('voice.lines'))"), "0.5 0.25 true");
     EXPECT_EQ(fixture.lua("return preferences.get('audio.volume')['voice.lines']"), "0.25");
-    EXPECT_NE(fixture.lua("preferences.set('audio.muted', {voice = 'yes'}) preferences.apply()").find("The preference \"audio.muted\" has a value of the wrong type for the bus \"voice\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("preferences.set('audio.muted', {voice = 'yes'}) preferences.apply()").find("The preference \"audio.muted.voice\" has a value of the wrong type."), std::string::npos);
 }
 
 TEST(StorageLuaTest, MigratesSlotsAndMovesThemBetweenDevices) {
@@ -348,20 +347,6 @@ TEST(StorageLuaTest, FinishesQueuedOperationsWhenTheAppStops) {
     EXPECT_EQ(plugin.getSaveSlots().read("slot-50"), (haylen::core::Json{{"index", 50}}));
 }
 
-TEST(StoragePluginTest, KeepsRunningOperationsAfterOneFails) {
-    test::LuaFixture fixture;
-    haylen::plugins::StoragePlugin& plugin = fixture.engine().getService<haylen::plugins::StoragePlugin>();
-    std::atomic<bool> ran = false;
-    plugin.queueOperation([] { throw std::runtime_error("The operation failed on purpose."); });
-    plugin.queueOperation([&ran] { ran = true; });
-    ASSERT_TRUE(fixture.frameUntil([&] { return ran && fixture.engine().getError() != nullptr; }));
-    EXPECT_NE(fixture.engine().getError()->getMessage().find("The operation failed on purpose."), std::string::npos);
-
-    std::atomic<bool> later = false;
-    plugin.queueOperation([&later] { later = true; });
-    EXPECT_TRUE(fixture.frameUntil([&] { return later.load(); }));
-}
-
 TEST(StoragePluginTest, StartsWithDefaultPreferencesWhenTheFileIsDamaged) {
     test::LuaFixture fixture;
     fixture.engine().getStorage().writeText("preferences.json", "{");
@@ -385,7 +370,7 @@ TEST(StoragePluginTest, StartsWithDefaultPreferencesWhenTheFileIsDamaged) {
     EXPECT_EQ(fixture.engine().getStorage().readText("preferences.json"), "{\n  \"volume\": 0.5\n}");
 }
 
-// Saving on suspension never stops the app, so a file that cannot be written leaves the changes waiting for the next save.
+// Saving on suspension never stops the app, so a file that cannot be written leaves the changes unsaved for the next save.
 TEST(StoragePluginTest, LogsPreferencesThatCannotBeSaved) {
     test::LuaFixture fixture;
     std::filesystem::create_directories(fixture.engine().getStorage().getRoot() / "preferences.json" / "blocked");
@@ -401,9 +386,15 @@ TEST(StoragePluginTest, LogsPreferencesThatCannotBeSaved) {
     // clang-format on
     fixture.runLua("require('haylen.preferences').set('volume', 0.5)");
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
+    // clang-format off
+    ASSERT_TRUE(fixture.frameUntil([&] {
+        const std::scoped_lock lock(logMutex);
+        return !errors.empty();
+    }));
+    // clang-format on
     listener.stop();
 
-    EXPECT_TRUE(std::ranges::any_of(errors, [](const std::string& line) { return line.find("The preferences could not be saved: The storage file \"preferences.json\" could not be written.") != std::string::npos; }));
+    EXPECT_TRUE(std::ranges::any_of(errors, [](const std::string& line) { return line.find("The storage could not write the preferences: The storage file \"preferences.json\" could not be written.") != std::string::npos; }));
     EXPECT_TRUE(fixture.engine().getService<haylen::plugins::StoragePlugin>().getPreferences().isDirty());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
@@ -412,7 +403,6 @@ TEST(StoragePluginTest, RequiresAStartedEngine) {
     haylen::plugins::StoragePlugin plugin;
     EXPECT_THROW((void)plugin.getSaveSlots(), std::logic_error);
     EXPECT_THROW((void)plugin.getPreferences(), std::logic_error);
-    EXPECT_THROW(plugin.queueOperation([] {}), std::logic_error);
 }
 
 } // namespace haylen::lua::storage

@@ -3,17 +3,28 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <shared_mutex>
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
+#include <variant>
 #include <vector>
+
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/SerialQueue.hpp"
+#include "haylen/core/TaskHandle.hpp"
 
 namespace haylen::storage {
 
-// Private, writable files of the current user and app. Writes are atomic, and `flush` makes them durable on platforms that buffer storage, such as the browser. A durable write also flushes the file and its folder to the disk before and after it replaces the file, so a loss of power leaves the old file or the new one, never an empty one. Temporary files that a crash left behind go when the storage opens. Reads, writes, lists and removes may run on any thread, and two writes of the same file never mix, while `flush` runs on the frame thread. A storage whose platform keeps the user data from the app, such as a web page whose user data another tab of the site holds, refuses every call with the sentence of the platform.
+// Private, writable files of the current user and app. Writes are atomic, and `flush` makes them durable on platforms that buffer storage, such as the browser. A durable write also flushes the file and its folder to the disk before and after it replaces the file, so a loss of power leaves the old file or the new one, never an empty one. Temporary files that a crash left behind go when the storage opens. Every call may run on any thread, and two writes of the same file never mix. A storage whose platform keeps the user data from the app, such as a web page whose user data another tab of the site holds, refuses every call with the sentence of the platform. Each operation has an asynchronous form, which runs on the I/O pool one at a time in the order it was queued and answers on the frame thread, so the frame thread never waits for the disk.
 class UserStorage final {
   public:
     enum class Durability : std::uint8_t {
@@ -21,7 +32,13 @@ class UserStorage final {
         Durable,
     };
 
-    explicit UserStorage(std::filesystem::path folder, std::function<void()> onFlush = {}, std::string refusal = {});
+    // The answer of an asynchronous operation on the frame thread, with its value or the sentence of its failure. An operation without a value answers with `std::monostate`.
+    template <typename T> using Done = std::function<void(core::JobSystem::Result<T>)>;
+
+    UserStorage(core::JobSystem& owningJobs, std::filesystem::path folder, std::function<void()> onFlush = {}, std::string refusal = {});
+
+    UserStorage(const UserStorage&) = delete;
+    UserStorage& operator=(const UserStorage&) = delete;
 
     // Whether the app may use the user data, which a storage that refuses its calls answers with false.
     [[nodiscard]] bool isAvailable() const noexcept {
@@ -39,6 +56,43 @@ class UserStorage final {
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const;
     void flush();
 
+    core::TaskHandle readAsync(std::string path, Done<std::vector<std::uint8_t>> done, core::Lifetime owner = {});
+    core::TaskHandle readTextAsync(std::string path, Done<std::string> done, core::Lifetime owner = {});
+
+    // Parses the file on the I/O pool, and a failure names the file with the line and the column of the mistake.
+    core::TaskHandle readJsonAsync(std::string path, Done<core::Json> done, core::Lifetime owner = {});
+    core::TaskHandle writeAsync(std::string path, std::vector<std::uint8_t> bytes, Done<std::monostate> done, core::Lifetime owner = {});
+    core::TaskHandle writeTextAsync(std::string path, std::string text, Done<std::monostate> done, core::Lifetime owner = {});
+
+    // Throws `std::invalid_argument` at once for a string or key that is not valid UTF-8 and a number that is not finite, which JSON cannot hold.
+    core::TaskHandle writeJsonAsync(std::string path, core::Json value, Done<std::monostate> done, core::Lifetime owner = {});
+    core::TaskHandle removeAsync(std::string path, Done<bool> done, core::Lifetime owner = {});
+    core::TaskHandle listAsync(std::string directory, Done<std::vector<std::string>> done, core::Lifetime owner = {});
+
+    // Runs the work on the I/O pool once every operation queued before it finished, and hands its value or the sentence of its failure to the answer on the frame thread, unless the owner ended first. A durable operation commits the user storage with `flush` on the I/O pool before it answers, and a failure of the commit is its answer. Other storage classes, such as the save slots, queue their operations here.
+    template <typename Work> core::TaskHandle queue(Work&& work, Done<std::invoke_result_t<Work&>> done, Durability durability, core::Lifetime owner) {
+        using Value = std::invoke_result_t<Work&>;
+        // clang-format off
+        return operations.post([this, work = std::forward<Work>(work), done = std::move(done), durability, owner]() mutable {
+            auto result = std::make_shared<core::JobSystem::Result<Value>>();
+            try {
+                result->value.emplace(work());
+                if (durability == Durability::Durable) {
+                    flush();
+                }
+            } catch (...) {
+                result->value.reset();
+                result->error = core::JobSystem::describe(std::current_exception());
+            }
+
+            jobs.postToFrame([done = std::move(done), result] { done(std::move(*result)); }, owner);
+        }, owner);
+        // clang-format on
+    }
+
+    // Returns once every queued operation finished, running the ones that no worker started on the calling thread, and returns the first failure that escaped an operation.
+    [[nodiscard]] std::exception_ptr drain();
+
   private:
     static constexpr int kReplaceAttempts = 20;
     static constexpr std::chrono::milliseconds kReplaceDelay{25};
@@ -53,11 +107,13 @@ class UserStorage final {
     [[nodiscard]] static bool writeDurably(const std::filesystem::path& file, std::span<const std::uint8_t> bytes);
     void removeTemporaryFiles() noexcept;
 
+    core::JobSystem& jobs;
     std::filesystem::path root;
     std::function<void()> persist;
     std::string refusalReason;
     std::atomic<std::uint64_t> writeCount = 0;
     mutable std::shared_mutex mutex;
+    core::SerialQueue operations;
 };
 
 } // namespace haylen::storage
