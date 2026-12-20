@@ -161,7 +161,9 @@ void DocumentParser::readExtensionLists() {
             diagnostics.refuse(Problem::UnsupportedImageFormat, "requires images in the AVIF format, which Haylen does not read", "Export the textures of the model as PNG, JPEG or WebP images.");
         }
 
-        if (std::ranges::find(Reader::kSupportedExtensions, extension) == Reader::kSupportedExtensions.end()) {
+        const bool known = std::ranges::find(Reader::kSupportedExtensions, extension) != Reader::kSupportedExtensions.end();
+        const bool read = std::ranges::find(source.extensions, extension) != source.extensions.end();
+        if (!known && !read) {
             diagnostics.refuse(Problem::UnsupportedExtension, "requires the extension \"" + extension + "\", which Haylen does not support", "Export the model again without that extension.");
         }
     }

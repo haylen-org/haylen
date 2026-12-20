@@ -8,7 +8,9 @@
 #include "core/FloatBufferBinding.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/Extensions.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -21,8 +23,11 @@
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/GltfPlugin.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::gltf {
 
@@ -30,6 +35,7 @@ using haylen::gltf::Document;
 
 int GltfBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
+        {"addExtension", &lua::Binding::native<&addExtension>},
         {"read", &lua::Binding::native<&read>},
         {"readAsync", &lua::Binding::native<&readAsync>},
         {nullptr, nullptr},
@@ -47,7 +53,8 @@ int GltfBinding::read(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     assets::Manager& assets = engine.getAssets();
     assets.requireLocal(path);
-    haylen::gltf::Reader reader = haylen::gltf::Reader::open(engine.getPackage(), path);
+    const std::shared_ptr<const std::vector<std::string>> extensions = getExtensions(engine).getNames();
+    haylen::gltf::Reader reader = haylen::gltf::Reader::open(engine.getPackage(), path, {}, *extensions);
     for (const std::string& file : reader.getExternalFiles()) {
         assets.requireLocal(file);
     }
@@ -66,14 +73,15 @@ int GltfBinding::readAsync(lua_State* L) {
     const lua::Promise promise(engine);
     const auto steps = std::make_shared<haylen::core::LifetimeSource>();
     const haylen::core::Lifetime lifetime = steps->getLifetime();
+    std::shared_ptr<const std::vector<std::string>> extensions = getExtensions(engine).getNames();
     // clang-format off
-    engine.getAssets().acquireAsync({path}, [&engine, promise, lifetime, path](const std::string& error) {
+    engine.getAssets().acquireAsync({path}, [&engine, promise, lifetime, path, extensions = std::move(extensions)](const std::string& error) {
         if (!error.empty()) {
             promise.reject(error);
             return;
         }
 
-        openAsync(engine, promise, lifetime, path);
+        openAsync(engine, promise, lifetime, path, extensions);
     }, lifetime);
     // clang-format on
     promise.tie(L, 2, "gltf.readAsync", [steps] { steps->end(); });
@@ -81,10 +89,10 @@ int GltfBinding::readAsync(lua_State* L) {
     return 1;
 }
 
-void GltfBinding::openAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path) {
+void GltfBinding::openAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const std::shared_ptr<const std::vector<std::string>>& extensions) {
     // clang-format off
-    engine.getJobs().run([&package = engine.getPackage(), path] {
-        return std::make_shared<haylen::gltf::Reader>(haylen::gltf::Reader::open(package, path));
+    engine.getJobs().run([&package = engine.getPackage(), path, extensions] {
+        return std::make_shared<haylen::gltf::Reader>(haylen::gltf::Reader::open(package, path, {}, *extensions));
     }, [&engine, promise, lifetime](haylen::core::JobSystem::Result<SharedReader> result) {
         if (!result.isOk()) {
             promise.reject(std::move(result.error));
@@ -128,6 +136,38 @@ void GltfBinding::finishAsync(haylen::core::Engine& engine, const lua::Promise& 
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<Document>& document) { push(state, document); });
     }, {.owner = lifetime});
     // clang-format on
+}
+
+int GltfBinding::addExtension(lua_State* L) {
+    std::string name = lua::Stack::read<std::string>(L, 1);
+    const int owner = pushOwner(L, 2);
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+    haylen::core::Connection connection = getExtensions(lua::Runtime::getEngine(L)).add(std::move(name), lifetime);
+    if (owner != 0) {
+        lua::Owners::add(L, owner, connection);
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    return 1;
+}
+
+int GltfBinding::pushOwner(lua_State* L, int index) {
+    if (!lua_isnoneornil(L, index)) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        lua::Table::checkFields(L, index, {kExtensionFields});
+        if (lua_getfield(L, index, "owner") != LUA_TNIL) {
+            lua::Owners::checkOwner(L, -1);
+            return lua_gettop(L);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    return lua::Owners::pushDefault(L);
+}
+
+haylen::gltf::Extensions& GltfBinding::getExtensions(haylen::core::Engine& engine) {
+    return engine.getService<haylen::plugins::GltfPlugin>().getExtensions();
 }
 
 int GltfBinding::graphField(lua_State* L) {

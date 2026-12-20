@@ -9,6 +9,7 @@
 #include "support/GiveUpCheck.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::lua::gltf {
 
@@ -117,6 +118,38 @@ TEST_F(GltfLuaTest, ReadsAsynchronouslyAfterTheFilesComeOntoTheDevice) {
     ASSERT_EQ(requests.size(), 3U);
     EXPECT_EQ(requests[0], (std::vector<std::string>{"cube/cube.gltf"}));
     EXPECT_EQ(requests[2], (std::vector<std::string>{"cube/cube.bin", "textures/checker-board.png"}));
+}
+
+// A file that requires an extension that the app adds reads with that extension as a table, until the owner of the extension ends.
+TEST_F(GltfLuaTest, ReadsFilesThatRequireAnAddedExtension) {
+    std::map<std::string, std::string> package = files();
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["extensionsUsed"] = {"VENDOR_thing"};
+    file.document["extensionsRequired"] = {"VENDOR_thing"};
+    file.document["nodes"][0]["extensions"] = {{"VENDOR_thing", {{"speed", 3}}}};
+    package["content/vendor.glb"] = test::TestFiles::toText(test::GltfFiles::glb(file));
+    test::LuaFixture fixture(package);
+    fixture.runLua("gltf = require('haylen.gltf') async = require('async') owner = {}");
+    EXPECT_NE(fixture.lua("gltf.read('vendor.glb')").find("requires the extension \"VENDOR_thing\", which Haylen does not support"), std::string::npos);
+
+    fixture.runLua("connection = gltf.addExtension('VENDOR_thing', {owner = owner})");
+    EXPECT_EQ(fixture.lua("return gltf.read('vendor.glb').nodes[1].extensions.VENDOR_thing.speed"), "3");
+    // clang-format off
+    fixture.runLua(R"(
+        async.spawn(function()
+            done = gltf.readAsync('vendor.glb'):await().nodes[1].extensions.VENDOR_thing.speed
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(done)") != "nil" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return done"), "3");
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    EXPECT_EQ(fixture.lua("return tostring(connection.connected)"), "false");
+    EXPECT_NE(fixture.lua("gltf.read('vendor.glb')").find("which Haylen does not support"), std::string::npos);
+    EXPECT_NE(fixture.lua("gltf.addExtension('KHR_physics_rigid_bodies')").find("Haylen already reads the glTF extension \"KHR_physics_rigid_bodies\", so it needs no adding."), std::string::npos);
+    EXPECT_NE(fixture.lua("gltf.addExtension('VENDOR_thing', {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 // A read and the decode of an image give their call up when the owner ends or the cancellation is cancelled first, so the read brings and opens nothing more, and the app goes on.
