@@ -17,7 +17,7 @@ assets.defineGroups({groups = {camera = {
 }}})
 
 function CameraTest:load(context)
-    context:preload('camera'):await()
+    context:preloadAsync('camera'):await()
 end
 
 function CameraTest:unload()

@@ -419,7 +419,7 @@ Then it opens the page again in a browser whose page finds no private file syste
 
 A web page sees the screens other than its own through the Window Management API of the browser, which shows them only once the person allows the permission `window-management`, and only shortly after an input of the person. So `haylen engine test --target web` runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-screens`, which calls `display.requestEveryScreen()` when the space key is pressed and logs the answer, and serves it.
+1. It builds the release site of the app `engine/tests/data/web-screens`, which calls `display.requestEveryScreenAsync()` when the space key is pressed and logs the answer, and serves it.
 2. The driver `engine/tests/web/screens-check.mjs` opens the page in a headless Chrome, sets the permission through the debugging protocol and presses the key, which the browser counts as an input of the person.
 3. A browser that grants the permission must let the app see every screen, and one that denies it must fail the request with the code `denied`.
 4. A browser without the Window Management API must fail the request with the code `unsupported`.

@@ -187,14 +187,14 @@ print(haylen.lifecycle().pauseOnFocusLoss, haylen.halted())
 
 ### Keeping the screen on
 
-The system dims, locks or covers an app that gets no input for a while: the screen saver of a desktop or an Apple TV, the lock of an iPhone or an iPad and the screen timeout of Android. On iOS and tvOS the app then turns `'inactive'` or goes to the background, so a game that players drive with a controller would stop in the middle of a level, since the system counts no controller input as activity. An app that plays without touches or keys keeps the screen on with `"keepScreenOn": true` in the `window` section of `haylen.json`, or turns it on and off with [`window.setKeepScreenOn`](../lua-api/window.md#windowsetkeepscreenonenabled), such as only during a level or a cutscene. Menus and pause screens can leave the screen to the system, so the device still sleeps when the player walks away.
+The system dims, locks or covers an app that gets no input for a while: the screen saver of a desktop or an Apple TV, the lock of an iPhone or an iPad and the screen timeout of Android. On iOS and tvOS the app then turns `'inactive'` or goes to the background, so a game that players drive with a controller would stop in the middle of a level, since the system counts no controller input as activity. An app that plays without touches or keys keeps the screen on with `"keepScreenOn": true` in the `window` section of `haylen.json`, or turns it on and off with [`window.setKeepScreenOnAsync`](../lua-api/window.md#windowsetkeepscreenonasyncenabled), such as only during a level or a cutscene. Menus and pause screens can leave the screen to the system, so the device still sleeps when the player walks away.
 
 ```lua
 local events = require('haylen.events')
 local window = require('haylen.window')
 
-events.on('levelStarted', function() window.setKeepScreenOn(true) end)
-events.on('levelEnded', function() window.setKeepScreenOn(false) end)
+events.on('levelStarted', function() window.setKeepScreenOnAsync(true) end)
+events.on('levelEnded', function() window.setKeepScreenOnAsync(false) end)
 ```
 
 ### Frames while the app is away
@@ -225,7 +225,7 @@ The engine publishes other moments of the app and the device as events too.
 - **The network.** The events `networkOnline` and `networkOffline` follow the network on every platform: browsers, Android, Apple platforms, Windows and Linux. The first report publishes the state that the app starts in, usually on its first frame, and later reports publish each change. The function `haylen.networkState()` returns the last state at any time.
 - **Theme, battery, power saving, heat and time zone.** The events `systemThemeChanged`, `batteryChanged`, `powerSavingChanged`, `thermalStateChanged` and `timeZoneChanged` follow the light or dark colors of the system, the battery, the power saving mode of the system, such as the low power mode of an iPhone, how hot the device runs and the time zone of the device, once per change, as [`haylen.system`](../lua-api/system.md#events) describes. An app that sees power saving turn on or the device run hot does less work, such as fewer particles or a lower frame rate, and the local times of [`haylen.localization`](../lua-api/localization.md) follow a new time zone from the event on.
 - **Accessibility.** The event `accessibilitySettingsChanged` follows the text size, reduced motion, contrast, transparency, forced colors and screen reader of the system, as [`haylen.accessibility`](../lua-api/accessibility.md#events) describes.
-- **Orientation and folds.** The event `windowOrientationChanged` follows the screen, whose orientation `window.orientation()` reads and `window.lockOrientation` locks, as [`haylen.window`](../lua-api/window.md) describes. The event `windowFoldChanged` follows the fold of foldable and dual-screen devices, its posture and the segments of the window on each side of it, as [folds and dual screens](../lua-api/window.md#folds-and-dual-screens) describes.
+- **Orientation and folds.** The event `windowOrientationChanged` follows the screen, whose orientation `window.orientation()` reads and `window.lockOrientationAsync` locks, as [`haylen.window`](../lua-api/window.md) describes. The event `windowFoldChanged` follows the fold of foldable and dual-screen devices, its posture and the segments of the window on each side of it, as [folds and dual screens](../lua-api/window.md#folds-and-dual-screens) describes.
 - **The safe area.** The event `windowSafeAreaChanged` follows the safe area of [`haylen.viewport`](../lua-api/viewport.md#viewportsaferect). It is the safe area of the device, widened edge by edge by the edges that native views of plugins reserve, such as a banner at the bottom. So UI anchored to the safe area moves out of their way on its own. Plugins read the same safe area in framebuffer pixels through the service `haylen.platform.SafeArea`, whose event `safeAreaChanged` scripts hear too, with the insets `left`, `top`, `right` and `bottom` in framebuffer pixels.
 - **Desktop windows.** On desktops, `windowMoved` follows the position of the window, as the [desktop guide](../platform/desktop.md) describes.
 - **Displays.** The events `displayConnected`, `displayDisconnected` and `displayChanged` follow the displays of the device, such as a monitor or an external display that connects, and `windowDisplayChanged` follows the display that shows the window, as [`haylen.display`](../lua-api/display.md#events) describes.
@@ -544,7 +544,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `windowSafeAreaChanged` | The part of the CSS `env(safe-area-inset-*)` insets that covers the canvas, and the native views of plugins. |
 | `windowCutoutsChanged` | Never from the device, because browsers tell pages only the insets of the safe area and no shapes of cutouts. |
 | `windowMoved` | Never, because a page has no place on a desktop. |
-| `displayConnected`, `displayDisconnected`, `displayChanged`, `windowDisplayChanged` | The change of the screen of the page, and once the person lets the page see every screen through `display.requestEveryScreen`, the changes of the screens of the Window Management API. |
+| `displayConnected`, `displayDisconnected`, `displayChanged`, `windowDisplayChanged` | The change of the screen of the page, and once the person lets the page see every screen through `display.requestEveryScreenAsync`, the changes of the screens of the Window Management API. |
 | `keyboardShown`, `keyboardHidden` | The `visualViewport` of the page while a text field edits on a phone or a tablet. |
 | `networkOnline`, `networkOffline` | The `online` and `offline` events of the browser. |
 | `audioInterrupted`, `audioResumed` | Never, because browsers suspend the audio of the page without telling it why. The runtime resumes it at the next tap, click or key, as the [audio guide](../audio/audio.md#sessions-and-interruptions) describes. |
@@ -678,11 +678,11 @@ The `load` hook runs as a task that the scene owns. So it can wait on promises w
 
 - `context:progress(value, message)` reports progress.
 - `context.parameters` holds the `parameters` of the change, data that a scene of C++ reads as a `core::Variant`, as the [scene reference](../lua-api/scene.md#parameters) describes.
-- `context:preload(groups)` preloads asset groups, and their progress folds into the progress of the load.
+- `context:preloadAsync(groups)` preloads asset groups, and their progress folds into the progress of the load.
 
 The asset manager decodes on the worker pools and creates GPU resources within the upload budget of each frame. So the frame never stalls, and the in phase stays smooth right after the load.
 
-The function `scene.preload(scene, parameters)` starts a load in the background without changing the stack. A later change that takes the scene is then instant, or waits only for the rest of its load. Preloaded groups whose assets download later bring them first, as the [loading guide](../content/loading.md#scenes) describes.
+The function `scene.preloadAsync(scene, parameters)` starts a load in the background without changing the stack. A later change that takes the scene is then instant, or waits only for the rest of its load. Preloaded groups whose assets download later bring them first, as the [loading guide](../content/loading.md#scenes) describes.
 
 A load fails when `load` raises, when the promise it returned rejects, or when an asset of a group it preloads fails. A failed load unloads the scene, publishes `sceneLoadFailed`, and ends the change without the scene: its promise rejects and `onComplete` receives `false`. Then:
 
@@ -874,7 +874,7 @@ print(haylen.autoloads.music == music)
 
 ## Subscription scopes
 
-A listener, a timer or a tween that outlives the thing it belongs to keeps running code for something that is gone. Owners prevent that. Every function that registers something takes an `owner` option, a table or a userdata, and ends what it registered when the owner ends. These functions take an owner: `events.on`, `signal:connect`, `net.connectWebSocket`, `socket:on`, `timer.after`, `timer.every`, every tween of `haylen.tween`, `jobs.spawn`, `ui.mount`, `ui.onEvent`, `debug.addMonitor`, `world:on` of `haylen.physics3d`, and the progress function of `assets.preload`.
+A listener, a timer or a tween that outlives the thing it belongs to keeps running code for something that is gone. Owners prevent that. Every function that registers something takes an `owner` option, a table or a userdata, and ends what it registered when the owner ends. These functions take an owner: `events.on`, `signal:connect`, `net.connectWebSocket`, `socket:on`, `timer.after`, `timer.every`, every tween of `haylen.tween`, `jobs.spawn`, `ui.mount`, `ui.onEvent`, `debug.addMonitor`, `world:on` of `haylen.physics3d`, and the progress function of `assets.preloadAsync`.
 
 The function `scene.spawn(owner, fn)` runs a task that the owner holds. The task stops for good with its owner, so it never resumes, even when a promise it waits for settles later.
 

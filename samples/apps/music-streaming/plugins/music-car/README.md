@@ -9,13 +9,13 @@ local car = require('music-car')
 local graphics = require('haylen.graphics')
 
 -- The bytes of a PNG picture of a cover, which a coroutine of the app rasterizes from its SVG document.
-local cover = graphics.newVectorImage(svg):rasterizeImage(1):await()
+local cover = graphics.newVectorImage(svg):rasterizeImageAsync(1):await()
 local png = cover:encodePngAsync():await()
 
 if car.available() then
     -- The car asks for one folder at a time, and the app hands over its items, each with the bytes of a PNG picture.
     car.onBrowse(function(request)
-        car.setItems(request.parent, {
+        car.setItemsAsync(request.parent, {
             {id = 'album-1', title = 'First Light', subtitle = 'Ada Rivers', folder = true, artwork = png},
         })
     end)
@@ -25,7 +25,7 @@ if car.available() then
         print(request.command, request.item, request.position)
     end)
 
-    car.setNowPlaying({item = 'album-1/song-3', title = 'Morning Road', artist = 'Ada Rivers', album = 'First Light', duration = 184, position = 12, playing = true, artwork = png})
+    car.setNowPlayingAsync({item = 'album-1/song-3', title = 'Morning Road', artist = 'Ada Rivers', album = 'First Light', duration = 184, position = 12, playing = true, artwork = png})
 end
 ```
 
@@ -33,8 +33,8 @@ end
 | --- | --- |
 | `car.root` | The id of the folder at the root of the library, `'root'`, whose folders become the tabs of the car. |
 | `car.available()` | Whether the native part of the plugin runs on this platform, `true` on iOS and Android. |
-| `car.setItems(parent, items)` | Hands over the items of the folder `parent`, each `{id, title, subtitle, folder, artwork}`, where `folder` is `true` for a folder that opens a list and `artwork` holds the bytes of a PNG picture. Items that the app hands over again replace those that the car shows. Returns a promise. |
-| `car.setNowPlaying(track)` | Shows what plays, `{item, title, artist, album, duration, position, playing, artwork}`, with the duration and the position in seconds, the id of the song in the library in `item`, which the car marks in its lists, and the bytes of a PNG picture in `artwork`. Returns a promise. |
+| `car.setItemsAsync(parent, items)` | Hands over the items of the folder `parent`, each `{id, title, subtitle, folder, artwork}`, where `folder` is `true` for a folder that opens a list and `artwork` holds the bytes of a PNG picture. Items that the app hands over again replace those that the car shows. Returns a promise. |
+| `car.setNowPlayingAsync(track)` | Shows what plays, `{item, title, artist, album, duration, position, playing, artwork}`, with the duration and the position in seconds, the id of the song in the library in `item`, which the car marks in its lists, and the bytes of a PNG picture in `artwork`. Returns a promise. |
 | `car.onBrowse(listener, options)` | Calls `listener` with `{parent}` when the car asks for the items of a folder. |
 | `car.onCommand(listener, options)` | Calls `listener` with `{command, item, position}`: `playItem` with the id of a song in `item`, `play`, `pause`, `togglePlayPause`, `next`, `previous`, and `seek` with the seconds in `position`. |
 

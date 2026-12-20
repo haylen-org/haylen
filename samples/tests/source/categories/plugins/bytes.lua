@@ -9,9 +9,9 @@ local demo = require('native-demo')
 local Bytes = haylen.class('Bytes', DemoTest)
 
 Bytes.code = [[
-local echoed = demo.echoBytes(data):await()
+local echoed = demo.echoBytesAsync(data):await()
 print(echoed.data == data)
-local image = demo.generatedImage(384, 216):await()
+local image = demo.generatedImageAsync(384, 216):await()
 ui.setImage('@native-picture', graphics.newTexture(image.png))]]
 
 Bytes.imageWidth = 384
@@ -85,7 +85,7 @@ function Bytes:echo()
     local data = everyByte()
     self.results:set('echo', 'waiting', name, string.format('Sending %d bytes.', #data))
     self:set('sent', {text = strip(data)})
-    local echoed, _, failure = demo.echoBytes(data):await()
+    local echoed, _, failure = demo.echoBytesAsync(data):await()
     if failure then
         self.results:failure('echo', name, failure)
         return
@@ -98,7 +98,7 @@ end
 function Bytes:image()
     local name = 'The call "generatedImage" returns a PNG painted natively'
     self.results:set('image', 'waiting', name, 'Painting the picture.')
-    local image, _, failure = demo.generatedImage(Bytes.imageWidth, Bytes.imageHeight):await()
+    local image, _, failure = demo.generatedImageAsync(Bytes.imageWidth, Bytes.imageHeight):await()
     if failure then
         self.results:failure('image', name, failure)
         return

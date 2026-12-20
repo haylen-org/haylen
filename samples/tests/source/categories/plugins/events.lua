@@ -14,7 +14,7 @@ demo.onLoaded(function(payload)
   print(payload.language)
 end)
 demo.onTick(function(tick) print(tick.count) end)
-demo.setTicking(true)]]
+demo.setTickingAsync(true)]]
 
 Events.loadedWait = 3
 Events.ticksToPass = 3
@@ -52,7 +52,7 @@ function Events:exit()
         connection:disconnect()
     end
     if self.ticking then
-        demo.setTicking(false)
+        demo.setTickingAsync(false)
     end
     Events.super.exit(self)
 end
@@ -89,7 +89,7 @@ end
 function Events:toggleTicks()
     self:act(function()
         local enabled = not self.ticking
-        local answer, _, failure = demo.setTicking(enabled):await()
+        local answer, _, failure = demo.setTickingAsync(enabled):await()
         if failure then
             self.results:failure('ticks', Events.ticksName, failure)
             return

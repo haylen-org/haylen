@@ -260,7 +260,7 @@ TEST_F(ContentManagerTest, LogsAPrefetchThatFailsWhileNothingAwaitsItAndKeepsThe
     });
     // clang-format on
     lua_State* L = engine->getService<lua::ScriptPlugin>().getState();
-    ASSERT_EQ(luaL_dostring(L, "require('haylen.content').prefetch({'levels/forest.json'})"), LUA_OK) << lua_tostring(L, -1);
+    ASSERT_EQ(luaL_dostring(L, "require('haylen.content').prefetchAsync({'levels/forest.json'})"), LUA_OK) << lua_tostring(L, -1);
     const bool logged = frameUntil([&lines] { return !lines.empty(); });
 
     for (int frame = 0; frame < 30; ++frame) {
@@ -284,7 +284,7 @@ TEST_F(ContentManagerTest, RejectsAPrefetchWithTheFailureThatDescribesIt) {
     // clang-format off
     ASSERT_EQ(luaL_dostring(L, R"lua(
         require('async').spawn(function()
-            local done, message, failure = require('haylen.content').prefetch({'levels/forest.json'}):await()
+            local done, message, failure = require('haylen.content').prefetchAsync({'levels/forest.json'}):await()
             prefetched = {done = done, message = message, code = failure.code, status = failure.httpStatus, retryable = failure.retryable, pack = failure.packId, record = failure.storedId, text = failure.message}
         end)
     )lua"), LUA_OK) << lua_tostring(L, -1);

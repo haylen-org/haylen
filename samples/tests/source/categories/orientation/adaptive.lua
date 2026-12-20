@@ -27,7 +27,7 @@ function Adaptive:init(entry)
 end
 
 function Adaptive:enter()
-    window.lockOrientation('any')
+    window.lockOrientationAsync('any')
     self.shape = tall() and 'portrait' or 'landscape'
     self:frame{
         hint = 'Turn a phone or a tablet, or make a desktop window taller than wide: the "expand" policy shows more design units along the long side, and the screen lays itself out again.',
@@ -38,7 +38,7 @@ function Adaptive:enter()
 end
 
 function Adaptive:exit()
-    window.lockOrientation('landscape')
+    window.lockOrientationAsync('landscape')
     Adaptive.super.exit(self)
 end
 

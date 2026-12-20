@@ -43,7 +43,7 @@ function preferences.apply()
         localization.followSystem()
     end
     if preferences.desktop() and window.fullscreen() ~= preferences.get('fullscreen') then
-        window.setFullscreen(preferences.get('fullscreen'))
+        window.setFullscreenAsync(preferences.get('fullscreen'))
     end
 end
 

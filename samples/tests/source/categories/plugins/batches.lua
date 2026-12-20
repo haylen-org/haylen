@@ -14,7 +14,7 @@ Batches.code = [[
 demo.onBurst(function(list)
   print(#list, list[1].index)
 end)
-demo.burst(100, 30)]]
+demo.burstAsync(100, 30)]]
 
 Batches.count = 100
 Batches.ticks = 30
@@ -64,7 +64,7 @@ function Batches:send()
         self.results:clear()
         self.sizes = {}
         self.received = {lists = 0, events = 0, largest = 0, ordered = true}
-        local started, _, failure = demo.burst(Batches.count, Batches.ticks):await()
+        local started, _, failure = demo.burstAsync(Batches.count, Batches.ticks):await()
         if failure then
             self.received = nil
             self.results:failure('burst', Batches.name, failure)

@@ -71,7 +71,7 @@ events.on('displayDisconnected', describe)
 
 ## The window on a display
 
-On a desktop the window moves among the displays. The function `window.place` puts it on a display by its id or its number, and `window.setFullscreen(true, {display = id})` covers a display at the mode that the desktop runs in. A mode of the display makes the fullscreen exclusive: the display runs in that mode, such as a lower resolution or another refresh rate, while the window holds it, and goes back to its own mode when the window leaves fullscreen. A window that already covers a display first leaves fullscreen, then moves and covers the new display, and the promise resolves once it covers it, while the frames go on during the animation of the system. A window that moves to a display of another scale keeps its size in points, and its framebuffer follows the scale.
+On a desktop the window moves among the displays. The function `window.place` puts it on a display by its id or its number, and `window.setFullscreenAsync(true, {display = id})` covers a display at the mode that the desktop runs in. A mode of the display makes the fullscreen exclusive: the display runs in that mode, such as a lower resolution or another refresh rate, while the window holds it, and goes back to its own mode when the window leaves fullscreen. A window that already covers a display first leaves fullscreen, then moves and covers the new display, and the promise resolves once it covers it, while the frames go on during the animation of the system. A window that moves to a display of another scale keeps its size in points, and its framebuffer follows the scale.
 
 | Platform | Placement | Fullscreen on a display | Exclusive mode |
 | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ for _, shown in ipairs(display.list()) do
     end
 end
 if fastest then
-    window.setFullscreen(true, {display = fastest.id, mode = best})
+    window.setFullscreenAsync(true, {display = fastest.id, mode = best})
 end
 ```
 
@@ -186,7 +186,7 @@ A plugin can show the app on a surface of its own as one more display, such as t
 - **Lasting across restarts.** A display that a plugin provides lasts for the whole process until the plugin removes it, so an app that starts again, such as after a reload, lists it at once and opens its output again.
 - **Showing and hiding.** The plugin tells whether the display shows the app now. Its output hides while it does not, and shows again on the same surface. While it shows, the app stays in the foreground and keeps running its frames, also while the window of the app is in the background, such as a car display while the phone is locked. The app is then inactive, since its window takes no input.
 - **Input.** The input of the display reaches the input of the engine with the id of the display, as [input of other displays](../input/input.md#input-of-other-displays) explains, such as a pan of the map or the knob of a car.
-- **Controls of the system.** Some systems draw the controls over such a display themselves and take them only from their own templates, such as the buttons of the map template of CarPlay, whose base view receives no touch. The app then draws no control of its own on the display, and renders the images of the controls of the system with the engine instead: it draws them into a render target, reads it back with [`graphics.readTarget`](../lua-api/graphics.md#graphicsreadtargettarget), turns each image into a PNG file with [`image:encodePngAsync()`](../lua-api/graphics.md#imageencodepngasync) and hands the bytes to its plugin, one image for each appearance, so the controls take the style of what the app draws.
+- **Controls of the system.** Some systems draw the controls over such a display themselves and take them only from their own templates, such as the buttons of the map template of CarPlay, whose base view receives no touch. The app then draws no control of its own on the display, and renders the images of the controls of the system with the engine instead: it draws them into a render target, reads it back with [`graphics.readTargetAsync`](../lua-api/graphics.md#graphicsreadtargetasynctarget), turns each image into a PNG file with [`image:encodePngAsync()`](../lua-api/graphics.md#imageencodepngasync) and hands the bytes to its plugin, one image for each appearance, so the controls take the style of what the app draws.
 - **How a plugin adds it.** A plugin of any language adds, changes and removes its displays through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), with the native handle of its surface. The native part of an Apple plugin calls `addDisplay(_:title:view:)` of its `HaylenPluginContext`, which covers a view of the plugin with the view that the GPU device draws into, as [the Apple context](plugins.md#the-apple-context) describes. The native part of an Android plugin calls `addDisplay(name, title, surface, width, height, density)` of its `HaylenPluginContext` with a `Surface` of the plugin, such as the one of the `SurfaceCallback` of the Car App Library, as [the Android context](plugins.md#the-android-context) describes, and removes the display before its surface ends, since `remove()` returns once the GPU device let go of the surface.
 - **Without a window.** A plugin that shows the app on its display while no window of the app exists, such as a car display that starts the app, holds the engine as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes, so the app runs and draws its output with no window at all.
 
@@ -229,7 +229,7 @@ scene.push({
 
 ## Every screen of a browser
 
-A page sees only the screen it shows on, until the person lets it see every screen. Before that, [`display.unlisted()`](../lua-api/display.md#displayunlisted) tells whether the device has more screens, which the browser reports through `screen.isExtended`. The function [`display.requestEveryScreen()`](../lua-api/display.md#displayrequesteveryscreen) asks for them through the Window Management API, which Chrome and Edge offer. A browser asks the person only shortly after a click or a key, so an app asks from a button. The screens that the answer adds reach the app as `displayConnected` events. A browser without the API rejects the promise with the code `unsupported`, and a refusal rejects with the code `denied`. Every other platform resolves at once, since the list already holds every display.
+A page sees only the screen it shows on, until the person lets it see every screen. Before that, [`display.unlisted()`](../lua-api/display.md#displayunlisted) tells whether the device has more screens, which the browser reports through `screen.isExtended`. The function [`display.requestEveryScreenAsync()`](../lua-api/display.md#displayrequesteveryscreenasync) asks for them through the Window Management API, which Chrome and Edge offer. A browser asks the person only shortly after a click or a key, so an app asks from a button. The screens that the answer adds reach the app as `displayConnected` events. A browser without the API rejects the promise with the code `unsupported`, and a refusal rejects with the code `denied`. Every other platform resolves at once, since the list already holds every display.
 
 ```lua
 local async = require('async')
@@ -238,7 +238,7 @@ local ui = require('haylen.ui')
 
 ui.mount(ui.button{text = 'Use every screen', onClick = function()
     async.spawn(function()
-        local _, message = display.requestEveryScreen():await()
+        local _, message = display.requestEveryScreenAsync():await()
         print(message or ('Screens: ' .. #display.list()))
     end)
 end})

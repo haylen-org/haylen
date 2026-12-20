@@ -1,4 +1,4 @@
--- Loading and errors: every scene loads before it enters. A fade holds its covered frame while the next scene loads, a loading view shows the progress the load reports, `scene.preload` loads a scene in the background, and `onError` receives a load that failed.
+-- Loading and errors: every scene loads before it enters. A fade holds its covered frame while the next scene loads, a loading view shows the progress the load reports, `scene.preloadAsync` loads a scene in the background, and `onError` receives a load that failed.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -14,7 +14,7 @@ local Loading = haylen.class('Loading', SceneTest)
 Loading.code = [[
 scene.push(card, {effect = 'iris', duration = 0.8, loading = LoadingView(), loadingDelay = 0.2, minimumLoadingTime = 0.6})
 scene.spawn(self, function()
-    if scene.preload(card, 'preloaded'):await() then scene.push(card, {effect = 'crossFade', duration = 0.5}) end
+    if scene.preloadAsync(card, 'preloaded'):await() then scene.push(card, {effect = 'crossFade', duration = 0.5}) end
 end)
 scene.push(broken, {effect = 'fade', duration = 0.6, onError = function(message) scene.push(ErrorCard(message)) end})]]
 
@@ -60,7 +60,7 @@ function Loading:enter()
         controls = {
             ui.button{id = 'fade', text = 'Behind the fade', align = 'stretch', onClick = function() self:fade() end},
             ui.button{id = 'view', text = 'With a loading view', align = 'stretch', onClick = function() self:withView() end},
-            ui.button{id = 'preload', text = 'Preload in the background', align = 'stretch', onClick = function() self:preload() end},
+            ui.button{id = 'preload', text = 'Preload in the background', align = 'stretch', onClick = function() self:preloadAsync() end},
             ui.button{id = 'failing', text = 'A load that fails', align = 'stretch', onClick = function() self:failing() end},
         },
         focus = 'fade',
@@ -99,7 +99,7 @@ function Loading:withView()
 end
 
 -- The card loads while this scene keeps running and drawing its progress, and the push that follows takes it at once.
-function Loading:preload()
+function Loading:preloadAsync()
     if self.preloading or scene.transitioning() then
         return
     end
@@ -107,7 +107,7 @@ function Loading:preload()
     self.preloading = card
     self:set('preload', {enabled = false})
     self:spawn(function()
-        local loaded = scene.preload(card, 'preloaded'):await()
+        local loaded = scene.preloadAsync(card, 'preloaded'):await()
         self.preloading = nil
         self:set('preload', {enabled = true})
         if loaded then

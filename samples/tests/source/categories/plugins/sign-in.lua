@@ -8,10 +8,10 @@ local demo = require('native-demo')
 local SignIn = haylen.class('SignIn', DemoTest)
 
 SignIn.code = [[
-local account, message = demo.signIn():await()
+local account, message = demo.signInAsync():await()
 demo.onUserChanged(function(user) print(user and user.name) end)
-local current = demo.currentUser():await()
-demo.signOut():await()]]
+local current = demo.currentUserAsync():await()
+demo.signOutAsync():await()]]
 
 function SignIn:enter()
     self:frame{
@@ -42,7 +42,7 @@ function SignIn:enter()
             self.results:set('changed', 'pass', 'The event "userChanged" follows the account', user and string.format('Signed in as "%s".', user.name) or 'Signed out.')
         end)
         self:spawn(function()
-            self:showAccount(demo.currentUser():await())
+            self:showAccount(demo.currentUserAsync():await())
         end)
     end
 end
@@ -66,7 +66,7 @@ function SignIn:signIn()
     self:act(function()
         local name = 'The sign-in answers with an account'
         self.results:set('signIn', 'waiting', name, 'The sign-in sheet shows. Pick an account or cancel.')
-        local account, _, failure = demo.signIn():await()
+        local account, _, failure = demo.signInAsync():await()
         if failure and failure.code == 'cancelled' then
             self.results:set('signIn', 'pass', name, 'The person cancelled, and the call failed with the code "cancelled".')
             return
@@ -83,7 +83,7 @@ end
 function SignIn:current()
     self:act(function()
         local name = 'The device keeps the current user'
-        local account, _, failure = demo.currentUser():await()
+        local account, _, failure = demo.currentUserAsync():await()
         if failure then
             self.results:failure('current', name, failure)
             return
@@ -96,12 +96,12 @@ end
 function SignIn:signOut()
     self:act(function()
         local name = 'Signing out forgets the account'
-        local _, _, failure = demo.signOut():await()
+        local _, _, failure = demo.signOutAsync():await()
         if failure then
             self.results:failure('signOut', name, failure)
             return
         end
-        local account = demo.currentUser():await()
+        local account = demo.currentUserAsync():await()
         self:showAccount(account)
         self.results:set('signOut', account == nil and 'pass' or 'fail', name, account == nil and 'Nobody is signed in anymore.' or 'The account stayed after signing out.')
     end)

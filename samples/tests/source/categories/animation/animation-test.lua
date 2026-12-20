@@ -22,7 +22,7 @@ assets.defineGroups({groups = {animation = {
 }}})
 
 function AnimationTest:load(context)
-    context:preload('animation'):await()
+    context:preloadAsync('animation'):await()
 end
 
 function AnimationTest:unload()

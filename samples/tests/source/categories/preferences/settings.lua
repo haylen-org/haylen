@@ -42,7 +42,7 @@ function settings.restore(snapshot)
         audio.setBusVolume(bus, snapshot.volumes[bus])
         audio.setBusMuted(bus, snapshot.muted[bus])
     end
-    window.setFullscreen(snapshot.fullscreen)
+    window.setFullscreenAsync(snapshot.fullscreen)
     if snapshot.followingSystem then
         localization.followSystem()
     else
@@ -71,7 +71,7 @@ function settings.reset(test)
         audio.setBusVolume(bus, volume)
         audio.setBusMuted(bus, false)
     end
-    window.setFullscreen(false)
+    window.setFullscreenAsync(false)
     test:loadActions(settings.actions)
     preferences.capture()
     for key, value in pairs(settings.game) do

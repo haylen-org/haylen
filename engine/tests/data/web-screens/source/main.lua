@@ -16,7 +16,7 @@ function Check:update()
     end
 
     scene.spawn(self, function()
-        local _, message, failure = display.requestEveryScreen():await()
+        local _, message, failure = display.requestEveryScreenAsync():await()
         if failure then
             log.info(string.format('The screens check got the code "%s": %s', failure.code, message))
             return

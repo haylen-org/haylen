@@ -31,14 +31,14 @@ The engine reads the shape of the window from the system. On an iPad it compares
 
 ## Locking the orientation
 
-The function `window.lockOrientation` asks the system to keep the window in an orientation while the app runs, such as for a minigame played in portrait. It returns a promise, which resolves once the system turned the window, or rejects with the code `'unsupported'` and the reason where the system keeps the orientation of the window itself.
+The function `window.lockOrientationAsync` asks the system to keep the window in an orientation while the app runs, such as for a minigame played in portrait. It returns a promise, which resolves once the system turned the window, or rejects with the code `'unsupported'` and the reason where the system keeps the orientation of the window itself.
 
 ```lua
 local async = require('async')
 local window = require('haylen.window')
 
 async.spawn(function()
-    local _, refusal = window.lockOrientation('portrait'):await()
+    local _, refusal = window.lockOrientationAsync('portrait'):await()
     if refusal then
         print('The window keeps the orientation that the person gives it.')
     end

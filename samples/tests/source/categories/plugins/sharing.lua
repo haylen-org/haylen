@@ -8,9 +8,9 @@ local demo = require('native-demo')
 local Sharing = haylen.class('Sharing', DemoTest)
 
 Sharing.code = [[
-local result = demo.share('A text', 'https://example.com'):await()
+local result = demo.shareAsync('A text', 'https://example.com'):await()
 print(result.shared)  -- Nil where the platform keeps it to itself.
-local opened = demo.openApp('maps'):await()
+local opened = demo.openAppAsync('maps'):await()
 print(opened.opened)  -- False when no app takes the link.]]
 
 Sharing.text = 'A text that Haylen Tests shares.'
@@ -61,7 +61,7 @@ function Sharing:share()
     self:act(function()
         local name = 'The share sheet opens'
         self.results:set('share', 'waiting', name, 'The share sheet shows.')
-        local result, _, failure = demo.share(Sharing.text, Sharing.link):await()
+        local result, _, failure = demo.shareAsync(Sharing.text, Sharing.link):await()
         if failure then
             self:set('shareState', {text = 'The share sheet did not open: ' .. failure.message})
             self.results:failure('share', name, failure)
@@ -84,7 +84,7 @@ end
 
 function Sharing:open(app)
     self:act(function()
-        local result, _, failure = demo.openApp(app.kind):await()
+        local result, _, failure = demo.openAppAsync(app.kind):await()
         if failure then
             self.opened[app.kind] = 'It did not open: ' .. failure.message
             self:set('apps', {items = self:appItems()})

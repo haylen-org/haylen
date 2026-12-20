@@ -12,7 +12,7 @@ local Camera = haylen.class('Camera', DemoTest)
 Camera.code = [[
 local started, message = demo.startCamera()  -- Or 'front', which a device may lack.
 ui.setImage('@native-camera', demo.cameraStream().texture)
-local photo = demo.takePhoto():await()
+local photo = demo.takePhotoAsync():await()
 local texture = graphics.newTexture(photo.jpeg)
 demo.startMicrophone()]]
 
@@ -108,7 +108,7 @@ function Camera:stopCamera()
     end
     self.frames:disconnect()
     self.cameraFeed = nil
-    demo.stopCamera()
+    demo.stopCameraAsync()
     self:set('cameraFrame', {visible = false})
     self:set('cameraOff', {visible = true})
     self:set('camera', {text = 'Start the camera'})
@@ -118,7 +118,7 @@ end
 
 function Camera:takePhoto()
     self:act(function()
-        local photo, _, failure = demo.takePhoto():await()
+        local photo, _, failure = demo.takePhotoAsync():await()
         if failure and failure.code == 'cameraOff' then
             self.results:set('photo', 'info', Camera.photoName, 'The camera is off. Start it before taking a photo.')
             return
@@ -173,7 +173,7 @@ function Camera:stopMicrophone()
     end
     self.levelConnection:disconnect()
     self.microphoneFeed = nil
-    demo.stopMicrophone()
+    demo.stopMicrophoneAsync()
     self:set('microphone', {text = 'Start the microphone'})
     self:set('microphoneState', {text = 'Off', tone = 'neutral'})
     self:set('microphoneIcon', {color = 'textMuted'})

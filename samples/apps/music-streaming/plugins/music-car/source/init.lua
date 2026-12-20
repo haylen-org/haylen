@@ -13,7 +13,7 @@ function car.available()
 end
 
 -- Hands over the items of the folder `parent`, each `{id, title, subtitle, folder, artwork}`, where `folder` tells a folder that opens a list from a song that plays and `artwork` holds the bytes of a PNG picture. The car asks for the items of a folder with the event `browse`, and items that the app hands over again replace those that the car shows.
-function car.setItems(parent, items)
+function car.setItemsAsync(parent, items)
     local list = {}
     for index, item in ipairs(items) do
         list[index] = {id = item.id, title = item.title, subtitle = item.subtitle or '', folder = item.folder == true}
@@ -25,7 +25,7 @@ function car.setItems(parent, items)
 end
 
 -- Shows what plays, `{item, title, artist, album, duration, position, playing, artwork}`, where `item` is the id of the song in the library, the duration and the position are seconds and `artwork` holds the bytes of a PNG picture.
-function car.setNowPlaying(track)
+function car.setNowPlayingAsync(track)
     local params = {
         item = track.item or '',
         title = track.title,
@@ -41,7 +41,7 @@ function car.setNowPlaying(track)
     return handle:callAsync('setNowPlaying', params)
 end
 
--- Calls `listener` with `{parent}` when the car asks for the items of a folder, which the app answers with `car.setItems`.
+-- Calls `listener` with `{parent}` when the car asks for the items of a folder, which the app answers with `car.setItemsAsync`.
 function car.onBrowse(listener, options)
     return handle:on('browse', listener, options)
 end

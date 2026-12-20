@@ -43,42 +43,42 @@ function demo.config()
 end
 
 -- Sends any JSON value to the native part, which answers on the main thread with `{echo, thread, language}`.
-function demo.echo(value)
+function demo.echoAsync(value)
     return handle:callAsync('echo', {value = value})
 end
 
 -- Sends the bytes of a string to the native part as a byte buffer, and the native part answers with `{data, size, thread, language}`, where `data` holds the same bytes.
-function demo.echoBytes(data)
+function demo.echoBytesAsync(data)
     return handle:callAsync('echoBytes', {data = bridge.bytes(data)})
 end
 
 -- Draws an image of `width` by `height` pixels natively and answers with `{png, width, height, drawnWith, language}`, where `png` holds the bytes of a PNG file.
-function demo.generatedImage(width, height)
+function demo.generatedImageAsync(width, height)
     return handle:callAsync('generatedImage', {width = width, height = height})
 end
 
 -- Fills a frame of `width` by `height` RGBA pixels natively, as a camera would, and answers with `{frame, width, height, index, language}`, where `frame` is a data view whose memory the native part and the app share without a copy.
-function demo.captureFrame(width, height)
+function demo.captureFrameAsync(width, height)
     return handle:callAsync('captureFrame', {width = width, height = height})
 end
 
 -- Hands a data view to the native part, which reads its bytes in place, writes the text of `mark` into its first bytes and answers with `{checksum, size, mark, language}`.
-function demo.checksumView(view)
+function demo.checksumViewAsync(view)
     return handle:callAsync('checksumView', {view = view})
 end
 
 -- Counts the primes below `limit` on a background thread and answers with `{primes, thread, detail, language}`.
-function demo.compute(limit)
+function demo.computeAsync(limit)
     return handle:callAsync('compute', {limit = limit})
 end
 
 -- Always fails with the code `demoFailure` and the data `{reason, language}`.
-function demo.fail()
+function demo.failAsync()
     return handle:callAsync('fail')
 end
 
 -- Never answers by itself. When the app cancels the call or its timeout passes, the native part hears it and sends `waitCancelled` with the token.
-function demo.wait(token, options)
+function demo.waitAsync(token, options)
     return handle:callAsync('wait', {token = token}, options)
 end
 
@@ -87,7 +87,7 @@ function demo.onWaitCancelled(listener)
 end
 
 -- Starts or stops the native timer that sends `tick` every `tickInterval` seconds, and answers with `{enabled, interval}`. The Lua API passes the interval, since the desktop part receives no parameters.
-function demo.setTicking(enabled)
+function demo.setTickingAsync(enabled)
     return handle:callAsync('ticks', {enabled = enabled, interval = handle.parameters.tickInterval})
 end
 
@@ -97,7 +97,7 @@ function demo.onTick(listener)
 end
 
 -- Sends `count` batched events of the name `burst` 30 times per second for `ticks` ticks, and then `burstDone` with `{events, ticks, language}`. The events of one frame reach the listener of `onBurst` as one list of `{tick, index, language}`.
-function demo.burst(count, ticks)
+function demo.burstAsync(count, ticks)
     return handle:callAsync('burst', {count = count, ticks = ticks})
 end
 
@@ -110,16 +110,16 @@ function demo.onBurstDone(listener)
 end
 
 -- Hands the service of the plugin, which holds the engine while a client binds it on Android, the report of what the app does without an activity, a table that the client reads as JSON.
-function demo.engineReport(report)
+function demo.engineReportAsync(report)
     return handle:callAsync('engineReport', report)
 end
 
 -- Starts the picture of the island with its waves moving, which the native part draws 30 times per second into the video stream `island`, and answers with `{width, height, fps, format, language}`.
-function demo.startVideo()
+function demo.startVideoAsync()
     return handle:callAsync('startVideo')
 end
 
-function demo.stopVideo()
+function demo.stopVideoAsync()
     return handle:callAsync('stopVideo')
 end
 
@@ -129,20 +129,20 @@ function demo.videoStream()
 end
 
 -- Connects the virtual controller of GameController with a left stick and the south button, which the plugin draws over the app and the app reads as one more gamepad, and answers with `{name, elements, language, gameControllerAlone}`, the last telling whether the view of the app hands the buttons of controllers to GameController alone. Only iPhones and iPads with iOS 17 or later have it, and the others fail with the code `unsupported`.
-function demo.showVirtualController()
+function demo.showVirtualControllerAsync()
     return handle:callAsync('showVirtualController')
 end
 
-function demo.hideVirtualController()
+function demo.hideVirtualControllerAsync()
     return handle:callAsync('hideVirtualController')
 end
 
 -- Starts a sine wave of the frequency in hertz that the native part synthesizes into the audio stream `tone`, and answers with `{frequency, sampleRate, channels, format, language}`.
-function demo.startTone(frequency)
+function demo.startToneAsync(frequency)
     return handle:callAsync('startTone', {frequency = frequency})
 end
 
-function demo.stopTone()
+function demo.stopToneAsync()
     return handle:callAsync('stopTone')
 end
 
@@ -157,20 +157,20 @@ function demo.onLoaded(listener)
 end
 
 -- Answers with the parameters as the native part received them from the platform.
-function demo.nativeConfig()
+function demo.nativeConfigAsync()
     return handle:callAsync('config')
 end
 
 -- Shows the native banner, or places it again, at the anchor `'top'` or `'bottom'`, reserving its edge of the screen when `reserve` is `true`. Answers with `{anchor, reserve, visible}`.
-function demo.showBanner(anchor, reserve)
+function demo.showBannerAsync(anchor, reserve)
     return handle:callAsync('showBanner', {anchor = anchor, reserve = reserve})
 end
 
-function demo.setBannerVisible(visible)
+function demo.setBannerVisibleAsync(visible)
     return handle:callAsync('setBannerVisible', {visible = visible})
 end
 
-function demo.removeBanner()
+function demo.removeBannerAsync()
     return handle:callAsync('removeBanner')
 end
 
@@ -180,22 +180,22 @@ function demo.onBannerTapped(listener)
 end
 
 -- Shows a native screen over the whole app, which covers it until the Close button closes the screen. Answers with `{seconds}` once it closed.
-function demo.showScreen(title)
+function demo.showScreenAsync(title)
     return handle:callAsync('showScreen', {title = title})
 end
 
 -- Opens the confirm screen of the plugin, which covers the app while it shows: a UIKit controller on iOS, iPadOS, Mac Catalyst and tvOS, a sheet on macOS, an AndroidX activity of its own on Android, a popup page on the web and a native window over the window of the app on the desktops. Answers with `{confirmed, via, language}` once the person answers, and fails with the code `cancelled` when the person closes the screen. The table `options` takes the `state` that comes back with a restored end, `opaque`, `owner`, `cancel` and `timeout`, like `handle:openScreenAsync`.
-function demo.openScreen(options)
+function demo.openScreenAsync(options)
     return handle:openScreenAsync('confirm', {title = 'Native Demo', question = 'Does the app get an answer?'}, options)
 end
 
 -- Opens the same question in SwiftUI, which only Apple platforms have: over the app on iOS, iPadOS and tvOS and in a window of its own on Mac Catalyst and macOS. It answers like `openScreen`, and its Close button fails the call with the code `cancelled`.
-function demo.openSwiftUIScreen(options)
+function demo.openSwiftUIScreenAsync(options)
     return handle:openScreenAsync('swiftUI', {title = 'SwiftUI', question = 'Does the SwiftUI screen answer the app?'}, options)
 end
 
 -- Opens the confirm screen of the web by leaving the page for a page of the plugin, which comes back with the answer in its address. The page loads again, so the answer reaches the new app as `screenRestored` with the state.
-function demo.openRedirectScreen(options)
+function demo.openRedirectScreenAsync(options)
     return handle:openScreenAsync('redirect', {title = 'Native Demo', question = 'Does the app get an answer after the page loads again?'}, options)
 end
 
@@ -205,7 +205,7 @@ function demo.onScreenRestored(listener)
 end
 
 -- Lets the person pick a file with the file picker of the platform and answers with `{name}`, or `nil` when the picker was cancelled.
-function demo.pickFile()
+function demo.pickFileAsync()
     return handle:callAsync('pickFile')
 end
 
@@ -220,12 +220,12 @@ function demo.onNotificationOpened(listener)
 end
 
 -- Calls the native part of this plugin, which calls the helper of the plugin `native-base` that it depends on directly, in Swift, Kotlin or JavaScript, and answers with `{text, language}`, where `text` is what the helper wrote.
-function demo.dependency(text)
+function demo.dependencyAsync(text)
     return handle:callAsync('dependency', {text = text})
 end
 
 -- Calls a method whose native part needs something that the plugin leaves out of the project of the app on purpose, such as the permission `android.permission.READ_CONTACTS` on Android. It fails with the code `unsupported` and lists each missing requirement in `data.missing` as `{kind, name, file, snippet}`, and answers with `{met, language}` in an app whose project adds it.
-function demo.requirementCheck()
+function demo.requirementCheckAsync()
     return handle:callAsync('requirementCheck')
 end
 
@@ -249,7 +249,7 @@ function demo.startCamera(facing)
     return callWithAccess('camera', 'startCamera', {facing = facing})
 end
 
-function demo.stopCamera()
+function demo.stopCameraAsync()
     return handle:callAsync('stopCamera')
 end
 
@@ -259,7 +259,7 @@ function demo.cameraStream()
 end
 
 -- Takes a photo from the camera that runs and answers with `{jpeg, width, height, language}`, where `jpeg` holds the bytes of a JPEG file.
-function demo.takePhoto()
+function demo.takePhotoAsync()
     return handle:callAsync('takePhoto')
 end
 
@@ -268,7 +268,7 @@ function demo.startMicrophone()
     return callWithAccess('microphone', 'startMicrophone')
 end
 
-function demo.stopMicrophone()
+function demo.stopMicrophoneAsync()
     return handle:callAsync('stopMicrophone')
 end
 
@@ -287,36 +287,36 @@ function demo.location()
 end
 
 -- Shows a native map at the anchor `'top'` or `'bottom'` over the app, centered on the latitude and the longitude, and answers with `{anchor, latitude, longitude, drawnWith, language}`. Apple platforms show MapKit, and the other platforms draw a map of their own, as the view of a map SDK would.
-function demo.showMap(anchor, latitude, longitude)
+function demo.showMapAsync(anchor, latitude, longitude)
     return handle:callAsync('showMap', {anchor = anchor, latitude = latitude, longitude = longitude})
 end
 
-function demo.removeMap()
+function demo.removeMapAsync()
     return handle:callAsync('removeMap')
 end
 
 -- Opens the share sheet of the platform with the text and the url, which may be `nil`, and answers with `{shared, language}`, where `shared` tells whether the person shared, or is `nil` where the platform does not tell.
-function demo.share(text, url)
+function demo.shareAsync(text, url)
     return handle:callAsync('share', {text = text, url = url})
 end
 
 -- Opens another app: `'settings'` the settings of this app, `'maps'` a map app at a place and `'mail'` a new message. Answers with `{opened, language}`.
-function demo.openApp(kind)
+function demo.openAppAsync(kind)
     return handle:callAsync('openApp', {kind = kind})
 end
 
 -- Answers with the list of the products of the fake store, each `{id, title, description, price, currency, kind}`, where `kind` is `'consumable'` or `'nonConsumable'`.
-function demo.products()
+function demo.productsAsync()
     return handle:callAsync('products')
 end
 
 -- Opens the purchase sheet of a product and answers with `{productId, transactionId, receipt, language}` once the person buys it, and fails with the code `cancelled` when the person declines. Nothing is charged.
-function demo.purchase(productId, options)
+function demo.purchaseAsync(productId, options)
     return handle:openScreenAsync('purchase', {productId = productId}, options)
 end
 
 -- Answers with the products that the device bought and keeps, each `{productId, transactionId}`, and sends `purchaseUpdated` for each one as restored.
-function demo.restorePurchases()
+function demo.restorePurchasesAsync()
     return handle:callAsync('restorePurchases')
 end
 
@@ -326,12 +326,12 @@ function demo.onPurchaseUpdated(listener)
 end
 
 -- Shows a fake full-screen ad until the person continues to the app, and answers with `{closed, language}`.
-function demo.showInterstitial(options)
+function demo.showInterstitialAsync(options)
     return handle:openScreenAsync('interstitial', {placement = 'demo'}, options)
 end
 
 -- Shows a fake rewarded ad and answers with `{rewarded, amount, currency, language}`, where `rewarded` tells whether the person watched it to the end, which also sends `adRewarded`.
-function demo.showRewarded(options)
+function demo.showRewardedAsync(options)
     return handle:openScreenAsync('rewarded', {placement = 'demo'}, options)
 end
 
@@ -341,16 +341,16 @@ function demo.onAdRewarded(listener)
 end
 
 -- Opens the fake sign-in, where the person picks an account, and answers with `{userId, name, email, token, language}`, or fails with the code `cancelled`.
-function demo.signIn(options)
+function demo.signInAsync(options)
     return handle:openScreenAsync('signIn', {scopes = {'profile', 'email'}}, options)
 end
 
-function demo.signOut()
+function demo.signOutAsync()
     return handle:callAsync('signOut')
 end
 
 -- Answers with the account that signed in, or `nil`.
-function demo.currentUser()
+function demo.currentUserAsync()
     return handle:callAsync('currentUser')
 end
 

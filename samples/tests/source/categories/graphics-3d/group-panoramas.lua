@@ -51,7 +51,7 @@ GroupPanoramas.pitch = math.rad(30)
 
 GroupPanoramas.code = [[
 graphics3d.renderGroup(world, group, {left, middle, right})
-local photo = graphics3d.capturePanorama(world, camera, {layout = 'cube', size = 128}):await()
+local photo = graphics3d.capturePanoramaAsync(world, camera, {layout = 'cube', size = 128}):await()
 local texture = graphics.newTexture(photo.image, {filter = 'linear'})
 boardMaterial.emissiveTexture = texture
 graphics2d.draw(texture, x, y, {width = width, height = height})]]
@@ -137,7 +137,7 @@ function GroupPanoramas:capture(kind)
     local camera = kind == 'stereo' and self.eyes or self.center
     local size = kind == 'cube' and 128 or 256
     self:spawn(function()
-        local photo, failure = graphics3d.capturePanorama(self:renderWorld(), camera, {layout = layout, size = size, owner = self}):await()
+        local photo, failure = graphics3d.capturePanoramaAsync(self:renderWorld(), camera, {layout = layout, size = size, owner = self}):await()
         self.capturing = false
         if not photo then
             self.summary = 'the panorama failed: ' .. failure

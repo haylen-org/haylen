@@ -101,7 +101,7 @@ function runner.start(options)
     end
 
     runner.screenKeptOn = window.keepScreenOn()
-    window.setKeepScreenOn(true)
+    window.setKeepScreenOnAsync(true)
 
     -- An error of a test is written down with its code, and the run goes on from the progress screen with the next test.
     runner.connections = {}
@@ -250,7 +250,7 @@ function runner.finish()
         codes[index] = failure.test.code
     end
     runner.disconnect()
-    window.setKeepScreenOn(runner.screenKeptOn)
+    window.setKeepScreenOnAsync(runner.screenKeptOn)
     log.info(string.format('The run took %d frames.', haylen.frameIndex()))
     if #codes == 0 then
         log.info(string.format('Ran %d tests, and none failed.', #runner.queue))
@@ -277,7 +277,7 @@ function runner.stop()
     end
     runner.stopWatching()
     runner.disconnect()
-    window.setKeepScreenOn(runner.screenKeptOn)
+    window.setKeepScreenOnAsync(runner.screenKeptOn)
     navigation.reopen(nil)
 end
 

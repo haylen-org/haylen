@@ -9,7 +9,7 @@ local Test = require('harness.test')
 
 local SecondDisplay = haylen.class('SecondDisplay', Test)
 
-SecondDisplay.code = "display.requestEveryScreen():await()  -- Every screen of a browser.\nlocal board = display.open(other.id, {clearColor = '#FF000000'})\ncamera.x, camera.y = board.width / 2, board.height / 2\ngraphics2d.beginTarget(board.target, camera, {clear = '#FF14202C'})\ngraphics2d.drawText(nil, 'Score', board.width / 2, board.height / 2)\nevents.on('outputInput', function(info) print(info.type, info.x, info.y) end)"
+SecondDisplay.code = "display.requestEveryScreenAsync():await()  -- Every screen of a browser.\nlocal board = display.open(other.id, {clearColor = '#FF000000'})\ncamera.x, camera.y = board.width / 2, board.height / 2\ngraphics2d.beginTarget(board.target, camera, {clear = '#FF14202C'})\ngraphics2d.drawText(nil, 'Score', board.width / 2, board.height / 2)\nevents.on('outputInput', function(info) print(info.type, info.x, info.y) end)"
 SecondDisplay.ringSeconds = 1.2
 
 function SecondDisplay:enter()
@@ -61,7 +61,7 @@ end
 function SecondDisplay:open()
     self:spawn(function()
         if display.unlisted() then
-            local _, message = display.requestEveryScreen():await()
+            local _, message = display.requestEveryScreenAsync():await()
             self:set('answer', {text = message or 'The app sees every display now. Click again to open the scoreboard.'})
             return
         end

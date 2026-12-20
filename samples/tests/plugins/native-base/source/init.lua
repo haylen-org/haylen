@@ -10,7 +10,7 @@ function base.available()
 end
 
 -- Answers `{text, language}`, where `text` is the text with the words of the native part after it, such as "Hello, as the native part of native-base wrote it on Android.".
-function base.describe(text)
+function base.describeAsync(text)
     return handle:callAsync('describe', {text = text})
 end
 

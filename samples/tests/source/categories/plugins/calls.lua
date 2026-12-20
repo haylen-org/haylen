@@ -9,11 +9,11 @@ local Calls = haylen.class('Calls', DemoTest)
 
 Calls.code = [[
 local demo = require('native-demo')
-local answer, message = demo.compute(200000):await()
-local _, _, failure = demo.wait(1, {timeout = 0.5}):await()
+local answer, message = demo.computeAsync(200000):await()
+local _, _, failure = demo.waitAsync(1, {timeout = 0.5}):await()
 print(failure.code)
 local cancellation = haylen.newCancellation()
-demo.wait(2, {cancel = cancellation})
+demo.waitAsync(2, {cancel = cancellation})
 cancellation:cancel()]]
 
 Calls.limit = 200000
@@ -55,7 +55,7 @@ end
 function Calls:echo()
     local name = 'The call "echo" answers on the main thread'
     self.results:set('echo', 'waiting', name, 'Waiting for the answer.')
-    local echoed, _, failure = demo.echo({text = 'hello', number = 42, list = {1, 2, 3}}):await()
+    local echoed, _, failure = demo.echoAsync({text = 'hello', number = 42, list = {1, 2, 3}}):await()
     if failure then
         self.results:failure('echo', name, failure)
         return
@@ -70,7 +70,7 @@ function Calls:compute()
     local name = 'The call "compute" leaves the frame free'
     self.results:set('compute', 'waiting', name, 'Counting the primes below ' .. Calls.limit .. '.')
     local started = haylen.frameIndex()
-    local computed, _, failure = demo.compute(Calls.limit):await()
+    local computed, _, failure = demo.computeAsync(Calls.limit):await()
     if failure then
         self.results:failure('compute', name, failure)
         return
@@ -91,7 +91,7 @@ end
 function Calls:fail()
     local name = 'The call "fail" answers with a typed failure'
     self.results:set('fail', 'waiting', name, 'Waiting for the failure.')
-    local answer, _, failure = demo.fail():await()
+    local answer, _, failure = demo.failAsync():await()
     if answer ~= nil or failure == nil then
         self.results:set('fail', 'fail', name, 'The call "fail" answered ' .. DemoTest.json(answer) .. ' instead of failing.')
         return
@@ -105,7 +105,7 @@ function Calls:waitWithTimeout()
     self.token = self.token + 1
     local token = self.token
     self.results:set('timeout', 'waiting', name, string.format('Waiting %.1f seconds.', Calls.timeout))
-    local _, _, failure = demo.wait(token, {timeout = Calls.timeout}):await()
+    local _, _, failure = demo.waitAsync(token, {timeout = Calls.timeout}):await()
     if not failure or failure.code ~= 'timeout' then
         self.results:set('timeout', 'fail', name, 'The call "wait" ended with "' .. tostring(failure and failure.code) .. '" instead of "timeout".')
         return
@@ -119,7 +119,7 @@ function Calls:waitAndCancel()
     local token = self.token
     self.results:set('cancel', 'waiting', name, 'Cancelling the call in 0.3 seconds.')
     local cancellation = haylen.newCancellation()
-    local promise = demo.wait(token, {cancel = cancellation})
+    local promise = demo.waitAsync(token, {cancel = cancellation})
     DemoTest.waitFor(function() return false end, 0.3)
     cancellation:cancel()
     local _, _, failure = promise:await()

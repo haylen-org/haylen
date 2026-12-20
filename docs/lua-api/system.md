@@ -140,7 +140,7 @@ events.on('timeZoneChanged', function(change)
 end)
 ```
 
-### system.clipboard()
+### system.readClipboardAsync()
 
 Reads the text on the clipboard of the system. It returns a Varn promise that resolves on a later frame with the text, or with an empty string when the clipboard holds no text. Some systems ask the person before an app reads text that another app wrote, and the promise waits for the answer. A refusal rejects with a [failure](#failures) of the code `'denied'` and the sentence that says why, since the clipboard has no permission of its own to check beforehand. The engine keeps up to 64 KiB of clipboard text on macOS, Windows, Linux and the Apple TV.
 
@@ -157,7 +157,7 @@ local async = require('async')
 local system = require('haylen.system')
 
 async.spawn(function()
-    local code, message = system.clipboard():await()
+    local code, message = system.readClipboardAsync():await()
     if not code then
         print(message)
     elseif #code > 0 then
@@ -166,7 +166,7 @@ async.spawn(function()
 end)
 ```
 
-### system.setClipboard(text)
+### system.writeClipboardAsync(text)
 
 Puts `text` on the clipboard of the system. It returns a Varn promise that resolves on a later frame, with nothing once the text reached the clipboard. A `text` that is not a string raises a bad argument error, and bytes of `text` that are not UTF-8 reach the clipboard as U+FFFD.
 
@@ -178,7 +178,7 @@ local system = require('haylen.system')
 
 local seed = 184467
 async.spawn(function()
-    local _, message = system.setClipboard('Island seed: ' .. seed):await()
+    local _, message = system.writeClipboardAsync('Island seed: ' .. seed):await()
     if message then
         print('The seed shows on the screen instead, because ' .. message)
     end
@@ -220,7 +220,7 @@ local async = require('async')
 local system = require('haylen.system')
 
 async.spawn(function()
-    local text, message, failure = system.clipboard():await()
+    local text, message, failure = system.readClipboardAsync():await()
     if failure and failure.code == 'denied' then
         print(message)
     end

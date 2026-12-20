@@ -13,7 +13,7 @@ local areas = require('categories.safe-area.areas')
 local Current = haylen.class('Current', Test)
 
 Current.code = [[
-window.lockOrientation('any')
+window.lockOrientationAsync('any')
 print(window.orientation())  -- Prints "portrait" or "landscape".
 events.on('windowOrientationChanged', function(event) layOut(event.orientation) end, {owner = self})
 events.on('windowResized', function(event) print(event.width, event.height) end, {owner = self})]]
@@ -34,7 +34,7 @@ function Current:init(entry)
 end
 
 function Current:enter()
-    window.lockOrientation('any')
+    window.lockOrientationAsync('any')
     self.wallpaper = areas.wallpaper()
     self:frame{
         hint = 'Turn a phone or a tablet, or resize a browser on one. Desktop windows, Mac Catalyst and TVs always count as landscape, so resizing a desktop window reports "windowResized" but never a turn.',
@@ -62,7 +62,7 @@ function Current:enter()
 end
 
 function Current:exit()
-    window.lockOrientation('landscape')
+    window.lockOrientationAsync('landscape')
     Current.super.exit(self)
 end
 

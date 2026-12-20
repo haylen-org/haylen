@@ -12,7 +12,7 @@ local Wall = haylen.class('Wall', scene.Scene)
 
 function Wall:load(context)
     assets.defineGroup('smart-home', {'icons/'})
-    context:preload('smart-home'):await()
+    context:preloadAsync('smart-home'):await()
     local artwork, reason = assets.loadAsync('images/penthouse.webp', 'texture', {filter = 'linear', mipmaps = true}):await()
     self.artwork = assert(artwork, reason)
     self.icons = Panel.loadIcons()

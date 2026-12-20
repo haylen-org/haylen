@@ -104,7 +104,7 @@ end
 -- Puts a link on the clipboard and tells whether it got there, since a browser keeps the clipboard from a page without a recent input of the person.
 function Shell.copy(link)
     async.spawn(function()
-        local _, problem = system.setClipboard(link):await()
+        local _, problem = system.writeClipboardAsync(link):await()
         if problem then
             Shell.notify(problem, 'warning')
             return

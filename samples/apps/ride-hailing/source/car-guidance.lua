@@ -83,7 +83,7 @@ function CarGuidance:refreshTrips()
         end
     end
     if self.native then
-        self.car.setTrips(self.trips)
+        self.car.setTripsAsync(self.trips)
     end
 end
 
@@ -169,7 +169,7 @@ function CarGuidance:update(dt)
     if drive.starts ~= self.starts then
         self.starts, self.guidedTrip, self.segment, self.elapsed = drive.starts, drive.trip.id, nil, 0
         if self.native then
-            self.car.startGuidance{trip = drive.trip.id, maneuvers = CarGuidance.maneuvers(drive.route, self.places[drive.trip.id])}
+            self.car.startGuidanceAsync{trip = drive.trip.id, maneuvers = CarGuidance.maneuvers(drive.route, self.places[drive.trip.id])}
         end
     end
     if not self.guidedTrip then
@@ -179,7 +179,7 @@ function CarGuidance:update(dt)
     if drive.arrived then
         self.guidedTrip = nil
         if self.native then
-            self.car.endGuidance(true)
+            self.car.endGuidanceAsync(true)
         end
         self:refreshTrips()
         return

@@ -75,7 +75,7 @@ A manifest returns the `prefix`, the `title` and the `description` of its catego
 
 Some settings that `haylen.json` gives the whole project change at run time, so the tests that need other values set them on entry and restore them on exit:
 
-- The orientation tests unlock the orientation with `window.lockOrientation('any')` and lock it to landscape again, and the fold test restores the fold simulation it found.
+- The orientation tests unlock the orientation with `window.lockOrientationAsync('any')` and lock it to landscape again, and the fold test restores the fold simulation it found.
 - The design resolution test changes the design size and the scaling with `viewport.setDesignSize` and `viewport.setScaling` and restores 1920 by 1080 with `expand`.
 - The safe area tests simulate the safe areas of devices with `viewport.setSafeAreaSimulation` and restore the simulation they found.
 - The screen reader test turns on the tree of accessible elements with `accessibility.setTreeEnabled` and restores the value it found.

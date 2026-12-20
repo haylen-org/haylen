@@ -103,7 +103,7 @@ function System:enter()
                 ui.scroll{id = 'eventsScroll', grow = 1, height = 0, focusable = false, visible = false, ui.list{id = 'events', items = {}}},
             },
         }},
-        code = "local info = system.info()\nprint(info.os, info.deviceModel, info.cpuCores)\nprint(system.theme(), system.battery().level, system.powerSaving(), system.thermalState(), system.timeZone())\nprint(table.concat(system.languages(), ', '))\nlocal _, message = system.setClipboard(info.deviceModel):await()\nlocal text = system.clipboard():await()",
+        code = "local info = system.info()\nprint(info.os, info.deviceModel, info.cpuCores)\nprint(system.theme(), system.battery().level, system.powerSaving(), system.thermalState(), system.timeZone())\nprint(table.concat(system.languages(), ', '))\nlocal _, message = system.writeClipboardAsync(info.deviceModel):await()\nlocal text = system.readClipboardAsync():await()",
     }
     self:showValues()
 end
@@ -123,7 +123,7 @@ function System:copy()
     local frame = haylen.frameIndex()
     self:record('Copying the device', '"' .. summary .. '"')
     self:spawn(function()
-        local _, message, failure = system.setClipboard(summary):await()
+        local _, message, failure = system.writeClipboardAsync(summary):await()
         local frames = haylen.frameIndex() - frame
         if failure then
             self:record(string.format('The copy failed with "%s"', failure.code), string.format('%s It answered after %d frames.', message, frames))
@@ -136,7 +136,7 @@ end
 -- A platform that asks the person before an app reads the clipboard answers "denied" with the sentence of its own failure.
 function System:paste()
     self:spawn(function()
-        local text, message, failure = system.clipboard():await()
+        local text, message, failure = system.readClipboardAsync():await()
         if failure then
             self:record(string.format('The read failed with "%s"', failure.code), message)
             return

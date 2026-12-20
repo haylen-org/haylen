@@ -196,7 +196,7 @@ TEST(SceneLuaTest, LoadsScenesInCoroutinesBehindALoadingView) {
                 log[#log + 1] = 'load ' .. context.parameters.name
                 context:progress(0.5, 'reading the map')
                 mapRead:await()
-                context:preload('world'):await()
+                context:preloadAsync('world'):await()
                 log[#log + 1] = 'loaded'
             end,
             enter = function(self, parameters) log[#log + 1] = 'enter ' .. parameters.name end,
@@ -243,8 +243,8 @@ TEST(SceneLuaTest, LoadsThatPreloadNothingOrABrokenGroup) {
         log = {}
         menu = {name = 'menu'}
         level = {load = function(self, context)
-            log[#log + 1] = 'nothing ' .. tostring(context:preload({}):await())
-            context:preload('broken')
+            log[#log + 1] = 'nothing ' .. tostring(context:preloadAsync({}):await())
+            context:preloadAsync('broken')
         end}
         scene.push(menu)
     )");
@@ -592,7 +592,7 @@ TEST(SceneLuaTest, PreloadsAndCancelsPreloads) {
             local guard <close> = setmetatable({}, {__close = function() spareClosed = true end})
             async.sleep(1000):await()
         end}
-        async.spawn(function() result = scene.preload(level, 'hard'):await() end)
+        async.spawn(function() result = scene.preloadAsync(level, 'hard'):await() end)
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return scene.state(level) .. ' ' .. level.loadedWith"), "loading hard");
@@ -602,13 +602,13 @@ TEST(SceneLuaTest, PreloadsAndCancelsPreloads) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return scene.state(level) .. ' ' .. level.enteredWith"), "active hard");
 
-    fixture.runLua("async.spawn(function() cancelled = scene.preload(spare):await() end)");
+    fixture.runLua("async.spawn(function() cancelled = scene.preloadAsync(spare):await() end)");
     fixture.frames(1);
     fixture.runLua("scene.cancelPreload(spare)");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(cancelled) .. ' ' .. scene.state(spare) .. ' ' .. tostring(spareClosed) .. ' ' .. tostring(scene.state({}))"), "false unloaded true nil");
     EXPECT_NE(fixture.lua("scene.cancelPreload(spare)").find("The scene is not preloaded."), std::string::npos);
-    EXPECT_NE(fixture.lua("scene.preload(level)").find("already loaded or on the stack"), std::string::npos);
+    EXPECT_NE(fixture.lua("scene.preloadAsync(level)").find("already loaded or on the stack"), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loading = 3})").find("error: "), std::string::npos);
     EXPECT_NE(fixture.lua("scene.pop({parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loadingDelay = -1})").find("cannot be negative"), std::string::npos);

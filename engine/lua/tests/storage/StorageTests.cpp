@@ -100,12 +100,12 @@ TEST(StorageLuaTest, SavesSlotsPreferencesAndEngineState) {
         input.loadActions({actions = {{name = 'jump', type = 'button', bindings = {'key:space'}}}})
         audio.setBusVolume('music', 0.6)
         audio.setBusMuted('sfx', true)
-        window.setFullscreen(true)
+        window.setFullscreenAsync(true)
         preferences.capture()
         preferences.save()
         audio.setBusVolume('music', 1)
         audio.setBusMuted('sfx', false)
-        window.setFullscreen(false)
+        window.setFullscreenAsync(false)
         input.loadActions({actions = {{name = 'left', type = 'button', bindings = {'key:a'}}, {name = 'right', type = 'button', bindings = {'key:d'}}}})
     )");
     // clang-format on

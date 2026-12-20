@@ -10,9 +10,9 @@ local Dependencies = haylen.class('Dependencies', DemoTest)
 
 Dependencies.code = [[
 -- The "plugin.json" of native-demo names native-base in its "dependencies".
-local answer, message = demo.dependency('Hello from native-demo'):await()
+local answer, message = demo.dependencyAsync('Hello from native-demo'):await()
 print(answer.text, answer.language)
-local own = base.describe('Hello from Lua'):await()
+local own = base.describeAsync('Hello from Lua'):await()
 print(own.text)]]
 
 Dependencies.demoText = 'Hello from native-demo'
@@ -57,7 +57,7 @@ end
 function Dependencies:callDemo()
     local name = Dependencies.dependencyName
     self.results:set('dependency', 'waiting', name, 'Waiting for the answer of "native-demo".')
-    local answer, _, failure = demo.dependency(Dependencies.demoText):await()
+    local answer, _, failure = demo.dependencyAsync(Dependencies.demoText):await()
     if failure and failure.code == 'noHandler' then
         self:set('demoText', {text = Dependencies.desktop})
         self.results:set('dependency', 'skip', name, Dependencies.desktop)
@@ -79,7 +79,7 @@ function Dependencies:callBase()
         return
     end
     self.results:set('base', 'waiting', name, 'Waiting for the answer of "native-base".')
-    local answer, _, failure = base.describe(Dependencies.baseText):await()
+    local answer, _, failure = base.describeAsync(Dependencies.baseText):await()
     if failure then
         self.results:failure('base', name, failure)
         return

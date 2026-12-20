@@ -738,7 +738,7 @@ if haylen.launchReason() == 'car' then
 end
 ```
 
-### haylen.packageInfo(path)
+### haylen.packageInfoAsync(path)
 
 Reads what an app package says about itself, such as the name and the logo that a list of downloaded apps shows, without running it. The string `path` names a folder or a zip file of the file system that holds a `haylen.json`. It returns a Varn promise that resolves on a later frame with a table, since it opens the package on the I/O pool.
 
@@ -762,7 +762,7 @@ local ui = require('haylen.ui')
 
 -- Shows the name and the logo of a downloaded package before it plays.
 async.spawn(function()
-    local info, failure = haylen.packageInfo(storage.root() .. '/demo.zip'):await()
+    local info, failure = haylen.packageInfoAsync(storage.root() .. '/demo.zip'):await()
     if not info then
         print(failure)
         return
@@ -870,7 +870,7 @@ These messages are raised by the functions of the module.
 | `No app package is at "<path>". Launch a folder or a zip file that holds "haylen.json".` | Nothing is at the path of `haylen.launch`. |
 | `The address "<address>" of the launch holds no "://". Name the address that the package came from, such as "https://example.com/apps/garden.zip".` | The option `address` of `haylen.launch` is not an address. |
 | `The development server "<address>" is not an address that starts with "ws://" or "wss://".` | The option `developmentServer` of `haylen.launch` is not the address of a development server. |
-| `The app package could not be read. <reason>` | The promise of `haylen.packageInfo` rejects, such as for a path with nothing at it. |
+| `The app package could not be read. <reason>` | The promise of `haylen.packageInfoAsync` rejects, such as for a path with nothing at it. |
 | `An autoload needs a name.` | The name of `haylen.autoload` is empty. |
 | `An autoload named "<name>" already exists.` | Another module is already the autoload of that name. |
 | `The autoload module "<module>" must return a table.` | The module of `haylen.autoload` returned something other than a table. |

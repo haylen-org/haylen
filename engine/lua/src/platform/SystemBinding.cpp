@@ -102,7 +102,7 @@ int SystemBinding::setClipboard(lua_State* L) {
 
 int SystemBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"info", &info}, {"theme", &theme}, {"battery", &battery}, {"powerSaving", &powerSaving}, {"thermalState", &thermalState}, {"timeZone", &timeZone}, {"languages", &languages}, {"clipboard", &lua::Binding::native<&clipboard>}, {"setClipboard", &lua::Binding::native<&setClipboard>}, {nullptr, nullptr},
+        {"info", &info}, {"theme", &theme}, {"battery", &battery}, {"powerSaving", &powerSaving}, {"thermalState", &thermalState}, {"timeZone", &timeZone}, {"languages", &languages}, {"readClipboardAsync", &lua::Binding::native<&clipboard>}, {"writeClipboardAsync", &lua::Binding::native<&setClipboard>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

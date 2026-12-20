@@ -11,7 +11,7 @@ local StickFocus = haylen.class('StickFocus', Test)
 StickFocus.code = [[
 local focus = ui.focused()  -- {gui, id} of the control with the focus.
 local x, y = input.gamepadStick('left', pad)
-local shown = demo.showVirtualController():await()  -- iPhones and iPads.]]
+local shown = demo.showVirtualControllerAsync():await()  -- iPhones and iPads.]]
 
 StickFocus.names = {north = 'North', west = 'West', middle = 'Middle', east = 'East', south = 'South'}
 StickFocus.pads = 8
@@ -61,7 +61,7 @@ end
 
 function StickFocus:exit()
     if self.connected then
-        demo.hideVirtualController()
+        demo.hideVirtualControllerAsync()
     end
     StickFocus.super.exit(self)
 end
@@ -72,7 +72,7 @@ function StickFocus:showController()
         self:set('controller', {text = 'The native part of "native-demo" does not run here, so only the gamepads that connect move the focus.'})
         return
     end
-    local shown, message = demo.showVirtualController():await()
+    local shown, message = demo.showVirtualControllerAsync():await()
     if shown then
         self.connected = true
         self.name = shown.name
@@ -89,7 +89,7 @@ function StickFocus:reconnect()
     if not self.connected then
         return
     end
-    demo.hideVirtualController():await()
+    demo.hideVirtualControllerAsync():await()
     self.connected = false
     self.slot = nil
     self:showController()

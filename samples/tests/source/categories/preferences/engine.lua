@@ -17,7 +17,7 @@ local Engine = haylen.class('Engine', Test)
 
 Engine.code = [[
 audio.setBusVolume('music', 0.4) audio.setBusMuted('sfx', false)
-window.setFullscreen(true)
+window.setFullscreenAsync(true)
 input.defineAction({name = 'jump', type = 'button', bindings = {'key:k'}})
 preferences.capture()  -- Stores the volumes, the mutes, fullscreen and the actions.
 preferences.save()
@@ -95,7 +95,7 @@ function Engine:enter()
             ui.row{gap = 16,
                 ui.label{text = 'Fullscreen', width = 200},
                 ui.toggle{id = 'fullscreen', checked = window.fullscreen(), onChange = function(event)
-                    window.setFullscreen(event.checked)
+                    window.setFullscreenAsync(event.checked)
                 end},
             },
             ui.row{gap = 16,

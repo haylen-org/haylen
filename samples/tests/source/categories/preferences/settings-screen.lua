@@ -120,7 +120,7 @@ function SettingsScreen:form()
     if SettingsScreen.windowed[haylen.platform] then
         form[#form + 1] = ui.sectionTitle{text = text('video')}
         form[#form + 1] = row('fullscreen', ui.toggle{id = 'fullscreen', checked = window.fullscreen(), onChange = function(event)
-            self:engine(window.setFullscreen, event.checked)
+            self:engine(window.setFullscreenAsync, event.checked)
         end})
     end
     local rest = {

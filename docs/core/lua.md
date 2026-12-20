@@ -336,7 +336,7 @@ end)
 
 Some work takes time, such as loading a large image, waiting for a server or waiting for a timer. A frame must never wait for it, or the app would freeze. So such functions return a promise instead of the result. A promise is a value that settles later: it resolves with a result or rejects with an error.
 
-Engine functions that return promises include `assets.loadAsync`, `assets.preload`, `bridge.callAsync`, `jobs.spawn` and `handle:wait()` of a tween. Varn's `async.sleep` and its `http` requests return promises too.
+Engine functions that return promises include `assets.loadAsync`, `assets.preloadAsync`, `bridge.callAsync`, `jobs.spawn` and `handle:wait()` of a tween. Varn's `async.sleep` and its `http` requests return promises too.
 
 ### Tasks and await
 
@@ -440,7 +440,7 @@ The engine receives these failures through the handler that it sets with `async.
 A rejection that the engine reports another way never stops the app like this. Such rejections are these:
 
 - A scene change whose load failed, whose error goes to `onError` or the log as [`haylen.scene`](../lua-api/scene.md#errors) describes.
-- A group of `context:preload` that failed the load it belongs to.
+- A group of `context:preloadAsync` that failed the load it belongs to.
 - A job that ended with its owner, as [`haylen.jobs`](../lua-api/jobs.md) describes.
 - The content promises of [`haylen.content`](../lua-api/content.md#errors).
 - A permission or a capability that the person or the platform refused, which the log reports once.

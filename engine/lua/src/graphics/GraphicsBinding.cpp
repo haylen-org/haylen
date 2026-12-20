@@ -772,7 +772,7 @@ int GraphicsBinding::vectorHeight(lua_State* L) {
     return 1;
 }
 
-// Rasterizes the image on the task pool with `image:rasterize(scale[, {filter, wrap}])`, and returns a promise of the texture of the raster, which samples with linear filtering unless the options say otherwise.
+// Rasterizes the image on the task pool with `image:rasterizeAsync(scale[, {filter, wrap}])`, and returns a promise of the texture of the raster, which samples with linear filtering unless the options say otherwise.
 int GraphicsBinding::rasterizeVector(lua_State* L) {
     const haylen::graphics::VectorImage image = lua::Userdata::check<haylen::graphics::VectorImage>(L, 1);
     const auto scale = lua::Stack::read<float>(L, 2);
@@ -814,7 +814,7 @@ int GraphicsBinding::rasterizeVector(lua_State* L) {
     return 1;
 }
 
-// Rasterizes the image on the task pool with `image:rasterizeImage(scale)`, and returns a promise of the image of the raster, which needs no graphics device, such as for the bytes of a PNG file that a plugin hands the system.
+// Rasterizes the image on the task pool with `image:rasterizeImageAsync(scale)`, and returns a promise of the image of the raster, which needs no graphics device, such as for the bytes of a PNG file that a plugin hands the system.
 int GraphicsBinding::rasterizeVectorImage(lua_State* L) {
     const haylen::graphics::VectorImage image = lua::Userdata::check<haylen::graphics::VectorImage>(L, 1);
     const auto scale = lua::Stack::read<float>(L, 2);
@@ -875,9 +875,9 @@ int GraphicsBinding::open(lua_State* L) {
         {"maxImageSize", &ImageBinding::maxSize},
         {"decodeImageAsync", &lua::Binding::native<&ImageBinding::decodeAsync>},
         {"decodePlaceholder", &lua::Binding::native<&ImageBinding::decodePlaceholder>},
-        {"readTarget", &lua::Binding::native<&ImageBinding::readTarget>},
-        {"captureScreen", &lua::Binding::native<&ImageBinding::captureScreen>},
-        {"readTargetLight", &lua::Binding::native<&ImageBinding::readTargetLight>},
+        {"readTargetAsync", &lua::Binding::native<&ImageBinding::readTarget>},
+        {"captureScreenAsync", &lua::Binding::native<&ImageBinding::captureScreen>},
+        {"readTargetLightAsync", &lua::Binding::native<&ImageBinding::readTargetLight>},
         {"beginCapture", &lua::Binding::native<&beginCapture>},
         {"endCapture", &lua::Binding::native<&endCapture>},
         {"capturing", &capturing},
@@ -951,7 +951,7 @@ void GraphicsBinding::install(lua_State* L) {
         .install();
     // clang-format on
     lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).property("readUniforms", &shaderReadUniforms).property("properties", &shaderProperties).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
-    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterize", &lua::Binding::native<&rasterizeVector>).function("rasterizeImage", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
+    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImage", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
     lua::text::FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &open);
 }

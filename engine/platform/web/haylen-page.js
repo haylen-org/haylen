@@ -2705,7 +2705,7 @@ class HaylenClipboard {
     }
 }
 
-// The orientation of the app is the one it locked with `window.lockOrientation`, or else the one of `haylen.json`, each as 0 for landscape, 1 for portrait and 2 for any. A phone or a tablet turns the screen for a native app, but a browser locks it only where the Screen Orientation API allows, which usually means a fullscreen page, so a handheld page held the other way shows the turn screen of the page shell until the device turns, while the app runs under it.
+// The orientation of the app is the one it locked with `window.lockOrientationAsync`, or else the one of `haylen.json`, each as 0 for landscape, 1 for portrait and 2 for any. A phone or a tablet turns the screen for a native app, but a browser locks it only where the Screen Orientation API allows, which usually means a fullscreen page, so a handheld page held the other way shows the turn screen of the page shell until the device turns, while the app runs under it.
 class HaylenOrientation {
     static kNames = ["landscape", "portrait", "any"];
 

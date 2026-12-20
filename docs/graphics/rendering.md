@@ -264,7 +264,7 @@ The [RHI guide](rhi.md#attachments) explains how each graphics API resolves dept
 
 ## Reading pixels back
 
-The function `graphics.readTarget`, `graphics::Device::readTarget` in C++, copies the pixels of a render target to the CPU without making the frame thread wait for the GPU. The copy starts in `Device::processReads`, which the engine calls after it submits each frame, so it reads the target as that frame rendered it. The GPU device copies the image with `readImage`.
+The function `graphics.readTargetAsync`, `graphics::Device::readTarget` in C++, copies the pixels of a render target to the CPU without making the frame thread wait for the GPU. The copy starts in `Device::processReads`, which the engine calls after it submits each frame, so it reads the target as that frame rendered it. The GPU device copies the image with `readImage`.
 
 Each device copies the image through its graphics API:
 
@@ -276,14 +276,14 @@ Each device copies the image through its graphics API:
 
 Each later frame asks the copies whether they finished. A finished copy goes to the task pool, which turns its premultiplied colors into straight ones and puts its top row first.
 
-The function `graphics.readTargetLight`, `graphics::Device::readTargetLight` in C++, reads the light of a render target the same way, as four floats a pixel that keep each channel as the format stores it. A target of `Rgba16Float` therefore hands over colors brighter than white, negative values and values that are not numbers as the frame drew them, which a test compares with a reference of the light before tone mapping. The task pool only puts the top row first, and the colors stay as they are. The function `graphics.captureScreen`, `core::Engine::captureScreen` in C++, renders the next frame into an image with the pixel size of the viewport. It draws that image over the screen and reads it back the same way. So a capture holds everything the screen shows.
+The function `graphics.readTargetLightAsync`, `graphics::Device::readTargetLight` in C++, reads the light of a render target the same way, as four floats a pixel that keep each channel as the format stores it. A target of `Rgba16Float` therefore hands over colors brighter than white, negative values and values that are not numbers as the frame drew them, which a test compares with a reference of the light before tone mapping. The task pool only puts the top row first, and the colors stay as they are. The function `graphics.captureScreenAsync`, `core::Engine::captureScreen` in C++, renders the next frame into an image with the pixel size of the viewport. It draws that image over the screen and reads it back the same way. So a capture holds everything the screen shows.
 
 ```lua
 local async = require('async')
 local graphics = require('haylen.graphics')
 
 async.spawn(function()
-    local shot = graphics.captureScreen():await()
+    local shot = graphics.captureScreenAsync():await()
     print(shot.width, shot.height)
 end)
 ```

@@ -13,7 +13,7 @@ local Window = haylen.class('Window', Test)
 Window.code = [[
 print(haylen.platform, haylen.graphicsApi, window.orientation(), window.hasPointerDevice(), haylen.appState())
 local safe = viewport.safeRect()  -- The visible area minus notches, bars and rounded corners.
-window.setFullscreen(true) window.setKeepScreenOn(true) window.setKeyboardVisible(true)
+window.setFullscreenAsync(true) window.setKeepScreenOnAsync(true) window.setKeyboardVisible(true)
 viewport.setSafeAreaSimulation('iphoneNotch')
 events.on('keyboardShown', function(frame) print(frame.y, frame.height) end, {owner = self})
 events.on('networkOffline', function() showOffline() end, {owner = self})]]
@@ -80,8 +80,8 @@ function Window:enter()
         code = Window.code,
         focus = 'fullscreen',
         controls = {
-            ui.toggle{id = 'fullscreen', text = 'Fullscreen', checked = self.fullscreen, onChange = function(event) window.setFullscreen(event.checked) end},
-            ui.toggle{id = 'screenOn', text = 'Keep the screen on', checked = self.screenKeptOn, onChange = function(event) window.setKeepScreenOn(event.checked) end},
+            ui.toggle{id = 'fullscreen', text = 'Fullscreen', checked = self.fullscreen, onChange = function(event) window.setFullscreenAsync(event.checked) end},
+            ui.toggle{id = 'screenOn', text = 'Keep the screen on', checked = self.screenKeptOn, onChange = function(event) window.setKeepScreenOnAsync(event.checked) end},
             ui.button{id = 'showKeyboard', text = 'Show the keyboard', onClick = function() window.setKeyboardVisible(true) end},
             ui.button{id = 'hideKeyboard', text = 'Hide the keyboard', onClick = function() window.setKeyboardVisible(false) end},
             ui.formField{label = 'A text field opens the keyboard too', ui.textField{id = 'typing', placeholder = 'Type here'}},
@@ -122,8 +122,8 @@ end
 
 function Window:exit()
     window.setKeyboardVisible(false)
-    window.setFullscreen(self.fullscreen)
-    window.setKeepScreenOn(self.screenKeptOn)
+    window.setFullscreenAsync(self.fullscreen)
+    window.setKeepScreenOnAsync(self.screenKeptOn)
     viewport.setSafeAreaSimulation(self.simulation)
     ui.setSafeAreaVisible(self.safeAreaVisible)
     ui.removeImage(Window.preview)

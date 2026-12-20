@@ -206,7 +206,7 @@ local assets = require('haylen.assets')
 local menu = {}
 
 function menu:load(context)
-    context:preload({'boot', 'menu'}):await()
+    context:preloadAsync({'boot', 'menu'}):await()
     self.background = assets.load('images/menu/background.png')
 end
 
@@ -221,9 +221,9 @@ The `boot` group stays loaded for the whole app, while the menu releases its own
 
 ## Scenes
 
-The `load` hook of a scene runs before the scene enters, as a task that can await promises. The call `context:preload(groups)` loads groups as part of it. The load waits for every group, the progress of each group folds into the progress of the load that loading views show, and an asset that fails fails the load. With content that downloads, the same call first brings the assets of the groups that are not on the device. So a scene never knows whether its bytes shipped with the app, arrived earlier, came from a store or download now, as the [optional region](#an-optional-region) shows.
+The `load` hook of a scene runs before the scene enters, as a task that can await promises. The call `context:preloadAsync(groups)` loads groups as part of it. The load waits for every group, the progress of each group folds into the progress of the load that loading views show, and an asset that fails fails the load. With content that downloads, the same call first brings the assets of the groups that are not on the device. So a scene never knows whether its bytes shipped with the app, arrived earlier, came from a store or download now, as the [optional region](#an-optional-region) shows.
 
-The function `scene.preload(scene, parameters)` runs the `load` hook of a scene in the background without changing the stack. So the next area loads, and downloads what it lacks, while the player is still in the current one. A later `push` or `replace` of that scene is instant, or waits only for the rest of its load.
+The function `scene.preloadAsync(scene, parameters)` runs the `load` hook of a scene in the background without changing the stack. So the next area loads, and downloads what it lacks, while the player is still in the current one. A later `push` or `replace` of that scene is instant, or waits only for the rest of its load.
 
 ```lua
 -- The file `source/scenes/map.lua`.
@@ -236,7 +236,7 @@ local map = {}
 
 function map:enter()
     scene.spawn(self, function()
-        local loaded, err = scene.preload(asia):await()
+        local loaded, err = scene.preloadAsync(asia):await()
         if loaded == nil then
             log.warning('Asia could not load ahead of time: ' .. err)
         end
@@ -260,7 +260,7 @@ The delivery of an asset says when its encrypted bytes must be on the device. It
 | --- | --- |
 | `required` | Before the app starts. They ship with the app, or the engine downloads them behind the update screen when the device lacks them. Every asset is required unless a rule of `haylen.json` says otherwise. |
 | `prefetch` | In the background once the app runs, before anything asks for them, so a later load finds them on the device. The download yields to what the app loads, stops while the app is in the background, goes on when the network comes back and needs room on the device. |
-| `onDemand` | Only when the app asks for the asset: through `assets.loadAsync`, a preload group, the `load` hook of a scene that preloads, or `content.prefetch`. Once the bytes arrived they stay, and the asset behaves like a local one. |
+| `onDemand` | Only when the app asks for the asset: through `assets.loadAsync`, a preload group, the `load` hook of a scene that preloads, or `content.prefetchAsync`. Once the bytes arrived they stay, and the asset behaves like a local one. |
 
 A required asset stays on the disk until the app loads it. A prefetched asset costs storage and no memory until a load or a preload decodes it. A synchronous load never waits for the network, and every asynchronous path brings the asset first. Lua modules, `haylen.json` and plugins are always required and belong to the build of the app.
 
@@ -301,7 +301,7 @@ local assets = require('haylen.assets')
 local asia = {}
 
 function asia:load(context)
-    context:preload('asia'):await()
+    context:preloadAsync('asia'):await()
 end
 
 function asia:unload()
@@ -311,7 +311,7 @@ end
 return asia
 ```
 
-Every asset that no rule matches stays required. The release keeps the files of each delivery in shards of their own. So the app ships the shards of the required assets, and the shards of Asia and of the cinematics stay on the server. When the player reaches Asia and it is not on the device, `context:preload('asia')` does all the work:
+Every asset that no rule matches stays required. The release keeps the files of each delivery in shards of their own. So the app ships the shards of the required assets, and the shards of Asia and of the cinematics stay on the server. When the player reaches Asia and it is not on the device, `context:preloadAsync('asia')` does all the work:
 
 1. It downloads the encrypted chunks that the device lacks, verifies them and keeps them in the local store.
 2. It reads, decrypts, decompresses and decodes the assets.
@@ -321,7 +321,7 @@ An app without a server ships its whole release, every delivery included. So eve
 
 ### Downloading without loading
 
-The function [`content.prefetch(group)`](../lua-api/content.md#contentprefetchgrouporpaths-progress-options) brings the bytes of a group, or of a list of assets, onto the device without decoding them. So the next area downloads while the player keeps playing, and it costs storage and no memory. A later preload of the group reads the bytes from the device at once and only decodes.
+The function [`content.prefetchAsync(group)`](../lua-api/content.md#contentprefetchasyncgrouporpaths-progress-options) brings the bytes of a group, or of a list of assets, onto the device without decoding them. So the next area downloads while the player keeps playing, and it costs storage and no memory. A later preload of the group reads the bytes from the device at once and only decodes.
 
 ```lua
 -- The file `source/scenes/europe.lua`.
@@ -332,7 +332,7 @@ local europe = {}
 
 function europe:enter()
     scene.spawn(self, function()
-        local done, err = content.prefetch('asia', function(progress)
+        local done, err = content.prefetchAsync('asia', function(progress)
             self.asiaProgress = progress.receivedBytes / math.max(progress.totalBytes, 1)
         end, {owner = self}):await()
         if not done then
@@ -364,7 +364,7 @@ An asset of a pack that no source delivers is unavailable. Then `assets.load` ra
 
 ### Development
 
-In development the app plays its folder and downloads nothing, and it has no updates. The delivery rules still apply: a `prefetch` or `onDemand` asset is not on the device until `assets.loadAsync`, a preload group or `content.prefetch` brings it, which takes one frame. So a synchronous load of such an asset fails in development as it may in a release, where the prefetch may not have finished yet, and the mistake shows long before a release. The assets of packs are on the device in development.
+In development the app plays its folder and downloads nothing, and it has no updates. The delivery rules still apply: a `prefetch` or `onDemand` asset is not on the device until `assets.loadAsync`, a preload group or `content.prefetchAsync` brings it, which takes one frame. So a synchronous load of such an asset fails in development as it may in a release, where the prefetch may not have finished yet, and the mistake shows long before a release. The assets of packs are on the device in development.
 
 ## Streaming music
 

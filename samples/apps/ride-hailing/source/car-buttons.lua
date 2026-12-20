@@ -98,7 +98,7 @@ function CarButtons:render()
         end
     end
 
-    local read = graphics.readTarget(target)
+    local read = graphics.readTargetAsync(target)
     local scale = self.scale
     scene.spawn(self.owner, function()
         local atlas = read:await()
@@ -110,7 +110,7 @@ function CarButtons:render()
                 images[#images + 1] = {name = button.name, style = style, png = image:encodePngAsync():await()}
             end
         end
-        self.car.setButtonImages(scale, images)
+        self.car.setButtonImagesAsync(scale, images)
     end)
 end
 

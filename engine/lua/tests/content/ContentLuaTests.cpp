@@ -45,7 +45,7 @@ TEST_F(ContentLuaTest, BringsAGroupWithoutLoadingIt) {
         local before = content.isGroupLocal('forest')
         async.spawn(function()
             local fractions = {}
-            local done = content.prefetch('forest', function(progress) fractions[#fractions + 1] = progress.receivedBytes / progress.totalBytes end):await()
+            local done = content.prefetchAsync('forest', function(progress) fractions[#fractions + 1] = progress.receivedBytes / progress.totalBytes end):await()
             result = tostring(done) .. ' ' .. #fractions .. ' ' .. tostring(content.isLocal('levels/desert.json')) .. ' ' .. tostring(before) .. ' ' .. tostring(content.isGroupLocal('forest'))
         end)
     )");
@@ -88,11 +88,11 @@ TEST_F(ContentLuaTest, LoadsAnAssetThatDownloadsOnlyAsynchronously) {
 }
 
 TEST_F(ContentLuaTest, ExplainsWhatDevelopmentCannotDo) {
-    EXPECT_NE(fixture.lua("return content.check()").find("which has no updates"), std::string::npos);
+    EXPECT_NE(fixture.lua("return content.checkAsync()").find("which has no updates"), std::string::npos);
     EXPECT_NE(fixture.lua("return content.apply()").find("No content update is ready"), std::string::npos);
-    EXPECT_NE(fixture.lua("return content.prefetch('missing')").find("The asset group \"missing\" is not defined."), std::string::npos);
-    EXPECT_NE(fixture.lua("return content.prefetch({'levels/forest.json'}, nil, {surprise = true})").find("Unknown option \"surprise\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("return content.prefetch({'levels/none.json'})").find("does not exist"), std::string::npos);
+    EXPECT_NE(fixture.lua("return content.prefetchAsync('missing')").find("The asset group \"missing\" is not defined."), std::string::npos);
+    EXPECT_NE(fixture.lua("return content.prefetchAsync({'levels/forest.json'}, nil, {surprise = true})").find("Unknown option \"surprise\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("return content.prefetchAsync({'levels/none.json'})").find("does not exist"), std::string::npos);
     EXPECT_EQ(fixture.lua("content.addPackFolder('/no/such/folder') return 'The folder holds every pack.'"), "The folder holds every pack.");
 }
 

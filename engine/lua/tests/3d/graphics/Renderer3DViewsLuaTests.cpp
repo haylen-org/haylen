@@ -80,8 +80,8 @@ TEST_F(Renderer3DViewsLuaTest, CapturesAPanoramaInItsLayout) {
     fixture.runLua(R"(
         async = require('async')
         async.spawn(function()
-            local sphere = graphics3d.capturePanorama(world, camera, {size = 8}):await()
-            local cube = graphics3d.capturePanorama(world, camera, {layout = 'cube', size = 4}):await()
+            local sphere = graphics3d.capturePanoramaAsync(world, camera, {size = 8}):await()
+            local cube = graphics3d.capturePanoramaAsync(world, camera, {layout = 'cube', size = 4}):await()
             done = string.format('%dx%d %d %dx%d', sphere.image.width, sphere.image.height, sphere.tiles, cube.image.width, cube.image.height)
         end)
     )");
@@ -89,9 +89,9 @@ TEST_F(Renderer3DViewsLuaTest, CapturesAPanoramaInItsLayout) {
     ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }, std::chrono::seconds(60)));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(lua("return done"), "16x8 6 24x4");
-    EXPECT_NE(lua("graphics3d.capturePanorama(world, camera, {layout = 'sphere'})").find("sphere"), std::string::npos);
-    EXPECT_NE(lua("graphics3d.capturePanorama(world, camera, {size = 0})").find("The size of a panorama must be from 1 to 8192 pixels"), std::string::npos);
-    EXPECT_NE(lua("graphics3d.capturePanorama(world, camera, {quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.capturePanoramaAsync(world, camera, {layout = 'sphere'})").find("sphere"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.capturePanoramaAsync(world, camera, {size = 0})").find("The size of a panorama must be from 1 to 8192 pixels"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.capturePanoramaAsync(world, camera, {quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics3d

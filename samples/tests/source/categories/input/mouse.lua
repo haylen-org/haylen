@@ -19,7 +19,7 @@ local dx, dy = input.mouseDelta()
 local scrollX, scrollY = input.mouseScroll()
 if input.mousePressed('left') and not input.pointerCaptured() then fire(x, y) end
 window.setCursor('pointingHand')
-local _, refusal = window.setMouseMode('locked'):await()  -- Hides the cursor and reports only the movement.]]
+local _, refusal = window.setMouseModeAsync('locked'):await()  -- Hides the cursor and reports only the movement.]]
 
 local kButtons = {'left', 'middle', 'right'}
 local kCursors = {'default', 'arrow', 'iBeam', 'crosshair', 'pointingHand', 'resizeHorizontal', 'resizeVertical', 'resizeDiagonalDown', 'resizeDiagonalUp', 'resizeAll', 'notAllowed'}
@@ -63,7 +63,7 @@ function Mouse:exit()
     input.setTouchAsMouse(false)
     input.setScrollSpeed(self.scrollSpeed)
     window.setCursor('default')
-    window.setMouseMode('normal')
+    window.setMouseModeAsync('normal')
 end
 
 -- A texture that runs from `top` to `bottom`, which shades the body and the buttons of the mouse.
@@ -79,7 +79,7 @@ function Mouse:setMode(mode)
         self.aimX, self.aimY = self.area.width * 0.5, self.area.height * 0.5
     end
     self:spawn(function()
-        local _, refusal = window.setMouseMode(mode):await()
+        local _, refusal = window.setMouseModeAsync(mode):await()
         if refusal then
             self.journal:add(refusal, Test.red)
             self.gui:set('mode', {selected = window.mouseMode()})

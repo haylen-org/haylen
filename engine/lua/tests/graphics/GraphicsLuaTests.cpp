@@ -341,8 +341,8 @@ TEST(GraphicsLuaTest, ReadsTargetsCapturesTheScreenAndEncodesPngFiles) {
         async = require('async')
         target = graphics.newRenderTarget(6, 3)
         async.spawn(function()
-            local read = graphics.readTarget(target):await()
-            local screen = graphics.captureScreen():await()
+            local read = graphics.readTargetAsync(target):await()
+            local screen = graphics.captureScreenAsync():await()
             local image = graphics.newImage(4, 2, '#FF336699')
             local png = image:encodePngAsync():await()
             done = read.width .. 'x' .. read.height .. ' ' .. tostring(screen.width > 0) .. ' ' .. graphics.decodeImage(png):pixel(3, 1):toHex() .. ' ' .. tostring(png == image:encodePng())
@@ -352,7 +352,7 @@ TEST(GraphicsLuaTest, ReadsTargetsCapturesTheScreenAndEncodesPngFiles) {
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return done"), "6x3 true #FF336699 true");
-    EXPECT_NE(fixture.lua("graphics.readTarget(5)").find("haylen.RenderTarget expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics.readTargetAsync(5)").find("haylen.RenderTarget expected"), std::string::npos);
 }
 
 // The light of a render target comes back in a later frame as a float buffer of four floats a pixel, which the headless device hands over as zeros.
@@ -364,7 +364,7 @@ TEST(GraphicsLuaTest, ReadsTheLightOfTargetsAsFloatBuffers) {
         async = require('async')
         target = graphics.newRenderTarget(6, 3, {colors = {'rgba16Float'}})
         async.spawn(function()
-            local read = graphics.readTargetLight(target):await()
+            local read = graphics.readTargetLightAsync(target):await()
             done = read.width .. 'x' .. read.height .. ' ' .. #read.light .. ' ' .. read.light[1]
         end)
     )");
@@ -372,7 +372,7 @@ TEST(GraphicsLuaTest, ReadsTheLightOfTargetsAsFloatBuffers) {
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return done"), "6x3 72 0.0");
-    EXPECT_NE(fixture.lua("graphics.readTargetLight(5)").find("haylen.RenderTarget expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics.readTargetLightAsync(5)").find("haylen.RenderTarget expected"), std::string::npos);
 }
 
 // Buffers take their usages and update by name, refuse what no device allows with a sentence, take writes and copies, and read their bytes back in a later frame, which the headless device hands over as zeros.

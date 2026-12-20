@@ -57,7 +57,7 @@ function windowless:report()
     local output = self.output
     self.reports = self.reports + 1
     self:show()
-    demo.engineReport({
+    demo.engineReportAsync({
         token = self.token,
         sequence = self.reports,
         reason = haylen.launchReason(),

@@ -10,10 +10,10 @@ local demo = require('native-demo')
 local DataViews = haylen.class('DataViews', DemoTest)
 
 DataViews.code = [[
-local shot = demo.captureFrame(320, 180):await()
+local shot = demo.captureFrameAsync(320, 180):await()
 texture:update(shot.frame)
 local view = dataview.new(4096)
-local answer = demo.checksumView(view):await()
+local answer = demo.checksumViewAsync(view):await()
 print(view:read(0, 6)) -- NATIVE]]
 
 DataViews.width = 320
@@ -65,7 +65,7 @@ function DataViews:stream()
     local started = haylen.elapsed()
     local count = 0
     while true do
-        local shot, _, failure = demo.captureFrame(DataViews.width, DataViews.height):await()
+        local shot, _, failure = demo.captureFrameAsync(DataViews.width, DataViews.height):await()
         if failure then
             self.results:failure('frames', DataViews.framesName, failure)
             return
@@ -109,7 +109,7 @@ function DataViews:share()
     view:write(0, table.concat(bytes))
     self:set('before', {text = DataViews.hex(view:read(0, #DataViews.mark))})
 
-    local answer, _, failure = demo.checksumView(view):await()
+    local answer, _, failure = demo.checksumViewAsync(view):await()
     if failure then
         self.results:failure('shared', DataViews.sharedName, failure)
         return

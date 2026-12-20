@@ -189,7 +189,7 @@ function Lifecycle:enter()
             ui.button{id = 'socket', text = 'Open a socket that retries', onClick = function() self:openSocket() end},
             ui.label{text = 'Window', font = 'caption', color = 'textMuted'},
             ui.toggle{id = 'notch', text = 'Simulate a notch', onChange = function(event) viewport.setSafeAreaSimulation(event.checked and 'iphoneDynamicIsland' or nil) end},
-            ui.button{id = 'fullscreen', text = 'Toggle fullscreen', onClick = function() window.setFullscreen(not window.fullscreen()) end},
+            ui.button{id = 'fullscreen', text = 'Toggle fullscreen', onClick = function() window.setFullscreenAsync(not window.fullscreen()) end},
         },
         focus = 'room',
     })

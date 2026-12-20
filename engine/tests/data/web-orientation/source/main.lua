@@ -16,10 +16,10 @@ scene.push({
     update = function()
         frames = frames + 1
         if input.keyPressed('p') then
-            window.lockOrientation('portrait')
+            window.lockOrientationAsync('portrait')
             log.info('The orientation check locked portrait.')
         elseif input.keyPressed('a') then
-            window.lockOrientation('any')
+            window.lockOrientationAsync('any')
             log.info('The orientation check lets the screen turn.')
         end
     end,

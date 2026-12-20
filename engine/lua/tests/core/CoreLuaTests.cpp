@@ -151,9 +151,9 @@ TEST(CoreLuaTest, ReadsWhatAnAppPackageSaysAboutItself) {
         local async = require('async')
         local haylen = require('haylen')
         async.spawn(function()
-            local info = haylen.packageInfo(')" + guest.getPath().generic_string() + R"('):await()
-            local bare = haylen.packageInfo(')" + plain.getPath().generic_string() + R"('):await()
-            local _, failure = haylen.packageInfo(')" + (plain.getPath() / "missing.zip").generic_string() + R"('):await()
+            local info = haylen.packageInfoAsync(')" + guest.getPath().generic_string() + R"('):await()
+            local bare = haylen.packageInfoAsync(')" + plain.getPath().generic_string() + R"('):await()
+            local _, failure = haylen.packageInfoAsync(')" + (plain.getPath() / "missing.zip").generic_string() + R"('):await()
             read = table.concat({info.name, info.identifier, info.version, info.build, info.logo, info.logoBytes, bare.name, bare.build, tostring(bare.logo), tostring(failure)}, '|')
         end)
     )");
@@ -299,7 +299,7 @@ TEST(CoreLuaTest, ControlsTheWindow) {
     EXPECT_EQ(fixture.lua("local w, h = window.framebufferSize() return w .. 'x' .. h"), "1920.0x1080.0");
     EXPECT_EQ(fixture.lua("return window.dpiScale()"), "1.0");
 
-    fixture.runLua("window.setTitle('Haylen Island') window.setFullscreen(true) window.setCursor('pointingHand') window.setMouseMode('locked') window.setKeyboardVisible(true)");
+    fixture.runLua("window.setTitle('Haylen Island') window.setFullscreenAsync(true) window.setCursor('pointingHand') window.setMouseModeAsync('locked') window.setKeyboardVisible(true)");
     EXPECT_EQ(fixture.host().getTitle(), "Haylen Island");
     EXPECT_EQ(fixture.lua("return window.fullscreen()"), "true");
     EXPECT_EQ(fixture.host().getCursor(), haylen::platform::Window::Cursor::PointingHand);
@@ -318,12 +318,12 @@ TEST(CoreLuaTest, ReadsAndLocksTheOrientation) {
     fixture.runLua("window = require('haylen.window') events = require('haylen.events') heard = {} events.on('windowOrientationChanged', function(info) heard[#heard + 1] = info.orientation end)");
     EXPECT_EQ(fixture.lua("return window.orientation()"), "landscape");
 
-    fixture.runLua("window.lockOrientation('portrait')");
+    fixture.runLua("window.lockOrientationAsync('portrait')");
     EXPECT_EQ(fixture.host().getOrientationLock(), haylen::platform::Orientation::Portrait);
     fixture.host().resize({1080.0F, 1920.0F});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return window.orientation() .. ' ' .. table.concat(heard, ',')"), "portrait portrait");
-    EXPECT_NE(fixture.lua("window.lockOrientation('sideways')").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("window.lockOrientationAsync('sideways')").find("error: "), std::string::npos);
 }
 
 TEST(CoreLuaTest, HearsTheKeyboardAndTheNetwork) {
