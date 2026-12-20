@@ -1,16 +1,18 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/Plugin.hpp"
 #include "haylen/port/Provision.hpp"
+#include "platform/SystemObserver.hpp"
 
 namespace haylen::platform {
 
-// The plugin of the process `haylen.platform.<runtime>`, through which the runtime of a platform provides the `haylen.platform` services of the capabilities that it has, such as the reports of native crashes. A capability that the runtime lacks has no provider, so its client answers `unsupported` with the sentence of its description. As the provider of `haylen.platform.System`, it follows the system from the launch phase `haylen.launch.platform`, once the platform can tell its theme, its battery and its languages, until the process stops.
+// The plugin of the process `haylen.platform.<runtime>`, through which the runtime of a platform provides the `haylen.platform` services of the capabilities that it has, such as the reports of native crashes. A capability that the runtime lacks has no provider, so its client answers `unsupported` with the sentence of its description. As the provider of `haylen.platform.System`, it follows the system through its observers from the launch phase `haylen.launch.platform`, once the platform can tell its theme, its battery and its languages, until the process stops.
 class RuntimePlugin final : public core::Plugin {
   public:
     // The work of the runtime in the launch phase `haylen.launch.platform`, such as following the system that it reports through `haylen.platform.SystemState`, and at the end of a process that reached that phase, such as releasing what the platform holds for the process.
@@ -37,11 +39,15 @@ class RuntimePlugin final : public core::Plugin {
         phases = std::move(value);
     }
 
+    // Keeps an observer of a report of the system for the process. The observers observe in the order they were added, before the work of the launch phase, and stop in the reverse order, after the work of the end of the process.
+    void addObserver(std::unique_ptr<SystemObserver> observer);
+
   private:
     void launchPlatform(core::Kernel& kernel);
 
     std::string id;
     std::vector<port::Provision> provisions;
+    std::vector<std::unique_ptr<SystemObserver>> observers;
     Phases phases;
     bool launched = false;
 };

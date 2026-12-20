@@ -4,11 +4,7 @@
 #include <unistd.h>
 
 #include <cstdint>
-#include <cstdlib>
-#include <filesystem>
-#include <system_error>
 
-#include "platform/Process.hpp"
 #include "platform/linux/LinuxSystemReader.hpp"
 
 namespace haylen::platform {
@@ -28,19 +24,6 @@ SystemInfo LinuxSystem::getInfo() {
     };
 }
 
-bool LinuxSystem::isTimeZoneFixed() {
-    return !getVariable("TZ").empty();
-}
-
-void LinuxSystem::reportTimeZone() {
-    std::error_code error;
-    Process::getCurrent().getSystemState().reportTimeZone(LinuxSystemReader::readTimeZone(getVariable("TZ"), std::filesystem::read_symlink(kLocalTime, error).string()));
-}
-
-void LinuxSystem::reportLanguages() {
-    Process::getCurrent().getSystemState().reportLanguages(LinuxSystemReader::readLanguages(getVariable("LANGUAGE"), getVariable("LC_ALL"), getVariable("LC_MESSAGES"), getVariable("LANG")));
-}
-
 // The distribution names itself in `os-release`, which `/usr/lib` holds where `/etc` has none, and every distribution shares the release of the kernel.
 std::string LinuxSystem::getSystemVersion() {
     std::string osRelease = LinuxSystemReader::readText("/etc/os-release");
@@ -50,11 +33,6 @@ std::string LinuxSystem::getSystemVersion() {
 
     utsname kernel{};
     return LinuxSystemReader::readOsVersion(osRelease, uname(&kernel) == 0 ? kernel.release : "");
-}
-
-std::string LinuxSystem::getVariable(const char* name) {
-    const char* value = std::getenv(name);
-    return value != nullptr ? value : "";
 }
 
 } // namespace haylen::platform

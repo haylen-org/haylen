@@ -1,10 +1,9 @@
 #include "platform/linux/LinuxSystemReader.hpp"
 
 #include <algorithm>
-#include <cctype>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
-#include <utility>
 
 namespace haylen::platform {
 
@@ -17,6 +16,11 @@ std::string LinuxSystemReader::readText(const std::filesystem::path& file) {
 std::string LinuxSystemReader::readValue(const std::filesystem::path& file) {
     const std::string text = readText(file);
     return std::string(trim(std::string_view(text).substr(0, text.find('\n'))));
+}
+
+std::string LinuxSystemReader::readVariable(const char* name) {
+    const char* value = std::getenv(name);
+    return value != nullptr ? value : "";
 }
 
 std::string LinuxSystemReader::readOsVersion(std::string_view osRelease, std::string_view kernel) {
@@ -54,79 +58,6 @@ std::string LinuxSystemReader::readCpuName(std::string_view cpuInfo) {
     }
 
     return {};
-}
-
-// A battery on mains power that holds its charge below full, as charge thresholds do, waits to charge, which counts as full, as on the other desktops.
-Battery LinuxSystemReader::readBattery(const Device& device) {
-    if (!device.present || device.type != kBatteryType) {
-        return {.state = Battery::State::None};
-    }
-
-    Battery battery;
-    if (device.percentage >= 0.0 && device.percentage <= 100.0) {
-        battery.level = static_cast<float>(device.percentage / 100.0);
-    }
-
-    if (device.state == kCharging) {
-        battery.charging = true;
-        battery.state = Battery::State::Charging;
-    } else if (device.state == kDischarging || device.state == kEmpty || device.state == kPendingDischarge) {
-        battery.state = Battery::State::Discharging;
-    } else if (device.state == kFullyCharged || device.state == kPendingCharge) {
-        battery.state = Battery::State::Full;
-    }
-
-    return battery;
-}
-
-std::string LinuxSystemReader::toLanguageTag(std::string_view locale) {
-    std::string tag(locale.substr(0, locale.find_first_of(".@")));
-    if (tag == "C" || tag == "POSIX") {
-        return {};
-    }
-
-    std::ranges::replace(tag, '_', '-');
-    return tag;
-}
-
-std::vector<std::string> LinuxSystemReader::readLanguages(std::string_view language, std::string_view all, std::string_view messages, std::string_view lang) {
-    std::string_view locale = lang;
-    if (!all.empty()) {
-        locale = all;
-    } else if (!messages.empty()) {
-        locale = messages;
-    }
-
-    std::vector<std::string> tags;
-    if (toLanguageTag(locale).empty()) {
-        return tags;
-    }
-
-    for (std::size_t start = 0; start <= language.size();) {
-        const std::size_t end = std::min(language.find(':', start), language.size());
-        addLanguage(tags, language.substr(start, end - start));
-        start = end + 1;
-    }
-
-    addLanguage(tags, locale);
-    return tags;
-}
-
-// A `TZ` that describes its rules instead of naming a zone, such as `CET-1CEST,M3.5.0,M10.5.0/3`, has no IANA name.
-std::string LinuxSystemReader::readTimeZone(std::string_view tz, std::string_view localTime) {
-    if (tz.empty()) {
-        return getZoneName(localTime);
-    }
-
-    if (tz.starts_with(':')) {
-        tz.remove_prefix(1);
-    }
-
-    if (tz.find("zoneinfo/") != std::string_view::npos) {
-        return getZoneName(tz);
-    }
-
-    return isZoneName(tz) ? std::string(tz) : std::string();
 }
 
 std::vector<std::string_view> LinuxSystemReader::splitLines(std::string_view text) {
@@ -167,22 +98,6 @@ std::string LinuxSystemReader::unquote(std::string_view value) {
     }
 
     return text;
-}
-
-void LinuxSystemReader::addLanguage(std::vector<std::string>& tags, std::string_view locale) {
-    std::string tag = toLanguageTag(locale);
-    if (!tag.empty() && std::ranges::find(tags, tag) == tags.end()) {
-        tags.push_back(std::move(tag));
-    }
-}
-
-std::string LinuxSystemReader::getZoneName(std::string_view path) {
-    const std::size_t found = path.find("zoneinfo/");
-    return found == std::string_view::npos ? std::string() : std::string(path.substr(found + 9));
-}
-
-bool LinuxSystemReader::isZoneName(std::string_view name) {
-    return !name.empty() && !name.starts_with('/') && std::ranges::all_of(name, [](char character) { return std::isalnum(static_cast<unsigned char>(character)) != 0 || character == '/' || character == '_' || character == '-' || character == '+'; });
 }
 
 } // namespace haylen::platform

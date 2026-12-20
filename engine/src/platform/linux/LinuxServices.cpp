@@ -1,6 +1,7 @@
 #include "platform/linux/LinuxServices.hpp"
 
 #include <cstdlib>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -24,13 +25,18 @@
 #include "platform/TextInputService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/linux/LinuxAccessibility.hpp"
+#include "platform/linux/LinuxAccessibilitySettings.hpp"
 #include "platform/linux/LinuxBattery.hpp"
 #include "platform/linux/LinuxFonts.hpp"
 #include "platform/linux/LinuxGlib.hpp"
+#include "platform/linux/LinuxLanguages.hpp"
 #include "platform/linux/LinuxLinks.hpp"
-#include "platform/linux/LinuxMonitors.hpp"
-#include "platform/linux/LinuxSettings.hpp"
+#include "platform/linux/LinuxMemory.hpp"
+#include "platform/linux/LinuxNetwork.hpp"
+#include "platform/linux/LinuxPowerSaving.hpp"
 #include "platform/linux/LinuxSystem.hpp"
+#include "platform/linux/LinuxTheme.hpp"
+#include "platform/linux/LinuxTimeZone.hpp"
 #include "platform/sdl/Clipboard.hpp"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WindowService.hpp"
@@ -78,15 +84,15 @@ void LinuxServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<LinuxLinks>()));
-    runtime.setPhases({.launch = &LinuxServices::launchPlatform, .end = &LinuxServices::endProcess});
-}
-
-void LinuxServices::launchPlatform() {
-    LinuxSystem::reportLanguages();
-    LinuxBattery::observe();
-    LinuxSettings::observe();
-    LinuxMonitors::observe();
-    LinuxAccessibility::start();
+    runtime.addObserver(std::make_unique<LinuxLanguages>());
+    runtime.addObserver(std::make_unique<LinuxTimeZone>());
+    runtime.addObserver(std::make_unique<LinuxBattery>());
+    runtime.addObserver(std::make_unique<LinuxPowerSaving>());
+    runtime.addObserver(std::make_unique<LinuxTheme>());
+    runtime.addObserver(std::make_unique<LinuxAccessibilitySettings>());
+    runtime.addObserver(std::make_unique<LinuxNetwork>());
+    runtime.addObserver(std::make_unique<LinuxMemory>());
+    runtime.setPhases({.launch = &LinuxAccessibility::start, .end = &LinuxServices::endProcess});
 }
 
 void LinuxServices::endProcess() {

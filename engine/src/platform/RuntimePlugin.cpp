@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <ranges>
 #include <utility>
 
 namespace haylen::platform {
@@ -23,11 +24,19 @@ void RuntimePlugin::provide(port::Provision provision) {
     provisions.push_back(std::move(provision));
 }
 
+void RuntimePlugin::addObserver(std::unique_ptr<SystemObserver> observer) {
+    observers.push_back(std::move(observer));
+}
+
 bool RuntimePlugin::provides(std::string_view service) const noexcept {
     return std::ranges::any_of(provisions, [service](const port::Provision& provision) { return provision.service == service; });
 }
 
 void RuntimePlugin::launchPlatform(core::Kernel&) {
+    for (const std::unique_ptr<SystemObserver>& observer : observers) {
+        observer->observe();
+    }
+
     if (phases.launch) {
         phases.launch();
     }
@@ -37,8 +46,16 @@ void RuntimePlugin::launchPlatform(core::Kernel&) {
 
 // A process that ends before its platform phase launched nothing, so it ends nothing.
 void RuntimePlugin::stopProcess(core::Kernel&) {
-    if (std::exchange(launched, false) && phases.end) {
+    if (!std::exchange(launched, false)) {
+        return;
+    }
+
+    if (phases.end) {
         phases.end();
+    }
+
+    for (const std::unique_ptr<SystemObserver>& observer : std::views::reverse(observers)) {
+        observer->stop();
     }
 }
 

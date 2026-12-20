@@ -11,7 +11,6 @@
 #include "platform/SystemStateService.hpp"
 #include "platform/TextHelper.hpp"
 #include "platform/linux/LinuxGlib.hpp"
-#include "platform/linux/LinuxSettings.hpp"
 #include "platform/linux/X11Desktop.hpp"
 
 namespace haylen::platform {
@@ -127,7 +126,7 @@ void LinuxAccessibility::statusChanged(void*, const char*, const char*, const ch
     // clang-format on
 }
 
-// An assistive technology that runs turns `IsEnabled` on, and a screen reader also `ScreenReaderEnabled`, which the accessibility settings report.
+// An assistive technology that runs turns `IsEnabled` on, and a screen reader also `ScreenReaderEnabled`.
 void LinuxAccessibility::applyStatus(void* entries) {
     for (std::size_t index = 0, count = countChildren(entries); index < count; ++index) {
         void* entry = getChild(entries, index);
@@ -139,7 +138,6 @@ void LinuxAccessibility::applyStatus(void* entries) {
             enabled = getBoolean(value) != 0;
         } else if (name == "ScreenReaderEnabled") {
             screenReader = getBoolean(value) != 0;
-            LinuxSettings::setScreenReader(screenReader);
         }
 
         unref(value);

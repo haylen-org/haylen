@@ -4,59 +4,54 @@
 
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Process.hpp"
+#include "platform/linux/LinuxBatteryReader.hpp"
 #include "platform/linux/LinuxGlib.hpp"
-#include "platform/linux/LinuxSystemReader.hpp"
 
 namespace haylen::platform {
-
-void* (*LinuxBattery::newProxy)(int, int, void*, const char*, const char*, const char*, void*, void**) = nullptr;
-void* (*LinuxBattery::getCachedProperty)(void*, const char*) = nullptr;
-unsigned long (*LinuxBattery::connect)(void*, const char*, Callback, void*, void (*)(void*, void*), int) = nullptr;
-int (*LinuxBattery::isOfType)(void*, const char*) = nullptr;
-int (*LinuxBattery::getBoolean)(void*) = nullptr;
-std::uint32_t (*LinuxBattery::getUint32)(void*) = nullptr;
-double (*LinuxBattery::getDouble)(void*) = nullptr;
-void (*LinuxBattery::unref)(void*) = nullptr;
 
 // The proxy loads the properties of the device as it starts, so the first report already holds them.
 void LinuxBattery::observe() {
     void* library = LinuxGlib::open();
-    if (library == nullptr || !load(library)) {
+    if (library == nullptr || !load(library) || !signal.load(library)) {
         return;
     }
 
-    void* proxy = newProxy(kSystemBus, kNoFlags, nullptr, kService, kDevicePath, kDeviceInterface, nullptr, nullptr);
+    void* proxy = functions.newProxy(kSystemBus, kNoFlags, nullptr, kService, kDevicePath, kDeviceInterface, nullptr, nullptr);
     if (proxy == nullptr) {
         return;
     }
 
-    connect(proxy, "g-properties-changed", reinterpret_cast<Callback>(&propertiesChanged), nullptr, nullptr, kNoFlags);
+    signal.connect(proxy, LinuxSignal::Reference::Owned, "g-properties-changed", reinterpret_cast<LinuxSignal::Callback>(&propertiesChanged), this);
     report(proxy);
 }
 
+void LinuxBattery::stop() {
+    signal.disconnect();
+}
+
 bool LinuxBattery::load(void* library) {
-    return LinuxGlib::find(library, newProxy, "g_dbus_proxy_new_for_bus_sync") && LinuxGlib::find(library, getCachedProperty, "g_dbus_proxy_get_cached_property") && LinuxGlib::find(library, connect, "g_signal_connect_data") && LinuxGlib::find(library, isOfType, "g_variant_is_of_type") && LinuxGlib::find(library, getBoolean, "g_variant_get_boolean") && LinuxGlib::find(library, getUint32, "g_variant_get_uint32") && LinuxGlib::find(library, getDouble, "g_variant_get_double") && LinuxGlib::find(library, unref, "g_variant_unref");
+    return LinuxGlib::find(library, functions.newProxy, "g_dbus_proxy_new_for_bus_sync") && LinuxGlib::find(library, functions.getCachedProperty, "g_dbus_proxy_get_cached_property") && LinuxGlib::find(library, functions.isOfType, "g_variant_is_of_type") && LinuxGlib::find(library, functions.getBoolean, "g_variant_get_boolean") && LinuxGlib::find(library, functions.getUint32, "g_variant_get_uint32") && LinuxGlib::find(library, functions.getDouble, "g_variant_get_double") && LinuxGlib::find(library, functions.unref, "g_variant_unref");
 }
 
 // A system without UPower gives the proxy no properties, and the battery then stays unknown.
 void LinuxBattery::report(void* proxy) {
-    const std::array<void*, 4> properties{getCachedProperty(proxy, "IsPresent"), getCachedProperty(proxy, "Type"), getCachedProperty(proxy, "State"), getCachedProperty(proxy, "Percentage")};
+    const std::array<void*, 4> properties{functions.getCachedProperty(proxy, "IsPresent"), functions.getCachedProperty(proxy, "Type"), functions.getCachedProperty(proxy, "State"), functions.getCachedProperty(proxy, "Percentage")};
     const auto [present, type, state, percentage] = properties;
-    const bool described = present != nullptr && type != nullptr && state != nullptr && percentage != nullptr && isOfType(present, "b") != 0 && isOfType(type, "u") != 0 && isOfType(state, "u") != 0 && isOfType(percentage, "d") != 0;
+    const bool described = present != nullptr && type != nullptr && state != nullptr && percentage != nullptr && functions.isOfType(present, "b") != 0 && functions.isOfType(type, "u") != 0 && functions.isOfType(state, "u") != 0 && functions.isOfType(percentage, "d") != 0;
     if (described) {
-        const LinuxSystemReader::Device device{.present = getBoolean(present) != 0, .type = getUint32(type), .state = getUint32(state), .percentage = getDouble(percentage)};
-        Process::getCurrent().getSystemState().reportBattery(LinuxSystemReader::readBattery(device));
+        const LinuxBatteryReader::Device device{.present = functions.getBoolean(present) != 0, .type = functions.getUint32(type), .state = functions.getUint32(state), .percentage = functions.getDouble(percentage)};
+        Process::getCurrent().getSystemState().reportBattery(LinuxBatteryReader::read(device));
     }
 
     for (void* property : properties) {
         if (property != nullptr) {
-            unref(property);
+            functions.unref(property);
         }
     }
 }
 
-void LinuxBattery::propertiesChanged(void* proxy, void*, void*, void*) {
-    BoundaryGuard::run(__func__, [&] { report(proxy); });
+void LinuxBattery::propertiesChanged(void* proxy, void*, void*, void* data) {
+    BoundaryGuard::run(__func__, [&] { static_cast<LinuxBattery*>(data)->report(proxy); });
 }
 
 } // namespace haylen::platform
