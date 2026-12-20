@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <mutex>
 #include <span>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
@@ -69,7 +71,7 @@ class Accessibility final {
         return treeEnabled;
     }
 
-    // Takes the tree the UI built this frame, with the id of the element that holds the focus or 0, and hands it whole to the screen reader of the platform when it changed since the last one it received.
+    // Takes the tree the UI built this frame, with the id of the element that holds the focus or 0, and hands the screen reader of the platform the elements that changed since the last tree it received, the whole tree the first time.
     void publish(std::span<const AccessibilityElement> tree, std::uint64_t focused);
     [[nodiscard]] std::span<const AccessibilityElement> getElements() const noexcept {
         return elements;
@@ -91,7 +93,21 @@ class Accessibility final {
     bool pump();
 
   private:
+    // An element as the screen reader last received it.
+    struct Delivered {
+        std::uint64_t parent = 0;
+        std::uint32_t order = 0;
+        math::Rect bounds;
+        AccessibilityElement::Role role = AccessibilityElement::Role::Group;
+        std::string label;
+        std::string value;
+        std::string hint;
+        std::uint8_t states = 0;
+        std::uint8_t actions = 0;
+    };
+
     void send();
+    [[nodiscard]] static bool isSame(const Delivered& last, const AccessibilityClient::Element& element) noexcept;
 
     core::EventBus& events;
     AccessibilityClient screenReader;
@@ -103,6 +119,9 @@ class Accessibility final {
     std::vector<HaylenPlatformAccessibilityElement> sent;
     std::unordered_map<std::uint64_t, std::size_t> indices;
     std::unordered_map<std::uint64_t, std::uint32_t> orders;
+    std::unordered_map<std::uint64_t, Delivered> delivered;
+    std::vector<std::uint64_t> removed;
+    bool replacing = true;
     bool treeWanted = false;
     bool treeEnabled = false;
     std::mutex mutex;
