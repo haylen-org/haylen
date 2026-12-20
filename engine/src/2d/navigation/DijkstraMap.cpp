@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace haylen::navigation2d {
 
@@ -21,6 +22,18 @@ void DijkstraMap::requireValid(std::span<const Source> sources) {
     if (!std::ranges::all_of(sources, [](const Source& source) { return std::isfinite(source.value); })) {
         throw std::invalid_argument("A Dijkstra map source needs a finite value.");
     }
+}
+
+core::TaskHandle DijkstraMap::computeAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, std::vector<Source> sources, bool diagonal, MapCallback callback, core::Lifetime owner) {
+    requireValid(sources);
+
+    // clang-format off
+    return jobs.run([grid = std::move(grid), sources = std::move(sources), diagonal] {
+        DijkstraMap map;
+        map.compute(*grid, sources, diagonal);
+        return map;
+    }, std::move(callback), {.owner = std::move(owner)});
+    // clang-format on
 }
 
 void DijkstraMap::compute(const Grid& grid, std::span<const Source> sources, bool diagonalSteps) {

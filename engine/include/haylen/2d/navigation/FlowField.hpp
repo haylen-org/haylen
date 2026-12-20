@@ -2,12 +2,17 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
 
 #include "haylen/2d/navigation/DijkstraMap.hpp"
 #include "haylen/2d/navigation/Grid.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TaskHandle.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::navigation2d {
@@ -16,6 +21,11 @@ namespace haylen::navigation2d {
 class FlowField final {
   public:
     void compute(const Grid& grid, std::span<const Grid::Cell> goals, bool diagonal = true);
+
+    using FieldCallback = std::function<void(core::JobSystem::Result<FlowField>)>;
+
+    // Computes the field of the grid, such as the one of `Grid::getSnapshot`, on the task pool, and calls back on the frame thread with it. The end of the owner drops the callback.
+    static core::TaskHandle computeAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, std::vector<Grid::Cell> goals, bool diagonal, FieldCallback callback, core::Lifetime owner = {});
 
     // Returns the cell to step into along a cheapest path, or nothing at a goal and at blocked or unreachable cells.
     [[nodiscard]] std::optional<Grid::Cell> getNext(Grid::Cell cell) const;

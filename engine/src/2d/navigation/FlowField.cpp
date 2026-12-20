@@ -1,6 +1,7 @@
 #include "haylen/2d/navigation/FlowField.hpp"
 
 #include <stdexcept>
+#include <utility>
 
 namespace haylen::navigation2d {
 
@@ -18,6 +19,16 @@ void FlowField::compute(const Grid& grid, std::span<const Grid::Cell> goals, boo
             next[index] = static_cast<std::int32_t>(grid.indexOf(*step));
         }
     }
+}
+
+core::TaskHandle FlowField::computeAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, std::vector<Grid::Cell> goals, bool diagonal, FieldCallback callback, core::Lifetime owner) {
+    // clang-format off
+    return jobs.run([grid = std::move(grid), goals = std::move(goals), diagonal] {
+        FlowField field;
+        field.compute(*grid, goals, diagonal);
+        return field;
+    }, std::move(callback), {.owner = std::move(owner)});
+    // clang-format on
 }
 
 std::size_t FlowField::indexOf(Grid::Cell cell) const {

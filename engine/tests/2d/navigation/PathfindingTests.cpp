@@ -4,9 +4,11 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/navigation/DijkstraMap.hpp"
@@ -16,7 +18,10 @@
 #include "haylen/2d/navigation/Grid.hpp"
 #include "haylen/2d/navigation/GridSearch.hpp"
 #include "haylen/2d/navigation/HierarchicalPathfinder.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Random.hpp"
+#include "support/EngineFixture.hpp"
 
 namespace haylen::navigation2d {
 
@@ -381,6 +386,37 @@ TEST_F(HierarchicalPathfinderTest, FindsNoPathThroughCellsThatChangedWithoutAnUp
     const std::span<const Cell> path = hierarchy.findPath(grid, {0, 1}, {11, 1});
     ASSERT_FALSE(path.empty());
     EXPECT_TRUE(std::ranges::all_of(path, [&grid](Cell cell) { return grid.isWalkable(cell); }));
+}
+
+TEST_F(PathfindingTest, SearchesASnapshotOfTheGridInTheBackground) {
+    test::EngineFixture fixture;
+    navigation2d::Grid grid = randomGrid(48, 48, 0.2F, 11);
+    grid.setWalkable({0, 0}, true);
+    grid.setWalkable({47, 47}, true);
+
+    // The snapshot is made once and stays until a cell changes.
+    const std::shared_ptr<const navigation2d::Grid> snapshot = grid.getSnapshot();
+    EXPECT_EQ(grid.getSnapshot(), snapshot);
+    grid.setCost({1, 1}, 2.0F);
+    const std::shared_ptr<const navigation2d::Grid> changed = grid.getSnapshot();
+    EXPECT_NE(changed, snapshot);
+    EXPECT_EQ(changed->getCost({1, 1}), 2.0F);
+    grid.setWalkable({2, 2}, false);
+    EXPECT_NE(grid.getSnapshot(), changed);
+
+    navigation2d::GridSearch search;
+    const std::span<const Cell> expected = search.findPath(grid, {0, 0}, {47, 47});
+    std::optional<core::JobSystem::Result<Path>> found;
+    core::LifetimeSource owner;
+    // clang-format off
+    (void)navigation2d::GridSearch::findPathAsync(fixture.engine().getJobs(), grid.getSnapshot(), {0, 0}, {47, 47}, {}, [&found](core::JobSystem::Result<Path> result) {
+        found = std::move(result);
+    }, owner.getLifetime());
+    // clang-format on
+
+    ASSERT_TRUE(fixture.frameUntil([&found] { return found.has_value(); }));
+    ASSERT_TRUE(found->value.has_value());
+    EXPECT_EQ(*found->value, Path(expected.begin(), expected.end()));
 }
 
 TEST(GraphTest, FindsPathsThroughEnabledWaypoints) {

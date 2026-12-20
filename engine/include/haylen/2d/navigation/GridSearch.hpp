@@ -3,12 +3,17 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
 
 #include "haylen/2d/navigation/Grid.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TaskHandle.hpp"
 
 namespace haylen::navigation2d {
 
@@ -44,6 +49,11 @@ class GridSearch final {
 
     // Throws `std::invalid_argument` when the options do not suit the grid, which lets background searches reject bad arguments before they start.
     static void requireValid(const Grid& grid, const Options& options);
+
+    using PathCallback = std::function<void(core::JobSystem::Result<std::vector<Grid::Cell>>)>;
+
+    // Searches the grid, such as the one of `Grid::getSnapshot`, on the task pool with a search of its own, and calls back on the frame thread with the path, empty when there is none. Options that do not suit the grid throw at once. The end of the owner drops the callback.
+    static core::TaskHandle findPathAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, Grid::Cell start, Grid::Cell goal, const Options& options, PathCallback callback, core::Lifetime owner = {});
 
   private:
     struct OpenNode {

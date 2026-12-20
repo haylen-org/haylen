@@ -5,6 +5,7 @@
 #include <cmath>
 #include <numeric>
 #include <stdexcept>
+#include <utility>
 
 namespace haylen::navigation2d {
 
@@ -32,6 +33,16 @@ void HierarchicalPathfinder::requireValid(const Grid& grid, const Options& value
     if (value.clusterSize < 2) {
         throw std::invalid_argument("Hierarchical path finding needs clusters of at least 2 cells.");
     }
+}
+
+core::TaskHandle HierarchicalPathfinder::buildAsync(core::JobSystem& jobs, std::shared_ptr<const Grid> grid, const Options& value, BuildCallback callback, core::Lifetime owner) {
+    requireValid(*grid, value);
+
+    // clang-format off
+    return jobs.run([grid = std::move(grid), value] {
+        return HierarchicalPathfinder(*grid, value);
+    }, std::move(callback), {.owner = std::move(owner)});
+    // clang-format on
 }
 
 void HierarchicalPathfinder::requireGrid(const Grid& grid) const {

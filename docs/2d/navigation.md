@@ -451,3 +451,13 @@ The command `haylen engine bench --suite algorithms` times A\*, weighted A\*, ju
 ## C++
 
 The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `Grid` with `GridSearch`, `DijkstraMap`, `FlowField`, `HierarchicalPathfinder`, `Graph` with `GraphSearch`, `NavMesh`, `SteeringAgent`, `Wanderer` and `Crowd`.
+
+The work that the `Async` functions of Lua run off the frame is C++ too, so a C++ app runs it the same way. `Grid::getSnapshot` gives the shared copy of the grid that background work reads, and `GridSearch::findPathAsync`, `DijkstraMap::computeAsync`, `FlowField::computeAsync` and `HierarchicalPathfinder::buildAsync` run on the task pool of the job system and call back on the frame thread with a `core::JobSystem::Result`, which holds the value or the error. A callback ends with its owner, so it never runs for an object that is gone.
+
+```cpp
+navigation2d::GridSearch::findPathAsync(engine.getJobs(), grid.getSnapshot(), {0, 0}, {120, 80}, {.jumpPoint = true}, [this](core::JobSystem::Result<std::vector<navigation2d::Grid::Cell>> result) {
+    if (result.value) {
+        followPath(*result.value);
+    }
+}, lifetimes.getLifetime());
+```

@@ -132,13 +132,7 @@ haylen::navigation2d::Grid& NavGridBinding::ownerGrid(lua_State* L) {
 }
 
 std::shared_ptr<const haylen::navigation2d::Grid> NavGridBinding::snapshotOf(lua_State* L) {
-    ScriptedGrid& self = lua::Userdata::check<ScriptedGrid>(L, 1);
-
-    if (!self.snapshot) {
-        self.snapshot = std::make_shared<const haylen::navigation2d::Grid>(self.grid);
-    }
-
-    return self.snapshot;
+    return lua::Userdata::check<ScriptedGrid>(L, 1).grid.getSnapshot();
 }
 
 // Every coroutine that awaits the promise receives its own copy of the value, which keeps the grid of the owner alive.
@@ -210,7 +204,6 @@ int NavGridBinding::contains(lua_State* L) {
 int NavGridBinding::setWalkable(lua_State* L) {
     ScriptedGrid& self = lua::Userdata::check<ScriptedGrid>(L, 1);
     self.grid.setWalkable(readCell(L, 2), lua::Stack::read<bool>(L, 4));
-    self.snapshot.reset();
     return 0;
 }
 
@@ -222,7 +215,6 @@ int NavGridBinding::isWalkable(lua_State* L) {
 int NavGridBinding::setCost(lua_State* L) {
     ScriptedGrid& self = lua::Userdata::check<ScriptedGrid>(L, 1);
     self.grid.setCost(readCell(L, 2), lua::Stack::read<float>(L, 4));
-    self.snapshot.reset();
     return 0;
 }
 
@@ -256,17 +248,11 @@ int NavGridBinding::findPathAsync(lua_State* L) {
     const haylen::navigation2d::Grid::Cell start = readCell(L, 2);
     const haylen::navigation2d::Grid::Cell goal = readCell(L, 4);
     const haylen::navigation2d::GridSearch::Options options = readPathOptions(L, 6, lua::Promise::kTieOptions);
-    haylen::navigation2d::GridSearch::requireValid(check(L), options);
-    const std::shared_ptr<const haylen::navigation2d::Grid> grid = snapshotOf(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 
     // clang-format off
-    engine.getJobs().run([grid, start, goal, options] {
-        haylen::navigation2d::GridSearch search;
-        const std::span<const haylen::navigation2d::Grid::Cell> path = search.findPath(*grid, start, goal, options);
-        return std::vector<haylen::navigation2d::Grid::Cell>(path.begin(), path.end());
-    }, [promise](haylen::core::JobSystem::Result<std::vector<haylen::navigation2d::Grid::Cell>> result) {
+    haylen::navigation2d::GridSearch::findPathAsync(engine.getJobs(), snapshotOf(L), start, goal, options, [promise](haylen::core::JobSystem::Result<std::vector<haylen::navigation2d::Grid::Cell>> result) {
         promise.settle(std::move(result), &pushPath);
     });
     // clang-format on
@@ -325,18 +311,12 @@ int NavGridBinding::dijkstraMap(lua_State* L) {
 int NavGridBinding::dijkstraMapAsync(lua_State* L) {
     std::vector<haylen::navigation2d::DijkstraMap::Source> sources = readSources(L, 2);
     const bool diagonal = readDiagonal(L, 3, lua::Promise::kTieOptions);
-    haylen::navigation2d::DijkstraMap::requireValid(sources);
-    const std::shared_ptr<const haylen::navigation2d::Grid> grid = snapshotOf(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto owner = std::make_shared<lua::Reference>(L, 1);
 
     // clang-format off
-    engine.getJobs().run([grid, sources = std::move(sources), diagonal] {
-        haylen::navigation2d::DijkstraMap map;
-        map.compute(*grid, sources, diagonal);
-        return map;
-    }, [promise, owner](haylen::core::JobSystem::Result<haylen::navigation2d::DijkstraMap> result) {
+    haylen::navigation2d::DijkstraMap::computeAsync(engine.getJobs(), snapshotOf(L), std::move(sources), diagonal, [promise, owner](haylen::core::JobSystem::Result<haylen::navigation2d::DijkstraMap> result) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on
@@ -359,17 +339,12 @@ int NavGridBinding::flowField(lua_State* L) {
 int NavGridBinding::flowFieldAsync(lua_State* L) {
     std::vector<haylen::navigation2d::Grid::Cell> goals = lua::Stack::read<std::vector<haylen::navigation2d::Grid::Cell>>(L, 2);
     const bool diagonal = readDiagonal(L, 3, lua::Promise::kTieOptions);
-    const std::shared_ptr<const haylen::navigation2d::Grid> grid = snapshotOf(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto owner = std::make_shared<lua::Reference>(L, 1);
 
     // clang-format off
-    engine.getJobs().run([grid, goals = std::move(goals), diagonal] {
-        haylen::navigation2d::FlowField field;
-        field.compute(*grid, goals, diagonal);
-        return field;
-    }, [promise, owner](haylen::core::JobSystem::Result<haylen::navigation2d::FlowField> result) {
+    haylen::navigation2d::FlowField::computeAsync(engine.getJobs(), snapshotOf(L), std::move(goals), diagonal, [promise, owner](haylen::core::JobSystem::Result<haylen::navigation2d::FlowField> result) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on
@@ -402,16 +377,12 @@ int NavGridBinding::hierarchicalPathfinder(lua_State* L) {
 // Returns a promise for the path finder of `hierarchicalPathfinder`, built from the snapshot of the grid in the background.
 int NavGridBinding::hierarchicalPathfinderAsync(lua_State* L) {
     const haylen::navigation2d::HierarchicalPathfinder::Options options = readHierarchyOptions(L, 2, lua::Promise::kTieOptions);
-    haylen::navigation2d::HierarchicalPathfinder::requireValid(check(L), options);
-    const std::shared_ptr<const haylen::navigation2d::Grid> grid = snapshotOf(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto owner = std::make_shared<lua::Reference>(L, 1);
 
     // clang-format off
-    engine.getJobs().run([grid, options] {
-        return haylen::navigation2d::HierarchicalPathfinder(*grid, options);
-    }, [promise, owner](haylen::core::JobSystem::Result<haylen::navigation2d::HierarchicalPathfinder> result) {
+    haylen::navigation2d::HierarchicalPathfinder::buildAsync(engine.getJobs(), snapshotOf(L), options, [promise, owner](haylen::core::JobSystem::Result<haylen::navigation2d::HierarchicalPathfinder> result) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on

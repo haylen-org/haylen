@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <string_view>
@@ -137,6 +138,9 @@ class Grid final {
     // Keeps the start, the goal and every cell where the path must turn, dropping in place the cells a straight walk can skip. Smoothing looks at walkability only, so it may cross costly cells.
     void smoothPath(std::vector<Cell>& path) const;
 
+    // Returns a copy of the grid that work on other threads shares, such as the searches of `GridSearch::findPathAsync`. The grid makes it once and gives the same copy until a cell changes, so many background searches of a grid that stays the same copy it once.
+    [[nodiscard]] std::shared_ptr<const Grid> getSnapshot();
+
   private:
     static const Layout kDefaultLayout;
     static constexpr std::array<Cell, 8> kLatticeDirections{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}};
@@ -164,6 +168,7 @@ class Grid final {
     std::vector<std::uint8_t> walkable;
     std::vector<float> costs;
     std::size_t costlyCells = 0;
+    std::shared_ptr<const Grid> snapshot;
 };
 
 } // namespace haylen::navigation2d
