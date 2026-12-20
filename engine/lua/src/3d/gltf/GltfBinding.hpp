@@ -22,6 +22,10 @@ class Engine;
 class Lifetime;
 } // namespace haylen::core
 
+namespace haylen::gltf {
+class Extensions;
+}
+
 namespace haylen::lua {
 
 template <> struct Type<haylen::gltf::Document> {
@@ -45,17 +49,25 @@ class GltfBinding final {
     // The lists of a document, in the order the graph builds them.
     static constexpr std::array<const char*, 13> kLists{"accessors", "animations", "buffers", "bufferViews", "cameras", "images", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures"};
     static constexpr std::array<const char*, 7> kFields{"file", "asset", "scene", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
+    static constexpr std::array<std::string_view, 1> kExtensionFields{"owner"};
 
     using SharedReader = std::shared_ptr<haylen::gltf::Reader>;
 
     static int open(lua_State* L);
+
+    // Adds an extension that the code of the app reads itself with `gltf.addExtension(name[, {owner}])`, so a file that requires it reads, and returns its `Connection`.
+    static int addExtension(lua_State* L);
+
+    // Pushes the owner of the options at the index, or the default owner, and returns its index, or 0 when the extension belongs to none.
+    static int pushOwner(lua_State* L, int index);
+    [[nodiscard]] static haylen::gltf::Extensions& getExtensions(haylen::core::Engine& engine);
 
     // Reads a document with `gltf.read(path)`, which fails for a file that is not on the device yet, and with `gltf.readAsync(path[, {owner, cancel}])`, which brings the file and the files beside it onto the device first and reads on the I/O pool and the task pool.
     static int read(lua_State* L);
     static int readAsync(lua_State* L);
 
     // The steps of `readAsync` after the file is on the device: opening it on the I/O pool, bringing the files beside it and loading them on the I/O pool, and checking the data on the task pool.
-    static void openAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path);
+    static void openAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const std::shared_ptr<const std::vector<std::string>>& extensions);
     static void loadAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
     static void finishAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
 

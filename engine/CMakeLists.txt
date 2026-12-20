@@ -242,6 +242,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/gltf/Diagnostics.cpp
   src/3d/gltf/Document.cpp
   src/3d/gltf/DocumentParser.cpp
+  src/3d/gltf/Extensions.cpp
   src/3d/gltf/FormatNames.cpp
   src/3d/gltf/GlbContainer.cpp
   src/3d/gltf/LinkValidator.cpp
@@ -811,6 +812,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/FiltersService.cpp
   src/plugins/GlyphSetsService.cpp
   src/plugins/EasingsService.cpp
+  src/plugins/GltfPlugin.cpp
   src/plugins/Graphics2DPlugin.cpp
   src/plugins/Graphics3DPlugin.cpp
   src/plugins/GraphicsPlugin.cpp

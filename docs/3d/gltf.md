@@ -111,6 +111,21 @@ The reader treats every byte as hostile. It checks every offset, size and count 
 
 Extensions add to glTF. The list `extensionsUsed` of a file names every extension it uses, and `extensionsRequired` names the ones it cannot load without. The reader knows the extension `EXT_texture_webp`, whose texture names a WebP image besides its fallback, and the extensions of physics `KHR_physics_rigid_bodies` and `KHR_implicit_shapes` in the drafts of 20 January 2026, whose bodies, shapes and joints the [3D physics](physics.md#physics-of-gltf-files) adds to a world. glTF 2.1 makes those shapes a part of the core of the format, and the reader takes them there once glTF 2.1 is released. A file that requires any other extension fails with a sentence that names it, and a file that requires `EXT_texture_avif` fails with a sentence that names the AVIF image format, which Haylen does not read. An extension that a file uses without requiring it keeps its JSON in the `extensions` of each object, where an app reads it.
 
+An app or a plugin that reads an extension itself adds its name with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options), and from then on a file that requires it reads like any other, with the JSON of the extension in the `extensions` of each object that carries it. The name leaves when its owner ends, so the files that require it fail again. An extension of AVIF images cannot be added, since no image of it would decode.
+
+```lua
+local gltf = require('haylen.gltf')
+
+gltf.addExtension('VENDOR_wind', {owner = self})
+local document = gltf.read('models/tree.glb')
+for _, node in ipairs(document.nodes) do
+    local wind = node.extensions and node.extensions.VENDOR_wind
+    if wind then
+        print(node.name, wind.strength)
+    end
+end
+```
+
 Images are PNG and JPEG files as glTF 2.0 defines them. A file that uses `EXT_texture_webp` adds WebP images, which decode like the others through the image decoder of the engine.
 
 ## From C++
@@ -131,7 +146,15 @@ const haylen::gltf::Document document = reader.finish();
 const std::vector<float> positions = haylen::gltf::AccessorReader::readFloats(document, *document.meshes[0].primitives[0].findAttribute("POSITION"));
 ```
 
-The function `Reader::read` runs the three steps at once, from a package or from bytes in memory, and every step takes the limits as its last argument.
+The function `Reader::read` runs the three steps at once, from a package or from bytes in memory. The opening step and `Reader::read` take the limits and then the names of the extensions that the code of the caller reads, which a file may require. The engine keeps those names in the `gltf::Extensions` of `plugins::GltfPlugin`, whose `add` takes a name with its owner and returns its `core::Connection`, and whose `getNames` hands out a list that work on another thread reads without a copy:
+
+```cpp
+#include "haylen/plugins/GltfPlugin.hpp"
+
+haylen::gltf::Extensions& extensions = engine.getService<haylen::plugins::GltfPlugin>().getExtensions();
+const haylen::core::Connection wind = extensions.add("VENDOR_wind", getLifetime());
+const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/tree.glb", {}, *extensions.getNames());
+```
 
 `AccessorReader` reads an accessor as floats with `readFloats`, or as whole unsigned numbers with `readUnsigned`. It checks a document again, since code may change a document after the reader read it, and refuses what the document gives wrong with a `ReadError` that names the file and the accessor: a buffer view or a buffer that the document lacks (`InvalidIndex`), a buffer view outside its buffer (`BufferViewOutOfRange`), an accessor outside its buffer view (`AccessorOutOfRange`), a sparse part whose indices pass the count, do not grow or are not integers (`InvalidSparseIndices` or `AccessorFormat`), and more values than the reader holds from one accessor (`LimitExceeded`). An accessor that the document lacks is a wrong call, which throws `std::out_of_range`.
 

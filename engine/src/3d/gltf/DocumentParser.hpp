@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,12 +18,13 @@ namespace haylen::gltf {
 // Turns the JSON of a glTF file into a document and checks every rule that one object of the file obeys on its own: the keys it needs, the types, ranges and enums of its values, the indices it names, which must point at objects of the file, the extensions it uses, which the file must declare, and the URIs of its resources. The rules between objects belong to `LinkValidator`.
 class DocumentParser final {
   public:
-    // What the container tells about the document: whether it came in a GLB file, how long its binary chunk is, the folder of the file in the content folder and whether its resources may lie in files beside it.
+    // What the container tells about the document: whether it came in a GLB file, how long its binary chunk is, the folder of the file in the content folder and whether its resources may lie in files beside it, with the extensions that the code of the caller reads, which a file may require.
     struct Source {
         bool glb = false;
         std::optional<std::uint64_t> binaryLength;
         std::string directory;
         bool filesAllowed = true;
+        std::span<const std::string> extensions{};
     };
 
     [[nodiscard]] static Document parse(const core::Json& root, const Source& source, const Limits& limits, const Diagnostics& diagnostics);

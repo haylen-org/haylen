@@ -27,7 +27,7 @@ Reader::Reader(Reader&&) noexcept = default;
 Reader& Reader::operator=(Reader&&) noexcept = default;
 Reader::~Reader() = default;
 
-Reader Reader::open(const io::Package& package, std::string_view path, Limits limits) {
+Reader Reader::open(const io::Package& package, std::string_view path, Limits limits, std::span<const std::string> extensions) {
     Reader reader(&package, limits);
     reader.document.file = std::string(path);
     const Diagnostics diagnostics(reader.document.file);
@@ -53,7 +53,7 @@ Reader Reader::open(const io::Package& package, std::string_view path, Limits li
             reader.binaryLength = layout.binary->length;
         }
 
-        reader.parseDocument(json, true, true);
+        reader.parseDocument(json, true, true, extensions);
         return reader;
     }
 
@@ -64,11 +64,11 @@ Reader Reader::open(const io::Package& package, std::string_view path, Limits li
     std::string json(static_cast<std::size_t>(size), '\0');
     reader.file->readExactly(0, std::span(reinterpret_cast<std::uint8_t*>(json.data()), json.size()));
     reader.file.reset();
-    reader.parseDocument(json, false, true);
+    reader.parseDocument(json, false, true, extensions);
     return reader;
 }
 
-Reader Reader::open(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits) {
+Reader Reader::open(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions) {
     Reader reader(nullptr, limits);
     reader.document.file = std::string(name);
     const Diagnostics diagnostics(reader.document.file);
@@ -86,7 +86,7 @@ Reader Reader::open(std::span<const std::uint8_t> bytes, std::string_view name, 
             reader.binaryLength = layout.binary->length;
         }
 
-        reader.parseDocument(std::string_view(reinterpret_cast<const char*>(json.data()), json.size()), true, false);
+        reader.parseDocument(std::string_view(reinterpret_cast<const char*>(json.data()), json.size()), true, false, extensions);
         return reader;
     }
 
@@ -94,23 +94,23 @@ Reader Reader::open(std::span<const std::uint8_t> bytes, std::string_view name, 
         diagnostics.refuse(Problem::LimitExceeded, "holds " + std::to_string(bytes.size()) + " bytes of JSON, more than the " + std::to_string(limits.maxJsonBytes) + " bytes the reader takes", "Send the model as a GLB file.");
     }
 
-    reader.parseDocument(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), false, false);
+    reader.parseDocument(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), false, false, extensions);
     return reader;
 }
 
-Document Reader::read(const io::Package& package, std::string_view path, Limits limits) {
-    Reader reader = open(package, path, limits);
+Document Reader::read(const io::Package& package, std::string_view path, Limits limits, std::span<const std::string> extensions) {
+    Reader reader = open(package, path, limits, extensions);
     reader.loadResources();
     return reader.finish();
 }
 
-Document Reader::read(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits) {
-    Reader reader = open(bytes, name, limits);
+Document Reader::read(std::span<const std::uint8_t> bytes, std::string_view name, Limits limits, std::span<const std::string> extensions) {
+    Reader reader = open(bytes, name, limits, extensions);
     reader.loadResources();
     return reader.finish();
 }
 
-void Reader::parseDocument(std::string_view text, bool glb, bool filesAllowed) {
+void Reader::parseDocument(std::string_view text, bool glb, bool filesAllowed, std::span<const std::string> extensions) {
     const Diagnostics diagnostics(document.file);
 
     // A text document starts with an object, after white space and the byte order mark that some tools write.
@@ -136,6 +136,7 @@ void Reader::parseDocument(std::string_view text, bool glb, bool filesAllowed) {
         .binaryLength = hasBinary ? std::optional(binaryLength) : std::nullopt,
         .directory = std::string(io::Path::directory(document.file)),
         .filesAllowed = filesAllowed,
+        .extensions = extensions,
     };
     const Diagnostics named(std::move(document.file));
     document = DocumentParser::parse(root, source, limits, named);

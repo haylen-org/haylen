@@ -8,6 +8,22 @@ local gltf = require('haylen.gltf')
 
 ## Functions
 
+### gltf.addExtension(name, options)
+
+Adds an extension of glTF that the code of the app reads itself and returns its [`Connection`](signal.md#connection). From then on `gltf.read` and `gltf.readAsync` read a file that requires it, which fails otherwise, and the document keeps the extension as a table in the `extensions` of each object that carries it. The extension leaves when its connection disconnects or its owner ends. The [glTF guide](../3d/gltf.md#extensions) explains the extensions that Haylen knows.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | The owner that the extension ends with. |
+
+```lua
+local gltf = require('haylen.gltf')
+
+gltf.addExtension('VENDOR_wind', {owner = self})
+local tree = gltf.read('models/tree.glb')
+print(tree.nodes[1].extensions.VENDOR_wind.strength)
+```
+
 ### gltf.read(path)
 
 Reads the `.glb` or `.gltf` file at a path of the content folder, with the files beside it, and returns its `Document`. It runs on the frame thread, so it suits small files and tools. It fails for a file that is not on the device yet, and so does it for a file beside the document, since a synchronous read never waits for a download.
@@ -179,6 +195,10 @@ A file that breaks a rule of glTF 2.0 raises the sentence of the reader, which n
 
 - A file that the package lacks raises `The glTF file "<path>" is not in the content folder of the package. Check the path of the model, which is relative to the content folder.`.
 - A file that is not on the device yet raises `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.`, which `gltf.readAsync` avoids.
-- A file that requires an extension the reader lacks raises `The glTF file "<path>" requires the extension "<name>", which Haylen does not support. Export the model again without that extension.`.
+- A file that requires an extension that the reader lacks and that no code added raises `The glTF file "<path>" requires the extension "<name>", which Haylen does not support. Export the model again without that extension.`.
+- An empty name for `gltf.addExtension` raises `A glTF extension needs a name, such as "EXT_lights_area".`.
+- An extension that the reader knows raises `Haylen already reads the glTF extension "<name>", so it needs no adding.`, and `EXT_texture_avif` raises `The glTF extension "EXT_texture_avif" holds images in the AVIF format, which Haylen does not read. Export the textures of the model as PNG, JPEG or WebP images.`.
+- An extension that is already added raises `The glTF extension "<name>" is already added. Disconnect it before adding it again.`.
+- An unknown option of `gltf.addExtension` raises `Unknown option "<key>".`.
 - A table that is not an object of the list that a method takes, or that belongs to another document, raises `The argument 2 is not a table of the list "<list>" of this document.`.
 - An accessor of more numbers than the reader holds from one accessor, which only a file of a buffer near the limit of its bytes holds, raises `The accessor <index> of the glTF file "<path>" gives more values than the <bytes> bytes of numbers that the reader holds from one accessor. Split the model into smaller files.` from `document:readAccessor` and `document:readUnsigned`.

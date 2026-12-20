@@ -13,7 +13,7 @@ class GltfModule final : public Module {
         return "haylen.gltf";
     }
     [[nodiscard]] std::string_view getPlugin() const noexcept override {
-        return "haylen.lua";
+        return "haylen.gltf";
     }
     void install(haylen::core::Engine& engine, lua_State* L) override;
 };
