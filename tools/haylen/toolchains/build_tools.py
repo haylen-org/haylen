@@ -12,4 +12,3 @@ class BuildTools:
     CLANG_FORMAT = PathTool("clang-format", LOCKED)
     PERL = PathTool("perl", "Install Strawberry Perl from `https://strawberryperl.com`, with which OpenSSL configures its build on Windows.")
     NASM = PathTool("nasm", "Install NASM, which Strawberry Perl carries in its folder `c/bin` and which assembles OpenSSL on Windows, and put its folder on the path.")
-    UV = PathTool("uv", "Install uv from `https://docs.astral.sh/uv`, which runs the tooling and which the engine tests run the tooling with.")

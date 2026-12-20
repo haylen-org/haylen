@@ -1,4 +1,4 @@
-// A tone mapping that takes each channel of light x to 1 - exp(-x times the first of the tone settings of the camera), which the GPU tests embed and the other tests compile through `haylen app shaders`.
+// A tone mapping that takes each channel of light x to 1 - exp(-x times the first of the tone settings of the camera), which the build compiles for the GPU tests and the other tests.
 @include haylen/output3d.glsl
 
 @fs soft_fs

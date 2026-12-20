@@ -7,7 +7,6 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.configuration import Configuration
 from haylen.toolchains.apple_sdk import AppleSdk
-from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.shader_compiler import ShaderCompiler
 
@@ -35,11 +34,8 @@ class EngineTree:
     def folder(self) -> Path:
         return self.tree.folder
 
-    def uv(self) -> Path:
-        return BuildTools.UV.require()
-
     def command(self, configuration: str, *options: object) -> list[object]:
-        """The configure command of the root project into this tree, with the shader compiler of the pin and the uv that the engine tests run the tooling with."""
+        """The configure command of the root project into this tree, with the shader compiler of the pin."""
         return [
             "cmake",
             "-S",
@@ -48,7 +44,6 @@ class EngineTree:
             self.folder,
             f"-DCMAKE_BUILD_TYPE={configuration}",
             f"-DHAYLEN_SHADERC={ShaderCompiler.path(self.context).as_posix()}",
-            f"-DHAYLEN_UV={self.uv().as_posix()}",
             *options,
         ]
 
@@ -76,14 +71,13 @@ class EngineTree:
         return named["C"], named["CXX"]
 
     def is_current(self) -> bool:
-        """Tells whether CMake configured and generated the tree with the shader compiler of the current pin and the uv of this machine."""
+        """Tells whether CMake configured and generated the tree with the shader compiler of the current pin."""
         if not self.tree.configured:
             return False
         compiler = self.tree.cache_value("HAYLEN_SHADERC")
-        uv = self.tree.cache_value("HAYLEN_UV")
-        if compiler is None or uv is None:
+        if compiler is None:
             return False
-        return Path(compiler) == ShaderCompiler.path(self.context) and Path(uv) == self.uv()
+        return Path(compiler) == ShaderCompiler.path(self.context)
 
     def configure(self, command: Sequence[object], env: Mapping[str, str] | None = None) -> None:
         self.context.terminal.step(f"Configuring the engine in `{Repository.shown(self.folder)}`")

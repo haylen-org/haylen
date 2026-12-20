@@ -8,7 +8,7 @@
 
 namespace haylen::test {
 
-// The files and folders outside its own folder that a test program reads, writes and runs, such as the data of the tests, the tooling of the checkout and the native test library. The build writes them into a file next to each program, named after it with `-paths.json`, which the program reads when it starts, so no object of the tests holds a path of the tree that compiled it and a cache of compiled objects shared by several trees hands every tree objects that find its own files.
+// The files and folders outside its own folder that a test program reads, writes and runs, such as the data of the tests, the shaders that the build compiled for them and the native test library. The build writes them into a file next to each program, named after it with `-paths.json`, which the program reads when it starts, so no object of the tests holds a path of the tree that compiled it and a cache of compiled objects shared by several trees hands every tree objects that find its own files.
 class TestPaths final {
   public:
     TestPaths() = delete;
@@ -19,10 +19,8 @@ class TestPaths final {
     // The folder `engine/tests/data` of the checkout.
     [[nodiscard]] static std::filesystem::path getData();
 
-    // The command uv, the root of the checkout whose tooling it runs, and the shader compiler of the build.
-    [[nodiscard]] static std::filesystem::path getUv();
-    [[nodiscard]] static std::filesystem::path getToolingRoot();
-    [[nodiscard]] static std::filesystem::path getShaderCompiler();
+    // The folder of the build with the shader packages of the sources of `engine/tests/data/shaders`.
+    [[nodiscard]] static std::filesystem::path getTestShaders();
 
     // The folder that holds `haylen-shaders` with the shader packages of 3D of the build.
     [[nodiscard]] static std::filesystem::path getShaders();

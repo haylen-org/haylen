@@ -14,13 +14,12 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class EngineTreeTest:
-    """A build tree of the engine configures again when the shader compiler of another pin or another uv configured it, or when its configure failed, so its shaders and tests never use an old tool."""
+    """A build tree of the engine configures again when the shader compiler of another pin configured it, or when its configure failed, so its shaders and tests never use an old tool."""
 
     @staticmethod
-    def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, compiler: Path, uv: Path) -> tuple[EngineTree, RecordedCommands]:
+    def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, compiler: Path) -> tuple[EngineTree, RecordedCommands]:
         monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
         monkeypatch.setattr(ShaderCompiler, "found", {"compiler": compiler})
-        monkeypatch.setattr(EngineTree, "uv", lambda self: uv)
         recorded = RecordedCommands(tmp_path)
         return EngineTree(recorded.context, "macos-debug"), recorded
 
@@ -31,14 +30,13 @@ class EngineTreeTest:
         (tree.folder / "CMakeCache.txt").write_text(text, encoding="utf-8")
         ToolchainIdentity({}).save(tree.folder / CMakeTree.TOOLCHAIN)
 
-    def test_another_shader_compiler_or_uv_configures_the_tree_again(self, tmp_path, monkeypatch):
-        compiler, uv = tmp_path / "haylen-shaderc-new" / "haylen-shaderc", tmp_path / "bin" / "uv"
-        tree, recorded = EngineTreeTest.tree(tmp_path, monkeypatch, compiler, uv)
+    def test_another_shader_compiler_configures_the_tree_again(self, tmp_path, monkeypatch):
+        compiler = tmp_path / "haylen-shaderc-new" / "haylen-shaderc"
+        tree, recorded = EngineTreeTest.tree(tmp_path, monkeypatch, compiler)
         cases = {
-            f"HAYLEN_SHADERC:FILEPATH={tmp_path / 'haylen-shaderc-old' / 'haylen-shaderc'}\nHAYLEN_UV:FILEPATH={uv}\n": 1,
-            f"HAYLEN_SHADERC:FILEPATH={compiler}\nHAYLEN_UV:FILEPATH={uv}\n": 0,
-            f"HAYLEN_SHADERC:FILEPATH={compiler}\nHAYLEN_UV:FILEPATH=/usr/bin/uv\n": 1,
-            f"HAYLEN_SHADERC:FILEPATH={compiler}\n": 1,
+            f"HAYLEN_SHADERC:FILEPATH={tmp_path / 'haylen-shaderc-old' / 'haylen-shaderc'}\n": 1,
+            f"HAYLEN_SHADERC:FILEPATH={compiler}\n": 0,
+            "CMAKE_BUILD_TYPE:STRING=Debug\n": 1,
         }
         for cache, configures in cases.items():
             EngineTreeTest.cache(tree, cache)
@@ -51,9 +49,9 @@ class EngineTreeTest:
         raise BuildError("The configure failed.")
 
     def test_a_tree_whose_configure_failed_configures_again(self, tmp_path, monkeypatch):
-        compiler, uv = tmp_path / "haylen-shaderc", tmp_path / "uv"
-        tree, recorded = EngineTreeTest.tree(tmp_path, monkeypatch, compiler, uv)
-        EngineTreeTest.cache(tree, f"HAYLEN_SHADERC:FILEPATH={compiler}\nHAYLEN_UV:FILEPATH={uv}\n")
+        compiler = tmp_path / "haylen-shaderc"
+        tree, recorded = EngineTreeTest.tree(tmp_path, monkeypatch, compiler)
+        EngineTreeTest.cache(tree, f"HAYLEN_SHADERC:FILEPATH={compiler}\n")
         assert tree.is_current()
 
         # A configure that fails leaves the cache of CMake without the record of a configured tree, so the next command configures again instead of building.
@@ -72,20 +70,19 @@ class EngineTreeTest:
         }
         assert len(names) == 5
 
-    def test_the_tree_hands_the_engine_tests_the_shader_compiler_and_uv(self, tmp_path, monkeypatch):
-        compiler, uv = tmp_path / "haylen-shaderc", tmp_path / "uv"
-        tree, _ = EngineTreeTest.tree(tmp_path, monkeypatch, compiler, uv)
+    def test_the_tree_hands_the_engine_the_shader_compiler(self, tmp_path, monkeypatch):
+        compiler = tmp_path / "haylen-shaderc"
+        tree, _ = EngineTreeTest.tree(tmp_path, monkeypatch, compiler)
         command = [str(part) for part in tree.command("Debug", "-DHAYLEN_BUILD_TESTS=ON")]
         assert command[:5] == ["cmake", "-S", str(Repository.ROOT), "-B", str(tree.folder)]
         assert f"-DHAYLEN_SHADERC={compiler.as_posix()}" in command
-        assert f"-DHAYLEN_UV={uv.as_posix()}" in command
         assert command[-1] == "-DHAYLEN_BUILD_TESTS=ON"
 
     def test_a_tree_of_other_compilers_starts_again_from_nothing(self, tmp_path, monkeypatch):
-        compiler, uv = tmp_path / "haylen-shaderc", tmp_path / "uv"
-        tree, recorded = EngineTreeTest.tree(tmp_path, monkeypatch, compiler, uv)
+        compiler = tmp_path / "haylen-shaderc"
+        tree, recorded = EngineTreeTest.tree(tmp_path, monkeypatch, compiler)
         clang = ["cmake", "-B", tree.folder, "-DCMAKE_C_COMPILER=/usr/bin/clang", "-DCMAKE_CXX_COMPILER=/usr/bin/clang++"]
-        current = f"HAYLEN_SHADERC:FILEPATH={compiler}\nHAYLEN_UV:FILEPATH={uv}\n"
+        current = f"HAYLEN_SHADERC:FILEPATH={compiler}\n"
 
         EngineTreeTest.cache(tree, f"{current}CMAKE_C_COMPILER:FILEPATH=/usr/bin/clang\nCMAKE_CXX_COMPILER:FILEPATH=/usr/bin/clang++\n")
         (tree.folder / "object.o").write_bytes(b"")

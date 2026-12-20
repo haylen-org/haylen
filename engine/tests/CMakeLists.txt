@@ -1,6 +1,5 @@
 set(HAYLEN_TEST_SOURCES
   support/AllocationTrackerTests.cpp
-  support/MaterialShadersTests.cpp
   support/TemporaryDirectoryTests.cpp
   support/TestPathsTests.cpp
   2d/animation/AnimatedBatchTests.cpp
@@ -458,17 +457,17 @@ target_link_libraries(haylen-tests PRIVATE Jolt)
 if(NOT WIN32)
   target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/direct3d/CompileQueue.cpp")
 endif()
-# The shader tests compile a material with `haylen app shaders`, the way apps compile theirs, running the tooling of the checkout through uv, the font tests read subsets of open fonts in `data/fonts` that keep the characters the tests use, the audio tests read short tones made for them in `data/audio`, in every compressed format the engine decodes, and the video tests read a clip made for them in `data/video`, the glTF tests read the files of `data/gltf`, which `haylen_art.gltf_fixtures` writes, and the WebP tests read the images of `data/images`.
-find_program(HAYLEN_UV uv REQUIRED)
+# The shader tests read the shaders of apps in `data/shaders`, which the build compiles with the pinned compiler as the engine compiles its own, the font tests read subsets of open fonts in `data/fonts` that keep the characters the tests use, the audio tests read short tones made for them in `data/audio`, in every compressed format the engine decodes, and the video tests read a clip made for them in `data/video`, the glTF tests read the files of `data/gltf`, which `haylen_art.gltf_fixtures` writes, and the WebP tests read the images of `data/images`.
 # The checkout is the folder that holds the engine, without a separator at its end, so the paths that start from it join with one separator.
 cmake_path(GET HAYLEN_ENGINE_DIR PARENT_PATH haylen_checkout_dir)
-# The material tests run that tooling without syncing its environment, so the tests that ctest runs at once never write into it together, and the configure step syncs it once for them.
-execute_process(COMMAND "${HAYLEN_UV}" sync --frozen --project "${haylen_checkout_dir}" RESULT_VARIABLE haylen_uv_sync OUTPUT_VARIABLE haylen_uv_sync_output ERROR_VARIABLE haylen_uv_sync_output)
-if(NOT haylen_uv_sync EQUAL 0)
-  message(FATAL_ERROR "The command \"uv sync\" could not prepare the environment of the tooling that the material tests run, and printed:\n${haylen_uv_sync_output}")
-endif()
+foreach(haylen_test_shader IN ITEMS fog glow post-scanlines raw-flat raw-pattern samples sky soft-tone surface-glow surface-glow-edited surface-moved tint)
+  haylen_compile_shader(haylen-test-support SOURCE "${CMAKE_CURRENT_LIST_DIR}/data/shaders/${haylen_test_shader}.glsl" DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+endforeach()
+get_target_property(haylen_test_shader_files haylen-test-support HAYLEN_SHADER_FILES)
+add_custom_target(haylen-test-shaders DEPENDS ${haylen_test_shader_files})
+add_dependencies(haylen-test-support haylen-test-shaders)
 get_filename_component(haylen_tests_shaders "${HAYLEN_SHADERS_DIR}" DIRECTORY)
-set(haylen_test_paths uv "${HAYLEN_UV}" toolingRoot "${haylen_checkout_dir}" shaderCompiler "${HAYLEN_SHADERC}" data "${CMAKE_CURRENT_LIST_DIR}/data" docs "${haylen_checkout_dir}/docs" shaders "${haylen_tests_shaders}")
+set(haylen_test_paths data "${CMAKE_CURRENT_LIST_DIR}/data" testShaders "${CMAKE_CURRENT_BINARY_DIR}/shaders" docs "${haylen_checkout_dir}/docs" shaders "${haylen_tests_shaders}")
 # On Windows the tests also run the decoder of Media Foundation, the font fallback of DirectWrite and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
 if(WIN32)
   target_sources(haylen-tests PRIVATE platform/WindowsAccessibilityTests.cpp platform/WindowsFontsTests.cpp platform/WindowsSettingsTests.cpp platform/WindowsVideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFonts.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFontText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsSettings.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsVideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsPackageStream.cpp")

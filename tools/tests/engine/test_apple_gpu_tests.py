@@ -20,7 +20,6 @@ class AppleGpuTestsTest:
     @pytest.fixture
     def tree(self, tmp_path, monkeypatch) -> EngineTree:
         monkeypatch.setattr(ShaderCompiler, "found", {"compiler": tmp_path / "haylen-shaderc"})
-        monkeypatch.setattr(EngineTree, "uv", lambda self: tmp_path / "uv")
         monkeypatch.setattr(Host, "architecture", staticmethod(lambda: "arm64"))
         return EngineTree(RecordedCommands(tmp_path).context, "apple")
 
