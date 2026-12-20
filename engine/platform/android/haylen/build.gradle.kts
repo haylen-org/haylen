@@ -1,11 +1,13 @@
-// Android side of the Haylen runtime: the Lua player library, the activity with its splash screen, the platform bridge, the plugin API, the Kotlin transport of the Varn HTTP client and the Java class of Varn data views. Its manifest declares only what every app needs, so permissions and the components of plugins and links come from the app and from the libraries that need them.
-// The command `haylen sdk build --target android` builds the player with the engine CMake project for every ABI of the SDK and publishes this library as `dev.haylen:haylen` to the local Maven repository of the SDK, so the generated projects of Lua apps depend on it without compiling C++.
+import com.android.build.api.variant.DeviceTestBuilder
+
+// Android side of the Haylen runtime: the activity with its splash screen, the platform bridge, the plugin API, the Kotlin transport of the Varn HTTP client and the Java class of Varn data views. Its manifest declares only what every app needs, so permissions and the components of plugins and links come from the app and from the libraries that need them.
+// The command `haylen sdk build --target android` publishes this library as `dev.haylen:haylen` to the local Maven repository of the SDK, and every app loads the engine from its own native library, `haylen-app`, which links the SDK of each ABI.
 plugins {
     id("com.android.library")
 }
 
-val nativeLibraries = providers.gradleProperty("haylenNativeLibraries").orNull
-    ?: error("Pass \"-PhaylenNativeLibraries\" with the folder that holds \"libhaylen.so\" in a subfolder for each ABI. The command \"haylen sdk build --target android\" builds it with the engine CMake project.")
+// The instrumented tests reach the native methods of the library through the engine library of the tests, `haylen-android-tests`, which `haylen engine test --libraries --target android` builds for the ABI of the device.
+val testLibraries = providers.gradleProperty("haylenTestLibraries").orNull
 val varnSourceDir = providers.gradleProperty("haylenVarnSourceDir").orNull
     ?: error("Pass \"-PhaylenVarnSourceDir\" with the Varn source folder. The command \"haylen sdk build --target android\" resolves it from the native build.")
 
@@ -16,7 +18,7 @@ android {
             minorApiLevel = 2
         }
     }
-    // Gradle strips the players with the tools of the NDK that the SDK builds them with.
+    // Gradle strips the native library of the instrumented tests with the tools of the NDK that the SDK builds it with.
     ndkVersion = "30.0.16248370"
 
     // The miniaudio library plays through AAudio from Android 8.1 on, because AAudio of Android 8.0 has known faults, and the engine builds it without OpenSL ES.
@@ -36,7 +38,7 @@ android {
     }
 }
 
-// The class `HaylenActivity` extends `GameActivity`, whose native side the engine links into `libhaylen.so` from the AAR of the same version, so no other version of its Java classes may reach an app. The class `GameActivity` extends `AppCompatActivity`, and its POM declares no dependencies, so AppCompat, the activity library and core come from here.
+// The class `HaylenActivity` extends `GameActivity`, whose native side the engine links into the library of every app from the AAR of the same version, so no other version of its Java classes may reach an app. The class `GameActivity` extends `AppCompatActivity`, and its POM declares no dependencies, so AppCompat, the activity library and core come from here.
 dependencies {
     api("androidx.games:games-activity") {
         version {
@@ -56,7 +58,7 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
 
-// Only the HTTP transport and the data views of the Varn Android library run inside a Haylen app, because the engine links Varn into the player library itself and registers their natives from it.
+// Only the HTTP transport and the data views of the Varn Android library run inside a Haylen app, because the engine links Varn into the library of the app and registers their natives from it.
 abstract class VarnSourceTask : DefaultTask() {
     @get:InputFile
     abstract val source: RegularFileProperty
@@ -89,6 +91,15 @@ androidComponents {
     onVariants { variant ->
         variant.sources.kotlin?.addGeneratedSourceDirectory(varnTransport, VarnSourceTask::outputDir)
         variant.sources.java?.addGeneratedSourceDirectory(varnDataView, VarnSourceTask::outputDir)
-        variant.sources.jniLibs?.addStaticSourceDirectory(nativeLibraries)
+        val deviceTest = variant.deviceTests[DeviceTestBuilder.ANDROID_TEST_TYPE] ?: return@onVariants
+        if (testLibraries != null) {
+            deviceTest.sources.jniLibs?.addStaticSourceDirectory(testLibraries)
+        } else {
+            deviceTest.configureTestTask { task ->
+                task.doFirst {
+                    throw GradleException("Pass \"-PhaylenTestLibraries\" with the folder that holds \"libhaylen-android-tests.so\" in a subfolder for each ABI. The command \"haylen engine test --libraries --target android\" builds it with the engine CMake project.")
+                }
+            }
+        }
     }
 }
