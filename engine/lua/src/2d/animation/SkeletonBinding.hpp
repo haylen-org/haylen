@@ -11,6 +11,10 @@
 
 struct lua_State;
 
+namespace haylen::graphics2d {
+class SkeletonRenderer2D;
+}
+
 namespace haylen::lua {
 
 template <> struct Type<haylen::animation2d::SkeletonData> {
@@ -46,6 +50,8 @@ class SkeletonBinding final {
     // The state of the Lua call that updates a skeleton, where its event listeners run.
     inline static lua_State* updating = nullptr;
 
+    // The skeleton renderer of the engine of the state, which every skeleton of Lua draws and measures through.
+    [[nodiscard]] static haylen::graphics2d::SkeletonRenderer2D& getRenderer(lua_State* L);
     [[nodiscard]] static haylen::animation2d::Skeleton& check(lua_State* L);
     [[nodiscard]] static haylen::animation2d::Skeleton::PlayOptions readPlayOptions(lua_State* L, int index);
     [[nodiscard]] static std::size_t readTrack(lua_State* L, int index);

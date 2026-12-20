@@ -779,6 +779,32 @@ class Archer final {
 };
 ```
 
+## Skeletons
+
+The skeletons of [`haylen.animation2d`](animation.md#skeletons) keep their pose: the bones in the world, and the attachment, color and deform of every slot in draw order. The class `graphics2d::SkeletonRenderer2D` draws that pose. Its method `draw(renderer, skeleton, order)` sends every slot that shows a region or a mesh as a mesh of the atlas texture. A region is the quad of its frame on its bone, cut to the pixels a trimmed frame keeps, and a mesh places each vertex by its bone or by the weights of its bones, plus the offsets of its deform. Neighbouring slots of one blend mode share one draw, and a slot of another blend mode starts the next. The attachments meet edge to edge, so their meshes keep hard edges instead of fading their outline. The method `getBounds(skeleton)` returns the rectangle around every region and mesh of the pose, which culls skeletons outside the view. A renderer keeps its vertices between calls, so it allocates nothing once they have grown, and one renderer serves any number of skeletons. In Lua, `skeleton:draw(order)` and `skeleton:bounds()` go through the renderer that the engine keeps for Lua.
+
+```cpp
+#include "haylen/2d/animation/Skeleton.hpp"
+#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/SkeletonRenderer2D.hpp"
+#include "haylen/math/Rect.hpp"
+
+class Knights final {
+  public:
+    // Draws the knight when its pose reaches into the view, the part of the world that the camera shows.
+    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera& camera, const haylen::math::Rect& view, const haylen::animation2d::Skeleton& knight) {
+        renderer.beginWorld(camera);
+        if (view.intersects(skeletons.getBounds(knight))) {
+            skeletons.draw(renderer, knight, {.layer = 2});
+        }
+    }
+
+  private:
+    haylen::graphics2d::SkeletonRenderer2D skeletons;
+};
+```
+
 ## Recoloring by parts
 
 Recoloring by parts lets one set of images make every outfit of a character. A sprite or a sprite batch whose draw order has a `partMask` draws with the recolor program. The base is a white or gray sprite. The mask is a texture with the layout of the base. It marks every part in red, green, blue or yellow, such as the hat, the shirt, the trousers and the boots.

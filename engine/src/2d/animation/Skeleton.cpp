@@ -7,8 +7,6 @@
 #include <string>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
-
 namespace haylen::animation2d {
 
 Skeleton::Skeleton(std::shared_ptr<const SkeletonData> skeletonData) : data(std::move(skeletonData)) {
@@ -390,108 +388,6 @@ std::optional<math::Vec2> Skeleton::getPoint(std::string_view slot) const {
     }
 
     return worlds[data->getSlots()[*found].bone].apply(attachment->position);
-}
-
-// Regions are the quads of their frames in the space of their bone, trimmed frames cut down to the pixels the atlas keeps, and meshes place each vertex by its bone, or by the weights of its bones, plus the offsets of a deform.
-void Skeleton::appendSlot(std::size_t slot) {
-    const SlotPose& pose = slots[slot];
-    const SkeletonData::Attachment& attachment = *pose.attachment;
-    const SpriteFrame& frame = data->getAtlas().getFrame(attachment.frame);
-    const math::Vec2 textureSize = data->getAtlas().getTexture().getSize();
-    const math::Color tint = color * pose.color * attachment.color;
-    const math::Transform2D& bone = worlds[data->getSlots()[slot].bone];
-    const auto first = static_cast<std::uint32_t>(vertices.size());
-    const auto uvOf = [&frame, textureSize](math::Vec2 share) { return (frame.source.getMin() + share * frame.source.getSize()) / textureSize; };
-
-    if (attachment.kind == SkeletonData::Attachment::Kind::Region) {
-        const math::Vec2 size = attachment.size.isZero() ? frame.originalSize : attachment.size;
-        const math::Vec2 stretch = size / frame.originalSize;
-        const math::Vec2 corner = -size * 0.5F + frame.offset * stretch;
-        const math::Vec2 extent = frame.source.getSize() * stretch;
-        const math::Transform2D place = bone * math::Transform2D::compose(attachment.position, attachment.rotation, attachment.scale);
-        const std::array<math::Vec2, 4> shares{math::Vec2{0.0F, 0.0F}, math::Vec2{1.0F, 0.0F}, math::Vec2{1.0F, 1.0F}, math::Vec2{0.0F, 1.0F}};
-        for (const math::Vec2 share : shares) {
-            vertices.push_back({.position = place.apply(corner + extent * share), .uv = uvOf(share), .color = tint});
-        }
-
-        for (const std::uint32_t index : {0U, 1U, 2U, 0U, 2U, 3U}) {
-            indices.push_back(first + index);
-        }
-
-        return;
-    }
-
-    const std::size_t count = attachment.getVertexCount();
-    for (std::size_t vertex = 0; vertex < count; ++vertex) {
-        math::Vec2 placed{};
-        if (attachment.isWeighted()) {
-            for (std::size_t influence = attachment.influenceStarts[vertex]; influence < attachment.influenceStarts[vertex + 1]; ++influence) {
-                const SkeletonData::Attachment::Influence& entry = attachment.influences[influence];
-                const math::Vec2 offset = pose.deform.size() > influence * 2 + 1 ? math::Vec2{pose.deform[influence * 2], pose.deform[influence * 2 + 1]} : math::Vec2{};
-                placed += worlds[entry.bone].apply(entry.position + offset) * entry.weight;
-            }
-        } else {
-            const math::Vec2 offset = pose.deform.size() > vertex * 2 + 1 ? math::Vec2{pose.deform[vertex * 2], pose.deform[vertex * 2 + 1]} : math::Vec2{};
-            placed = bone.apply(attachment.vertices[vertex] + offset);
-        }
-
-        vertices.push_back({.position = placed, .uv = uvOf(attachment.uvs[vertex]), .color = tint});
-    }
-
-    for (const std::uint32_t index : attachment.triangles) {
-        indices.push_back(first + index);
-    }
-}
-
-math::Rect Skeleton::getBounds() {
-    vertices.clear();
-    indices.clear();
-
-    for (const std::size_t slot : drawOrder) {
-        const SkeletonData::Attachment* attachment = slots[slot].attachment;
-        if (attachment != nullptr && (attachment->kind == SkeletonData::Attachment::Kind::Region || attachment->kind == SkeletonData::Attachment::Kind::Mesh)) {
-            appendSlot(slot);
-        }
-    }
-
-    if (vertices.empty()) {
-        return math::Rect::fromCenter(position, {});
-    }
-
-    math::Rect bounds = math::Rect::fromCenter(vertices.front().position, {});
-    for (const graphics2d::MeshVertex& vertex : vertices) {
-        bounds = bounds.merged(math::Rect::fromCenter(vertex.position, {}));
-    }
-
-    return bounds;
-}
-
-// Slots draw in draw order, and neighbouring slots of one blend mode go into one mesh draw.
-void Skeleton::draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order) {
-    vertices.clear();
-    indices.clear();
-    // The attachments meet edge to edge and end in the margins of their images, so they keep hard edges.
-    graphics2d::DrawOrder run = order;
-    for (const std::size_t slot : drawOrder) {
-        const SkeletonData::Attachment* attachment = slots[slot].attachment;
-        if (attachment == nullptr || (attachment->kind != SkeletonData::Attachment::Kind::Region && attachment->kind != SkeletonData::Attachment::Kind::Mesh)) {
-            continue;
-        }
-
-        const graphics::BlendMode::Type blend = data->getSlots()[slot].blend == graphics::BlendMode::Type::Alpha ? order.blend : data->getSlots()[slot].blend;
-        if (!indices.empty() && blend != run.blend) {
-            renderer.drawMesh(data->getAtlas().getTexture(), vertices, indices, run, false);
-            vertices.clear();
-            indices.clear();
-        }
-
-        run.blend = blend;
-        appendSlot(slot);
-    }
-
-    if (!indices.empty()) {
-        renderer.drawMesh(data->getAtlas().getTexture(), vertices, indices, run, false);
-    }
 }
 
 } // namespace haylen::animation2d

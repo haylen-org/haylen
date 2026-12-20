@@ -13,12 +13,9 @@
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/2d/animation/StateGraph.hpp"
 #include "haylen/2d/animation/StateGraphPlayer.hpp"
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Image.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/EngineFixture.hpp"
-#include "support/FrameRenderer.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/VectorExpectations.hpp"
 
@@ -156,35 +153,23 @@ TEST_F(SkeletonTest, KeepsTheBonesOfAParentScaledToNothingWhereTheyAre) {
     test::VectorExpectations::expectNear(skeleton.getBoneWorld(*follower).getTranslation(), {0.0F, 0.0F});
 }
 
-TEST_F(SkeletonTest, SwapsSkinsAttachmentsAndDeformsMeshes) {
+TEST_F(SkeletonTest, SwapsSkinsAndAttachments) {
     test::EngineFixture fixture;
     Skeleton skeleton(makeData(fixture));
-    const haylen::math::Rect before = skeleton.getBounds();
     skeleton.play("flap", {.track = 0, .loop = false});
     skeleton.update(1.0F);
-    const haylen::math::Rect after = skeleton.getBounds();
-
-    // The cape grows to the right by its deform, and the fist went away at half time.
-    EXPECT_GE(after.getRight(), before.getRight());
     EXPECT_EQ(skeleton.getTrackAnimation(0), "flap");
+
     skeleton.stop(0);
     skeleton.setSkin("sword");
     skeleton.setAttachment("hand", "fist");
     EXPECT_EQ(skeleton.getSkin(), "sword");
+    const std::optional<std::size_t> hand = skeleton.getData().findSlot("hand");
+    ASSERT_TRUE(hand.has_value());
+    ASSERT_NE(skeleton.getSlotPose(*hand).attachment, nullptr);
+    EXPECT_EQ(skeleton.getSlotPose(*hand).attachment->frame, "blade");
     EXPECT_THROW(skeleton.setAttachment("hand", "shield"), std::invalid_argument);
     EXPECT_THROW(skeleton.setSkin("armor"), std::invalid_argument);
-
-    // The body, the cape and the fist draw as one mesh of 4, 4 and 4 vertices.
-    // clang-format off
-    const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&skeleton](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-        skeleton.pose();
-        skeleton.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
-    });
-    // clang-format on
-    EXPECT_EQ(stats.drawCalls, 1U);
-    EXPECT_EQ(stats.vertices, 12U);
-    EXPECT_EQ(stats.indices, 18U);
 }
 
 TEST_F(SkeletonTest, DrivesTracksFromStateGraphs) {

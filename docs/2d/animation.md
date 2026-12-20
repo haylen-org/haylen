@@ -283,7 +283,7 @@ Constraints bend bones toward goals:
 
 Events fire as the tracks pass them, and reach the listeners of `skeleton:on('event')` as one table. A state graph can drive a track, and players on several tracks of one skeleton make layers, such as legs that walk on one track while the arms aim on another.
 
-A draw sends the slots in draw order as meshes of the atlas texture. Neighbouring slots of one blend mode share a draw call, and lit canvases light them like other meshes. Posing and skinning run in C++ on the frame thread, and nothing allocates once the buffers of a skeleton have grown.
+A draw sends the slots in draw order as meshes of the atlas texture, through the skeleton renderer of the [graphics guide](graphics.md#skeletons). Neighbouring slots of one blend mode share a draw call, and lit canvases light them like other meshes. Posing and skinning run in C++ on the frame thread, and nothing allocates once the buffers of a skeleton and of the renderer have grown.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -396,7 +396,7 @@ The command `haylen engine bench --suite animation` measures this on the headles
 
 ## From C++
 
-The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `Animation`, `SpriteFrame`, `Animator`, `AnimatedBatch`, `StateGraph`, `StateGraphPlayer`, `SkeletonData`, `Skeleton`, `SkeletonAnimation`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. They keep the clips, the poses and the atlas data, and the renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
+The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `Animation`, `SpriteFrame`, `Animator`, `AnimatedBatch`, `StateGraph`, `StateGraphPlayer`, `SkeletonData`, `Skeleton`, `SkeletonAnimation`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. They keep the clips, the poses and the atlas data, and the renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite and `graphics2d::SkeletonRenderer2D` draws the pose of a skeleton, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
 
 ```cpp
 #include "haylen/2d/animation/Animation.hpp"

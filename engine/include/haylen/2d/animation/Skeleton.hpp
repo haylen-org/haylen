@@ -1,29 +1,22 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/2d/animation/SkeletonData.hpp"
-#include "haylen/2d/graphics/DrawOrder.hpp"
-#include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Rect.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::graphics2d {
-class Renderer2D;
-}
-
 namespace haylen::animation2d {
 
-// One posed instance of a skeleton. Tracks play animations over each other in track order, each with a weight and a crossfade from the animation it played before, so a walk on one track and an aim on another mix. Every update advances the tracks, poses the bones from the setup pose, solves the constraints and computes the world transforms, and a draw sends every slot in draw order, regions and meshes alike, as meshes of the atlas texture.
+// One posed instance of a skeleton. Tracks play animations over each other in track order, each with a weight and a crossfade from the animation it played before, so a walk on one track and an aim on another mix. Every update advances the tracks, poses the bones from the setup pose, solves the constraints and computes the world transforms, and `graphics2d::SkeletonRenderer2D` draws the slots of the pose.
 class Skeleton final {
   public:
     static constexpr std::size_t kMaxTracks = 32;
@@ -110,10 +103,13 @@ class Skeleton final {
     // Returns the point attachment of a slot in the world, or nothing when the slot shows another kind.
     [[nodiscard]] std::optional<math::Vec2> getPoint(std::string_view slot) const;
 
-    // Returns the rectangle around every region and mesh of the last pose in the world.
-    [[nodiscard]] math::Rect getBounds();
-
-    void draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order = {});
+    // The slots in the order they draw, and the attachment, color and deform each one shows, as of the last pose.
+    [[nodiscard]] std::span<const std::size_t> getDrawOrder() const noexcept {
+        return drawOrder;
+    }
+    [[nodiscard]] const SlotPose& getSlotPose(std::size_t slot) const noexcept {
+        return slots[slot];
+    }
 
     // The place of the root of the skeleton in the world, and a color that multiplies every slot.
     math::Vec2 position{};
@@ -165,9 +161,6 @@ class Skeleton final {
     void aimBone(std::size_t bone, float worldAngle, float mix);
     [[nodiscard]] float worldAngleOf(std::size_t bone) const noexcept;
 
-    // Appends the world vertices of the attachment of a slot to the vertices of the frame.
-    void appendSlot(std::size_t slot);
-
     std::shared_ptr<const SkeletonData> data;
     std::size_t skin = 0;
     std::vector<BonePose> bones;
@@ -180,12 +173,10 @@ class Skeleton final {
     std::vector<std::optional<math::Vec2>> ikTargets;
     std::vector<Track> tracks;
 
-    // Reused by every update and draw, so a skeleton allocates nothing once they have grown.
+    // Reused by every update, so a skeleton allocates nothing once they have grown.
     std::vector<const SkeletonAnimation::Event*> passed;
     Snapshot before;
     Snapshot faded;
-    std::vector<graphics2d::MeshVertex> vertices;
-    std::vector<std::uint32_t> indices;
 };
 
 } // namespace haylen::animation2d
