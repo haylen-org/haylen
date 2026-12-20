@@ -246,7 +246,7 @@ A removal of a plugin that neither the engine nor the app adds stops the app wit
 
 ### Plugins of the app
 
-A plugin of the app brings a plugin of the contract through the `engine` part of its `plugin.json`, `{"cmake": "engine", "entry": "haylen_plugin_<id>"}`, whose CMake project in the folder `engine/` of the plugin builds it with its entry `haylen_plugin_<id>`. Every app links these parts in statically and lists them in `core::AppPlugins`, whose `getEntries` the executable defines once, as it defines `Application::create`, and every engine of the app adds them with `PluginSet::add` after the built-ins and before `Application::configurePlugins`. So the `remove` and `choose` of the `engine` section apply to them as to every plugin. The generated project of an app defines `getEntries` in its `HaylenAppPlugins.cpp` from the engine parts of its plugins, and a C++ project that builds its app itself defines it next to `create`:
+A plugin of the app brings a plugin of the contract through the [`engine` part](../reference/plugin-json.md#parts) of its `plugin.json`, `{"cmake": "engine", "entry": "haylen_plugin_<id>"}`, whose CMake project in the folder `engine/` of the plugin builds it with its entry `haylen_plugin_<id>`. Every app links these parts in statically and lists them in `core::AppPlugins`, whose `getEntries` the executable defines once, as it defines `Application::create`, and every engine of the app adds them with `PluginSet::add` after the built-ins and before `Application::configurePlugins`. So the `remove` and `choose` of the `engine` section apply to them as to every plugin. The generated project of an app defines `getEntries` in its `HaylenAppPlugins.cpp` from the engine parts of its plugins, and a C++ project that builds its app itself defines it next to `create`:
 
 ```cpp
 #include "haylen/core/AppPlugins.hpp"
@@ -258,7 +258,7 @@ std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEn
 }
 ```
 
-The players of the SDK, `haylen` and `haylen-headless`, link no plugin of an app, so their `getEntries` lists none. On the desktops they load the engine parts of the plugins of the app as shared libraries instead, from the file that `--plugins` names, which `haylen app run` writes into the build folder of the app:
+The players of the SDK, `haylen` and `haylen-headless`, link no plugin of an app, so their `getEntries` lists none. On the desktops they load the engine parts of the plugins of the app as shared libraries instead, from the file that `--plugins` names, which [`haylen app run`](../reference/commands.md#app-run) writes into the build folder of the app and [`haylen app build`](../reference/commands.md#app-build) reports with the target `player`:
 
 ```json
 {"plugins": [{"id": "c-counter", "library": "libraries/libplugin-test.dylib", "entry": "haylen_plugin_c_counter"}]}
