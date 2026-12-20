@@ -14,6 +14,7 @@ class Engine;
 }
 
 namespace haylen::lua::development {
+class ModuleGraph;
 class Tracer;
 }
 
@@ -60,8 +61,8 @@ class Runtime final {
 
   private:
     friend class Environment;
-    friend class ModuleGraph;
     friend class Task;
+    friend class lua::development::ModuleGraph;
     friend class lua::development::Tracer;
 
     static constexpr const char* kEngineKey = "haylen.engine";
