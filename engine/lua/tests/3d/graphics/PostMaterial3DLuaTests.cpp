@@ -35,7 +35,7 @@ class PostMaterial3DLuaTest : public ::testing::Test {
     // The package holds the post material of the test data.
     [[nodiscard]] static std::map<std::string, std::string> getFiles() {
         const std::vector<std::uint8_t>& scanlines = test::MaterialShaders::postScanlines();
-        return {{"content/shaders/scanlines.shader", std::string(scanlines.begin(), scanlines.end())}};
+        return {{"content/shaders/post-scanlines.shader", std::string(scanlines.begin(), scanlines.end())}};
     }
 
     test::LuaFixture fixture{getFiles()};
@@ -44,10 +44,10 @@ class PostMaterial3DLuaTest : public ::testing::Test {
 TEST_F(PostMaterial3DLuaTest, MakesAPostMaterialWithItsStageAndValues) {
     // clang-format off
     EXPECT_EQ(lua(R"(
-        local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/scanlines.shader'), {stage = 'output', strength = 0.25, tint = {r = 1, g = 0.5, b = 0, a = 1}})
+        local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/post-scanlines.shader'), {stage = 'output', strength = 0.25, tint = {r = 1, g = 0.5, b = 0, a = 1}})
         scanlines:set('pattern', graphics.newTexture(1, 1, {fill = '#FFFFFFFF'}))
         local tint = scanlines:get('tint')
-        local plain = graphics3d.newPostMaterial(assets.shader('shaders/scanlines.shader'))
+        local plain = graphics3d.newPostMaterial(assets.shader('shaders/post-scanlines.shader'))
         return string.format('%s %g %g %g %s %s %g', scanlines.stage, scanlines:get('strength'), tint.r, tint.b, scanlines:get('pattern') and 'texture' or 'none', plain.stage, plain:get('strength'))
     )"), "output 0.25 1 0 texture display 0");
     // clang-format on
@@ -56,7 +56,7 @@ TEST_F(PostMaterial3DLuaTest, MakesAPostMaterialWithItsStageAndValues) {
 TEST_F(PostMaterial3DLuaTest, TakesTheValuesThatEachCameraGivesIt) {
     // clang-format off
     EXPECT_EQ(lua(R"(
-        local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/scanlines.shader'), {strength = 0.25, tint = '#FFFFFFFF'})
+        local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/post-scanlines.shader'), {strength = 0.25, tint = '#FFFFFFFF'})
         graphics3d.addPostEffect('scanlines', scanlines)
         camera.post = {effects = {'scanlines'}, scanlines = {strength = 0.5}}
         require('haylen.scene').push({render = function() graphics3d.render(world, camera) end})
@@ -69,13 +69,13 @@ TEST_F(PostMaterial3DLuaTest, TakesTheValuesThatEachCameraGivesIt) {
 }
 
 TEST_F(PostMaterial3DLuaTest, AnswersWithClearSentencesForWhatItRefuses) {
-    const std::string shader = "assets.shader('shaders/scanlines.shader')";
+    const std::string shader = "assets.shader('shaders/post-scanlines.shader')";
     EXPECT_NE(lua("local ok, message = pcall(graphics3d.newPostMaterial, " + shader + ", {stage = 'sideways'}) return message").find("sideways"), std::string::npos);
-    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newPostMaterial, " + shader + ", {glow = 1}) return message").find("The shader \"scanlines\" has no uniform named \"glow\"."), std::string::npos);
+    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newPostMaterial, " + shader + ", {glow = 1}) return message").find("The shader \"post-scanlines\" has no uniform named \"glow\"."), std::string::npos);
     EXPECT_NE(lua("local scanlines = graphics3d.newPostMaterial(" + shader + ") local ok, message = pcall(scanlines.set, scanlines, 'strength', 0 / 0) return message").find("The uniform \"strength\" takes finite numbers."), std::string::npos);
     // clang-format off
     EXPECT_NE(lua(R"(
-        graphics3d.addPostEffect('lines', graphics3d.newPostMaterial(assets.shader('shaders/scanlines.shader')))
+        graphics3d.addPostEffect('lines', graphics3d.newPostMaterial(assets.shader('shaders/post-scanlines.shader')))
         local ok, message = pcall(function() camera.post = {effects = {'lines'}, lines = {glow = 1}} end)
         return message
     )").find("has no uniform named \"glow\"."), std::string::npos);

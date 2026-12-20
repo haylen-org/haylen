@@ -35,7 +35,7 @@ class RawShaders3DLuaTest : public ::testing::Test {
     // The package holds the raw shader of the test data.
     [[nodiscard]] static std::map<std::string, std::string> getFiles() {
         const std::vector<std::uint8_t>& pattern = test::MaterialShaders::rawPattern();
-        return {{"content/shaders/pattern.shader", std::string(pattern.begin(), pattern.end())}};
+        return {{"content/shaders/raw-pattern.shader", std::string(pattern.begin(), pattern.end())}};
     }
 
     test::LuaFixture fixture{getFiles()};
@@ -44,7 +44,7 @@ class RawShaders3DLuaTest : public ::testing::Test {
 TEST_F(RawShaders3DLuaTest, GivesAMaterialARawShaderWithItsUniformsAndTextures) {
     // clang-format off
     EXPECT_EQ(lua(R"(
-        local pattern = graphics3d.newMaterial({model = 'unlit', shader = assets.shader('shaders/pattern.shader')})
+        local pattern = graphics3d.newMaterial({model = 'unlit', shader = assets.shader('shaders/raw-pattern.shader')})
         pattern:set('test_tint', {1, 0.5, 0, 1})
         pattern:set('test_push', {2, 0, 0, 0})
         pattern:set('test_texture', graphics.newTexture(1, 1, {fill = '#FFFFFFFF'}))
@@ -59,8 +59,8 @@ TEST_F(RawShaders3DLuaTest, GivesAMaterialARawShaderWithItsUniformsAndTextures) 
 }
 
 TEST_F(RawShaders3DLuaTest, AnswersWithClearSentencesForTheOptionsThatARawShaderRefuses) {
-    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {shader = assets.shader('shaders/pattern.shader')}) return message").find("The raw shader \"pattern\" draws its color as it is, without the lights of its world. Set the \"model\" of its material to \"unlit\"."), std::string::npos);
-    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {model = 'unlit', alphaMode = 'blend', softDistance = 1, shader = assets.shader('shaders/pattern.shader')}) return message").find("The raw shader \"pattern\" reads no depth of its view, so it does not fade softly. Set the \"softDistance\" of its material to 0."), std::string::npos);
+    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {shader = assets.shader('shaders/raw-pattern.shader')}) return message").find("The raw shader \"raw-pattern\" draws its color as it is, without the lights of its world. Set the \"model\" of its material to \"unlit\"."), std::string::npos);
+    EXPECT_NE(lua("local ok, message = pcall(graphics3d.newMaterial, {model = 'unlit', alphaMode = 'blend', softDistance = 1, shader = assets.shader('shaders/raw-pattern.shader')}) return message").find("The raw shader \"raw-pattern\" reads no depth of its view, so it does not fade softly. Set the \"softDistance\" of its material to 0."), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics3d

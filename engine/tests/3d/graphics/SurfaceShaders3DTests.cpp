@@ -216,14 +216,14 @@ TEST_F(SurfaceShaders3DTest, AnAppSurfaceSharesTheLibraryOfTheStandardSurfaceInE
 // A surface shader compiled with another version of the shader library, here one whose draw block the library has since made smaller, fails at its first draw with the sentence that names it and says to compile it again, where a draw that reached the device would have broken the contract of the device on the size of the block first.
 TEST_F(SurfaceShaders3DTest, RefusesASurfaceShaderCompiledWithAnotherVersionOfTheLibrary) {
     const std::vector<std::uint8_t> compiled = test::MaterialShaders::read("surface-glow");
-    fixture.package().setFile("content/shaders/stale.shader", test::MaterialShaders::withGrownLibraryBlock(compiled, "haylen_surface_draw", 16));
-    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/stale.shader");
+    fixture.package().setFile("content/shaders/surface-glow.shader", test::MaterialShaders::withGrownLibraryBlock(compiled, "haylen_surface_draw", 16));
+    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/surface-glow.shader");
 
     static_cast<void>(world->add({.mesh = makeQuad(), .materials = {Material3D::create({.model = Material3D::Model::Unlit, .shader = shader})}}));
     renderWorldEachFrame();
     ASSERT_NO_THROW(fixture.frames(2));
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"stale\" was compiled with another version of the shader library. Compile it again with \"haylen app shaders\".");
+    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"surface-glow\" was compiled with another version of the shader library. Compile it again with \"haylen app shaders\".");
 }
 
 TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheOnesItHas) {

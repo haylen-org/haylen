@@ -42,8 +42,8 @@ class PostMasks3DTest : public ::testing::Test {
         static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .transform = math::Mat4::compose({-2.0F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .layers = 1}));
         static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .layers = 2}));
         stenciled = world->add({.mesh = box, .materials = {Material3D::create()}, .transform = math::Mat4::compose({2.0F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .layers = 2, .stencil = 1});
-        fixture.package().setFile("content/shaders/scanlines.shader", test::MaterialShaders::postScanlines());
-        const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/scanlines.shader");
+        fixture.package().setFile("content/shaders/post-scanlines.shader", test::MaterialShaders::postScanlines());
+        const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/post-scanlines.shader");
         display = getRenderer().addPostEffect("scanlines", std::make_shared<PostMaterial3D>(fixture.engine().getGraphics(), PostMaterial3D::Options{.shader = shader}));
         output = getRenderer().addPostEffect("palette", std::make_shared<PostMaterial3D>(fixture.engine().getGraphics(), PostMaterial3D::Options{.shader = shader, .stage = PostEffect3D::Stage::Output}));
         // clang-format off
@@ -163,8 +163,8 @@ TEST(PostMasks3DDeviceTest, SkipsAMaskedEffectWhereTheDeviceSamplesNoDepth) {
 
     const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
     static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({})), .materials = {Material3D::create()}}));
-    fixture.package().setFile("content/shaders/scanlines.shader", test::MaterialShaders::postScanlines());
-    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/scanlines.shader");
+    fixture.package().setFile("content/shaders/post-scanlines.shader", test::MaterialShaders::postScanlines());
+    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/post-scanlines.shader");
     Renderer3D& renderer = fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
     const core::Connection connection = renderer.addPostEffect("scanlines", std::make_shared<PostMaterial3D>(fixture.engine().getGraphics(), PostMaterial3D::Options{.shader = shader}));
     Camera3D camera;
