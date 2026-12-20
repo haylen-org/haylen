@@ -45,6 +45,32 @@ TEST(AccessibilityTest, PublishesEveryChangeOfTheSettingsOnce) {
     EXPECT_TRUE(fixture.engine().getAccessibility().getSettings().screenReader);
 }
 
+// After the first tree the screen reader receives only the elements that changed and the ids of those that went away, and it still holds the tree that the UI published: a label that changed, an element that went away and a window that moved with its children.
+TEST(AccessibilityTest, KeepsTheTreeOfTheScreenReaderFromTheChangesAlone) {
+    test::EngineFixture fixture;
+    Accessibility& accessibility = fixture.engine().getAccessibility();
+    std::vector<AccessibilityElement> tree{
+        {.id = 1, .bounds = {0.0F, 0.0F, 200.0F, 100.0F}, .label = "Window"},
+        {.id = 2, .parent = 1, .bounds = {10.0F, 10.0F, 80.0F, 20.0F}, .role = AccessibilityElement::Role::Button, .label = "Play"},
+        {.id = 3, .parent = 1, .bounds = {10.0F, 40.0F, 80.0F, 20.0F}, .role = AccessibilityElement::Role::Button, .label = "Quit"},
+    };
+    accessibility.publish(tree, 2);
+
+    tree[1].label = "Pause";
+    tree.pop_back();
+    accessibility.publish(tree, 2);
+    ASSERT_FALSE(fixture.device().getAccessibilityTrees().empty());
+    EXPECT_EQ(fixture.device().getAccessibilityTrees().back().elements, tree);
+
+    for (AccessibilityElement& element : tree) {
+        element.bounds = element.bounds.translated({30.0F, 5.0F});
+    }
+
+    accessibility.publish(tree, 2);
+    EXPECT_EQ(fixture.device().getAccessibilityTrees().back().elements, tree);
+    EXPECT_EQ(fixture.device().getAccessibilityTrees().back().focused, 2U);
+}
+
 TEST(AccessibilityTest, WritesElementsAsTheJsonOfTheScreenReadersOfAndroidAndTheWeb) {
     const AccessibilityElement element{.id = 4294967295U, .parent = 7, .bounds = {10.0F, 20.5F, 30.0F, 40.0F}, .role = AccessibilityElement::Role::Switch, .label = "Music", .value = "", .hint = "Plays the songs", .states = AccessibilityElement::Checked, .actions = AccessibilityElement::Focus | AccessibilityElement::Activate};
     EXPECT_EQ(element.toJson().dump(), R"({"actions":3,"bounds":[10.0,20.5,30.0,40.0],"hint":"Plays the songs","id":4294967295,"label":"Music","parent":7,"role":"switch","states":2,"value":""})");
