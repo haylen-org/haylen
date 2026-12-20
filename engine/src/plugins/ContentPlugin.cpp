@@ -1,10 +1,14 @@
 #include "plugins/ContentPlugin.hpp"
 
+#include <memory>
+
 #include "content/UpdateScreen.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
@@ -27,6 +31,25 @@ ContentPlugin::~ContentPlugin() = default;
 // The update screen takes the input of the player and the back button while it shows, so neither leaves the app nor reaches it.
 void ContentPlugin::start(core::Engine& engine) {
     engine.getContent().start();
+
+    // The plain data files of the content, which reload in place, so every holder of one reads the changed document.
+    // clang-format off
+    engine.getAssets().addType<std::shared_ptr<const core::Json>>({
+        .name = "json",
+        .extensions = {".json"},
+        .normalize = [](const core::Json& options) {
+            core::JsonValidator::requireKnownOptions(options, {}, "JSON asset options");
+            return core::Json::object();
+        },
+        .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
+            return std::make_shared<core::Json>(core::Json::parse(request.bytes.begin(), request.bytes.end()));
+        },
+        .finalize = [](std::shared_ptr<void> decoded, const assets::Manager::Request&) { return decoded; },
+        .reload = [](const std::shared_ptr<void>& asset, assets::Manager::Request& request) {
+            *std::static_pointer_cast<core::Json>(asset) = core::Json::parse(request.bytes.begin(), request.bytes.end());
+        },
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<const core::Json>(asset); }, getLifetime());
+    // clang-format on
 
     // clang-format off
     engine.getService<input::Input>().listen([this](const platform::Event& event) {

@@ -142,7 +142,7 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
 
     current.platform = std::make_unique<platform::EnginePlatform>(*this, current);
     current.composer = std::make_unique<graphics::FrameComposer>(*current.graphics, *current.jobs);
-    current.assets = std::make_unique<assets::Manager>(*current.package, *current.jobs, *current.graphics, current.events);
+    current.assets = std::make_unique<assets::Manager>(*current.package, *current.jobs, current.events);
     current.content = std::make_unique<content::ContentManager>(*this, current.package, current.config);
 
     // Assets whose bytes are not on the device come down through the content manager before the asset manager reads them.

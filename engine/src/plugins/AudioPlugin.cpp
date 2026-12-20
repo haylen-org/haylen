@@ -30,7 +30,7 @@ void AudioPlugin::start(core::Engine& engine) {
     types.add<audio::Mixer::AudioUnlocked>();
 
     // clang-format off
-    engine.getAssets().registerType({
+    engine.getAssets().addType<std::shared_ptr<audio::SoundData>>({
         .name = "sound",
         .extensions = {".wav", ".ogg", ".mp3", ".flac"},
         .normalize = [](const core::Json& options) {
@@ -47,7 +47,7 @@ void AudioPlugin::start(core::Engine& engine) {
             const audio::Sound fresh = request.reader ? audio::Sound::stream(std::move(request.reader)) : audio::Sound::decode(request.bytes);
             std::static_pointer_cast<audio::SoundData>(asset)->replace(*fresh.getData());
         },
-    });
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<audio::SoundData>(asset); }, getLifetime());
     // clang-format on
 
     audio::Mixer& output = engine.getAudio();

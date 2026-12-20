@@ -13,6 +13,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "support/AllocationTracker.hpp"
@@ -181,7 +182,7 @@ TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
     EXPECT_FALSE(font->hasGlyph(U'Z'));
     EXPECT_FALSE(font->getGlyph(U'Z').visible);
     EXPECT_FLOAT_EQ(font->toDistance(4.0F, 16.0F), 0.0F);
-    EXPECT_EQ(font->getPage(0), assets.texture("fonts/pixel_0.png"));
+    EXPECT_EQ(font->getPage(0), assets.load<graphics::Texture>("texture", "fonts/pixel_0.png"));
     EXPECT_THROW((void)font->getPage(2), std::out_of_range);
 
     // Kerning pulls B two pixels closer, and B comes from the second page. A right-to-left run reads backwards with its pairs in screen order.

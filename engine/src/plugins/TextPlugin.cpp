@@ -24,10 +24,14 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/FontAssetOptions.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "text/FontFile.hpp"
@@ -97,7 +101,7 @@ text::BitmapFont::Grid TextPlugin::readGrid(const core::Json& options) {
 core::Json TextPlugin::normalizeGrid(const core::Json& options) {
     core::JsonValidator::requireKnownOptions(options, {"characters", "cellWidth", "cellHeight", "spacing", "margin", "advance", "lineHeight", "baseline", "filter", "wrap"}, "grid font options");
     const text::BitmapFont::Grid grid = readGrid(options);
-    core::Json normalized = assets::Manager::textureOptionsToJson(assets::Manager::textureOptionsFromJson(assets::Manager::pickTextureOptions(options)));
+    core::Json normalized = graphics::TextureAssetOptions::write(graphics::TextureAssetOptions::read(graphics::TextureAssetOptions::pick(options)));
     normalized.update({{"characters", grid.characters}, {"cellWidth", core::JsonNumber::fromFloat(grid.cellWidth)}, {"cellHeight", core::JsonNumber::fromFloat(grid.cellHeight)}, {"spacing", {core::JsonNumber::fromFloat(grid.spacing.x), core::JsonNumber::fromFloat(grid.spacing.y)}}, {"margin", {core::JsonNumber::fromFloat(grid.margin.x), core::JsonNumber::fromFloat(grid.margin.y)}}, {"advance", core::JsonNumber::fromFloat(grid.advance)}, {"lineHeight", core::JsonNumber::fromFloat(grid.lineHeight)}, {"baseline", core::JsonNumber::fromFloat(grid.baseline)}});
     return normalized;
 }
@@ -113,9 +117,27 @@ void TextPlugin::start(core::Engine& engine) {
     assets::Manager& manager = engine.getAssets();
     graphics::Device& device = engine.getGraphics();
 
-    // Page images of a BMFont sit next to the file and load like textures with the options of the font, so they share the texture cache.
     // clang-format off
-    manager.registerType({
+    manager.addType<std::shared_ptr<text::Font>>({
+        .name = "font",
+        .extensions = {".ttf", ".otf", ".ttc"},
+        .normalize = [](const core::Json& options) { return text::FontAssetOptions::write(text::FontAssetOptions::read(options)); },
+        .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
+            return std::make_shared<std::vector<std::uint8_t>>(std::move(request.bytes));
+        },
+        .finalize = [&device](std::shared_ptr<void> decoded, const assets::Manager::Request& request) -> std::shared_ptr<void> {
+            auto& data = *std::static_pointer_cast<std::vector<std::uint8_t>>(decoded);
+            const std::shared_ptr<text::Font> font = std::make_shared<text::TrueTypeFont>(device, std::move(data), text::FontAssetOptions::read(request.options));
+            return font;
+        },
+        .reload = [](const std::shared_ptr<void>& asset, assets::Manager::Request& request) {
+            const std::shared_ptr<text::Font> font = std::static_pointer_cast<text::Font>(asset);
+            static_cast<text::TrueTypeFont&>(*font).replace(std::move(request.bytes));
+        },
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<text::Font>(asset); }, getLifetime());
+
+    // Page images of a BMFont sit next to the file and load like textures with the options of the font, so they share the texture cache.
+    manager.addType<std::shared_ptr<text::Font>>({
         .name = "bitmapFont",
         .extensions = {".fnt"},
         .normalize = [&manager](const core::Json& options) { return manager.normalizeOptions("texture", options); },
@@ -124,7 +146,7 @@ void TextPlugin::start(core::Engine& engine) {
             decoded->description = text::BitmapFont::parse(request.bytes);
             for (const std::string& page : decoded->description.pages) {
                 decoded->paths.push_back(io::Path::join(io::Path::directory(request.path), page));
-                decoded->images.push_back(graphics::TextureImage::prepare(graphics::Image::decode(request.package->readAsset(decoded->paths.back()), graphics::Image::kMaxSide, decoded->paths.back()), assets::Manager::textureOptionsFromJson(request.options)));
+                decoded->images.push_back(graphics::TextureImage::prepare(graphics::Image::decode(request.package->readAsset(decoded->paths.back()), graphics::Image::kMaxSide, decoded->paths.back()), graphics::TextureAssetOptions::read(request.options)));
             }
 
             return decoded;
@@ -134,7 +156,7 @@ void TextPlugin::start(core::Engine& engine) {
             std::vector<graphics::Texture> pages;
             for (std::size_t index = 0; index < decoded.paths.size(); ++index) {
                 const auto resource = manager.share("texture", decoded.paths[index], request.options, [&](const assets::Manager::Request& texture) {
-                    return device.createTexture(decoded.images[index], assets::Manager::textureOptionsFromJson(texture.options)).getResource();
+                    return device.createTexture(decoded.images[index], graphics::TextureAssetOptions::read(texture.options)).getResource();
                 });
                 pages.emplace_back(std::static_pointer_cast<graphics::TextureResource>(resource));
             }
@@ -142,26 +164,26 @@ void TextPlugin::start(core::Engine& engine) {
             const std::shared_ptr<text::Font> font = std::make_shared<text::BitmapFont>(decoded.description, std::move(pages));
             return font;
         },
-    });
-    manager.registerType({
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<text::Font>(asset); }, getLifetime());
+    manager.addType<std::shared_ptr<text::Font>>({
         .name = "gridFont",
         .extensions = {},
         .normalize = &normalizeGrid,
         .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
-            const graphics::Texture::Options options = assets::Manager::textureOptionsFromJson(assets::Manager::pickTextureOptions(request.options));
+            const graphics::Texture::Options options = graphics::TextureAssetOptions::read(graphics::TextureAssetOptions::pick(request.options));
             return std::make_shared<graphics::TextureImage>(graphics::TextureImage::prepare(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), options));
         },
         .finalize = [&manager, &device](std::shared_ptr<void> result, const assets::Manager::Request& request) -> std::shared_ptr<void> {
             const graphics::TextureImage& image = *std::static_pointer_cast<graphics::TextureImage>(result);
-            const core::Json textureOptions = assets::Manager::pickTextureOptions(request.options);
+            const core::Json textureOptions = graphics::TextureAssetOptions::pick(request.options);
             const auto resource = manager.share("texture", request.path, textureOptions, [&](const assets::Manager::Request& texture) {
-                return device.createTexture(image, assets::Manager::textureOptionsFromJson(texture.options)).getResource();
+                return device.createTexture(image, graphics::TextureAssetOptions::read(texture.options)).getResource();
             });
             const graphics::Texture page(std::static_pointer_cast<graphics::TextureResource>(resource));
             const std::shared_ptr<text::Font> font = std::make_shared<text::BitmapFont>(text::BitmapFont::describeGrid(readGrid(request.options), page.getSize()), std::vector<graphics::Texture>{page});
             return font;
         },
-    });
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<text::Font>(asset); }, getLifetime());
     // clang-format on
 }
 
@@ -352,7 +374,7 @@ bool TextPlugin::isMoving() const {
 graphics::Texture TextPlugin::getImage(core::Engine& engine, std::string_view path) {
     auto found = images.find(path);
     if (found == images.end()) {
-        found = images.emplace(std::string(path), CachedImage{.texture = engine.getAssets().texture(path)}).first;
+        found = images.emplace(std::string(path), CachedImage{.texture = engine.getAssets().load<graphics::Texture>("texture", path)}).first;
     }
 
     found->second.used = true;

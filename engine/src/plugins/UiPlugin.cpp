@@ -32,6 +32,8 @@
 #include "haylen/core/SceneView.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/ProfileScope.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
@@ -51,6 +53,7 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
+#include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/AnchoredLayout.hpp"
@@ -1458,7 +1461,7 @@ std::string UiPlugin::addTheme(core::Engine& engine, const core::Json& definitio
 
     // clang-format off
     ui::Theme theme = ui::Theme::fromJson(definition, baseTheme->second, [&engine](std::string_view texture, graphics::Texture::Options options) {
-        return engine.getAssets().texture(texture, options);
+        return engine.getAssets().load<graphics::Texture>("texture", texture, graphics::TextureAssetOptions::write(options));
     });
     // clang-format on
     for (const auto& [name, file] : theme.getFontFiles()) {
@@ -1487,7 +1490,7 @@ std::string UiPlugin::addTheme(core::Engine& engine, const core::Json& definitio
 }
 
 std::string UiPlugin::loadTheme(core::Engine& engine, std::string_view path, std::string_view base) {
-    std::string name = addTheme(engine, engine.getAssets().json(path), base);
+    std::string name = addTheme(engine, *engine.getAssets().load<std::shared_ptr<const core::Json>>("json", path), base);
     themeFiles.insert_or_assign(io::Path::normalize(path), std::string(base));
     return name;
 }
@@ -1514,7 +1517,7 @@ void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::str
         }
 
         try {
-            const std::string name = addTheme(engine, engine.getAssets().json(theme->first), theme->second);
+            const std::string name = addTheme(engine, *engine.getAssets().load<std::shared_ptr<const core::Json>>("json", theme->first), theme->second);
             core::Log::info("Reloaded the theme \"{}\" from \"{}\".", name, theme->first);
         } catch (const std::exception& error) {
             core::Log::warning("The theme \"{}\" could not be reloaded yet: {}", theme->first, error.what());
@@ -1604,7 +1607,7 @@ std::shared_ptr<text::FontFamily> UiPlugin::getFontFamily(core::Engine& engine, 
 
     std::shared_ptr<text::FontFamily> family;
     if (const auto path = fontPaths.find(name); path != fontPaths.end()) {
-        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getAssets().font(path->second), .systemFonts = engine.getService<TextPlugin>().getSystemFonts()});
+        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getAssets().load<std::shared_ptr<text::Font>>("font", path->second), .systemFonts = engine.getService<TextPlugin>().getSystemFonts()});
     } else if (name == ui::Backend::kDefaultFontName) {
         family = engine.getService<TextPlugin>().getRegistry()->getDefaultFamily();
     } else if (name == ui::Backend::kMonospaceFontName) {

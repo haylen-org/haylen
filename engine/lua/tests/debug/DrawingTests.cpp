@@ -20,6 +20,7 @@
 #include "haylen/debug/DebugDraw.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
@@ -132,7 +133,7 @@ TEST_F(DebugDrawingTest, ADrawerWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) 
 
 // The bounds outline every textured quad and name each sprite after the path of the texture the assets loaded it from.
 TEST_F(DebugDrawingTest, OutlinesSpritesWithTheNamesOfTheirTextures) {
-    const haylen::graphics::Texture texture = fixture.engine().getAssets().texture("units/hero.png");
+    const haylen::graphics::Texture texture = fixture.engine().getAssets().load<haylen::graphics::Texture>("texture", "units/hero.png");
     const std::size_t plain = drawFrame(texture);
     EXPECT_EQ(plain, 2U);
 

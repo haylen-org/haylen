@@ -13,6 +13,8 @@
 #include "haylen/2d/tiled/MapRenderer.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -105,7 +107,7 @@ int MapBuilderBinding::addTileset(lua_State* L) {
 
         tileset->image = lua::Stack::read<std::string>(L, -1);
         lua_pop(L, 1);
-        tileset->texture = lua::Runtime::getEngine(L).getAssets().texture(tileset->image, lua::TypeConverter::readTextureOptions(L, 2, {kTilesetFields}));
+        tileset->texture = lua::Runtime::getEngine(L).getAssets().load<haylen::graphics::Texture>("texture", tileset->image, haylen::graphics::TextureAssetOptions::write(lua::TypeConverter::readTextureOptions(L, 2, {kTilesetFields})));
     }
 
     lua_pop(L, 1);
