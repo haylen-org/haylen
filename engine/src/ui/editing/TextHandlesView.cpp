@@ -110,7 +110,7 @@ void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
 
     const float zoom = loupe.zoom;
     const math::Vec2 shift = (look.offset - loupe.focus) * zoom + frame.getCenter();
-    const math::Rect clip{(frame.getMin() - shift) / zoom, frame.getSize() / zoom};
+    const math::Rect clip = math::Rect::fromMinMax((frame.getMin() - shift) / zoom, (frame.getMax() - shift) / zoom);
     DrawList& magnified = context.getFrameDrawList();
     Painter field(magnified);
     field.pushClip(clip, loupe.radius / zoom);
