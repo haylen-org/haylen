@@ -283,7 +283,14 @@ typedef struct HaylenKernel {
     HaylenResult (*findService)(void* self, HaylenString service, HaylenObject* found, HaylenError* error);
 } HaylenKernel;
 
-// The entry of a plugin, exported as `haylen_plugin_` followed by its id with underscores, such as `haylen_plugin_camera_scanner` for the id `camera-scanner`. It fills its definition and does nothing else.
+// Exports the entry of a plugin from the library that holds it, whatever symbols the build of the library hides, so a player that loads the library finds the entry by its name. Every declaration of the entry carries it.
+#if defined(_MSC_VER)
+#define HAYLEN_PLUGIN_EXPORT __declspec(dllexport)
+#else
+#define HAYLEN_PLUGIN_EXPORT __attribute__((visibility("default")))
+#endif
+
+// The entry of a plugin, exported with `HAYLEN_PLUGIN_EXPORT` as `haylen_plugin_` followed by its id with underscores, such as `haylen_plugin_camera_scanner` for the id `camera-scanner`. It fills its definition and does nothing else.
 typedef HaylenResult (*HaylenPluginEntry)(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
 #ifdef __cplusplus

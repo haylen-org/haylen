@@ -29,7 +29,7 @@ typedef struct TestCounterTable {
 } TestCounterTable;
 
 // The entry of the plugin `c-counter`, a plugin of the engine written in C11 that reaches the engine through the contract alone.
-HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
+HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
 #ifdef __cplusplus
 }
