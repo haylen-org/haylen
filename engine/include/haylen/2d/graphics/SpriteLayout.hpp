@@ -124,7 +124,7 @@ class SpriteLayout final {
     }
 
     // A layout names each field once, so it holds its fields without allocating.
-    std::array<Field, kFieldNames.size()> fields{};
+    std::array<Field, static_cast<std::size_t>(Field::Data4) + 1> fields{};
     std::size_t fieldCount = 0;
     SpriteInstance base;
     SpriteData baseData;
