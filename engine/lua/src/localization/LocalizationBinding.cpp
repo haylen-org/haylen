@@ -13,6 +13,7 @@
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/localization/Calendar.hpp"
 #include "haylen/localization/DateFormat.hpp"
 #include "haylen/localization/LanguageTag.hpp"
 #include "haylen/localization/ListFormat.hpp"
@@ -252,6 +253,65 @@ int LocalizationBinding::formatList(lua_State* L) {
     return 1;
 }
 
+haylen::localization::Calendar::Width LocalizationBinding::readWidth(lua_State* L, int index) {
+    haylen::localization::Calendar::Width width = haylen::localization::Calendar::Width::Long;
+    if (!lua_isnoneornil(L, index)) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        lua::Table::checkFields(L, index, {kNameOptions});
+        lua::Table::readField(L, index, "width", width);
+    }
+
+    return width;
+}
+
+// Returns the day that starts the weeks of a language with `firstDay([{language}])`, such as "monday".
+int LocalizationBinding::firstDay(lua_State* L) {
+    if (!lua_isnoneornil(L, 1)) {
+        luaL_checktype(L, 1, LUA_TTABLE);
+        lua::Table::checkFields(L, 1, {kLanguageOptions});
+    }
+
+    lua::Stack::push(L, haylen::localization::Calendar::getFirstDay(readLanguage(L, 1)));
+    return 1;
+}
+
+// Returns the names of the days from Sunday with `dayNames([{width = 'long', language}])`.
+int LocalizationBinding::dayNames(lua_State* L) {
+    const haylen::localization::Calendar::Width width = readWidth(L, 1);
+    const std::string language = readLanguage(L, 1);
+    lua_createtable(L, 7, 0);
+    for (int day = 0; day < 7; ++day) {
+        lua::Stack::push(L, haylen::localization::Calendar::getDayName(language, static_cast<haylen::localization::Calendar::Weekday>(day), width));
+        lua_rawseti(L, -2, day + 1);
+    }
+
+    return 1;
+}
+
+// Returns the names of the months from January with `monthNames([{width = 'long', language}])`.
+int LocalizationBinding::monthNames(lua_State* L) {
+    const haylen::localization::Calendar::Width width = readWidth(L, 1);
+    const std::string language = readLanguage(L, 1);
+    lua_createtable(L, 12, 0);
+    for (int month = 1; month <= 12; ++month) {
+        lua::Stack::push(L, haylen::localization::Calendar::getMonthName(language, month, width));
+        lua_rawseti(L, -2, month);
+    }
+
+    return 1;
+}
+
+// Returns whether the clock of a language counts twelve or twenty-four hours with `hourCycle([{language}])`, as "h12" or "h23".
+int LocalizationBinding::hourCycle(lua_State* L) {
+    if (!lua_isnoneornil(L, 1)) {
+        luaL_checktype(L, 1, LUA_TTABLE);
+        lua::Table::checkFields(L, 1, {kLanguageOptions});
+    }
+
+    lua::Stack::push(L, haylen::localization::Calendar::getHourCycle(readLanguage(L, 1)));
+    return 1;
+}
+
 // Returns the plural category of a count with `pluralCategory(count[, {ordinal = false, language}])`.
 int LocalizationBinding::pluralCategory(lua_State* L) {
     const double count = luaL_checknumber(L, 1);
@@ -275,7 +335,7 @@ int LocalizationBinding::assetPath(lua_State* L) {
 
 int LocalizationBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"add", &lua::Binding::native<&add>}, {"loadFolder", &lua::Binding::native<&loadFolder>}, {"loadFolderAsync", &lua::Binding::native<&loadFolderAsync>}, {"setLanguage", &lua::Binding::native<&setLanguage>}, {"language", &lua::Binding::native<&language>}, {"followSystem", &lua::Binding::native<&followSystem>}, {"followingSystem", &lua::Binding::native<&followingSystem>}, {"setFallback", &lua::Binding::native<&setFallback>}, {"fallback", &lua::Binding::native<&fallback>}, {"setPseudo", &lua::Binding::native<&setPseudo>}, {"pseudo", &lua::Binding::native<&pseudo>}, {"languages", &lua::Binding::native<&languages>}, {"has", &lua::Binding::native<&has>}, {"text", &lua::Binding::native<&text>}, {"format", &lua::Binding::native<&format>}, {"findBestMatch", &lua::Binding::native<&findBestMatch>}, {"normalizeTag", &lua::Binding::native<&normalizeTag>}, {"direction", &lua::Binding::native<&direction>}, {"formatNumber", &lua::Binding::native<&formatNumber>}, {"formatDate", &lua::Binding::native<&formatDate>}, {"formatList", &lua::Binding::native<&formatList>}, {"pluralCategory", &lua::Binding::native<&pluralCategory>}, {"assetPath", &lua::Binding::native<&assetPath>}, {nullptr, nullptr},
+        {"add", &lua::Binding::native<&add>}, {"loadFolder", &lua::Binding::native<&loadFolder>}, {"loadFolderAsync", &lua::Binding::native<&loadFolderAsync>}, {"setLanguage", &lua::Binding::native<&setLanguage>}, {"language", &lua::Binding::native<&language>}, {"followSystem", &lua::Binding::native<&followSystem>}, {"followingSystem", &lua::Binding::native<&followingSystem>}, {"setFallback", &lua::Binding::native<&setFallback>}, {"fallback", &lua::Binding::native<&fallback>}, {"setPseudo", &lua::Binding::native<&setPseudo>}, {"pseudo", &lua::Binding::native<&pseudo>}, {"languages", &lua::Binding::native<&languages>}, {"has", &lua::Binding::native<&has>}, {"text", &lua::Binding::native<&text>}, {"format", &lua::Binding::native<&format>}, {"findBestMatch", &lua::Binding::native<&findBestMatch>}, {"normalizeTag", &lua::Binding::native<&normalizeTag>}, {"direction", &lua::Binding::native<&direction>}, {"formatNumber", &lua::Binding::native<&formatNumber>}, {"formatDate", &lua::Binding::native<&formatDate>}, {"formatList", &lua::Binding::native<&formatList>}, {"pluralCategory", &lua::Binding::native<&pluralCategory>}, {"firstDay", &lua::Binding::native<&firstDay>}, {"dayNames", &lua::Binding::native<&dayNames>}, {"monthNames", &lua::Binding::native<&monthNames>}, {"hourCycle", &lua::Binding::native<&hourCycle>}, {"assetPath", &lua::Binding::native<&assetPath>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

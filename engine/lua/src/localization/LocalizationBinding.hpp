@@ -6,6 +6,8 @@
 
 struct lua_State;
 
+#include "haylen/localization/Calendar.hpp"
+
 namespace haylen::localization {
 class Catalog;
 }
@@ -21,11 +23,16 @@ class LocalizationBinding final {
     static constexpr std::array<std::string_view, 4> kDateOptions{"date", "time", "timeZoneOffset", "language"};
     static constexpr std::array<std::string_view, 2> kListOptions{"type", "language"};
     static constexpr std::array<std::string_view, 2> kPluralOptions{"ordinal", "language"};
+    static constexpr std::array<std::string_view, 2> kNameOptions{"width", "language"};
+    static constexpr std::array<std::string_view, 1> kLanguageOptions{"language"};
 
     [[nodiscard]] static haylen::localization::Catalog& getCatalog(lua_State* L);
 
     // Reads the `language` option of the table at the index, the current language by default.
     [[nodiscard]] static std::string readLanguage(lua_State* L, int index);
+
+    // Reads the `width` of names from the option table at the index, which also takes `language`, the long names by default.
+    [[nodiscard]] static haylen::localization::Calendar::Width readWidth(lua_State* L, int index);
 
     static int add(lua_State* L);
     static int loadFolder(lua_State* L);
@@ -49,6 +56,10 @@ class LocalizationBinding final {
     static int formatDate(lua_State* L);
     static int formatList(lua_State* L);
     static int pluralCategory(lua_State* L);
+    static int firstDay(lua_State* L);
+    static int dayNames(lua_State* L);
+    static int monthNames(lua_State* L);
+    static int hourCycle(lua_State* L);
     static int assetPath(lua_State* L);
     static int open(lua_State* L);
 };

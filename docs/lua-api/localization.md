@@ -452,6 +452,37 @@ print(localization.formatList({'Ada', 'Grace', 'Hedy'}, {language = 'en'})) -- A
 print(localization.formatList({'red', 'blue'}, {type = 'or', language = 'es'})) -- red o blue
 ```
 
+## Calendars
+
+The calendar of a language lays out date and time pickers. The Gregorian calendar is the one calendar the engine supports, and each language brings the day that starts its weeks, the names of its days and months and its clock. A language that the tables lack takes the calendar of its base language, or of English.
+
+### localization.firstDay(options)
+
+Returns the day that starts the weeks of a language as its name, `'sunday'` to `'saturday'`, such as `'sunday'` in English, `'monday'` in German and `'saturday'` in Arabic. The option `language` picks another language than the current one.
+
+### localization.dayNames(options)
+
+Returns the seven names of the days of a language from Sunday. The option `width` is `'long'`, the default, for names such as `Monday`, or `'short'` for names such as `Mon`, and `language` picks another language than the current one.
+
+### localization.monthNames(options)
+
+Returns the twelve names of the months of a language from January, with the options of `dayNames`.
+
+### localization.hourCycle(options)
+
+Returns `'h12'` for a language whose clock counts twelve hours with a period before and after noon, such as English, or `'h23'` for a clock of twenty-four hours, such as French. The option `language` picks another language than the current one.
+
+Another width raises an error that names the width, and an unknown option raises `Unknown option "<key>".`.
+
+```lua
+local localization = require('haylen.localization')
+
+local first = localization.firstDay({language = 'de'}) -- monday
+local days = localization.dayNames({width = 'short', language = 'en'}) -- Sun, Mon, ...
+local months = localization.monthNames({language = 'pt'}) -- janeiro, fevereiro, ...
+print(first, days[2], months[3], localization.hourCycle({language = 'en'})) -- monday Mon março h12
+```
+
 ## Events
 
 The module publishes this event on [`haylen.events`](events.md#devices-and-system). It comes at the start of the frame after the change, once, however many changes the frame made. Texts given as keys to GUIs change by themselves, so the event serves texts that the app keeps, such as those it drew into a texture.
@@ -470,7 +501,7 @@ end)
 
 ## C++
 
-The class `haylen::localization::Catalog` of `haylen/localization/Catalog.hpp` holds the catalog, and `engine.getService<haylen::plugins::LocalizationPlugin>().getCatalog()` returns the one of the running app. Its methods carry the names of the Lua functions: `add`, `setLanguage`, `followSystem`, `isFollowingSystem`, `getLanguage`, `setFallback`, `getFallback`, `getLanguages`, `findBestMatch`, the static `normalizeTag`, `getDirection`, `has`, `getText`, the static `format` and `setPseudo`. The method `setSystemLanguages` hands it the languages of the system, which the plugin does at every change. The plugin `LocalizationPlugin` of `haylen/plugins/LocalizationPlugin.hpp` offers `loadFolder` and `getAssetPath`. They throw `std::invalid_argument` or `std::runtime_error` with the messages of Lua.
+The class `haylen::localization::Catalog` of `haylen/localization/Catalog.hpp` holds the catalog, and `engine.getService<haylen::plugins::LocalizationPlugin>().getCatalog()` returns the one of the running app. Its methods carry the names of the Lua functions: `add`, `setLanguage`, `followSystem`, `isFollowingSystem`, `getLanguage`, `setFallback`, `getFallback`, `getLanguages`, `findBestMatch`, the static `normalizeTag`, `getDirection`, `has`, `getText`, the static `format` and `setPseudo`. The method `setSystemLanguages` hands it the languages of the system, which the plugin does at every change. The plugin `LocalizationPlugin` of `haylen/plugins/LocalizationPlugin.hpp` offers `loadFolder` and `getAssetPath`. The class `haylen::localization::Calendar` of `haylen/localization/Calendar.hpp` answers the calendar functions with `getFirstDay`, `getDayName`, `getMonthName`, `getHourCycle` and `getDayPeriodName`, and adds `getDaysInMonth`, `getWeekday` and `isLeapYear`. They throw `std::invalid_argument` or `std::runtime_error` with the messages of Lua.
 
 ## Errors
 

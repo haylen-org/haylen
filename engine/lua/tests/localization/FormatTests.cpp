@@ -47,4 +47,15 @@ TEST(LocalizationFormatLuaTest, ReadsTheLanguageOptionInAnyFormOfItsTag) {
     EXPECT_NE(fixture.lua("localization.formatList({'a'}, {language = 'not a tag'})").find("The language tag \"not a tag\" is not valid."), std::string::npos);
 }
 
+TEST(LocalizationFormatLuaTest, ReadsTheCalendarOfEachLanguage) {
+    test::LuaFixture fixture;
+    fixture.runLua("localization = require('haylen.localization')");
+    EXPECT_EQ(fixture.lua("return localization.firstDay({language = 'en'}) .. ' ' .. localization.firstDay({language = 'de'}) .. ' ' .. localization.firstDay({language = 'ar'})"), "sunday monday saturday");
+    EXPECT_EQ(fixture.lua("local days = localization.dayNames({width = 'short', language = 'en'}) return #days .. ' ' .. days[1] .. ' ' .. days[2]"), "7 Sun Mon");
+    EXPECT_EQ(fixture.lua("local months = localization.monthNames({language = 'pt'}) return #months .. ' ' .. months[3]"), "12 março");
+    EXPECT_EQ(fixture.lua("return localization.hourCycle({language = 'en'}) .. ' ' .. localization.hourCycle({language = 'fr'})"), "h12 h23");
+    EXPECT_NE(fixture.lua("localization.dayNames({width = 'tiny'})").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("localization.firstDay({width = 'short'})").find("Unknown option \"width\"."), std::string::npos);
+}
+
 } // namespace haylen::lua::localization
