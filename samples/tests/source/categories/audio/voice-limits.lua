@@ -33,7 +33,7 @@ function VoiceLimits:enter()
     self.coins = {}
     self.time = 0
     self.terrain = assets.texture('tiled/tiles/terrain.png', {filter = 'linear', mipmaps = true})
-    self.slime = assets.load('sprites/atlases/slime.json', 'atlas', {filter = 'linear'})
+    self.slime = assets.load('sprites/atlases/slime.json', 'spriteAtlas2d', {filter = 'linear'})
     self:applyLimit()
     -- The line plays as the test opens, so the slime speaks until a burst tries to drown it.
     self:playLine()

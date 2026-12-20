@@ -256,7 +256,7 @@ TEST_F(FrameDataTest, ExposesFrameDataToLua) {
     // clang-format on
     EXPECT_EQ(fixture.lua("local animator = animation2d.newAnimator() animator:add('punch', punch) animator:play('punch') local ok, message = pcall(animator.update, animator, 0.1) return message:match('The animation.*')"), "The animation \"punch\" counts ticks, so it advances with \"step\".");
     EXPECT_EQ(fixture.lua("local anim = animation2d.fromGrid(sheet, {frameWidth = 32, frameHeight = 32, ticksPerFrame = 4}) anim:addEvent(2, 'step') return anim:frameData(2).events[1] .. ' ' .. anim:frameData(1).ticks"), "step 4");
-    EXPECT_EQ(fixture.lua("local atlas = assets.load('fighter.json', 'atlas') local frame = atlas:frame('punch 1') return frame.boxes[1].name .. ' ' .. frame.events[2] .. ' ' .. frame.pivot.y"), "hit whoosh 30.0");
+    EXPECT_EQ(fixture.lua("local atlas = assets.load('fighter.json', 'spriteAtlas2d') local frame = atlas:frame('punch 1') return frame.boxes[1].name .. ' ' .. frame.events[2] .. ' ' .. frame.pivot.y"), "hit whoosh 30.0");
 }
 
 } // namespace haylen::lua::animation2d

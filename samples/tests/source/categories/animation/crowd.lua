@@ -29,7 +29,7 @@ crowd:draw({layer = 1})  -- One draw call for the whole crowd.]]
 
 function Crowd:enter()
     -- The crowd draws far smaller than the frames are painted, so its texture keeps smaller copies to sample.
-    local atlas = assets.load('animation/fighter.json', 'atlas', AnimationTest.mipmapped)
+    local atlas = assets.load('animation/fighter.json', 'spriteAtlas2d', AnimationTest.mipmapped)
     self.punch = atlas:animation('punch')
     self.jab = atlas:animation('punch')
     self.jab.loop = 'once'

@@ -118,7 +118,7 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local particles2d = require('haylen.particles2d')
 
-local hero = assets.load('sprites/hero.png', 'imageShape')
+local hero = assets.load('sprites/hero.png', 'imageShape2d')
 local dissolve = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, shape = 'image', shapeImage = hero, colorFromImage = true, lifetime = {0.5, 1}, speed = {20, 80}, startSize = 4, endSize = 1})
 dissolve:burst(400)
 local snow = particles2d.newEmitter({texture = graphics.whiteTexture(), shape = 'rectangle', shapeSize = {960, 10}, direction = 1.5708, rate = 40, lifetime = 8, startSize = 4})

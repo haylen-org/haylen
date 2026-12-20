@@ -34,7 +34,7 @@ function HealthBarTest:enter()
     self.targets[2].name, self.targets[2].bar = 'Bunny', HealthBar.new(40, {width = 200, height = 26, tick = 0, hideWhenFull = true})
     self.targets[3].name, self.targets[3].bar = 'Rock', HealthBar.new(300, {width = 270, height = 30, tick = 50, shield = 80})
     self.boss = HealthBar.new(1000, {width = HealthBarTest.bossWidth, height = 38, tick = 100, layer = 4})
-    self.slime = assets.load('sprites/atlases/slime.json', 'atlas', {filter = 'linear'})
+    self.slime = assets.load('sprites/atlases/slime.json', 'spriteAtlas2d', {filter = 'linear'})
     -- The knight and the boss open wounded, so the colors of the share left show at once.
     self.targets[1].bar:setHealth(64)
     self.boss:setHealth(720)

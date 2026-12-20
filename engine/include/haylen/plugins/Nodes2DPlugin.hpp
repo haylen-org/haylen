@@ -9,7 +9,7 @@
 
 namespace haylen::plugins {
 
-// Registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread. It follows the trees that the app creates, so an app that redraws on change draws while the particles of a node live.
+// Registers the `prefab2d` asset type for `.prefab` files, which are checked on a worker thread. It follows the trees that the app creates, so an app that redraws on change draws while the particles of a node live.
 class Nodes2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.nodes2d.Nodes2D";

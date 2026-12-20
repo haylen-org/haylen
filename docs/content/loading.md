@@ -183,7 +183,7 @@ A preload group names assets that load together in the background, report their 
         "gameplay": [
             "maps/level-01.tmj",
             "images/characters/",
-            {"path": "sprites/hero.json", "type": "atlas"},
+            {"path": "sprites/hero.json", "type": "spriteAtlas2d"},
             "audio/effects/"
         ]
     }

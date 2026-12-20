@@ -81,7 +81,7 @@ TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
 
     (void)drawFrame(texture);
     EXPECT_TRUE(kinds.empty());
-    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds", "marks", "physics"}));
+    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "marks", "physics2d"}));
 
     plugin.setDrawing("marks", true);
     (void)drawFrame(texture);
@@ -101,7 +101,7 @@ TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
     drawer.disconnect();
     (void)drawFrame(texture);
     EXPECT_TRUE(kinds.empty());
-    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds", "physics"}));
+    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "physics2d"}));
 }
 
 // A drawer whose owner ended draws no more and leaves after the next canvas, while a drawer without an owner stays until its connection ends.
@@ -128,7 +128,7 @@ TEST_F(DebugDrawingTest, ADrawerWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) 
     EXPECT_TRUE(unownedDrawer.isConnected());
 
     unownedDrawer.disconnect();
-    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds", "physics"}));
+    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "physics2d"}));
 }
 
 // The bounds outline every textured quad and name each sprite after the path of the texture the assets loaded it from.
@@ -137,7 +137,7 @@ TEST_F(DebugDrawingTest, OutlinesSpritesWithTheNamesOfTheirTextures) {
     const std::size_t plain = drawFrame(texture);
     EXPECT_EQ(plain, 2U);
 
-    getPlugin().setDrawing("bounds", true);
+    getPlugin().setDrawing("bounds2d", true);
     const std::size_t outlined = drawFrame(texture);
     EXPECT_GT(outlined, plain + 2U * 4U + 2U * std::string("units/hero.png").size() / 2U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -159,7 +159,7 @@ TEST_F(DebugDrawingTest, DrawsThePhysicsWorldsOfLuaInWorldCanvases) {
     // clang-format on
     fixture.frames(1);
     const std::size_t screenOnly = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices;
-    getPlugin().setDrawing("physics", true);
+    getPlugin().setDrawing("physics2d", true);
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, screenOnly);
 
@@ -186,7 +186,7 @@ TEST_F(DebugDrawingTest, DrawsOnlyTheWorldsOfLiveOwners) {
     )");
     // clang-format on
     fixture.frames(1);
-    getPlugin().setDrawing("physics", true);
+    getPlugin().setDrawing("physics2d", true);
     fixture.frames(1);
     const std::size_t drawn = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices;
 
@@ -212,7 +212,7 @@ TEST_F(DebugDrawingTest, StopsDrawingAWorldOnceItIsDestroyed) {
     )");
     // clang-format on
     fixture.frames(1);
-    getPlugin().setDrawing("physics", true);
+    getPlugin().setDrawing("physics2d", true);
     fixture.frames(1);
     const std::size_t drawn = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices;
 
@@ -249,9 +249,9 @@ TEST_F(DebugDrawingTest, KeepsTheDrawingsOutOfCanvasesThatTurnThemOff) {
 
 TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
     fixture.runLua("debugging = require('haylen.debug') graphics2d = require('haylen.graphics2d')");
-    EXPECT_EQ(fixture.lua("return tostring(debugging.drawing('bounds')) .. ' ' .. #debugging.drawings() .. ' ' .. table.concat(debugging.drawingNames(), ',') .. ' ' .. debugging.drawKey()"), "false 0 bounds,physics f4");
-    EXPECT_EQ(fixture.lua("debugging.setDrawing('bounds', true) return tostring(debugging.drawing('bounds')) .. ' ' .. debugging.drawings()[1]"), "true bounds");
-    EXPECT_EQ(fixture.lua("debugging.setDrawing('bounds', false) debugging.setDrawing('paths', false) return tostring(debugging.drawing('bounds')) .. ' ' .. #debugging.drawings()"), "false 0");
+    EXPECT_EQ(fixture.lua("return tostring(debugging.drawing('bounds2d')) .. ' ' .. #debugging.drawings() .. ' ' .. table.concat(debugging.drawingNames(), ',') .. ' ' .. debugging.drawKey()"), "false 0 bounds2d,physics2d f4");
+    EXPECT_EQ(fixture.lua("debugging.setDrawing('bounds2d', true) return tostring(debugging.drawing('bounds2d')) .. ' ' .. debugging.drawings()[1]"), "true bounds2d");
+    EXPECT_EQ(fixture.lua("debugging.setDrawing('bounds2d', false) debugging.setDrawing('paths', false) return tostring(debugging.drawing('bounds2d')) .. ' ' .. #debugging.drawings()"), "false 0");
     EXPECT_EQ(fixture.lua("debugging.setDrawKey('f6') local key = debugging.drawKey() debugging.setDrawKey(nil) return key .. ' ' .. tostring(debugging.drawKey())"), "f6 nil");
 
     // clang-format off
@@ -267,15 +267,15 @@ TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
     )");
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return kinds[1] .. ' ' .. table.concat(debugging.drawingNames(), ',')"), "screen bounds,paths,physics");
-    EXPECT_EQ(fixture.lua("connection:disconnect() return table.concat(debugging.drawingNames(), ',')"), "bounds,physics");
+    EXPECT_EQ(fixture.lua("return kinds[1] .. ' ' .. table.concat(debugging.drawingNames(), ',')"), "screen bounds2d,paths,physics2d");
+    EXPECT_EQ(fixture.lua("connection:disconnect() return table.concat(debugging.drawingNames(), ',')"), "bounds2d,physics2d");
     EXPECT_NE(fixture.lua("debugging.addDrawer('', function() end)").find("a drawing needs a name"), std::string::npos);
     EXPECT_NE(fixture.lua("debugging.addDrawer('x', function() end, {after = 1})").find("Unknown option \"after\""), std::string::npos);
 }
 
 TEST(DebugDrawingConfigTest, StartsWithTheDrawingsOfTheHaylenJson) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Drawings", "identifier": "com.haylen.app.drawings", "debug": {"drawings": ["physics", "bounds"]}})"}});
-    EXPECT_EQ(fixture.engine().getService<haylen::plugins::DebugPlugin>().getDrawings(), (std::vector<std::string>{"bounds", "physics"}));
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Drawings", "identifier": "com.haylen.app.drawings", "debug": {"drawings": ["physics2d", "bounds2d"]}})"}});
+    EXPECT_EQ(fixture.engine().getService<haylen::plugins::DebugPlugin>().getDrawings(), (std::vector<std::string>{"bounds2d", "physics2d"}));
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"drawings": [""]}})")), std::invalid_argument);
 }
 

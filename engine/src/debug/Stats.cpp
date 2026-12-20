@@ -86,9 +86,10 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     counts.assetsCached = engine.getAssets().getCachedCount();
     counts.assetsPending = engine.getAssets().getPendingCount();
     counts.sockets = engine.getService<plugins::NetPlugin>().getOpenSocketCount();
-    counts.bodies = aliveOf("PhysicsBody2D") + aliveOf("PhysicsBody3D");
-    counts.contacts = aliveOf("PhysicsContact2D");
-    counts.particles = aliveOf("Particle");
+    counts.bodies2d = aliveOf("PhysicsBody2D");
+    counts.bodies3d = aliveOf("PhysicsBody3D");
+    counts.contacts2d = aliveOf("PhysicsContact2D");
+    counts.particles2d = aliveOf("Particle");
     layout = engine.getService<plugins::UiPlugin>().getContext().getLastLayoutStats();
 }
 

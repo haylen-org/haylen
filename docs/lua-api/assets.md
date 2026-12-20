@@ -31,12 +31,12 @@ The file extension picks the asset type, and the type decides what Lua receives.
 | `json` | `.json` | A plain Lua table, with objects as tables with string keys and arrays as sequences. | None. |
 | `sound` | `.wav`, `.ogg`, `.mp3`, `.flac` | Sound from [`haylen.audio`](audio.md). | The option `stream` reads the file in ranges while it plays instead of decoding it whole (default `false`). |
 | `image` | None, so load it with the type `'image'` | An `Image` of pixels on the CPU from [`haylen.graphics`](graphics.md#image). | None. |
-| `atlas` | None, so load it with the type `'atlas'` | A `SpriteAtlas` from [`haylen.animation2d`](animation2d.md). | The `filter`, `wrap` and `mipmaps` of its texture. |
-| `skeleton` | `.skeleton` | `SkeletonData` from [`haylen.animation2d`](animation2d.md#skeleton-files), with the atlas that the file names. | The `filter`, `wrap` and `mipmaps` of its atlas texture. |
-| `prefab` | `.prefab` | `Prefab` from [`haylen.nodes2d`](nodes2d.md#prefab), checked on a worker thread. | None. |
-| `particles` | `.particles` | A particle effect for `particles2d.newEmitter()` and `particles2d.newSystem()` from [`haylen.particles2d`](particles2d.md). | The `filter` and `wrap` of its textures, which replace the ones that the file names. |
-| `imageShape` | None, so load an image with the type `'imageShape'` | An `ImageShape` from [`haylen.particles2d`](particles2d.md#imageshape), the visible pixels of the image for the `image` shape of emitters. | The option `source` is the `{x, y, width, height}` part of the image to read, the whole image by default. The option `alphaThreshold` is the alpha that a pixel needs to count, `0.5` by default. |
-| `navmesh` | `.navmesh` | `NavMesh3D` from [`haylen.navigation3d`](navigation3d.md#navmesh3d), a baked navigation mesh that [`mesh:encode`](navigation3d.md#meshencode) wrote, checked and assembled on a worker thread. | None. |
+| `spriteAtlas2d` | None, so load it with the type `'spriteAtlas2d'` | A `SpriteAtlas` from [`haylen.animation2d`](animation2d.md). | The `filter`, `wrap` and `mipmaps` of its texture. |
+| `skeleton2d` | `.skeleton` | `SkeletonData` from [`haylen.animation2d`](animation2d.md#skeleton-files), with the atlas that the file names. | The `filter`, `wrap` and `mipmaps` of its atlas texture. |
+| `prefab2d` | `.prefab` | `Prefab` from [`haylen.nodes2d`](nodes2d.md#prefab), checked on a worker thread. | None. |
+| `particles2d` | `.particles` | A particle effect for `particles2d.newEmitter()` and `particles2d.newSystem()` from [`haylen.particles2d`](particles2d.md). | The `filter` and `wrap` of its textures, which replace the ones that the file names. |
+| `imageShape2d` | None, so load an image with the type `'imageShape2d'` | An `ImageShape` from [`haylen.particles2d`](particles2d.md#imageshape), the visible pixels of the image for the `image` shape of emitters. | The option `source` is the `{x, y, width, height}` part of the image to read, the whole image by default. The option `alphaThreshold` is the alpha that a pixel needs to count, `0.5` by default. |
+| `navMesh3d` | `.navmesh` | `NavMesh3D` from [`haylen.navigation3d`](navigation3d.md#navmesh3d), a baked navigation mesh that [`mesh:encode`](navigation3d.md#meshencode) wrote, checked and assembled on a worker thread. | None. |
 | `tiled` | `.tmj` | Tiled map data for `tiled.newMapRenderer()` from [`haylen.tiled`](tiled.md). | The `filter` and `wrap` of its tileset and layer images, and the `project` file whose classes fill in default members. |
 | `tiledWorld` | `.world` | A list of the maps of a Tiled world. | None. |
 | `tiledRules` | None, so load a rules file or a rule map with the type `'tiledRules'` | Automapping rules for `map:automap()` from [`haylen.tiled`](tiled.md#automapping). | The `filter` and `wrap` of the tileset images of its rule maps. |
@@ -62,7 +62,7 @@ local hero = assets.load('images/hero.png')
 local pixels = assets.load('images/tiles.png', nil, {filter = 'nearest', wrap = 'repeat'})
 local level = assets.load('data/level.json')
 local theme = assets.load('music/theme.ogg', 'sound', {stream = true})
-local atlas = assets.load('sprites/hero.json', 'atlas')
+local atlas = assets.load('sprites/hero.json', 'spriteAtlas2d')
 print(hero.width, hero.height, #level.enemies, theme.duration, #atlas:frameNames())
 ```
 
@@ -347,7 +347,7 @@ A group manifest is a table or a JSON file with a `groups` object. Each group is
     "island": [
       "maps/island.tmj",
       "images/units/",
-      {"path": "sprites/hero.json", "type": "atlas"},
+      {"path": "sprites/hero.json", "type": "spriteAtlas2d"},
       {"path": "music/island.ogg", "options": {"stream": true}}
     ]
   }
@@ -383,7 +383,7 @@ local assets = require('haylen.assets')
 assets.defineGroup('forest', {
     'maps/forest.tmj',
     'sfx/',
-    {path = 'sprites/wolf.json', type = 'atlas', options = {filter = 'nearest'}},
+    {path = 'sprites/wolf.json', type = 'spriteAtlas2d', options = {filter = 'nearest'}},
     {path = 'music/forest.ogg', options = {stream = true}},
 })
 ```
@@ -634,12 +634,12 @@ audio.playMusic(music)
 
 ### Sprite atlases
 
-Sprite atlases are JSON files in the hash or array layout, with frame tags and slices. They have no extension of their own, so pass the type `'atlas'`. The image path stored in the file is relative to the JSON file, and its frame tags become animations. [`haylen.animation2d`](animation2d.md) describes the atlas.
+Sprite atlases are JSON files in the hash or array layout, with frame tags and slices. They have no extension of their own, so pass the type `'spriteAtlas2d'`. The image path stored in the file is relative to the JSON file, and its frame tags become animations. [`haylen.animation2d`](animation2d.md) describes the atlas.
 
 ```lua
 local assets = require('haylen.assets')
 
-local hero = assets.load('sprites/hero.json', 'atlas', {filter = 'nearest'})
+local hero = assets.load('sprites/hero.json', 'spriteAtlas2d', {filter = 'nearest'})
 print(hero.texture.width, #hero:animationNames())
 ```
 

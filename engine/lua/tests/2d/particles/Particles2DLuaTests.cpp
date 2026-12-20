@@ -168,7 +168,7 @@ TEST(Particles2DLuaTest, CreatesSystemsTrailsAndImageShapes) {
         system:update(0.05)
         trail = particles2d.newTrail({lifetime = 0.5, minDistance = 5, widthStart = 10, colors = {'#FFFFFFFF', '#00FFFFFF'}, layer = 2, blend = 'additive'})
         for step = 1, 5 do trail.x = step * 10 trail:update(0.05) end
-        shape = assets.load('images/dot.png', 'imageShape', {source = {0, 0, 2, 4}})
+        shape = assets.load('images/dot.png', 'imageShape2d', {source = {0, 0, 2, 4}})
         sparkle = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0, speed = 0, shape = 'image', shapeImage = shape, shapeSize = {20, 40}})
         sparkle:burst(10)
     )");
@@ -199,15 +199,15 @@ TEST(Particles2DLuaTest, CreatesSystemsTrailsAndImageShapes) {
 
     EXPECT_EQ(fixture.lua("return shape.count .. ' ' .. shape.width .. ' ' .. shape.height .. ' ' .. tostring(sparkle.config.shapeImage == shape)"), "8 2.0 4.0 true");
     EXPECT_EQ(fixture.lua("local x = sparkle:particle(1).x return x >= -10 and x <= 10"), "true");
-    EXPECT_NE(fixture.lua("assets.load('images/faint.png', 'imageShape')").find("at least one pixel"), std::string::npos);
-    EXPECT_NE(fixture.lua("assets.load('images/dot.png', 'imageShape', {edge = 1})").find("edge"), std::string::npos);
-    EXPECT_EQ(fixture.lua("return assets.load('images/faint.png', 'imageShape', {alphaThreshold = 0.1}).count"), "4");
-    EXPECT_NE(fixture.lua("assets.load('images/dot.png', 'imageShape', {source = {0, 0, 2}})").find("The source of an image shape needs four numbers: x, y, width and height."), std::string::npos);
+    EXPECT_NE(fixture.lua("assets.load('images/faint.png', 'imageShape2d')").find("at least one pixel"), std::string::npos);
+    EXPECT_NE(fixture.lua("assets.load('images/dot.png', 'imageShape2d', {edge = 1})").find("edge"), std::string::npos);
+    EXPECT_EQ(fixture.lua("return assets.load('images/faint.png', 'imageShape2d', {alphaThreshold = 0.1}).count"), "4");
+    EXPECT_NE(fixture.lua("assets.load('images/dot.png', 'imageShape2d', {source = {0, 0, 2}})").find("The source of an image shape needs four numbers: x, y, width and height."), std::string::npos);
 
     // Options that C++ leaves out are the same as no options.
     haylen::assets::Manager& manager = fixture.engine().getAssets();
-    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::ImageShape>>("imageShape", "images/dot.png", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::ImageShape>>("imageShape", "images/dot.png"));
-    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::Effect>>("particles", "effects/spark.particles", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::Effect>>("particles", "effects/spark.particles"));
+    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::ImageShape>>("imageShape2d", "images/dot.png", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::ImageShape>>("imageShape2d", "images/dot.png"));
+    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::Effect>>("particles2d", "effects/spark.particles", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::Effect>>("particles2d", "effects/spark.particles"));
 }
 
 TEST(Particles2DLuaTest, LoadsEffectFilesForLua) {

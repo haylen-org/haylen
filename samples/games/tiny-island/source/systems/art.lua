@@ -41,7 +41,7 @@ function art.pack()
     end
     local builder = animation2d.newAtlasBuilder()
     for _, path in ipairs(packedAtlases) do
-        local atlas = awaited(assets.loadAsync(path .. '.json', 'atlas', art.options))
+        local atlas = awaited(assets.loadAsync(path .. '.json', 'spriteAtlas2d', art.options))
         builder:addAtlas(path .. '/', atlas, awaited(assets.loadAsync(path .. '.png', 'image')))
     end
     packed = awaited(builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}))

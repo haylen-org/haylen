@@ -781,7 +781,7 @@ void AppConfig::readDebug(const Json& section, AppConfig& config) {
         for (const std::string& name : items) {
             const std::optional<debug::StatsDisplay::Item> item = core::EnumNames<debug::StatsDisplay::Item>::fromName(name);
             if (!item) {
-                throw std::invalid_argument("The \"debug.statsItems\" item \"" + name + "\" in \"haylen.json\" is unknown. It is \"frameRate\", \"drawCalls\", \"geometry\", \"memory\", \"counters\", \"physics\", \"particles\" or \"audio\".");
+                throw std::invalid_argument("The \"debug.statsItems\" item \"" + name + "\" in \"haylen.json\" is unknown. It is \"frameRate\", \"drawCalls\", \"geometry\", \"memory\", \"counters\", \"physics2d\", \"physics3d\", \"particles2d\" or \"audio\".");
             }
 
             config.debug.statsItems.push_back(*item);

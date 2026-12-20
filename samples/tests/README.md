@@ -401,7 +401,7 @@ Particle emitters from Lua tables, effect files and composite effects: weather, 
 | `PRT-023` | Collision | Sparks that bounce, stick or die on a floor, balls inside the walls of an area and drops that hit the bodies of a physics world given with "setCollisionWorld". |  |
 | `PRT-024` | Bounds and draw order | Rain that dies at the ground with "bounds", snow that wraps around a box, and smoke drawn "oldestFirst" next to "newestFirst". |  |
 | `PRT-025` | Shapes and direction modes | The shapes "ellipse", "rectangleEdge", "arc", "polygon" and "polyline" turned and thickened, the four direction modes, and a polyline that follows the cursor through "setShapePoints". |  |
-| `PRT-026` | Image shapes | A hero sprite read as an "imageShape" that sparkles on its visible pixels and breaks apart into pieces in its own colors with "colorFromImage". |  |
+| `PRT-026` | Image shapes | A hero sprite read as an "imageShape2d" that sparkles on its visible pixels and breaks apart into pieces in its own colors with "colorFromImage". |  |
 | `PRT-027` | Moving emitters | Exhaust that inherits the velocity of a spaceship that flies a figure eight until the cursor moves and then follows it, trails by "rate" and by "rateOverDistance", and the "scale" and "rotation" of an emitter on sliders. |  |
 | `PRT-028` | Delays and burst cycles | A launch whose parts start in sequence with "delay", and crackles, sputters and pulses from bursts with cycles, intervals, probabilities and count ranges. |  |
 | `PRT-029` | Sub-emitters | Rain that splashes where it dies, fireworks whose stars crackle when they die, debris that raises dust at every hit and comets that leave dust while they live, with "inheritColor" and "inheritVelocity". |  |

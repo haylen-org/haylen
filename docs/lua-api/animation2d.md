@@ -48,15 +48,15 @@ The function `animation2d.fromFrames` takes frame data as tables, `anim:addEvent
 
 ## Atlas files
 
-A sprite atlas is a JSON file in the hash or array layout, with frame tags and slices, together with the image it describes. Load it with the `atlas` asset type of [`haylen.assets`](assets.md). The type has no file extension of its own, so always name it. The result is a [`SpriteAtlas`](#spriteatlas).
+A sprite atlas is a JSON file in the hash or array layout, with frame tags and slices, together with the image it describes. Load it with the `spriteAtlas2d` asset type of [`haylen.assets`](assets.md). The type has no file extension of its own, so always name it. The result is a [`SpriteAtlas`](#spriteatlas).
 
-The optional options table takes the texture options `filter` (`'nearest'` or `'linear'`, default `'nearest'`), `wrap` (`'clamp'`, `'repeat'` or `'mirror'`, default `'clamp'`) and `mipmaps` (default `false`). Mipmaps keep smaller copies of the image for frames drawn far smaller than they are painted, such as a crowd. Any other key raises `Unknown option "<key>".` The atlas image shares the texture cache, so `atlas.texture` is the same texture that `assets.texture` returns for that image with the same options. The call `assets.loadAsync('ui/hero.json', 'atlas'):await()` loads it without blocking, inside a coroutine.
+The optional options table takes the texture options `filter` (`'nearest'` or `'linear'`, default `'nearest'`), `wrap` (`'clamp'`, `'repeat'` or `'mirror'`, default `'clamp'`) and `mipmaps` (default `false`). Mipmaps keep smaller copies of the image for frames drawn far smaller than they are painted, such as a crowd. Any other key raises `Unknown option "<key>".` The atlas image shares the texture cache, so `atlas.texture` is the same texture that `assets.texture` returns for that image with the same options. The call `assets.loadAsync('ui/hero.json', 'spriteAtlas2d'):await()` loads it without blocking, inside a coroutine.
 
 ```lua
 local assets = require('haylen.assets')
 
-local atlas = assets.load('ui/hero.json', 'atlas')
-local smooth = assets.load('ui/hero.json', 'atlas', {filter = 'linear'})
+local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
+local smooth = assets.load('ui/hero.json', 'spriteAtlas2d', {filter = 'linear'})
 ```
 
 The JSON file supports these fields:
@@ -508,7 +508,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local atlas = assets.load('units/archer.json', 'atlas')
+local atlas = assets.load('units/archer.json', 'spriteAtlas2d')
 local archer = graphics2d.newSprite(atlas.texture, {x = 300, y = 400})
 local animator = animation2d.newAnimator()
 animator:add('shoot', atlas:animation('shoot'))
@@ -584,7 +584,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local atlas = assets.load('units/villager.json', 'atlas')
+local atlas = assets.load('units/villager.json', 'spriteAtlas2d')
 local crowd = animation2d.newAnimatedBatch(atlas.texture, {walk = atlas:animation('walk'), idle = atlas:animation('idle')})
 for index = 1, 2000 do
     crowd:add({x = math.random(0, 4000), y = math.random(0, 3000), animation = index % 3 == 0 and 'idle' or 'walk', speed = 0.8 + math.random() * 0.4})
@@ -691,7 +691,7 @@ local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local atlas = assets.load('units/soldier.json', 'atlas')
+local atlas = assets.load('units/soldier.json', 'spriteAtlas2d')
 local army = animation2d.newAnimatedBatch(atlas.texture, {march = atlas:animation('march'), fall = atlas:animation('fall')})
 army:reserve(500)
 for index = 1, 500 do
@@ -825,7 +825,7 @@ local assets = require('haylen.assets')
 local scene = require('haylen.scene')
 
 local graph = animation2d.newStateGraph('animation/villager.graph.json')
-local atlas = assets.load('units/villager.json', 'atlas')
+local atlas = assets.load('units/villager.json', 'spriteAtlas2d')
 local crowd = animation2d.newAnimatedBatch(atlas.texture, {idle = atlas:animation('idle'), walk = atlas:animation('walk')})
 crowd:add({x = 100, y = 100})
 local villager = graph:newPlayer(crowd, {sprite = 1})
@@ -860,7 +860,7 @@ Creates [`SkeletonData`](#skeletondata) from a description table in the [`.skele
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 
-local atlas = assets.load('animation/puppet.json', 'atlas')
+local atlas = assets.load('animation/puppet.json', 'spriteAtlas2d')
 local data = animation2d.newSkeletonData({
     bones = {{name = 'root'}, {name = 'body', parent = 'root', y = -40}},
     slots = {{name = 'body', bone = 'body', attachment = 'body'}},
@@ -1102,7 +1102,7 @@ async.spawn(function()
     builder:add('coin', assets.loadAsync('items/coins.png', 'image'):await(), {0, 0, 32, 32})
     local items = builder:build({padding = 2, trim = true})
     for _, name in ipairs({'knight', 'archer'}) do
-        local atlas = assets.loadAsync('units/' .. name .. '.json', 'atlas', {filter = 'linear'}):await()
+        local atlas = assets.loadAsync('units/' .. name .. '.json', 'spriteAtlas2d', {filter = 'linear'}):await()
         builder:addAtlas(name .. '/', atlas, assets.loadAsync('units/' .. name .. '.png', 'image'):await())
     end
     local packed = builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}):await()
@@ -1112,7 +1112,7 @@ end)
 
 ## SpriteAtlas
 
-A `SpriteAtlas` holds the named frames, animations and nine-slices of an atlas, from `assets.load(path, 'atlas')`, `builder:build` or `atlas:subset`. Two atlas values compare equal with `==` when they are the same atlas.
+A `SpriteAtlas` holds the named frames, animations and nine-slices of an atlas, from `assets.load(path, 'spriteAtlas2d')`, `builder:build` or `atlas:subset`. Two atlas values compare equal with `==` when they are the same atlas.
 
 ### Properties
 
@@ -1136,7 +1136,7 @@ Returns the names of the nine-slices made from slices, sorted.
 local assets = require('haylen.assets')
 local log = require('haylen.log')
 
-local atlas = assets.load('ui/hero.json', 'atlas')
+local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
 log.info('Frames: ' .. table.concat(atlas:frameNames(), ', '))
 log.info('Animations: ' .. table.concat(atlas:animationNames(), ', '))
 log.info('Slices: ' .. table.concat(atlas:sliceNames(), ', '))
@@ -1157,7 +1157,7 @@ Returns `true` when the atlas has a nine-slice made from the slice `name`.
 ```lua
 local assets = require('haylen.assets')
 
-local atlas = assets.load('ui/hero.json', 'atlas')
+local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
 print(atlas:hasFrame('hero 0'), atlas:hasAnimation('walk'), atlas:hasSlice('panel'), atlas:hasSlice('missing'))
 ```
 
@@ -1180,7 +1180,7 @@ Describes the frame `name` with a table of these fields. An unknown name raises 
 ```lua
 local assets = require('haylen.assets')
 
-local atlas = assets.load('ui/hero.json', 'atlas')
+local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
 local frame = atlas:frame('hero 0')
 print(frame.source.width, frame.offset.x, frame.originalSize.x, frame.duration, #frame.boxes, #frame.events)
 ```
@@ -1193,7 +1193,7 @@ Returns a copy of the `Animation` made from the tag `name`. An unknown name rais
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 
-local atlas = assets.load('ui/hero.json', 'atlas')
+local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
 local animator = animation2d.newAnimator()
 animator:add('walk', atlas:animation('walk'))
 animator:play('walk')
@@ -1208,7 +1208,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local atlas = assets.load('ui/hero.json', 'atlas')
+local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
 local panel = atlas:slice('panel')
 
 scene.push({
@@ -1227,7 +1227,7 @@ Returns the source `Rect` of the frame `name` in the atlas image. An unknown nam
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 
-local atlas = assets.load('ui/hero.json', 'atlas')
+local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
 local icon = graphics2d.newSprite(atlas.texture, {source = atlas:source('hero 1'), x = 64, y = 64})
 ```
 
@@ -1239,7 +1239,7 @@ Shows the frame `name` on `sprite` and sets its texture, source, width, height a
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 
-local atlas = assets.load('ui/hero.json', 'atlas')
+local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
 local sprite = graphics2d.newSprite(atlas.texture, {x = 300, y = 200})
 atlas:apply(sprite, 'hero 0')
 ```
@@ -1251,7 +1251,7 @@ Returns a `SpriteAtlas` of the frames, animations and slices whose names start w
 ```lua
 local assets = require('haylen.assets')
 
-local atlas = assets.load('units/army.json', 'atlas')
+local atlas = assets.load('units/army.json', 'spriteAtlas2d')
 local knight = atlas:subset('knight/')
 print(knight:hasAnimation('run'), knight.texture == atlas.texture)
 ```
@@ -1263,7 +1263,7 @@ Builds an `Animation` that shows the named frames in order at a fixed rate. The 
 ```lua
 local assets = require('haylen.assets')
 
-local atlas = assets.load('ui/hero.json', 'atlas')
+local atlas = assets.load('ui/hero.json', 'spriteAtlas2d')
 local blink = atlas:animationFromFrames({'hero 1', 'hero 2', 'hero 1'}, {framesPerSecond = 6, loop = 'once'})
 print(blink.duration)
 ```

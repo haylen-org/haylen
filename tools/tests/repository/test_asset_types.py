@@ -1,0 +1,61 @@
+import re
+
+from tests.support.engine_sources import EngineSources
+
+
+class AssetTypesTest:
+    """Every asset type of the engine is added by the plugin that owns the value it hands out, in the plugin source of that plugin, and its name is `camelCase` with the dimension of the context of its plugin, such as `spriteAtlas2d` of `haylen.animation2d`."""
+
+    REGISTRATION = re.compile(r"\b(?:addType|replaceType)<(?P<types>.*?)>\(\{\s*\.name\s*=\s*\"(?P<name>[^\"]*)\"", re.DOTALL)
+    PLUGIN_ID = re.compile(r'\bsetId\(\s*"haylen\.(?P<context>[a-z0-9]+)"')
+    NAMESPACE = re.compile(r"\b(?!std::)(?P<namespace>[a-z][a-z0-9]*)::")
+    NAME = re.compile(r"[a-z][A-Za-z0-9]*")
+    PLUGIN_SOURCE = re.compile(r"engine/src/plugins/\w+Plugin\.cpp")
+    ENGINE_CODE = ("engine/src/", "engine/lua/src/")
+    # The plain JSON of a file belongs to the core, which has no plugin, so the content plugin that delivers the files of the package adds its type.
+    CORE_VALUES = {"content": "core"}
+
+    @staticmethod
+    def registrations() -> list[tuple[str, str | None, str, str]]:
+        found = []
+        for path, text in EngineSources.read().items():
+            if not path.startswith(AssetTypesTest.ENGINE_CODE):
+                continue
+            plugin = AssetTypesTest.PLUGIN_ID.search(text)
+            context = plugin.group("context") if plugin else None
+            for match in AssetTypesTest.REGISTRATION.finditer(text):
+                found.append((path, context, match.group("name"), match.group("types")))
+        return found
+
+    @staticmethod
+    def owner(types: str) -> str | None:
+        namespace = AssetTypesTest.NAMESPACE.search(types)
+        return namespace.group("namespace") if namespace else None
+
+    def test_finds_the_asset_types_of_the_engine(self):
+        names = {name for _, _, name, _ in AssetTypesTest.registrations()}
+        assert {"texture", "font", "spriteAtlas2d", "navMesh3d"} <= names
+
+    def test_only_the_plugin_that_owns_a_value_adds_its_asset_type(self):
+        wrong = []
+        for path, context, name, types in AssetTypesTest.registrations():
+            owner = AssetTypesTest.owner(types)
+            if not AssetTypesTest.PLUGIN_SOURCE.fullmatch(path) or context is None:
+                wrong.append(f'{path} adds the asset type "{name}" outside the source of a plugin')
+            elif owner not in (context, AssetTypesTest.CORE_VALUES.get(context)):
+                wrong.append(f'{path} adds the asset type "{name}" of the context "{owner}" in the plugin "haylen.{context}"')
+        assert wrong == [], f"These asset types are added outside the plugin that owns their value: {sorted(wrong)}."
+
+    def test_every_asset_type_is_camel_case_with_the_dimension_of_its_plugin(self):
+        wrong = []
+        for path, context, name, _ in AssetTypesTest.registrations():
+            dimension = context[-2:] if context is not None and context.endswith(("2d", "3d")) else None
+            if not AssetTypesTest.NAME.fullmatch(name):
+                wrong.append(f'{path} adds the asset type "{name}", which is not camelCase')
+            elif dimension is not None and not name.endswith(dimension):
+                wrong.append(f'{path} adds the asset type "{name}" without the dimension "{dimension}" of its plugin')
+        assert wrong == [], f"These asset types break the grammar of the asset types: {sorted(wrong)}."
+
+    def test_reads_the_owner_of_a_value_past_the_standard_library(self):
+        assert AssetTypesTest.owner("std::shared_ptr<animation2d::SpriteAtlas>, DecodedAtlas, animation2d::SpriteAtlas") == "animation2d"
+        assert AssetTypesTest.owner("std::shared_ptr<const core::Json>, core::Json, core::Json") == "core"

@@ -139,7 +139,7 @@ void OverlayWindow::drawResources() {
 
     ImGui::TextWrapped("%s", voices.c_str());
 
-    ImGui::TextWrapped("Bodies %llu, contacts %llu, particles %llu", static_cast<unsigned long long>(counts.bodies), static_cast<unsigned long long>(counts.contacts), static_cast<unsigned long long>(counts.particles));
+    ImGui::TextWrapped("Bodies 2D %llu, contacts 2D %llu, bodies 3D %llu, particles 2D %llu", static_cast<unsigned long long>(counts.bodies2d), static_cast<unsigned long long>(counts.contacts2d), static_cast<unsigned long long>(counts.bodies3d), static_cast<unsigned long long>(counts.particles2d));
 
     // A pool that fills up makes the next GPU object fail, so the bar turns red past nine tenths.
     for (const graphics::Device::Pool& pool : stats.pools) {

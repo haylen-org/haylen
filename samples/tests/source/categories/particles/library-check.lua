@@ -22,7 +22,7 @@ function LibraryCheck:init(entry)
     LibraryCheck.super.init(self, entry)
     self.paths = {}
     for _, path in ipairs(assets.list(LibraryCheck.folder)) do
-        if assets.typeForPath(path) == 'particles' then
+        if assets.typeForPath(path) == 'particles2d' then
             self.paths[#self.paths + 1] = path
         end
     end
