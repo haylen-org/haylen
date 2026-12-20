@@ -2,4 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The library declares only what every app needs to run. The permissions belong to the manifest of the app, and the provider of plugins and the activity of links to the libraries `haylen-plugins` and `haylen-links`, which only apps with plugins and links bring. -->
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <application>
+        <!-- The expedited job of the holds of the time in the background, which only the system binds to through the permission that protects every job service. -->
+        <service android:name="dev.haylen.HaylenBackgroundHolds" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
 </manifest>
