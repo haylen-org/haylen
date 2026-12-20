@@ -336,6 +336,44 @@ TEST_F(AccessibilityTreeTest, DescribesScrollsAndCollectionsAsScrollAreas) {
     EXPECT_EQ(get("Item 1").parent, results.id);
 }
 
+// An interactive cell of a collection is one element whose label merges the texts of its parts, which a screen reader reads as selected and activates as a press does, and the open rows of a tree table read as expanded.
+TEST_F(AccessibilityTreeTest, ReadsEachInteractiveCellAsOneElement) {
+    // clang-format off
+    fixture.runLua(R"(
+        gui = ui.mount(ui.column{gap = 0,
+            ui.collection{id = 'list', height = 200, gap = 0, selection = 'single', accessibilityLabel = 'Results', onSelect = function(event) picked = event.item end,
+                types = {row = {template = ui.row{height = 60, ui.label{part = 'title', bind = {text = 'title'}}, ui.label{part = 'price', bind = {text = 'price'}}}}}},
+            ui.treeTable{id = 'files', height = 200, expanded = {'docs'}, columns = {{key = 'name', text = 'Name'}}, items = {
+                {id = 'docs', name = 'Docs', children = {{id = 'guide', name = 'Guide'}}},
+                {id = 'music', name = 'Music', children = {{id = 'song', name = 'Song'}}},
+            }},
+        }, {placement = 'screen'})
+        gui:collection('list'):setItems({{id = 'tools', title = 'Tools', price = '4.50'}, {id = 'paint', title = 'Paint', price = '2.00'}})
+    )");
+    // clang-format on
+    fixture.frames(3);
+
+    const Element& tools = get("Tools, 4.50");
+    EXPECT_EQ(tools.role, Element::Role::Button);
+    EXPECT_EQ(tools.actions, Element::Focus | Element::Activate);
+    EXPECT_EQ(tools.parent, get("Results").id);
+    EXPECT_FALSE(tools.has(Element::Selected));
+    EXPECT_EQ(find("Tools"), nullptr);
+    EXPECT_EQ(find("4.50"), nullptr);
+
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = tools.id, .action = Element::Activate});
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return picked"), "tools");
+    EXPECT_TRUE(get("Tools, 4.50").has(Element::Selected));
+    EXPECT_FALSE(get("Paint, 2.00").has(Element::Selected));
+
+    EXPECT_TRUE(get("Docs").has(Element::Expanded));
+    EXPECT_EQ(get("Docs").role, Element::Role::Button);
+    EXPECT_FALSE(get("Guide").has(Element::Expanded));
+    EXPECT_FALSE(get("Music").has(Element::Expanded));
+    EXPECT_EQ(find("Song"), nullptr);
+}
+
 // A link of a rich text is an element of its own inside the text, read by the words it covers, which a screen reader activates as a tap does.
 TEST_F(AccessibilityTreeTest, ReadsAndActivatesTheLinksOfRichText) {
     // clang-format off

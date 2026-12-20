@@ -50,6 +50,10 @@ class AccessibilityTree final {
     void beginGroup(const Context& context, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
     void endGroup();
 
+    // Wrap a part of the component being drawn that is one element whose descendants' labels merge into its own, such as a row of a collection, which a screen reader reads and activates whole through the focus target of the part, while the tree is enabled. The texts drawn inside it make no elements of their own, and the other elements inside it are its children.
+    void beginMerged(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::uint8_t states);
+    void endMerged();
+
     // Adds a part of the component being drawn as an element of its own, with the focus target that its actions reach, while the tree is enabled.
     void addPart(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
 

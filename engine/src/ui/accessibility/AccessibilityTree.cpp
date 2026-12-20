@@ -2,6 +2,7 @@
 
 #include <array>
 #include <charconv>
+#include <string>
 #include <utility>
 
 #include "haylen/ui/Component.hpp"
@@ -116,6 +117,56 @@ void AccessibilityTree::beginGroup(const Context& context, std::uint64_t id, con
 
 void AccessibilityTree::endGroup() {
     levels.pop_back();
+}
+
+void AccessibilityTree::beginMerged(const Context& context, ImGuiID target, const math::Rect& bounds, Element::Role role, std::uint8_t states) {
+    const std::size_t before = count;
+    addPart(context, target, bounds, role, {}, states);
+    if (count == before) {
+        levels.push_back({.hidden = !levels.empty() && levels.back().hidden});
+        return;
+    }
+
+    levels.push_back({.element = before});
+}
+
+// Each text inside the merged element joins its label in the order it drew and leaves the tree, while the elements that it held move to the merged element, and the other elements stay in their order, keeping their storage for the next frame.
+void AccessibilityTree::endMerged() {
+    const Level level = levels.back();
+    levels.pop_back();
+    if (!level.element) {
+        return;
+    }
+
+    const std::size_t merged = *level.element;
+    std::size_t kept = merged + 1;
+    for (std::size_t index = merged + 1; index < count; ++index) {
+        Element& inner = elements[index];
+        if (inner.role != Element::Role::Text || inner.actions != 0) {
+            if (kept != index) {
+                std::swap(elements[kept], inner);
+                std::swap(targets[kept], targets[index]);
+                std::swap(buttons[kept], buttons[index]);
+            }
+
+            ++kept;
+            continue;
+        }
+
+        std::string& label = elements[merged].label;
+        if (!label.empty() && !inner.label.empty()) {
+            label.append(", ");
+        }
+
+        label.append(inner.label);
+        for (std::size_t later = index + 1; later < count; ++later) {
+            if (elements[later].parent == inner.id) {
+                elements[later].parent = elements[merged].id;
+            }
+        }
+    }
+
+    count = kept;
 }
 
 void AccessibilityTree::addPart(const Context& context, ImGuiID target, const math::Rect& bounds, Element::Role role, std::string_view label, std::uint8_t states) {
