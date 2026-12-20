@@ -1,0 +1,162 @@
+# 🧰 Tools
+
+This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, and the timeline, which lays clips and keys along tracks of time under a playhead. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
+
+## Data grids
+
+A [`dataGrid`](../lua-api/ui.md#uidatagridproperties) is a collection whose rows its columns make. Each column names the field of an item that it shows with its `key`, so the app writes no template. The app gives the grid its list with `setItems` or `setPages` of the [`UiCollection`](../lua-api/ui.md#uicollection) that `gui:collection(id)` returns, as it gives a collection its items. The grid binds only the rows in view and reuses their cells, so a grid of a hundred thousand rows costs about what a grid of a hundred does, and scrolling it allocates no memory once its cells exist.
+
+The rows count from 1 under the header. The grid never orders or filters its rows itself. A press on a sortable title reports `sort`, and typing into the field of a filterable column reports `filter`. The app keeps its data in the order and with the filter that the person asks for, sets its list again and tells the header which column and direction it shows. A grid over a server that sorts and filters on its side asks for its pages in the new order the same way.
+
+```lua
+local ui = require('haylen.ui')
+
+local players = {}
+for index = 1, 100000 do
+    players[index] = {id = 'p' .. index, name = 'Player ' .. index, points = (index * 7919) % 10000}
+end
+
+local shown = players
+
+local function sortPlayers(event)
+    table.sort(shown, function(a, b)
+        if event.descending then
+            return a[event.column] > b[event.column]
+        end
+        return a[event.column] < b[event.column]
+    end)
+    event.gui:collection('players'):setItems(shown)
+    event.gui:set('players', {sortColumn = event.column, sortDescending = event.descending})
+end
+
+local function filterPlayers(event)
+    shown = {}
+    for _, player in ipairs(players) do
+        if player.name:find(event.text, 1, true) then
+            shown[#shown + 1] = player
+        end
+    end
+    event.gui:collection('players'):setItems(shown)
+end
+
+local gui = ui.mount(ui.dataGrid{id = 'players', height = 640, onSort = sortPlayers, onFilter = filterPlayers, columns = {
+    {key = 'name', text = 'Player', width = 220, pin = 'start', filterable = true},
+    {key = 'points', text = 'Points', type = 'number', width = 140},
+}})
+gui:collection('players'):setItems(players)
+```
+
+### Columns
+
+Columns with a `width` keep it, and the others share the rest of the grid, each one no narrower than its `minWidth`. When the columns are wider than the grid, the columns that are not pinned scroll sideways under a sideways wheel, the trackpad, a finger and the arrows, and fade along the edges past which they continue. A column with `pin = 'start'` stays at the start of every row while the others scroll, as the names of a table of scores do, and needs a `width`.
+
+The person changes the columns with the pointer. A drag of the end of a title resizes its column, and a drag of a title moves its column among the other columns of its group, the pinned columns or the others. The grid shows each change at once and reports it, `resizeColumn` with the new `width` and `moveColumn` with the new place of the column as `index`, from one. The property `columns` of the node holds the columns as the person left them, so an app that keeps the layout of its grid between runs saves `gui:get(id).columns` and gives it back. A column with `resizable = false` or `movable = false` keeps its width or its place.
+
+### Cells and editing
+
+A column shows the value of its field as text, unless its `type` says otherwise. A `'number'` column shows numbers at the end of its cells, a `'check'` column shows a check mark for a boolean, and a `'choice'` column shows one of its `options`. A column with `editable = true` lets the person change its cells in place:
+
+- A press on the mark of a check cell turns it.
+- A press on a text, number or choice cell that is already selected, or on any cell of a grid that selects nothing, opens a field over the cell, or the list of the options of a choice column. Accept does the same on the focused cell.
+- Enter ends the editing and reports the new value, and so does leaving the field. A value equal to the one the cell started from reports nothing, and a number column keeps its field open while its text does not read as a number.
+
+Each edit reports `edit` with the `item` id, its `index`, the `column`, and the new value as `text`, `number` or `checked`. The grid shows the value of the list, so the app writes the new value into its item and updates it.
+
+```lua
+local ui = require('haylen.ui')
+
+local tasks = {
+    {id = 't1', name = 'Paint the boat', hours = 3, state = 'Open', done = false},
+    {id = 't2', name = 'Fix the sail', hours = 5, state = 'Started', done = false},
+}
+
+local gui
+gui = ui.mount(ui.dataGrid{id = 'tasks', height = 400, selection = 'single', selectionUnit = 'cell', onEdit = function(event)
+    local task = tasks[event.index]
+    if event.checked ~= nil then
+        task[event.column] = event.checked
+    else
+        task[event.column] = event.number or event.text
+    end
+    gui:collection('tasks'):replace(event.index, task)
+end, columns = {
+    {key = 'name', text = 'Task', editable = true},
+    {key = 'hours', text = 'Hours', type = 'number', editable = true, width = 100},
+    {key = 'state', text = 'State', type = 'choice', options = {'Open', 'Started', 'Done'}, editable = true, width = 140},
+    {key = 'done', text = 'Done', type = 'check', editable = true, width = 80},
+}})
+gui:collection('tasks'):setItems(tasks)
+```
+
+### Selection
+
+A grid selects whole rows, as a collection does, unless its `selectionUnit` is `'cell'`. A grid of cells selects one cell of a row: a press selects its cell, `select` reports the key of its column as `column` next to the item, and the property `selectedColumn` holds it. Up and down move the focus between the rows, and left and right move it along the cells of the focused row in the order the columns show, scrolling the columns that are not pinned so the focused cell shows whole. In a grid of rows, left and right scroll its columns sideways instead.
+
+## Tree tables
+
+A [`treeTable`](../lua-api/ui.md#uitreetableproperties) holds nested items in its property `items`, like a `tree`, and shows them in the columns of a data grid, which it resizes, moves, pins and filters the same way. It lists the rows of the items that show as the items of its collection. Opening an item adds the rows of its children below it, and the rows that stay keep their cells, their selection and the focus. Since the open items decide which rows exist, its `UiCollection` reads and moves the view but never takes a list.
+
+An item whose children live elsewhere, such as the folders of a disk or the records of a server, sets `hasChildren = true` and leaves out its `children`. When it opens, a row with a spinner shows under it, and the table reports `load` with the id of the item once. The app loads the children in the background and gives them in the item through `items`, and the row that loads gives way to them. An item that closes, or whose children arrive, may be asked for again.
+
+```lua
+local ui = require('haylen.ui')
+local timer = require('haylen.timer')
+
+-- The folders that a server would answer with, which the table asks for one at a time.
+local server = {
+    music = {{id = 'music/rain', name = 'Rain'}, {id = 'music/sea', name = 'Sea'}},
+    maps = {{id = 'maps/island', name = 'Island'}},
+}
+
+local items = {
+    {id = 'music', name = 'Music', hasChildren = true},
+    {id = 'maps', name = 'Maps', hasChildren = true},
+}
+
+local gui
+gui = ui.mount(ui.treeTable{id = 'files', height = 480, items = items, columns = {{key = 'name', text = 'Name'}}, onLoad = function(event)
+    timer.after(0.5, function()
+        for _, item in ipairs(items) do
+            if item.id == event.item then
+                item.children = server[item.id]
+            end
+        end
+        gui:set('files', {items = items})
+    end)
+end})
+```
+
+## Timelines
+
+A [`timeline`](../lua-api/ui.md#uitimelineproperties) lays out time from zero to its `duration` in seconds, as an editor of animation, sound or video does. A ruler of seconds runs along the top, each track takes a row below it with its label on the side where the UI starts, and the playhead marks the `time`. A track holds clips, which span a time from their `start` for a `length`, and keys, which mark one `time`.
+
+The person edits the timeline with the pointer:
+
+- A press or a drag on the ruler moves the playhead, and reports `seek` with the new `time`. A tap on an empty place of a lane does the same.
+- A drag of a clip moves it along its track and onto the track under the pointer, and reports `moveClip` with its new `track` and `start`.
+- A drag of either end of a clip changes that end alone, and reports `resizeClip` with its new `start` and `length`.
+- A drag of a key moves it along its track, and reports `moveKey` with its new `time`.
+
+Every move snaps to whole steps of `snap` seconds, when it is set, and stays within the duration. The timeline shows each change at once, and its property `tracks` holds the tracks as the person left them. A `zoom` above 1 makes the lanes that many times longer than the timeline, and they then scroll under the wheel, the trackpad and a finger, while the labels stay. With the focus, up and down pick the clips and keys in the order of their times, left and right move the one picked by one step of `snap`, or by a hundredth of the duration without one, and move the playhead while nothing is picked. Screen readers read the timeline as a slider of the playhead, with the text of each clip and key.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.timeline{id = 'cut', duration = 30, snap = 0.5, zoom = 2, text = 'Cutscene', tracks = {
+    {id = 'camera', text = 'Camera', clips = {
+        {id = 'wide', start = 0, length = 8, text = 'Wide shot'},
+        {id = 'close', start = 8, length = 6, text = 'Close up', color = '#FFE0A030'},
+    }},
+    {id = 'sound', text = 'Sound', keys = {{id = 'thunder', time = 12, text = 'Thunder'}}},
+}, onSeek = function(event)
+    print('The playhead is at ' .. event.time .. ' seconds.')
+end, onMoveClip = function(event)
+    print('The clip ' .. event.clip .. ' starts at ' .. event.start .. ' on ' .. event.track .. '.')
+end})
+
+gui:set('cut', {time = 4})
+```
+
+## Kinds of your own
+
+A C++ plugin builds a kind of its own on the collection the same way the data grid and the tree table do. It derives from `ui::Collection`, describes the properties it keeps with `describeBehavior` and `describeItems`, gives the collection the types it generates with `setTypes`, and paints over its cells and takes their presses through `paintCell` and `takePress`. The virtualization, the pools, the selection, the focus, the scrolling and the events stay those of the collection, and the values that the bindings of a cell read come from `ui::CollectionSource::readValue`, which writes into a value that the cell keeps, so a source that scrolls past its rows allocates nothing.

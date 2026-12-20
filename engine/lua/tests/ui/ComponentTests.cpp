@@ -385,6 +385,31 @@ TEST_F(ComponentTest, TakesTheSeriesOfAChartFromLua) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+TEST_F(ComponentTest, TakesTheTracksOfATimelineFromLuaAndReportsItsMoves) {
+    // clang-format off
+    getLuaFixture().runLua(R"(
+        ui = require('haylen.ui')
+        gui = ui.mount(ui.column{ui.timeline{id = 'cut', duration = 20, snap = 0.5,
+            onSeek = function(event) seeked = event.time end,
+            onMoveClip = function(event) moved = event.clip .. ' ' .. event.track .. ' ' .. event.start end,
+            tracks = {{id = 'video', text = 'Video', clips = {{id = 'shot', start = 4, length = 2, text = 'Shot', color = '#FF2E7D32'}}}, {id = 'cues', keys = {{id = 'cue', time = 9}}}}}}, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("local tracks = gui:get('cut').tracks return #tracks .. ' ' .. tracks[1].clips[1].id .. ' ' .. tracks[1].clips[1].color .. ' ' .. tostring(tracks[2].keys[1].time == 9)"), "2 shot #FF2E7D32 true");
+
+    // The first arrow only shows the ring of the focus, and the next ones act.
+    getLuaFixture().runLua("gui:command('cut', 'focus')");
+    frames(2);
+    key(haylen::input::Key::Right);
+    key(haylen::input::Key::Right);
+    key(haylen::input::Key::Down);
+    key(haylen::input::Key::Right);
+    EXPECT_EQ(getLuaFixture().lua("return seeked .. ', ' .. moved .. ', ' .. gui:get('cut').tracks[1].clips[1].start"), "0.5, shot video 4.5, 4.5");
+    EXPECT_NE(getLuaFixture().lua("gui:set('cut', {tracks = {{id = 'video', clips = {{id = 'long', start = 19, length = 2}}}}})").find("The property \"tracks\" of a \"timeline\" leaves the clip \"long\" past the end of \"duration\"."), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 // Typing reports only numbers inside the range, and the end of the editing brings any other number into it. Text that is not a finite number changes nothing. The value shows centered, so a click on the field lands inside it and End moves the caret past it.
 TEST_F(ComponentTest, CommitsTypedNumbersInsideTheRange) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "numberField", "id": "count", "value": 20, "min": 10, "max": 100}]})");

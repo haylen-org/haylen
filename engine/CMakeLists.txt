@@ -948,6 +948,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/text/PageHeader.cpp
   src/ui/components/text/RichText.cpp
   src/ui/components/text/SectionTitle.cpp
+  src/ui/components/tools/Timeline.cpp
   src/ui/components/touch/PointerTracker.cpp
   src/ui/components/touch/TouchButton.cpp
   src/ui/components/touch/TouchStick.cpp
