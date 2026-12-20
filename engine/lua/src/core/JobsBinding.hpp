@@ -4,9 +4,11 @@
 
 struct lua_State;
 
-namespace haylen::lua::core {
-
+namespace haylen::lua {
 class Jobs;
+}
+
+namespace haylen::lua::core {
 
 // Installs `haylen.jobs`, which starts Lua jobs and lets them pause at checkpoints.
 class JobsBinding final {
@@ -22,7 +24,7 @@ class JobsBinding final {
     // Its address marks the yields that come from `jobs.checkpoint`.
     inline static char checkpointKey = 0;
 
-    [[nodiscard]] static Jobs& getJobs(lua_State* L);
+    [[nodiscard]] static lua::Jobs& getJobs(lua_State* L);
     static int spawn(lua_State* L);
     static int checkpoint(lua_State* L);
     static int setBudget(lua_State* L);

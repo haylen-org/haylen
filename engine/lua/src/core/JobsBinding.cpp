@@ -19,7 +19,7 @@
 
 namespace haylen::lua::core {
 
-Jobs& JobsBinding::getJobs(lua_State* L) {
+lua::Jobs& JobsBinding::getJobs(lua_State* L) {
     return Runtime::getEngine(L).getService<ScriptPlugin>().getJobs();
 }
 
