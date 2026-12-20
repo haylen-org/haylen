@@ -1,11 +1,18 @@
 #include <gtest/gtest.h>
 
-#include <functional>
+#include <algorithm>
 #include <map>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/assets/Manager.hpp"
+#include "haylen/assets/Source.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "support/FakeAssetSource.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -73,10 +80,9 @@ TEST_F(GltfLuaTest, RaisesTheSentencesOfTheReader) {
 
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     // clang-format off
-    assets.setAvailability({
-        .isLocal = [](std::string_view path) { return path != "cube/cube.bin"; },
-        .acquire = [](std::vector<std::string>, haylen::assets::Manager::GroupProgress, std::function<void(std::string)> done) { done("The download failed."); },
-    });
+    const haylen::core::Connection source = assets.addSource(std::make_shared<test::FakeAssetSource>(
+        [](std::string_view path) { return path != "cube/cube.bin"; },
+        [](std::vector<std::string>, haylen::assets::Source::Progress, haylen::assets::Source::Completion) {}), {});
     // clang-format on
     EXPECT_NE(fixture.lua("gltf.read('cube/cube.gltf')").find("The asset \"cube/cube.bin\" is not on the device yet"), std::string::npos);
 }
@@ -87,15 +93,15 @@ TEST_F(GltfLuaTest, ReadsAsynchronouslyAfterTheFilesComeOntoTheDevice) {
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     std::vector<std::string> delivered;
     std::vector<std::vector<std::string>> requests;
+    haylen::core::JobSystem& jobs = fixture.engine().getJobs();
     // clang-format off
-    assets.setAvailability({
-        .isLocal = [&delivered](std::string_view path) { return std::ranges::find(delivered, path) != delivered.end(); },
-        .acquire = [&delivered, &requests](std::vector<std::string> paths, haylen::assets::Manager::GroupProgress, std::function<void(std::string)> done) {
+    const haylen::core::Connection source = assets.addSource(std::make_shared<test::FakeAssetSource>(
+        [&delivered](std::string_view path) { return std::ranges::find(delivered, path) != delivered.end(); },
+        [&delivered, &requests, &jobs](std::vector<std::string> paths, haylen::assets::Source::Progress, haylen::assets::Source::Completion done) {
             requests.push_back(paths);
             delivered.insert(delivered.end(), paths.begin(), paths.end());
-            done("");
-        },
-    });
+            jobs.postToFrame([done = std::move(done)] { done(""); });
+        }), {});
     fixture.runLua(R"(
         gltf = require('haylen.gltf')
         async = require('async')

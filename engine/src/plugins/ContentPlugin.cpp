@@ -1,6 +1,11 @@
 #include "plugins/ContentPlugin.hpp"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "content/UpdateScreen.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -30,6 +35,7 @@ ContentPlugin::~ContentPlugin() = default;
 // The update screen takes the input of the player and the back button while it shows, so neither leaves the app nor reaches it.
 void ContentPlugin::start(core::Engine& engine) {
     engine.getContent().start();
+    engine.getAssets().addSource(std::make_shared<AssetSource>(engine.getContent()), getLifetime());
 
     // The plain data files of the content, which reload in place, so every holder of one reads the changed document.
     // clang-format off
@@ -85,6 +91,22 @@ void ContentPlugin::requestFrames(core::Engine& engine, const core::Plugin::Stag
     if (isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
+}
+
+bool ContentPlugin::AssetSource::isLocal(std::string_view path) const {
+    return manager.isLocal(path);
+}
+
+void ContentPlugin::AssetSource::acquire(std::vector<std::string> paths, Progress progress, Completion done) {
+    // clang-format off
+    manager.acquire(paths, [progress = std::move(progress)](const content::ContentManager::Progress& brought) {
+        if (progress) {
+            progress(brought.totalBytes == 0 ? 1.0F : static_cast<float>(brought.receivedBytes) / static_cast<float>(brought.totalBytes));
+        }
+    }, [done = std::move(done)](std::optional<content::Error> error) {
+        done(error ? error->what() : std::string());
+    });
+    // clang-format on
 }
 
 bool ContentPlugin::isMoving() const {

@@ -265,7 +265,7 @@ void Manager::startLoad(Request request, Waiter waiter) {
 
     // An asset whose bytes are not on the device comes down first, and then loads like any other.
     // clang-format off
-    availability.acquire({loading->path}, {}, [this, owner = lifetime.getLifetime(), loading, key, source](const std::string& error) {
+    acquire({loading->path}, {}, [this, owner = lifetime.getLifetime(), loading, key, source](const std::string& error) {
         if (owner.isEnded()) {
             return;
         }
@@ -443,7 +443,7 @@ void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(st
     }
 
     // clang-format off
-    availability.acquire(std::move(missing), {}, [owner = lifetime.getLifetime(), callback = std::move(callback)](const std::string& error) {
+    acquire(std::move(missing), {}, [owner = lifetime.getLifetime(), callback = std::move(callback)](const std::string& error) {
         if (!owner.isEnded()) {
             callback(error);
         }
@@ -451,12 +451,25 @@ void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(st
     // clang-format on
 }
 
-void Manager::setAvailability(Availability value) {
-    availability = std::move(value);
+core::Connection Manager::addSource(std::shared_ptr<Source> value, core::Lifetime owner) {
+    std::erase_if(sources, [](const std::shared_ptr<SourceLink>& link) { return !link->isConnected(); });
+    const std::shared_ptr<SourceLink>& link = sources.emplace_back(std::make_shared<SourceLink>(std::move(value), std::move(owner)));
+    return core::Connection(link);
+}
+
+Source* Manager::findSource() const {
+    const auto answering = std::ranges::find_if(sources.rbegin(), sources.rend(), [](const std::shared_ptr<SourceLink>& link) { return link->isConnected() && !link->isBlocked(); });
+    return answering == sources.rend() ? nullptr : (*answering)->source.get();
 }
 
 bool Manager::isLocal(std::string_view path) const {
-    return !availability.isLocal || availability.isLocal(path);
+    const Source* source = findSource();
+    return source == nullptr || source->isLocal(path);
+}
+
+// Only paths that the source does not hold reach it, so a source answers every call that reaches here.
+void Manager::acquire(std::vector<std::string> paths, Source::Progress progress, Source::Completion done) const {
+    findSource()->acquire(std::move(paths), std::move(progress), std::move(done));
 }
 
 void Manager::requireLocal(std::string_view path) const {
@@ -525,7 +538,7 @@ void Manager::readAsync(std::string path, std::optional<std::pair<std::uint64_t,
     }
 
     // Bytes that are not on the device come down first, as for any asynchronous load.
-    availability.acquire({path}, {}, [owner = lifetime.getLifetime(), read, done](const std::string& error) {
+    acquire({path}, {}, [owner = lifetime.getLifetime(), read, done](const std::string& error) {
         if (owner.isEnded()) {
             return;
         }
@@ -675,7 +688,7 @@ void Manager::preload(std::string_view name, GroupProgress progress, GroupComple
 
     group.downloadShare = 0.5F;
     // clang-format off
-    availability.acquire(missing, [this, groupName, generation](float fraction) {
+    acquire(missing, [this, groupName, generation](float fraction) {
         Group& target = groups.at(groupName);
         if (target.generation == generation) {
             target.downloaded = fraction;

@@ -336,6 +336,55 @@ if assets.hasType('tiled') then
 end
 ```
 
+## Sources
+
+A source tells the assets which files are on the device and brings the others, such as the files of a catalog that a script downloads from a server of the app. The content plugin is the source of every app, as [delivery](../content/loading.md#delivery) describes, and a source added later answers in its place while it lives.
+
+### assets.addSource(source, options)
+
+Adds a source and returns a [`Connection`](signal.md#connection) that removes it. The last source added that lives answers, so once it ends the source before it answers again, and without any source every file is on the device. The table `source` holds two functions:
+
+| Key | Function | Meaning |
+| --- | --- | --- |
+| `isLocal` | `isLocal(path)` | Returns `true` when the file of the path is on the device and `false` when it must be brought first. It runs on every load, so keep it as cheap as a table lookup. |
+| `acquire` | `acquire(paths, progress, done)` | Brings the files of the list `paths`, calls `progress(share)` with the share brought from `0` to `1` as often as it likes, and then `done()` once they are on the device, or `done(reason)` with the sentence that says why they are not. |
+
+A synchronous load of a file that `isLocal` holds off the device fails, and `assets.loadAsync`, `assets.preload` and the files that a loader reads call `acquire` first. What `progress` and `done` report reaches the loads in a later turn of the frame, even when `acquire` calls them at once. A load fails with the reason of `done`, with the error of an `acquire` that raises one, and when the script lets go of `done` without calling it. The table `options` takes `owner`, whose end removes the source, and any other key raises `Unknown option "<key>".`.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+-- The module of the app that downloads the files of its catalog and returns a promise.
+local catalog = require('catalog')
+
+local plugin = {}
+local downloaded = {}
+
+function plugin:start()
+    assets.addSource({
+        isLocal = function(path)
+            return not path:find('^catalog/') or downloaded[path] == true
+        end,
+        acquire = function(paths, progress, done)
+            async.spawn(function()
+                local _, failure = catalog.download(paths, progress):await()
+                if failure then
+                    done('The catalog could not download: ' .. tostring(failure))
+                    return
+                end
+
+                for _, path in ipairs(paths) do
+                    downloaded[path] = true
+                end
+                done()
+            end)
+        end,
+    }, {owner = self})
+end
+
+return plugin
+```
+
 ## Preload groups
 
 A preload group names a set of assets that load together in the background and are released together. Groups suit loading screens and levels: preload the group of the next level, show progress while it loads, and unload the group of the previous level. The [loading guide](../content/loading.md#preload-groups) shows groups at work with scenes.
@@ -740,6 +789,11 @@ end
 | `Font data is not a valid TrueType or OpenType font.` | A `.ttf` or `.otf` file has no glyphs, no character map, no outlines or no ascender above its descender, as the [text guide](../graphics/text.md#fonts-from-any-package) explains. |
 | `The face of a TrueType font is an index from 0.` | The `face` of a font is negative. |
 | `The font data holds <count> faces, so it has no face <face>.` | The `face` of a font is past the faces of its collection. |
+| `An asset source needs the function "isLocal", which tells whether the file of an asset is on the device.` | The table of `assets.addSource` has no function `isLocal`. |
+| `An asset source needs the function "acquire", which brings the files of the assets that are not on the device.` | The table of `assets.addSource` has no function `acquire`. |
+| `The function "isLocal" of an asset source must return true or false.` | The function `isLocal` of a source returned another value, which fails the load that asked. |
+| `The function "done" of an asset source answers its request once.` | A script called `done` of one request a second time. |
+| `The asset source let go of its request without calling "done", so the assets it was asked for did not arrive.` | A script dropped the `done` of a request without calling it, which fails the loads that wait for it. |
 | `The upload budget cannot be negative.` | The budget of `assets.setUploadBudget` is below `0`. |
 | `The asset group "<name>" is not defined.` | A group function names a group that was never defined. |
 | `Unknown key "<key>" in the asset group manifest.` | A manifest has a key other than `groups`. |
