@@ -5,12 +5,14 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -44,6 +46,28 @@ haylen::core::Json AssetsBinding::readOptions(lua_State* L, int index) {
 
     luaL_checktype(L, index, LUA_TTABLE);
     return lua::JsonConverter::read(L, index);
+}
+
+// Copies the table without the options of the load, so the type reads only its own.
+haylen::core::Json AssetsBinding::readTypeOptions(lua_State* L, int index) {
+    const int table = lua_absindex(L, index);
+    lua_newtable(L);
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+        const bool own = lua_type(L, -2) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, -2) == kOwnerOption;
+        if (own) {
+            lua_pop(L, 1);
+            continue;
+        }
+
+        lua_pushvalue(L, -2);
+        lua_insert(L, -2);
+        lua_rawset(L, -4);
+    }
+
+    haylen::core::Json options = lua::JsonConverter::read(L, -1);
+    lua_pop(L, 1);
+    return options;
 }
 
 std::string AssetsBinding::readType(lua_State* L, int typeIndex, std::string_view path) {
@@ -152,11 +176,27 @@ int AssetsBinding::load(lua_State* L) {
     return 1;
 }
 
-// Returns a promise that resolves with the asset, for use with `:await()` inside `async.run` or `async.spawn`.
+// Returns a promise that resolves with the asset, for use with `:await()` inside `async.run` or `async.spawn`. The `owner` of the options cancels the load when it ends, and without one the load takes the default owner, which in development is the module that loads at its top level.
 int AssetsBinding::loadAsync(lua_State* L) {
     const std::string path = lua::Stack::read<std::string>(L, 1);
     const std::string type = readType(L, 2, path);
-    getForms(L).loadAsync(L, type, path, readOptions(L, 3));
+    haylen::core::Json options = haylen::core::Json::object();
+    int owner = 0;
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        options = readTypeOptions(L, 3);
+        if (lua_getfield(L, 3, kOwnerOption.data()) != LUA_TNIL) {
+            lua::Owners::checkOwner(L, -1);
+            owner = lua_gettop(L);
+        }
+    }
+
+    if (owner == 0) {
+        owner = lua::Owners::pushDefault(L);
+    }
+
+    const haylen::core::Lifetime cancellation = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
+    getForms(L).loadAsync(L, type, path, options, cancellation);
     return 1;
 }
 
