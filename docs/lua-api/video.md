@@ -29,9 +29,9 @@ scene.push({
 
 ## Functions
 
-### video.load(path, options)
+### video.load(file, options)
 
-Returns a [`Video`](#video) of the file at `path`, relative to `content/`. The video opens in the background and reports `ready` once it can play, or `error` when it cannot. A file of the [content](content.md) that is not on the device yet downloads first. The video lives until its owner ends or `clip:release()` releases it. The table `options` is optional:
+Returns a [`Video`](#video) of `file`, a [`VideoFile`](#videofile) that [`assets.load`](assets.md#assetsloadpath-type-options) returned or the path of a file relative to `content/`. A path loads the asset `video` of the file at once, through [`haylen.assets`](assets.md), so a file of the [content](content.md) that is not on the device yet fails with the error of the asset, and `video.loadAsync` downloads it first. The video opens its decoder in the background and reports `ready` once it can play, or `error` when it cannot. The video lives until its owner ends or `clip:release()` releases it. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ Returns a [`Video`](#video) of the file at `path`, relative to `content/`. The v
 | `processMode` | string | `'inherit'` | Whether the pause of the game holds the video, its picture and its sound. The modes `'inherit'` and `'pausable'` hold it, `'whenPaused'` plays only while the game is paused, `'always'` never holds it and `'disabled'` always does. |
 | `owner` | table or userdata | the default owner | Releases the video when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. |
 
-A path that does not exist raises `The video "<path>" does not exist.`, an unknown option raises `Unknown option "<key>".`, and a bus that the mixer does not have raises `The audio bus "<bus>" does not exist.`. A rate out of range raises `The rate of a video must be from 0.25 to 4.`, and a negative volume raises `The volume of a video must be zero or positive.`.
+A path that no asset loads raises the error of the asset, such as `The package file "<package>/content/<path>" was not found.`, an unknown option raises `Unknown option "<key>".`, and a bus that the mixer does not have raises `The audio bus "<bus>" does not exist.`. A rate out of range raises `The rate of a video must be from 0.25 to 4.`, and a negative volume raises `The volume of a video must be zero or positive.`.
 
 ```lua
 local video = require('haylen.video')
@@ -52,9 +52,9 @@ local video = require('haylen.video')
 local background = video.load('videos/sea.mp4', {autoplay = true, loop = true, muted = true, bus = 'ambience', processMode = 'always'})
 ```
 
-### video.loadAsync(path, options)
+### video.loadAsync(file, options)
 
-Takes the arguments of `video.load` and returns a promise. The promise resolves with the `Video` once it is ready, or rejects with the reason it failed. A video that its owner releases before it is ready leaves the promise unsettled, as the tasks of that owner end with it.
+Takes the arguments of `video.load` and returns a promise. A path loads the asset `video` of the file in the background, so a file of the content that is not on the device downloads first. The promise resolves with the `Video` once it is ready, or rejects with the reason it failed, such as the error of an asset that did not load. A video that its owner releases before it is ready leaves the promise unsettled, as the tasks of that owner end with it.
 
 ```lua
 local async = require('async')
@@ -72,13 +72,14 @@ end)
 
 ## Video
 
-A `Video` is a video file that plays into a texture. The functions `video.load` and `video.loadAsync` return it. Two video values compare equal with `==` when they refer to the same video.
+A `Video` is a video file that plays into a texture. The functions `video.load` and `video.loadAsync` return it. Two video values compare equal with `==` when they refer to the same video. A video holds its file, so in development a change of the file opens the video again at the time it shows, playing or paused as it was, with its last frame on screen until the frame of that time arrives, and without a second `ready`. A video that failed tries the changed file again.
 
 ### Properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `texture` | Texture | read | The picture, transparent until the first frame shows. It keeps its handle when the video loops or seeks. |
+| `file` | [`VideoFile`](#videofile) or `nil` | read | The file the video plays, or `nil` while the asset of its path still loads in the background. |
 | `width`, `height` | integer | read | The size of the picture in pixels, 0 until the video is ready. |
 | `duration` | number | read | The length in seconds, 0 until the video is ready. |
 | `time` | number | read and write | The time the playback is at, in seconds. It stops at the duration, where the video waits for its last frame before it ends, so it never depends on how fast the decoder runs. Setting it seeks. |
@@ -189,6 +190,21 @@ clip:on('ended', function()
 end)
 ```
 
+## VideoFile
+
+A `VideoFile` is the asset `video` of a file of the package, which [`assets.load`](assets.md#assetsloadpath-type-options) and [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options) return for the extensions `.mp4`, `.m4v`, `.mov` and `.webm`, or for any file with the type `'video'`. It holds no decoded frame, since a video streams its file from the package as it plays, so loading it only brings the file onto the device and keeps it there while a value or a video holds it. Many videos may play one file at once, each at its own time. Its one property, `path`, is the path of the file relative to `content/`, and two values of one file compare equal with `==`.
+
+```lua
+local assets = require('haylen.assets')
+local video = require('haylen.video')
+
+local file = assets.load('videos/waves.mp4')
+local left = video.load(file, {autoplay = true, loop = true, muted = true})
+local right = video.load(file, {autoplay = true, loop = true})
+right.time = 2
+print(file.path, left.file == right.file)
+```
+
 ## Events
 
 The method [`clip:on`](#cliponevent-fn-options) listens to these events, which reach Lua on the frame thread.
@@ -224,7 +240,6 @@ end)
 
 | Message | Cause |
 | --- | --- |
-| `The video "<path>" does not exist.` | The package has no file at the path of `video.load` or `video.loadAsync`. |
 | `Unknown option "<key>".` | The options of `video.load`, `video.loadAsync` or `clip:on` hold another key. |
 | `The rate of a video must be from 0.25 to 4.` | The option or property `rate` is out of range. |
 | `The volume of a video must be zero or positive.` | The option or property `volume` is negative. |
@@ -235,10 +250,11 @@ end)
 
 ## C++
 
-The class `graphics::Video` plays a video into its texture, with the decoder of `haylen.platform.VideoDecoder` that the platform opens for its file. The `video` plugin creates the videos of the package with `VideoPlugin::create`, which lends the file to the service `haylen.platform.VideoDecoders` on a worker of the I/O pool, keeps each video current at the start of every frame and stops it with `VideoPlugin::release`. The signals `ready`, `ended` and `failed` of a video run on the frame thread.
+The class `graphics::Video` plays a video into its texture, with the decoder of `haylen.platform.VideoDecoder` that the platform opens for its file. The asset `video` of the graphics plugin hands out the `std::shared_ptr<graphics::VideoFile>` of a file. The `video` plugin creates a video with `VideoPlugin::create`, from a file that the assets loaded or from a path whose asset it loads in the background. It lends the file to the service `haylen.platform.VideoDecoders` on a worker of the I/O pool, keeps each video current at the start of every frame, opens the videos of a file again with `Video::reopen` when the assets report `AssetReloaded` for it, and stops a video with `VideoPlugin::release`. The signals `ready`, `ended` and `failed` of a video run on the frame thread.
 
 ```cpp
-std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::plugins::VideoPlugin>().create(engine, "videos/intro.mp4", {.autoplay = true});
+const auto file = engine.getAssets().load<std::shared_ptr<haylen::graphics::VideoFile>>("video", "videos/intro.mp4");
+std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::plugins::VideoPlugin>().create(engine, file, {.autoplay = true});
 const haylen::core::Connection ended = video->ended.connect([] { haylen::core::Log::info("The intro video ended."); });
 ```
 

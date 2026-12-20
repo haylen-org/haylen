@@ -28,7 +28,7 @@ scene.push({
 
 Video decoding is heavy work, so the engine keeps it off the frame thread. These steps run for each video.
 
-1. [`video.load`](../lua-api/video.md#videoloadpath-options) returns at once with a video in the state `'loading'`. A file of the [content](../content/loading.md) that is not on the device yet downloads first.
+1. [`video.load`](../lua-api/video.md#videoloadfile-options) takes the file as the asset `video` of [`haylen.assets`](../lua-api/assets.md), a [`VideoFile`](../lua-api/video.md#videofile), and returns at once with a video in the state `'loading'`. The asset reads nothing of the file, which streams as the video plays, and it follows the rules of the [content](../content/loading.md) like every asset: a file that is not on the device yet fails a synchronous load, and [`video.loadAsync`](../lua-api/video.md#videoloadasyncfile-options) downloads it first.
 2. The decoder of the platform opens the file on the I/O pool, the threads of the engine for slow input and output. The native decoders read the file from the package by range, so a video inside a zip or a protected release plays without a copy on disk, while a browser receives the whole file.
 3. Once the decoder knows the size and the length, the video reports the event `ready`.
 4. While the video plays, the task pool decodes a few frames and a little sound ahead of the current time.
@@ -36,7 +36,7 @@ Video decoding is heavy work, so the engine keeps it off the frame thread. These
 
 The engine ships no decoder. Each platform decodes with its own media framework, which knows the video hardware of the device and adds nothing to the size of the app. The cost is that the formats differ from one platform to another, as [Formats and platforms](#formats-and-platforms) explains.
 
-A video that loads while a scene shows needs no special care. To start a scene only once its clip is ready, load it with [`video.loadAsync`](../lua-api/video.md#videoloadasyncpath-options) in the `load` hook of the scene, which awaits the promise behind the loading view.
+A video that loads while a scene shows needs no special care. To start a scene only once its clip is ready, load it with [`video.loadAsync`](../lua-api/video.md#videoloadasyncfile-options) in the `load` hook of the scene, which awaits the promise behind the loading view.
 
 ```lua
 local scene = require('haylen.scene')
@@ -57,6 +57,19 @@ function Cutscene:enter()
 end
 
 scene.push(Cutscene)
+```
+
+## Changes of the file in development
+
+A video holds its file, so in development a change of the file reaches every video that plays it. The assets report that the file reloaded, and the video plugin opens each of those videos again at the time it shows, playing or paused as it was. Its last frame stays on screen until the frame of that time arrives, and it reports no second `ready`. A video that failed, such as a file that the platform could not decode, tries the changed file again.
+
+```lua
+local video = require('haylen.video')
+
+local loop = video.load('videos/menu-loop.mp4', {autoplay = true, loop = true, muted = true})
+loop:on('error', function(error)
+    print('Save the video again to retry it: ' .. error.message)
+end)
 ```
 
 ## Drawing the picture

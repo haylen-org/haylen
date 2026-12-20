@@ -13,7 +13,7 @@ class Device;
 
 namespace haylen::plugins {
 
-// The built-in plugin `haylen.graphics`, which owns the asset types of the graphics that both dimensions draw: `texture`, `image`, `colorLut`, `shader` and `vectorImage`, whose typed loads hand out a `graphics::Texture`, a `graphics::Image`, a `graphics::Texture`, a `graphics::Shader` and a `graphics::VectorImage`. It provides the external textures of the engine, which it uploads at the start of every frame before the update.
+// The built-in plugin `haylen.graphics`, which owns the asset types of the graphics that both dimensions draw: `texture`, `image`, `colorLut`, `shader`, `vectorImage` and `video`, whose typed loads hand out a `graphics::Texture`, a `graphics::Image`, a `graphics::Texture`, a `graphics::Shader`, a `graphics::VectorImage` and a `graphics::VideoFile`. It provides the external textures of the engine, which it uploads at the start of every frame before the update.
 class GraphicsPlugin final : public core::Plugin {
   public:
     void define(core::PluginDefinition& definition) override;
@@ -32,6 +32,7 @@ class GraphicsPlugin final : public core::Plugin {
     void addColorLuts(assets::Manager& assets, graphics::Device& device);
     void addShaders(assets::Manager& assets, graphics::Device& device);
     void addVectorImages(assets::Manager& assets);
+    void addVideos(assets::Manager& assets);
 
     graphics::ExternalTextures externalTextures;
 };

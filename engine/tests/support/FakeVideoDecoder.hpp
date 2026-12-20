@@ -23,6 +23,9 @@ class FakeVideoDecoder final : public platform::NativeVideoDecoder {
         std::vector<double> seeks;
         std::vector<std::string> controls;
         int framesRead = 0;
+
+        // How many decoders the test opened, which a test that counts them increments.
+        int opened = 0;
         double clock = 0.0;
 
         // How far the sound decoded, as of the last read of sound.

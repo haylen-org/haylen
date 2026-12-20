@@ -6,6 +6,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/graphics/Video.hpp"
+#include "haylen/graphics/VideoFile.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -17,14 +18,22 @@ template <> struct Type<haylen::graphics::Video> {
     using Storage = std::shared_ptr<haylen::graphics::Video>;
 };
 
+template <> struct Type<haylen::graphics::VideoFile> {
+    static constexpr const char* name = "haylen.VideoFile";
+    using Storage = std::shared_ptr<haylen::graphics::VideoFile>;
+};
+
 } // namespace haylen::lua
 
 namespace haylen::lua::graphics {
 
-// Installs `haylen.video`, which plays video files of the package into textures, and the `Video` class.
+// Installs `haylen.video`, which plays video files of the package into textures, the `Video` class and the `VideoFile` class of the asset `video`.
 class VideoBinding final {
   public:
     static void install(lua_State* L);
+
+    // Pushes the file of the asset `video`.
+    static void pushFile(lua_State* L, const std::shared_ptr<haylen::graphics::VideoFile>& file);
 
   private:
     // Releases the video when its owner ends.
@@ -48,7 +57,8 @@ class VideoBinding final {
     static constexpr std::array<std::string_view, 8> kLoadOptions{"bus", "volume", "muted", "loop", "rate", "autoplay", "processMode", "owner"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 
-    [[nodiscard]] static std::shared_ptr<haylen::graphics::Video> create(lua_State* L);
+    // Makes the video of the file or the path at index 1 with the options at index 2. A path loads its asset at once, or in the background with `background`, which downloads a file that is not on the device first.
+    [[nodiscard]] static std::shared_ptr<haylen::graphics::Video> create(lua_State* L, bool background);
 
     static int load(lua_State* L);
     static int loadAsync(lua_State* L);
@@ -58,6 +68,8 @@ class VideoBinding final {
     static int release(lua_State* L);
     static int on(lua_State* L);
     static int getTexture(lua_State* L);
+    static int getFile(lua_State* L);
+    static int getPath(lua_State* L);
     static int getWidth(lua_State* L);
     static int getHeight(lua_State* L);
     static int getDuration(lua_State* L);

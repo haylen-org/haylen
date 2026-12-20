@@ -3,8 +3,10 @@
 #include <lua.hpp>
 
 #include <string>
+#include <string_view>
 #include <utility>
 
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -27,9 +29,8 @@ void VideoBinding::Release::disconnect() {
     video.reset();
 }
 
-// Reads `path` and the options at index 2, and ties the video to its owner, which releases it when it ends.
-std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L) {
-    const auto path = lua::Stack::read<std::string>(L, 1);
+// Ties the video to its owner, which releases it when it ends.
+std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L, bool background) {
     haylen::graphics::Video::Options options;
     int owner = 0;
     if (!lua_isnoneornil(L, 2)) {
@@ -52,7 +53,17 @@ std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L) {
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::plugins::VideoPlugin>().create(engine, path, options);
+    haylen::plugins::VideoPlugin& videos = engine.getService<haylen::plugins::VideoPlugin>();
+    std::shared_ptr<haylen::graphics::Video> video;
+    if (lua::Userdata::test<haylen::graphics::VideoFile>(L, 1) != nullptr) {
+        video = videos.create(engine, lua::Userdata::checkShared<haylen::graphics::VideoFile>(L, 1), options);
+    } else if (background) {
+        video = videos.create(engine, lua::Stack::read<std::string_view>(L, 1), options);
+    } else {
+        const auto path = lua::Stack::read<std::string>(L, 1);
+        video = videos.create(engine, engine.getAssets().load<std::shared_ptr<haylen::graphics::VideoFile>>("video", path), options);
+    }
+
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<Release>(lua::Runtime::getMainThread(L), video));
     }
@@ -62,7 +73,7 @@ std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L) {
 
 // Returns a video that loads in the background, which reports `ready` or `error` once it opened.
 int VideoBinding::load(lua_State* L) {
-    std::shared_ptr<haylen::graphics::Video> video = create(L);
+    std::shared_ptr<haylen::graphics::Video> video = create(L, false);
     lua::Userdata::emplace<haylen::graphics::Video>(L, std::move(video));
     return 1;
 }
@@ -70,7 +81,7 @@ int VideoBinding::load(lua_State* L) {
 // Returns a promise that resolves with the video once it is ready, or rejects with the reason it failed.
 int VideoBinding::loadAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    std::shared_ptr<haylen::graphics::Video> video = create(L);
+    std::shared_ptr<haylen::graphics::Video> video = create(L, true);
     const lua::Promise promise(engine);
     const std::weak_ptr<haylen::graphics::Video> weak = video;
     // clang-format off
@@ -274,6 +285,26 @@ int VideoBinding::setMuted(lua_State* L) {
     return 0;
 }
 
+int VideoBinding::getFile(lua_State* L) {
+    const std::shared_ptr<haylen::graphics::VideoFile>& file = lua::Userdata::check<haylen::graphics::Video>(L, 1).getFile();
+    if (!file) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    pushFile(L, file);
+    return 1;
+}
+
+int VideoBinding::getPath(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::VideoFile>(L, 1).getPath());
+    return 1;
+}
+
+void VideoBinding::pushFile(lua_State* L, const std::shared_ptr<haylen::graphics::VideoFile>& file) {
+    lua::Userdata::emplace<haylen::graphics::VideoFile>(L, file);
+}
+
 int VideoBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"load", &lua::Binding::native<&load>},
@@ -293,6 +324,7 @@ void VideoBinding::install(lua_State* L) {
         .function("release", &lua::Binding::native<&release>)
         .function("on", &lua::Binding::native<&on>)
         .property("texture", &lua::Binding::native<&getTexture>)
+        .property("file", &getFile)
         .property("width", &getWidth)
         .property("height", &getHeight)
         .property("duration", &getDuration)
@@ -307,6 +339,10 @@ void VideoBinding::install(lua_State* L) {
         .property("volume", &getVolume, &lua::Binding::native<&setVolume>)
         .property("muted", &isMuted, &lua::Binding::native<&setMuted>)
         .meta("__eq", &lua::Userdata::equal<haylen::graphics::Video>)
+        .install();
+    lua::ClassBuilder<haylen::graphics::VideoFile>(L)
+        .property("path", &getPath)
+        .meta("__eq", &lua::Userdata::equal<haylen::graphics::VideoFile>)
         .install();
     // clang-format on
     lua::Binding::preload(L, "haylen.video", &open);
