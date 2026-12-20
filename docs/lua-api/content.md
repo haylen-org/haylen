@@ -92,7 +92,7 @@ Returns the last failure as a table, or `nil`.
 | `platform` | The content profile of the app, when a manifest was made for another one. |
 | `platformMessage` | What the system or the browser said, such as the reason of a refused write. |
 
-The promises of `content.prefetch`, `content.check` and `content.download` reject with the same table. Their `:await()` gives `nil`, the message and the table, which also holds the message in `error`. The second argument of a `catch` handler is the table. Such a rejection never stops the app when nothing awaits it.
+The promises of `content.prefetch`, `content.check` and `content.download` reject with the same table. Their `:await()` gives `nil`, the message and the table. The second argument of a `catch` handler is the table. Such a rejection never stops the app when nothing awaits it.
 
 ```lua
 local async = require('async')

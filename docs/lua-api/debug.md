@@ -627,7 +627,7 @@ Captures the next frames of the GPU. It returns a promise that resolves with `{p
 | --- | --- | --- | --- |
 | `frames` | integer | `1` | The number of frames that the capture records. Fewer than 1 raises `A GPU capture records at least 1 frame.`. |
 
-The promise rejects with a table that holds the message in `error` and a `code`, which `await` returns as its third value:
+The promise rejects with the table `{code, message}`, which `await` returns as its third value:
 
 | Code | When |
 | --- | --- |

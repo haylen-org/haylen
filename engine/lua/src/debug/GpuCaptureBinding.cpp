@@ -89,7 +89,7 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
 void GpuCaptureBinding::reject(lua_State* L, const lua::Promise& promise, std::string_view code, const std::string& message, bool handled) {
     lua_createtable(L, 0, 2);
     lua::Stack::push(L, message);
-    lua_setfield(L, -2, "error");
+    lua_setfield(L, -2, "message");
     lua::Stack::push(L, code);
     lua_setfield(L, -2, "code");
 

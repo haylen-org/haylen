@@ -208,7 +208,7 @@ end)
 
 ## Failures
 
-A promise of this module that a platform or the person refuses rejects with the message, and with a table that `await` returns as its third value. Its field `error` holds the message, and `code` is one of these.
+A promise of this module that a platform or the person refuses rejects with the message, and with a table that `await` returns as its third value. The table is `{code, message, data}`, and `code` is one of these.
 
 | Code | When |
 | --- | --- |

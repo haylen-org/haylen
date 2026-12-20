@@ -33,7 +33,7 @@ void SystemAnswerBinding::reject(haylen::core::Engine& engine, const lua::Promis
     lua_State* main = engine.getService<lua::ScriptPlugin>().getState();
     lua_createtable(main, 0, 3);
     lua::Stack::push(main, answer.message);
-    lua_setfield(main, -2, "error");
+    lua_setfield(main, -2, "message");
     lua::Stack::push(main, answer.state == haylen::platform::SystemAnswer::State::Denied ? "denied" : "unsupported");
     lua_setfield(main, -2, "code");
 

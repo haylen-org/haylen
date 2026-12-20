@@ -62,8 +62,6 @@ void ContentBinding::pushError(lua_State* L, const haylen::content::Error& failu
 // The app reads the failure of a content promise like the one of `content.error`, as the third value of its await.
 void ContentBinding::reject(lua_State* L, const lua::Promise& promise, const haylen::content::Error& failure) {
     pushError(L, failure);
-    lua::Stack::push(L, std::string(failure.what()));
-    lua_setfield(L, -2, "error");
     promise.rejectHandledFailure(L);
 }
 
