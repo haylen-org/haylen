@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <future>
 #include <map>
@@ -109,6 +110,64 @@ class BootstrapTest : public ::testing::Test {
 
     BootstrapTest() {
         release.build({{"haylen.json", R"({"name": "Bootstrap", "identifier": "com.haylen.app.tests"})"}, {"source/main.lua", "loaded = true"}, {"content/data/config.json", R"({"level": 3})"}});
+    }
+
+    // The tests run in the process of the development player, which carries no bootstrap, so every app of a later test plays in development.
+    void SetUp() override {
+        ASSERT_EQ(haylen::content::Bootstrap::find(), nullptr) << "A test of the process left the bootstrap of a release build installed.";
+    }
+
+    // Runs checks that install the bootstrap of the process in a process of their own, which ends with whether every check held, so the process of the tests keeps none.
+    void checkInOwnProcess(const std::function<void()>& checks) {
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+        EXPECT_EXIT(
+            {
+                checks();
+                std::exit(::testing::Test::HasFailure() ? 1 : 0);
+            },
+            ::testing::ExitedWithCode(0), "");
+    }
+
+    void installTheBootstrap() {
+        EXPECT_TRUE(haylen::content::Bootstrap::install(makeBootstrap()));
+        ASSERT_NE(haylen::content::Bootstrap::find(), nullptr);
+        EXPECT_EQ(haylen::content::Bootstrap::find()->identifier, test::ReleaseFixture::kIdentifier);
+        EXPECT_EQ(haylen::content::Bootstrap::find()->keys->getKeyIds(), std::vector{getKeyId()});
+    }
+
+    void addAProvider() {
+        EXPECT_TRUE(haylen::content::Bootstrap::install(makeBootstrap()));
+
+        const auto service = std::make_shared<test::ServiceKeyProvider>();
+        const haylen::content::KeyProvider::Key later = test::ReleaseFixture::makeKey(2);
+        service->allow(later);
+        haylen::content::Bootstrap::addKeyProvider(service);
+
+        const haylen::content::Bootstrap* installed = haylen::content::Bootstrap::find();
+        ASSERT_NE(installed, nullptr);
+        ASSERT_NE(installed->keys, nullptr);
+        const haylen::content::KeyProvider& keys = *installed->keys;
+        const haylen::content::KeyProvider::KeyId laterId = test::ServiceKeyProvider::identify(later);
+        // clang-format off
+        const auto request = [&keys](const haylen::content::KeyProvider::KeyId& id) {
+            const auto answer = std::make_shared<std::promise<bool>>();
+            std::future<bool> given = answer->get_future();
+            keys.requestKey(id, [answer](bool value) { answer->set_value(value); });
+            return awaitAnswer(std::move(given));
+        };
+        // clang-format on
+        EXPECT_EQ(keys.getKeyIds(), std::vector{getKeyId()});
+        EXPECT_TRUE(request(laterId));
+        EXPECT_EQ(keys.getKeyIds(), (std::vector{getKeyId(), laterId}));
+        haylen::content::KeyProvider::Key given{};
+        ASSERT_TRUE(keys.getKey(laterId, given));
+        EXPECT_EQ(given, later);
+
+        EXPECT_FALSE(request(haylen::content::KeyProvider::KeyId{}));
+        EXPECT_EQ(service->getRequests(), 2);
+
+        // The bootstrap of the process lets the service go, so the threads of its answers end with the test.
+        EXPECT_TRUE(haylen::content::Bootstrap::install(makeBootstrap()));
     }
 
     // The bootstrap that a release build of the test app compiles in.
@@ -250,45 +309,12 @@ TEST_F(BootstrapTest, RefusesReleasesItHasNoKeysFor) {
 }
 
 TEST_F(BootstrapTest, InstallsTheBootstrapOfTheRunningApp) {
-    EXPECT_TRUE(haylen::content::Bootstrap::install(makeBootstrap()));
-    ASSERT_NE(haylen::content::Bootstrap::find(), nullptr);
-    EXPECT_EQ(haylen::content::Bootstrap::find()->identifier, test::ReleaseFixture::kIdentifier);
-    EXPECT_EQ(haylen::content::Bootstrap::find()->keys->getKeyIds(), std::vector{getKeyId()});
+    checkInOwnProcess([this] { installTheBootstrap(); });
 }
 
 // A C++ app adds the provider of its service after the keys that its release build compiles in, and a key that the release lacks is asked of each provider in turn.
 TEST_F(BootstrapTest, AddsAProviderAfterTheKeysOfTheApp) {
-    EXPECT_TRUE(haylen::content::Bootstrap::install(makeBootstrap()));
-    const auto service = std::make_shared<test::ServiceKeyProvider>();
-    const haylen::content::KeyProvider::Key later = test::ReleaseFixture::makeKey(2);
-    service->allow(later);
-    haylen::content::Bootstrap::addKeyProvider(service);
-
-    const haylen::content::Bootstrap* installed = haylen::content::Bootstrap::find();
-    ASSERT_NE(installed, nullptr);
-    ASSERT_NE(installed->keys, nullptr);
-    const haylen::content::KeyProvider& keys = *installed->keys;
-    const haylen::content::KeyProvider::KeyId laterId = test::ServiceKeyProvider::identify(later);
-    // clang-format off
-    const auto request = [&keys](const haylen::content::KeyProvider::KeyId& id) {
-        const auto answer = std::make_shared<std::promise<bool>>();
-        std::future<bool> given = answer->get_future();
-        keys.requestKey(id, [answer](bool value) { answer->set_value(value); });
-        return awaitAnswer(std::move(given));
-    };
-    // clang-format on
-    EXPECT_EQ(keys.getKeyIds(), std::vector{getKeyId()});
-    EXPECT_TRUE(request(laterId));
-    EXPECT_EQ(keys.getKeyIds(), (std::vector{getKeyId(), laterId}));
-    haylen::content::KeyProvider::Key given{};
-    ASSERT_TRUE(keys.getKey(laterId, given));
-    EXPECT_EQ(given, later);
-
-    EXPECT_FALSE(request(haylen::content::KeyProvider::KeyId{}));
-    EXPECT_EQ(service->getRequests(), 2);
-
-    // The bootstrap of the process lets the service go, so the threads of its answers end with the test.
-    EXPECT_TRUE(haylen::content::Bootstrap::install(makeBootstrap()));
+    checkInOwnProcess([this] { addAProvider(); });
 }
 
 // An answer may read the keys of the release, which a lock that the release held while it answered would keep from it for good.
