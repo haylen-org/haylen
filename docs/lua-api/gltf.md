@@ -21,9 +21,16 @@ for _, node in ipairs(document.nodes) do
 end
 ```
 
-### gltf.readAsync(path)
+### gltf.readAsync(path, options)
 
 Reads the same as `gltf.read` off the frame thread and returns a promise of the `Document`. It first brings the file onto the device, then the files beside it that the document names, opens and loads them on the I/O pool and checks the data on the task pool. A failure rejects the promise with the sentence of the reader.
+
+The optional table `options` takes:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -131,6 +138,13 @@ print(image.width, image.height)
 ### document:decodeImageAsync(image, options)
 
 Decodes the same as `document:decodeImage` on the task pool and returns a promise of the `Image`.
+
+The options also take two keys of the call, which `document:decodeImage` does not take:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')

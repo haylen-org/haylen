@@ -25,7 +25,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation2d.newGrid(width, height, layout)`](#navigation2dnewgridwidth-height-layout) | A grid of walkable cells | [NavGrid](#navgrid) |
 | [`navigation2d.newGraph()`](#navigation2dnewgraph) | An empty waypoint graph | [NavGraph](#navgraph) |
 | [`navigation2d.newNavMesh(boundary)`](#navigation2dnewnavmeshboundary) | A navigation mesh | [NavMesh2D](#navmesh2d) |
-| [`navigation2d.buildNavMeshAsync(boundary, obstacles)`](#navigation2dbuildnavmeshasyncboundary-obstacles) | A promise of a built navigation mesh | [NavMesh2D](#navmesh2d) |
+| [`navigation2d.buildNavMeshAsync(boundary, obstacles, options)`](#navigation2dbuildnavmeshasyncboundary-obstacles-options) | A promise of a built navigation mesh | [NavMesh2D](#navmesh2d) |
 | [`navigation2d.newAgent(options)`](#navigation2dnewagentoptions) | A steering agent | [SteeringAgent](#steeringagent) |
 | [`navigation2d.newCrowd(flocking)`](#navigation2dnewcrowdflocking) | A crowd of agents | [Crowd2D](#crowd2d) |
 
@@ -185,6 +185,13 @@ print(plain, grid.expandedCount)
 
 Searches like [`grid:findPath`](#gridfindpathstartx-starty-goalx-goaly-options) on a copy of the grid on a worker thread. It returns a promise that resolves with the path, or with `nil` when there is none. Changes to the grid after the call do not affect the search. Wrong options, such as jump point search on a grid with costs, raise at once.
 
+The options also take two keys of the call, which `grid:findPath` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local async = require('async')
 local navigation2d = require('haylen.navigation2d')
@@ -253,6 +260,13 @@ print(chase:value(5, 5), chase:value(25, 15), chase:value(6, 5)) -- 0.0 -4.0 1.0
 
 Computes a Dijkstra map like [`grid:dijkstraMap`](#griddijkstramapsources-options) on a copy of the grid on a worker thread, and returns a promise that resolves with the map. A source value that is not finite raises `A Dijkstra map source needs a finite value.` at once.
 
+The options also take two keys of the call, which `grid:dijkstraMap` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local async = require('async')
 local navigation2d = require('haylen.navigation2d')
@@ -280,6 +294,13 @@ print(field:direction(0, 0), field:distance(0, 15))
 ### grid:flowFieldAsync(goals, options)
 
 Computes a flow field like [`grid:flowField`](#gridflowfieldgoals-options) on a copy of the grid on a worker thread, and returns a promise that resolves with the field.
+
+The options also take two keys of the call, which `grid:flowField` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -316,6 +337,13 @@ print(#path, cost, router.nodeCount)
 ### grid:hierarchicalPathfinderAsync(options)
 
 Builds a `HierarchicalPathfinder` like [`grid:hierarchicalPathfinder`](#gridhierarchicalpathfinderoptions) from a copy of the grid on a worker thread, so building one over a large map never stalls a frame. It returns a promise that resolves with the path finder. The path finder reads the grid itself once it arrives, so cells that changed after the call need [`router:update`](#routerupdatex1-y1-x2-y2). Wrong options and grids that are not square raise at once.
+
+The options also take two keys of the call, which `grid:hierarchicalPathfinder` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -791,7 +819,7 @@ print(roads.size, roads:closestPoint(0, 0)) -- 0 nil
 
 ## NavMesh2D
 
-A `NavMesh2D` covers the walkable area of a level with triangles, which [`navigation2d.newNavMesh`](#navigation2dnewnavmeshboundary) and [`navigation2d.buildNavMeshAsync`](#navigation2dbuildnavmeshasyncboundary-obstacles) return. It is built with a constrained Delaunay triangulation, from a boundary polygon and obstacle polygons, such as the collision objects of a Tiled map that [`map:objectOutlines`](tiled.md#mapobjectoutlineslayer) returns. Obstacles may overlap each other and cross the boundary. The [navigation guide](../2d/navigation.md#navigation-meshes) explains how paths keep an agent clear of walls.
+A `NavMesh2D` covers the walkable area of a level with triangles, which [`navigation2d.newNavMesh`](#navigation2dnewnavmeshboundary) and [`navigation2d.buildNavMeshAsync`](#navigation2dbuildnavmeshasyncboundary-obstacles-options) return. It is built with a constrained Delaunay triangulation, from a boundary polygon and obstacle polygons, such as the collision objects of a Tiled map that [`map:objectOutlines`](tiled.md#mapobjectoutlineslayer) returns. Obstacles may overlap each other and cross the boundary. The [navigation guide](../2d/navigation.md#navigation-meshes) explains how paths keep an agent clear of walls.
 
 Changing a polygon marks the mesh as dirty, and the mesh rebuilds on the next query or on `mesh:build`. A polygon is a list of points. A polygon with fewer than three points raises `A navigation mesh polygon needs at least three points.`, and a point that is not finite raises `A navigation mesh polygon needs finite points.`
 
@@ -814,9 +842,16 @@ print(mesh.dirty) -- true
 print(mesh.triangleCount, mesh.dirty)
 ```
 
-### navigation2d.buildNavMeshAsync(boundary, obstacles)
+### navigation2d.buildNavMeshAsync(boundary, obstacles, options)
 
 Builds a `NavMesh2D` from the outline `boundary` and the optional list of obstacle polygons on a worker thread. It returns a promise that resolves with the built mesh. Use it for large levels, so loading never stalls a frame. A wrong polygon raises at once, and a build that fails rejects the promise.
+
+The optional table `options` takes:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')

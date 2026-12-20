@@ -1122,7 +1122,12 @@ The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU,
 | `meshTools.unwrap(data, options)` | `MeshData3D` | The mesh with the texture coordinates of a lightmap in `uv1`: charts of its triangles packed into one square image of `resolution` texels on a side, `1024`, from 64 to 8192, with `padding` texels around each, `2`, from 0 to 64. |
 | `meshTools.byteSize(data)` | table | `cpu`, the bytes that the data holds on the CPU, and `gpu`, the bytes that its buffers take on the GPU, with indices of 16 bits where every vertex fits in them. |
 
-The tools `mergeAsync`, `weldAsync`, `simplifyAsync`, `generateLodsAsync`, `optimizeAsync`, `subdivideAsync`, `tessellateAsync`, `convexHullAsync`, `bendAsync` and `unwrapAsync` take the arguments of the tool of the same name, work on a copy of the data on the job system and return a promise of the new `MeshData3D`, which rejects with the sentence of the error. The promise of `simplifyAsync` resolves with the data alone.
+The tools `mergeAsync`, `weldAsync`, `simplifyAsync`, `generateLodsAsync`, `optimizeAsync`, `subdivideAsync`, `tessellateAsync`, `convexHullAsync`, `bendAsync` and `unwrapAsync` take the arguments of the tool of the same name, work on a copy of the data on the job system and return a promise of the new `MeshData3D`, which rejects with the sentence of the error. The promise of `simplifyAsync` resolves with the data alone. Their options also take two keys of the call, which the tools without `Async` do not take. The tools `mergeAsync`, `optimizeAsync`, `tessellateAsync` and `convexHullAsync` take them in a table of options after their other arguments, such as `meshTools.optimizeAsync(data, {owner = level})`. The two keys are:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 A value that a check refuses raises its sentence:
 
@@ -1870,14 +1875,15 @@ end
 
 ### graphics3d.captureAsync(world, camera, options)
 
-Draws the `RenderWorld3D` through the `Camera3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles that drew it as `tiles` and the sentences that say what the capture draws differently from the screen as `changes`. The image may be larger than the largest image the device holds, since the capture draws it in tiles, each with a guard band of 384 pixels around it, as the [rendering guide](../3d/rendering.md#captures) explains. The capture draws the world and the camera as they are when the call is made, the whole view of the camera without its `viewport` and its `scissor`, and one capture after another. It ends with its owner, and then its promise never settles.
+Draws the `RenderWorld3D` through the `Camera3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles that drew it as `tiles` and the sentences that say what the capture draws differently from the screen as `changes`. The image may be larger than the largest image the device holds, since the capture draws it in tiles, each with a guard band of 384 pixels around it, as the [rendering guide](../3d/rendering.md#captures) explains. The capture draws the world and the camera as they are when the call is made, the whole view of the camera without its `viewport` and its `scissor`, and one capture after another. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.captureAsync" was cancelled.`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `width` | integer | | The width of the image in pixels, from 1 to 16384. |
 | `height` | integer | | The height of the image in pixels, from 1 to 16384. |
 | `tileSize` | integer | `0` | The most pixels on a side of each tile, a multiple of 64, or `0` for the largest tile the device draws up to 2048. |
-| `owner` | table | The default owner | The owner that the capture ends with. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 A world that is no `RenderWorld3D` or a camera that is no `Camera3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
 
@@ -1902,13 +1908,14 @@ end)
 
 ### graphics3d.capturePanoramaAsync(world, camera, options)
 
-Draws every direction around the `Camera3D` in the `RenderWorld3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles of the captures that drew it as `tiles` and the sentences that say what the panorama draws differently from the screen as `changes`, as the [rendering guide](../3d/rendering.md#panoramas) explains. A camera with `stereo` draws a panorama for each eye, the first eye in the upper half. The panorama draws the world and the camera as they are when the call is made, without the `viewport`, the `scissor` and the `autoExposure` of the camera. It ends with its owner, and then its promise never settles.
+Draws every direction around the `Camera3D` in the `RenderWorld3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles of the captures that drew it as `tiles` and the sentences that say what the panorama draws differently from the screen as `changes`, as the [rendering guide](../3d/rendering.md#panoramas) explains. A camera with `stereo` draws a panorama for each eye, the first eye in the upper half. The panorama draws the world and the camera as they are when the call is made, without the `viewport`, the `scissor` and the `autoExposure` of the camera. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.capturePanoramaAsync" was cancelled.`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `layout` | string | `'equirectangular'` | `'equirectangular'`, an image twice as wide as it is high whose middle column looks where the camera looks, or `'cube'`, the six faces of a cube side by side in the order positive x, negative x, positive y, negative y, positive z and negative z of the axes of the camera. |
 | `size` | integer | `1024` | The height of the image of one eye in pixels, from 1 to 8192 for `'equirectangular'` and to 2730 for `'cube'`. |
-| `owner` | table | The default owner | The owner that the panorama ends with. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 A world that is no `RenderWorld3D` or a camera that is no `Camera3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
 

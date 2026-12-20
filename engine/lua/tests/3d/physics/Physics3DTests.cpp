@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -186,6 +187,34 @@ TEST(Physics3DLuaTest, BuildsHeavyShapesOnTheTaskPool) {
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return done"), "mesh convexHull heightField The points of a convex hull lie too close to one plane or one line to hold a volume that the physics builds. Spread them along every axis by at least a millimeter and a thousandth of the length of the hull.");
+}
+
+// The heavy shapes give their call up when the owner ends or the cancellation is cancelled first, and the app goes on.
+TEST(Physics3DLuaTest, GivesUpHeavyShapesWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::LuaFixture fixture;
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        corners, triangle = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {{0, 0, 0}, {1, 0, 0}, {0, 0, 1}}
+        heights = {0, 0, 0, 0, 1, 0, 0, 0, 0}
+        giveUp('physics3d.newConvexHullAsync', 'owner', physics3d.newConvexHullAsync(corners, {owner = owner}))
+        giveUp('physics3d.newConvexHullAsync', 'cancel', physics3d.newConvexHullAsync(corners, {cancel = cancellation}))
+        giveUp('physics3d.newMeshAsync', 'owner', physics3d.newMeshAsync(triangle, nil, {owner = owner}))
+        giveUp('physics3d.newMeshAsync', 'cancel', physics3d.newMeshAsync(triangle, nil, {cancel = cancellation}))
+        giveUp('physics3d.newHeightFieldAsync', 'owner', physics3d.newHeightFieldAsync(heights, 3, {owner = owner}))
+        giveUp('physics3d.newHeightFieldAsync', 'cancel', physics3d.newHeightFieldAsync(heights, 3, {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("physics3d.newConvexHullAsync(corners, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("physics3d.newMeshAsync(triangle, nil, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("physics3d.newHeightFieldAsync(heights, 3, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 TEST(Physics3DLuaTest, RefusesShapesWithSentencesThatSayWhatTheyTake) {

@@ -5,6 +5,7 @@
 #include <format>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "3d/physics/BodyBinding.hpp"
@@ -128,9 +129,9 @@ void SoftBody3DBinding::readSkinned(lua_State* L, int index, SoftBodyShape3D::Se
 }
 
 // The vertices come from a float buffer of three numbers for each vertex or a list of `Vec3` values, and the faces, edges and tetrahedra from flat lists of vertices that take three, two and four each.
-SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L) {
+SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L, std::span<const std::string_view> extra) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kMeshFields, kTemplateFields});
+    lua::Table::checkFields(L, 1, {kMeshFields, kTemplateFields, extra});
     SoftBodyShape3D::Settings settings;
     lua_getfield(L, 1, "vertices");
     const std::vector<float> positions = lua::spatial3d::MeshBvhBinding::readPositions(L, -1);
@@ -290,12 +291,12 @@ int SoftBody3DBinding::newSoftSphere(lua_State* L) {
 
 // Makes a template of the mesh with `newSoftBodyShape({vertices, faces, edges, bendEdges, tetrahedra, pinned, inverseBinds, skinned, ...})`.
 int SoftBody3DBinding::newSoftBodyShape(lua_State* L) {
-    return make(L, readMesh(L));
+    return make(L, readMesh(L, {}));
 }
 
 // A template that fails to build rejects the promise with the sentence that says why.
 int SoftBody3DBinding::newSoftBodyShapeAsync(lua_State* L) {
-    SoftBodyShape3D::Settings settings = readMesh(L);
+    SoftBodyShape3D::Settings settings = readMesh(L, lua::Promise::kTieOptions);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
@@ -303,6 +304,7 @@ int SoftBody3DBinding::newSoftBodyShapeAsync(lua_State* L) {
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const SoftBodyShape3D>& shape) { pushShape(state, shape); });
     });
     // clang-format on
+    promise.tie(L, 1, "physics3d.newSoftBodyShapeAsync");
     promise.push(L);
     return 1;
 }

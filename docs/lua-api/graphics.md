@@ -475,9 +475,16 @@ local points = graphics.newBuffer(1024, {usage = {'vertex', 'copyDestination'}, 
 points:copy(staged, {offset = 512})
 ```
 
-### buffer:readAsync(offset, size)
+### buffer:readAsync(offset, size, options)
 
 Returns a promise of a string of the bytes of the buffer from `offset`, 0 by default, for `size` bytes, the rest of the buffer by default, both multiples of 4, as the frame that asks for them leaves the buffer. The GPU copies them after the frame is submitted, so the promise settles a frame or more later. The buffer needs the usage `'copySource'`. The headless host of tests draws nothing and hands over zeros.
+
+The table `options` is optional, and it takes the place of `offset` for a read of the whole buffer, as in `buffer:readAsync({owner = self})`. An unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "buffer:readAsync" was cancelled.`, while the copy of the GPU goes on without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -673,6 +680,13 @@ print(avatar.width)
 
 Decodes like `graphics.decodeImage`, with the same `options`, on the task pool, and returns a promise of the image. The promise rejects with the same message when the bytes are not an image or the image is too large.
 
+The table `options` also takes two keys of the call, which `graphics.decodeImage` does not take. A call that its owner or its cancellation gives up rejects with the message `The call "graphics.decodeImageAsync" was cancelled.`. A decode that has not started yet never runs, and a decode that runs finishes without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local async = require('async')
 local graphics = require('haylen.graphics')
@@ -716,9 +730,16 @@ scene.push({
 })
 ```
 
-### graphics.readTargetAsync(target)
+### graphics.readTargetAsync(target, options)
 
 Returns a promise of an `Image` of the pixels of the render target `target` as the current frame renders it. The GPU copies the pixels after the frame is submitted, without the frame thread waiting for it where the graphics API allows, as the [rendering guide](../graphics/rendering.md#reading-pixels-back) describes. The task pool then turns them into straight colors with the top row first, so the promise settles a frame or more later. A target that is not valid raises `A read needs a valid render target.`.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "graphics.readTargetAsync" was cancelled.`, while the copy of the GPU goes on without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -744,9 +765,16 @@ scene.push({
 })
 ```
 
-### graphics.readTargetLightAsync(target)
+### graphics.readTargetLightAsync(target, options)
 
 Returns a promise of the light of the render target `target` as the current frame renders it, a table with its `width`, its `height` and its `light`, a [`FloatBuffer`](collections.md#floatbuffer) of four floats a pixel, red, green, blue and alpha, with the top row first. The floats keep each channel as the format of the target stores it, so a target of `'rgba16Float'` gives colors brighter than white, negative values and values that are not numbers as they are, while `graphics.readTargetAsync` clamps each channel to a byte. A channel that the format lacks reads as zero, and alpha as one. The GPU copies the light the same way as `graphics.readTargetAsync`, so the promise settles a frame or more later. A target that is not valid raises `A read needs a valid render target.`, and a target whose light holds more floats than a float buffer takes raises `The light of a render target of <width> by <height> pixels holds more floats than a float buffer takes. Read a smaller render target.`.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "graphics.readTargetLightAsync" was cancelled.`, while the copy of the GPU goes on without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -761,9 +789,16 @@ async.spawn(function()
 end)
 ```
 
-### graphics.captureScreenAsync()
+### graphics.captureScreenAsync(options)
 
 Returns a promise of an `Image` of everything the screen shows in the next frame the app renders, the interface and the debug overlay included. It reads the pixels back the same way as `graphics.readTargetAsync`. Save the image as a PNG file with `image:encodePngAsync()` and [`storage.writeTextAsync`](storage.md).
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "graphics.captureScreenAsync" was cancelled.`, while the capture of the next frame goes on without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -856,6 +891,13 @@ slot:blit(sheet, 8, 8, {source = {48, 0, 48, 48}, blend = true})
 
 Returns a promise of a copy of the image with the blit done, both made on the task pool, while the image stays as it is. It takes the arguments of `image:blit`.
 
+The table `options` also takes two keys of the call, which `image:blit` does not take. A call that its owner or its cancellation gives up rejects with the message `The call "image:blitAsync" was cancelled.`. A blit that has not started yet never runs, and a blit that runs finishes without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local assets = require('haylen.assets')
 local async = require('async')
@@ -933,9 +975,16 @@ local png = graphics.newImage(8, 8, '#FFFF0000'):encodePng()
 print(#png .. ' bytes')
 ```
 
-### image:encodePngAsync()
+### image:encodePngAsync(options)
 
 Returns a promise of the bytes of a PNG file, encoded on the task pool from the image as it is now.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "image:encodePngAsync" was cancelled.`. An encode that has not started yet never runs, and an encode that runs finishes without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -1052,7 +1101,7 @@ local selected = graphics.decodeImage(assets.bytes('units/archer.png'))
 selected:outline('#FFFFE070', 3)
 ```
 
-### image:applyAsync(effects)
+### image:applyAsync(effects, options)
 
 Returns a promise of a copy of the image with the effects of the list applied in order on the task pool, while the image stays as it is. Each effect is a table with its name in `effect` and the options of its method:
 
@@ -1068,6 +1117,13 @@ Returns a promise of a copy of the image with the effects of the list applied in
 | `{effect = 'outline'}` | `color` and `thickness`, 1 by default. |
 
 An unknown name raises `The image effect "<name>" is unknown. It is "blur", "sharpen", "adjust", "grayscale", "invert", "tint", "pixelate" or "outline".`, and unknown keys raise `Unknown option "<key>".`. A value out of range rejects the promise with the message of its method.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "image:applyAsync" was cancelled.`. Effects that have not started yet never run, and effects that run finish without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -1626,7 +1682,14 @@ print(star.width, star.height, star == assets.load('icons/star.svg'))
 
 ### vectorImage:rasterizeAsync(scale, options)
 
-Rasterizes the whole image at `scale`, in pixels per unit of the image, on a worker thread. It returns a promise of a `Texture` of `ceil(width * scale)` by `ceil(height * scale)` pixels, for draws that need a texture of the image, such as a material or a sprite batch. The UI draws `.svg` files itself, as its [image values](ui.md#value-types) describe. The table `options` takes `filter`, `wrap` and `mipmaps` like `graphics.newTexture`, with `filter = 'linear'` by default.
+Rasterizes the whole image at `scale`, in pixels per unit of the image, on a worker thread. It returns a promise of a `Texture` of `ceil(width * scale)` by `ceil(height * scale)` pixels, for draws that need a texture of the image, such as a material or a sprite batch. The UI draws `.svg` files itself, as its [image values](ui.md#value-types) describe. The table `options` takes `filter`, `wrap` and `mipmaps` like `graphics.newTexture`, with `filter = 'linear'` by default, and two keys of the call.
+
+A call that its owner or its cancellation gives up rejects with the message `The call "vectorImage:rasterizeAsync" was cancelled.`. A raster that has not started yet never runs, and a raster that runs finishes without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 A scale that is not positive, or whose raster is larger than [`graphics.maxTextureSize()`](#graphicsmaxtexturesize), raises `A vector image rasterizes at a positive scale whose raster fits the maximum texture size of the device.`. A raster whose texture finds no room on the device, such as when the texture pool is full, makes `:await()` return `nil` and the message of the device.
 
@@ -1641,11 +1704,18 @@ async.spawn(function()
 end)
 ```
 
-### vectorImage:rasterizeImageAsync(scale)
+### vectorImage:rasterizeImageAsync(scale, options)
 
 Rasterizes the whole image at `scale`, in pixels per unit of the image, on a worker thread, and returns a promise of an [`Image`](#image) of `ceil(width * scale)` by `ceil(height * scale)` pixels. It needs no graphics device, so the app reads, changes and encodes the pixels of an SVG document wherever it runs, such as the bytes of a PNG file of a picture that a plugin hands the system.
 
 A scale that is not positive, or whose raster has more than [`graphics.maxImageSize()`](#graphicsmaximagesize) pixels on a side, raises `A vector image rasterizes into an image at a positive scale whose raster has at most 16384 pixels on a side.`.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "vectorImage:rasterizeImageAsync" was cancelled.`. A raster that has not started yet never runs, and a raster that runs finishes without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local assets = require('haylen.assets')

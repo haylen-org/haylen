@@ -119,8 +119,8 @@ TEST_F(AssetsLuaTest, PreloadsGroupsWithProgress) {
     EXPECT_NE(lua("assets.unloadGroup('unknown')").find("The asset group \"unknown\" is not defined."), std::string::npos);
 }
 
-// A progress function that refers to its owner never keeps the owner alive, and it stops once the owner is gone.
-TEST_F(AssetsLuaTest, EndsTheProgressFunctionOfAPreloadWithItsOwner) {
+// A progress function that refers to its owner never keeps the owner alive, and the preload gives up its progress and its promise once the owner is gone, while the group goes on loading.
+TEST_F(AssetsLuaTest, GivesUpAPreloadAndItsProgressFunctionWithItsOwner) {
     // clang-format off
     lua(R"(
         tracker = setmetatable({}, {__mode = 'k'})
@@ -132,15 +132,53 @@ TEST_F(AssetsLuaTest, EndsTheProgressFunctionOfAPreloadWithItsOwner) {
             pending = assets.preloadAsync('world', function() calls = calls + 1 level.seen = true end, {owner = level})
         end
         collectgarbage() collectgarbage()
-        async.spawn(function() failures = pending:await() end)
+        async.spawn(function()
+            local _, message, failure = pending:await()
+            given = failure.code .. ' ' .. message
+        end)
     )");
     // clang-format on
-    ASSERT_TRUE(waitFor("failures ~= nil"));
-    EXPECT_EQ(lua("return #failures .. ' ' .. calls .. ' ' .. tostring(next(tracker))"), "0 0 nil");
+    ASSERT_TRUE(waitFor("given ~= nil and assets.groupLoaded('world')"));
+    EXPECT_EQ(lua("return given"), "cancelled The call \"assets.preloadAsync\" was cancelled.");
+    EXPECT_EQ(lua("return calls .. ' ' .. tostring(next(tracker))"), "0 nil");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     EXPECT_EQ(lua("return select(2, pcall(assets.preloadAsync, 'world', nil, {ownr = {}}))"), "Unknown option \"ownr\".");
     EXPECT_NE(lua("assets.preloadAsync('world', 'progress')").find("bad argument #2 to 'preload' (function expected, got string)"), std::string::npos);
     EXPECT_NE(lua("assets.preloadAsync('world', nil, {owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
+}
+
+// A load, a preload or a read that its owner or its cancellation gives up rejects as cancelled, and what still comes in never reaches the app.
+TEST_F(AssetsLuaTest, TheOwnerOrTheCancellationGivesUpLoadsPreloadsAndReads) {
+    // clang-format off
+    lua(R"(
+        haylen = require('haylen')
+        assets.defineGroup('level', {'images/tree.png'})
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('loaded', assets.loadAsync('data/level.json', nil, {owner = owner}))
+        watch('preloaded', assets.preloadAsync('level', nil, {cancel = cancellation}))
+        watch('read', assets.bytesAsync('data/notes.txt', {owner = owner}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(waitFor("failures.loaded ~= nil and failures.preloaded ~= nil and failures.read ~= nil"));
+    EXPECT_EQ(lua("return failures.loaded"), "cancelled The call \"assets.loadAsync\" was cancelled.");
+    EXPECT_EQ(lua("return failures.preloaded"), "cancelled The call \"assets.preloadAsync\" was cancelled.");
+    EXPECT_EQ(lua("return failures.read"), "cancelled The call \"assets.bytesAsync\" was cancelled.");
+    ASSERT_TRUE(waitFor("assets.groupLoaded('level')"));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    EXPECT_EQ(lua("return select(2, pcall(assets.loadAsync, 'data/level.json', nil, {strict = true}))"), "Unknown option \"strict\".");
+    EXPECT_EQ(lua("return select(2, pcall(assets.bytesAsync, 'data/notes.txt', {timeout = 2}))"), "Unknown option \"timeout\".");
 }
 
 TEST_F(AssetsLuaTest, SettlesPreloadsOfAGroupThatUnloads) {

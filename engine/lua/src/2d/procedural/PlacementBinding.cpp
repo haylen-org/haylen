@@ -4,6 +4,7 @@
 
 #include "2d/procedural/Procedural2DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -26,9 +27,9 @@ haylen::procedural2d::Placement::Shape PlacementBinding::readShape(lua_State* L,
     return shape;
 }
 
-haylen::procedural2d::Placement::Options PlacementBinding::readOptions(lua_State* L, int index) {
+haylen::procedural2d::Placement::Options PlacementBinding::readOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kFields});
+    lua::Table::checkFields(L, index, {kFields, extra});
     haylen::procedural2d::Placement::Options options;
     lua::Table::readField(L, index, "area", options.area);
     lua::Table::readField(L, index, "order", options.order);
@@ -97,7 +98,7 @@ void PlacementBinding::pushResult(lua_State* L, const haylen::procedural2d::Plac
 }
 
 int PlacementBinding::place(lua_State* L) {
-    const haylen::procedural2d::Placement::Options options = readOptions(L, 1);
+    const haylen::procedural2d::Placement::Options options = readOptions(L, 1, {});
     haylen::math::Random local(0);
     haylen::math::Random& random = Procedural2DBinding::readGenerator(L, 1, local);
     pushResult(L, haylen::procedural2d::Placement::place(options, random));
@@ -105,11 +106,11 @@ int PlacementBinding::place(lua_State* L) {
 }
 
 int PlacementBinding::placeAsync(lua_State* L) {
-    haylen::procedural2d::Placement::Options options = readOptions(L, 1);
+    haylen::procedural2d::Placement::Options options = readOptions(L, 1, lua::Promise::kTieOptions);
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, [options = std::move(options), random]() mutable {
+    return Procedural2DBinding::spawn(L, 1, "procedural2d.placeAsync", [options = std::move(options), random]() mutable {
         return haylen::procedural2d::Placement::place(options, random);
     }, [](lua_State* state, const haylen::procedural2d::Placement::Result& result) { pushResult(state, result); });
     // clang-format on

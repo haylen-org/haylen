@@ -191,7 +191,14 @@ end
 
 ### assets.loadAsync(path, type, options)
 
-Starts loading an asset in the background and returns a promise. The `type` and `options` work as in [`assets.load`](#assetsloadpath-type-options), and the options also take the `owner` of the load, a table or a userdata whose end cancels it, as the [owners](events.md#owners) of `haylen.events` end what they own. Without an `owner` the load takes the default owner, so in development a load that a module starts while its top level runs is cancelled when the module reloads. An asset that is not on the device yet downloads first, as [`haylen.content`](content.md) brings it, and a failed download rejects the promise with its message. Reading and decoding run on worker threads. The frame thread creates the GPU resources within the [upload budget](#assetssetuploadbudgetseconds) of each frame, so the app keeps running smoothly while large files load.
+Starts loading an asset in the background and returns a promise. The `type` and `options` work as in [`assets.load`](#assetsloadpath-type-options), and the options also take two keys of the call, which `assets.load` does not take:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+The owner and the cancellation stop the load when they end first, as the [owners](events.md#owners) of `haylen.events` end what they own. Without an `owner` the load takes the default owner, so in development a load that a module starts while its top level runs is cancelled when the module reloads. An asset that is not on the device yet downloads first, as [`haylen.content`](content.md) brings it, and a failed download rejects the promise with its message. Reading and decoding run on worker threads. The frame thread creates the GPU resources within the [upload budget](#assetssetuploadbudgetseconds) of each frame, so the app keeps running smoothly while large files load.
 
 Promises come from the `async` module of Varn. Call `:await()` on a promise inside a task started with `async.spawn()`. The task pauses until the asset is ready and resumes in a later frame. The method `:await()` returns the asset on success. On failure it returns three values instead of raising: `nil`, the error message and the failure table `{code, message, data}`, so check the first value. The `message` of the table is the same sentence, and `data.path` is the path that the call named. The `code` tells why the load failed:
 
@@ -202,7 +209,7 @@ Promises come from the `async` module of Varn. Call `:await()` on a promise insi
 | `unreadable` | The file is there, but it could not be read or decoded. |
 | `creation` | The asset decoded, but its type could not build it. |
 | `typeRemoved` | The plugin that adds the type of the asset ended before the load finished. |
-| `cancelled` | The owner of the load ended before the load finished. This rejection never stops the app, even when nothing awaits it. |
+| `cancelled` | The owner or the cancellation of the call ended before the load finished. The message is `The call "assets.loadAsync" was cancelled.`, the table has no `data`, and this rejection never stops the app, even when nothing awaits it. |
 
 A load whose promise nothing awaits or catches stops the app when it fails, as an [unobserved rejection](../core/lua.md#asynchronous-code) does. An unknown type or invalid options still raise at once, when `assets.loadAsync()` is called.
 
@@ -266,9 +273,16 @@ if assets.exists('maps/bonus.tmj') then
 end
 ```
 
-### assets.bytesAsync(path, offset, count)
+### assets.bytesAsync(path, offset, count, options)
 
 Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it. The promise rejects with the messages of `assets.bytes` and of `content.prefetchAsync`: for a file that does not exist, for a range that is too large and for a download that fails.
+
+The table `options` is optional, and it takes the place of `offset` for a read of the whole file, as in `assets.bytesAsync(path, {owner = self})`. A read that the call gave up still runs to its end on the I/O pool, its bytes never reach the app, and the promise rejects with the message `The call "assets.bytesAsync" was cancelled.`. An unknown option raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -392,9 +406,16 @@ assets.defineGroup('forest', {
 
 Starts loading every asset of a group and returns a promise. The assets of the group that are not on the device yet download first, in one request that takes the first half of the progress. So a scene that preloads its groups in its `load` hook brings its content down without code of its own.
 
-The promise resolves once every asset finished, with a list of error messages of the form `'<path>: <error>'` for the assets that failed. An empty list means that everything loaded, and the promise never rejects. Preloading a group that is already loaded loads nothing again, reports progress `1` and resolves with its earlier errors. When the group unloads while it loads, its promises resolve on a later frame with the one error `The asset group "<name>" was unloaded before it finished loading.`.
+The promise resolves once every asset finished, with a list of error messages of the form `'<path>: <error>'` for the assets that failed. An empty list means that everything loaded, and the promise rejects only when its owner or its cancellation gives the call up first. Preloading a group that is already loaded loads nothing again, reports progress `1` and resolves with its earlier errors. When the group unloads while it loads, its promises resolve on a later frame with the one error `The asset group "<name>" was unloaded before it finished loading.`.
 
-The optional `progress` function receives the fraction of the group that finished, from above `0` to `1`, as the download moves on and after each asset. When some assets of the group download first, the download takes the first half of the fraction and the finished assets the second half. Otherwise the fraction is the share of finished assets. An error raised by it shows the engine error screen. The optional `options` table takes `owner`, a table or a userdata such as a scene. The owner ends the progress function when it is released or collected, like the [owners of `haylen.events`](events.md#owners), and the progress function never keeps its owner alive. Without an `owner`, the progress function takes the default owner, which in development is the module that preloads at its top level.
+The optional `progress` function receives the fraction of the group that finished, from above `0` to `1`, as the download moves on and after each asset. When some assets of the group download first, the download takes the first half of the fraction and the finished assets the second half. Otherwise the fraction is the share of finished assets. An error raised by it shows the engine error screen. The table `options` is optional:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+The owner, a table or a userdata such as a scene, also ends the progress function when it is released or collected, like the [owners of `haylen.events`](events.md#owners), and the progress function never keeps its owner alive. Without an `owner`, the call and the progress function take the default owner, which in development is the module that preloads at its top level. A call that its owner or its cancellation gives up rejects with the message `The call "assets.preloadAsync" was cancelled.`, while the group goes on loading for the other preloads that wait for it.
 
 The group checks every entry before it starts to load. So an error leaves the group as it was, without the progress function of that call.
 

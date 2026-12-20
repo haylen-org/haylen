@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -76,7 +77,7 @@ class SoftBody3DBinding final {
     // Reads a list of whole numbers from 1 on at the index into vertices counted from zero, as the option or argument `what`.
     static void readVertices(lua_State* L, int index, std::string_view what, std::vector<std::uint32_t>& vertices);
     [[nodiscard]] static std::uint32_t readVertex(lua_State* L, int index);
-    [[nodiscard]] static haylen::physics3d::SoftBodyShape3D::Settings readMesh(lua_State* L);
+    [[nodiscard]] static haylen::physics3d::SoftBodyShape3D::Settings readMesh(lua_State* L, std::span<const std::string_view> extra);
     static void readSkinned(lua_State* L, int index, haylen::physics3d::SoftBodyShape3D::Settings& settings);
     [[nodiscard]] static haylen::physics3d::SoftBody3D::Options readOptions(lua_State* L, int index);
     static int make(lua_State* L, const haylen::physics3d::SoftBodyShape3D::Settings& settings);

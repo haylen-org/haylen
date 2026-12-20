@@ -13,6 +13,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -33,14 +34,14 @@ template <> struct Type<haylen::procedural2d::WaveFunctionCollapse::Rules> {
 
 namespace haylen::lua::procedural2d {
 
-haylen::procedural2d::CellularAutomaton::Options MapGeneratorsBinding::readCaves(lua_State* L, int index) {
+haylen::procedural2d::CellularAutomaton::Options MapGeneratorsBinding::readCaves(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::procedural2d::CellularAutomaton::Options options;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kCaveFields});
+    lua::Table::checkFields(L, index, {kCaveFields, extra});
     lua::Table::readField(L, index, "width", options.width);
     lua::Table::readField(L, index, "height", options.height);
     lua::Table::readField(L, index, "fillChance", options.fillChance);
@@ -51,14 +52,14 @@ haylen::procedural2d::CellularAutomaton::Options MapGeneratorsBinding::readCaves
     return options;
 }
 
-haylen::procedural2d::DrunkardWalk::Options MapGeneratorsBinding::readWalk(lua_State* L, int index) {
+haylen::procedural2d::DrunkardWalk::Options MapGeneratorsBinding::readWalk(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::procedural2d::DrunkardWalk::Options options;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kWalkFields});
+    lua::Table::checkFields(L, index, {kWalkFields, extra});
     lua::Table::readField(L, index, "width", options.width);
     lua::Table::readField(L, index, "height", options.height);
     lua::Table::readField(L, index, "coverage", options.coverage);
@@ -67,14 +68,14 @@ haylen::procedural2d::DrunkardWalk::Options MapGeneratorsBinding::readWalk(lua_S
     return options;
 }
 
-haylen::procedural2d::Dungeon::Options MapGeneratorsBinding::readDungeon(lua_State* L, int index) {
+haylen::procedural2d::Dungeon::Options MapGeneratorsBinding::readDungeon(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::procedural2d::Dungeon::Options options;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kDungeonFields});
+    lua::Table::checkFields(L, index, {kDungeonFields, extra});
     lua::Table::readField(L, index, "method", options.method);
     lua::Table::readField(L, index, "width", options.width);
     lua::Table::readField(L, index, "height", options.height);
@@ -187,18 +188,18 @@ void MapGeneratorsBinding::pushCollapse(lua_State* L, std::optional<haylen::spat
 }
 
 int MapGeneratorsBinding::cellularAutomaton(lua_State* L) {
-    const haylen::procedural2d::CellularAutomaton::Options options = readCaves(L, 1);
+    const haylen::procedural2d::CellularAutomaton::Options options = readCaves(L, 1, {});
     haylen::math::Random local(0);
     lua::Userdata::emplace<haylen::spatial2d::CellGrid>(L, haylen::procedural2d::CellularAutomaton::generate(options, Procedural2DBinding::readGenerator(L, 1, local)));
     return 1;
 }
 
 int MapGeneratorsBinding::cellularAutomatonAsync(lua_State* L) {
-    const haylen::procedural2d::CellularAutomaton::Options options = readCaves(L, 1);
+    const haylen::procedural2d::CellularAutomaton::Options options = readCaves(L, 1, lua::Promise::kTieOptions);
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, [options, random]() mutable {
+    return Procedural2DBinding::spawn(L, 1, "procedural2d.cellularAutomatonAsync", [options, random]() mutable {
         return haylen::procedural2d::CellularAutomaton::generate(options, random);
     }, [](lua_State* state, haylen::spatial2d::CellGrid grid) { lua::Userdata::emplace<haylen::spatial2d::CellGrid>(state, std::move(grid)); });
     // clang-format on
@@ -221,36 +222,36 @@ int MapGeneratorsBinding::cellularAutomatonStep(lua_State* L) {
 }
 
 int MapGeneratorsBinding::drunkardWalk(lua_State* L) {
-    const haylen::procedural2d::DrunkardWalk::Options options = readWalk(L, 1);
+    const haylen::procedural2d::DrunkardWalk::Options options = readWalk(L, 1, {});
     haylen::math::Random local(0);
     lua::Userdata::emplace<haylen::spatial2d::CellGrid>(L, haylen::procedural2d::DrunkardWalk::generate(options, Procedural2DBinding::readGenerator(L, 1, local)));
     return 1;
 }
 
 int MapGeneratorsBinding::drunkardWalkAsync(lua_State* L) {
-    const haylen::procedural2d::DrunkardWalk::Options options = readWalk(L, 1);
+    const haylen::procedural2d::DrunkardWalk::Options options = readWalk(L, 1, lua::Promise::kTieOptions);
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, [options, random]() mutable {
+    return Procedural2DBinding::spawn(L, 1, "procedural2d.drunkardWalkAsync", [options, random]() mutable {
         return haylen::procedural2d::DrunkardWalk::generate(options, random);
     }, [](lua_State* state, haylen::spatial2d::CellGrid grid) { lua::Userdata::emplace<haylen::spatial2d::CellGrid>(state, std::move(grid)); });
     // clang-format on
 }
 
 int MapGeneratorsBinding::dungeon(lua_State* L) {
-    const haylen::procedural2d::Dungeon::Options options = readDungeon(L, 1);
+    const haylen::procedural2d::Dungeon::Options options = readDungeon(L, 1, {});
     haylen::math::Random local(0);
     pushDungeon(L, haylen::procedural2d::Dungeon::generate(options, Procedural2DBinding::readGenerator(L, 1, local)));
     return 1;
 }
 
 int MapGeneratorsBinding::dungeonAsync(lua_State* L) {
-    const haylen::procedural2d::Dungeon::Options options = readDungeon(L, 1);
+    const haylen::procedural2d::Dungeon::Options options = readDungeon(L, 1, lua::Promise::kTieOptions);
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, [options, random]() mutable {
+    return Procedural2DBinding::spawn(L, 1, "procedural2d.dungeonAsync", [options, random]() mutable {
         return haylen::procedural2d::Dungeon::generate(options, random);
     }, [](lua_State* state, haylen::procedural2d::Dungeon::Result result) { pushDungeon(state, std::move(result)); });
     // clang-format on
@@ -281,7 +282,7 @@ int MapGeneratorsBinding::newMaze(lua_State* L) {
 
 int MapGeneratorsBinding::mazeAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kMazeFields});
+    lua::Table::checkFields(L, 1, {kMazeFields, lua::Promise::kTieOptions});
     int width = 16;
     int height = 16;
     haylen::procedural2d::Maze::Algorithm algorithm = haylen::procedural2d::Maze::Algorithm::Backtracker;
@@ -291,7 +292,7 @@ int MapGeneratorsBinding::mazeAsync(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, [width, height, algorithm, random]() mutable {
+    return Procedural2DBinding::spawn(L, 1, "procedural2d.mazeAsync", [width, height, algorithm, random]() mutable {
         return haylen::procedural2d::Maze::generate(width, height, algorithm, random);
     }, [](lua_State* state, haylen::procedural2d::Maze result) { lua::Userdata::emplace<haylen::procedural2d::Maze>(state, std::move(result)); });
     // clang-format on
@@ -309,13 +310,13 @@ int MapGeneratorsBinding::waveFunctionCollapse(lua_State* L) {
 
 int MapGeneratorsBinding::waveFunctionCollapseAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kCollapseFields});
+    lua::Table::checkFields(L, 1, {kCollapseFields, lua::Promise::kTieOptions});
     haylen::procedural2d::WaveFunctionCollapse::Rules rules = readRules(L, 1);
     haylen::procedural2d::WaveFunctionCollapse::Options options = readCollapse(L, 1);
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, [rules = std::move(rules), options = std::move(options), random]() mutable {
+    return Procedural2DBinding::spawn(L, 1, "procedural2d.waveFunctionCollapseAsync", [rules = std::move(rules), options = std::move(options), random]() mutable {
         return haylen::procedural2d::WaveFunctionCollapse::generate(rules, options, random);
     }, [](lua_State* state, std::optional<haylen::spatial2d::CellGrid> tiles) { pushCollapse(state, std::move(tiles)); });
     // clang-format on

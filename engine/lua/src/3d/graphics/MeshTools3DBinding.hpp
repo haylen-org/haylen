@@ -47,21 +47,21 @@ class MeshTools3DBinding final {
     };
 
     [[nodiscard]] static std::vector<haylen::graphics3d::MeshData3D> readMeshes(lua_State* L, int index);
-    [[nodiscard]] static haylen::graphics3d::MeshTools3D::WeldOptions readWeld(lua_State* L, int index);
-    [[nodiscard]] static haylen::graphics3d::MeshTools3D::SimplifyOptions readSimplify(lua_State* L, int index);
-    [[nodiscard]] static haylen::graphics3d::MeshTools3D::LodOptions readLods(lua_State* L, int index);
-    [[nodiscard]] static Subdivide readSubdivide(lua_State* L, int index);
-    [[nodiscard]] static haylen::graphics3d::MeshTools3D::BendOptions readBend(lua_State* L, int index);
-    [[nodiscard]] static haylen::graphics3d::MeshTools3D::UnwrapOptions readUnwrap(lua_State* L, int index);
-    [[nodiscard]] static bool takeOptions(lua_State* L, int index, std::span<const std::string_view> fields);
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::WeldOptions readWeld(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::SimplifyOptions readSimplify(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::LodOptions readLods(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static Subdivide readSubdivide(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::BendOptions readBend(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::UnwrapOptions readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static bool takeOptions(lua_State* L, int index, std::span<const std::string_view> fields, std::span<const std::string_view> extra);
     static int pushData(lua_State* L, haylen::graphics3d::MeshData3D data);
     static void pushResult(lua_State* L, const haylen::graphics3d::MeshData3D& data);
 
     // Sets the field of the table at the top of the stack.
     template <typename T> static void setField(lua_State* L, const char* name, const T& value);
 
-    // Runs the work on the task pool and pushes the promise of the data it makes.
-    template <typename Work> static int pushAsync(lua_State* L, Work work);
+    // Runs the work on the task pool and pushes the promise of the data it makes, which the `owner` and the `cancel` of the options at index give up, under the name of the function.
+    template <typename Work> static int pushAsync(lua_State* L, int options, std::string_view function, Work work);
 
     static int merge(lua_State* L);
     static int weld(lua_State* L);

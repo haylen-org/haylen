@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -16,6 +17,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ImagePalette.hpp"
 #include "haylen/graphics/ImagePlaceholder.hpp"
@@ -23,12 +25,10 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "varn/async/Promise.h"
 
 namespace haylen::lua::graphics {
 
@@ -76,11 +76,11 @@ int ImageBinding::maxSize(lua_State* L) {
     return 1;
 }
 
-int ImageBinding::readMaxSide(lua_State* L, int index) {
+int ImageBinding::readMaxSide(lua_State* L, int index, std::span<const std::string_view> extraFields) {
     int maxSide = haylen::graphics::Image::kMaxSide;
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kDecodeFields});
+        lua::Table::checkFields(L, index, {kDecodeFields, extraFields});
         lua::Table::readField(L, index, "maxSize", maxSide);
     }
 
@@ -97,25 +97,28 @@ int ImageBinding::decode(lua_State* L) {
     return 1;
 }
 
+// The owner and the cancellation of the options give the call up, and the work of a call given up never starts or never reaches the app, as for every promise of an image below.
 int ImageBinding::decodeAsync(lua_State* L) {
     std::string bytes(lua::Stack::read<std::string_view>(L, 1));
-    const int maxSide = readMaxSide(L, 2);
+    const int maxSide = readMaxSide(L, 2, lua::Promise::kTieOptions);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getJobs().run([bytes = std::move(bytes), maxSide] {
         return haylen::graphics::Image::decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, maxSide);
     }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise->reject(result.error);
+            promise.reject(result.error);
             return;
         }
 
         auto image = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
-        promise->resolveCustom([image](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, image); });
-    });
+        promise.resolveWith([image](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, image); });
+    }, {.owner = cancellation->getLifetime()});
     // clang-format on
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 2, "graphics.decodeImageAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 
@@ -242,7 +245,7 @@ int ImageBinding::blitAsync(lua_State* L) {
     bool blend = false;
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kBlitFields});
+        lua::Table::checkFields(L, 5, {kBlitFields, lua::Promise::kTieOptions});
         lua_getfield(L, 5, "source");
         from = readArea(L, -1, *source);
         lua_pop(L, 1);
@@ -252,7 +255,8 @@ int ImageBinding::blitAsync(lua_State* L) {
     const auto x = lua::Stack::read<int>(L, 3);
     const auto y = lua::Stack::read<int>(L, 4);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getJobs().run([target, source, from, x, y, blend] {
         haylen::graphics::Image result = *target;
@@ -260,15 +264,16 @@ int ImageBinding::blitAsync(lua_State* L) {
         return result;
     }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise->reject(result.error);
+            promise.reject(result.error);
             return;
         }
 
         auto image = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
-        promise->resolveCustom([image](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, image); });
-    });
+        promise.resolveWith([image](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, image); });
+    }, {.owner = cancellation->getLifetime()});
     // clang-format on
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 5, "image:blitAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 
@@ -308,30 +313,38 @@ int ImageBinding::encodePng(lua_State* L) {
 // Encodes on the task pool, from the image as it is now, and returns a promise of the bytes.
 int ImageBinding::encodePngAsync(lua_State* L) {
     const std::shared_ptr<const haylen::graphics::Image> image = lua::Userdata::checkShared<haylen::graphics::Image>(L, 1);
+    lua::Promise::checkOptions(L, 2);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getJobs().run([image] { return image->encodePng(); }, [promise](haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result) {
         if (!result.isOk()) {
-            promise->reject(result.error);
+            promise.reject(result.error);
             return;
         }
 
         auto bytes = std::make_shared<std::vector<std::uint8_t>>(std::move(*result.value));
-        promise->resolveCustom([bytes](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes->data()), bytes->size()); });
-    });
+        promise.resolveWith([bytes](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes->data()), bytes->size()); });
+    }, {.owner = cancellation->getLifetime()});
     // clang-format on
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 2, "image:encodePngAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 
-// Both promises resolve with the image once the GPU copied it and the task pool straightened it.
+// Both promises resolve with the image once the GPU copied it and the task pool straightened it. The owner and the cancellation give the call up and drop the image that the read of the GPU still makes, as they do for the read of light.
 int ImageBinding::readTarget(lua_State* L) {
     const haylen::graphics::RenderTarget target = lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1);
+    lua::Promise::checkOptions(L, 2);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
-    engine.getGraphics().readTarget(target, settle(promise));
-    varn::async::Promise::push(L, promise);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    engine.getGraphics().readTarget(target, settle(promise), cancellation->getLifetime());
+    promise.tie(L, 2, "graphics.readTargetAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 
@@ -343,46 +356,54 @@ int ImageBinding::readTargetLight(lua_State* L) {
         throw std::invalid_argument("The light of a render target of " + std::to_string(target.getWidth()) + " by " + std::to_string(target.getHeight()) + " pixels holds more floats than a float buffer takes. Read a smaller render target.");
     }
 
+    lua::Promise::checkOptions(L, 2);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
-    engine.getGraphics().readTargetLight(target, settleLight(promise));
-    varn::async::Promise::push(L, promise);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    engine.getGraphics().readTargetLight(target, settleLight(promise), cancellation->getLifetime());
+    promise.tie(L, 2, "graphics.readTargetLightAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 
+// The owner and the cancellation give the call up while the capture of the next frame goes on.
 int ImageBinding::captureScreen(lua_State* L) {
+    lua::Promise::checkOptions(L, 1);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
     engine.captureScreen(settle(promise));
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 1, "graphics.captureScreenAsync");
+    promise.push(L);
     return 1;
 }
 
-haylen::graphics::Device::ReadCallback ImageBinding::settle(const std::shared_ptr<varn::async::Promise>& promise) {
+haylen::graphics::Device::ReadCallback ImageBinding::settle(const lua::Promise& promise) {
     // clang-format off
     return [promise](std::optional<haylen::graphics::Image> image, const std::string& error) {
         if (!image) {
-            promise->reject(error);
+            promise.reject(error);
             return;
         }
 
         auto shared = std::make_shared<haylen::graphics::Image>(std::move(*image));
-        promise->resolveCustom([shared](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, shared); });
+        promise.resolveWith([shared](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, shared); });
     };
     // clang-format on
 }
 
-haylen::graphics::Device::LightReadCallback ImageBinding::settleLight(const std::shared_ptr<varn::async::Promise>& promise) {
+haylen::graphics::Device::LightReadCallback ImageBinding::settleLight(const lua::Promise& promise) {
     // clang-format off
     return [promise](std::optional<haylen::graphics::Device::TargetLight> light, const std::string& error) {
         if (!light) {
-            promise->reject(error);
+            promise.reject(error);
             return;
         }
 
         auto values = std::make_shared<haylen::core::FloatBuffer>(light->values.size());
         values->set(0, light->values);
-        promise->resolveCustom([values, width = light->width, height = light->height](lua_State* state) { pushLight(state, width, height, values); });
+        promise.resolveWith([values, width = light->width, height = light->height](lua_State* state) { pushLight(state, width, height, values); });
     };
     // clang-format on
 }
@@ -567,6 +588,8 @@ std::function<void(haylen::graphics::Image&)> ImageBinding::readEffect(lua_State
 int ImageBinding::applyAsync(lua_State* L) {
     const std::shared_ptr<const haylen::graphics::Image> source = lua::Userdata::checkShared<haylen::graphics::Image>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
+    lua::Promise::checkOptions(L, 3);
+
     std::vector<std::function<void(haylen::graphics::Image&)>> steps;
     for (lua_Integer index = 1; lua_rawgeti(L, 2, index) != LUA_TNIL; ++index) {
         steps.push_back(readEffect(L, lua_gettop(L)));
@@ -575,7 +598,8 @@ int ImageBinding::applyAsync(lua_State* L) {
 
     lua_pop(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getJobs().run([source, steps = std::move(steps)] {
         haylen::graphics::Image result = *source;
@@ -586,15 +610,16 @@ int ImageBinding::applyAsync(lua_State* L) {
         return result;
     }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise->reject(result.error);
+            promise.reject(result.error);
             return;
         }
 
         auto image = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
-        promise->resolveCustom([image](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, image); });
-    });
+        promise.resolveWith([image](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, image); });
+    }, {.owner = cancellation->getLifetime()});
     // clang-format on
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 3, "image:applyAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 

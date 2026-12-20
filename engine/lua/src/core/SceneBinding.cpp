@@ -201,7 +201,7 @@ int SceneBinding::preloadAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     (void)lua::core::ScriptedScene::readProcessMode(L, 1);
     haylen::core::Variant parameters = lua::VariantConverter::read(L, 2);
-    const int options = checkOptions(L, 3, lua::Promise::kTieOptions);
+    lua::Promise::checkOptions(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
     const lua::Promise promise(engine);
@@ -220,7 +220,7 @@ int SceneBinding::preloadAsync(lua_State* L) {
 
         promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
     });
-    promise.tie(L, options, "scene.preloadAsync", [&engine, held = std::weak_ptr<lua::core::ScriptedScene>(scene)] {
+    promise.tie(L, 3, "scene.preloadAsync", [&engine, held = std::weak_ptr<lua::core::ScriptedScene>(scene)] {
         const std::shared_ptr<lua::core::ScriptedScene> preloaded = held.lock();
         haylen::core::SceneManager& scenes = engine.getService<haylen::core::SceneManager>();
         if (preloaded && scenes.isPreloaded(*preloaded)) {
@@ -357,11 +357,12 @@ int SceneBinding::loadProgress(lua_State* L) {
     return 0;
 }
 
-// Preloads one asset group or a list of them with `context:preloadAsync(groups)` and returns a promise that resolves with `true` once all of them loaded, or rejects with the first failure, which also fails the load.
+// Preloads one asset group or a list of them with `context:preloadAsync(groups, {owner, cancel})` and returns a promise that resolves with `true` once all of them loaded, or rejects with the first failure, which also fails the load. The owner and the cancellation give up the promise while the load still holds for the groups.
 int SceneBinding::loadPreload(lua_State* L) {
     haylen::core::SceneLoad& load = lua::Userdata::check<haylen::core::SceneLoad>(L, 1);
     const bool single = lua_type(L, 2) == LUA_TSTRING;
     const std::vector<std::string> groups = single ? std::vector<std::string>{lua::Stack::read<std::string>(L, 2)} : lua::Stack::read<std::vector<std::string>>(L, 2);
+    lua::Promise::checkOptions(L, 3);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     auto remaining = std::make_shared<std::size_t>(groups.size());
     for (const std::string& group : groups) {
@@ -383,6 +384,7 @@ int SceneBinding::loadPreload(lua_State* L) {
         promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
     }
 
+    promise.tie(L, 3, "context:preloadAsync");
     promise.push(L);
     return 1;
 }

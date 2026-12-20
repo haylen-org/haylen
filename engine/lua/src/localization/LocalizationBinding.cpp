@@ -52,9 +52,12 @@ int LocalizationBinding::loadFolder(lua_State* L) {
     return 1;
 }
 
+// The files of the folder come down and their languages load whatever happens to the call, so a call that the owner or the cancellation gave up only leaves its promise rejected.
 int LocalizationBinding::loadFolderAsync(lua_State* L) {
     haylen::core::Engine& owner = lua::Runtime::getEngine(L);
     std::string folder = lua::Stack::read<std::string>(L, 1);
+    lua::Promise::checkOptions(L, 2);
+
     const std::vector<std::string> files = haylen::plugins::LocalizationPlugin::getLanguageFiles(owner.getPackage(), folder);
     const lua::Promise promise(owner);
     // clang-format off
@@ -72,6 +75,7 @@ int LocalizationBinding::loadFolderAsync(lua_State* L) {
         }
     });
     // clang-format on
+    promise.tie(L, 2, "localization.loadFolderAsync");
     promise.push(L);
     return 1;
 }

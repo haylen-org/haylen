@@ -67,6 +67,36 @@ TEST(LocalizationLuaTest, LoadsAFolderThatDownloadsOnlyAsynchronously) {
     EXPECT_NE(fixture.lua("return refused").find("is not valid JSON"), std::string::npos);
 }
 
+// A load of a folder that its owner or its cancellation gives up rejects as cancelled, while the languages of the folder still load.
+TEST(LocalizationLuaTest, TheOwnerOrTheCancellationGivesUpTheLoadOfAFolder) {
+    test::LuaFixture fixture({{"content/dialogue/en.json", R"({"quest": "Find the key"})"}});
+    // clang-format off
+    fixture.runLua(R"(
+        localization, async, haylen = require('haylen.localization'), require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('owned', localization.loadFolderAsync('dialogue', {owner = owner}))
+        watch('cancelled', localization.loadFolderAsync('dialogue', {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.owned ~= nil and failures.cancelled ~= nil") == "true"; }));
+    const std::string cancelled = "cancelled The call \"localization.loadFolderAsync\" was cancelled.";
+    EXPECT_EQ(fixture.lua("return failures.owned"), cancelled);
+    EXPECT_EQ(fixture.lua("return failures.cancelled"), cancelled);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return localization.text('quest')") == "Find the key"; }));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("localization.loadFolderAsync('dialogue', {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
 // The section `localization` of haylen.json loads the languages before any script runs, the system picks among them, and every change of the current language reaches the app once, at the start of the next frame.
 TEST(LocalizationPluginTest, FollowsTheSystemAndAnnouncesEveryChangeOfLanguage) {
     // clang-format off

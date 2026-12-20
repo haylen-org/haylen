@@ -94,7 +94,7 @@ scene.push({
 })
 ```
 
-A scope tells the average story of a frame. A hitch that comes once every few seconds needs a timeline instead, which a trace records. [`debug.startTrace`](../lua-api/debug.md#debugstarttraceoptions) records every frame and scope, the jobs of the task and I/O pools, the reads and decodes of assets and the GPU time, and [`debug.stopTraceAsync`](../lua-api/debug.md#debugstoptraceasyncpath) writes them to a JSON file in the storage of the app. The profilers of browsers and other trace viewers open that file, and its lanes show which thread did what while the hitch happened.
+A scope tells the average story of a frame. A hitch that comes once every few seconds needs a timeline instead, which a trace records. [`debug.startTrace`](../lua-api/debug.md#debugstarttraceoptions) records every frame and scope, the jobs of the task and I/O pools, the reads and decodes of assets and the GPU time, and [`debug.stopTraceAsync`](../lua-api/debug.md#debugstoptraceasyncpath-options) writes them to a JSON file in the storage of the app. The profilers of browsers and other trace viewers open that file, and its lanes show which thread did what while the hitch happened.
 
 ```lua
 local async = require('async')

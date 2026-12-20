@@ -43,8 +43,8 @@ class Procedural2DBinding final {
     // Reads a `Region`, a `Rect` or rectangle table, `{center, radius, innerRadius}`, `{polygon = shape}` or a Tiled object table.
     [[nodiscard]] static haylen::procedural2d::Region readRegion(lua_State* L, int index);
 
-    // Runs work on the task pool and returns a promise that settles on the frame thread, pushing the result with `push`.
-    template <typename Work, typename Push> static int spawn(lua_State* L, Work&& work, Push push) {
+    // Runs work on the task pool and returns a promise that settles on the frame thread, pushing the result with `push`, and that the `owner` and the `cancel` of the options at index give up, under the name of the function.
+    template <typename Work, typename Push> static int spawn(lua_State* L, int options, std::string_view function, Work&& work, Push push) {
         haylen::core::Engine& engine = lua::Runtime::getEngine(L);
         const lua::Promise promise(engine);
         using Value = std::invoke_result_t<Work>;
@@ -53,6 +53,7 @@ class Procedural2DBinding final {
             promise.settle(std::move(result), push);
         });
         // clang-format on
+        promise.tie(L, options, function);
         promise.push(L);
         return 1;
     }

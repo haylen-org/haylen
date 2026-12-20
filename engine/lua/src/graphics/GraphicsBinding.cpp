@@ -18,6 +18,7 @@
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -26,15 +27,14 @@
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Rect.hpp"
 #include "text/FontBinding.hpp"
-#include "varn/async/Promise.h"
 #include "varn/dataview/DataViewModule.h"
 
 namespace haylen::lua::graphics {
@@ -152,29 +152,35 @@ int GraphicsBinding::copyBuffer(lua_State* L) {
     return 0;
 }
 
-// Reads bytes of the buffer with `buffer:readAsync([offset, size])`, the whole buffer by default, and returns a promise of a string of the bytes as the frame that asks for them leaves the buffer.
+// Reads bytes of the buffer with `buffer:readAsync([offset, size][, {owner, cancel}])`, the whole buffer by default, and returns a promise of a string of the bytes as the frame that asks for them leaves the buffer. The owner and the cancellation give the call up and drop the bytes that the read of the GPU still makes.
 int GraphicsBinding::readBufferAsync(lua_State* L) {
     const haylen::graphics::Buffer& buffer = lua::Userdata::check<haylen::graphics::Buffer>(L, 1);
-    const lua_Integer offset = luaL_optinteger(L, 2, 0);
-    const lua_Integer size = luaL_optinteger(L, 3, static_cast<lua_Integer>(buffer.getSize()) - offset);
+    const bool ranged = !lua_istable(L, 2);
+    const int options = ranged ? 4 : 2;
+    const lua_Integer offset = ranged ? luaL_optinteger(L, 2, 0) : 0;
+    const lua_Integer size = ranged ? luaL_optinteger(L, 3, static_cast<lua_Integer>(buffer.getSize()) - offset) : static_cast<lua_Integer>(buffer.getSize());
     if (offset < 0 || size <= 0) {
         throw std::invalid_argument("The offset of \"buffer:readAsync\" must not be negative, and its size must be positive.");
     }
 
+    lua::Promise::checkOptions(L, options);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getGraphics().readBuffer(buffer, static_cast<std::size_t>(offset), static_cast<std::size_t>(size), [promise](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
         if (!bytes) {
-            promise->reject(error);
+            promise.reject(error);
             return;
         }
 
         auto shared = std::make_shared<std::vector<std::uint8_t>>(std::move(*bytes));
-        promise->resolveCustom([shared](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(shared->data()), shared->size()); });
-    });
+        promise.resolveWith([shared](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(shared->data()), shared->size()); });
+    }, cancellation->getLifetime());
     // clang-format on
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, options, "buffer:readAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 
@@ -772,7 +778,7 @@ int GraphicsBinding::vectorHeight(lua_State* L) {
     return 1;
 }
 
-// Rasterizes the image on the task pool with `image:rasterizeAsync(scale[, {filter, wrap}])`, and returns a promise of the texture of the raster, which samples with linear filtering unless the options say otherwise.
+// Rasterizes the image on the task pool with `image:rasterizeAsync(scale[, {filter, wrap, owner, cancel}])`, and returns a promise of the texture of the raster, which samples with linear filtering unless the options say otherwise. The owner and the cancellation give the call up, and a raster given up never starts or never reaches the app.
 int GraphicsBinding::rasterizeVector(lua_State* L) {
     const haylen::graphics::VectorImage image = lua::Userdata::check<haylen::graphics::VectorImage>(L, 1);
     const auto scale = lua::Stack::read<float>(L, 2);
@@ -784,18 +790,19 @@ int GraphicsBinding::rasterizeVector(lua_State* L) {
 
     haylen::graphics::Texture::Options options{.filter = haylen::graphics::Texture::Filter::Linear};
     if (!lua_isnoneornil(L, 3)) {
-        options = lua::TypeConverter::readTextureOptions(L, 3);
+        options = lua::TypeConverter::readTextureOptions(L, 3, {lua::Promise::kTieOptions});
         lua_getfield(L, 3, "filter");
         options.filter = lua_isnil(L, -1) ? haylen::graphics::Texture::Filter::Linear : options.filter;
         lua_pop(L, 1);
     }
 
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // A texture that finds no room on the device rejects the promise like a raster that failed.
     // clang-format off
     engine.getJobs().run([image, scale] { return image.rasterize(scale); }, [promise, device = &engine.getGraphics(), options](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise->reject(result.error);
+            promise.reject(result.error);
             return;
         }
 
@@ -803,40 +810,39 @@ int GraphicsBinding::rasterizeVector(lua_State* L) {
         try {
             texture = device->createTexture(*result.value, options);
         } catch (const std::exception& error) {
-            promise->reject(error.what());
+            promise.reject(error.what());
             return;
         }
 
-        promise->resolveCustom([texture](lua_State* state) { lua::Stack::push(state, texture); });
-    });
+        promise.resolveWith([texture](lua_State* state) { lua::Stack::push(state, texture); });
+    }, {.owner = cancellation->getLifetime()});
     // clang-format on
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 3, "vectorImage:rasterizeAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 
-// Rasterizes the image on the task pool with `image:rasterizeImageAsync(scale)`, and returns a promise of the image of the raster, which needs no graphics device, such as for the bytes of a PNG file that a plugin hands the system.
+// Rasterizes the image on the task pool with `image:rasterizeImageAsync(scale[, {owner, cancel}])`, and returns a promise of the image of the raster, which needs no graphics device, such as for the bytes of a PNG file that a plugin hands the system. The owner and the cancellation give the call up, and a raster given up never starts or never reaches the app.
 int GraphicsBinding::rasterizeVectorImage(lua_State* L) {
     const haylen::graphics::VectorImage image = lua::Userdata::check<haylen::graphics::VectorImage>(L, 1);
     const auto scale = lua::Stack::read<float>(L, 2);
+    lua::Promise::checkOptions(L, 3);
+
     const haylen::math::Vec2 size = image.getSize() * scale;
     if (!(scale > 0.0F && std::isfinite(scale)) || std::max(size.x, size.y) > static_cast<float>(haylen::graphics::Image::kMaxSide)) {
         throw std::invalid_argument(std::format("A vector image rasterizes into an image at a positive scale whose raster has at most {} pixels on a side.", haylen::graphics::Image::kMaxSide));
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getJobs().run([image, scale] { return image.rasterize(scale); }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
-        if (!result.isOk()) {
-            promise->reject(result.error);
-            return;
-        }
-
-        auto raster = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
-        promise->resolveCustom([raster](lua_State* state) { ImageBinding::push(state, *raster); });
-    });
+        promise.settle(std::move(result), &ImageBinding::push);
+    }, {.owner = cancellation->getLifetime()});
     // clang-format on
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 3, "vectorImage:rasterizeImageAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
     return 1;
 }
 
@@ -951,7 +957,7 @@ void GraphicsBinding::install(lua_State* L) {
         .install();
     // clang-format on
     lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).property("readUniforms", &shaderReadUniforms).property("properties", &shaderProperties).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
-    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImage", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
+    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImageAsync", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
     lua::text::FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &open);
 }

@@ -1,5 +1,6 @@
 #include "haylen/lua/modules/AssetsModule.hpp"
 
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -78,11 +79,14 @@ void AssetsModule::load(lua_State* L, std::string_view type, std::string_view pa
     form.load(L, Runtime::getEngine(L).getAssets(), type, path, options);
 }
 
-void AssetsModule::loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options, haylen::core::Lifetime cancellation) const {
+// The load gives up through a cancellation of its own, which the tie ends when the owner or the cancellation of the call ends first.
+void AssetsModule::loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options, int tieOptions) const {
     const Form& form = getForm(type);
     haylen::core::Engine& engine = Runtime::getEngine(L);
     const Promise promise(engine);
-    form.loadAsync(engine.getAssets(), type, path, options, std::move(cancellation), promise);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    form.loadAsync(engine.getAssets(), type, path, options, cancellation->getLifetime(), promise);
+    promise.tie(L, tieOptions, "assets.loadAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
 }
 

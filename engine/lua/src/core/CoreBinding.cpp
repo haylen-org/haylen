@@ -23,6 +23,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -130,11 +131,14 @@ void CoreBinding::pushPackageInfo(lua_State* L, const PackageInfo& info) {
     lua_setfield(L, -2, "logoBytes");
 }
 
-// Reads what an app package says about itself with `haylen.packageInfoAsync(path)` on the I/O pool, such as the name and the logo that a list of downloaded apps shows, and resolves on a later frame.
+// Reads what an app package says about itself with `haylen.packageInfoAsync(path, {owner, cancel})` on the I/O pool, such as the name and the logo that a list of downloaded apps shows, and resolves on a later frame. A read that the owner or the cancellation gives up before it starts never runs, and one that already runs finishes without reaching the app.
 int CoreBinding::rootPackageInfo(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     std::filesystem::path path(lua::Stack::read<std::string_view>(L, 1));
+    lua::Promise::checkOptions(L, 2);
+
     const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getJobs().run([path = std::move(path)] { return readPackageInfo(path); }, [promise](haylen::core::JobSystem::Result<PackageInfo> result) {
         if (!result.isOk()) {
@@ -142,9 +146,9 @@ int CoreBinding::rootPackageInfo(lua_State* L) {
         }
 
         promise.settle(std::move(result), &pushPackageInfo);
-    }, {.pool = haylen::core::JobSystem::Pool::Io});
+    }, {.owner = cancellation->getLifetime(), .pool = haylen::core::JobSystem::Pool::Io});
     // clang-format on
-
+    promise.tie(L, 2, "haylen.packageInfoAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
 }

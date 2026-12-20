@@ -89,4 +89,35 @@ TEST(SystemLuaTest, WritesAndReadsTheClipboardOrSaysWhyNot) {
     EXPECT_NE(fixture.lua("system.writeClipboardAsync()").find("string expected"), std::string::npos);
 }
 
+// A clipboard call that its owner or its cancellation gives up rejects as cancelled, while a write still reaches the clipboard.
+TEST(SystemLuaTest, TheOwnerOrTheCancellationGivesUpAClipboardCall) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        system, async, haylen = require('haylen.system'), require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('written', system.writeClipboardAsync('Island seed: 184467', {owner = owner}))
+        watch('read', system.readClipboardAsync({cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.written ~= nil and failures.read ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return failures.written"), "cancelled The call \"system.writeClipboardAsync\" was cancelled.");
+    EXPECT_EQ(fixture.lua("return failures.read"), "cancelled The call \"system.readClipboardAsync\" was cancelled.");
+    fixture.runLua("async.spawn(function() pasted = system.readClipboardAsync():await() end)");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return pasted ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return pasted"), "Island seed: 184467");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("system.readClipboardAsync({timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
 } // namespace haylen::lua::platform

@@ -62,6 +62,35 @@ TEST_F(GpuCaptureTest, ResolvesWithTheFileOfTheFramesItCaptured) {
     EXPECT_NE(fixture.lua("debugging.captureGpuAsync({seconds = 2})").find("Unknown option \"seconds\"."), std::string::npos);
 }
 
+// A capture that its owner or its cancellation gives up rejects as cancelled while it records to its end, and its file never reaches the app.
+TEST_F(GpuCaptureTest, TheOwnerOrTheCancellationGivesUpACapture) {
+    test::LuaFixture fixture({}, nullptr, withCaptureTool());
+    // clang-format off
+    fixture.runLua(R"(
+        debugging, async, haylen = require('haylen.debug'), require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('owned', debugging.captureGpuAsync({frames = 2, owner = owner}))
+        owner = nil
+        collectgarbage()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.owned ~= nil") == "true" && !fixture.engine().getGraphics().isCapturing(); }));
+    fixture.runLua("watch('cancelled', debugging.captureGpuAsync({cancel = cancellation})) cancellation:cancel()");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.cancelled ~= nil") == "true" && !fixture.engine().getGraphics().isCapturing(); }));
+    EXPECT_EQ(fixture.lua("return failures.owned"), "cancelled The call \"debug.captureGpuAsync\" was cancelled.");
+    EXPECT_EQ(fixture.lua("return failures.cancelled"), "cancelled The call \"debug.captureGpuAsync\" was cancelled.");
+    EXPECT_EQ(device->getCapturedFrames(), (std::vector<std::uint64_t>{2, 1}));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("debugging.captureGpuAsync({timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
 TEST_F(GpuCaptureTest, RejectsAsUnsupportedWithWhatTheDeviceLacks) {
     test::LuaFixture fixture;
     EXPECT_EQ(fixture.lua("return require('haylen.debug').gpuCaptureTool()"), "none");

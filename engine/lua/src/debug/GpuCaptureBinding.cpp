@@ -25,12 +25,12 @@ int GpuCaptureBinding::gpuCaptureTool(lua_State* L) {
     return 1;
 }
 
-// Captures with `captureGpuAsync({frames})`, resolving with `{path, tool, frames}` once the last frame was submitted. A device without a capture tool and a capture that records already reject at once, and a tool that fails rejects once the capture ends.
+// Captures with `captureGpuAsync({frames, owner, cancel})`, resolving with `{path, tool, frames}` once the last frame was submitted. A device without a capture tool and a capture that records already reject at once, and a tool that fails rejects once the capture ends. The owner and the cancellation give the call up while the capture records to its end, since a capture tool cannot stop halfway.
 int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
     lua_Integer frames = 1;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kCaptureFields});
+        lua::Table::checkFields(L, 1, {kCaptureFields, lua::Promise::kTieOptions});
         if (lua_getfield(L, 1, "frames") != LUA_TNIL) {
             frames = luaL_checkinteger(L, -1);
         }
@@ -82,6 +82,7 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
         reject(L, promise, "failed", *refusal, false);
     }
 
+    promise.tie(L, 1, "debug.captureGpuAsync");
     promise.push(L);
     return 1;
 }

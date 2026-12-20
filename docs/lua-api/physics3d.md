@@ -37,7 +37,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newScaled(shape, scale)`](#physics3dnewscaledshape-scale) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newOffsetCenterOfMass(shape, offset)`](#physics3dnewoffsetcenterofmassshape-offset) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newConvexHullAsync(points, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
-| [`physics3d.newMeshAsync(positions, indices)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newMeshAsync(positions, indices, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newHeightFieldAsync(heights, sampleCount, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.cutShape(shape, point, options)`](#physics3dcutshapeshape-point-options) | A list of pieces | [Fracture3D](#fracture3d) |
 | [`physics3d.splitVoronoi(shape, count, options)`](#physics3dsplitvoronoishape-count-options) | A list of pieces | [Fracture3D](#fracture3d) |
@@ -457,6 +457,13 @@ world:raycastBatch(lidar, {mask = 'walls'})
 ### world:raycastBatchAsync(batch, filter)
 
 Casts the batch on the workers while the frames go on and returns a promise that resolves with the batch once every ray is cast. Until then the batch takes no change. A call that changes the world, such as a step, first finishes the casts, so the batch always sees the world as it was when the call began.
+
+The filter also takes two keys of the call, which `world:raycastBatch` does not take:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 async.spawn(function()
@@ -1478,6 +1485,13 @@ local sail = physics3d.newSoftBodyShape({vertices = positions, faces = indices, 
 
 Makes the template of `physics3d.newSoftBodyShape` on the task pool, which suits a large cloth, and returns a promise that resolves with the template or rejects with the sentence of what is wrong.
 
+The options also take two keys of the call, which `physics3d.newSoftBodyShape` does not take:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local shape = physics3d.newSoftBodyShapeAsync({vertices = positions, faces = indices, pinned = mast}):await()
 ```
@@ -2407,7 +2421,12 @@ local car = physics3d.newOffsetCenterOfMass(physics3d.newBox({1.8, 1.2, 4.2}), {
 
 ### Asynchronous shapes
 
-The functions `physics3d.newConvexHullAsync`, `physics3d.newMeshAsync` and `physics3d.newHeightFieldAsync` take the arguments of the functions without `Async` and build the shape on the task pool, so a large mesh or terrain never holds up a frame. Each returns a promise that resolves with the shape, or rejects with the sentence of the problem, which `await` returns as its second value.
+The functions `physics3d.newConvexHullAsync`, `physics3d.newMeshAsync` and `physics3d.newHeightFieldAsync` take the arguments of the functions without `Async` and build the shape on the task pool, so a large mesh or terrain never holds up a frame. Each returns a promise that resolves with the shape, or rejects with the sentence of the problem, which `await` returns as its second value. Their options also take two keys of the call, which the functions without `Async` do not take. The function `physics3d.newMeshAsync` takes them in a table of options after its other arguments, such as `physics3d.newMeshAsync(positions, nil, {owner = level})`. The two keys are:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 async.spawn(function()

@@ -3,6 +3,7 @@
 #include <chrono>
 #include <string>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::procedural2d {
@@ -38,6 +39,27 @@ TEST(PlacementLuaTest, PlacesKindsFromLua) {
     EXPECT_NE(fixture.lua("procedural2d.place({area = {0, 0, 10, 10}, kinds = {}, size = 3})").find("Unknown option \"size\""), std::string::npos);
     EXPECT_NE(fixture.lua("procedural2d.place({area = {0, 0, 10, 10}, kinds = {{count = 1, shape = {kind = 'star'}}}})").find("kind"), std::string::npos);
     EXPECT_NE(fixture.lua("procedural2d.place({area = {0, 0, 10, 10}, kinds = {{count = 1, shape = {radius = -1}}}})").find("A placement shape needs finite values and a size"), std::string::npos);
+}
+
+// A placement on a worker thread gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
+TEST(PlacementLuaTest, GivesUpAPlacementWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::LuaFixture fixture;
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        procedural2d = require('haylen.procedural2d')
+        kinds = {{count = 12, shape = {radius = 4}}}
+        giveUp('procedural2d.placeAsync', 'owner', procedural2d.placeAsync({area = {0, 0, 100, 100}, kinds = kinds, owner = owner}))
+        giveUp('procedural2d.placeAsync', 'cancel', procedural2d.placeAsync({area = {0, 0, 100, 100}, kinds = kinds, cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("procedural2d.placeAsync({area = {0, 0, 10, 10}, kinds = kinds, owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::procedural2d

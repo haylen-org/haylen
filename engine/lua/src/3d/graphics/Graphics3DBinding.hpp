@@ -22,10 +22,10 @@ class Graphics3DBinding final {
   private:
     static constexpr std::array<std::string_view, 1> kViewFields{"order"};
     static constexpr std::array<std::string_view, 1> kConnectionFields{"owner"};
-    static constexpr std::array<std::string_view, 4> kCaptureFields{"width", "height", "tileSize", "owner"};
+    static constexpr std::array<std::string_view, 3> kCaptureFields{"width", "height", "tileSize"};
     static constexpr std::array<std::string_view, 7> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders"};
     static constexpr std::array<std::string_view, 2> kBenderFields{"center", "radius"};
-    static constexpr std::array<std::string_view, 3> kPanoramaFields{"layout", "size", "owner"};
+    static constexpr std::array<std::string_view, 2> kPanoramaFields{"layout", "size"};
 
     static int open(lua_State* L);
 
@@ -36,11 +36,10 @@ class Graphics3DBinding final {
     // Draws a world through each subcamera of a list into a view of the frame, with one preparation of the world through the group camera, with `renderGroup(world, camera, subcameras, {order})`.
     static int renderGroup(lua_State* L);
 
-    // Draws a world through a camera into an image of its own over the next frames with `capture(world, camera, {width, height, tileSize, owner})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The capture ends with its owner, and without one it takes the default owner.
+    // Draws a world through a camera into an image of its own over the next frames with `captureAsync(world, camera, {width, height, tileSize, owner, cancel})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The owner and the cancellation stop the capture when they end first and reject the promise with the code `cancelled`, and without an owner it takes the default owner.
     static int capture(lua_State* L);
-    // Draws the world in every direction around a camera into a panorama over the next frames with `capturePanorama(world, camera, {layout, size, owner})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The panorama ends with its owner, and without one it takes the default owner.
+    // Draws the world in every direction around a camera into a panorama over the next frames with `capturePanoramaAsync(world, camera, {layout, size, owner, cancel})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The owner and the cancellation stop it as they stop a capture.
     static int capturePanorama(lua_State* L);
-    [[nodiscard]] static int pushOptionalOwner(lua_State* L, int index);
     static void settleCapture(const lua::Promise& promise, std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error);
     static void pushCapture(lua_State* L, const std::shared_ptr<haylen::graphics3d::Renderer3D::Capture>& capture);
 

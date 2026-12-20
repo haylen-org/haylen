@@ -298,7 +298,9 @@ void StorageBinding::settle(lua_State* L, const lua::Promise& promise, const Pus
     promise.resolveWith([value](lua_State* state) { value->push(state); });
 }
 
-int StorageBinding::queue(lua_State* L, bool durable, std::function<Pusher()> work) {
+int StorageBinding::queue(lua_State* L, int options, std::string_view function, bool durable, std::function<Pusher()> work) {
+    lua::Promise::checkOptions(L, options);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     lua::Promise promise(engine);
     haylen::core::JobSystem& jobs = engine.getJobs();
@@ -322,6 +324,7 @@ int StorageBinding::queue(lua_State* L, bool durable, std::function<Pusher()> wo
         }
     });
     // clang-format on
+    promise.tie(L, options, function);
     promise.push(L);
     return 1;
 }
@@ -329,7 +332,7 @@ int StorageBinding::queue(lua_State* L, bool durable, std::function<Pusher()> wo
 int StorageBinding::readTextAsync(lua_State* L) {
     haylen::storage::UserStorage& storage = getUserStorage(L);
     // clang-format off
-    return queue(L, false, [&storage, path = lua::Stack::read<std::string>(L, 1)] {
+    return queue(L, 2, "storage.readTextAsync", false, [&storage, path = lua::Stack::read<std::string>(L, 1)] {
         return Pusher([text = storage.readText(path)](lua_State* state) { lua_pushlstring(state, text.data(), text.size()); });
     });
     // clang-format on
@@ -338,7 +341,7 @@ int StorageBinding::readTextAsync(lua_State* L) {
 int StorageBinding::writeTextAsync(lua_State* L) {
     haylen::storage::UserStorage& storage = getUserStorage(L);
     // clang-format off
-    return queue(L, false, [&storage, path = lua::Stack::read<std::string>(L, 1), text = lua::Stack::read<std::string>(L, 2)] {
+    return queue(L, 3, "storage.writeTextAsync", false, [&storage, path = lua::Stack::read<std::string>(L, 1), text = lua::Stack::read<std::string>(L, 2)] {
         storage.writeText(path, text);
         return Pusher([](lua_State* state) { lua_pushboolean(state, 1); });
     });
@@ -347,14 +350,14 @@ int StorageBinding::writeTextAsync(lua_State* L) {
 
 int StorageBinding::readJsonAsync(lua_State* L) {
     haylen::storage::UserStorage& storage = getUserStorage(L);
-    return queue(L, false, [&storage, path = lua::Stack::read<std::string>(L, 1)] { return pushJson(haylen::core::JsonValidator::parse(storage.readText(path), path)); });
+    return queue(L, 2, "storage.readJsonAsync", false, [&storage, path = lua::Stack::read<std::string>(L, 1)] { return pushJson(haylen::core::JsonValidator::parse(storage.readText(path), path)); });
 }
 
 // The value becomes JSON on the frame thread, which owns the Lua state, and its text reaches the disk on the I/O pool.
 int StorageBinding::writeJsonAsync(lua_State* L) {
     haylen::storage::UserStorage& storage = getUserStorage(L);
     // clang-format off
-    return queue(L, false, [&storage, path = lua::Stack::read<std::string>(L, 1), value = readStorable(L, 2)] {
+    return queue(L, 3, "storage.writeJsonAsync", false, [&storage, path = lua::Stack::read<std::string>(L, 1), value = readStorable(L, 2)] {
         storage.writeText(path, value.dump(2));
         return Pusher([](lua_State* state) { lua_pushboolean(state, 1); });
     });
@@ -364,17 +367,19 @@ int StorageBinding::writeJsonAsync(lua_State* L) {
 int StorageBinding::removeAsync(lua_State* L) {
     haylen::storage::UserStorage& storage = getUserStorage(L);
     // clang-format off
-    return queue(L, false, [&storage, path = lua::Stack::read<std::string>(L, 1)] {
+    return queue(L, 2, "storage.removeAsync", false, [&storage, path = lua::Stack::read<std::string>(L, 1)] {
         return Pusher([removed = storage.remove(path)](lua_State* state) { lua_pushboolean(state, removed ? 1 : 0); });
     });
     // clang-format on
 }
 
+// Takes `listAsync([directory][, options])`, so a table in the place of the directory is the options.
 int StorageBinding::listAsync(lua_State* L) {
     haylen::storage::UserStorage& storage = getUserStorage(L);
-    std::string directory = lua_isnoneornil(L, 1) ? std::string() : lua::Stack::read<std::string>(L, 1);
+    const int options = lua_istable(L, 1) ? 1 : 2;
+    std::string directory = options == 1 || lua_isnoneornil(L, 1) ? std::string() : lua::Stack::read<std::string>(L, 1);
     // clang-format off
-    return queue(L, false, [&storage, directory = std::move(directory)] {
+    return queue(L, options, "storage.listAsync", false, [&storage, directory = std::move(directory)] {
         return Pusher([files = storage.list(directory)](lua_State* state) { lua::Stack::push(state, files); });
     });
     // clang-format on
@@ -384,7 +389,7 @@ int StorageBinding::writeSlotAsync(lua_State* L) {
     haylen::storage::SaveSlots& slots = getSaveSlots(L);
     haylen::core::Json summary = lua_isnoneornil(L, 3) ? haylen::core::Json::object() : readStorable(L, 3);
     // clang-format off
-    return queue(L, true, [&slots, slot = lua::Stack::read<std::string>(L, 1), data = readStorable(L, 2), summary = std::move(summary)] {
+    return queue(L, 4, "storage.writeSlotAsync", true, [&slots, slot = lua::Stack::read<std::string>(L, 1), data = readStorable(L, 2), summary = std::move(summary)] {
         return Pusher([written = slots.write(slot, data, summary)](lua_State* state) {
             publishWrite(state, written);
             lua_pushboolean(state, 1);
@@ -396,7 +401,7 @@ int StorageBinding::writeSlotAsync(lua_State* L) {
 int StorageBinding::readSlotAsync(lua_State* L) {
     haylen::storage::SaveSlots& slots = getSaveSlots(L);
     // clang-format off
-    return queue(L, false, [&slots, slot = lua::Stack::read<std::string>(L, 1)] {
+    return queue(L, 2, "storage.readSlotAsync", false, [&slots, slot = lua::Stack::read<std::string>(L, 1)] {
         std::optional<haylen::storage::SaveSlots::Stored> stored = slots.readStored(slot);
         if (!stored) {
             return Pusher([](lua_State* state) { lua_pushnil(state); });
@@ -414,7 +419,7 @@ int StorageBinding::readSlotAsync(lua_State* L) {
 int StorageBinding::slotInfoAsync(lua_State* L) {
     haylen::storage::SaveSlots& slots = getSaveSlots(L);
     // clang-format off
-    return queue(L, false, [&slots, slot = lua::Stack::read<std::string>(L, 1)] {
+    return queue(L, 2, "storage.slotInfoAsync", false, [&slots, slot = lua::Stack::read<std::string>(L, 1)] {
         std::optional<haylen::storage::SaveSlots::Info> info = slots.getInfo(slot);
         if (!info) {
             return Pusher([](lua_State* state) { lua_pushnil(state); });
@@ -429,7 +434,7 @@ int StorageBinding::slotInfoAsync(lua_State* L) {
 int StorageBinding::removeSlotAsync(lua_State* L) {
     haylen::storage::SaveSlots& slots = getSaveSlots(L);
     // clang-format off
-    return queue(L, true, [&slots, slot = lua::Stack::read<std::string>(L, 1)] {
+    return queue(L, 2, "storage.removeSlotAsync", true, [&slots, slot = lua::Stack::read<std::string>(L, 1)] {
         return Pusher([removed = slots.remove(slot)](lua_State* state) { lua_pushboolean(state, removed ? 1 : 0); });
     });
     // clang-format on
@@ -437,7 +442,7 @@ int StorageBinding::removeSlotAsync(lua_State* L) {
 
 int StorageBinding::listSlotsAsync(lua_State* L) {
     haylen::storage::SaveSlots& slots = getSaveSlots(L);
-    return queue(L, false, [&slots] { return pushInfos(slots.list()); });
+    return queue(L, 1, "storage.listSlotsAsync", false, [&slots] { return pushInfos(slots.list()); });
 }
 
 // Keeps a value that only a launch after the system ended the app in the background reads, or nothing for `nil`.

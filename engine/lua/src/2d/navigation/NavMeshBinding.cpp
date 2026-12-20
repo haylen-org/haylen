@@ -51,13 +51,15 @@ int NavMeshBinding::newNavMesh(lua_State* L) {
     return 1;
 }
 
-// Returns a promise for a mesh built in the background with `buildNavMeshAsync(boundary[, obstacles])`.
+// Returns a promise for a mesh built in the background with `buildNavMeshAsync(boundary[, obstacles][, {owner, cancel}])`.
 int NavMeshBinding::buildAsync(lua_State* L) {
     haylen::navigation2d::NavMesh mesh;
     mesh.setBoundary(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1));
     for (const std::vector<haylen::math::Vec2>& obstacle : readPolygons(L, 2)) {
         mesh.addObstacle(obstacle);
     }
+
+    lua::Promise::checkOptions(L, 3);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
@@ -70,6 +72,7 @@ int NavMeshBinding::buildAsync(lua_State* L) {
         promise.settle(std::move(result), &pushCopy);
     });
     // clang-format on
+    promise.tie(L, 3, "navigation2d.buildNavMeshAsync");
     promise.push(L);
     return 1;
 }

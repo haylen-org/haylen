@@ -43,7 +43,7 @@ A language that reads right to left declares it with `"@direction": "rightToLeft
 }
 ```
 
-The usual layout keeps one JSON file per language in a folder of the content, named after its language tag, such as `locale/en.json` and `locale/pt-BR.json`. The section `localization` of [`haylen.json`](../reference/haylen-json.md#localization) loads that folder before any Lua runs, and [`localization.loadFolder`](#localizationloadfolderfolder) loads any other folder. A folder that downloads when the app asks for it, such as the dialogue of an expansion that a rule of `content.delivery` delivers on demand, loads with [`localization.loadFolderAsync`](#localizationloadfolderasyncfolder).
+The usual layout keeps one JSON file per language in a folder of the content, named after its language tag, such as `locale/en.json` and `locale/pt-BR.json`. The section `localization` of [`haylen.json`](../reference/haylen-json.md#localization) loads that folder before any Lua runs, and [`localization.loadFolder`](#localizationloadfolderfolder) loads any other folder. A folder that downloads when the app asks for it, such as the dialogue of an expansion that a rule of `content.delivery` delivers on demand, loads with [`localization.loadFolderAsync`](#localizationloadfolderasyncfolder-options).
 
 ```json
 {
@@ -68,9 +68,16 @@ local languages = localization.loadFolder('dialogue')
 print('Loaded ' .. table.concat(languages, ', ') .. '.')
 ```
 
-### localization.loadFolderAsync(folder)
+### localization.loadFolderAsync(folder, options)
 
 Loads a folder like [`localization.loadFolder`](#localizationloadfolderfolder), but first brings the files that are not on the device, as [`haylen.content`](content.md) brings assets, and returns a promise. The promise resolves with the list of languages once every file is added. A download that fails, or a file that `localization.loadFolder` refuses, rejects the promise with its message, and the files of the folder that were added before the refused one stay. A folder whose files are all on the device loads in the next frame.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "localization.loadFolderAsync" was cancelled.`, while the files of the folder still come down to the device and their languages still load.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')

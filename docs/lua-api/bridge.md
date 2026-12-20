@@ -277,7 +277,7 @@ The properties are read-only.
 
 ### handle:callAsync(method, payload, options)
 
-Works like `bridge.callAsync(id .. '.' .. method, payload, options)` and returns its promise.
+Works like [`bridge.callAsync(id .. '.' .. method, payload, options)`](#bridgecallasyncmethod-payload-options), with the same options, and returns its promise.
 
 ### handle:send(method, payload)
 

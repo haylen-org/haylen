@@ -3,6 +3,7 @@
 #include <chrono>
 #include <string>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::navigation3d {
@@ -202,6 +203,42 @@ TEST_F(Navigation3DLuaTest, AnswersWithClearSentencesForWrongVolumes) {
     EXPECT_NE(lua("volume:findPath({0, 1, 0}, {1, 1, 0}, {maxNodes = 0})").find("The option \"maxNodes\" of a query of a navigation volume must be at least 1."), std::string::npos);
     EXPECT_NE(lua("volume:findPath({0, 1, 0}, {1, 1, 0}, {smoothing = true})").find("Unknown option \"smoothing\"."), std::string::npos);
     EXPECT_NE(lua("volume:newFilter():cost('lava')").find("The filter has no area \"lava\", since the navigation mesh or volume it was made for has none."), std::string::npos);
+}
+
+// The bakes, rebuilds and searches that answer a promise give their call up when the owner ends or the cancellation is cancelled first, and the app goes on.
+TEST_F(Navigation3DLuaTest, GivesUpBakesRebuildsAndSearchesWhenTheOwnerOrTheCancellationEndsFirst) {
+    // clang-format off
+    fixture.runLua(R"(
+        mesh = navigation3d.build(room, settings)
+        sky = navigation3d.newGeometry()
+        wall(sky, m.vec3(0, -0.5, 0), m.vec3(5, 0.5, 5))
+        skySettings = {cellSize = 0.5, agentRadius = 0.5, bounds = m.box({-5, 0, -5}, {5, 4, 5})}
+        volume = navigation3d.buildVolume(sky, skySettings)
+        door = m.box({-1, -1, -15}, {1, 3, 15})
+    )");
+    test::GiveUpCheck check(fixture);
+    fixture.runLua(R"(
+        giveUp('navigation3d.buildAsync', 'owner', navigation3d.buildAsync(room, {tileSize = 12, owner = owner}))
+        giveUp('navigation3d.buildAsync', 'cancel', navigation3d.buildAsync(room, {tileSize = 12, cancel = cancellation}))
+        giveUp('navigation3d.buildVolumeAsync', 'owner', navigation3d.buildVolumeAsync(sky, {cellSize = 0.5, bounds = skySettings.bounds, owner = owner}))
+        giveUp('navigation3d.buildVolumeAsync', 'cancel', navigation3d.buildVolumeAsync(sky, {cellSize = 0.5, bounds = skySettings.bounds, cancel = cancellation}))
+        giveUp('mesh:rebuildAsync', 'owner', mesh:rebuildAsync(room, door, {owner = owner}))
+        giveUp('mesh:rebuildAsync', 'cancel', mesh:rebuildAsync(room, door, {cancel = cancellation}))
+        giveUp('mesh:updatedAsync', 'owner', mesh:updatedAsync({owner = owner}))
+        giveUp('mesh:updatedAsync', 'cancel', mesh:updatedAsync({cancel = cancellation}))
+        giveUp('volume:findPathAsync', 'owner', volume:findPathAsync({-4, 2, -4}, {4, 2, 4}, {owner = owner}))
+        giveUp('volume:findPathAsync', 'cancel', volume:findPathAsync({-4, 2, -4}, {4, 2, 4}, {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(lua("navigation3d.buildAsync(room, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(lua("mesh:updatedAsync({owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(lua("volume:findPathAsync({-4, 2, -4}, {4, 2, 4}, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::navigation3d

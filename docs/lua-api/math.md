@@ -4286,6 +4286,13 @@ print(water)
 
 Samples a grid like `noise:sampleGrid` on the task pool while the frames go on. It returns a promise of a new `FloatBuffer`. It takes the options of `noise:sampleGrid` except `into`, and it raises the same errors at once, in the call.
 
+The options also take two keys of the call, which `noise:sampleGrid` does not take:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local async = require('async')
 local m = require('haylen.math')

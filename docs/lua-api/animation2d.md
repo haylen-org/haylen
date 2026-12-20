@@ -1091,6 +1091,13 @@ No frames raise `An atlas needs at least one image.`. A negative padding or an e
 
 Packs the frames on the task pool and returns a promise of the `SpriteAtlas`, with the options and errors of `build`. Only the texture is made on the frame thread, and frames added while it packs stay out.
 
+The options also take two keys of the call, which `builder:build` does not take:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')

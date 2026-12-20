@@ -79,9 +79,16 @@ socket:on('message', function(data, binary)
 end)
 ```
 
-### net.decodeMessagePackAsync(bytes)
+### net.decodeMessagePackAsync(bytes, options)
 
 Decodes like [`net.decodeMessagePack`](#netdecodemessagepackbytes) on the task pool, so a large message never holds up a frame. It returns a promise that resolves with the value on the frame thread, or rejects with the same message. The engine copies the bytes before the call returns, so the app may change or drop them at once. The web build runs the task when the frame polls its event loop, since the browser build has one thread.
+
+The optional table `options` takes:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')

@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -46,7 +47,7 @@ int NavMeshBinding::build(lua_State* L) {
 // The bake reads a copy of the geometry, so the app may change its geometry while the bake runs.
 int NavMeshBinding::buildAsync(lua_State* L) {
     const haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 1);
-    const haylen::navigation3d::BuildSettings settings = NavigationOptions::readSettings(L, 2);
+    const haylen::navigation3d::BuildSettings settings = NavigationOptions::readSettings(L, 2, lua::Promise::kTieOptions);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 
@@ -55,6 +56,7 @@ int NavMeshBinding::buildAsync(lua_State* L) {
         settleBuild(engine, promise, std::move(result));
     });
     // clang-format on
+    promise.tie(L, 2, "navigation3d.buildAsync");
     promise.push(L);
     return 1;
 }
@@ -241,20 +243,28 @@ int NavMeshBinding::link(lua_State* L) {
     return 1;
 }
 
-// Bakes the tiles that touch a box again with `rebuildAsync(geometry, box)`, from a copy of the geometry, and returns a promise that resolves once every tile is in place.
+// Bakes the tiles that touch a box again with `rebuildAsync(geometry, box[, {owner, cancel}])`, from a copy of the geometry, and returns a promise that resolves once every tile is in place.
 int NavMeshBinding::rebuildAsync(lua_State* L) {
     haylen::navigation3d::NavMesh& self = check(L);
     const haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 2);
-    self.rebuild(std::make_shared<const haylen::navigation3d::SourceGeometry>(geometry), lua::Stack::read<haylen::math::Box>(L, 3));
-    return updatedAsync(L);
+    const auto box = lua::Stack::read<haylen::math::Box>(L, 3);
+    lua::Promise::checkOptions(L, 4);
+    self.rebuild(std::make_shared<const haylen::navigation3d::SourceGeometry>(geometry), box);
+    return pushUpdated(L, self, 4, "mesh:rebuildAsync");
 }
 
-// Returns a promise that resolves once no tile waits for its rebuild, or rejects with the error of a rebuild that failed.
+// Returns a promise with `updatedAsync([{owner, cancel}])` that resolves once no tile waits for its rebuild, or rejects with the error of a rebuild that failed.
 int NavMeshBinding::updatedAsync(lua_State* L) {
     haylen::navigation3d::NavMesh& self = check(L);
-    const lua::Promise promise(lua::Runtime::getEngine(L));
+    lua::Promise::checkOptions(L, 2);
+    return pushUpdated(L, self, 2, "mesh:updatedAsync");
+}
 
-    self.whenUpToDate([promise](std::string error) { settleUpdate(promise, std::move(error)); });
+// An owner or a cancellation that gives the promise up leaves the tiles rebuilding, since other promises and the mesh itself wait for them.
+int NavMeshBinding::pushUpdated(lua_State* L, haylen::navigation3d::NavMesh& mesh, int options, std::string_view function) {
+    const lua::Promise promise(lua::Runtime::getEngine(L));
+    mesh.whenUpToDate([promise](std::string error) { settleUpdate(promise, std::move(error)); });
+    promise.tie(L, options, function);
     promise.push(L);
     return 1;
 }

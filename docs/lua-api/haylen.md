@@ -738,7 +738,7 @@ if haylen.launchReason() == 'car' then
 end
 ```
 
-### haylen.packageInfoAsync(path)
+### haylen.packageInfoAsync(path, options)
 
 Reads what an app package says about itself, such as the name and the logo that a list of downloaded apps shows, without running it. The string `path` names a folder or a zip file of the file system that holds a `haylen.json`. It returns a Varn promise that resolves on a later frame with a table, since it opens the package on the I/O pool.
 
@@ -752,6 +752,13 @@ Reads what an app package says about itself, such as the name and the logo that 
 | `logoBytes` | string or nil | The bytes of that file, such as the text of an SVG document or the bytes of a PNG image, which [`graphics.newTexture`](graphics.md#graphicsnewtexturebytes-options) or [`graphics.newVectorImage`](graphics.md#graphicsnewvectorimagetext) turn into a picture. |
 
 A path with nothing at it rejects with `The app package could not be read. No app package is at "<path>". Name a folder or a zip file that holds "haylen.json".`, and a package that cannot open, or whose `haylen.json` is not valid, rejects with the reason after the same first sentence.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "haylen.packageInfoAsync" was cancelled.`. A read that has not started yet never runs, and a read that runs finishes without reaching the app.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')

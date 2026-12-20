@@ -4,6 +4,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 #include <string_view>
 
 #include "haylen/2d/procedural/Placement.hpp"
@@ -22,7 +23,7 @@ class PlacementBinding final {
     static constexpr std::array<std::string_view, 5> kKindFields{"count", "shape", "spacing", "margin", "rotate"};
     static constexpr std::array<std::string_view, 7> kShapeFields{"kind", "center", "radius", "width", "height", "points", "rotation"};
 
-    [[nodiscard]] static haylen::procedural2d::Placement::Options readOptions(lua_State* L, int index);
+    [[nodiscard]] static haylen::procedural2d::Placement::Options readOptions(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::procedural2d::Placement::Shape readShape(lua_State* L, int index);
 
     // Pushes `{entities = {{kind, x, y, rotation}, ...}, missing = {count of each kind}}`.

@@ -27,14 +27,14 @@ void VideoBinding::Release::disconnect() {
     video.reset();
 }
 
-// Reads `path` and the options at index 2, and ties the video to its owner, which releases it when it ends.
-std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L) {
+// Ties the video to its owner, which releases it when it ends.
+std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L, std::span<const std::string_view> extraFields) {
     const auto path = lua::Stack::read<std::string>(L, 1);
     haylen::graphics::Video::Options options;
     int owner = 0;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kLoadOptions});
+        lua::Table::checkFields(L, 2, {kLoadOptions, extraFields});
         lua::Table::readField(L, 2, "bus", options.bus);
         lua::Table::readField(L, 2, "volume", options.volume);
         lua::Table::readField(L, 2, "muted", options.muted);
@@ -62,15 +62,15 @@ std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L) {
 
 // Returns a video that loads in the background, which reports `ready` or `error` once it opened.
 int VideoBinding::load(lua_State* L) {
-    std::shared_ptr<haylen::graphics::Video> video = create(L);
+    std::shared_ptr<haylen::graphics::Video> video = create(L, {});
     lua::Userdata::emplace<haylen::graphics::Video>(L, std::move(video));
     return 1;
 }
 
-// Returns a promise that resolves with the video once it is ready, or rejects with the reason it failed.
+// Returns a promise that resolves with the video once it is ready, or rejects with the reason it failed. The owner and the cancellation release the video when they end first, and the promise rejects with the code `cancelled`.
 int VideoBinding::loadAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    std::shared_ptr<haylen::graphics::Video> video = create(L);
+    std::shared_ptr<haylen::graphics::Video> video = create(L, lua::Promise::kTieOptions);
     const lua::Promise promise(engine);
     const std::weak_ptr<haylen::graphics::Video> weak = video;
     // clang-format off
@@ -89,6 +89,7 @@ int VideoBinding::loadAsync(lua_State* L) {
         connections->second.disconnect();
     });
     // clang-format on
+    promise.tie(L, 2, "video.loadAsync", [release = std::make_shared<Release>(lua::Runtime::getMainThread(L), weak)] { release->disconnect(); });
     promise.push(L);
     return 1;
 }

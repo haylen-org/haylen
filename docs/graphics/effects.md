@@ -15,7 +15,7 @@ Every effect below runs on the GPU in the frame that draws it, and the same Lua 
 | Sprite effects | Dissolve, outlines and glows on one sprite. | The [`effect`](../lua-api/graphics2d.md#sprite-effects) of a sprite. |
 | Post-processing | Bloom, blur, color grading, vignettes and the rest over a whole canvas. | The [`postProcess`](../lua-api/graphics2d.md#post-process-options) of a canvas. |
 | Materials | Any effect of your own on a draw, a canvas or a glass. | A `.shader` file and [`graphics2d.newMaterial`](../lua-api/graphics2d.md#material), as [your own effects](#your-own-effects) shows. |
-| Image filters | Effects on an image before it becomes a texture, off the frame. | [`image:applyAsync`](../lua-api/graphics.md#imageapplyasynceffects), for art that changes rarely. |
+| Image filters | Effects on an image before it becomes a texture, off the frame. | [`image:applyAsync`](../lua-api/graphics.md#imageapplyasynceffects-options), for art that changes rarely. |
 
 ## Glass
 

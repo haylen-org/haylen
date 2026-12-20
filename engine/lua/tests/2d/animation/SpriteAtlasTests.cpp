@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/SpriteAtlasFiles.hpp"
 #include "support/TestFiles.hpp"
@@ -85,6 +86,28 @@ TEST(Animation2DLuaTest, SeeksTheCurrentAnimationWithoutCallbacks) {
     EXPECT_EQ(fixture.lua("animator:play('run') animator:seek(0.35) local sprite = graphics2d.newSprite(sheet) animator:apply(sprite) return animator.frame .. ' ' .. string.format('%.2f', animator.time) .. ' ' .. sprite.source.x .. ' ' .. reports"), "4 0.35 48.0 0");
     EXPECT_EQ(fixture.lua("animator:seek(0.65) return animator.frame .. ' ' .. reports"), "7 0");
     EXPECT_NE(fixture.lua("animator:seek('soon')").find("number expected"), std::string::npos);
+}
+
+// The build of an atlas on the task pool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
+TEST(Animation2DLuaTest, GivesUpTheBuildOfAnAtlasWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::LuaFixture fixture;
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        animation2d, graphics = require('haylen.animation2d'), require('haylen.graphics')
+        builder = animation2d.newAtlasBuilder()
+        builder:add('tile', graphics.newImage(16, 16, '#FF336699'))
+        giveUp('builder:buildAsync', 'owner', builder:buildAsync({padding = 2, owner = owner}))
+        giveUp('builder:buildAsync', 'cancel', builder:buildAsync({padding = 2, cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("builder:buildAsync({owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::animation2d

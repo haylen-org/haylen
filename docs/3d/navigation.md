@@ -113,7 +113,7 @@ scene.push({
 })
 ```
 
-A change of the world that is not an obstacle, such as a wall that falls or a bridge that the player builds, bakes its tiles again from new geometry with [`mesh:rebuildAsync`](../lua-api/navigation3d.md#meshrebuildasyncgeometry-box), which rebuilds every tile whose border reaches the box, so the edges of neighboring tiles keep meeting.
+A change of the world that is not an obstacle, such as a wall that falls or a bridge that the player builds, bakes its tiles again from new geometry with [`mesh:rebuildAsync`](../lua-api/navigation3d.md#meshrebuildasyncgeometry-box-options), which rebuilds every tile whose border reaches the box, so the edges of neighboring tiles keep meeting.
 
 ## Links
 

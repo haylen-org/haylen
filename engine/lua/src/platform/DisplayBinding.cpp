@@ -88,12 +88,12 @@ int DisplayBinding::unlisted(lua_State* L) {
     return 1;
 }
 
-// The list holds every display once the promise resolves, so the app reads them right after its await.
+// The list holds every display once the promise resolves, so the app reads them right after its await. The owner and the cancellation give the call up while the request of the browser goes on, whose answer still lists every screen once the person allowed it.
 int DisplayBinding::requestEveryScreen(lua_State* L) {
+    lua::Promise::checkOptions(L, 1);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
-    promise.push(L);
-
     // clang-format off
     engine.getDisplays().requestEveryScreen(engine.getSystem().awaitAnswer([&engine, promise](const haylen::platform::SystemAnswer& answer) {
         if (answer.state == haylen::platform::SystemAnswer::State::Granted) {
@@ -103,7 +103,8 @@ int DisplayBinding::requestEveryScreen(lua_State* L) {
         SystemAnswerBinding::settle(engine, promise, answer);
     }));
     // clang-format on
-
+    promise.tie(L, 1, "display.requestEveryScreenAsync");
+    promise.push(L);
     return 1;
 }
 

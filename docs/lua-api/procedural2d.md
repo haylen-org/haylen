@@ -50,9 +50,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural2d.waveFunctionCollapseRules(options)`](#procedural2dwavefunctioncollapserulesoptions) | The rules of a set of tiles | [WaveFunctionCollapseRules](#wavefunctioncollapserules) |
 | [`procedural2d.delaunay(points)`](#procedural2ddelaunaypoints) | A triangulation of points | [Delaunay](#delaunay) |
 | [`procedural2d.voronoi(points, bounds)`](#procedural2dvoronoipoints-bounds) | The Voronoi cells of points | [Triangulation and Voronoi](#triangulation-and-voronoi) |
-| [`procedural2d.voronoiAsync(points, bounds)`](#procedural2dvoronoiasyncpoints-bounds) | A promise of Voronoi cells | [Triangulation and Voronoi](#triangulation-and-voronoi) |
+| [`procedural2d.voronoiAsync(points, bounds, options)`](#procedural2dvoronoiasyncpoints-bounds-options) | A promise of Voronoi cells | [Triangulation and Voronoi](#triangulation-and-voronoi) |
 | [`procedural2d.relax(points, bounds, iterations)`](#procedural2drelaxpoints-bounds-iterations) | The relaxed points | [Triangulation and Voronoi](#triangulation-and-voronoi) |
-| [`procedural2d.relaxAsync(points, bounds, iterations)`](#procedural2drelaxasyncpoints-bounds-iterations) | A promise of relaxed points | [Triangulation and Voronoi](#triangulation-and-voronoi) |
+| [`procedural2d.relaxAsync(points, bounds, iterations, options)`](#procedural2drelaxasyncpoints-bounds-iterations-options) | A promise of relaxed points | [Triangulation and Voronoi](#triangulation-and-voronoi) |
 | [`procedural2d.mask4(grid, x, y, edgesMatch)`](#procedural2dmask4grid-x-y-edgesmatch) | The mask of the four sides of a cell | [Autotiling](#autotiling) |
 | [`procedural2d.mask8(grid, x, y, edgesMatch)`](#procedural2dmask8grid-x-y-edgesmatch) | The mask of the eight neighbors of a cell | [Autotiling](#autotiling) |
 | [`procedural2d.blobIndex(mask)`](#procedural2dblobindexmask) | The blob index of a mask | [Autotiling](#autotiling) |
@@ -181,6 +181,13 @@ These errors come from wrong options:
 
 Scatters like [`procedural2d.scatter`](#procedural2dscatteroptions) on a worker thread and resolves with the list of points. Its maps must be noise tables, because Lua never runs on a worker thread. A function raises `Asynchronous scattering takes a noise table for "densityMap" instead of a function.`, or the same message that names `biome`.
 
+The options also take two keys of the call, which `procedural2d.scatter` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local async = require('async')
 local procedural2d = require('haylen.procedural2d')
@@ -261,6 +268,13 @@ These errors come from wrong options:
 
 Places like [`procedural2d.place`](#procedural2dplaceoptions) on a worker thread and resolves with the same result, for maps with many entities.
 
+The options also take two keys of the call, which `procedural2d.place` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local async = require('async')
 local procedural2d = require('haylen.procedural2d')
@@ -299,6 +313,13 @@ print(cave:get(40, 25), regions, labels.width)
 ### procedural2d.cellularAutomatonAsync(options)
 
 Grows a cave like [`procedural2d.cellularAutomaton`](#procedural2dcellularautomatonoptions) on a worker thread and resolves with the `CellGrid`.
+
+The options also take two keys of the call, which `procedural2d.cellularAutomaton` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -349,6 +370,13 @@ print(tunnels:get(30, 20)) -- 0
 
 Carves tunnels like [`procedural2d.drunkardWalk`](#procedural2ddrunkardwalkoptions) on a worker thread and resolves with the `CellGrid`.
 
+The options also take two keys of the call, which `procedural2d.drunkardWalk` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local async = require('async')
 local procedural2d = require('haylen.procedural2d')
@@ -397,6 +425,13 @@ print(dungeon.grid:get(start.x, start.y)) -- 0
 
 Lays out a dungeon like [`procedural2d.dungeon`](#procedural2ddungeonoptions) on a worker thread and resolves with the same table.
 
+The options also take two keys of the call, which `procedural2d.dungeon` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local async = require('async')
 local procedural2d = require('haylen.procedural2d')
@@ -431,6 +466,13 @@ print(maze.width, maze.height, maze.passageCount) -- 20 12 239
 ### procedural2d.mazeAsync(options)
 
 Carves a maze like [`procedural2d.maze`](#procedural2dmazeoptions) on a worker thread and resolves with the `Maze`.
+
+The options also take two keys of the call, which `procedural2d.maze` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -577,6 +619,13 @@ These errors come from wrong rules or output keys:
 
 Fills a map like [`procedural2d.waveFunctionCollapse`](#procedural2dwavefunctioncollapseoptions) on a worker thread. It resolves with the `CellGrid`, or with `nil` after a contradiction in every attempt.
 
+The options also take two keys of the call, which `procedural2d.waveFunctionCollapse` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
 ```lua
 local async = require('async')
 local procedural2d = require('haylen.procedural2d')
@@ -680,9 +729,16 @@ local provinces = procedural2d.voronoi(sites, {0, 0, 800, 600})
 print(#provinces, m.polygonSignedArea(provinces[1]))
 ```
 
-### procedural2d.voronoiAsync(points, bounds)
+### procedural2d.voronoiAsync(points, bounds, options)
 
 Builds the cells like [`procedural2d.voronoi`](#procedural2dvoronoipoints-bounds) on a worker thread and resolves with the list of cells. It reports wrong points and bounds by rejecting its promise.
+
+The optional table `options` takes:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -718,9 +774,16 @@ towns = procedural2d.relax(towns, {0, 0, 1000, 1000}, 3)
 print(towns[1])
 ```
 
-### procedural2d.relaxAsync(points, bounds, iterations)
+### procedural2d.relaxAsync(points, bounds, iterations, options)
 
 Relaxes the points like [`procedural2d.relax`](#procedural2drelaxpoints-bounds-iterations) on a worker thread and resolves with the new points.
+
+The optional table `options` takes:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -75,7 +76,7 @@ class World3DQueryBinding final {
         Filter filter;
     };
 
-    [[nodiscard]] static Filter readFilter(lua_State* L, int index);
+    [[nodiscard]] static Filter readFilter(lua_State* L, int index, std::span<const std::string_view> extra = {});
     [[nodiscard]] static ShapeOptions readShapeOptions(lua_State* L, int index);
     static int castRay(lua_State* L, bool any);
     static int castShapeOnce(lua_State* L, bool any);

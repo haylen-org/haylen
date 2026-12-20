@@ -4,6 +4,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 #include <string_view>
 
 #include "haylen/2d/procedural/CellularAutomaton.hpp"
@@ -31,9 +32,9 @@ class MapGeneratorsBinding final {
     static constexpr std::array<std::string_view, 5> kRulesFields{"tiles", "weights", "allow", "sample", "periodicSample"};
     static constexpr std::array<std::string_view, 3> kStepFields{"birthLimit", "survivalLimit", "solidBorder"};
 
-    [[nodiscard]] static haylen::procedural2d::CellularAutomaton::Options readCaves(lua_State* L, int index);
-    [[nodiscard]] static haylen::procedural2d::DrunkardWalk::Options readWalk(lua_State* L, int index);
-    [[nodiscard]] static haylen::procedural2d::Dungeon::Options readDungeon(lua_State* L, int index);
+    [[nodiscard]] static haylen::procedural2d::CellularAutomaton::Options readCaves(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static haylen::procedural2d::DrunkardWalk::Options readWalk(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static haylen::procedural2d::Dungeon::Options readDungeon(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::procedural2d::WaveFunctionCollapse::Rules readRules(lua_State* L, int index);
     [[nodiscard]] static haylen::procedural2d::WaveFunctionCollapse::Options readCollapse(lua_State* L, int index);
     static void pushDungeon(lua_State* L, haylen::procedural2d::Dungeon::Result result);

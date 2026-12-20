@@ -200,7 +200,14 @@ Brings assets onto the device without loading them, and returns a promise that r
 
 - The argument `groupOrPaths` is the name of a [preload group](assets.md#preload-groups), whose folders count with every asset in them, or a list of asset paths.
 - The optional `progress` function receives a table with `receivedBytes` and `totalBytes` as bytes arrive.
-- The optional `options` table takes `owner`, which ends the progress function with its owner. Any other key raises `Unknown option "<key>".`.
+- The optional `options` table takes the keys below, and any other key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+The owner also ends the progress function. A call that its owner or its cancellation gives up rejects with the message `The call "content.prefetchAsync" was cancelled.`, while the assets go on coming down for the loads that need them.
 
 The assets download as foreground work, ahead of the prefetched content of `haylen.json`. In development they are there in the next frame. The promise rejects with the failure, its message and the table of [`content.error`](#contenterror), such as for a device that is offline, or one without room for the assets and the margin that the store keeps free. That rejection never stops the app, so an app may prefetch without awaiting, and the log tells of every failure once with a warning that names the assets and the reason, such as `The asset group "asia" did not reach the device ahead of time: <reason>`. An asset that does not exist raises `The asset "<path>" does not exist.`, and a group that is not defined raises `The asset group "<name>" is not defined.`.
 
@@ -262,9 +269,16 @@ return plugin
 
 An app with a content server and `enabled` updates checks its channel when it starts, downloads newer content in the background and plays it from its next start, so most apps never call these functions. An app whose `content.updates` sets `enabled` to `false` decides itself when to check and download, as [updates](../content/loading.md#updates) describes.
 
-### content.checkAsync()
+### content.checkAsync(options)
 
 Asks the channel for newer content and returns a promise. It resolves to a table with `generation` and `downloadBytes`, or to `nil` when the app plays the newest content. It rejects with the failure, its message and the table of [`content.error`](#contenterror), such as `manifestRollbackRejected` for a server that offers an older generation, or `manifestIncompatible` for content that needs a newer build of the app.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "content.checkAsync" was cancelled.`, while the check goes on, since [`content.cancel`](#contentcancel) is what stops it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 In development it raises `The app plays its folder in development, which has no updates. Build it in the Release configuration to check for updates.`. In a release without a content server it raises `The app names no content server, so it has no updates. Name one in "content.updates" of "haylen.json".`. On a device that refused the content store of the app it raises `The content store of the app could not be opened on this device, so it has no updates. The log of the app tells why.`.
 
@@ -286,7 +300,7 @@ end)
 
 Installs the update that the last check found, checking first when none was found, and returns a promise. The promise resolves to `true` once the update is on the device, and it plays from the next start. When the channel offers nothing newer, the promise also resolves to `true` and nothing is installed, so `content.status()` reads `'ready'` only when an update waits.
 
-The device must first have room for the download and a margin, or the promise rejects with `insufficientStorage`. The `progress` function and the `options` work as in [`content.prefetchAsync`](#contentprefetchasyncgrouporpaths-progress-options). A download that stops resumes where it stopped the next time, and the content that plays never changes until the whole update is verified. Without a content server, or in development, it raises the errors of `content.checkAsync`.
+The device must first have room for the download and a margin, or the promise rejects with `insufficientStorage`. The `progress` function and the `options` work as in [`content.prefetchAsync`](#contentprefetchasyncgrouporpaths-progress-options), and a call that its owner or its cancellation gives up rejects with the message `The call "content.downloadAsync" was cancelled.` while the download goes on, since [`content.cancel`](#contentcancel) is what stops it. A download that stops resumes where it stopped the next time, and the content that plays never changes until the whole update is verified. Without a content server, or in development, it raises the errors of `content.checkAsync`.
 
 ```lua
 local async = require('async')

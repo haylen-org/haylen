@@ -424,13 +424,13 @@ int MathBinding::checkOctaves(int octaves) {
 }
 
 // A grid needs its columns and rows, and its other options take the defaults of `Noise2D::Grid`.
-haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool intoAllowed, std::shared_ptr<haylen::core::FloatBuffer>& into) {
+haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronous, std::shared_ptr<haylen::core::FloatBuffer>& into) {
     luaL_checktype(L, 2, LUA_TTABLE);
 
-    if (intoAllowed) {
-        lua::Table::checkFields(L, 2, {kGridFields});
+    if (asynchronous) {
+        lua::Table::checkFields(L, 2, {std::span<const std::string_view>(kGridFields).first(kGridFields.size() - 1), lua::Promise::kTieOptions});
     } else {
-        lua::Table::checkFields(L, 2, {std::span<const std::string_view>(kGridFields).first(kGridFields.size() - 1)});
+        lua::Table::checkFields(L, 2, {kGridFields});
     }
 
     haylen::math::Noise2D::Grid grid;
@@ -478,7 +478,7 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool intoAllowed
 
     lua::Table::readField(L, 2, "lacunarity", grid.lacunarity);
     lua::Table::readField(L, 2, "gain", grid.gain);
-    if (intoAllowed) {
+    if (!asynchronous) {
         lua_getfield(L, 2, "into");
         if (!lua_isnil(L, -1)) {
             into = lua::Userdata::checkShared<haylen::core::FloatBuffer>(L, -1);
@@ -497,7 +497,7 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool intoAllowed
 int MathBinding::noiseSampleGrid(lua_State* L) {
     const haylen::math::Noise2D& noise = lua::Userdata::check<haylen::math::Noise2D>(L, 1);
     std::shared_ptr<haylen::core::FloatBuffer> into;
-    const haylen::math::Noise2D::Grid grid = readGrid(L, true, into);
+    const haylen::math::Noise2D::Grid grid = readGrid(L, false, into);
     if (!into) {
         into = std::make_shared<haylen::core::FloatBuffer>(grid.columns * grid.rows);
     }
@@ -517,7 +517,7 @@ int MathBinding::noiseSampleGrid(lua_State* L) {
 int MathBinding::noiseSampleGridAsync(lua_State* L) {
     const haylen::math::Noise2D noise = lua::Userdata::check<haylen::math::Noise2D>(L, 1);
     std::shared_ptr<haylen::core::FloatBuffer> unused;
-    const haylen::math::Noise2D::Grid grid = readGrid(L, false, unused);
+    const haylen::math::Noise2D::Grid grid = readGrid(L, true, unused);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
@@ -529,6 +529,7 @@ int MathBinding::noiseSampleGridAsync(lua_State* L) {
         promise.settle(std::move(result), &pushSampledGrid);
     });
     // clang-format on
+    promise.tie(L, 2, "noise:sampleGridAsync");
     promise.push(L);
     return 1;
 }

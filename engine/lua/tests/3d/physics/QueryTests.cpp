@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::physics3d {
@@ -111,6 +112,35 @@ TEST_F(PhysicsQuery3DLuaTest, CastsABatchOfRaysThroughFloatBuffersAndInTheBackgr
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return done .. ' ' .. tostring(batch.casting)"), "true 10.0 false");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(batch.ray, batch, 201) return message:match('the ray index.*')"), "the ray index is outside the batch)");
+}
+
+// A batch cast in the background gives its call up when the owner ends or the cancellation is cancelled first, and rejects when its world is destroyed before the casts reach the frame thread, so its promise always settles and the app goes on.
+TEST_F(PhysicsQuery3DLuaTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTheWorldGoes) {
+    test::LuaFixture fixture;
+    addScene(fixture);
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        function aimed()
+            local batch = physics3d.newRayBatch(4)
+            batch:setRay(1, down)
+            return batch
+        end
+        doomed = physics3d.newWorld()
+        giveUp('world:raycastBatchAsync', 'owner', world:raycastBatchAsync(aimed(), {owner = owner}))
+        giveUp('world:raycastBatchAsync', 'cancel', world:raycastBatchAsync(aimed(), {cancel = cancellation}))
+        giveUp('world:raycastBatchAsync', 'destroyed', doomed:raycastBatchAsync(aimed()))
+        expected['world:raycastBatchAsync destroyed'] = 'The call "world:raycastBatchAsync" was cancelled because its world was destroyed. cancelled'
+        doomed:destroy()
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("world:raycastBatchAsync(aimed(), {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 TEST_F(PhysicsQuery3DLuaTest, KeepsTheHitsOfRayAndShapeCastsAfterEveryStep) {

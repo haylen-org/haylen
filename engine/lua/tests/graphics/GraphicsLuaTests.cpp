@@ -355,6 +355,40 @@ TEST(GraphicsLuaTest, ReadsTargetsCapturesTheScreenAndEncodesPngFiles) {
     EXPECT_NE(fixture.lua("graphics.readTargetAsync(5)").find("haylen.RenderTarget expected"), std::string::npos);
 }
 
+// A read, a decode or a capture that its owner or its cancellation gives up rejects as cancelled, and the image it still makes never reaches the app.
+TEST(GraphicsLuaTest, TheOwnerOrTheCancellationGivesUpAnImageThatComesLater) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        graphics, async, haylen = require('haylen.graphics'), require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        target = graphics.newRenderTarget(6, 3)
+        png = graphics.newImage(2, 2, '#FF336699'):encodePng()
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('read', graphics.readTargetAsync(target, {owner = owner}))
+        watch('decoded', graphics.decodeImageAsync(png, {owner = owner}))
+        watch('captured', graphics.captureScreenAsync({cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.read ~= nil and failures.decoded ~= nil and failures.captured ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return failures.read"), "cancelled The call \"graphics.readTargetAsync\" was cancelled.");
+    EXPECT_EQ(fixture.lua("return failures.decoded"), "cancelled The call \"graphics.decodeImageAsync\" was cancelled.");
+    EXPECT_EQ(fixture.lua("return failures.captured"), "cancelled The call \"graphics.captureScreenAsync\" was cancelled.");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("graphics.readTargetAsync(target, {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics.decodeImageAsync(png, {size = 4})").find("Unknown option \"size\"."), std::string::npos);
+}
+
 // The light of a render target comes back in a later frame as a float buffer of four floats a pixel, which the headless device hands over as zeros.
 TEST(GraphicsLuaTest, ReadsTheLightOfTargetsAsFloatBuffers) {
     test::LuaFixture fixture;
@@ -415,6 +449,37 @@ TEST(GraphicsLuaTest, CreatesWritesCopiesAndReadsBuffers) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return done"), "16 4");
     EXPECT_NE(fixture.lua("buffer:readAsync(0, 6)").find("the offset must be a multiple of 4 bytes"), std::string::npos);
+}
+
+// A read of a buffer that its owner or its cancellation gives up rejects as cancelled, and the bytes the GPU still hands over never reach the app.
+TEST(GraphicsLuaTest, TheOwnerOrTheCancellationGivesUpTheReadOfABuffer) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        graphics, async, haylen = require('haylen.graphics'), require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        buffer = graphics.newBuffer(16, {usage = {'copySource'}, update = 'dynamic'})
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('owned', buffer:readAsync({owner = owner}))
+        watch('cancelled', buffer:readAsync(0, 8, {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.owned ~= nil and failures.cancelled ~= nil") == "true"; }));
+    const std::string cancelled = "cancelled The call \"buffer:readAsync\" was cancelled.";
+    EXPECT_EQ(fixture.lua("return failures.owned"), cancelled);
+    EXPECT_EQ(fixture.lua("return failures.cancelled"), cancelled);
+    fixture.frames(3);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("buffer:readAsync({size = 4})").find("Unknown option \"size\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics

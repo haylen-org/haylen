@@ -258,6 +258,40 @@ TEST(SceneLuaTest, LoadsThatPreloadNothingOrABrokenGroup) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The owner or the cancellation gives up the promise of a preload of a load, while the load still holds for its groups and fails with the group that fails.
+TEST(SceneLuaTest, GivesUpThePreloadOfALoadWithItsOwnerOrItsCancellation) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        scene, events = require('haylen.scene'), require('haylen.events')
+        require('haylen.assets').defineGroup('broken', {{path = 'missing.png', type = 'texture'}})
+        log = {}
+        local function record(name, promise)
+            require('async').spawn(function()
+                local _, message, failure = promise:await()
+                log[#log + 1] = name .. ' ' .. failure.code .. ' ' .. message
+            end)
+        end
+        level = {load = function(self, context)
+            local cancellation = require('haylen').newCancellation()
+            local owner = {}
+            local byCancel = context:preloadAsync('broken', {cancel = cancellation})
+            local byOwner = context:preloadAsync('broken', {owner = owner})
+            cancellation:cancel()
+            owner = nil
+            collectgarbage()
+            record('cancel', byCancel)
+            record('owner', byOwner)
+        end}
+        events.on('sceneLoadFailed', function() log[#log + 1] = 'failed' return true end)
+        scene.push(level)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #log") == "3"; }));
+    EXPECT_EQ(fixture.lua("table.sort(log) return table.concat(log, ' | ')"), "cancel cancelled The call \"context:preloadAsync\" was cancelled. | failed | owner cancelled The call \"context:preloadAsync\" was cancelled.");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST(SceneLuaTest, ShowsScenesPushedFromCppAsFalse) {
     std::vector<std::string> log;
     test::LuaFixture fixture;
