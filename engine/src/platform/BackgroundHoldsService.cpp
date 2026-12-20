@@ -1,14 +1,16 @@
 #include "platform/BackgroundHoldsService.hpp"
 
 #include <exception>
+#include <iterator>
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::platform {
 
-// The owner ends the hold, and the service holds the expiry before anything can fail, so a refused hold releases it too.
+// The record holds the expiry before anything can fail, so a refused hold releases it too, and the owner hears of the hold only once the hold lasts, so an owner that ends at once ends it.
 BackgroundHoldClient BackgroundHoldsService::hold(HaylenCallback expired, const BackgroundHoldsClient::Options& options) {
     auto record = std::make_shared<Record>(Record{.reason = std::string(options.reason), .expired = core::ContractCallback(expired)});
     if (!record->expired.isPresent()) {
@@ -23,12 +25,13 @@ BackgroundHoldClient BackgroundHoldsService::hold(HaylenCallback expired, const 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A hold of the time in the background needs a reason that says what it waits for.");
     }
 
-    functions.lifetimes().onEnd(options.owner, [this, record] { finish(*record); });
-
+    const core::Lifetime owner = functions.lifetimes().toLifetime(options.owner);
     bool refused = false;
+    std::vector<std::shared_ptr<Record>> freed;
     {
         const std::scoped_lock lock(mutex);
         frameThread = std::this_thread::get_id();
+        freed = retire({});
         refused = expiring || (!begun && !functions.begin([this] { expire(); }));
         if (!refused) {
             begun = true;
@@ -37,9 +40,13 @@ BackgroundHoldClient BackgroundHoldsService::hold(HaylenCallback expired, const 
     }
 
     if (refused) {
-        record->ended = true;
-        record->expired.release();
         throw core::ContractError(HAYLEN_RESULT_FAILED, "The system gives the app no more time in the background, so what it started there may halt until the app comes back.");
+    }
+
+    core::Connection ending = owner.onEnd([this, record] { finish(record); });
+    {
+        const std::scoped_lock lock(mutex);
+        record->ending = std::move(ending);
     }
 
     auto* made = new Hold(*this, record);
@@ -47,30 +54,32 @@ BackgroundHoldClient BackgroundHoldsService::hold(HaylenCallback expired, const 
 }
 
 void BackgroundHoldsService::Hold::release() noexcept {
-    service.finish(*record);
+    service.finish(record);
     delete this;
 }
 
-void BackgroundHoldsService::finish(Record& record) noexcept {
-    core::ContractCallback freed;
+void BackgroundHoldsService::finish(const std::shared_ptr<Record>& record) noexcept {
+    std::vector<std::shared_ptr<Record>> freed;
     {
         const std::scoped_lock lock(mutex);
-        if (!record.ended) {
-            record.ended = true;
-            std::erase_if(active, [&record](const std::shared_ptr<Record>& each) { return each.get() == &record; });
+        if (!record->ended) {
+            record->ended = true;
+            std::erase(active, record);
             if (active.empty() && begun && !expiring) {
                 functions.end();
                 begun = false;
             }
         }
 
-        if (!record.expiring && std::this_thread::get_id() == frameThread) {
-            freed = std::move(record.expired);
+        if (std::this_thread::get_id() == frameThread) {
+            freed = retire({record});
+        } else {
+            retired.push_back(record);
         }
     }
 }
 
-// Every hold ends before its expiry runs, so a hold that the expiry releases ends nothing twice, and the task ends once the expiries returned, as the system requires.
+// Every hold ends before its expiry runs, so a hold that the expiry releases ends nothing twice, and the task ends once the expiries returned, as the system requires. The holds that ended keep their expiries alive while they run.
 void BackgroundHoldsService::expire() noexcept {
     std::vector<std::shared_ptr<Record>> ended;
     {
@@ -79,7 +88,6 @@ void BackgroundHoldsService::expire() noexcept {
         ended.swap(active);
         for (const std::shared_ptr<Record>& record : ended) {
             record->ended = true;
-            record->expiring = true;
         }
     }
 
@@ -92,14 +100,13 @@ void BackgroundHoldsService::expire() noexcept {
         }
     }
 
-    std::vector<core::ContractCallback> freed;
+    std::vector<std::shared_ptr<Record>> freed;
     {
         const std::scoped_lock lock(mutex);
-        for (const std::shared_ptr<Record>& record : ended) {
-            record->expiring = false;
-            if (std::this_thread::get_id() == frameThread) {
-                freed.push_back(std::move(record->expired));
-            }
+        if (std::this_thread::get_id() == frameThread) {
+            freed = retire(std::move(ended));
+        } else {
+            retired.insert(retired.end(), std::make_move_iterator(ended.begin()), std::make_move_iterator(ended.end()));
         }
 
         if (begun) {
@@ -109,6 +116,16 @@ void BackgroundHoldsService::expire() noexcept {
 
         expiring = false;
     }
+}
+
+std::vector<std::shared_ptr<BackgroundHoldsService::Record>> BackgroundHoldsService::retire(std::vector<std::shared_ptr<Record>> records) noexcept {
+    records.insert(records.end(), std::make_move_iterator(retired.begin()), std::make_move_iterator(retired.end()));
+    retired.clear();
+    for (const std::shared_ptr<Record>& record : records) {
+        record->ending.disconnect();
+    }
+
+    return records;
 }
 
 } // namespace haylen::platform

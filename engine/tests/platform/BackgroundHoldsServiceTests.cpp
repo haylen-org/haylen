@@ -103,10 +103,10 @@ TEST_F(BackgroundHoldsServiceTest, TheEndOfTheOwnerEndsTheHold) {
 
     lifetimes.end(owner);
     EXPECT_EQ(ended, 1);
-    EXPECT_FALSE(expiry.isKept());
 
     made.release();
     EXPECT_EQ(ended, 1);
+    EXPECT_FALSE(expiry.isKept());
 }
 
 TEST_F(BackgroundHoldsServiceTest, TheSystemExpiresEveryHoldOnceAndEndsTheTask) {
@@ -122,10 +122,10 @@ TEST_F(BackgroundHoldsServiceTest, TheSystemExpiresEveryHoldOnceAndEndsTheTask) 
     EXPECT_TRUE(released.reasons.empty());
     EXPECT_FALSE(released.isKept());
     EXPECT_EQ(lasting.reasons, std::vector<std::string>{"Upload of the photos"});
-    EXPECT_FALSE(lasting.isKept());
     EXPECT_EQ(ended, 1);
 
     lastingHold.release();
+    EXPECT_FALSE(lasting.isKept());
     lifetimes.end(owner);
     EXPECT_EQ(ended, 1);
     EXPECT_EQ(lasting.reasons.size(), 1U);
@@ -161,6 +161,31 @@ TEST_F(BackgroundHoldsServiceTest, AHoldThatAWorkerReleasesKeepsItsExpiryUntilIt
 
     lifetimes.end(owner);
     EXPECT_FALSE(expiry.isKept());
+}
+
+TEST_F(BackgroundHoldsServiceTest, AnOwnerThatOutlivesItsHoldsKeepsNothingOfThem) {
+    const HaylenOwner owner = lifetimes.create({});
+    for (int index = 0; index < 64; ++index) {
+        Expiry expiry;
+        const BackgroundHoldClient made = hold(expiry, owner);
+        made.release();
+        EXPECT_FALSE(expiry.isKept());
+    }
+
+    Expiry released;
+    const BackgroundHoldClient releasedHold = hold(released, owner);
+    std::thread worker([releasedHold] { releasedHold.release(); });
+    worker.join();
+    EXPECT_TRUE(released.isKept());
+
+    Expiry next;
+    const BackgroundHoldClient nextHold = hold(next, owner);
+    EXPECT_FALSE(released.isKept());
+
+    nextHold.release();
+    EXPECT_FALSE(next.isKept());
+    EXPECT_EQ(begun, 66);
+    EXPECT_EQ(ended, 66);
 }
 
 TEST_F(BackgroundHoldsServiceTest, RefusedHoldsReleaseTheirExpiry) {
