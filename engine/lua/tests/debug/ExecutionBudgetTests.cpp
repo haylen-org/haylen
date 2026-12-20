@@ -30,11 +30,17 @@ namespace haylen::lua::debug {
 // Runs apps in development with a short execution budget, whose code never ends in every way a script can try to outlast it.
 class ExecutionBudgetTest : public ::testing::Test {
   protected:
-    static constexpr const char* kAppJson = R"({"name": "Budget", "identifier": "com.haylen.app.budget", "lua": {"executionBudget": 0.1}})";
+    // Every loop of the apps that only the budget ends runs while `withinBound()` holds, which an autoload defines before the app starts. So a budget that fails to cancel ends the loop after two minutes and fails the test instead of hanging it.
+    static constexpr const char* kBound = "local limit = os.clock() + 120 function withinBound() return os.clock() < limit end return {}";
+
+    // The app with its budgets, as the keys of the section "lua" of its "haylen.json", the autoload of the bound and its entry point.
+    [[nodiscard]] static std::map<std::string, std::string> makeApp(const std::string& budgets, const std::string& main) {
+        const std::string json = R"({"name": "Budget", "identifier": "com.haylen.app.budget", "lua": {)" + budgets + R"(, "autoloads": ["bound"]}})";
+        return {{"haylen.json", json}, {"source/bound.lua", kBound}, {"source/main.lua", main}};
+    }
 
     void start(const std::string& main, std::map<std::string, std::string> files = {}, bool haltable = true) {
-        files["haylen.json"] = kAppJson;
-        files["source/main.lua"] = main;
+        files.merge(makeApp(R"("executionBudget": 0.1)", main));
         fixture.reset();
         fixture = std::make_unique<test::LuaFixture>(std::move(files), nullptr, test::LuaFixture::Options{.development = true, .haltable = haltable});
     }
@@ -48,7 +54,7 @@ class ExecutionBudgetTest : public ::testing::Test {
             fixture->frames(1);
             test::EventLoop::yield();
         }
-        ASSERT_TRUE(fixture->engine().isCancelled());
+        ASSERT_TRUE(fixture->engine().isCancelled()) << "The execution budget did not cancel the app within " << kCancelFrames << " frames.";
     }
 
     [[nodiscard]] const haylen::core::AppError& error() const {
@@ -69,7 +75,7 @@ TEST_F(ExecutionBudgetTest, CancelsAnUpdateThatNeverEnds) {
 local scene = require('haylen.scene')
 scene.push({update = function()
     local count = 0
-    while true do
+    while withinBound() do
         count = count + 1
     end
 end})
@@ -94,7 +100,7 @@ end})
 // Every instruction raises the error once the budget ran out, so code that catches it raises it again before it can loop.
 TEST_F(ExecutionBudgetTest, CannotBeCaughtByProtectedCallsOrCoroutines) {
     const std::vector<std::string> attempts{
-        "while true do pcall(function() while true do end end) end", "while true do pcall(pcall, function() while true do end end) end", "while true do xpcall(function() while true do end end, function() while true do end end) end", "while true do coroutine.resume(coroutine.create(function() while true do end end)) end", "while true do pcall(coroutine.wrap(function() while true do pcall(error, 'again') end end)) end", "local co = coroutine.create(function() while true do coroutine.yield() end end) while true do coroutine.resume(co) end", "while true do local ok = pcall(function() local guard <close> = setmetatable({}, {__close = function() while true do end end}) while true do end end) end", "while true do pcall(string.gsub, string.rep('a', 64), 'a', function() while true do end end) end", "while true do pcall(table.sort, {3, 2, 1}, function() while true do end end) end", "while true do pcall(load('while true do end')) end",
+        "while withinBound() do pcall(function() while withinBound() do end end) end", "while withinBound() do pcall(pcall, function() while withinBound() do end end) end", "while withinBound() do xpcall(function() while withinBound() do end end, function() while withinBound() do end end) end", "while withinBound() do coroutine.resume(coroutine.create(function() while withinBound() do end end)) end", "while withinBound() do pcall(coroutine.wrap(function() while withinBound() do pcall(error, 'again') end end)) end", "local co = coroutine.create(function() while true do coroutine.yield() end end) while withinBound() do coroutine.resume(co) end", "while withinBound() do local ok = pcall(function() local guard <close> = setmetatable({}, {__close = function() while withinBound() do end end}) while withinBound() do end end) end", "while withinBound() do pcall(string.gsub, string.rep('a', 64), 'a', function() while withinBound() do end end) end", "while withinBound() do pcall(table.sort, {3, 2, 1}, function() while withinBound() do end end) end", "while withinBound() do pcall(load('while withinBound() do end')) end",
     };
     for (const std::string& attempt : attempts) {
         SCOPED_TRACE(attempt);
@@ -117,7 +123,7 @@ local resume = coroutine.wrap(function()
 end)
 resume()
 events.on('ping', resume)
-require('haylen.scene').push({update = function() while true do end end})
+require('haylen.scene').push({update = function() while withinBound() do end end})
 )");
     // clang-format on
     runUntilCancelled();
@@ -142,9 +148,9 @@ require('haylen.scene').push({update = function() while true do end end})
 // Lua runs a finalizer with the hooks of its thread off, so the budget runs it in a coroutine of its own, whatever set the metatable and whatever triggers the collection.
 TEST_F(ExecutionBudgetTest, CancelsAFinalizerThatNeverEnds) {
     const std::vector<std::string> attempts{
-        "setmetatable({}, {__gc = function() while true do end end}) collectgarbage()",
-        "debug.setmetatable({}, {__gc = function() while true do end end}) collectgarbage()",
-        "local finalizer = {__gc = function() local count = 0 while true do count = count + 1 end end} for index = 1, 100000 do setmetatable({}, finalizer) end",
+        "setmetatable({}, {__gc = function() while withinBound() do end end}) collectgarbage()",
+        "debug.setmetatable({}, {__gc = function() while withinBound() do end end}) collectgarbage()",
+        "local finalizer = {__gc = function() local count = 0 while withinBound() do count = count + 1 end end} for index = 1, 100000 do setmetatable({}, finalizer) end",
     };
     for (const std::string& attempt : attempts) {
         SCOPED_TRACE(attempt);
@@ -172,11 +178,11 @@ TEST_F(ExecutionBudgetTest, KeepsWhatFinalizersDo) {
 
 TEST_F(ExecutionBudgetTest, NamesTheStepThatRanTooLong) {
     const std::vector<std::pair<std::string, std::string>> cases{
-        {"while true do end", "start"}, {"require('looping')", "start"}, {"require('haylen.timer').after(0, function() while true do end end)", "update"}, {"require('haylen.scene').push({fixedUpdate = function() while true do end end})", "fixedUpdate"}, {"require('haylen.scene').push({render = function() while true do end end})", "render"}, {"local events = require('haylen.events') events.on('ping', function() while true do end end) require('haylen.timer').after(0, function() events.emit('ping') end)", "update"}, {"local async = require('async') async.spawn(function() async.sleep(0):await() while true do end end)", "scripts"}, {"require('haylen.scene').push({update = function() require('haylen.debug').profile('findPath', function() while true do end end) end})", "update"},
+        {"while withinBound() do end", "start"}, {"require('looping')", "start"}, {"require('haylen.timer').after(0, function() while withinBound() do end end)", "update"}, {"require('haylen.scene').push({fixedUpdate = function() while withinBound() do end end})", "fixedUpdate"}, {"require('haylen.scene').push({render = function() while withinBound() do end end})", "render"}, {"local events = require('haylen.events') events.on('ping', function() while withinBound() do end end) require('haylen.timer').after(0, function() events.emit('ping') end)", "update"}, {"local async = require('async') async.spawn(function() async.sleep(0):await() while withinBound() do end end)", "scripts"}, {"require('haylen.scene').push({update = function() require('haylen.debug').profile('findPath', function() while withinBound() do end end) end})", "update"},
     };
     for (const auto& [main, stage] : cases) {
         SCOPED_TRACE(main);
-        start(main, {{"source/looping.lua", "while true do end"}});
+        start(main, {{"source/looping.lua", "while withinBound() do end"}});
         runUntilCancelled();
         EXPECT_EQ(error().getCallback(), stage);
     }
@@ -185,7 +191,7 @@ TEST_F(ExecutionBudgetTest, NamesTheStepThatRanTooLong) {
 TEST_F(ExecutionBudgetTest, CancelsAReloadThatNeverEnds) {
     start("settings = require('settings')", {{"source/settings.lua", "return {speed = 1}"}});
     fixture->frames(1);
-    fixture->package().setFile("source/settings.lua", test::TestFiles::bytes("while true do end return {speed = 2}"));
+    fixture->package().setFile("source/settings.lua", test::TestFiles::bytes("while withinBound() do end return {speed = 2}"));
     const std::vector<std::string> paths{"source/settings.lua"};
     fixture->developmentSession().addChanges(paths);
     runUntilCancelled();
@@ -195,7 +201,7 @@ TEST_F(ExecutionBudgetTest, CancelsAReloadThatNeverEnds) {
 
 // A cancelled app shows its error whatever showed before, no fix resumes it, and the next start runs the fixed code with a whole budget.
 TEST_F(ExecutionBudgetTest, ReplacesAResumableErrorAndRunsAgainAfterARestart) {
-    start("require('haylen.scene').push({update = function() error('first') end}) require('haylen.timer').every(0.01, function() if broken then while true do end end end)");
+    start("require('haylen.scene').push({update = function() error('first') end}) require('haylen.timer').every(0.01, function() if broken then while withinBound() do end end end)");
     fixture->frames(2);
     ASSERT_NE(fixture->engine().getError(), nullptr);
     EXPECT_TRUE(fixture->engine().isErrorResumable());
@@ -218,15 +224,14 @@ TEST_F(ExecutionBudgetTest, ReplacesAResumableErrorAndRunsAgainAfterARestart) {
 // The memory that the app takes after it caught the error of the budget never counts as room that a collection made, so the budget runs out the first time, also when the app allocates right after the catch and never runs out of memory again.
 TEST_F(ExecutionBudgetTest, CancelsAnAppThatTakesMoreMemoryThanItsBudget) {
     const std::vector<std::string> attempts{
-        "local kept = {} while true do kept[#kept + 1] = string.rep('x', 4096) .. #kept end",
-        "while true do pcall(function() local kept = {} while true do kept[#kept + 1] = string.rep('y', 4096) .. #kept end end) end",
-        "if not filled then filled = true pcall(function() local kept = {} while true do kept[#kept + 1] = string.rep('z', 4096) .. #kept end end) local after = {} end",
+        "local kept = {} while withinBound() do kept[#kept + 1] = string.rep('x', 4096) .. #kept end",
+        "while withinBound() do pcall(function() local kept = {} while withinBound() do kept[#kept + 1] = string.rep('y', 4096) .. #kept end end) end",
+        "if not filled then filled = true pcall(function() local kept = {} while withinBound() do kept[#kept + 1] = string.rep('z', 4096) .. #kept end end) local after = {} end",
     };
     for (const std::string& attempt : attempts) {
         SCOPED_TRACE(attempt);
-        std::map<std::string, std::string> files{{"haylen.json", R"({"name": "Budget", "identifier": "com.haylen.app.budget", "lua": {"executionBudget": 30, "memoryBudget": 32}})"}, {"source/main.lua", "require('haylen.scene').push({update = function() " + attempt + " end})"}};
         fixture.reset();
-        fixture = std::make_unique<test::LuaFixture>(std::move(files), nullptr, test::LuaFixture::Options{.development = true});
+        fixture = std::make_unique<test::LuaFixture>(makeApp(R"("executionBudget": 30, "memoryBudget": 32)", "require('haylen.scene').push({update = function() " + attempt + " end})"), nullptr, test::LuaFixture::Options{.development = true});
         runUntilCancelled();
         EXPECT_EQ(error().getCode(), haylen::core::AppError::Code::Memory);
         EXPECT_NE(error().getMessage().find("took more than 32 MB of Lua memory in \"update\""), std::string::npos);
@@ -235,8 +240,8 @@ TEST_F(ExecutionBudgetTest, CancelsAnAppThatTakesMoreMemoryThanItsBudget) {
 
 // The code that stops an app whose memory ran out runs with its whole time and room for a share of the memory budget, so the unload of its scene ends what it holds.
 TEST_F(ExecutionBudgetTest, LetsTheStopOfAnAppWhoseMemoryRanOutRun) {
-    std::map<std::string, std::string> files{{"haylen.json", R"({"name": "Budget", "identifier": "com.haylen.app.budget", "lua": {"executionBudget": 30, "memoryBudget": 32}})"}, {"source/main.lua", "kept = {} require('haylen.scene').push({update = function() while true do kept[#kept + 1] = string.rep('x', 4096) .. #kept end end, unload = function() local made = {} for index = 1, 2000 do made[index] = string.rep('u', 512) .. index end print('Unloaded with ' .. #made .. ' texts.') end})"}};
-    fixture = std::make_unique<test::LuaFixture>(std::move(files), nullptr, test::LuaFixture::Options{.development = true});
+    const std::string main = "kept = {} require('haylen.scene').push({update = function() while withinBound() do kept[#kept + 1] = string.rep('x', 4096) .. #kept end end, unload = function() local made = {} for index = 1, 2000 do made[index] = string.rep('u', 512) .. index end print('Unloaded with ' .. #made .. ' texts.') end})";
+    fixture = std::make_unique<test::LuaFixture>(makeApp(R"("executionBudget": 30, "memoryBudget": 32)", main), nullptr, test::LuaFixture::Options{.development = true});
     runUntilCancelled();
     ASSERT_EQ(error().getCode(), haylen::core::AppError::Code::Memory);
 
