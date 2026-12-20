@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/net/WebSocket.hpp"
@@ -34,11 +35,22 @@ TEST_F(NetPluginTest, ClosesOpenSocketsWhenTheAppStops) {
         test::LuaFixture fixture;
         socket = fixture.engine().getService<haylen::plugins::NetPlugin>().connectWebSocket(server.getUrl());
         EXPECT_EQ(fixture.engine().getService<haylen::plugins::NetPlugin>().getOpenSocketCount(), 1U);
-        ASSERT_TRUE(pumpUntil(*socket, [&] { return socket->getState() == haylen::net::WebSocket::State::Open; }));
+        ASSERT_TRUE(fixture.frameUntil([&] { return socket->getState() == haylen::net::WebSocket::State::Open; }));
         socket->opened.connect([] {});
     }
     EXPECT_TRUE(socket->opened.empty());
     EXPECT_EQ(socket->getState(), haylen::net::WebSocket::State::Closing);
+
+    // The socket that the app still holds let go of its connection with the job system of the engine, so it reports nothing and goes without touching it.
+    int calls = 0;
+    socket->received.connect([&calls](std::string_view, bool) { ++calls; });
+    socket->failed.connect([&calls](std::string_view) { ++calls; });
+    socket->disconnected.connect([&calls](int, std::string_view) { ++calls; });
+    socket->closed.connect([&calls](int, std::string_view) { ++calls; });
+    EXPECT_FALSE(socket->pump());
+    EXPECT_EQ(calls, 0);
+    EXPECT_EQ(socket->getState(), haylen::net::WebSocket::State::Closing);
+    socket.reset();
 }
 
 TEST_F(NetPluginTest, PublishesConnectionEvents) {

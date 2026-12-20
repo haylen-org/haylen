@@ -1,7 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <Poco/Net/ServerSocket.h>
-
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -16,6 +14,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/net/HttpClient.hpp"
 #include "support/ContentServer.hpp"
+#include "support/LoopbackServer.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
@@ -130,11 +129,7 @@ TEST_F(HttpClientTest, AnswersAStatusOfAnErrorAsAResponse) {
 }
 
 TEST_F(HttpClientTest, ReportsAServerThatCannotBeReachedWithTheHint) {
-    std::string closed;
-    {
-        const Poco::Net::ServerSocket socket(Poco::Net::SocketAddress("127.0.0.1", 0));
-        closed = "http://127.0.0.1:" + std::to_string(socket.address().port()) + "/data.bin";
-    }
+    const std::string closed = "http://127.0.0.1:" + std::to_string(test::LoopbackServer::findRefusedPort()) + "/data.bin";
     const Outcome outcome = run({.url = closed});
 
     ASSERT_TRUE(outcome.failure);

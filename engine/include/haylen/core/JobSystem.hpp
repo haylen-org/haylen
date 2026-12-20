@@ -69,9 +69,15 @@ class JobSystem final {
         Pool pool = Pool::Task;
     };
 
+    // The workers of the pools. An engine keeps a task worker for each processor from the start. A job system that serves little more than its event loop, such as the one of the connection of a development session, keeps one worker in each pool, which starts with the first job of its pool, such as the lookup of a host name that a connect runs on the I/O pool.
+    enum class Workers : std::uint8_t {
+        Processors,
+        One,
+    };
+
     using ErrorHandler = std::function<void(const std::string&)>;
 
-    explicit JobSystem(ErrorHandler errorHandler);
+    explicit JobSystem(ErrorHandler errorHandler, Workers workers = Workers::Processors);
     ~JobSystem();
 
     JobSystem(const JobSystem&) = delete;
@@ -154,6 +160,7 @@ class JobSystem final {
     // The most helpers one `parallelFor` schedules, whose handles it keeps on its stack.
     static constexpr std::size_t kMaxHelpers = 63;
 
+    [[nodiscard]] static std::unique_ptr<varn::runtime::Scheduler> makeScheduler(Workers workers, std::size_t taskWorkers);
     [[nodiscard]] TaskHandle scheduleTask(InplaceFunction<void()> work, const Options& options);
 
     // Hands a task whose dependencies finished, with the reference that the ready queue of its pool holds, to that queue, or to the store to cancel once the job system stopped.

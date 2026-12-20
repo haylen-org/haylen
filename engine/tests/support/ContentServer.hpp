@@ -1,13 +1,8 @@
 #pragma once
 
-#include <Poco/Net/HTTPServer.h>
-#include <Poco/Net/HTTPServerResponse.h>
-#include <Poco/Net/ServerSocket.h>
-#include <Poco/Net/StreamSocket.h>
-
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -17,6 +12,9 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "support/LoopbackPeer.hpp"
+#include "support/LoopbackServer.hpp"
 
 namespace haylen::test {
 
@@ -87,21 +85,33 @@ class ContentServer final {
     void clearExchanges();
 
   private:
-    class Handler;
-    class Factory;
-
     static constexpr int kStallMilliseconds = 3000;
-    static constexpr std::chrono::seconds kStopTimeout{30};
+    static constexpr std::size_t kBodyChunk = 64U * 1024U;
+
+    // What an answer sends: its status, its header fields after the status line and the part of the file of its body.
+    struct Answer {
+        int status = 0;
+        std::string fields{};
+        std::uint64_t offset = 0;
+        std::uint64_t length = 0;
+    };
 
     [[nodiscard]] static bool readRange(std::string_view spec, std::uint64_t& first, std::uint64_t& last);
+    [[nodiscard]] static std::string_view getReason(int status);
 
-    void serve(const std::string& target, const std::string& range, const std::string& ifRange, Poco::Net::HTTPServerResponse& response, Poco::Net::StreamSocket& socket);
+    // Answers the requests of one connection in order, until the client hangs up or an answer ends the connection.
+    void serveConnection(LoopbackPeer& peer);
+
+    // Answers one request, and answers whether the connection may carry the next one.
+    bool serve(LoopbackPeer& peer, const std::string& head);
+
+    // Sends the head and the body of a file answer, which a drop ends early, and answers whether the whole body went out.
+    bool sendFile(LoopbackPeer& peer, const std::filesystem::path& file, const Answer& answer, std::uint64_t limit, Exchange& exchange);
+
     [[nodiscard]] std::string getValidator(const std::string& path);
     void record(Exchange exchange);
 
     std::filesystem::path folder;
-    Poco::Net::ServerSocket listener;
-    std::unique_ptr<Poco::Net::HTTPServer> server;
     std::atomic<bool> ignoresRanges = false;
     std::atomic<bool> stalls = false;
     std::atomic<int> delay = 0;
@@ -112,11 +122,12 @@ class ContentServer final {
     std::atomic<int> drops = 0;
     std::atomic<bool> stopping = false;
     mutable std::mutex mutex;
-    std::condition_variable idle;
-    int handlers = 0;
     std::map<std::string, int> versions;
     std::map<std::string, int> statuses;
     std::vector<Exchange> exchanges;
+
+    // Declared last, so its handlers end before what they touch goes.
+    LoopbackServer server;
 };
 
 } // namespace haylen::test

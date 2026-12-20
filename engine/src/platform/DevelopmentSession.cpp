@@ -19,7 +19,7 @@ DevelopmentSession::DevelopmentSession(Host& owner, std::optional<std::filesyste
     }
 
     if (!server.empty()) {
-        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this, host.getKernel());
+        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this);
         addReporter([target = connection.get()](const core::Json& value) { target->report(value); });
     }
 }

@@ -1,22 +1,13 @@
 #include <gtest/gtest.h>
 
-#include <Poco/Buffer.h>
-#include <Poco/Net/HTTPRequestHandler.h>
-#include <Poco/Net/HTTPRequestHandlerFactory.h>
-#include <Poco/Net/HTTPServer.h>
-#include <Poco/Net/HTTPServerParams.h>
-#include <Poco/Net/HTTPServerRequest.h>
-#include <Poco/Net/HTTPServerResponse.h>
-#include <Poco/Net/NetException.h>
-#include <Poco/Net/ServerSocket.h>
-#include <Poco/Net/WebSocket.h>
-
 #include <algorithm>
 #include <chrono>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
@@ -28,6 +19,8 @@
 #include "support/EngineFixture.hpp"
 #include "support/EventLoop.hpp"
 #include "support/LogListener.hpp"
+#include "support/LoopbackServer.hpp"
+#include "support/LoopbackWebSocket.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 
@@ -36,18 +29,8 @@ namespace haylen::lua::platform {
 // A development server that pushes a line of the console, a request for the commands and then one batch to every app that says hello, with a module, an asset and a path outside the package, restarts the app once it reports the batch, as the developer asks with R, and keeps the messages the app sends.
 class PushingServer final {
   public:
-    PushingServer() : listener(Poco::Net::SocketAddress("127.0.0.1", 0)), server(new Factory(*this), listener, new Poco::Net::HTTPServerParams()) {
-        server.start();
-    }
-    ~PushingServer() {
-        server.stopAll(true);
-    }
-
-    PushingServer(const PushingServer&) = delete;
-    PushingServer& operator=(const PushingServer&) = delete;
-
     [[nodiscard]] std::string getUrl() const {
-        return "ws://127.0.0.1:" + std::to_string(listener.address().port()) + "/haylen/development?token=test";
+        return server.getUrl("ws", "/haylen/development?token=test");
     }
 
     [[nodiscard]] std::vector<haylen::core::Json> getMessages() {
@@ -56,87 +39,62 @@ class PushingServer final {
     }
 
   private:
-    class Handler final : public Poco::Net::HTTPRequestHandler {
-      public:
-        explicit Handler(PushingServer& owner) : server(owner) {}
+    using Opcode = test::LoopbackWebSocket::Opcode;
 
-        void handleRequest(Poco::Net::HTTPServerRequest& request, Poco::Net::HTTPServerResponse& response) override {
-            Poco::Net::WebSocket socket(request, response);
-            socket.setReceiveTimeout(Poco::Timespan(10, 0));
-            Poco::Buffer<char> frame(0);
-            try {
-                while (true) {
-                    int flags = 0;
-                    frame.resize(0);
-                    const int length = socket.receiveFrame(frame, flags);
-                    if (length <= 0 || (flags & Poco::Net::WebSocket::FRAME_OP_BITMASK) == Poco::Net::WebSocket::FRAME_OP_CLOSE) {
-                        return;
-                    }
-
-                    const haylen::core::Json message = haylen::core::Json::parse(std::string_view(frame.begin(), frame.size()));
-                    server.record(message);
-
-                    if (message.at("type") == "hello") {
-                        push(socket);
-                    } else if (message.at("type") == "report" && !message.value("restarted", false)) {
-                        const std::string restart = R"({"type": "restart"})";
-                        socket.sendFrame(restart.data(), static_cast<int>(restart.size()), Poco::Net::WebSocket::FRAME_TEXT);
-                    }
-                }
-            } catch (const Poco::IOException&) {
-                // The app drops its connection when it stops or restarts, which ends the handler without a close frame.
-            }
+    // The app drops its connection when its development session ends, which ends the handler without a close frame.
+    void serve(test::LoopbackPeer& peer) {
+        test::LoopbackWebSocket socket(peer);
+        const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
+        if (!request || !socket.accept(*request)) {
+            return;
         }
 
-      private:
-        // Messages of the wrong shape come first, and the app drops them without stopping.
-        static void push(Poco::Net::WebSocket& socket) {
-            for (const std::string console : {R"({"type": "console", "id": 1, "line": "help"})", R"({"type": "console", "id": 2, "line": "lua '\\255'"})", R"({"type": "consoleCommands"})"}) {
-                socket.sendFrame(console.data(), static_cast<int>(console.size()), Poco::Net::WebSocket::FRAME_TEXT);
+        while (const std::optional<test::LoopbackWebSocket::Frame> frame = socket.receive()) {
+            if (frame->opcode == Opcode::Close) {
+                return;
             }
 
-            for (const std::string malformed : {R"({"type": 1})", R"({"type": "files", "files": [1]})", R"({"type": "files", "files": [], "removed": [2]})", R"({"type": "files", "files": [], "revision": "one"})", R"({"type": "shaderError", "path": 3})"}) {
-                socket.sendFrame(malformed.data(), static_cast<int>(malformed.size()), Poco::Net::WebSocket::FRAME_TEXT);
-            }
+            const haylen::core::Json message = haylen::core::Json::parse(frame->payload);
+            record(message);
 
-            const std::vector<std::pair<std::string, std::string>> files{{"source/counter.lua", "return {value = 'pushed'}"}, {"content/data.json", R"({"level": 9})"}, {"../secret.lua", "return 'stolen'"}};
-            haylen::core::Json listed = haylen::core::Json::array();
-            for (const auto& [path, content] : files) {
-                listed.push_back({{"path", path}, {"size", content.size()}});
-            }
-
-            const std::string message = haylen::core::Json{{"type", "files"}, {"session", "run"}, {"revision", 1}, {"files", listed}, {"removed", haylen::core::Json::array()}}.dump();
-            socket.sendFrame(message.data(), static_cast<int>(message.size()), Poco::Net::WebSocket::FRAME_TEXT);
-
-            for (const auto& [path, content] : files) {
-                socket.sendFrame(content.data(), static_cast<int>(content.size()), Poco::Net::WebSocket::FRAME_BINARY);
+            if (message.at("type") == "hello") {
+                push(socket);
+            } else if (message.at("type") == "report" && !message.value("restarted", false)) {
+                socket.send(Opcode::Text, R"({"type": "restart"})");
             }
         }
+    }
 
-        PushingServer& server;
-    };
-
-    class Factory final : public Poco::Net::HTTPRequestHandlerFactory {
-      public:
-        explicit Factory(PushingServer& owner) : server(owner) {}
-
-        Poco::Net::HTTPRequestHandler* createRequestHandler(const Poco::Net::HTTPServerRequest&) override {
-            return new Handler(server);
+    // Messages of the wrong shape come first, and the app drops them without stopping.
+    static void push(test::LoopbackWebSocket& socket) {
+        for (const std::string_view console : {R"({"type": "console", "id": 1, "line": "help"})", R"({"type": "console", "id": 2, "line": "lua '\\255'"})", R"({"type": "consoleCommands"})"}) {
+            socket.send(Opcode::Text, console);
         }
 
-      private:
-        PushingServer& server;
-    };
+        for (const std::string_view malformed : {R"({"type": 1})", R"({"type": "files", "files": [1]})", R"({"type": "files", "files": [], "removed": [2]})", R"({"type": "files", "files": [], "revision": "one"})", R"({"type": "shaderError", "path": 3})"}) {
+            socket.send(Opcode::Text, malformed);
+        }
+
+        const std::vector<std::pair<std::string, std::string>> files{{"source/counter.lua", "return {value = 'pushed'}"}, {"content/data.json", R"({"level": 9})"}, {"../secret.lua", "return 'stolen'"}};
+        haylen::core::Json listed = haylen::core::Json::array();
+        for (const auto& [path, content] : files) {
+            listed.push_back({{"path", path}, {"size", content.size()}});
+        }
+
+        socket.send(Opcode::Text, haylen::core::Json{{"type", "files"}, {"session", "run"}, {"revision", 1}, {"files", listed}, {"removed", haylen::core::Json::array()}}.dump());
+        for (const auto& [path, content] : files) {
+            socket.send(Opcode::Binary, content);
+        }
+    }
 
     void record(haylen::core::Json message) {
         const std::scoped_lock lock(mutex);
         messages.push_back(std::move(message));
     }
 
-    Poco::Net::ServerSocket listener;
-    Poco::Net::HTTPServer server;
     std::mutex mutex;
     std::vector<haylen::core::Json> messages;
+    test::LoopbackServer server{[this](test::LoopbackPeer& peer) { serve(peer); }};
 };
 
 TEST(DevelopmentConnectionTest, AppliesPushedFilesAndRefusesPathsOutsideThePackage) {
@@ -175,6 +133,8 @@ TEST(DevelopmentConnectionTest, AppliesPushedFilesAndRefusesPathsOutsideThePacka
 
     // The restart that the server asks for restarts the app, which tells the server why.
     ASSERT_TRUE(fixture.frameUntil([&] { return std::ranges::any_of(server.getMessages(), [](const haylen::core::Json& message) { return message.at("type") == "report" && message.value("restarted", false); }); }));
+    // The connection belongs to the development session, so the app that starts again keeps it and says hello only once.
+    EXPECT_EQ(std::ranges::count_if(server.getMessages(), [](const haylen::core::Json& message) { return message.at("type") == "hello"; }), 1);
     listener.stop();
     const std::scoped_lock lock(linesMutex);
     EXPECT_TRUE(std::ranges::any_of(lines, [](const std::string& line) { return line.find("The development server sent the path \"../secret.lua\", which is not a file of the package, so it was refused.") != std::string::npos; }));

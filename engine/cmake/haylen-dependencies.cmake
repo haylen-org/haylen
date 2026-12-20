@@ -105,12 +105,6 @@ haylen_disable_warnings(${varn_compiled_targets})
 # The containers of the standard library mark the room they leave unused for AddressSanitizer only in code that it instruments, and a container that the code of Varn and of the engine share runs the code of either, so the C++ of Varn builds with AddressSanitizer too.
 haylen_check_dependency_memory(varn-runtime varn-core)
 
-# The headers of Poco ask MSVC to link every Poco library by its file name, which no longer exists once the SDK merges the libraries into one, while CMake links them by their targets anyway.
-if(MSVC AND TARGET Poco::Foundation)
-  get_target_property(poco_foundation Poco::Foundation ALIASED_TARGET)
-  target_compile_definitions(${poco_foundation} PUBLIC POCO_NO_AUTOMATIC_LIBS)
-endif()
-
 # SDL opens the window, runs the frames and reads the input and the controllers of every platform but Android and the platforms of ports, which bring their own platform layer. It builds as a static library with its video, event and gamepad subsystems alone, whose gamepads read their own motion sensors, since the engine plays sound through miniaudio and draws through its own devices, and it rumbles controllers through their gamepads without its haptic subsystem. Linux builds keep X11, Wayland and udev, whose libraries SDL loads when the app starts, and Apple builds keep Metal, which the window hands to the Metal device.
 set(haylen_sdl_options
   "SDL_SHARED OFF" "SDL_STATIC ON" "SDL_TEST_LIBRARY OFF" "SDL_TESTS OFF" "SDL_EXAMPLES OFF" "SDL_INSTALL OFF" "SDL_UNINSTALL OFF"

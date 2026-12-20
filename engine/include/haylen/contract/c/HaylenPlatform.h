@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `32e5e17d32a5576ce02d022d8b5d030fe1c7bed29cfeabcc38ee119205604446`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c2f28e70a70e88b81bc26f73e69b5b34dd57bc9930a247208c237c5a325f596d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -900,10 +900,8 @@ typedef struct HaylenPlatformBackgroundHoldsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNetworkTable`.
 static const char HAYLEN_PLATFORM_NETWORK_SERVICE[] = "haylen.platform.Network";
 
-// What the platform tells of the network of the app: why it blocked a connection and what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person.
+// What the platform tells of the network of the app: what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person.
 typedef struct HaylenPlatformNetworkTable {
-    // Explains why the platform blocked the connection of a socket, such as one that Local Network Protection of Android drops, or answers an empty text.
-    HaylenString (*explainBlockedSocket)(void* self, int64_t socket);
     // Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text.
     HaylenString (*getRequirement)(void* self);
 } HaylenPlatformNetworkTable;

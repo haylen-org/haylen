@@ -1,7 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <Poco/Net/ServerSocket.h>
-
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -18,6 +16,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "support/ContentServer.hpp"
+#include "support/LoopbackServer.hpp"
 #include "support/SchedulerPump.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
@@ -202,11 +201,7 @@ TEST_F(HttpTransportTest, ReportsADownloadThatEndsEarly) {
 }
 
 TEST_F(HttpTransportTest, ReportsAServerThatCannotBeReached) {
-    std::string closed;
-    {
-        const Poco::Net::ServerSocket socket(Poco::Net::SocketAddress("127.0.0.1", 0));
-        closed = "http://127.0.0.1:" + std::to_string(socket.address().port()) + "/pack.hpak";
-    }
+    const std::string closed = "http://127.0.0.1:" + std::to_string(test::LoopbackServer::findRefusedPort()) + "/pack.hpak";
     const Outcome outcome = run({.url = closed, .offset = 0, .size = 10});
 
     ASSERT_TRUE(outcome.error);

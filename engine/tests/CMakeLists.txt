@@ -260,6 +260,7 @@ set(HAYLEN_TEST_SOURCES
   math/VectorTests.cpp
   net/HttpClientTests.cpp
   net/NetRedrawTests.cpp
+  net/WebSocketProtocolTests.cpp
   net/WebSocketTests.cpp
   platform/AccessibilityServiceTests.cpp
   platform/AccessibilityTests.cpp
@@ -447,9 +448,13 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/EngineFixture.cpp
   support/EventLog.cpp
   support/LogListener.cpp
+  support/LoopbackPeer.cpp
+  support/LoopbackServer.cpp
+  support/LoopbackWebSocket.cpp
   support/EventLoop.cpp
   support/FakeVideoDecoder.cpp
   support/GltfFiles.cpp
+  support/HttpHead.cpp
   support/MaterialShaders.cpp
   support/MeshChecks3D.cpp
   support/ReadRecordingPackage.cpp
@@ -470,7 +475,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
 
 # The tests of the platform layer of SDL compile the translation of its events, the controllers, which virtual controllers of SDL stand in for, and the requests of fullscreen, which need no window.
 add_library(haylen-test-support OBJECT ${HAYLEN_TEST_SUPPORT_SOURCES})
-target_link_libraries(haylen-test-support PUBLIC haylen::engine haylen-content-writer haylen::headless haylen::gpu SDL3::SDL3-static haylen-harfbuzz haylen-miniaudio haylen-stb haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static Poco::Net GTest::gtest)
+target_link_libraries(haylen-test-support PUBLIC haylen::engine haylen-content-writer haylen::headless haylen::gpu SDL3::SDL3-static haylen-harfbuzz haylen-miniaudio haylen-stb haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static GTest::gtest)
 # The tests reach into the engine's private headers on purpose, to check internals the public API hides.
 target_include_directories(haylen-test-support PUBLIC "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
 haylen_enable_warnings(haylen-test-support)

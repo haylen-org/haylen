@@ -456,7 +456,12 @@ void Player::frame(double seconds) {
         runtime.launchWhenReady();
     }
 
+    // No plugin pumps the development session between two apps, so the player keeps its connection going until the next app starts.
     if (runtime.engine == nullptr) {
+        if (DevelopmentSession* session = runtime.host->getDevelopmentSession()) {
+            session->pump();
+        }
+
         return;
     }
 

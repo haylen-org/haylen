@@ -42,8 +42,18 @@ struct JobSystem::ParallelRange {
 };
 
 // The task pool starts all its workers with the job system and keeps them for its life, so a frame never starts a thread, not even one that finds every worker busy or comes after a quiet time, while the I/O pool, whose work belongs to loading, starts its workers as its jobs need them and retires the ones that stay idle. A platform without threads keeps no worker.
-JobSystem::JobSystem(ErrorHandler errorHandler) : onError(std::move(errorHandler)), workerCount(std::max(1U, std::thread::hardware_concurrency())), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), scheduler(std::make_unique<varn::runtime::Scheduler>(varn::runtime::Scheduler::Options{.taskThreads = workerCount, .taskKeepAlive = std::nullopt})) {
-    scheduler->taskPool().startThreads();
+JobSystem::JobSystem(ErrorHandler errorHandler, Workers workers) : onError(std::move(errorHandler)), workerCount(workers == Workers::Processors ? std::max(1U, std::thread::hardware_concurrency()) : 1U), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), scheduler(makeScheduler(workers, workerCount)) {
+    if (workers == Workers::Processors) {
+        scheduler->taskPool().startThreads();
+    }
+}
+
+std::unique_ptr<varn::runtime::Scheduler> JobSystem::makeScheduler(Workers workers, std::size_t taskWorkers) {
+    if (workers == Workers::One) {
+        return std::make_unique<varn::runtime::Scheduler>(varn::runtime::Scheduler::Options{.taskThreads = 1, .ioThreads = 1});
+    }
+
+    return std::make_unique<varn::runtime::Scheduler>(varn::runtime::Scheduler::Options{.taskThreads = taskWorkers, .taskKeepAlive = std::nullopt});
 }
 
 JobSystem::~JobSystem() {
