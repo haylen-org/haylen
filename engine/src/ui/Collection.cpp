@@ -12,6 +12,7 @@
 
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionDiff.hpp"
@@ -2021,6 +2022,11 @@ const NodeEvent::Cell& Collection::describeCell(CollectionCell& cell, const Comp
     eventCell.index = cell.index == CollectionCell::kNoIndex ? std::nullopt : std::optional<std::size_t>(cell.index + 1);
     eventCell.type.assign(cell.getType());
     return eventCell;
+}
+
+bool Collection::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
+    element.role = platform::AccessibilityElement::Role::ScrollArea;
+    return true;
 }
 
 void Collection::command(Context& context, std::string_view name, const core::Json& arguments) {

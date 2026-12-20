@@ -35,6 +35,10 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
     // The menu takes the pointer around its rows too, so a press between them never reaches what lies under the menu.
     context.blockPointer(popup.getFrame());
 
+    // Screen readers read the rows as the items of a menu that holds them.
+    AccessibilityTree& accessibility = context.getAccessibility();
+    accessibility.beginGroup(context, ImGui::GetID("##menu"), popup.getFrame(), platform::AccessibilityElement::Role::Menu, {});
+
     // The rows record again every frame the menu shows, in the coordinates of the menu, and a disabled row fades as a disabled item does.
     const float rowRadius = Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), padding);
     const std::array<float, 4> radii = Surfaces::getRadii(rowRadius, ImDrawFlags_RoundAll);
@@ -47,7 +51,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
         const Widgets::Interaction state = ListRow::interact(context, row, rowRadius);
-        context.getAccessibility().addPart(context, state.id, row, platform::AccessibilityElement::Role::MenuItem, context.getText(item.text), (item.id == current ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
+        accessibility.addPart(context, state.id, row, platform::AccessibilityElement::Role::MenuItem, context.getText(item.text), (item.id == current ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
 
         if (item.id == current && ImGui::IsWindowAppearing()) {
             Widgets::focusItem(context, state.id, state.bounds);
@@ -72,6 +76,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
         }
     }
 
+    accessibility.endGroup();
     context.play(list);
 
     if (picked) {

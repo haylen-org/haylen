@@ -11,6 +11,7 @@
 #include <imgui_internal.h>
 
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
@@ -43,6 +44,11 @@ void Scroll::readAxis(PropertyReader& reader, std::string_view name, Invalidatio
 
 core::Json Scroll::writeAxis(std::string_view) const {
     return horizontal ? "horizontal" : "vertical";
+}
+
+bool Scroll::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
+    element.role = platform::AccessibilityElement::Role::ScrollArea;
+    return true;
 }
 
 void Scroll::command(Context& context, std::string_view name, const core::Json& arguments) {

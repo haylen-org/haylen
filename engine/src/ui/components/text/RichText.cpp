@@ -1,14 +1,19 @@
 #include "ui/components/text/RichText.hpp"
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <imgui.h>
 
+#include "haylen/core/Utf8.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
+#include "haylen/text/RichTextDocument.hpp"
 #include "haylen/text/Style.hpp"
+#include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
@@ -71,6 +76,7 @@ text::RichText& RichText::refreshText(Context& context) {
             richText->setOptions(std::move(options));
         } else {
             richText = std::make_shared<text::RichText>(std::string(markup), std::move(options), context.getTextRegistry());
+            readLinkLabels();
         }
 
         changed = true;
@@ -79,6 +85,7 @@ text::RichText& RichText::refreshText(Context& context) {
     if (markup != richText->getMarkup()) {
         richText->setMarkup(std::string(markup));
         hoveredLink.reset();
+        readLinkLabels();
     }
 
     linked = !richText->getDocument().links.empty();
@@ -164,6 +171,10 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
         const Widgets::Interaction state = Widgets::interact(context, area.rect.translated(origin), context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##link", flags);
         ImGui::PopID();
 
+        if (first) {
+            context.getAccessibility().addPart(context, state.id, state.bounds, platform::AccessibilityElement::Role::Link, linkLabels[area.index], 0);
+        }
+
         if (first && takesFocus && area.index == 0) {
             Widgets::focusItem(context, state.id, state.bounds);
         }
@@ -191,6 +202,36 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
     }
 
     hoveredLink = pointed;
+}
+
+// Screen readers read each link by the text it covers, wherever its pieces sit in the paragraphs and the cells of tables.
+void RichText::readLinkLabels() {
+    const text::RichTextDocument& document = richText->getDocument();
+    linkLabels.assign(document.links.size(), std::string());
+    appendLinkText(document, document.paragraphs, linkLabels);
+}
+
+void RichText::appendLinkText(const text::RichTextDocument& document, const std::vector<text::RichTextDocument::Paragraph>& paragraphs, std::vector<std::string>& labels) {
+    for (const text::RichTextDocument::Paragraph& paragraph : paragraphs) {
+        if (paragraph.kind == text::RichTextDocument::Paragraph::Kind::Table) {
+            for (const text::RichTextDocument::Cell& cell : document.tables[paragraph.table].cells) {
+                appendLinkText(document, cell.paragraphs, labels);
+            }
+
+            continue;
+        }
+
+        for (const text::RichTextDocument::Inline& piece : paragraph.inlines) {
+            const std::optional<std::size_t> link = document.styles[piece.style].link;
+            if (piece.kind != text::RichTextDocument::Inline::Kind::Text || !link) {
+                continue;
+            }
+
+            for (const char32_t codePoint : piece.text) {
+                core::Utf8::append(labels[*link], codePoint);
+            }
+        }
+    }
 }
 
 void RichText::showHint(Context& context, math::Vec2 origin) {

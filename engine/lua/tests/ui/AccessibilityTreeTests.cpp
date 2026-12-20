@@ -70,6 +70,17 @@ class AccessibilityTreeTest : public ::testing::Test {
         fixture.frames(3);
     }
 
+    // Returns the element of the last tree that holds an element, which throws when the element has no parent there.
+    [[nodiscard]] const Element& getParent(const Element& child) {
+        for (const Element& element : getLastTree().elements) {
+            if (element.id == child.parent) {
+                return element;
+            }
+        }
+
+        throw std::runtime_error("The element \"" + child.label + "\" has no parent in the last accessibility tree.");
+    }
+
     [[nodiscard]] const haylen::platform::HeadlessDevice::AccessibilityTree& getLastTree() {
         const std::vector<haylen::platform::HeadlessDevice::AccessibilityTree>& trees = fixture.device().getAccessibilityTrees();
         if (trees.empty()) {
@@ -273,6 +284,59 @@ TEST_F(AccessibilityTreeTest, CoversOnlyWhatTheScrollAreaShows) {
     EXPECT_FLOAT_EQ(get("Row 1").bounds.y, search.getBottom());
 }
 
+// A scroll and a collection are areas that scroll, which hold the elements of their content and cover what they show.
+TEST_F(AccessibilityTreeTest, DescribesScrollsAndCollectionsAsScrollAreas) {
+    // clang-format off
+    fixture.runLua(R"(
+        items = {}
+        for index = 1, 20 do
+            items[index] = {id = 'item' .. index, title = 'Item ' .. index}
+        end
+        gui = ui.mount(ui.column{gap = 0,
+            ui.scroll{id = 'page', height = 100, accessibilityLabel = 'Page', ui.column{gap = 0, ui.button{text = 'Top', height = 40}, ui.button{text = 'Bottom', height = 200}}},
+            ui.collection{id = 'list', height = 120, gap = 0, accessibilityLabel = 'Results', types = {row = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}}}},
+        }, {placement = 'screen'})
+        gui:collection('list'):setItems(items)
+    )");
+    // clang-format on
+    fixture.frames(3);
+
+    const Element& page = get("Page");
+    EXPECT_EQ(page.role, Element::Role::ScrollArea);
+    EXPECT_FLOAT_EQ(page.bounds.height, 100.0F);
+    EXPECT_EQ(get("Top").parent, page.id);
+    EXPECT_EQ(get("Bottom").parent, page.id);
+    const Element& results = get("Results");
+    EXPECT_EQ(results.role, Element::Role::ScrollArea);
+    EXPECT_FLOAT_EQ(results.bounds.height, 120.0F);
+    EXPECT_EQ(get("Item 1").parent, results.id);
+}
+
+// A link of a rich text is an element of its own inside the text, read by the words it covers, which a screen reader activates as a tap does.
+TEST_F(AccessibilityTreeTest, ReadsAndActivatesTheLinksOfRichText) {
+    // clang-format off
+    fixture.runLua(R"(
+        opened = {}
+        gui = ui.mount(ui.column{
+            ui.richText{id = 'intro', text = 'Read the [url=rules]house [b]rules[/b][/url] or [url]play[/url].', onLink = function(event) opened[#opened + 1] = event.link end},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(3);
+
+    const Element& rules = get("house rules");
+    EXPECT_EQ(rules.role, Element::Role::Link);
+    EXPECT_EQ(rules.actions, Element::Focus | Element::Activate);
+    EXPECT_EQ(rules.parent, get("Read the house rules or play.").id);
+    EXPECT_EQ(get("play").role, Element::Role::Link);
+
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("house rules").id, .action = Element::Activate});
+    fixture.frames(3);
+    haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("play").id, .action = Element::Activate});
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return table.concat(opened, ' ')"), "rules play");
+}
+
 // A scroll that brings a row of a list into view brings it into view in the page around the list too, which hides the end of the list, with and without motion.
 TEST_F(AccessibilityTreeTest, BringsANodeIntoViewInEveryScrollThatHoldsIt) {
     mountListInPage();
@@ -384,6 +448,11 @@ TEST_F(AccessibilityTreeTest, ReadsAndActivatesTheItemsOfMenus) {
     fixture.frames(3);
     EXPECT_EQ(get("About").role, Element::Role::MenuItem);
     EXPECT_EQ(get("About").actions, Element::Focus | Element::Activate);
+    const Element& menu = getParent(get("About"));
+    EXPECT_EQ(menu.role, Element::Role::Menu);
+    EXPECT_EQ(get("Legacy").parent, menu.id);
+    EXPECT_EQ(menu.parent, get("Help").id);
+    EXPECT_TRUE(menu.bounds.contains(get("About").bounds));
     EXPECT_TRUE(get("Legacy").has(Element::Disabled));
     EXPECT_EQ(get("Legacy").actions, 0);
 
@@ -400,6 +469,7 @@ TEST_F(AccessibilityTreeTest, ReadsAndActivatesTheItemsOfMenus) {
     haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("Language").id, .action = Element::Activate});
     fixture.frames(3);
     EXPECT_EQ(get("Portuguese").role, Element::Role::MenuItem);
+    EXPECT_EQ(getParent(get("Portuguese")).role, Element::Role::Menu);
     EXPECT_TRUE(get("Portuguese").has(Element::Selected));
     EXPECT_FALSE(get("English").has(Element::Selected));
     haylen::platform::SystemStateService::reportAccessibilityAction({.element = get("English").id, .action = Element::Activate});
