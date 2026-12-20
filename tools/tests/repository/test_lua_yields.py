@@ -16,7 +16,6 @@ class LuaYieldTest:
         "ExecutionBudget::callGuarded": "ExecutionBudgetTest.KeepsTheHandlersAndYieldsOfXpcall",
         "Environment::doFileAsText": "YieldTest.PassesThroughDofile",
         "JobsBinding::checkpoint": "YieldTest.PassesThroughJobCheckpoints",
-        "PlatformBinding::await": "YieldTest.PassesThroughTheAwaitOfPlatformCalls",
         "ScriptedPackSource::run": "ContentPackTest.TakesPacksFromTheSourcesThatLuaGives",
         "ScriptedPackSource::continueRun": "ContentPackTest.TakesPacksFromTheSourcesThatLuaGives",
         "ScriptedPageSource::awaitPage": "YieldTest.PassesThroughThePageLoaderOfACollection",

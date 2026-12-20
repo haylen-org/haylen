@@ -1,9 +1,9 @@
 -- Lua API of the {{TITLE}} plugin, which an app loads with `require('{{ID}}')`. The native part of each platform answers its calls and sends its events.
 local haylen = require('haylen')
 local native = require('haylen.native')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local handle = platform.plugin('{{ID}}')
+local handle = bridge.plugin('{{ID}}')
 local plugin = {}
 
 local kDesktops = {macos = true, windows = true, linux = true}
@@ -13,9 +13,9 @@ if not handle.native and kDesktops[haylen.platform] then
     native.load('{{ID}}', {init = '{{SYMBOL}}_haylen_init'})
 end
 
--- Sends a message to the native part, which answers with the same message. Returns a platform call, whose `await` gives `{message = message}`.
+-- Sends a message to the native part, which answers with the same message. Returns the promise of a bridge call, whose `await` gives `{message = message}`.
 function plugin.echo(message)
-    return handle:call('echo', {message = message})
+    return handle:callAsync('echo', {message = message})
 end
 
 -- Calls `listener` with `{message = message}` after every echo, and returns the connection that stops it.

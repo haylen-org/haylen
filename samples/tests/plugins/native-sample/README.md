@@ -5,14 +5,16 @@ A local plugin of the [test project](../../README.md) with the platform handlers
 ## Lua API
 
 ```lua
+local haylen = require('haylen')
 local nativeSample = require('native-sample')
 
 local answer = nativeSample.greet('Lua'):await()
 print(answer.greeting, answer.language)
 
 local connection = nativeSample.onCancelled(function(stopped) print(stopped.language) end)
-local call = nativeSample.slow()
-call:cancel()
+local cancellation = haylen.newCancellation()
+nativeSample.slow({cancel = cancellation})
+cancellation:cancel()
 ```
 
 | Function | Meaning |
@@ -20,7 +22,7 @@ call:cancel()
 | `nativeSample.greet(name)` | Calls `native-sample.greet`, which answers `{greeting, language}` a moment later. |
 | `nativeSample.refuse()` | Calls `native-sample.refuse`, which fails with the code `refused` and the data `{reason = 'requested'}`. |
 | `nativeSample.explode()` | Calls `native-sample.explode`, whose handler throws, which fails the call with the code `exception`. |
-| `nativeSample.slow(options)` | Calls `native-sample.slow` with the options of `platform.call`, such as `timeout`. It never answers by itself, and its handler sends `native-sample.cancelled` when the call ends early. |
+| `nativeSample.slow(options)` | Calls `native-sample.slow` with the options of `bridge.callAsync`, such as `cancel` and `timeout`. It never answers by itself, and its handler sends `native-sample.cancelled` when the call ends early. |
 | `nativeSample.onCancelled(listener)` | Calls `listener` with `{language}` whenever a slow handler stopped, and returns the connection. |
 
 ## Platforms

@@ -1030,7 +1030,7 @@ Hot reload while the project runs in development, with "haylen app run samples/t
 | `DEV-004` | Hooks and kept values | The reloaded hook, a kept signal whose listener never doubles and the reloads the event bus reports. |  |
 | `DEV-005` | Resume after a fix | An error in an update that saving the fix resumes from, with the state of the test kept. |  |
 | `DEV-006` | Assets | JSON and the texts of a language that reload in place, with the asset events of each save. |  |
-| `DEV-007` | Errors and recovery | Errors of scene hooks, tasks, timers, tweens, signals, events, native events, platform answers, asset loads, sockets and buttons on the error screen with their stack, and the return to the app. |  |
+| `DEV-007` | Errors and recovery | Errors of scene hooks, tasks, timers, tweens, signals, events, bridge answers, asset loads, sockets and buttons on the error screen with their stack, and the return to the app. |  |
 | `DEV-008` | Developer console | Commands of the test with typed arguments, lines run from code with their results and errors, and the list of commands that the console of the terminal completes from. |  |
 | `DEV-009` | Profiler traces | A trace of 60 frames with the scopes of the frame, the jobs of the workers, the read, decode and create steps of an asset load and the time of the GPU, written to user storage and counted by kind. |  |
 | `DEV-010` | Crashes and breadcrumbs | Breadcrumbs with their event, the report of the native crash that ended the last run and a button that crashes the app. |  |
@@ -1107,7 +1107,7 @@ The bridge to the native code of the plugin "platform-sample", what the window a
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
-| `PLT-001` | Native events | The ticks of a native ticker and an event sent from Lua through the plugin "platform-sample", next to the events of the platform. |  |
+| `PLT-001` | Native events | The ticks of a native ticker through the plugin "platform-sample", next to the events of the platform. |  |
 | `PLT-002` | Custom handler | The method "platform-sample.echo", answered by Java, Objective-C or JavaScript, and its failure without a text. |  |
 | `PLT-003` | Window and device | Platform, graphics API, safe area, orientation, pointer, fullscreen, keeping the screen on, the on-screen keyboard and the network. |  |
 | `PLT-004` | System | What "haylen.system" tells about the device, its theme, battery, power saving, thermal state and time zone with their changes, and a copy to the clipboard and a read of it. |  |

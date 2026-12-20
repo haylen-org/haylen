@@ -1,7 +1,7 @@
 -- Lua API of the plugin `rides-car`, which an app loads with `require('rides-car')`. It hands the car displays of CarPlay, Android Auto and Android Automotive OS the trips of the app and the guidance of the trip that drives, and tells the app what the driver does there.
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local handle = platform.plugin('rides-car')
+local handle = bridge.plugin('rides-car')
 local car = {}
 
 -- The ids of the displays of the car that show the map of the app, which the engine lists among its displays while the car shows them, so the app opens an output on each and draws its map there: on CarPlay the car display, under the map template of the app, the Dashboard and the instrument cluster of a car that has one, and on Android Auto and Android Automotive OS the car display, under the navigation template of the app.
@@ -14,21 +14,21 @@ end
 
 -- Hands over the trips that the button "Routes" of the car display previews, each `{id, name, summary, details, distance, seconds, latitude, longitude}`, with the distance in meters and the time in seconds. Answers `{connected}`, whether a car display shows now.
 function car.setTrips(trips)
-    return handle:call('setTrips', {trips = trips})
+    return handle:callAsync('setTrips', {trips = trips})
 end
 
 -- Starts the guidance of the trip `guidance.trip` with the list `guidance.maneuvers`, each `{kind, instruction, shortInstruction, road, distance, seconds, lanes, laneInstruction}`, where `kind` is `left`, `right` or `arrive` and each lane is `{angles, highlighted, preferred}` in degrees. Answers `{connected}`.
 function car.startGuidance(guidance)
-    return handle:call('startGuidance', guidance)
+    return handle:callAsync('startGuidance', guidance)
 end
 
 -- Hands over the images of the buttons that CarPlay draws over the map, `images` a list of `{name, style, png}` with the bytes of a PNG file of `scale` pixels in a point for each button and each style, `light` or `dark`. The names are `zoomIn`, `zoomOut`, `pan`, `routes`, `close`, `recenter` and `end`, and a button shows once its images arrived. Answers `{connected}`.
 function car.setButtonImages(scale, images)
     local list = {}
     for index, image in ipairs(images) do
-        list[index] = {name = image.name, style = image.style, png = platform.bytes(image.png)}
+        list[index] = {name = image.name, style = image.style, png = bridge.bytes(image.png)}
     end
-    return handle:call('setButtonImages', {scale = scale, images = list})
+    return handle:callAsync('setButtonImages', {scale = scale, images = list})
 end
 
 -- Tells the guidance where the car is, `{maneuver, distance, seconds, tripDistance, tripSeconds}`, where `maneuver` is the place in the list of the next maneuver and the rest is what remains to it and to the destination.
@@ -38,7 +38,7 @@ end
 
 -- Ends the guidance, as an arrival when `arrived` is true and as a cancellation otherwise. Android Auto and Android Automotive OS end a navigation the same way for both. Answers `{connected}`.
 function car.endGuidance(arrived)
-    return handle:call('endGuidance', {arrived = arrived})
+    return handle:callAsync('endGuidance', {arrived = arrived})
 end
 
 -- Calls `listener` with `{trip}` when the driver starts the trip of that id from its preview.

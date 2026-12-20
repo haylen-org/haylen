@@ -74,9 +74,9 @@ function Streams:toggleVideo()
         return
     end
     self:act(function()
-        local started, err = demo.startVideo():await()
-        if err then
-            self.results:failure('video', Streams.videoName, err)
+        local started, _, failure = demo.startVideo():await()
+        if failure then
+            self.results:failure('video', Streams.videoName, failure)
             return
         end
         self.videoFeed = demo.videoStream()
@@ -120,9 +120,9 @@ function Streams:toggleTone()
         return
     end
     self:act(function()
-        local started, err = demo.startTone(440):await()
-        if err then
-            self.results:failure('tone', Streams.toneName, err)
+        local started, _, failure = demo.startTone(440):await()
+        if failure then
+            self.results:failure('tone', Streams.toneName, failure)
             return
         end
         self.tone = demo.audioStream()

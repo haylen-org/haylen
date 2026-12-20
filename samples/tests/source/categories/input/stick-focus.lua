@@ -72,7 +72,7 @@ function StickFocus:showController()
         self:set('controller', {text = 'The native part of "native-demo" does not run here, so only the gamepads that connect move the focus.'})
         return
     end
-    local shown, err = demo.showVirtualController():await()
+    local shown, message = demo.showVirtualController():await()
     if shown then
         self.connected = true
         self.name = shown.name
@@ -80,7 +80,7 @@ function StickFocus:showController()
         local events = shown.gameControllerAlone and 'The view of the app hands the buttons of controllers to GameController alone.' or 'This system also hands the buttons of controllers to UIKit.'
         self:set('events', {text = events})
     else
-        self:set('controller', {text = err.message .. ' The gamepads that connect move the focus.'})
+        self:set('controller', {text = message .. ' The gamepads that connect move the focus.'})
     end
 end
 

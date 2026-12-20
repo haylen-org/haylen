@@ -66,15 +66,15 @@ function Ads:interstitial()
     self:act(function()
         local name = 'The full-screen ad closes'
         self.showing = true
-        local closed, err = demo.showInterstitial():await()
+        local closed, _, failure = demo.showInterstitial():await()
         self.showing = false
-        if err and err.code == 'cancelled' then
+        if failure and failure.code == 'cancelled' then
             self:showLast('The person closed the full-screen ad.')
             self.results:set('interstitial', 'pass', name, 'The person closed the ad, which failed the call with the code "cancelled".')
             return
         end
-        if err then
-            self.results:failure('interstitial', name, err)
+        if failure then
+            self.results:failure('interstitial', name, failure)
             return
         end
         self:showLast('The person continued from the full-screen ad to the app.')
@@ -86,10 +86,10 @@ function Ads:rewarded()
     self:act(function()
         local name = 'The rewarded ad answers'
         self.showing = true
-        local result, err = demo.showRewarded():await()
+        local result, _, failure = demo.showRewarded():await()
         self.showing = false
-        if err then
-            self.results:failure('rewarded', name, err)
+        if failure then
+            self.results:failure('rewarded', name, failure)
             return
         end
         self:showLast(result.rewarded and string.format('The person watched the rewarded ad to the end and earned %d %s.', result.amount, result.currency) or 'The person skipped the rewarded ad and earned nothing.')

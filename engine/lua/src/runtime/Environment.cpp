@@ -14,6 +14,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/port/Contract.hpp"
 #include "runtime/ErrorReader.hpp"

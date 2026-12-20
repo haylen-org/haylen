@@ -151,6 +151,7 @@ set(HAYLEN_LUA_SOURCES
   src/content/ContentBinding.cpp
   src/content/ScriptedPackSource.cpp
   src/conversation/ConversationBinding.cpp
+  src/core/CancellationBinding.cpp
   src/core/ClassBinding.cpp
   src/core/CollectionsBinding.cpp
   src/core/CoreBinding.cpp
@@ -164,6 +165,7 @@ set(HAYLEN_LUA_SOURCES
   src/core/ScriptedTrack.cpp
   src/core/ScriptedTransition.cpp
   src/core/SignalBinding.cpp
+  src/core/TaskBinding.cpp
   src/core/TimerBinding.cpp
   src/core/TweenBinding.cpp
   src/core/TypesBinding.cpp
@@ -230,6 +232,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/Animation3DModule.cpp
   src/modules/AssetsModule.cpp
   src/modules/AudioModule.cpp
+  src/modules/BridgeModule.cpp
   src/modules/BuiltInModules.cpp
   src/modules/CollectionsModule.cpp
   src/modules/ContentModule.cpp
@@ -260,7 +263,6 @@ set(HAYLEN_LUA_SOURCES
   src/modules/Particles3DModule.cpp
   src/modules/Physics2DModule.cpp
   src/modules/Physics3DModule.cpp
-  src/modules/PlatformModule.cpp
   src/modules/PreferencesModule.cpp
   src/modules/Procedural2DModule.cpp
   src/modules/SceneModule.cpp
@@ -282,11 +284,11 @@ set(HAYLEN_LUA_SOURCES
   src/net/MessagePackBinding.cpp
   src/net/NetBinding.cpp
   src/platform/AccessibilityBinding.cpp
+  src/platform/BridgeBinding.cpp
   src/platform/DisplayBinding.cpp
   src/platform/native/NativeBinding.cpp
   src/platform/native/NativeCallbacks.cpp
   src/platform/OutputBinding.cpp
-  src/platform/PlatformBinding.cpp
   src/platform/StreamsBinding.cpp
   src/platform/SystemAnswerBinding.cpp
   src/platform/SystemBinding.cpp
@@ -311,6 +313,7 @@ set(HAYLEN_LUA_SOURCES
   src/text/TextBinding.cpp
   src/toolkit/Application.cpp
   src/toolkit/Binding.cpp
+  src/toolkit/Cancellation.cpp
   src/toolkit/GuiAnchorConverter.cpp
   src/toolkit/JsonConverter.cpp
   src/toolkit/Module.cpp

@@ -786,14 +786,14 @@ Runs `fn` as a task that `owner` holds, and returns nothing. Like a task of `asy
 A task of `async.spawn` belongs to nobody, and it runs to its end unless `task.cancel()` of its handle stops it. The [Lua guide](../core/lua.md#asynchronous-code) explains tasks and promises.
 
 ```lua
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
 
 local profile = {}
 
 function profile:enter()
     scene.spawn(self, function()
-        local account = platform.call('profile.load', {id = 'me'}):await()
+        local account = bridge.callAsync('profile.load', {id = 'me'}):await()
         -- This line never runs when the player left the profile before the answer came.
         self.name = account and account.name
     end)

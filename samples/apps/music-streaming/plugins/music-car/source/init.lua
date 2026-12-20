@@ -1,7 +1,7 @@
 -- Lua API of the plugin `music-car`, which an app loads with `require('music-car')`. It hands the car the library of the app, a tree of folders and songs that the car asks for one folder at a time, shows what the app plays in the now playing controls of the system and of the car, and tells the app what the driver and those controls ask for.
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local handle = platform.plugin('music-car')
+local handle = bridge.plugin('music-car')
 local car = {}
 
 -- The id of the folder at the root of the library, whose folders become the tabs of the car.
@@ -18,10 +18,10 @@ function car.setItems(parent, items)
     for index, item in ipairs(items) do
         list[index] = {id = item.id, title = item.title, subtitle = item.subtitle or '', folder = item.folder == true}
         if item.artwork then
-            list[index].artwork = platform.bytes(item.artwork)
+            list[index].artwork = bridge.bytes(item.artwork)
         end
     end
-    return handle:call('setItems', {parent = parent, items = list})
+    return handle:callAsync('setItems', {parent = parent, items = list})
 end
 
 -- Shows what plays, `{item, title, artist, album, duration, position, playing, artwork}`, where `item` is the id of the song in the library, the duration and the position are seconds and `artwork` holds the bytes of a PNG picture.
@@ -36,9 +36,9 @@ function car.setNowPlaying(track)
         playing = track.playing == true,
     }
     if track.artwork then
-        params.artwork = platform.bytes(track.artwork)
+        params.artwork = bridge.bytes(track.artwork)
     end
-    return handle:call('setNowPlaying', params)
+    return handle:callAsync('setNowPlaying', params)
 end
 
 -- Calls `listener` with `{parent}` when the car asks for the items of a folder, which the app answers with `car.setItems`.

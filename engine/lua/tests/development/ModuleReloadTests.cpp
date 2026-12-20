@@ -380,7 +380,7 @@ tween.to(target, 10, {x = 100}, {tag = 'module'})
 debug.addMonitor('module', function() return 1 end)
 ui.mount(ui.label{text = 'Module'})
 ui.onEvent(function() end)
-require('haylen.platform').on('app.ping', function() pings = pings + 1 end)
+require('haylen.bridge').on('app.ping', function() pings = pings + 1 end)
 return {}
 )";
     start({{"source/hud.lua", module}, {"source/main.lua", R"(
@@ -404,16 +404,16 @@ require('hud')
     EXPECT_EQ(fixture->engine().getService<haylen::plugins::UiPlugin>().events.size(), 2U);
 }
 
-// A platform handler, a text effect and an easing curve that a module registers without an owner belong to the module, so a reload that no longer registers them leaves none behind.
-TEST_F(ModuleReloadTest, EndsTheHandlersTextEffectsAndEasingsThatAModuleNoLongerRegisters) {
-    start({{"source/stand-in.lua", "require('haylen.platform').registerHandler('store.buy', function() return true end)\nrequire('haylen.graphics2d').registerTextEffect('shimmer', function() end)\nrequire('haylen.tween').addEasing('game.soft', function(t) return t * t end)\nreturn {}"},
+// A text effect and an easing curve that a module registers without an owner belong to the module, so a reload that no longer registers them leaves none behind.
+TEST_F(ModuleReloadTest, EndsTheTextEffectsAndEasingsThatAModuleNoLongerRegisters) {
+    start({{"source/stand-in.lua", "require('haylen.graphics2d').registerTextEffect('shimmer', function() end)\nrequire('haylen.tween').addEasing('game.soft', function(t) return t * t end)\nreturn {}"},
         {"source/main.lua", "require('stand-in')"}});
-    const std::string registered = "local names = {} for _, name in ipairs(require('haylen.graphics2d').textEffectNames()) do names[name] = true end return tostring(require('haylen.platform').hasHandler('store.buy')) .. ' ' .. tostring(names.shimmer) .. ' ' .. tostring(pcall(require('haylen.math').ease, 'game.soft', 0.5))";
-    EXPECT_EQ(lua(registered), "true true true");
+    const std::string registered = "local names = {} for _, name in ipairs(require('haylen.graphics2d').textEffectNames()) do names[name] = true end return tostring(names.shimmer) .. ' ' .. tostring(pcall(require('haylen.math').ease, 'game.soft', 0.5))";
+    EXPECT_EQ(lua(registered), "true true");
 
     edit({{"source/stand-in.lua", "return {}"}});
     EXPECT_EQ(error(), "");
-    EXPECT_EQ(lua(registered), "false nil false");
+    EXPECT_EQ(lua(registered), "nil false");
 }
 
 TEST_F(ModuleReloadTest, HandsKeptValuesToTheNextLoad) {

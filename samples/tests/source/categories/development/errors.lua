@@ -4,7 +4,7 @@ local async = require('async')
 local events = require('haylen.events')
 local haylen = require('haylen')
 local net = require('haylen.net')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
 local signal = require('haylen.signal')
 local timer = require('haylen.timer')
@@ -34,8 +34,7 @@ Errors.kinds = {
     {id = 'tween', text = 'Tween', message = 'The callback of a tween failed.'},
     {id = 'signal', text = 'Signal', message = 'A handler of a signal failed.'},
     {id = 'event', text = 'Queued event', message = 'A listener of a queued event failed.'},
-    {id = 'native', text = 'Native event', message = 'A listener of a native event failed.'},
-    {id = 'answer', text = 'Platform answer', message = 'The task that awaited a platform answer failed with 7.'},
+    {id = 'answer', text = 'Bridge answer', message = 'The task that awaited a bridge answer failed:'},
     {id = 'asset', text = 'Asset load', message = 'development/missing.png'},
     {id = 'socket', text = 'Socket listener', message = 'A listener of a socket failed.'},
     {id = 'button', text = 'Button handler', message = 'The handler of a button failed.'},
@@ -97,21 +96,11 @@ function Errors.raise.event(self)
     events.post('errorsHappened')
 end
 
--- The page, the player and the apps of the templates deliver native events the same way, so an event that Lua sends stands in for one of native code.
-function Errors.raise.native(self)
-    self.native = platform.on('errors.native', function()
-        error('A listener of a native event failed.')
-    end)
-    platform.emit('errors.native', {})
-end
-
+-- No native code answers the method, so the call fails at once or when its timeout passes, and the task that awaited it raises an error with its message.
 function Errors.raise.answer()
-    platform.registerHandler('errors.answer', function()
-        return {value = 7}
-    end)
     async.spawn(function()
-        local answer = platform.call('errors.answer'):await()
-        error(string.format('The task that awaited a platform answer failed with %d.', answer.value))
+        local _, message = bridge.callAsync('errors.answer', nil, {timeout = 0.01}):await()
+        error('The task that awaited a bridge answer failed: ' .. tostring(message))
     end)
 end
 
@@ -149,13 +138,6 @@ function Errors:enter()
             self.pending = nil
         end
     end, {owner = self})
-end
-
-function Errors:exit()
-    if self.native then
-        self.native:disconnect()
-    end
-    Errors.super.exit(self)
 end
 
 -- Whether the error screen showed the message of the kind at a line of this file, with a stack.

@@ -2,17 +2,17 @@
 local async = require('async')
 local haylen = require('haylen')
 local json = require('json')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
 local Results = require('harness.results')
 
 local Checks = haylen.class('Checks', Results)
 
--- Runs `body` inside the task of the caller, so it may wait on promises, and returns whether it passed. A failure shows its message without the place in the source that raised it.
+-- Runs `body` inside the task of the caller, so it may wait on promises, and returns whether it passed. A failure shows its message without the place in the source that raised it, and a failure of the bridge that `Checks.await` raises shows its `message`.
 function Checks:run(name, body)
     self:set(name, 'waiting', name, '')
     local ok, result = pcall(body)
-    local detail = tostring(result or '')
+    local detail = type(result) == 'table' and tostring(result.message) or tostring(result or '')
     if not ok then
         detail = detail:gsub('^[%w%./%-]+:%d+: ', '')
     end
@@ -47,18 +47,18 @@ function Checks.json(value)
     return json.encode(value)
 end
 
--- Waits for a platform call inside a task and returns its result, raising its error when it fails.
-function Checks.await(call)
-    local result, err = call:await()
-    if err then
-        error(err, 0)
+-- Waits for the promise of a bridge call inside a task and returns its result, raising its failure `{code, message, data}` when it fails.
+function Checks.await(promise)
+    local result, _, failure = promise:await()
+    if failure then
+        error(failure, 0)
     end
     return result
 end
 
--- Calls a platform method and waits for its result inside a task, raising its error when it fails.
+-- Calls a bridge method and waits for its result inside a task, raising its failure when it fails.
 function Checks.call(method, params, options)
-    return Checks.await(platform.call(method, params, options))
+    return Checks.await(bridge.callAsync(method, params, options))
 end
 
 -- Waits inside a task until `condition` holds, checking every 10 milliseconds for at most `seconds`, and returns whether it held.

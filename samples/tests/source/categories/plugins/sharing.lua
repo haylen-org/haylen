@@ -61,10 +61,10 @@ function Sharing:share()
     self:act(function()
         local name = 'The share sheet opens'
         self.results:set('share', 'waiting', name, 'The share sheet shows.')
-        local result, err = demo.share(Sharing.text, Sharing.link):await()
-        if err then
-            self:set('shareState', {text = 'The share sheet did not open: ' .. err.message})
-            self.results:failure('share', name, err)
+        local result, _, failure = demo.share(Sharing.text, Sharing.link):await()
+        if failure then
+            self:set('shareState', {text = 'The share sheet did not open: ' .. failure.message})
+            self.results:failure('share', name, failure)
             return
         end
         local shared = result.shared == nil and 'does not tell whether the person shared' or (result.shared and 'tells that the person shared' or 'tells that the person closed it')
@@ -84,11 +84,11 @@ end
 
 function Sharing:open(app)
     self:act(function()
-        local result, err = demo.openApp(app.kind):await()
-        if err then
-            self.opened[app.kind] = 'It did not open: ' .. err.message
+        local result, _, failure = demo.openApp(app.kind):await()
+        if failure then
+            self.opened[app.kind] = 'It did not open: ' .. failure.message
             self:set('apps', {items = self:appItems()})
-            self.results:failure(app.kind, app.name, err)
+            self.results:failure(app.kind, app.name, failure)
             return
         end
         self.opened[app.kind] = result.opened and string.format('Opened by %s', result.language) or 'No app of this device took the link'

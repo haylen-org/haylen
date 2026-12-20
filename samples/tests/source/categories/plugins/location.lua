@@ -8,7 +8,7 @@ local demo = require('native-demo')
 local Location = haylen.class('Location', DemoTest)
 
 Location.code = [[
-local place, err = demo.location()  -- The system asks the person first.
+local place, message = demo.location()  -- The system asks the person first.
 print(place.latitude, place.longitude, place.accuracy)
 demo.showMap('bottom', place.latitude, place.longitude):await()
 demo.removeMap()]]
@@ -65,10 +65,10 @@ function Location:locate()
     self:act(function()
         self.results:set('location', 'waiting', Location.locationName, 'The platform looks for the device.')
         self:set('placeState', {text = 'Looking for the device.'})
-        local place, err = demo.location()
-        if err then
-            self:set('placeState', {text = 'The platform gave no place: ' .. err.message})
-            self.results:failure('location', Location.locationName, err)
+        local place, _, failure = demo.location()
+        if failure then
+            self:set('placeState', {text = 'The platform gave no place: ' .. failure.message})
+            self.results:failure('location', Location.locationName, failure)
             return
         end
         self.place = place
@@ -90,9 +90,9 @@ function Location:toggleMap()
     end
     self:act(function()
         local place = self.place or Location.place
-        local shown, err = demo.showMap('bottom', place.latitude, place.longitude):await()
-        if err then
-            self.results:failure('map', Location.mapName, err)
+        local shown, _, failure = demo.showMap('bottom', place.latitude, place.longitude):await()
+        if failure then
+            self.results:failure('map', Location.mapName, failure)
             return
         end
         self.mapShown = true

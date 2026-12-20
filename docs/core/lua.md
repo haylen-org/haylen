@@ -146,7 +146,7 @@ So no script can finalize an engine value by hand or give it the members of anot
 
 ### The modules of Varn
 
-Varn's modules live in the same Lua state: `async`, `http`, `socket`, `json`, `fs`, `zip`, `crypto`, `log`, `platform`, `process`, `datetime`, `xml` and `ffi`. The [Varn documentation](https://github.com/varn-org/varn) describes them. Two of them share a name with an engine module, so pick the right one: apps log with `haylen.log` and call native code with `haylen.platform`, which are not Varn's `log` and `platform`. For files of the player, use `haylen.storage`, as [files of the player](#disk-access) shows. Browsers have no raw TCP, so the `socket` module works only in native builds, as the [networking guide](../network/networking.md) explains with the other limits of the browser. An app that another app launches with `nativeAccess` set to `false` has no `ffi`, `process` or `haylen.native` module and no `io.popen` or `os.execute`, as [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) describes.
+Varn's modules live in the same Lua state: `async`, `http`, `socket`, `json`, `fs`, `zip`, `crypto`, `log`, `platform`, `process`, `datetime`, `xml` and `ffi`. The [Varn documentation](https://github.com/varn-org/varn) describes them. Apps log with `haylen.log`, not with Varn's `log`, and call the native code of plugins with `haylen.bridge`, not with Varn's `platform`. For files of the player, use `haylen.storage`, as [files of the player](#disk-access) shows. Browsers have no raw TCP, so the `socket` module works only in native builds, as the [networking guide](../network/networking.md) explains with the other limits of the browser. An app that another app launches with `nativeAccess` set to `false` has no `ffi`, `process` or `haylen.native` module and no `io.popen` or `os.execute`, as [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) describes.
 
 ## Asset paths
 
@@ -336,13 +336,13 @@ end)
 
 Some work takes time, such as loading a large image, waiting for a server or waiting for a timer. A frame must never wait for it, or the app would freeze. So such functions return a promise instead of the result. A promise is a value that settles later: it resolves with a result or rejects with an error.
 
-Engine functions that return promises include `assets.loadAsync`, `assets.preload`, `platform.call`, `jobs.spawn` and `handle:wait()` of a tween. Varn's `async.sleep` and its `http` requests return promises too.
+Engine functions that return promises include `assets.loadAsync`, `assets.preload`, `bridge.callAsync`, `jobs.spawn` and `handle:wait()` of a tween. Varn's `async.sleep` and its `http` requests return promises too.
 
 ### Tasks and await
 
 A task is a function that runs as a coroutine, so it can pause and resume. Start one with `async.spawn(fn)`. Inside a task, `promise:await()` pauses the task until the promise settles, while the app keeps running. Then it returns the result.
 
-The method `:await()` never raises. It returns the value when the promise resolves, and `nil` and the error message when it rejects. So always check the result.
+The method `:await()` never raises. It returns the value when the promise resolves, and `nil` and the error message when it rejects. A promise of the engine that rejects with a failure, such as a bridge call, returns the failure after the message, the table `{code, message, data}`. So always check the result.
 
 ```lua
 local async = require('async')
@@ -390,6 +390,28 @@ async.spawn(function()
 end)
 ```
 
+### Owners and cancellations
+
+The engine runs tasks of its own with [`haylen.spawn(fn, {owner})`](../lua-api/haylen.md#haylenspawnfn-options), which end with their owner, such as a scene, so no line of a task runs once its owner is gone. Every asynchronous call of the engine takes an `owner` and a `cancel` in its options too. The call gives up when its owner ends or when the app cancels the [`Cancellation`](../lua-api/haylen.md#cancellation) that `haylen.newCancellation()` made, and its promise rejects with a failure whose `code` is `cancelled`. Such a failure is one that the app asked for, so it never stops the app or reaches the error screen, whether a promise rejects with it or a task raises it.
+
+```lua
+local bridge = require('haylen.bridge')
+local haylen = require('haylen')
+
+local search = haylen.newCancellation()
+
+haylen.spawn(function()
+    local results, message, failure = bridge.callAsync('maps.search', {text = 'beach'}, {cancel = search}):await()
+    if failure and failure.code == 'cancelled' then
+        return
+    end
+    print(results and #results or message)
+end)
+
+-- The person typed again, so the earlier search is no longer needed.
+search:cancel()
+```
+
 ### Failures nobody hears
 
 An error that escapes the function of `async.spawn` or `async.run` stops the app. The error screen shows it with the stack of that task, like an error in a scene hook, and a web page receives it through `onError`. Code that expects a failure catches it with `pcall` inside the task. A raised table is a failure in the one shape `{code, message, data}`, so the error screen shows its `message`, and a table whose `code` is `cancelled`, such as `error({code = 'cancelled', message = 'The download stopped.'})`, ends the task without the error screen, since the app asked for it.
@@ -423,7 +445,7 @@ A rejection that the engine reports another way never stops the app like this. S
 - The content promises of [`haylen.content`](../lua-api/content.md#errors).
 - A permission or a capability that the person or the platform refused, which the log reports once.
 - A GPU capture that failed after it started, which the log reports.
-- A platform call, a dialog or a screen that was cancelled.
+- A bridge call, a dialog or a screen that was cancelled, and a task that raised a failure whose `code` is `cancelled`.
 
 ### Long computations
 
@@ -514,7 +536,6 @@ Some failures go to the code that asked for the work instead of the error screen
 
 - A promise that rejects, such as the one of a failed request, of an asset that failed to load or of a job whose function raised, makes `:await()` return `nil` and the error. It stops the app only when nothing awaits or catches it, as [failures nobody hears](#failures-nobody-hears) describes.
 - A scene `load` that fails while the scene below stays sends its error to the `onError` of the change or to the log, as [`haylen.scene`](../lua-api/scene.md#errors) describes.
-- An error in a handler of `platform.registerHandler` fails the call that asked for it.
 - An error in a handler or route of the HTTP servers of Varn's `http` module, in a callback of a WebSocket route or in a callback of `http.client.stream` stops the app with the stack of the handler. The server still answers the request that failed with status `500`, and the WebSocket connection stays open.
 
 Warnings of Lua, such as an error in a `__gc` metamethod or a call of `warn`, go to the log as warnings that start with `Lua warning:`. The calls `warn('@off')` and `warn('@on')` turn them off and on.

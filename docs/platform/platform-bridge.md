@@ -1,6 +1,6 @@
 # 🌉 Platform bridge
 
-This guide explains the platform bridge, the road between a Lua app and native code. It is for developers who write native code for an app or a plugin. That code is Java or Kotlin on Android, Objective-C or Swift on Apple platforms, and JavaScript on the web. It is C in native libraries, and C++ in apps that compile the engine. It shows how a call travels, how events, bytes, timeouts and cancellation work, and how each platform registers its handlers. The [`haylen.platform` reference](../lua-api/platform.md) lists the Lua functions, and the [native code guide](native.md) compares the bridge with native libraries and C++ plugins.
+This guide explains the platform bridge, the road between a Lua app and native code. It is for developers who write native code for an app or a plugin. That code is Java or Kotlin on Android, Objective-C or Swift on Apple platforms, and JavaScript on the web. It is C in native libraries, and C++ in apps that compile the engine. It shows how a call travels, how events, bytes, timeouts and cancellation work, and how each platform registers its handlers. The [`haylen.bridge` reference](../lua-api/bridge.md) lists the Lua functions, and the [native code guide](native.md) compares the bridge with native libraries and C++ plugins.
 
 ## What the bridge carries
 
@@ -15,14 +15,14 @@ The bridge covers what the engine does not wrap, such as sign-in, purchases, sha
 
 ```lua
 local async = require('async')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-platform.on('app.link', function(payload)
+bridge.on('app.link', function(payload)
     print('Opened from ' .. payload.url .. '.')
 end)
 
 async.spawn(function()
-    local answer, err = platform.call('app.greet', {name = 'Ana'}, {timeout = 5}):await()
+    local answer, err = bridge.callAsync('app.greet', {name = 'Ana'}, {timeout = 5}):await()
     print(answer and answer.message or err)
 end)
 ```
@@ -30,17 +30,17 @@ end)
 ## How a call travels
 
 ```text
-Lua platform.call ─► Bridge::call ─► engine handler (C++ or Lua), answered at once
+Lua bridge.callAsync ─► Bridge::call ─► engine handler of C++, answered at once
                                   ├► NativeApi::dispatch ─► handler of a native library
                                   └► haylen.platform.NativeCalls ─► platform handler
 native reply (any thread) ─► BridgeRelay::resolve ─► Bridge::resolve ─► queue
-next frame: Engine::frame ─► Bridge::pump ─► callback or Lua call, on the frame thread
+next frame: Engine::frame ─► Bridge::pump ─► callback or Lua promise, on the frame thread
 ```
 
 Every step carries the JSON text of the payload together with its byte buffers, as [byte buffers](#byte-buffers) describes.
 
-1. The function `platform.call(method, params, options)` reaches `platform::Bridge::call` in `engine/src/platform/Bridge.cpp`. The bridge gives the call a numeric id and keeps its callback. With a timeout it also keeps the deadline.
-2. A handler registered inside the engine answers first. That is a C++ handler of `Bridge::registerHandler` or a Lua handler of `platform.registerHandler`. It runs during the call itself.
+1. The function `bridge.callAsync(method, payload, options)` reaches `platform::Bridge::call` in `engine/src/platform/Bridge.cpp`. The bridge gives the call a numeric id and keeps its callback. With a timeout it also keeps the deadline.
+2. A handler registered inside the engine answers first. That is a C++ handler of `Bridge::registerHandler`, which runs during the call itself.
 3. Otherwise the bridge serializes the parameters and hands `(id, method, paramsJson, buffers)` to the dispatcher of the engine. A handler that a native library registered through `HaylenNativeApi`, in `engine/src/platform/native/NativeApi.cpp`, answers next.
 4. Otherwise the engine hands the call to the service `haylen.platform.NativeCalls` of the [plugin contract](../reference/contract.md), which the platform provides where it runs native parts of plugins: `HaylenBridge` on Android and Apple platforms and `Module.haylen` on the web. Windows and Linux provide none, so the call fails there, as [desktop](#desktop) explains.
 5. Native code answers once, from any thread. The answer goes through `platform::BridgeRelay::resolve` in `engine/src/platform/BridgeRelay.cpp` to the bridge of the running engine, which the platform plugin attaches when the app starts. Native parts of any language, such as those of a port, answer through the service `haylen.platform.NativeReplies`, which reaches the same relay. The bridge parses the answer and queues it.
@@ -50,17 +50,17 @@ A method that no handler answers fails with the code `noHandler`. The headless p
 
 ### One frame per round trip
 
-In Lua, the call that `platform.call` returns settles in the pump. A coroutine that awaits it resumes in the poll of the same frame. So an awaited round trip takes one frame when native code answers before the next frame starts. A result never arrives during the `platform.call` that asked for it, even when an engine handler answers at once.
+In Lua, the promise that `bridge.callAsync` returns settles in the pump. A coroutine that awaits it resumes in the poll of the same frame. So an awaited round trip takes one frame when native code answers before the next frame starts. A result never arrives during the `bridge.callAsync` that asked for it, even when an engine handler answers at once.
 
 Code that waits on many calls in a row pays one frame for each. Send them together and await them with `async.all` instead.
 
 ```lua
 local async = require('async')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
 async.spawn(function()
     -- Both calls travel in the same frame, so the answers arrive together.
-    local both = async.all({platform.call('profile.load', {id = 'me'}).promise, platform.call('store.products').promise}):await()
+    local both = async.all({bridge.callAsync('profile.load', {id = 'me'}).promise, bridge.callAsync('store.products').promise}):await()
     print(both[1].name, #both[2])
 end)
 ```
@@ -83,7 +83,7 @@ An awaited call costs one frame of the platform. The emulator draws without a wi
 
 ## Events
 
-Native code sends events with `emit` and the app listens with `platform.on`. Events take the same road as answers: `BridgeRelay::emit(event, payloadJson, buffers, options)` queues the event, and `pump` delivers it to every listener of its name. An event with invalid JSON, or whose JSON refers to a buffer it lacks, is logged and dropped. An event that arrives while no app runs is dropped, and so is an event that nothing listens to, unless it is retained.
+Native code sends events with `emit` and the app listens with `bridge.on`. Events take the same road as answers: `BridgeRelay::emit(event, payloadJson, buffers, options)` queues the event, and `pump` delivers it to every listener of its name. An event with invalid JSON, or whose JSON refers to a buffer it lacks, is logged and dropped. An event that arrives while no app runs is dropped, and so is an event that nothing listens to, unless it is retained.
 
 ### Retained events
 
@@ -112,7 +112,6 @@ Every way to send an event takes both flags:
 | Apple, Objective-C | `+emit:payload:retain:` of `HaylenBridge`, and `emitRetained:payload:` of a plugin context. | `+emit:payload:retain:batched:` of `HaylenBridge` and of a plugin context. |
 | Apple, Swift | `try HaylenBridge.emit(event, payload, retain: true)`, and `try context.emit(event, payload, retain: true)`. | The argument `batched: true` of the same functions. |
 | Web | `Module.haylen.emit(event, payload, {retain: true})`, and `context.emit` of a plugin module. | `{batched: true}` in the same options. |
-| Lua, in tests | `platform.emit(event, payload, {retain = true})`. | `{batched = true}` in the same options. |
 
 ## Byte buffers
 
@@ -122,7 +121,7 @@ Every entry point is safe from any thread, and each copies the bytes once, into 
 
 | Where | Bytes that the app sends | Bytes that native code sends |
 | --- | --- | --- |
-| Lua | A string marked with [`platform.bytes(data)`](../lua-api/platform.md#platformbytesdata), since plain strings cross as text. | A Lua string in the place of the reference. |
+| Lua | A string marked with [`bridge.bytes(data)`](../lua-api/bridge.md#bridgebytesdata), since plain strings cross as text. | A Lua string in the place of the reference. |
 | C++ | The buffers of `Bridge::Payload{json, buffers}`, which are `std::vector<std::byte>`, for `call`, `send`, handlers and listeners. | The buffers of `Bridge::resolve` and `Bridge::emit`. |
 | C | A `const HaylenNativeBuffer*` array that a handler receives, valid while it runs. | The `HaylenNativeBuffer` arrays of `resolve` and `emit` of `HaylenNativeApi`. |
 | Java and Kotlin | A `byte[]` value, `ByteArray` in Kotlin, in the `JSONObject` or `JSONArray` of the parameters. | `byte[]` and `ByteBuffer` values anywhere in the value of `reply.success` and of `emit`. A direct `ByteBuffer` crosses JNI without a copy in Java. |
@@ -133,11 +132,11 @@ JSON that refers to a buffer it lacks fails a call with the code `invalidBytes` 
 
 ```lua
 local async = require('async')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
 async.spawn(function()
     -- The string goes out as a buffer, and the buffer that comes back is a Lua string.
-    local echoed = platform.call('photos.echo', {image = platform.bytes('\137PNG')}):await()
+    local echoed = bridge.callAsync('photos.echo', {image = bridge.bytes('\137PNG')}):await()
     print(#echoed.image)
 end)
 ```
@@ -178,19 +177,19 @@ The heap of WebAssembly grows when the app allocates, which detaches every `Uint
 local async = require('async')
 local dataview = require('dataview')
 local graphics = require('haylen.graphics')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local camera = platform.plugin('camera-kit')
+local camera = bridge.plugin('camera-kit')
 local texture = graphics.newTexture(640, 480, {dynamic = true})
 
 async.spawn(function()
     -- The native part answers with a view of the pixels it filled, which the texture uploads in place.
-    local shot = camera:call('capture', {width = 640, height = 480}):await()
+    local shot = camera:callAsync('capture', {width = 640, height = 480}):await()
     texture:update(shot.pixels)
 
     -- The native part reads this view in place and may write into it.
     local mask = dataview.new(640 * 480)
-    camera:call('applyMask', {mask = mask}):await()
+    camera:callAsync('applyMask', {mask = mask}):await()
 end)
 ```
 
@@ -200,41 +199,37 @@ A view crosses with each call or event, so the app decides when it wants data an
 
 ## Timeouts and cancellation
 
-A call with a `timeout` fails with the code `timeout` at the first pump after its deadline. The method `call:cancel()` fails a pending call with the code `cancelled` at the next pump. In both cases the bridge tells the native side that the app gave the call up, through `Bridge::Canceller`:
+A call with a `timeout` fails with the code `timeout` at the first pump after its deadline. The end of the owner of a call or its [cancellation](../lua-api/haylen.md#cancellation) fails a pending call with the code `cancelled` at the next pump. In both cases the bridge tells the native side that the app gave the call up, through `Bridge::Canceller`:
 
 - A handler of a native library hears it through its `HaylenNativeCancel` function.
 - A platform handler hears it through the `cancel` of `haylen.platform.NativeCalls`. It reaches `HaylenBridge.cancel` on Android, the cancel block of a cancellable handler on Apple platforms and the `AbortSignal` of the handler on the web.
 - Windows and Linux fail the calls that reach them during the call itself, so no call of theirs is ever pending.
 
-An answer that comes after a call timed out or was cancelled is dropped, like a second answer to the same call. A call without a timeout waits for its answer as long as the app runs, so every handler answers exactly once. When the app stops or restarts, the bridge tells the native side of every call that is still pending that it was given up, the way `call:cancel()` does. So native work, such as a watch that streams events, stops with the app that started it.
+An answer that comes after a call timed out or was cancelled is dropped, like a second answer to the same call. A call without a timeout waits for its answer as long as the app runs, so every handler answers exactly once. When the app stops or restarts, the bridge tells the native side of every call that is still pending that it was given up, the way a cancellation does. So native work, such as a watch that streams events, stops with the app that started it.
 
 ## Screens
 
 Plugins also open screens: native UI that takes over the app until it ends with one result, such as a paywall, a sign-in flow or a payment page. A screen travels like a call, with a cover around it.
 
 ```text
-Lua handle:openScreen ─► Screens::open ─► ScreenRelay::show, or busy and notActive at the next pump
+Lua handle:openScreenAsync ─► Screens::open ─► ScreenRelay::show, or busy and notActive at the next pump
 next frame: Engine::frame ─► cover ─► Screens::present ─► NativeApi, a screen of a native library
                                                         └► haylen.platform.Screens ─► platform screen
 native end (any thread) ─► ScreenRelay::finish ─► queue
-next pump: Screens::pump ─► the call, or <plugin>.screenRestored for the next app
+next pump: Screens::pump ─► the promise, or <plugin>.screenRestored for the next app
 ```
 
-The engine covers the app before the platform shows the screen, and keeps it covered until the screen ends, however it ends. It draws nothing while an opaque screen shows. The screen that shows belongs to the process. So an app that restarts under it starts covered and receives its end as the retained event `<plugin>.screenRestored`, with the state that the earlier app gave. The platform keeps the pending screen where it survives the end of the process, such as the session storage of a page that leaves for a redirect. It hands the end to `ScreenRelay::restore` when the app starts again. A cancel or a timeout fails the call at once and asks the platform through the `cancel` of `haylen.platform.Screens` to dismiss the screen, whose end then reaches no app. The [plugin guide](plugins.md#plugin-screens) describes how screens work and how each platform opens them, and the [reference](../lua-api/platform.md#screens) lists the options and the codes.
+The engine covers the app before the platform shows the screen, and keeps it covered until the screen ends, however it ends. It draws nothing while an opaque screen shows. The screen that shows belongs to the process. So an app that restarts under it starts covered and receives its end as the retained event `<plugin>.screenRestored`, with the state that the earlier app gave. The platform keeps the pending screen where it survives the end of the process, such as the session storage of a page that leaves for a redirect. It hands the end to `ScreenRelay::restore` when the app starts again. A cancel or a timeout fails the call at once and asks the platform through the `cancel` of `haylen.platform.Screens` to dismiss the screen, whose end then reaches no app. The [plugin guide](plugins.md#plugin-screens) describes how screens work and how each platform opens them, and the [reference](../lua-api/bridge.md#screens) lists the options and the codes.
 
 ## The JSON contract
 
-- Parameters are a JSON value with its byte buffers. When Lua passes none, they are an empty object. The [reference](../lua-api/platform.md#values-that-cross-the-bridge) lists how Lua values become JSON.
+- Parameters are a JSON value with its byte buffers. When Lua passes none, they are an empty object. The [reference](../lua-api/bridge.md#values-that-cross-the-bridge) lists how Lua values become JSON.
 - A successful result is any JSON value with its byte buffers. A JSON `null` reaches Lua as `nil`.
-- A failure carries a JSON string, which becomes the error message, or an object with a `message` string and optional `code` and `data` values, which Lua receives as the fields of the error.
+- A failure carries a JSON string, which becomes the error message, or an object with a `message` string and optional `code` and `data` values, which Lua receives as the `message`, `code` and `data` of the failure.
 - Any other failure payload, such as `null`, a number or an object without a string `message`, fails with `The native platform call failed without a message.`. It keeps the code and the data of an object.
 - An answer that is not JSON at all fails with the code `invalidJson` and `The platform returned invalid JSON.`.
-- The bridge and the platforms fail calls with codes of their own. The bridge gives `timeout` and `cancelled`, and `noHandler` comes when nothing answers the method. The codes `invalidJson`, `invalidBytes` and `invalidView` come for broken answers. The code `exception` comes when a Java, Kotlin, Swift or JavaScript handler threw an error without a code of its own. The [reference](../lua-api/platform.md#platformerror) describes each one.
+- The bridge and the platforms fail calls with codes of their own. The bridge gives `timeout` and `cancelled`, and `noHandler` comes when nothing answers the method. The codes `invalidJson`, `invalidBytes` and `invalidView` come for broken answers. The code `exception` comes when a Java, Kotlin, Swift or JavaScript handler threw an error without a code of its own. The [reference](../lua-api/bridge.md#failures) describes each one.
 - Method and event names are free-form strings, usually dotted names such as `auth.signIn`. [Plugins](plugins.md) put their id in front of their method and event names, which use camelCase, such as `ads.showBanner` and `ads.closed`. The plugin handle of Lua and the plugin contexts of native code add the prefix, so neither side writes it.
-
-## Stand-ins in Lua
-
-The function `platform.registerHandler` answers a method with a Lua function inside the engine, which goes before every native handler. Desktop builds and tests use it to stand in for a method that a phone answers natively. The function `platform.hasHandler` cannot see native handlers. So an app decides by `haylen.platform` where to register a stand-in, as the [complete example](#complete-example) does. A stand-in registered on every platform would hide the native handler everywhere.
 
 ## Android
 
@@ -524,7 +519,7 @@ class CloudSavePlugin final : public haylen::core::Plugin {
 };
 ```
 
-A C++ application adds it to its plugin set with `set.add(std::make_unique<CloudSavePlugin>())` in `Application::configurePlugins`, as the [plugins guide](../core/plugins.md#the-plugin-set) describes, and Lua then calls `platform.call('save.cloudSync', {slot = 2})`. A handler may keep the reply and answer later from another thread. It must answer before the engine stops, because the reply belongs to the bridge of that engine. C++ code sends events and calls methods the same way Lua does:
+A C++ application adds it to its plugin set with `set.add(std::make_unique<CloudSavePlugin>())` in `Application::configurePlugins`, as the [plugins guide](../core/plugins.md#the-plugin-set) describes, and Lua then calls `bridge.callAsync('save.cloudSync', {slot = 2})`. A handler may keep the reply and answer later from another thread. It must answer before the engine stops, because the reply belongs to the bridge of that engine. C++ code sends events and calls methods the same way Lua does:
 
 ```cpp
 engine.getPlatform().emit("app.link", R"({"url": "island://beach"})");
@@ -555,7 +550,7 @@ engine.getPlatform().call("gallery.save", {.json = {{"image", haylen::core::Json
 
 ## Complete example
 
-This example adds the method `accessibility.reducedMotion`, which tells the app whether the player asked the system for less motion, and the event `accessibility.reducedMotionChanged`. Android and the web answer natively. The app turns its camera shake off when the answer says so, and a Lua stand-in answers on the other platforms.
+This example adds the method `accessibility.reducedMotion`, which tells the app whether the player asked the system for less motion, and the event `accessibility.reducedMotionChanged`. Android and the web answer natively. The app turns its camera shake off when the answer says so, and keeps it on where no native code answers.
 
 ### Android
 
@@ -635,32 +630,25 @@ The file `source/main.lua`:
 
 ```lua
 local async = require('async')
-local haylen = require('haylen')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
 local motion = {shake = true}
-
--- Only Android and the web answer accessibility.reducedMotion natively, so a Lua handler stands in elsewhere.
-if haylen.platform ~= 'android' and haylen.platform ~= 'web' then
-    platform.registerHandler('accessibility.reducedMotion', function()
-        return {reduced = false}
-    end)
-end
 
 local function applyMotion(answer)
     motion.shake = not answer.reduced
 end
 
+-- Only Android and the web answer accessibility.reducedMotion natively, so the call fails with the code noHandler elsewhere and the shake stays on.
 async.spawn(function()
-    local answer, err = platform.call('accessibility.reducedMotion'):await()
+    local answer, message, failure = bridge.callAsync('accessibility.reducedMotion'):await()
     if answer then
         applyMotion(answer)
-    else
-        print('The method accessibility.reducedMotion failed: ' .. err)
+    elseif failure.code ~= 'noHandler' then
+        print('The method accessibility.reducedMotion failed: ' .. message)
     end
 end)
 
-platform.on('accessibility.reducedMotionChanged', applyMotion)
+bridge.on('accessibility.reducedMotionChanged', applyMotion)
 ```
 
 ## Testing bridge code
@@ -672,4 +660,4 @@ ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().
 fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, true, R"({"model": "phone"})");
 ```
 
-The function `test::TestDevice::getPlatformCalls()` of the test support returns the id, the method, the JSON parameters, the byte buffers and the data views of each call, which it holds the way native code does. The function `getCancelledCalls()` returns the ids of the calls that the bridge gave up through a timeout or a cancel. A test answers with buffers the way native code does, such as `resolve(id, true, R"({"png": {"$bytes": 0}})", {pngBytes})`, and sends batched events with `emit(event, json, {}, {.batched = true})`. Lua code under test can stand in for native methods with `platform.registerHandler`. The native interop tests load the test library of `engine/tests/native/`, whose init function registers handlers through `HaylenNativeApi`. The [testing guide](../tools/testing.md) describes the whole test support.
+The function `test::TestDevice::getPlatformCalls()` of the test support returns the id, the method, the JSON parameters, the byte buffers and the data views of each call, which it holds the way native code does. The function `getCancelledCalls()` returns the ids of the calls that the bridge gave up through a timeout or a cancel. A test answers with buffers the way native code does, such as `resolve(id, true, R"({"png": {"$bytes": 0}})", {pngBytes})`, and sends batched events with `emit(event, json, {}, {.batched = true})`. A C++ test stands in for a native method with `Bridge::registerHandler`, whose handler answers inside the engine before any native handler. The native interop tests load the test library of `engine/tests/native/`, whose init function registers handlers through `HaylenNativeApi`. The [testing guide](../tools/testing.md) describes the whole test support.

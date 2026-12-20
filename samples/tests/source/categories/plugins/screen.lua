@@ -1,7 +1,7 @@
 -- The plugin opens a screen of its own, a UIKit controller or an AppKit sheet on Apple platforms, an AndroidX activity on Android, a popup page on the web and a native window over the window of the app on the desktops, and its answer reaches the call. Apple platforms add the same question in SwiftUI. The engine covers the app before the screen shows, so the app is inactive, halted and muted, and it draws nothing under the opaque screen. A second screen fails with `busy` while one shows, and a timer of the app gives a screen up while it shows, which closes it. A screen whose app restarts before it ends, the redirect screen of the web, whose page loads again, and the screen of an Android app whose process ended under it reach the next app as `screenRestored` with the state the app gave.
 local async = require('async')
 local haylen = require('haylen')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local ui = require('haylen.ui')
 
 local DemoTest = require('categories.plugins.demo-test')
@@ -10,7 +10,7 @@ local demo = require('native-demo')
 local Screen = haylen.class('Screen', DemoTest)
 
 Screen.code = [[
-local answer, err = demo.openScreen({state = {level = 3}}):await()
+local answer, message = demo.openScreen({state = {level = 3}}):await()
 demo.onScreenRestored(function(ending)
   print(ending.state.level, ending.result)
 end)]]
@@ -77,23 +77,23 @@ function Screen:open()
         local name = Screen.rows[1].name
         self.results:set('result', 'waiting', name, 'The screen shows. Confirm or decline it.')
         self.watch = {renders = 0, updates = 0}
-        local call = demo.openScreen({state = {test = 'screen', openedAt = os.date('%H:%M:%S')}})
+        local promise = demo.openScreen({state = {test = 'screen', openedAt = os.date('%H:%M:%S')}})
 
         -- The first screen shows from the moment the app asked for it, so a second one fails at once.
-        local _, busy = demo.openScreen():await()
+        local _, _, busy = demo.openScreen():await()
         if busy and busy.code == 'busy' then
             self.results:set('busy', 'pass', Screen.rows[3].name, busy.message)
         else
             self.results:set('busy', 'fail', Screen.rows[3].name, 'The second screen did not fail with "busy": "' .. tostring(busy and busy.code) .. '".')
         end
 
-        local answer, err = call:await()
-        if err and err.code == 'cancelled' then
-            self.results:set('result', 'info', name, 'The person closed the screen without an answer, which the call hears as "cancelled": ' .. err.message)
+        local answer, _, failure = promise:await()
+        if failure and failure.code == 'cancelled' then
+            self.results:set('result', 'info', name, 'The person closed the screen without an answer, which the call hears as "cancelled": ' .. failure.message)
             return
-        elseif err then
-            self.results:failure('result', name, err)
-            if err.code == 'unsupported' then
+        elseif failure then
+            self.results:failure('result', name, failure)
+            if failure.code == 'unsupported' then
                 self.watch = nil
                 self.results:set('covered', 'skip', Screen.rows[2].name, 'No screen shows on this platform yet.')
             end
@@ -107,20 +107,22 @@ function Screen:cancelLater()
     self:act(function()
         local name = Screen.rows[4].name
         self.results:set('cancel', 'waiting', name, 'The screen shows and closes after a second.')
-        local call = demo.openScreen()
+        local cancellation = haylen.newCancellation()
+        local promise = demo.openScreen({cancel = cancellation})
         async.sleep(1000):await()
-        local pending = call:cancel()
-        local _, err = call:await()
-        if not pending then
-            if err then
-                self.results:failure('cancel', name, err)
+        local settled = promise:isDone()
+        cancellation:cancel()
+        local _, _, failure = promise:await()
+        if settled then
+            if failure then
+                self.results:failure('cancel', name, failure)
             else
                 self.results:set('cancel', 'fail', name, 'The screen ended before the cancel.')
             end
             return
         end
         DemoTest.waitFor(function() return not haylen.appCovered() end, 5)
-        self.results:set('cancel', err.code == 'cancelled' and not haylen.appCovered() and 'pass' or 'fail', name, string.format('The call failed with "%s", and the cover ended once the screen was gone.', tostring(err.code)))
+        self.results:set('cancel', failure.code == 'cancelled' and not haylen.appCovered() and 'pass' or 'fail', name, string.format('The call failed with "%s", and the cover ended once the screen was gone.', tostring(failure.code)))
     end)
 end
 
@@ -129,7 +131,7 @@ function Screen:openAndRestart()
     self:act(function()
         demo.openScreen({state = {test = 'screen', restartedAt = os.date('%H:%M:%S')}})
         self.results:set('restored', 'waiting', Screen.rows[5].name, 'The app restarts under the screen. Answer it and open this test again.')
-        DemoTest.waitFor(function() return platform.screenShowing() and haylen.appCovered() end, 2)
+        DemoTest.waitFor(function() return bridge.screenShowing() and haylen.appCovered() end, 2)
         async.sleep(1000):await()
         haylen.requestRestart()
     end)
@@ -142,9 +144,9 @@ function Screen:openRedirect()
             self.results:set('redirect', 'skip', Screen.rows[6].name, 'Only the web opens a screen by redirect.')
             return
         end
-        local _, err = demo.openRedirectScreen({state = {test = 'screen', redirectedAt = os.date('%H:%M:%S')}}):await()
-        if err then
-            self.results:failure('redirect', Screen.rows[6].name, err)
+        local _, _, failure = demo.openRedirectScreen({state = {test = 'screen', redirectedAt = os.date('%H:%M:%S')}}):await()
+        if failure then
+            self.results:failure('redirect', Screen.rows[6].name, failure)
         end
     end)
 end
@@ -154,13 +156,13 @@ function Screen:openSwiftUI()
     self:act(function()
         local name = Screen.rows[7].name
         self.results:set('swiftUI', 'waiting', name, 'The SwiftUI screen shows. Answer or close it.')
-        local answer, err = demo.openSwiftUIScreen({opaque = false}):await()
-        if err and err.code == 'noHandler' then
+        local answer, _, failure = demo.openSwiftUIScreen({opaque = false}):await()
+        if failure and failure.code == 'noHandler' then
             self.results:set('swiftUI', 'skip', name, 'Only Apple platforms open the SwiftUI screen.')
-        elseif err and err.code == 'cancelled' then
-            self.results:set('swiftUI', 'pass', name, 'The person closed the SwiftUI screen, and the call failed with "cancelled": ' .. err.message)
-        elseif err then
-            self.results:failure('swiftUI', name, err)
+        elseif failure and failure.code == 'cancelled' then
+            self.results:set('swiftUI', 'pass', name, 'The person closed the SwiftUI screen, and the call failed with "cancelled": ' .. failure.message)
+        elseif failure then
+            self.results:failure('swiftUI', name, failure)
         else
             self.results:set('swiftUI', 'pass', name, string.format('The person %s through "%s" in %s.', answer.confirmed and 'confirmed' or 'declined', answer.via, answer.language))
         end
@@ -183,7 +185,7 @@ function Screen:covered()
     if self.watch and not self.watch.started then
         self.watch.started = true
         self.watch.covered = haylen.appCovered()
-        self.watch.showing = platform.screenShowing()
+        self.watch.showing = bridge.screenShowing()
         self.watch.halted = haylen.halted()
     end
 end

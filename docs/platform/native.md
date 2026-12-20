@@ -1,6 +1,6 @@
 # 🔌 Native code
 
-This guide shows how an app reaches native code: the APIs of each platform, native libraries and SDKs with a C API. It is for developers who need something the engine does not offer, such as the SDK of a game platform or of online services. It explains the three ways to reach native code and how to choose one. It shows how Lua calls a native library and how its callbacks come back. It also shows how an app ships its libraries on every platform, and how to call SDKs with a C API. The [`haylen.native` reference](../lua-api/native.md) and the [`haylen.platform` reference](../lua-api/platform.md) list every function, and the [platform bridge guide](platform-bridge.md) describes how bridge calls travel.
+This guide shows how an app reaches native code: the APIs of each platform, native libraries and SDKs with a C API. It is for developers who need something the engine does not offer, such as the SDK of a game platform or of online services. It explains the three ways to reach native code and how to choose one. It shows how Lua calls a native library and how its callbacks come back. It also shows how an app ships its libraries on every platform, and how to call SDKs with a C API. The [`haylen.native` reference](../lua-api/native.md) and the [`haylen.bridge` reference](../lua-api/bridge.md) list every function, and the [platform bridge guide](platform-bridge.md) describes how bridge calls travel.
 
 The test project checks every part of this guide. Its Native libraries category, the tests `NAT-001` to `NAT-005` in `samples/tests/source/categories/native/`, runs against the test library of the engine, the C++ library of `engine/tests/native/` with C entry points, on every platform, with a list of checks that pass or fail. The `native` section of `samples/tests/haylen.json` builds that library from `samples/tests/plugins/native-test/native/`.
 
@@ -8,7 +8,7 @@ The test project checks every part of this guide. Its Native libraries category,
 
 | Way | What it is | Where it runs |
 | --- | --- | --- |
-| The platform bridge, `haylen.platform` | JSON calls and events with byte buffers next to them. Java or Kotlin answers them on Android, Objective-C or Swift on Apple platforms, JavaScript on the web, C in native libraries, and C++ or Lua anywhere. Answers come later, errors carry a code and data, and calls time out and cancel. The native parts of plugins also feed video and audio streams through it. | Every platform. |
+| The platform bridge, `haylen.bridge` | JSON calls and events with byte buffers next to them. Java or Kotlin answers them on Android, Objective-C or Swift on Apple platforms, JavaScript on the web, C in native libraries, and C++ or Lua anywhere. Answers come later, errors carry a code and data, and calls time out and cancel. The native parts of plugins also feed video and audio streams through it. | Every platform. |
 | Native libraries through FFI, `haylen.native` and Varn's `ffi` | Lua declares the C functions and types of a library and calls them directly, with numbers, text, structs, pointers, buffers and callbacks. | macOS, Windows, Linux, iOS, Mac Catalyst, tvOS, visionOS and Android. Not the browser. |
 | C++ plugins | A `haylen::core::Plugin` of a C++ app, with the lifecycle of the engine or of the process and a Lua module of its own. | C++ apps, on every platform. |
 
@@ -403,11 +403,11 @@ The browser runs no native code, so `native.available()` is `false` there, and t
 
 ```lua
 local native = require('haylen.native')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
 -- The same method works everywhere: a native library answers it on the desktops and the page answers it on the web.
 if native.available() then
     native.load('my-library', {init = 'my_library_haylen_init'})
 end
-local download = platform.call('my-library.download', {url = 'https://example.com/level.bin'}, {timeout = 30})
+local download = bridge.callAsync('my-library.download', {url = 'https://example.com/level.bin'}, {timeout = 30})
 ```

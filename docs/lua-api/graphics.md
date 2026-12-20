@@ -223,14 +223,14 @@ Makes a `Texture` from `bytes`, a string or a data view with the contents of a P
 local async = require('async')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
         async.spawn(function()
             -- The native part answers with the PNG of a photo as bytes.
-            local photo = platform.call('camera.takePhoto', {width = 640, height = 480}):await()
+            local photo = bridge.callAsync('camera.takePhoto', {width = 640, height = 480}):await()
             if photo then
                 self.texture = graphics.newTexture(photo.png, {filter = 'linear'})
             end
@@ -298,7 +298,7 @@ print(texture == assets.texture('sprites/knight/run.png', {filter = 'linear'}))
 
 ### texture:update(pixels, options)
 
-Replaces the pixels of a texture made with `dynamic = true`. The value `pixels` holds every pixel of the texture as raw RGBA bytes, four per pixel, row by row from the top, and its length is `width * height * 4`. It is a string, a [float buffer](collections.md#collectionsnewfloatbuffersize-value), whose floats are four bytes each, or a [data view](platform.md#data-views), whose memory the upload reads in place, such as a frame that a plugin fills. Any other value raises `Bytes come as a string, a float buffer or a data view that was not released, not as a <type>.`. The texture keeps its size, and every draw of the frame shows the new pixels.
+Replaces the pixels of a texture made with `dynamic = true`. The value `pixels` holds every pixel of the texture as raw RGBA bytes, four per pixel, row by row from the top, and its length is `width * height * 4`. It is a string, a [float buffer](collections.md#collectionsnewfloatbuffersize-value), whose floats are four bytes each, or a [data view](bridge.md#data-views), whose memory the upload reads in place, such as a frame that a plugin fills. Any other value raises `Bytes come as a string, a float buffer or a data view that was not released, not as a <type>.`. The texture keeps its size, and every draw of the frame shows the new pixels.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -396,15 +396,15 @@ Calls `listener(timestamp)` whenever the texture receives a frame, and returns a
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
 
-local camera = platform.plugin('camera-kit')
+local camera = bridge.plugin('camera-kit')
 
 scene.push({
     enter = function(self)
         scene.spawn(self, function()
-            camera:call('start', {facing = 'back'}):await()
+            camera:callAsync('start', {facing = 'back'}):await()
             self.preview = camera:videoStream('preview')
             self.preview:on('frame', function(timestamp) self.lastFrame = timestamp end, {owner = self})
         end)

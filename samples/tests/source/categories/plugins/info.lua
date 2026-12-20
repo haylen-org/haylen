@@ -1,6 +1,6 @@
--- The function `platform.plugins()` lists the plugins of `haylen.json` with their version and whether their native part runs on this platform, which the headless platform and any platform without the native part report as false.
+-- The function `bridge.plugins()` lists the plugins of `haylen.json` with their version and whether their native part runs on this platform, which the headless platform and any platform without the native part report as false.
 local haylen = require('haylen')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local ui = require('haylen.ui')
 
 local DemoTest = require('categories.plugins.demo-test')
@@ -9,13 +9,13 @@ local demo = require('native-demo')
 local Info = haylen.class('Info', DemoTest)
 
 Info.code = [[
-for _, plugin in ipairs(platform.plugins()) do
+for _, plugin in ipairs(bridge.plugins()) do
   print(plugin.id, plugin.version, plugin.native)
 end]]
 
 function Info:enter()
     local rows = {}
-    for index, plugin in ipairs(platform.plugins()) do
+    for index, plugin in ipairs(bridge.plugins()) do
         rows[index] = {id = plugin.id, cells = {plugin.id, plugin.version, plugin.native and 'Runs here' or 'Not here'}}
     end
     self:frame{
@@ -31,7 +31,7 @@ function Info:enter()
         },
     }
     if self.native then
-        self.results:set('native', 'pass', 'The native part of "' .. demo.id .. '" runs', string.format('The field "native" of "platform.plugin(\'%s\')" is "true".', demo.id))
+        self.results:set('native', 'pass', 'The native part of "' .. demo.id .. '" runs', string.format('The field "native" of "bridge.plugin(\'%s\')" is "true".', demo.id))
     end
 end
 

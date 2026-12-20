@@ -51,11 +51,11 @@ The Lua API loads the C++ library with `native.load('native-demo', {init = 'nati
 local demo = require('native-demo')
 ```
 
-Every function that talks to the native part returns a call of [haylen.platform](../../../../docs/lua-api/platform.md#platformcall), whose `await` inside a coroutine gives the answer, or `nil` and the error, a table with `message`, `code` and `data`. Every `on` function returns the connection of the listener, whose `disconnect()` stops it. Without the native part, as in the headless platform of the engine tests, calls fail with the code `noHandler`.
+Every function that talks to the native part returns a promise of a call of [haylen.bridge](../../../../docs/lua-api/bridge.md#bridgecallasyncmethod-payload-options), whose `await` inside a coroutine gives the answer, or `nil`, the message and the failure, a table with `code`, `message` and `data`. Every `on` function returns the connection of the listener, whose `disconnect()` stops it. Without the native part, as in the headless platform of the engine tests, calls fail with the code `noHandler`.
 
 ### demo.available()
 
-Returns whether the native part of the plugin runs on this platform, `platform.plugin('native-demo').native`.
+Returns whether the native part of the plugin runs on this platform, `bridge.plugin('native-demo').native`.
 
 ```lua
 local demo = require('native-demo')
@@ -84,8 +84,8 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local config, err = demo.nativeConfig():await()
-    print(config and config.urlScheme or err)
+    local config, message = demo.nativeConfig():await()
+    print(config and config.urlScheme or message)
 end)
 ```
 
@@ -119,7 +119,7 @@ end)
 
 ### demo.echoBytes(data)
 
-Sends the bytes of the string `data` to the native part as a byte buffer, marked with `platform.bytes`, and the native part answers with `{data, size, thread, language}`, where `data` holds the same bytes as a Lua string. Swift reads and answers `Data`, Kotlin a `ByteArray`, JavaScript a `Uint8Array` and C++ the `HaylenNativeBuffer` of its handler. Without bytes it fails with the code `invalidParams`.
+Sends the bytes of the string `data` to the native part as a byte buffer, marked with `bridge.bytes`, and the native part answers with `{data, size, thread, language}`, where `data` holds the same bytes as a Lua string. Swift reads and answers `Data`, Kotlin a `ByteArray`, JavaScript a `Uint8Array` and C++ the `HaylenNativeBuffer` of its handler. Without bytes it fails with the code `invalidParams`.
 
 ```lua
 local async = require('async')
@@ -191,14 +191,14 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local _, failure = demo.fail():await()
+    local _, _, failure = demo.fail():await()
     print(failure.code, failure.data.reason, failure.message)
 end)
 ```
 
 ### demo.wait(token, options)
 
-Never answers by itself. The argument `options` takes the `timeout` of [platform calls](../../../../docs/lua-api/platform.md#platformcallmethod-params-options). When the timeout passes or the app cancels the call, the native part hears it and sends `waitCancelled` with the `token`.
+Never answers by itself. The argument `options` takes the `owner`, `cancel` and `timeout` of [bridge calls](../../../../docs/lua-api/bridge.md#bridgecallasyncmethod-payload-options). When the timeout passes or the app cancels the call, the native part hears it and sends `waitCancelled` with the `token`.
 
 ### demo.onWaitCancelled(listener)
 
@@ -206,14 +206,16 @@ Calls `listener({token, language})` when the native part heard that the app gave
 
 ```lua
 local async = require('async')
+local haylen = require('haylen')
 local demo = require('native-demo')
 
 demo.onWaitCancelled(function(payload) print('The native part stopped waiting for', payload.token) end)
 async.spawn(function()
-    local _, failure = demo.wait(1, {timeout = 0.5}):await()
+    local _, _, failure = demo.wait(1, {timeout = 0.5}):await()
     print(failure.code)
-    local call = demo.wait(2)
-    call:cancel()
+    local cancellation = haylen.newCancellation()
+    demo.wait(2, {cancel = cancellation})
+    cancellation:cancel()
 end)
 ```
 
@@ -284,7 +286,7 @@ scene.push({
 
 ### demo.startTone(frequency), demo.stopTone(), demo.audioStream()
 
-The method `startTone` opens the audio stream `tone` and synthesizes a sine wave of `frequency` hertz into it a tenth of a second ahead of the clock, and answers with `{frequency, sampleRate, channels, format, language}`: 16-bit mono samples at 44100 Hz from a thread of the library on the desktops, mono floats at 44100 Hz from a dispatch queue on Apple platforms and from a `HandlerThread` on Android, and `Float32Array` blocks at 44100 Hz from a timer of the page on the web. The method `stopTone` stops the samples. The function `audioStream()` returns the [audio stream](../../../../docs/lua-api/platform.md#audiostream), or `nil` until the native part opened it.
+The method `startTone` opens the audio stream `tone` and synthesizes a sine wave of `frequency` hertz into it a tenth of a second ahead of the clock, and answers with `{frequency, sampleRate, channels, format, language}`: 16-bit mono samples at 44100 Hz from a thread of the library on the desktops, mono floats at 44100 Hz from a dispatch queue on Apple platforms and from a `HandlerThread` on Android, and `Float32Array` blocks at 44100 Hz from a timer of the page on the web. The method `stopTone` stops the samples. The function `audioStream()` returns the [audio stream](../../../../docs/lua-api/bridge.md#audiostream), or `nil` until the native part opened it.
 
 ```lua
 local async = require('async')
@@ -311,11 +313,11 @@ local demo = require('native-demo')
 local input = require('haylen.input')
 
 async.spawn(function()
-    local shown, err = demo.showVirtualController():await()
+    local shown, message = demo.showVirtualController():await()
     if shown then
         print(shown.name, input.gamepadConnected(1))
     else
-        print(err.message)
+        print(message)
     end
 end)
 ```
@@ -380,15 +382,15 @@ end)
 
 ### demo.openScreen(options)
 
-Opens the confirm [screen](../../../../docs/platform/plugins.md#plugin-screens) of the plugin, which asks a question with Confirm and Decline, and answers with `{confirmed, via, language}` once the person answers. The engine covers the app before the screen shows and draws nothing under it. It is a UIKit controller presented full screen on iOS, iPadOS, Mac Catalyst and tvOS, whose swipe and Menu button end it with the code `cancelled`, an AppKit sheet in the macOS app, a popup of `web/screen.html` on the web, which the browser blocks unless a click, a tap or a key press asked for it right before, and a window over the window of the app on the desktops: a sheet on macOS, an owned window on Windows and a transient window on Linux, whose Close button and close box end it with the code `cancelled`. On Android it is an `AppCompatActivity` of the plugin that the activity of the app starts through the Activity Result API, whose Back button ends it with the code `cancelled` and which a cancel of the app finishes, and when Android ended the process while it showed, its answer reaches the next app as `screenRestored`. The argument `options` takes `state`, `opaque` and `timeout`, like `openScreen` of the plugin handle, and the state comes back with a restored end.
+Opens the confirm [screen](../../../../docs/platform/plugins.md#plugin-screens) of the plugin, which asks a question with Confirm and Decline, and answers with `{confirmed, via, language}` once the person answers. The engine covers the app before the screen shows and draws nothing under it. It is a UIKit controller presented full screen on iOS, iPadOS, Mac Catalyst and tvOS, whose swipe and Menu button end it with the code `cancelled`, an AppKit sheet in the macOS app, a popup of `web/screen.html` on the web, which the browser blocks unless a click, a tap or a key press asked for it right before, and a window over the window of the app on the desktops: a sheet on macOS, an owned window on Windows and a transient window on Linux, whose Close button and close box end it with the code `cancelled`. On Android it is an `AppCompatActivity` of the plugin that the activity of the app starts through the Activity Result API, whose Back button ends it with the code `cancelled` and which a cancel of the app finishes, and when Android ended the process while it showed, its answer reaches the next app as `screenRestored`. The argument `options` takes `state`, `opaque`, `owner`, `cancel` and `timeout`, like `openScreenAsync` of the plugin handle, and the state comes back with a restored end.
 
 ```lua
 local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local answer, err = demo.openScreen({state = {level = 3}}):await()
-    print(answer and ('Confirmed ' .. tostring(answer.confirmed) .. ' through ' .. answer.via) or err.code)
+    local answer, _, failure = demo.openScreen({state = {level = 3}}):await()
+    print(answer and ('Confirmed ' .. tostring(answer.confirmed) .. ' through ' .. answer.via) or failure.code)
 end)
 ```
 
@@ -401,8 +403,8 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local answer, err = demo.openSwiftUIScreen():await()
-    print(answer and answer.via or err.code)
+    local answer, _, failure = demo.openSwiftUIScreen():await()
+    print(answer and answer.via or failure.code)
 end)
 ```
 
@@ -437,23 +439,23 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local picked, err = demo.pickFile():await()
-    print(err or (picked and picked.name or 'Cancelled'))
+    local picked, message = demo.pickFile():await()
+    print(message or (picked and picked.name or 'Cancelled'))
 end)
 ```
 
 ### The prompts of the system
 
-The camera, the microphone, the location and notifications are capabilities that the systems guard with a prompt, which the plugin asks for itself before it uses each one, through the API of each platform. Swift asks AVFoundation, Core Location and the notification center, and JavaScript asks the browser through `getUserMedia`, the Geolocation API and `Notification.requestPermission`, each right before the capability starts. Android guards them with permissions of the manifest of the plugin, so the Lua API first opens the [screen](../../../../docs/platform/plugins.md#android-screens) `<capability>Permission` of the plugin: an Activity Result contract that shows the permission dialog of the system under the stable key `haylen.native-demo.<capability>Permission`, and that Android answers at once without a dialog where the app holds the permissions already. That is why `demo.startCamera`, `demo.startMicrophone`, `demo.location` and `demo.notify` run inside a task and return the answer, or `nil` and the error, instead of a call. A capability that the person refused fails with the code `denied` and a sentence that names it and where the person allows it, a project that lacks a requirement, such as the usage description of the `Info.plist` or the line of the Android manifest, fails with `unsupported` and `data.missing`, and a device without the capability fails with `unsupported` and the reason.
+The camera, the microphone, the location and notifications are capabilities that the systems guard with a prompt, which the plugin asks for itself before it uses each one, through the API of each platform. Swift asks AVFoundation, Core Location and the notification center, and JavaScript asks the browser through `getUserMedia`, the Geolocation API and `Notification.requestPermission`, each right before the capability starts. Android guards them with permissions of the manifest of the plugin, so the Lua API first opens the [screen](../../../../docs/platform/plugins.md#android-screens) `<capability>Permission` of the plugin: an Activity Result contract that shows the permission dialog of the system under the stable key `haylen.native-demo.<capability>Permission`, and that Android answers at once without a dialog where the app holds the permissions already. That is why `demo.startCamera`, `demo.startMicrophone`, `demo.location` and `demo.notify` run inside a task and return the answer, or `nil`, the message and the failure, instead of a promise. A capability that the person refused fails with the code `denied` and a sentence that names it and where the person allows it, a project that lacks a requirement, such as the usage description of the `Info.plist` or the line of the Android manifest, fails with `unsupported` and `data.missing`, and a device without the capability fails with `unsupported` and the reason.
 
 ```lua
 local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local started, err = demo.startCamera()
-    if err and err.code == 'denied' then
-        print('The person refused the camera: ' .. err.message)
+    local started, message, failure = demo.startCamera()
+    if failure and failure.code == 'denied' then
+        print('The person refused the camera: ' .. message)
     end
 end)
 ```
@@ -471,8 +473,8 @@ demo.onNotificationOpened(function(tap)
 end)
 
 async.spawn(function()
-    local scheduled, err = demo.notify(5)
-    print(scheduled and scheduled.identifier or err.message)
+    local scheduled, message = demo.notify(5)
+    print(scheduled and scheduled.identifier or message)
 end)
 ```
 
@@ -485,11 +487,11 @@ local async = require('async')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local answer, err = demo.requirementCheck():await()
+    local answer, _, failure = demo.requirementCheck():await()
     if answer then
         print('Met in', answer.language)
-    elseif err.data and err.data.missing then
-        for _, missing in ipairs(err.data.missing) do
+    elseif failure.data and failure.data.missing then
+        for _, missing in ipairs(failure.data.missing) do
             print(missing.kind, missing.name, missing.file, missing.snippet)
         end
     end
@@ -532,7 +534,7 @@ demo.onLastError(function(failure) print('The last app stopped with', failure.me
 
 ## Simulations of SDKs
 
-The functions below stand in for the SDKs that real plugins bring. Each answers with what the platform gives and fails with the code `unsupported` and the reason where the platform cannot run it. A purchase, an ad and a sign-in take over the app until they end, so they are [screens](../../../../docs/platform/plugins.md#plugin-screens) of the plugin, which the engine covers the app for, and their `options` take the `state`, `opaque` and `timeout` of `handle:openScreen`. The test project shows them in the tests `PLG-016` to `PLG-021`.
+The functions below stand in for the SDKs that real plugins bring. Each answers with what the platform gives and fails with the code `unsupported` and the reason where the platform cannot run it. A purchase, an ad and a sign-in take over the app until they end, so they are [screens](../../../../docs/platform/plugins.md#plugin-screens) of the plugin, which the engine covers the app for, and their `options` take the `state`, `opaque`, `owner`, `cancel` and `timeout` of `handle:openScreenAsync`. The test project shows them in the tests `PLG-016` to `PLG-021`.
 
 ### demo.startCamera(facing), demo.stopCamera(), demo.cameraStream(), demo.takePhoto()
 
@@ -546,13 +548,13 @@ local graphics = require('haylen.graphics')
 local demo = require('native-demo')
 
 async.spawn(function()
-    local started, err = demo.startCamera('front')
-    if err and err.code == 'unsupported' then
-        print('No front camera here: ' .. err.message)
-        started, err = demo.startCamera()
+    local started, message, failure = demo.startCamera('front')
+    if failure and failure.code == 'unsupported' then
+        print('No front camera here: ' .. message)
+        started, message, failure = demo.startCamera()
     end
-    if err then
-        print('No camera', err.code, err.message)
+    if failure then
+        print('No camera', failure.code, failure.message)
         return
     end
     local photo = demo.takePhoto():await()
@@ -611,8 +613,8 @@ local demo = require('native-demo')
 
 demo.onPurchaseUpdated(function(update) print(update.productId, update.state) end)
 async.spawn(function()
-    local purchase, err = demo.purchase('ads.remove'):await()
-    print(purchase and purchase.transactionId or err.code)
+    local purchase, _, failure = demo.purchase('ads.remove'):await()
+    print(purchase and purchase.transactionId or failure.code)
 end)
 ```
 

@@ -10,7 +10,7 @@ local demo = require('native-demo')
 local Camera = haylen.class('Camera', DemoTest)
 
 Camera.code = [[
-local started, err = demo.startCamera()  -- Or 'front', which a device may lack.
+local started, message = demo.startCamera()  -- Or 'front', which a device may lack.
 ui.setImage('@native-camera', demo.cameraStream().texture)
 local photo = demo.takePhoto():await()
 local texture = graphics.newTexture(photo.jpeg)
@@ -81,9 +81,9 @@ function Camera:toggleCamera(facing)
     local name = facing and Camera.frontName or Camera.cameraName
     self:act(function()
         self.results:set(key, 'waiting', name, 'The camera starts.')
-        local started, err = demo.startCamera(facing)
-        if err then
-            self.results:failure(key, name, err)
+        local started, _, failure = demo.startCamera(facing)
+        if failure then
+            self.results:failure(key, name, failure)
             return
         end
         local camera = started.facing == 'unspecified' and 'camera' or started.facing .. ' camera'
@@ -118,13 +118,13 @@ end
 
 function Camera:takePhoto()
     self:act(function()
-        local photo, err = demo.takePhoto():await()
-        if err and err.code == 'cameraOff' then
+        local photo, _, failure = demo.takePhoto():await()
+        if failure and failure.code == 'cameraOff' then
             self.results:set('photo', 'info', Camera.photoName, 'The camera is off. Start it before taking a photo.')
             return
         end
-        if err then
-            self.results:failure('photo', Camera.photoName, err)
+        if failure then
+            self.results:failure('photo', Camera.photoName, failure)
             return
         end
         local decoded, texture = pcall(graphics.newTexture, photo.jpeg, {filter = 'linear'})
@@ -148,9 +148,9 @@ function Camera:toggleMicrophone()
     end
     self:act(function()
         self.results:set('microphone', 'waiting', Camera.microphoneName, 'The microphone starts.')
-        local started, err = demo.startMicrophone()
-        if err then
-            self.results:failure('microphone', Camera.microphoneName, err)
+        local started, _, failure = demo.startMicrophone()
+        if failure then
+            self.results:failure('microphone', Camera.microphoneName, failure)
             return
         end
         self.microphoneFeed = demo.microphoneStream()

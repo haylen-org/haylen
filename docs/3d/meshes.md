@@ -19,7 +19,7 @@ A mesh has an attribute for every vertex or for none of them.
 
 ## Attributes from lists and from bytes
 
-An attribute comes as a list of one value for each vertex, or as bytes of 32-bit floats one after another, such as a [data view](../lua-api/platform.md#data-views) or a string. Bytes suit data that a file or native code produced. Interleaved bytes, where each vertex holds all its attributes in turn, come through `vertices` with the bytes from one vertex to the next and the offset of each attribute.
+An attribute comes as a list of one value for each vertex, or as bytes of 32-bit floats one after another, such as a [data view](../lua-api/bridge.md#data-views) or a string. Bytes suit data that a file or native code produced. Interleaved bytes, where each vertex holds all its attributes in turn, come through `vertices` with the bytes from one vertex to the next and the offset of each attribute.
 
 ```lua
 local m = require('haylen.math')

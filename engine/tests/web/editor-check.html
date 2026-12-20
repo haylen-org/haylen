@@ -43,8 +43,8 @@
             // A plugin whose web module answers a method, opens a screen and pushes a video stream and an audio stream from the page, and a scene that calls the method, opens the screen and shows the stream.
             probeApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.app.editorcheck", plugins: { probe: {} } }),
             probePlugin: JSON.stringify({ interface: 1, id: "probe", name: "Probe", version: "1.0.0", description: "Answers the plugin step of the editor check.", implementations: { web: "native" } }),
-            probeSource: "return require('haylen.platform').plugin('probe')",
-            probeMain: "local async = require('async')\nprobe = require('probe')\nstream = probe:videoStream('frames')\nresults = {}\nasync.spawn(function()\n  local answer = probe:call('echo', {text = 'hello'}):await()\n  results.echo = answer and answer.echoed or 'none'\n  local picked = probe:openScreen('pick', {choice = 'blue'}):await()\n  results.screen = picked and picked.picked or 'none'\nend)",
+            probeSource: "return require('haylen.bridge').plugin('probe')",
+            probeMain: "local async = require('async')\nprobe = require('probe')\nstream = probe:videoStream('frames')\nresults = {}\nasync.spawn(function()\n  local answer = probe:callAsync('echo', {text = 'hello'}):await()\n  results.echo = answer and answer.echoed or 'none'\n  local picked = probe:openScreenAsync('pick', {choice = 'blue'}):await()\n  results.screen = picked and picked.picked or 'none'\nend)",
             // A clip of the engine tests, which the driver hands the page, and a scene that plays it muted.
             videoMain: "video = require('haylen.video')\nclip = video.load('clip.mp4', {autoplay = true, muted = true})",
             // A controller in the standard mapping that the browser would report, with the south button down and the right trigger pulled all the way, which the dead zone of the engine leaves whole.

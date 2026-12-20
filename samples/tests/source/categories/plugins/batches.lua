@@ -64,10 +64,10 @@ function Batches:send()
         self.results:clear()
         self.sizes = {}
         self.received = {lists = 0, events = 0, largest = 0, ordered = true}
-        local started, err = demo.burst(Batches.count, Batches.ticks):await()
-        if err then
+        local started, _, failure = demo.burst(Batches.count, Batches.ticks):await()
+        if failure then
             self.received = nil
-            self.results:failure('burst', Batches.name, err)
+            self.results:failure('burst', Batches.name, failure)
             return
         end
         self.results:set('burst', 'waiting', Batches.name, string.format('%s sends %d batched events 30 times per second for %d ticks.', started.language, started.count, started.ticks))
