@@ -147,7 +147,7 @@ void AppleServices::provide(RuntimePlugin& runtime) {
         runtime.provide(port::Provision::of(std::make_shared<AppleTurnScreen>()));
     }
 #endif
-    runtime.setFollowing({.start = &AppleServices::startFollowing, .stop = &AppleServices::stopFollowing});
+    runtime.setPhases({.launch = &AppleServices::launchPlatform, .end = &AppleServices::endProcess});
 }
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
@@ -158,7 +158,7 @@ std::string AppleServices::openOutput(std::uint32_t number, std::string_view dis
 }
 #endif
 
-void AppleServices::startFollowing() {
+void AppleServices::launchPlatform() {
     AppleNetwork::observe();
     AppleBattery::observe();
     ApplePowerSaving::observe();
@@ -181,7 +181,7 @@ void AppleServices::startFollowing() {
 #endif
 }
 
-void AppleServices::stopFollowing() {
+void AppleServices::endProcess() {
     AppleBridge::clearHandlers();
 }
 

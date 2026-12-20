@@ -36,28 +36,28 @@ TEST(PlatformProcessTest, RefusesARuntimeWithoutItsSystemTheFoldersOfItsUserData
     }
 }
 
-// The system can tell its theme, its battery and its languages only once the platform runs, so the runtime follows it from the platform phase until the process ends, and a process that ends before that phase stops nothing.
-TEST(PlatformProcessTest, FollowsTheSystemFromThePlatformPhaseUntilTheProcessEnds) {
-    int started = 0;
-    int stopped = 0;
-    const RuntimePlugin::Following following{.start = [&started] { ++started; }, .stop = [&stopped] { ++stopped; }};
+// The system can tell its theme, its battery and its languages only once the platform runs, so the runtime launches its platform in the platform phase and ends it with the process, and a process that ends before that phase ends nothing.
+TEST(PlatformProcessTest, LaunchesThePlatformInItsPhaseAndEndsItWithTheProcess) {
+    int launched = 0;
+    int ended = 0;
+    const RuntimePlugin::Phases phases{.launch = [&launched] { ++launched; }, .end = [&ended] { ++ended; }};
     {
-        Process process(test::MinimalRuntime::get({}, following));
+        Process process(test::MinimalRuntime::get({}, phases));
         ASSERT_TRUE(process.getEmbedding().launch(core::EmbeddingClient::Phase::Early));
-        EXPECT_EQ(started, 0);
+        EXPECT_EQ(launched, 0);
 
         ASSERT_TRUE(process.getEmbedding().launch(core::EmbeddingClient::Phase::Platform));
-        EXPECT_EQ(started, 1);
-        EXPECT_EQ(stopped, 0);
+        EXPECT_EQ(launched, 1);
+        EXPECT_EQ(ended, 0);
     }
-    EXPECT_EQ(stopped, 1);
+    EXPECT_EQ(ended, 1);
 
     {
-        Process process(test::MinimalRuntime::get({}, following));
+        Process process(test::MinimalRuntime::get({}, phases));
         ASSERT_TRUE(process.getEmbedding().launch(core::EmbeddingClient::Phase::Early));
     }
-    EXPECT_EQ(started, 1);
-    EXPECT_EQ(stopped, 1);
+    EXPECT_EQ(launched, 1);
+    EXPECT_EQ(ended, 1);
 }
 
 } // namespace haylen::platform

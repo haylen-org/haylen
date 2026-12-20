@@ -78,10 +78,10 @@ void LinuxServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<LinuxLinks>()));
-    runtime.setFollowing({.start = &LinuxServices::startFollowing, .stop = &LinuxServices::stopFollowing});
+    runtime.setPhases({.launch = &LinuxServices::launchPlatform, .end = &LinuxServices::endProcess});
 }
 
-void LinuxServices::startFollowing() {
+void LinuxServices::launchPlatform() {
     LinuxSystem::reportLanguages();
     LinuxBattery::observe();
     LinuxSettings::observe();
@@ -89,7 +89,7 @@ void LinuxServices::startFollowing() {
     LinuxAccessibility::start();
 }
 
-void LinuxServices::stopFollowing() {
+void LinuxServices::endProcess() {
     LinuxFonts::release();
 }
 

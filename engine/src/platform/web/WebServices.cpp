@@ -181,7 +181,7 @@ void WebServices::provide(RuntimePlugin& runtime, port::Provision window) {
     runtime.provide(port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)));
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce)));
-    runtime.setFollowing({.start = &WebServices::startFollowing, .stop = &WebServices::stopFollowing});
+    runtime.setPhases({.launch = &WebServices::launchPlatform, .end = &WebServices::endProcess});
 }
 
 // The page hears every line of the log from the start of the process, the lines of the player that starts before the window included.
@@ -194,14 +194,14 @@ void WebServices::forwardLog() {
 }
 
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.
-void WebServices::startFollowing() {
+void WebServices::launchPlatform() {
     char* languages = haylen_js_languages();
     WebPage::setLanguages(languages);
     std::free(languages);
 }
 
 // The page that disposes of the runtime learns that the process ended, so it closes what the browser keeps for it.
-void WebServices::stopFollowing() {
+void WebServices::endProcess() {
     haylen_js_shutdown();
 }
 
