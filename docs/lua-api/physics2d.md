@@ -3756,7 +3756,8 @@ local camera = graphics2d.newCamera()
 scene.push({
     load = function(self)
         self.walls = world:addTileCollision(map, {owner = self})
-        print(#self.walls.bodies, self.walls.bodies[1].type)
+        local bodies = self.walls:bodies()
+        print(#bodies, bodies[1].type)
     end,
     update = function(self, dt)
         if input.mousePressed() then
@@ -3780,12 +3781,27 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `bodies` | table | read | The bodies of the collision in map order, as `Body2D` handles. The body of a tile layer stays while the layer does, even without shapes. |
 | `valid` | boolean | read | The value is `false` once the collision ended. |
+
+### collision:bodies()
+
+Returns the bodies of the collision in map order, as `Body2D` handles. The body of a tile layer stays while the layer does, even without shapes, so an edit of the map keeps the same bodies.
+
+```lua
+local assets = require('haylen.assets')
+local physics2d = require('haylen.physics2d')
+local tiled = require('haylen.tiled')
+
+local world = physics2d.newWorld()
+local walls = world:addTileCollision(tiled.newMap(assets.load('maps/level.tmj')))
+for _, body in ipairs(walls:bodies()) do
+    body.data = {wall = true}
+end
+```
 
 ### collision:update()
 
-Catches up with the edits of the map at once, which the world also does before each step, such as before a query that must see the tile that the app just placed.
+Catches up with the edits of the map at once, which the world also does before each step, such as before the outlines of this frame must show the tile that the app just placed.
 
 ```lua
 local assets = require('haylen.assets')
@@ -3797,7 +3813,7 @@ local map = tiled.newMap(assets.load('maps/level.tmj'))
 local walls = world:addTileCollision(map)
 map:setTile('ground', 3, 4, 1)
 walls:update()
-print(#world:queryPoint(56, 72))
+print(#walls:bodies()[1]:outlines())
 ```
 
 ### collision:remove()

@@ -55,7 +55,7 @@ class TileCollision2DBinding final {
     static constexpr std::array<std::string_view, 1> kOptionFields{"owner"};
 
     [[nodiscard]] static haylen::physics2d::TileCollision2D& check(lua_State* L);
-    static int getBodies(lua_State* L);
+    static int bodies(lua_State* L);
     static int isValid(lua_State* L);
     static int update(lua_State* L);
     static int remove(lua_State* L);

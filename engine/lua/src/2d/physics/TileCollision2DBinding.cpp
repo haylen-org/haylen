@@ -61,10 +61,10 @@ haylen::physics2d::TileCollision2D& TileCollision2DBinding::check(lua_State* L) 
     return lua::Userdata::check<Scripted>(L, 1).object;
 }
 
-int TileCollision2DBinding::getBodies(lua_State* L) {
-    const std::vector<haylen::physics2d::Body> bodies = check(L).getBodies();
+int TileCollision2DBinding::bodies(lua_State* L) {
+    const std::vector<haylen::physics2d::Body> handles = check(L).getBodies();
     lua_getiuservalue(L, 1, 1);
-    Physics2DBinding::pushList(L, -1, bodies);
+    Physics2DBinding::pushList(L, -1, handles);
     return 1;
 }
 
@@ -84,7 +84,7 @@ int TileCollision2DBinding::remove(lua_State* L) {
 }
 
 void TileCollision2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Scripted>(L).property("bodies", &lua::Binding::native<&getBodies>).property("valid", &isValid).function("update", &lua::Binding::native<&update>).function("remove", &lua::Binding::native<&remove>).install();
+    lua::ClassBuilder<Scripted>(L).function("bodies", &lua::Binding::native<&bodies>).property("valid", &isValid).function("update", &lua::Binding::native<&update>).function("remove", &lua::Binding::native<&remove>).install();
 }
 
 } // namespace haylen::lua::physics2d

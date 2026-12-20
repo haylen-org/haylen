@@ -54,7 +54,7 @@ function Collision:build()
     end
     self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
     self.collision = self.world:addTileCollision(self.map)
-    self.walls = self.collision.bodies
+    self.walls = self.collision:bodies()
     self.balls = {}
     -- Only balls carry data, while the shapes of the map that touch a sensor count for nothing.
     self.world.onSensorBegin = function(sensor, visitor)
