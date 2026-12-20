@@ -88,11 +88,11 @@ class LinuxAccessibility final {
     static constexpr const char* kFocusEvents = "org.a11y.atspi.Event.Focus";
     static constexpr const char* kWindowEvents = "org.a11y.atspi.Event.Window";
 
-    // The roles and states of AT-SPI, as `atspi-constants.h` numbers them.
+    // The roles and states of AT-SPI, as `atspi-constants.h` numbers them, with a role for every role of the engine in its order.
     static constexpr std::uint32_t kRoleApplication = 75;
     static constexpr std::uint32_t kRoleFrame = 23;
-    static constexpr std::array<std::uint32_t, 20> kRoles{99, 29, 83, 27, 43, 7, 62, 99, 44, 38, 37, 51, 79, 11, 42, 31, 35, 16, 2, 6};
-    static constexpr std::array<std::string_view, 20> kRoleNames{"grouping", "label", "heading", "image", "push button", "check box", "toggle button", "grouping", "radio button", "page tab list", "page tab", "slider", "entry", "combo box", "progress bar", "list", "menu item", "dialog", "alert", "canvas"};
+    static constexpr std::array<std::uint32_t, AccessibilityElement::kRoleNames.size()> kRoles{99, 29, 83, 27, 43, 7, 62, 99, 44, 38, 37, 51, 79, 11, 42, 31, 33, 35, 49, 88, 16, 2, 6};
+    static constexpr std::array<std::string_view, AccessibilityElement::kRoleNames.size()> kRoleNames{"grouping", "label", "heading", "image", "push button", "check box", "toggle button", "grouping", "radio button", "page tab list", "page tab", "slider", "entry", "combo box", "progress bar", "list", "menu", "menu item", "scroll pane", "link", "dialog", "alert", "canvas"};
     static constexpr std::uint32_t kStateActive = 1;
     static constexpr std::uint32_t kStateBusy = 3;
     static constexpr std::uint32_t kStateChecked = 4;

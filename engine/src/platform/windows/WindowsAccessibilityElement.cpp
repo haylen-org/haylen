@@ -423,8 +423,13 @@ CONTROLTYPEID WindowsAccessibilityElement::getControlType(AccessibilityElement::
         return UIA_ProgressBarControlTypeId;
     case Role::List:
         return UIA_ListControlTypeId;
+    case Role::Menu:
+        return UIA_MenuControlTypeId;
     case Role::MenuItem:
         return UIA_MenuItemControlTypeId;
+    case Role::Link:
+        return UIA_HyperlinkControlTypeId;
+    case Role::ScrollArea:
     case Role::Dialog:
     case Role::PlayArea:
         return UIA_PaneControlTypeId;
@@ -437,7 +442,7 @@ bool WindowsAccessibilityElement::hasPattern(const AccessibilityElement& element
     using Role = AccessibilityElement::Role;
     switch (pattern) {
     case UIA_InvokePatternId:
-        return element.can(AccessibilityElement::Activate) && (element.role == Role::Button || element.role == Role::Image || element.role == Role::Text || element.role == Role::Group || element.role == Role::List || element.role == Role::MenuItem);
+        return element.can(AccessibilityElement::Activate) && (element.role == Role::Button || element.role == Role::Image || element.role == Role::Text || element.role == Role::Group || element.role == Role::List || element.role == Role::MenuItem || element.role == Role::Link);
     case UIA_TogglePatternId:
         return element.role == Role::CheckBox || element.role == Role::Switch;
     case UIA_RangeValuePatternId:

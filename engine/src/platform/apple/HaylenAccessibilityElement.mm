@@ -90,8 +90,17 @@ using haylen::platform::BoundaryGuard;
     case Role::List:
         role = NSAccessibilityListRole;
         break;
+    case Role::Menu:
+        role = NSAccessibilityMenuRole;
+        break;
     case Role::MenuItem:
         role = NSAccessibilityMenuItemRole;
+        break;
+    case Role::ScrollArea:
+        role = NSAccessibilityScrollAreaRole;
+        break;
+    case Role::Link:
+        role = NSAccessibilityLinkRole;
         break;
     case Role::Dialog:
         subrole = NSAccessibilityDialogSubrole;
@@ -151,7 +160,7 @@ using haylen::platform::BoundaryGuard;
     }
 }
 #else
-// The traits of UIKit for the roles and states of the engine. Switches and check boxes are toggle buttons where the system has the trait, and selected buttons before, and a text field, for which UIKit has no trait, says its label and its text.
+// The traits of UIKit for the roles and states of the engine. Switches and check boxes are toggle buttons where the system has the trait, and selected buttons before, a text field, for which UIKit has no trait, says its label and its text, and menus and areas that scroll, which UIKit has no trait of either, read as the groups of their items.
 - (void)update:(const AccessibilityElement&)element frame:(CGRect)frame {
     using Role = AccessibilityElement::Role;
     actions = element.actions;
@@ -161,8 +170,13 @@ using haylen::platform::BoundaryGuard;
     case Role::RadioGroup:
     case Role::TabList:
     case Role::List:
+    case Role::Menu:
+    case Role::ScrollArea:
     case Role::Dialog:
     case Role::TextField:
+        break;
+    case Role::Link:
+        traits |= UIAccessibilityTraitLink;
         break;
     case Role::Text:
     case Role::Alert:
