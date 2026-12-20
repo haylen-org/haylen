@@ -14,7 +14,7 @@
     },
     {
       "name": "GpuApi",
-      "documentation": "A graphics API that a GPU device draws through, with the names of `gpu::Device::kApiNames`.",
+      "documentation": "A graphics API that a GPU device draws through, with the names of `core::EnumNames<gpu::Device::Api>`.",
       "values": [
         {"name": "none", "documentation": "No graphics API, such as a window that is not open for one."},
         {"name": "metal", "documentation": "Metal."},

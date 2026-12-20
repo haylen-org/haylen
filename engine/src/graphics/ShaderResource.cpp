@@ -576,7 +576,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
 
     const ProgramInfo& info = getInfo(program);
     const gpu::Device::Capabilities& capabilities = device.getCapabilities();
-    const std::string_view api = std::ranges::find(gpu::Device::kApiNames, device.getApi(), &std::pair<std::string_view, gpu::Device::Api>::second)->first;
+    const std::string_view api = core::EnumNames<gpu::Device::Api>::name(device.getApi());
     const LayoutInfo& layout = getLayout(program, device);
     const bool samplesCubeArrays = std::ranges::find(layout.textures, gpu::Device::TextureType::CubeArray, &TextureInfo::type) != layout.textures.end();
     if (samplesCubeArrays && !capabilities.cubeArrays) {

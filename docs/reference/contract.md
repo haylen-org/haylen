@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 48 of the contract.
+The engine follows version 42 of the contract.
 
 ## The context core
 
@@ -834,7 +834,7 @@ How the system answered a call that it may refuse.
 
 #### The enum `GpuApi` of platform
 
-A graphics API that a GPU device draws through, with the names of `gpu::Device::kApiNames`.
+A graphics API that a GPU device draws through, with the names of `core::EnumNames<gpu::Device::Api>`.
 
 | Value | Description |
 | --- | --- |

@@ -53,10 +53,10 @@ class Devices final {
     // A device that draws nothing and checks every call of the engine against the contract of `Device`, reporting the API and running the shader language it is given, on which a runtime plays apps before its own device draws.
     [[nodiscard]] static std::unique_ptr<Device> createChecking(Device::Api api, Device::Language language);
 
-    // The name of an API in `Device::kApiNames`, such as `vulkan`.
-    [[nodiscard]] static std::string_view getApiName(Device::Api api) noexcept;
+    // The name of an API in `core::EnumNames<Device::Api>`, such as `vulkan`.
+    [[nodiscard]] static std::string_view getApiName(Device::Api api);
 
-    // The API of a name in `Device::kApiNames`, or nothing for a name that is not one or names none.
+    // The API of a name in `core::EnumNames<Device::Api>`, or nothing for a name that is not one or names none.
     [[nodiscard]] static std::optional<Device::Api> findApi(std::string_view name) noexcept;
 
   private:
