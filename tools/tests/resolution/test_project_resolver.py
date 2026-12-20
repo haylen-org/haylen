@@ -2,10 +2,12 @@ import re
 
 import pytest
 
+from haylen.contract.contract_description import ContractDescription
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.core.repository import Repository
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -71,6 +73,19 @@ class ProjectResolverTest:
             fixture.resolve(other)
         assert 'The plugin "c" needs the plugin "d" 2.0.0 or a newer version of the same major version, and the app lists 1.5.0.' in raised.value.message
         assert 'The plugin "c" depends on the plugin "e", which' in raised.value.message
+
+    def test_a_plugin_written_for_a_newer_contract_names_both_versions(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        engine = ContractDescription.recorded_version(Repository.ENGINE / "contract")
+        app = fixture.app({"plugins": {"scanner": {}}})
+        fixture.plugin(app, "scanner", {"contract": engine + 1})
+
+        with pytest.raises(InvalidManifestError) as raised:
+            fixture.resolve(app)
+
+        expected = f'The plugin "scanner" was written for version {engine + 1} of the plugin contract, and this Haylen has version {engine}.'
+        assert expected in raised.value.message
 
     def test_a_plugin_without_an_implementation_for_the_target_fails(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
