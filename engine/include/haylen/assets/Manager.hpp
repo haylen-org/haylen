@@ -160,8 +160,13 @@ class Manager final {
         core::Lifetime cancellation{};
     };
 
+    // Loads in the background as the value that the type hands out, with the defaults of its type and without a cancellation, and returns the handle of the load.
+    template <typename T> [[nodiscard]] Handle<T> loadAsync(std::string_view type, std::string_view path) {
+        return loadAsync<T>(type, path, AsyncOptions{});
+    }
+
     // Loads in the background as the value that the type hands out, and returns the handle of the load. Throws a `LoadError` at once for a type or options that cannot load.
-    template <typename T> [[nodiscard]] Handle<T> loadAsync(std::string_view type, std::string_view path, AsyncOptions options = {}) {
+    template <typename T> [[nodiscard]] Handle<T> loadAsync(std::string_view type, std::string_view path, AsyncOptions options) {
         const std::shared_ptr<const View<T>> view = getView<T>(type);
         auto shared = std::make_shared<typename Handle<T>::Shared>();
         shared->jobs = &jobs;
