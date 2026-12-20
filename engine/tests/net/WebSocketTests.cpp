@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "haylen/net/WebSocket.hpp"
+#include "haylen/platform/WebSocketsClient.hpp"
 #include "net/WebSocketFixture.hpp"
 #include "net/WebSocketTransport.hpp"
 #include "support/LoopbackServer.hpp"
@@ -324,7 +325,7 @@ TEST_F(WebSocketTest, TransportsEndTlsHandshakesAtTheirDeadline) {
     std::mutex mutex;
     std::vector<WebSocketTransport::Event> events;
     // clang-format off
-    const std::unique_ptr<WebSocketTransport> transport = WebSocketTransport::open(jobs, server.getUrl("wss"), {}, 1024, 0.3F, [&](WebSocketTransport::Event event) {
+    const std::unique_ptr<WebSocketTransport> transport = WebSocketTransport::open(jobs.getScheduler(), platform::WebSocketsClient(), server.getUrl("wss"), {}, 1024, 0.3F, [&](WebSocketTransport::Event event) {
         const std::scoped_lock lock(mutex);
         events.push_back(std::move(event));
     });
