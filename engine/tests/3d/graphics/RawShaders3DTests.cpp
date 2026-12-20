@@ -45,8 +45,8 @@ class RawShaders3DTest : public ::testing::Test {
 
     // The raw shader of `test::MaterialShaders::rawPattern`.
     [[nodiscard]] graphics::Shader getPattern() {
-        fixture.package().setFile("content/shaders/pattern.shader", test::MaterialShaders::rawPattern());
-        return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/pattern.shader");
+        fixture.package().setFile("content/shaders/raw-pattern.shader", test::MaterialShaders::rawPattern());
+        return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/raw-pattern.shader");
     }
 
     // A quad of 1 meter that stands on the ground and faces the camera, with or without its normals and texture coordinates.
@@ -136,14 +136,14 @@ TEST_F(RawShaders3DTest, RefusesALitMaterialAndASoftDistance) {
         static_cast<void>(Material3D::create({.shader = pattern}));
         FAIL() << "The lit material was not refused.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The raw shader \"pattern\" draws its color as it is, without the lights of its world. Set the \"model\" of its material to \"unlit\".");
+        EXPECT_STREQ(error.what(), "The raw shader \"raw-pattern\" draws its color as it is, without the lights of its world. Set the \"model\" of its material to \"unlit\".");
     }
 
     try {
         static_cast<void>(Material3D::create({.model = Material3D::Model::Unlit, .alphaMode = Material3D::AlphaMode::Blend, .softDistance = 0.5F, .shader = pattern}));
         FAIL() << "The soft material was not refused.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The raw shader \"pattern\" reads no depth of its view, so it does not fade softly. Set the \"softDistance\" of its material to 0.");
+        EXPECT_STREQ(error.what(), "The raw shader \"raw-pattern\" reads no depth of its view, so it does not fade softly. Set the \"softDistance\" of its material to 0.");
     }
 }
 
@@ -154,7 +154,7 @@ TEST_F(RawShaders3DTest, RefusesAMeshWithoutAnAttributeThatTheShaderReads) {
     renderWorldEachFrame();
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"pattern\" reads the attribute \"normal\", which the mesh lacks. Read only the attributes that the mesh has, or give the mesh that attribute.");
+    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"raw-pattern\" reads the attribute \"normal\", which the mesh lacks. Read only the attributes that the mesh has, or give the mesh that attribute.");
 }
 
 // A raw shader that declares its own variants draws only in the passes they hold, and a pass that it lacks names the lines of its own program to change.
@@ -169,7 +169,7 @@ TEST_F(RawShaders3DTest, NamesTheVariantsOfTheRawProgramThatADrawLacks) {
     camera.effects = {"ambientOcclusion"};
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"flat\" has no variant with the features \"gbuffer\", \"motion\", which a draw of its material needs. Add them to its \"@variants raw3d\" lines, or leave those lines out to take the variants of \"haylen/raw3d.glsl\".");
+    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"raw-flat\" has no variant with the features \"gbuffer\", \"motion\", which a draw of its material needs. Add them to its \"@variants raw3d\" lines, or leave those lines out to take the variants of \"haylen/raw3d.glsl\".");
 }
 
 } // namespace haylen::graphics3d

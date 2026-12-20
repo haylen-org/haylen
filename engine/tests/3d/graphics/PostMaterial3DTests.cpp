@@ -45,8 +45,8 @@ class PostMaterial3DTest : public ::testing::Test {
 
     // The post material of `test::MaterialShaders::postScanlines`.
     [[nodiscard]] graphics::Shader getScanlines() {
-        fixture.package().setFile("content/shaders/scanlines.shader", test::MaterialShaders::postScanlines());
-        return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/scanlines.shader");
+        fixture.package().setFile("content/shaders/post-scanlines.shader", test::MaterialShaders::postScanlines());
+        return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/post-scanlines.shader");
     }
 
     [[nodiscard]] graphics::Shader getTint() {
@@ -155,7 +155,7 @@ TEST_F(PostMaterial3DTest, TakesTheValuesThatACameraGivesIt) {
 
     camera.post.effects = {{.name = "scanlines", .settings = PostSettings3D::of(PostMaterial3D::Settings{.shader = getTint()})}};
     fixture.frames(1);
-    EXPECT_EQ(refusal, "The camera gives the effect \"scanlines\" settings that it refuses. The values that the camera gives the post material of the shader \"scanlines\" are for another shader.");
+    EXPECT_EQ(refusal, "The camera gives the effect \"scanlines\" settings that it refuses. The values that the camera gives the post material of the shader \"post-scanlines\" are for another shader.");
 }
 
 // A post material of the scene changes the light of a still view when its values change, which lets the antialiasing gather its frames again.
