@@ -3,6 +3,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
@@ -13,8 +14,8 @@ namespace haylen::core {
 
 void EventsService::listen(std::uint32_t type, HaylenCallback listener, const EventsClient::ListenOptions& options) {
     // The service holds the callback before anything can fail, so a refused listener is released too.
-    auto held = std::make_shared<ContractCallback>(listener);
-    if (!held->isPresent()) {
+    ContractCallback callback(listener);
+    if (!callback.isPresent()) {
         throw ContractError(HAYLEN_RESULT_INVALID, "A listener of events needs a callback.");
     }
 
@@ -24,6 +25,7 @@ void EventsService::listen(std::uint32_t type, HaylenCallback listener, const Ev
     }
 
     const Lifetime owner = lifetimes.toLifetime(options.owner);
+    const std::shared_ptr<ContractCallback> held = lifetimes.releaseOnEnd(options.owner, std::move(callback));
     // clang-format off
     events.on(event, [this, held](EventBus::Event& delivered) {
         const EventsClient::Delivery delivery{.event = {.type = delivered.getType().getId(), .pointer = const_cast<void*>(delivered.getValue())}, .channel = delivered.getChannel(), .next = nullptr};
@@ -38,8 +40,6 @@ void EventsService::listen(std::uint32_t type, HaylenCallback listener, const Ev
         delivering.pop_back();
     }, {.channel = std::string(options.channel), .priority = options.priority, .once = false, .owner = owner, .filter = {}});
     // clang-format on
-
-    lifetimes.releaseOnEnd(options.owner, held);
 }
 
 // A plugin publishes only the events of the types it registered, since the engine and the scripts publish theirs with values that only they make.

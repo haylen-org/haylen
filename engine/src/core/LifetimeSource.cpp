@@ -9,7 +9,7 @@ LifetimeSource::~LifetimeSource() {
 }
 
 void LifetimeSource::end() noexcept {
-    state->ended.store(true, std::memory_order_release);
+    Lifetime::end(*state);
 }
 
 void LifetimeSource::restart() {

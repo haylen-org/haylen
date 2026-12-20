@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <format>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -106,12 +107,12 @@ core::SceneManager::Transition ScenesService::toTransition(const scenes::ScenesC
 
 // The callback is held before anything else can fail, so a refused change releases it too, and its owner releases it when it ends before the change.
 core::SceneManager::Completion ScenesService::toCompletion(const scenes::ScenesClient::Change& options) const {
-    auto callback = std::make_shared<core::ContractCallback>(options.ended);
-    if (!callback->isPresent()) {
+    core::ContractCallback ended(options.ended);
+    if (!ended.isPresent()) {
         return {};
     }
 
-    lifetimes->releaseOnEnd(options.owner, callback);
+    const std::shared_ptr<core::ContractCallback> callback = lifetimes->releaseOnEnd(options.owner, std::move(ended));
 
     // clang-format off
     return [callback](const core::SceneManager::Result& result) {
