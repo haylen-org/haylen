@@ -16,7 +16,7 @@ local StreamedMap = haylen.class('StreamedMap', Test)
 
 StreamedMap.code = [[
 local points = procedural2d.scatterAsync({region = region, method = 'poisson', spacing = 34, densityMap = density}):await()
-local fields = jobs.spawn(function() return terrain:build(chunkX, chunkY, points) end, {owner = self}):await()
+local fields = jobs.spawn(function() return terrain:build(chunkX, chunkY, points) end, {owner = self}).promise:await()
 buffer:set(1, fields.tiles)
 batch:writeFields(buffer, {'x', 'y', 'sourceX', 'rotation', 'red', 'green', 'blue'})
 chunk.tiles = batch:bake()  -- A static batch uploads its sprites once.

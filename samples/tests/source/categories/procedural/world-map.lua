@@ -63,7 +63,7 @@ function WorldMap:generate()
     local request = self.request
     local options = {seed = self.options.seed, sea = self.options.sea, islands = self.options.islands, towns = self.options.towns}
     local started = haylen.elapsed()
-    local promise = jobs.spawn(function() return WorldMap.build(options) end, {owner = self})
+    local promise = jobs.spawn(function() return WorldMap.build(options) end, {owner = self}).promise
     self:spawn(function()
         local world = promise:await()
         if world and request == self.request then

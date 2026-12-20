@@ -13,7 +13,7 @@ LongLists.code = [[
 ui.collection{id = 'entries', scrollbar = true, placeholder = 'loading', types = {entry = {template = row, estimatedSize = 76}, loading = {template = spinner, interactive = false}}}
 local entries = gui:collection('entries')
 entries:setPages{count = 100000, pageSize = 100, load = function(first, count)
-    return jobs.spawn(function() return buildPage(first, count) end)  -- Its rows show the placeholder until it resolves.
+    return jobs.spawn(function() return buildPage(first, count) end).promise  -- Its rows show the placeholder until it resolves.
 end}
 entries:scrollTo(50000, {align = 'center'})]]
 
@@ -59,7 +59,7 @@ function LongLists:loadPage(first, count)
             jobs.checkpoint()
         end
         return page
-    end)
+    end).promise
 end
 
 function LongLists:columns()

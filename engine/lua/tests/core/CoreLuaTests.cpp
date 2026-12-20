@@ -516,7 +516,7 @@ TEST(JobsLuaTest, SplitsLongWorkAcrossFrames) {
                 jobs.checkpoint()
             end
             return total
-        end)
+        end).promise
         jobs.spawn(function() for i = 1, 300000 do other = i jobs.checkpoint() end end)
         async.spawn(function() result = sum:await() end)
     )");
@@ -561,12 +561,12 @@ TEST(JobsLuaTest, RejectsFailuresAndMisuse) {
                 outcomes[#outcomes + 1] = name .. ' ' .. tostring(value) .. ' ' .. tostring(failure)
             end)
         end
-        watch('empty', jobs.spawn(function() end))
-        watch('broken', jobs.spawn(function() error('job exploded') end))
-        watch('stray', jobs.spawn(function() coroutine.yield('hi') end))
+        watch('empty', jobs.spawn(function() end).promise)
+        watch('broken', jobs.spawn(function() error('job exploded') end).promise)
+        watch('stray', jobs.spawn(function() coroutine.yield('hi') end).promise)
         gate = {}
-        watch('awaiting', jobs.spawn(function() gate.promise:await() awaited = true end))
-        gate.promise = jobs.spawn(function() end)
+        watch('awaiting', jobs.spawn(function() gate.promise:await() awaited = true end).promise)
+        gate.promise = jobs.spawn(function() end).promise
     )");
     // clang-format on
     fixture.frames(3);
@@ -607,8 +607,11 @@ TEST(JobsLuaTest, EndsWithItsOwner) {
                 steps = steps + 1
                 jobs.checkpoint()
             end
-        end, {owner = level})
-        async.spawn(function() outcome = select(2, work:await()) end)
+        end, {owner = level}).promise
+        async.spawn(function()
+            local _, message, failure = work:await()
+            outcome = failure.code .. ' ' .. message
+        end)
     )");
     // clang-format on
     fixture.frames(2);
@@ -618,11 +621,49 @@ TEST(JobsLuaTest, EndsWithItsOwner) {
     const std::string steps = fixture.lua("return steps");
     fixture.frames(3);
     EXPECT_EQ(fixture.lua("return steps"), steps);
-    EXPECT_EQ(fixture.lua("return outcome .. ' ' .. jobs.runningCount()"), "The job ended with its owner. 0");
+    EXPECT_EQ(fixture.lua("return outcome .. ' ' .. jobs.runningCount()"), "cancelled The job ended with its owner. 0");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     EXPECT_EQ(fixture.lua("return select(2, pcall(jobs.spawn, function() end, {ownr = level}))"), "Unknown option \"ownr\".");
     EXPECT_NE(fixture.lua("return select(2, pcall(jobs.spawn, function() end, {owner = 4}))").find("An owner must be a table or a userdata"), std::string::npos);
+}
+
+// The task of a job ends it before its next turn, or at the checkpoint after a cancel from its own code, and its promise rejects with the code "cancelled" without stopping the app.
+TEST(JobsLuaTest, CancelsThroughItsTask) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        jobs = require('haylen.jobs')
+        async = require('async')
+        steps, inside = 0, 0
+        waiting = jobs.spawn(function() steps = steps + 1 end)
+        running = jobs.spawn(function()
+            while true do
+                inside = inside + 1
+                if inside == 3 then running:cancel() end
+                jobs.checkpoint()
+            end
+        end)
+        outcomes = {}
+        local function watch(name, task)
+            async.spawn(function()
+                local value, message, failure = task.promise:await()
+                outcomes[#outcomes + 1] = name .. ' ' .. tostring(value) .. ' ' .. failure.code .. ' ' .. message
+            end)
+        end
+        watch('waiting', waiting)
+        watch('running', running)
+        waiting:cancel()
+        waiting:cancel()
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return getmetatable(waiting).__name .. ' ' .. tostring(waiting.active) .. ' ' .. tostring(running.active) .. ' ' .. jobs.runningCount()"), "haylen.Task false true 1");
+    fixture.runLua("jobs.setBudget(math.huge)");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #outcomes") == "2"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(outcomes, ' | ')"), "waiting nil cancelled The job was cancelled. | running nil cancelled The job was cancelled.");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return steps .. ' ' .. inside .. ' ' .. tostring(running.active) .. ' ' .. jobs.runningCount()"), "0 3 false 0");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 TEST(SignalLuaTest, ConnectsEmitsAndDisconnects) {

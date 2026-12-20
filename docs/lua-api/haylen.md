@@ -520,7 +520,7 @@ downloads:cancel()
 
 ### Task
 
-A `Task`, named `haylen.Task` in messages, is a coroutine that [`haylen.spawn`](#haylenspawnfn-options) runs.
+A `Task`, named `haylen.Task` in messages, is work that the app started and may end early: a coroutine that [`haylen.spawn`](#haylenspawnfn-options) runs, or a job that [`jobs.spawn`](jobs.md#jobsspawnfn-options) runs within the time budget of each frame. Both answer the same members, and the [jobs reference](jobs.md#jobsspawnfn-options) tells how a job settles its promise. The table describes a task of `haylen.spawn`.
 
 | Member | Type | Meaning |
 | --- | --- | --- |

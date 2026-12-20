@@ -20,19 +20,26 @@ Every frame, during the engine update, the jobs take turns in the order they wer
 
 ### jobs.spawn(fn, options)
 
-Starts the function `fn` as a job and returns a Varn promise. The job begins at the next engine update, not inside the call. The function `fn` receives no arguments, so it takes its inputs from the values it closes over. The table `options` is optional and takes one key.
+Starts the function `fn` as a job and returns its [`Task`](haylen.md#task), the same class that [`haylen.spawn`](haylen.md#haylenspawnfn-options) returns. The job begins at the next engine update, not inside the call. The function `fn` receives no arguments, so it takes its inputs from the values it closes over. The table `options` is optional and takes one key.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Ends the job when the owner ends, before its next turn, so its code never runs again for an owner that is gone. Its promise then rejects with `The job ended with its owner.`, which never stops the app. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Ends the job when the owner ends, before its next turn, so its code never runs again for an owner that is gone. Its promise then rejects with the code `cancelled` and the message `The job ended with its owner.`, which never stops the app. |
+
+The task controls the job:
+
+- The method `task:cancel()` ends the job before its next turn and rejects its promise at once with the code `cancelled` and the message `The job was cancelled.`, which never stops the app. A job that cancels its own task goes on to its next `jobs.checkpoint()` and ends there.
+- The property `task.active` tells whether the job still runs.
+- The property `task.promise` is a Varn promise of the result of the job.
 
 The promise settles like this:
 
 - When `fn` returns, it resolves with the first value that `fn` returned, or `nil` when it returned nothing.
-- When `fn` raises an error, it rejects with the message, a line break and the stack of the job, one frame per line. An error value that is neither a string nor a number gives the message `The job failed with an error that is not a string.`.
+- When `fn` raises an error, it rejects with the message, a line break and the stack of the job, one frame per line. An error value that is neither a string nor a number gives the message `The job failed with an error that is not a string.`. A job that raises after it was cancelled shows its error on the error screen, since its promise already rejected.
 - When the job waits for a promise or calls `coroutine.yield`, the job ends and its promise rejects with `A job may only pause at "jobs.checkpoint". Wait for promises inside "async.spawn" instead.`.
+- When the task is cancelled or the owner ends first, it rejects with the code `cancelled`.
 
-Wait for the result with `:await()` inside a task of `async.spawn`. It returns the value, or `nil` and the message when the job failed. A failed job whose promise nothing awaits or catches stops the app with its error, as an [unobserved rejection](../core/lua.md#asynchronous-code) does. When a failure does not matter, catch it with `promise:catch(fn)`.
+Wait for the result with `task.promise:await()` inside a task of `async.spawn`. It returns the value, or `nil` and the message when the job failed, with the failure table `{code, message}` as a third value when the job was cancelled. A failed job whose promise nothing awaits or catches stops the app with its error, as an [unobserved rejection](../core/lua.md#asynchronous-code) does. When a failure does not matter, catch it with `task.promise:catch(fn)`.
 
 ```lua
 local async = require('async')
@@ -52,7 +59,7 @@ local function generateHeights(size, seed)
 end
 
 async.spawn(function()
-    local heights, failure = jobs.spawn(function() return generateHeights(256, 42) end):await()
+    local heights, failure = jobs.spawn(function() return generateHeights(256, 42) end).promise:await()
     if heights then
         print('Generated ' .. #heights .. ' tiles.')
     else
@@ -68,6 +75,25 @@ function level:load()
             jobs.checkpoint()
         end
     end, {owner = self})
+end
+
+-- A new search ends the job of the search before it.
+local names = {'Ana', 'Bruno', 'Carla', 'Davi'}
+local search
+local function find(text)
+    if search then
+        search:cancel()
+    end
+    search = jobs.spawn(function()
+        local found = {}
+        for _, name in ipairs(names) do
+            if name:find(text, 1, true) then
+                found[#found + 1] = name
+            end
+            jobs.checkpoint()
+        end
+        return found
+    end)
 end
 ```
 
@@ -111,7 +137,7 @@ print('The jobs may use ' .. jobs.budget() .. ' milliseconds of each frame.')
 
 ### jobs.runningCount()
 
-Returns the number of jobs that have not finished yet. It counts the jobs that have not started and the job that is running now.
+Returns the number of jobs that have not finished yet. It counts the jobs that have not started and the job that is running now, and no job that was cancelled or whose owner ended.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
