@@ -38,52 +38,8 @@ void AccessibilityMirror::apply(const AccessibilityClient::Update& update) {
 }
 
 AccessibilityClient::Role AccessibilityMirror::toContract(AccessibilityElement::Role role) noexcept {
-    using Role = AccessibilityElement::Role;
-    using Contract = AccessibilityClient::Role;
-    switch (role) {
-    case Role::Group:
-        return Contract::Group;
-    case Role::Text:
-        return Contract::Text;
-    case Role::Heading:
-        return Contract::Heading;
-    case Role::Image:
-        return Contract::Image;
-    case Role::Button:
-        return Contract::Button;
-    case Role::CheckBox:
-        return Contract::CheckBox;
-    case Role::Switch:
-        return Contract::Switch;
-    case Role::RadioGroup:
-        return Contract::RadioGroup;
-    case Role::RadioButton:
-        return Contract::RadioButton;
-    case Role::TabList:
-        return Contract::TabList;
-    case Role::Tab:
-        return Contract::Tab;
-    case Role::Slider:
-        return Contract::Slider;
-    case Role::TextField:
-        return Contract::TextField;
-    case Role::ComboBox:
-        return Contract::ComboBox;
-    case Role::ProgressBar:
-        return Contract::ProgressBar;
-    case Role::List:
-        return Contract::List;
-    case Role::MenuItem:
-        return Contract::MenuItem;
-    case Role::Dialog:
-        return Contract::Dialog;
-    case Role::Alert:
-        return Contract::Alert;
-    case Role::PlayArea:
-        return Contract::PlayArea;
-    }
-
-    return Contract::Group;
+    static_assert(listsTheRolesOfTheContract());
+    return static_cast<AccessibilityClient::Role>(role);
 }
 
 AccessibilityMirror::Node AccessibilityMirror::read(const AccessibilityClient::Element& element) {
@@ -108,56 +64,11 @@ AccessibilityMirror::Node AccessibilityMirror::read(const AccessibilityClient::E
 }
 
 AccessibilityElement::Role AccessibilityMirror::fromContract(AccessibilityClient::Role role) {
-    using Role = AccessibilityElement::Role;
-    using Contract = AccessibilityClient::Role;
-    switch (role) {
-    case Contract::Group:
-        return Role::Group;
-    case Contract::Text:
-        return Role::Text;
-    case Contract::Heading:
-        return Role::Heading;
-    case Contract::Image:
-        return Role::Image;
-    case Contract::Button:
-        return Role::Button;
-    case Contract::CheckBox:
-        return Role::CheckBox;
-    case Contract::Switch:
-        return Role::Switch;
-    case Contract::RadioGroup:
-        return Role::RadioGroup;
-    case Contract::RadioButton:
-        return Role::RadioButton;
-    case Contract::TabList:
-        return Role::TabList;
-    case Contract::Tab:
-        return Role::Tab;
-    case Contract::Slider:
-        return Role::Slider;
-    case Contract::TextField:
-        return Role::TextField;
-    case Contract::ComboBox:
-        return Role::ComboBox;
-    case Contract::ProgressBar:
-        return Role::ProgressBar;
-    case Contract::List:
-        return Role::List;
-    case Contract::MenuItem:
-        return Role::MenuItem;
-    case Contract::Dialog:
-        return Role::Dialog;
-    case Contract::Alert:
-        return Role::Alert;
-    case Contract::PlayArea:
-        return Role::PlayArea;
-    case Contract::Menu:
-    case Contract::ScrollArea:
-    case Contract::Link:
-        break;
+    if (static_cast<std::size_t>(role) >= AccessibilityElement::kRoleNames.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The role of an element of the tree of accessibility is none of the roles of the contract.");
     }
 
-    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The screen reader of this platform takes no menus, scroll areas or links.");
+    return static_cast<AccessibilityElement::Role>(role);
 }
 
 void AccessibilityMirror::remove(std::uint64_t id) {

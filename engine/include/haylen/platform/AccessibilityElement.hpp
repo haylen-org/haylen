@@ -32,7 +32,10 @@ struct AccessibilityElement {
         ComboBox,
         ProgressBar,
         List,
+        Menu,
         MenuItem,
+        ScrollArea,
+        Link,
         Dialog,
         Alert,
         PlayArea,
@@ -55,8 +58,9 @@ struct AccessibilityElement {
         Decrement = 1U << 3U,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Role>, 20> kRoleNames{{
-        {"group", Role::Group}, {"text", Role::Text}, {"heading", Role::Heading}, {"image", Role::Image}, {"button", Role::Button}, {"checkBox", Role::CheckBox}, {"switch", Role::Switch}, {"radioGroup", Role::RadioGroup}, {"radioButton", Role::RadioButton}, {"tabList", Role::TabList}, {"tab", Role::Tab}, {"slider", Role::Slider}, {"textField", Role::TextField}, {"comboBox", Role::ComboBox}, {"progressBar", Role::ProgressBar}, {"list", Role::List}, {"menuItem", Role::MenuItem}, {"dialog", Role::Dialog}, {"alert", Role::Alert}, {"playArea", Role::PlayArea},
+    // The roles list the roles of the accessibility contract in their order.
+    static constexpr std::array<std::pair<std::string_view, Role>, 23> kRoleNames{{
+        {"group", Role::Group}, {"text", Role::Text}, {"heading", Role::Heading}, {"image", Role::Image}, {"button", Role::Button}, {"checkBox", Role::CheckBox}, {"switch", Role::Switch}, {"radioGroup", Role::RadioGroup}, {"radioButton", Role::RadioButton}, {"tabList", Role::TabList}, {"tab", Role::Tab}, {"slider", Role::Slider}, {"textField", Role::TextField}, {"comboBox", Role::ComboBox}, {"progressBar", Role::ProgressBar}, {"list", Role::List}, {"menu", Role::Menu}, {"menuItem", Role::MenuItem}, {"scrollArea", Role::ScrollArea}, {"link", Role::Link}, {"dialog", Role::Dialog}, {"alert", Role::Alert}, {"playArea", Role::PlayArea},
     }};
     static constexpr std::array<std::pair<std::string_view, State>, 6> kStateNames{{{"disabled", Disabled}, {"checked", Checked}, {"selected", Selected}, {"focused", Focused}, {"expanded", Expanded}, {"busy", Busy}}};
     static constexpr std::array<std::pair<std::string_view, Action>, 4> kActionNames{{{"focus", Focus}, {"activate", Activate}, {"increment", Increment}, {"decrement", Decrement}}};

@@ -301,7 +301,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         }
     }
 
-    // The classes of Android widgets tell services how to describe each role.
+    // The classes of Android widgets tell services how to describe each role. A menu is the list that the popup menus of Android show, and a link, which no class of Android describes, is a text that activates.
     @SuppressWarnings("deprecation")
     @Override
     protected void onPopulateNodeForVirtualView(int virtualViewId, @NonNull AccessibilityNodeInfoCompat node) {
@@ -415,9 +415,10 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             case "comboBox" -> "android.widget.Spinner";
             case "progressBar" -> "android.widget.ProgressBar";
             case "image" -> "android.widget.ImageView";
-            case "list" -> "android.widget.ListView";
+            case "list", "menu" -> "android.widget.ListView";
+            case "scrollArea" -> "android.widget.ScrollView";
             case "tabList" -> "android.widget.TabWidget";
-            case "text", "heading", "alert" -> "android.widget.TextView";
+            case "text", "heading", "alert", "link" -> "android.widget.TextView";
             default -> "android.view.ViewGroup";
         };
     }
