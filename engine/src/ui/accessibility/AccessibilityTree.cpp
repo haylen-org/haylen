@@ -91,6 +91,21 @@ void AccessibilityTree::addElement(const Context& context, std::uint64_t id, con
     element.label.assign(label);
 }
 
+void AccessibilityTree::beginGroup(const Context& context, std::uint64_t id, const math::Rect& bounds, Element::Role role, std::string_view label) {
+    const std::size_t before = count;
+    addElement(context, id, bounds, role, label);
+    if (count == before) {
+        levels.push_back({.hidden = !levels.empty() && levels.back().hidden});
+        return;
+    }
+
+    levels.push_back({.element = before});
+}
+
+void AccessibilityTree::endGroup() {
+    levels.pop_back();
+}
+
 void AccessibilityTree::addPart(const Context& context, ImGuiID target, const math::Rect& bounds, Element::Role role, std::string_view label, std::uint8_t states) {
     const std::size_t before = count;
     addElement(context, target, bounds, role, label);

@@ -12,6 +12,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Scrollbar.hpp"
@@ -30,6 +31,7 @@ class Scroll final : public Component {
         return 1;
     }
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
     // The area keeps the pointer from what lies under it, and a finger drags its content along its axis while its content is longer than the area.
     [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {

@@ -19,6 +19,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/CollectionSource.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -246,6 +247,7 @@ class Collection : public Component {
 
     // The command `focus` keeps the focus on the focused item, or gives it to the first item in view.
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
     // The list keeps the pointer from what lies under it, and a finger drags its items along its axis while they are longer than the list.
     [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {

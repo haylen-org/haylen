@@ -40,6 +40,10 @@ class AccessibilityTree final {
     // Adds an element that no focus target answers, such as a message that the navigation draws over every GUI, while the tree is enabled.
     void addElement(const Context& context, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
 
+    // Wrap the parts of the component being drawn that an element of their own holds, such as the menu around its items, while the tree is enabled.
+    void beginGroup(const Context& context, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label);
+    void endGroup();
+
     // Adds a part of the component being drawn as an element of its own, with the focus target that its actions reach, while the tree is enabled.
     void addPart(const Context& context, ImGuiID target, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
 
