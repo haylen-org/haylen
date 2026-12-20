@@ -65,12 +65,14 @@ int PreferencesBinding::values(lua_State* L) {
 }
 
 int PreferencesBinding::capture(lua_State* L) {
-    getPlugin(L).captureEnginePreferences(lua::Runtime::getEngine(L));
+    haylen::plugins::StoragePlugin& plugin = getPlugin(L);
+    plugin.getSettings().capture(plugin.getPreferences());
     return 0;
 }
 
 int PreferencesBinding::apply(lua_State* L) {
-    getPlugin(L).applyEnginePreferences(lua::Runtime::getEngine(L));
+    haylen::plugins::StoragePlugin& plugin = getPlugin(L);
+    plugin.getSettings().apply(plugin.getPreferences());
     return 0;
 }
 

@@ -1,26 +1,27 @@
 #pragma once
 
 #include <array>
-#include <functional>
+#include <exception>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Reference.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/storage/SaveSlots.hpp"
+#include "haylen/storage/UserStorage.hpp"
 
 struct lua_State;
-
-namespace haylen::lua {
-class Promise;
-}
-
-namespace haylen::storage {
-class UserStorage;
-}
 
 namespace haylen::lua::storage {
 // Installs `haylen.storage`, which reads and writes the private files of the user and the save slots kept among them, on the frame thread or, with the functions whose names end in `Async`, on the I/O pool.
@@ -42,23 +43,53 @@ class StorageBinding final {
     static void install(lua_State* L);
 
   private:
-    // Pushes the result of an operation on the frame thread.
-    using Pusher = std::function<void(lua_State*)>;
-
     [[nodiscard]] static haylen::storage::UserStorage& getUserStorage(lua_State* L);
     [[nodiscard]] static haylen::storage::SaveSlots& getSaveSlots(lua_State* L);
 
     // Converts the Lua value at index to JSON that user storage can write, raising at once for what JSON text cannot hold.
     [[nodiscard]] static haylen::core::Json readStorable(lua_State* L, int index);
     static void pushInfo(lua_State* L, const haylen::storage::SaveSlots::Info& info);
-    [[nodiscard]] static Pusher pushJson(haylen::core::Json value);
-    [[nodiscard]] static Pusher pushInfos(std::vector<haylen::storage::SaveSlots::Info> infos);
+    static void pushInfoList(lua_State* L, const std::vector<haylen::storage::SaveSlots::Info>& infos);
+    static void pushText(lua_State* L, const std::string& text);
+    static void pushDone(lua_State* L, const std::monostate& done);
+    static void pushBoolean(lua_State* L, const bool& value);
+    static void pushFiles(lua_State* L, const std::vector<std::string>& files);
+    static void pushJson(lua_State* L, const haylen::core::Json& value);
+    static void pushOptionalInfo(lua_State* L, const std::optional<haylen::storage::SaveSlots::Info>& info);
+    static void pushWritten(lua_State* L, const haylen::storage::SaveSlots::Info& info);
 
-    // Queues work with the other storage operations on the I/O pool and pushes a promise that settles on the frame thread with the value that the pusher returned by `work` pushes, or rejects with what `work` or the pusher threw. A durable operation flushes user storage before it settles. The `owner` and the `cancel` of the options at index give the call up, while the operation that reached the queue still runs to its end.
-    static int queue(lua_State* L, int options, std::string_view function, bool durable, std::function<Pusher()> work);
+    // Returns the answer of a storage operation, which settles the promise on the frame thread with what `push` pushes for the value, or rejects it with the failure of the operation.
+    template <typename Value, typename Push> [[nodiscard]] static haylen::storage::UserStorage::Done<Value> answer(lua_State* L, const lua::Promise& promise, Push push) {
+        lua_State* main = lua::Runtime::getMainThread(L);
+        // clang-format off
+        return [promise, main, push = std::move(push)](haylen::core::JobSystem::Result<Value> result) {
+            if (!result.isOk()) {
+                promise.reject(std::move(result.error));
+                return;
+            }
 
-    // Pushes the result on the main thread `L` and resolves the promise with it, or rejects the promise with the error the pusher raised.
-    static void settle(lua_State* L, const lua::Promise& promise, const Pusher& pushResult);
+            settle(main, promise, push, *result.value);
+        };
+        // clang-format on
+    }
+
+    // Pushes the value on the main thread `L` in a protected call and resolves the promise with it, or rejects the promise with the error that the push raised, such as a migration that fails or JSON that Lua cannot hold.
+    template <typename Value, typename Push> static void settle(lua_State* L, const lua::Promise& promise, const Push& push, const Value& value) {
+        std::shared_ptr<lua::Reference> pushed;
+        try {
+            // clang-format off
+            lua::Runtime::protectedRun(L, [&push, &value, &pushed](lua_State* state) {
+                push(state, value);
+                pushed = std::make_shared<lua::Reference>(state, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& error) {
+            promise.reject(error.what());
+            return;
+        }
+
+        promise.resolveWith([pushed](lua_State* state) { pushed->push(state); });
+    }
 
     // The registry key of the table of Lua migrations, from the version each one upgrades.
     static constexpr const char* kMigrations = "haylen.storage.migrations";

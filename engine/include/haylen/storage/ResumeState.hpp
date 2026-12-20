@@ -2,12 +2,14 @@
 
 #include <optional>
 #include <string>
+#include <variant>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TaskHandle.hpp"
+#include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::storage {
-
-class UserStorage;
 
 // The state an app needs to come back where it was after the system ended it in the background, as mobile systems do to free memory. The app keeps its current state here, the state reaches user storage when the app goes to the background and leaves it when the app comes back or stops normally, so only a launch after the system ended the app finds it.
 class ResumeState final {
@@ -32,6 +34,10 @@ class ResumeState final {
     // Removes the written value, as when the app comes back or stops normally.
     void discard();
 
+    // Write and remove as `save` and `discard` do, with the other operations of the user storage on the I/O pool, and answer on the frame thread.
+    core::TaskHandle saveAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner = {});
+    core::TaskHandle discardAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner = {});
+
     [[nodiscard]] const core::Json& getValue() const noexcept {
         return value;
     }
@@ -40,6 +46,8 @@ class ResumeState final {
     }
 
   private:
+    [[nodiscard]] static double now();
+
     UserStorage& userStorage;
     std::string path;
     core::Json value;

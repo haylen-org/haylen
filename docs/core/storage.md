@@ -180,7 +180,7 @@ pull('autosave')
 
 A write on most platforms is on the disk when it returns. A browser is different: the files of a page live in memory and reach IndexedDB only when the engine copies them there. [`storage.flush`](../lua-api/storage.md#storageflush) makes that copy, and every write of a save slot does it by itself. On the other platforms a flush returns at once, so calling it after an important save costs nothing where it is not needed.
 
-The engine also flushes when the app goes to the background, after the listeners of `appBackground` ran, so what those listeners save is durable too. A mobile system may end an app in the background without a word, which makes `appBackground` the last safe moment to save. The [lifecycle guide](lifecycle.md#app-states) describes what happens on each platform, and how a page that the browser hides or freezes saves.
+When the app goes to the background, after the listeners of `appBackground` ran, the engine queues the write of the changed preferences and of the resume state on the I/O pool, behind what the app queued there, and commits them, so what those listeners save is durable too and the frame thread never waits for the disk. A mobile system may end an app in the background without a word, which makes `appBackground` the last safe moment to save. iOS and the other platforms that suspend apps in the background give an app a short time to finish its work, which the engine asks for through the service `haylen.platform.BackgroundHolds` while those writes run. When the system ends that time first, the log names the writes that had not finished, which finish when the app runs again. The [lifecycle guide](lifecycle.md#app-states) describes what happens on each platform, and how a page that the browser hides or freezes saves.
 
 On the web, the user data of a site belongs to one tab at a time. A second tab still runs the app, but its storage refuses every call with a sentence that says why, as [a tab without its user data](../lua-api/storage.md#a-tab-without-its-user-data) describes. An app that must run in that tab catches the error and goes on without saving.
 
@@ -215,23 +215,81 @@ The resume state is not a save. It brings back a place, never progress, so the p
 
 ## From C++
 
-The context `haylen::storage` holds the same parts for C++ apps and plugins. `storage::UserStorage` is the storage folder with atomic reads and writes, which `core::Engine::getStorage` returns. The storage plugin, `plugins::StoragePlugin`, owns the `storage::SaveSlots`, the `storage::Preferences` and the `storage::ResumeState` of the app and runs their background work on the I/O pool one operation at a time. The Lua module is a thin layer over these classes, so a C++ app and a Lua app read and write the same files.
+The context `haylen::storage` holds the same parts for C++ apps and plugins. `storage::UserStorage` is the storage folder with atomic reads and writes, which `core::Engine::getStorage` returns. The storage plugin, `plugins::StoragePlugin`, owns the `storage::SaveSlots`, the `storage::Preferences`, the `storage::SettingsStore` and the `storage::ResumeState` of the app. The Lua module is a thin layer over these classes, so a C++ app and a Lua app read and write the same files.
+
+Every operation of the user storage and of the save slots has a form with the suffix `Async`, such as `UserStorage::writeJsonAsync` and `SaveSlots::writeAsync`, and `Preferences` and `ResumeState` have `saveAsync`. It runs on the I/O pool, one operation at a time in the order they were queued, and hands its answer to a function on the frame thread: a `core::JobSystem::Result` with the value or the sentence of the failure. A durable operation, such as the write of a slot, commits the user storage on the I/O pool before it answers. The last argument is an owner, whose end drops the operation that did not start and the answer that did not arrive. Every Lua function with the suffix `Async` is this C++ call with a promise around it.
 
 ```cpp
+#include <tuple>
+
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/plugins/StoragePlugin.hpp"
 
 namespace haylen::app {
 
 class Progress final {
   public:
-    static void saveDay(core::Engine& engine, int day) {
+    void saveDay(core::Engine& engine, int day) {
         storage::SaveSlots& slots = engine.getService<plugins::StoragePlugin>().getSaveSlots();
-        core::Json data = {{"day", day}};
-        core::Json summary = {{"day", day}};
-        slots.write("autosave", data, summary);
-        engine.getStorage().writeText("logs/last-day.txt", "Day " + std::to_string(day) + ".");
+        // clang-format off
+        std::ignore = slots.writeAsync("autosave", {{"day", day}}, {{"day", day}}, [](const core::JobSystem::Result<storage::SaveSlots::Info>& result) {
+            if (!result.isOk()) {
+                core::Log::error("The autosave failed: {}", result.error);
+            }
+        }, lifetimes.getLifetime());
+        // clang-format on
     }
+
+  private:
+    core::LifetimeSource lifetimes;
+};
+
+}
+```
+
+### Settings of the subsystems
+
+The settings that the person changes in the engine, such as the volume of each audio bus, the fullscreen of the window and the bindings of the actions, live in the preferences under one key for each subsystem: `audio`, `window` and `input`. Each subsystem adds its section to the `storage::SettingsStore`, the service `haylen.storage.Settings`, and turns its state into JSON and back itself, so the storage knows none of them and a plugin adds its own settings the same way. [`preferences.capture`](../lua-api/preferences.md) and [`preferences.apply`](../lua-api/preferences.md) run every section.
+
+```cpp
+#include <tuple>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/storage/SettingsStore.hpp"
+
+namespace haylen::app {
+
+class CameraPlugin final : public core::Plugin {
+  public:
+    void define(core::PluginDefinition& definition) override {
+        definition.setId("camera-settings");
+        definition.setName("Camera settings");
+    }
+
+    void start(core::Engine& engine) override {
+        storage::SettingsStore& settings = engine.getService<storage::SettingsStore>();
+        // clang-format off
+        std::ignore = settings.add("camera", {
+            .capture = [this](core::Json stored) {
+                stored["fieldOfView"] = fieldOfView;
+                return stored;
+            },
+            .apply = [this](const core::Json& stored) {
+                const core::Json value = storage::SettingsStore::readField(stored, "camera", "fieldOfView", core::Json::value_t::number_float);
+                if (!value.is_null()) {
+                    fieldOfView = value.get<double>();
+                }
+            },
+        }, getLifetime());
+        // clang-format on
+    }
+
+  private:
+    double fieldOfView = 60.0;
 };
 
 }

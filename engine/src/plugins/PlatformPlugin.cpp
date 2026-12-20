@@ -1,10 +1,14 @@
 #include "haylen/plugins/PlatformPlugin.hpp"
 
 #include <algorithm>
+#include <tuple>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
+#include "haylen/platform/Window.hpp"
+#include "haylen/storage/SettingsStore.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BridgeRelay.hpp"
 
@@ -19,6 +23,33 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
 void PlatformPlugin::start(core::Engine& engine) {
     platform::BridgeRelay::attach(engine.getPlatform());
     platform::AccessibilityRelay::attach(engine.getAccessibility());
+
+    if (storage::SettingsStore* settings = engine.findService<storage::SettingsStore>()) {
+        platform::Window& window = engine.getWindow();
+        storage::SettingsStore::Section section{.capture = [&window](core::Json stored) { return captureWindow(window, std::move(stored)); }, .apply = [&window](const core::Json& stored) { applyWindow(window, stored); }};
+        std::ignore = settings->add("window", std::move(section), getLifetime());
+    }
+}
+
+core::Json PlatformPlugin::captureWindow(const platform::Window& window, core::Json stored) {
+    stored["fullscreen"] = window.isFullscreen();
+    return stored;
+}
+
+// A platform that keeps the window as it is, such as a browser that wants a gesture of the person first, leaves it as it is and says why.
+void PlatformPlugin::applyWindow(platform::Window& window, const core::Json& stored) {
+    const core::Json fullscreen = storage::SettingsStore::readField(stored, "window", "fullscreen", core::Json::value_t::boolean);
+    if (fullscreen.is_null()) {
+        return;
+    }
+
+    // clang-format off
+    window.setFullscreen(fullscreen.get<bool>(), [](const platform::SystemAnswer& answer) {
+        if (answer.state != platform::SystemAnswer::State::Granted) {
+            core::Log::warning("The window stays as it is instead of the \"window.fullscreen\" of the preferences. {}", answer.message);
+        }
+    });
+    // clang-format on
 }
 
 // The streams outlive the engine, so their textures let go of the GPU objects and the listeners of this engine, and keep the newest frame for the next one.

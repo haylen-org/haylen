@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/input/ActionMaps.hpp"
@@ -60,6 +61,10 @@ class InputPlugin final : public core::Plugin {
     void publishGamepadChanges(core::Engine& engine);
     void addGestures();
     void releaseHeld();
+
+    // The bindings of the default action map are the section `input` of the settings of the storage, under `input.actions`.
+    [[nodiscard]] core::Json captureActions(core::Json stored) const;
+    void applyActions(const core::Json& stored);
 
     core::Engine* engine = nullptr;
     input::Input input;

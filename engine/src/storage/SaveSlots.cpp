@@ -139,13 +139,21 @@ std::optional<SaveSlots::Stored> SaveSlots::load(std::string_view slot) const {
     return Stored{.data = std::move(previous->at("data")), .info = std::move(info)};
 }
 
+void SaveSlots::requireStorable(const core::Json& data, const core::Json& summary) {
+    StoredJson::validate(data);
+    StoredJson::validate(summary);
+}
+
 SaveSlots::Info SaveSlots::write(std::string_view slot, const core::Json& data, const core::Json& summary) {
+    requireStorable(data, summary);
+    return store(slot, data, summary);
+}
+
+SaveSlots::Info SaveSlots::store(std::string_view slot, const core::Json& data, const core::Json& summary) {
     if (!summary.is_object()) {
         throw std::invalid_argument("A save summary must be a JSON object.");
     }
 
-    StoredJson::validate(data);
-    StoredJson::validate(summary);
     const std::string path = pathOf(slot);
     const std::scoped_lock lock(writing);
 
@@ -276,6 +284,35 @@ bool SaveSlots::importSlot(std::string_view slot, std::string_view bytes, Import
 
     userStorage.writeText(path, std::string(bytes), UserStorage::Durability::Durable);
     return true;
+}
+
+core::TaskHandle SaveSlots::writeAsync(std::string slot, core::Json data, core::Json summary, UserStorage::Done<Info> done, core::Lifetime owner) {
+    requireStorable(data, summary);
+    // clang-format off
+    return userStorage.queue([this, slot = std::move(slot), data = std::move(data), summary = std::move(summary)] {
+        return store(slot, data, summary);
+    }, std::move(done), UserStorage::Durability::Durable, std::move(owner));
+    // clang-format on
+}
+
+core::TaskHandle SaveSlots::readAsync(std::string slot, UserStorage::Done<std::optional<core::Json>> done, core::Lifetime owner) {
+    return userStorage.queue([this, slot = std::move(slot)] { return read(slot); }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
+}
+
+core::TaskHandle SaveSlots::readStoredAsync(std::string slot, UserStorage::Done<std::optional<Stored>> done, core::Lifetime owner) {
+    return userStorage.queue([this, slot = std::move(slot)] { return readStored(slot); }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
+}
+
+core::TaskHandle SaveSlots::getInfoAsync(std::string slot, UserStorage::Done<std::optional<Info>> done, core::Lifetime owner) {
+    return userStorage.queue([this, slot = std::move(slot)] { return getInfo(slot); }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
+}
+
+core::TaskHandle SaveSlots::removeAsync(std::string slot, UserStorage::Done<bool> done, core::Lifetime owner) {
+    return userStorage.queue([this, slot = std::move(slot)] { return remove(slot); }, std::move(done), UserStorage::Durability::Durable, std::move(owner));
+}
+
+core::TaskHandle SaveSlots::listAsync(UserStorage::Done<std::vector<Info>> done, core::Lifetime owner) {
+    return userStorage.queue([this] { return list(); }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
 }
 
 } // namespace haylen::storage

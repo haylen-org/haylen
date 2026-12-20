@@ -849,6 +849,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/Preferences.cpp
   src/storage/ResumeState.cpp
   src/storage/SaveSlots.cpp
+  src/storage/SettingsStore.cpp
   src/storage/StoredJson.cpp
   src/storage/UserStorage.cpp
   src/text/BidiParagraph.cpp
