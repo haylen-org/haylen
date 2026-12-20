@@ -40,7 +40,7 @@ void AccessibilityBinding::pushSettings(lua_State* L, const haylen::platform::Ac
     }
 
     lua_createtable(L, 0, static_cast<int>(haylen::platform::SystemColors::kRoleCount));
-    for (const auto& [name, role] : haylen::core::EnumNames<haylen::platform::SystemColors::Role>::kNames) {
+    for (const auto& [name, role] : haylen::platform::SystemColors::kRoleNames) {
         lua::Stack::push(L, value.forcedColors->get(role));
         lua_setfield(L, -2, std::string(name).c_str());
     }
