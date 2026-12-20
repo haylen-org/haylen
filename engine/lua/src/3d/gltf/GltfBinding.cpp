@@ -12,16 +12,17 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "varn/async/Promise.h"
 
 namespace haylen::lua::gltf {
 
@@ -56,76 +57,76 @@ int GltfBinding::read(lua_State* L) {
     return 1;
 }
 
+// The owner and the cancellation of the options end the lifetime that every step of the read runs with, so a read that they give up brings, opens and loads nothing more.
 int GltfBinding::readAsync(lua_State* L) {
     const std::string path = io::Path::normalize(lua::Stack::read<std::string_view>(L, 1));
+    lua::Promise::checkOptions(L, 2);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
+    const auto steps = std::make_shared<haylen::core::LifetimeSource>();
+    const haylen::core::Lifetime lifetime = steps->getLifetime();
     // clang-format off
-    engine.getAssets().acquireAsync({path}, [&engine, promise, path](const std::string& error) {
+    engine.getAssets().acquireAsync({path}, [&engine, promise, lifetime, path](const std::string& error) {
         if (!error.empty()) {
-            promise->reject(error);
+            promise.reject(error);
             return;
         }
 
-        openAsync(engine, promise, path);
-    });
+        openAsync(engine, promise, lifetime, path);
+    }, lifetime);
     // clang-format on
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 2, "gltf.readAsync", [steps] { steps->end(); });
+    promise.push(L);
     return 1;
 }
 
-void GltfBinding::openAsync(haylen::core::Engine& engine, const std::shared_ptr<varn::async::Promise>& promise, const std::string& path) {
+void GltfBinding::openAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path) {
     // clang-format off
     engine.getJobs().run([&package = engine.getPackage(), path] {
         return std::make_shared<haylen::gltf::Reader>(haylen::gltf::Reader::open(package, path));
-    }, [&engine, promise](haylen::core::JobSystem::Result<SharedReader> result) {
+    }, [&engine, promise, lifetime](haylen::core::JobSystem::Result<SharedReader> result) {
         if (!result.isOk()) {
-            promise->reject(result.error);
+            promise.reject(std::move(result.error));
             return;
         }
 
-        loadAsync(engine, promise, *result.value);
-    }, {.pool = haylen::core::JobSystem::Pool::Io});
+        loadAsync(engine, promise, lifetime, *result.value);
+    }, {.owner = lifetime, .pool = haylen::core::JobSystem::Pool::Io});
     // clang-format on
 }
 
-void GltfBinding::loadAsync(haylen::core::Engine& engine, const std::shared_ptr<varn::async::Promise>& promise, const SharedReader& reader) {
+void GltfBinding::loadAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader) {
     // clang-format off
-    const auto load = [&engine, promise, reader](const std::string& error) {
+    const auto load = [&engine, promise, lifetime, reader](const std::string& error) {
         if (!error.empty()) {
-            promise->reject(error);
+            promise.reject(error);
             return;
         }
 
         engine.getJobs().run([reader] {
             reader->loadResources();
             return reader;
-        }, [&engine, promise](haylen::core::JobSystem::Result<SharedReader> result) {
+        }, [&engine, promise, lifetime](haylen::core::JobSystem::Result<SharedReader> result) {
             if (!result.isOk()) {
-                promise->reject(result.error);
+                promise.reject(std::move(result.error));
                 return;
             }
 
-            finishAsync(engine, promise, *result.value);
-        }, {.pool = haylen::core::JobSystem::Pool::Io});
+            finishAsync(engine, promise, lifetime, *result.value);
+        }, {.owner = lifetime, .pool = haylen::core::JobSystem::Pool::Io});
     };
     // clang-format on
-    engine.getAssets().acquireAsync(reader->getExternalFiles(), load);
+    engine.getAssets().acquireAsync(reader->getExternalFiles(), load, lifetime);
 }
 
-void GltfBinding::finishAsync(haylen::core::Engine& engine, const std::shared_ptr<varn::async::Promise>& promise, const SharedReader& reader) {
+void GltfBinding::finishAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader) {
     // clang-format off
     engine.getJobs().run([reader] {
         return std::make_shared<Document>(reader->finish());
     }, [promise](haylen::core::JobSystem::Result<std::shared_ptr<Document>> result) {
-        if (!result.isOk()) {
-            promise->reject(result.error);
-            return;
-        }
-
-        const std::shared_ptr<Document> document = *result.value;
-        promise->resolveCustom([document](lua_State* state) { push(state, document); });
-    });
+        promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<Document>& document) { push(state, document); });
+    }, {.owner = lifetime});
     // clang-format on
 }
 
@@ -205,23 +206,24 @@ int GltfBinding::decodeImage(lua_State* L) {
 int GltfBinding::decodeImageAsync(lua_State* L) {
     const std::shared_ptr<Document>& document = lua::Userdata::checkShared<Document>(L, 1);
     const std::size_t image = checkObject(L, 2, "images", document->images.size());
-    const int maxSide = lua::graphics::ImageBinding::readMaxSide(L, 3);
+    const int maxSide = lua::graphics::ImageBinding::readMaxSide(L, 3, lua::Promise::kTieOptions);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
     // clang-format off
     engine.getJobs().run([document, image, maxSide] {
         return document->decodeImage(image, maxSide);
     }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise->reject(result.error);
+            promise.reject(std::move(result.error));
             return;
         }
 
         auto decoded = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
-        promise->resolveCustom([decoded](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, decoded); });
+        promise.resolveWith([decoded](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, decoded); });
     });
     // clang-format on
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 3, "document:decodeImageAsync");
+    promise.push(L);
     return 1;
 }
 

@@ -13,6 +13,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "support/FakeAssetSource.hpp"
+#include "support/GiveUpCheck.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -122,6 +123,29 @@ TEST_F(GltfLuaTest, ReadsAsynchronouslyAfterTheFilesComeOntoTheDevice) {
     ASSERT_EQ(requests.size(), 3U);
     EXPECT_EQ(requests[0], (std::vector<std::string>{"cube/cube.gltf"}));
     EXPECT_EQ(requests[2], (std::vector<std::string>{"cube/cube.bin", "textures/checker-board.png"}));
+}
+
+// A read and the decode of an image give their call up when the owner ends or the cancellation is cancelled first, so the read brings and opens nothing more, and the app goes on.
+TEST_F(GltfLuaTest, GivesUpReadsAndDecodesWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') document = gltf.read('cube.glb')");
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        giveUp('gltf.readAsync', 'owner', gltf.readAsync('cube.glb', {owner = owner}))
+        giveUp('gltf.readAsync', 'cancel', gltf.readAsync('cube.glb', {cancel = cancellation}))
+        giveUp('document:decodeImageAsync', 'owner', document:decodeImageAsync(document.images[1], {owner = owner}))
+        giveUp('document:decodeImageAsync', 'cancel', document:decodeImageAsync(document.images[1], {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("gltf.readAsync('cube.glb', {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("document:decodeImageAsync(document.images[1], {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::gltf

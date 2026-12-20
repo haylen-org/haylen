@@ -87,6 +87,36 @@ TEST_F(ContentLuaTest, LoadsAnAssetThatDownloadsOnlyAsynchronously) {
     EXPECT_EQ(fixture.lua("return result"), "12");
 }
 
+// A prefetch that its owner or its cancellation gives up rejects as cancelled, while the files it asked for still come.
+TEST_F(ContentLuaTest, TheOwnerOrTheCancellationGivesUpAPrefetch) {
+    // clang-format off
+    fixture.runLua(R"(
+        haylen = require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('owned', content.prefetchAsync({'levels/forest.json'}, nil, {owner = owner}))
+        watch('cancelled', content.prefetchAsync({'levels/desert.json'}, nil, {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return failures.owned ~= nil and failures.cancelled ~= nil") == "true"; }));
+    const std::string cancelled = "cancelled The call \"content.prefetchAsync\" was cancelled.";
+    EXPECT_EQ(fixture.lua("return failures.owned"), cancelled);
+    EXPECT_EQ(fixture.lua("return failures.cancelled"), cancelled);
+    EXPECT_EQ(fixture.lua("return tostring(content.isLocal('levels/forest.json')) .. ' ' .. tostring(content.isLocal('levels/desert.json'))"), "true true");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("return content.checkAsync({timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("return content.downloadAsync(nil, {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
 TEST_F(ContentLuaTest, ExplainsWhatDevelopmentCannotDo) {
     EXPECT_NE(fixture.lua("return content.checkAsync()").find("which has no updates"), std::string::npos);
     EXPECT_NE(fixture.lua("return content.apply()").find("No content update is ready"), std::string::npos);

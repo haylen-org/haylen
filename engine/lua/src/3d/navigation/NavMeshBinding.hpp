@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "haylen/3d/navigation/NavMesh.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -33,7 +34,7 @@ class NavMeshBinding final {
     // Pushes a mesh that the plugin of 3D navigation follows, so its tiles rebuild in the frames that come.
     static void push(lua_State* L, std::shared_ptr<haylen::navigation3d::NavMesh> mesh);
 
-    // Bakes with `build(geometry[, settings])` and `buildAsync(geometry[, settings])`, and reads bytes with `decode(bytes[, name])`.
+    // Bakes with `build(geometry[, settings])` and `buildAsync(geometry[, settings])`, whose settings also take `owner` and `cancel`, and reads bytes with `decode(bytes[, name])`.
     static int build(lua_State* L);
     static int buildAsync(lua_State* L);
     static int decode(lua_State* L);
@@ -42,6 +43,7 @@ class NavMeshBinding final {
     [[nodiscard]] static haylen::navigation3d::NavMesh& check(lua_State* L);
     static void settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation3d::NavMesh> result);
     static void settleUpdate(const lua::Promise& promise, std::string error);
+    static int pushUpdated(lua_State* L, haylen::navigation3d::NavMesh& mesh, int options, std::string_view function);
 
     static int findNearest(lua_State* L);
     static int findPath(lua_State* L);

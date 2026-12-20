@@ -3,6 +3,7 @@
 #include <chrono>
 #include <string>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::navigation2d {
@@ -131,6 +132,36 @@ TEST_F(NavigationLuaTest, BuildsDijkstraMapsFlowFieldsAndHierarchies) {
     EXPECT_EQ(lua("navigation2d.newGrid(8, 8, {topology = 'staggered'}):hierarchicalPathfinderAsync()"), "error: test:1: Hierarchical path finding needs a square grid.");
     EXPECT_EQ(lua("big:hierarchicalPathfinderAsync({clusterSize = 1})"), "error: test:1: Hierarchical path finding needs clusters of at least 2 cells.");
     EXPECT_NE(lua("big:hierarchicalPathfinderAsync({size = 8})").find("Unknown option \"size\""), std::string::npos);
+}
+
+// The searches of a grid and the build of a navigation mesh give their call up when the owner ends or the cancellation is cancelled first, and the app goes on.
+TEST_F(NavigationLuaTest, GivesUpSearchesAndBuildsWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        corridor = navigation2d.newGrid(16, 16)
+        boundary = {{0, 0}, {100, 0}, {100, 100}, {0, 100}}
+        giveUp('grid:findPathAsync', 'owner', corridor:findPathAsync(0, 0, 15, 15, {owner = owner}))
+        giveUp('grid:findPathAsync', 'cancel', corridor:findPathAsync(0, 0, 15, 15, {cancel = cancellation}))
+        giveUp('grid:dijkstraMapAsync', 'owner', corridor:dijkstraMapAsync({{0, 0}}, {owner = owner}))
+        giveUp('grid:dijkstraMapAsync', 'cancel', corridor:dijkstraMapAsync({{0, 0}}, {cancel = cancellation}))
+        giveUp('grid:flowFieldAsync', 'owner', corridor:flowFieldAsync({{0, 0}}, {owner = owner}))
+        giveUp('grid:flowFieldAsync', 'cancel', corridor:flowFieldAsync({{0, 0}}, {cancel = cancellation}))
+        giveUp('grid:hierarchicalPathfinderAsync', 'owner', corridor:hierarchicalPathfinderAsync({owner = owner}))
+        giveUp('grid:hierarchicalPathfinderAsync', 'cancel', corridor:hierarchicalPathfinderAsync({cancel = cancellation}))
+        giveUp('navigation2d.buildNavMeshAsync', 'owner', navigation2d.buildNavMeshAsync(boundary, {}, {owner = owner}))
+        giveUp('navigation2d.buildNavMeshAsync', 'cancel', navigation2d.buildNavMeshAsync(boundary, {}, {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(lua("corridor:findPathAsync(0, 0, 1, 1, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(lua("corridor:flowFieldAsync({{0, 0}}, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(lua("navigation2d.buildNavMeshAsync(boundary, {}, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 TEST_F(NavigationLuaTest, FindsGraphPathsAroundDisabledPoints) {

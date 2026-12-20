@@ -14,14 +14,14 @@
 
 namespace haylen::lua::navigation3d {
 
-haylen::navigation3d::BuildSettings NavigationOptions::readSettings(lua_State* L, int index) {
+haylen::navigation3d::BuildSettings NavigationOptions::readSettings(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::navigation3d::BuildSettings settings;
     if (lua_isnoneornil(L, index)) {
         return settings;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kSettingFields, kBoundsField});
+    lua::Table::checkFields(L, index, {kSettingFields, kBoundsField, extra});
     lua::Table::readField(L, index, "cellSize", settings.cellSize);
     lua::Table::readField(L, index, "cellHeight", settings.cellHeight);
     lua::Table::readField(L, index, "agentHeight", settings.agentHeight);
@@ -146,14 +146,14 @@ haylen::navigation3d::Crowd::Options NavigationOptions::readCrowd(lua_State* L, 
     return options;
 }
 
-haylen::navigation3d::NavVolume3D::Settings NavigationOptions::readVolumeSettings(lua_State* L, int index) {
+haylen::navigation3d::NavVolume3D::Settings NavigationOptions::readVolumeSettings(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::navigation3d::NavVolume3D::Settings settings;
     if (lua_isnoneornil(L, index)) {
         return settings;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kVolumeSettingFields});
+    lua::Table::checkFields(L, index, {kVolumeSettingFields, extra});
     lua::Table::readField(L, index, "cellSize", settings.cellSize);
     lua::Table::readField(L, index, "agentRadius", settings.agentRadius);
     lua_getfield(L, index, "bounds");
@@ -168,7 +168,7 @@ haylen::navigation3d::NavVolume3D::Settings NavigationOptions::readVolumeSetting
     return settings;
 }
 
-haylen::navigation3d::NavVolume3D::QueryOptions NavigationOptions::readVolumeQuery(lua_State* L, int index) {
+haylen::navigation3d::NavVolume3D::QueryOptions NavigationOptions::readVolumeQuery(lua_State* L, int index, std::initializer_list<std::span<const std::string_view>> extras) {
     haylen::navigation3d::NavVolume3D::QueryOptions options;
     if (lua_isnoneornil(L, index)) {
         return options;
@@ -176,7 +176,7 @@ haylen::navigation3d::NavVolume3D::QueryOptions NavigationOptions::readVolumeQue
 
     luaL_checktype(L, index, LUA_TTABLE);
     // clang-format off
-    lua::Table::readFields(L, index, kVolumeQueryFields, {}, [L, &options](std::string_view key) {
+    lua::Table::readFields(L, index, kVolumeQueryFields, extras, [L, &options](std::string_view key) {
         if (key == "filter") {
             options.filter = &lua::Userdata::check<ScriptedFilter>(L, -1).filter;
         } else if (key == "searchExtents") {

@@ -36,7 +36,7 @@ class WindowBinding final {
     static void pushArea(lua_State* L, const haylen::graphics::Viewport& viewport, const haylen::math::Rect& pixels);
     static void pushFoldChanged(lua_State* L, const haylen::core::Engine::WindowFoldChanged& event);
     static void pushCutoutsChanged(lua_State* L, const haylen::core::Engine::WindowCutoutsChanged& event);
-    [[nodiscard]] static std::function<void(haylen::platform::SystemAnswer)> awaitAnswer(lua_State* L);
+    [[nodiscard]] static std::function<void(haylen::platform::SystemAnswer)> awaitAnswer(lua_State* L, int options, std::string_view function);
 
     static int attached(lua_State* L);
     static int framebufferSize(lua_State* L);

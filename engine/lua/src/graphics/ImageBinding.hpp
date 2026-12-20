@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 
 #include "haylen/core/EnumNames.hpp"
@@ -12,13 +13,10 @@
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageFilters.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
-
-namespace varn::async {
-class Promise;
-}
 
 namespace haylen::lua {
 
@@ -47,8 +45,8 @@ class ImageBinding final {
     // Returns the longest side of an image with `graphics.maxImageSize()`.
     static int maxSize(lua_State* L);
 
-    // Reads the longest side that the options of a decode at the index accept.
-    [[nodiscard]] static int readMaxSide(lua_State* L, int index);
+    // Reads the longest side that the options of a decode at the index accept, which may also hold the keys of `extraFields`, such as the `owner` and the `cancel` of a decode in the background.
+    [[nodiscard]] static int readMaxSide(lua_State* L, int index, std::span<const std::string_view> extraFields = {});
 
     // Returns the image at the index as one Lua may change.
     [[nodiscard]] static haylen::graphics::Image& checkWritable(lua_State* L, int index);
@@ -90,10 +88,10 @@ class ImageBinding final {
     static void readStops(lua_State* L, std::vector<haylen::graphics::Gradient::Stop>& stops);
 
     // Returns the callback of a read that settles the promise with the image or the failure.
-    [[nodiscard]] static haylen::graphics::Device::ReadCallback settle(const std::shared_ptr<varn::async::Promise>& promise);
+    [[nodiscard]] static haylen::graphics::Device::ReadCallback settle(const lua::Promise& promise);
 
     // Returns the callback of a read of light that settles the promise with the table of the light or the failure.
-    [[nodiscard]] static haylen::graphics::Device::LightReadCallback settleLight(const std::shared_ptr<varn::async::Promise>& promise);
+    [[nodiscard]] static haylen::graphics::Device::LightReadCallback settleLight(const lua::Promise& promise);
     static void pushLight(lua_State* L, int width, int height, const std::shared_ptr<haylen::core::FloatBuffer>& light);
     static int pixel(lua_State* L);
     static int setPixel(lua_State* L);

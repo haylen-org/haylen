@@ -1049,10 +1049,7 @@ int TweenBinding::handleKill(lua_State* L) {
 // Waits with `handle:waitAsync({owner, cancel})` for the next completion of the tween, and rejects with the code `cancelled` when the tween stops first.
 int TweenBinding::handleWaitAsync(lua_State* L) {
     const std::shared_ptr<haylen::core::Tween> tween = check(L, 1);
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {lua::Promise::kTieOptions});
-    }
+    lua::Promise::checkOptions(L, 2);
 
     const lua::Promise promise(lua::Runtime::getEngine(L));
     promise.tie(L, 2, "tween:waitAsync");

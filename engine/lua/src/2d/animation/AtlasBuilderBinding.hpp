@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <span>
 #include <string_view>
 
 #include "haylen/2d/animation/AtlasBuilder.hpp"
@@ -31,7 +32,7 @@ class AtlasBuilderBinding final {
   private:
     static constexpr std::array<std::string_view, 4> kOptionFields{"padding", "extrude", "maxSize", "trim"};
 
-    [[nodiscard]] static haylen::animation2d::AtlasBuilder::Options readOptions(lua_State* L, int index);
+    [[nodiscard]] static haylen::animation2d::AtlasBuilder::Options readOptions(lua_State* L, int index, std::span<const std::string_view> extra);
     static int add(lua_State* L);
     static int addAtlas(lua_State* L);
     static int build(lua_State* L);

@@ -169,36 +169,41 @@ haylen::platform::Display::Mode WindowBinding::readMode(lua_State* L, int index)
     return mode;
 }
 
-// Takes `setFullscreen(enabled, {display, mode})`, where the options choose the display that the window covers and a mode of it for exclusive fullscreen, and returns a promise of the answer.
+// Takes `setFullscreenAsync(enabled, {display, mode, owner, cancel})`, where `display` and `mode` choose the display that the window covers and a mode of it for exclusive fullscreen, and returns a promise of the answer.
 int WindowBinding::setFullscreen(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const bool enabled = lua::Stack::read<bool>(L, 1);
-    if (lua_isnoneornil(L, 2)) {
-        engine.getWindow().setFullscreen(enabled, awaitAnswer(L));
+    haylen::platform::Window::Fullscreen target;
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {kFullscreenOptions, lua::Promise::kTieOptions});
+        lua::Table::readField(L, 2, "display", target.display);
+        lua_getfield(L, 2, "mode");
+        if (!lua_isnil(L, -1)) {
+            target.mode = readMode(L, lua_gettop(L));
+        }
+
+        lua_pop(L, 1);
+    }
+
+    if (target.display.empty() && !target.mode) {
+        engine.getWindow().setFullscreen(enabled, awaitAnswer(L, 2, "window.setFullscreenAsync"));
         return 1;
     }
 
-    luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kFullscreenOptions});
-    luaL_argcheck(L, enabled, 2, "options only go with true");
-    haylen::platform::Window::Fullscreen target;
-    lua::Table::readField(L, 2, "display", target.display);
-    lua_getfield(L, 2, "mode");
-    if (!lua_isnil(L, -1)) {
-        target.mode = readMode(L, lua_gettop(L));
-    }
+    luaL_argcheck(L, enabled, 2, "a display or a mode only goes with true");
 
-    lua_pop(L, 1);
     // A display that is not connected or a mode that it does not list raises before the call waits for an answer.
     static_cast<void>(haylen::platform::FullscreenTarget::resolve(engine.getDisplays().getAll(), engine.getDisplays().getWindowDisplay().id, target));
-    engine.getWindow().enterFullscreen(target, awaitAnswer(L));
+    engine.getWindow().enterFullscreen(target, awaitAnswer(L, 2, "window.setFullscreenAsync"));
     return 1;
 }
 
-// Pushes a promise that the answer of a call of the window settles at the next frame, and returns what the window calls with it.
-std::function<void(haylen::platform::SystemAnswer)> WindowBinding::awaitAnswer(lua_State* L) {
+// Pushes a promise that the answer of a call of the window settles at the next frame, tied to the `owner` and the `cancel` of the options at index, and returns what the window calls with it. The window keeps a call that the owner or the cancellation gave up, since a request to the system cannot be taken back.
+std::function<void(haylen::platform::SystemAnswer)> WindowBinding::awaitAnswer(lua_State* L, int options, std::string_view function) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
+    promise.tie(L, options, function);
     promise.push(L);
     return engine.getSystem().awaitAnswer([&engine, promise](const haylen::platform::SystemAnswer& answer) { SystemAnswerBinding::settle(engine, promise, answer); });
 }
@@ -230,7 +235,8 @@ int WindowBinding::mouseMode(lua_State* L) {
 
 int WindowBinding::setMouseMode(lua_State* L) {
     const haylen::platform::Window::MouseMode mode = lua::Stack::read<haylen::platform::Window::MouseMode>(L, 1);
-    lua::Runtime::getEngine(L).getWindow().setMouseMode(mode, awaitAnswer(L));
+    lua::Promise::checkOptions(L, 2);
+    lua::Runtime::getEngine(L).getWindow().setMouseMode(mode, awaitAnswer(L, 2, "window.setMouseModeAsync"));
     return 1;
 }
 
@@ -246,7 +252,8 @@ int WindowBinding::orientation(lua_State* L) {
 
 int WindowBinding::lockOrientation(lua_State* L) {
     const auto orientation = lua::Stack::read<haylen::platform::Orientation>(L, 1);
-    lua::Runtime::getEngine(L).getWindow().lockOrientation(orientation, awaitAnswer(L));
+    lua::Promise::checkOptions(L, 2);
+    lua::Runtime::getEngine(L).getWindow().lockOrientation(orientation, awaitAnswer(L, 2, "window.lockOrientationAsync"));
     return 1;
 }
 
@@ -396,7 +403,8 @@ int WindowBinding::keepScreenOn(lua_State* L) {
 
 int WindowBinding::setKeepScreenOn(lua_State* L) {
     const bool kept = lua::Stack::read<bool>(L, 1);
-    lua::Runtime::getEngine(L).getWindow().setKeepScreenOn(kept, awaitAnswer(L));
+    lua::Promise::checkOptions(L, 2);
+    lua::Runtime::getEngine(L).getWindow().setKeepScreenOn(kept, awaitAnswer(L, 2, "window.setKeepScreenOnAsync"));
     return 1;
 }
 

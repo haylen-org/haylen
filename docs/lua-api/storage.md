@@ -63,6 +63,15 @@ The functions whose names end in `Async` do the same work on the I/O pool. They 
 
 The asynchronous calls run one at a time, in the order they started. So a read that starts after a write sees what the write stored. The functions without a suffix do not wait for them. A file that both kinds write at the same time ends up with one of the two contents, never a mix. When the app stops, the calls still waiting run before it quits, so a save started just before the app closes reaches the disk.
 
+Every function whose name ends in `Async` takes an optional table `options` as its last argument, and an unknown option raises `Unknown option "<key>".`:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A call that its owner or its cancellation gives up rejects with the message `The call "<function>" was cancelled.`, such as `The call "storage.writeSlotAsync" was cancelled.`. The work that reached the queue still runs to its end, so a write may still complete after the call gave up, and its events still come.
+
 ```lua
 local async = require('async')
 local storage = require('haylen.storage')
@@ -226,9 +235,9 @@ end
 
 These functions do what the functions of [Files](#files) do, on the I/O pool, as [calls on the I/O pool](#calls-on-the-io-pool) describes.
 
-### storage.readTextAsync(path)
+### storage.readTextAsync(path, options)
 
-Returns a promise of what `storage.readText` returns. A missing file rejects it with the same message.
+Returns a promise of what `storage.readText` returns. A missing file rejects it with the same message. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -240,9 +249,9 @@ async.spawn(function()
 end)
 ```
 
-### storage.readJsonAsync(path)
+### storage.readJsonAsync(path, options)
 
-Returns a promise of what `storage.readJson` returns. The file is read and parsed on the I/O pool. A missing file or invalid JSON rejects the promise with the same message that `storage.readJson` raises.
+Returns a promise of what `storage.readJson` returns. The file is read and parsed on the I/O pool. A missing file or invalid JSON rejects the promise with the same message that `storage.readJson` raises. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -254,9 +263,9 @@ async.spawn(function()
 end)
 ```
 
-### storage.writeTextAsync(path, text)
+### storage.writeTextAsync(path, text, options)
 
-Returns a promise that resolves with `true` once `text` replaced the file, with the same safe write as `storage.writeText`.
+Returns a promise that resolves with `true` once `text` replaced the file, with the same safe write as `storage.writeText`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A write that the call gave up may still replace the file.
 
 ```lua
 local async = require('async')
@@ -268,9 +277,9 @@ async.spawn(function()
 end)
 ```
 
-### storage.writeJsonAsync(path, value)
+### storage.writeJsonAsync(path, value, options)
 
-Returns a promise that resolves with `true` once `value`, converted to JSON with an indentation of two spaces, replaced the file. The value is converted when you call the function, so later changes to the table do not reach the file. Call `storage.flush()` after you await it when the file must survive a crash of a web build.
+Returns a promise that resolves with `true` once `value`, converted to JSON with an indentation of two spaces, replaced the file. The value is converted when you call the function, so later changes to the table do not reach the file. Call `storage.flush()` after you await it when the file must survive a crash of a web build. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A write that the call gave up may still replace the file.
 
 ```lua
 local async = require('async')
@@ -283,9 +292,9 @@ async.spawn(function()
 end)
 ```
 
-### storage.removeAsync(path)
+### storage.removeAsync(path, options)
 
-Returns a promise of what `storage.remove` returns: `true` when it removed something.
+Returns a promise of what `storage.remove` returns: `true` when it removed something. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A removal that the call gave up may still remove the file.
 
 ```lua
 local async = require('async')
@@ -297,9 +306,9 @@ async.spawn(function()
 end)
 ```
 
-### storage.listAsync(directory)
+### storage.listAsync(directory, options)
 
-Returns a promise of what `storage.list` returns. Leave out `directory` to list every file of the app.
+Returns a promise of what `storage.list` returns. Leave out `directory` to list every file of the app. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A table in the place of `directory` is the options, as in `storage.listAsync({owner = self})`.
 
 ```lua
 local async = require('async')
@@ -550,9 +559,9 @@ end)
 
 These functions do what the functions of [save slots](#save-slots) do, on the I/O pool, as [calls on the I/O pool](#calls-on-the-io-pool) describes.
 
-### storage.writeSlotAsync(slot, data, summary)
+### storage.writeSlotAsync(slot, data, summary, options)
 
-Returns a promise that resolves with `true` once the slot is written. The data and the summary are converted when you call the function, so a value that cannot become JSON raises at once. A bad slot name, or a summary that is not a table or is a list, rejects the promise. The promise settles once the slot is durable, including the browser storage of web builds. The event `saveSlotWritten` comes as it settles.
+Returns a promise that resolves with `true` once the slot is written. The data and the summary are converted when you call the function, so a value that cannot become JSON raises at once. A bad slot name, or a summary that is not a table or is a list, rejects the promise. The promise settles once the slot is durable, including the browser storage of web builds. The event `saveSlotWritten` comes as it settles. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). Pass `nil` for `summary` to give options without one. A write that the call gave up may still write the slot, and `saveSlotWritten` still comes.
 
 ```lua
 local async = require('async')
@@ -565,9 +574,9 @@ async.spawn(function()
 end)
 ```
 
-### storage.readSlotAsync(slot)
+### storage.readSlotAsync(slot, options)
 
-Returns a promise of what `storage.readSlot` returns. The file is read on the I/O pool, and the [migrations](#storageaddmigrationfromversion-migration) run on the frame thread. A slot without a sound file or backup rejects the promise with `The save slot "<slot>" is damaged.`. Every error that `storage.readSlot` raises for the version of a slot rejects the promise too, such as a slot newer than the app or one that no migration reaches, and so does the error of a migration that fails.
+Returns a promise of what `storage.readSlot` returns. The file is read on the I/O pool, and the [migrations](#storageaddmigrationfromversion-migration) run on the frame thread. A slot without a sound file or backup rejects the promise with `The save slot "<slot>" is damaged.`. Every error that `storage.readSlot` raises for the version of a slot rejects the promise too, such as a slot newer than the app or one that no migration reaches, and so does the error of a migration that fails. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -579,9 +588,9 @@ async.spawn(function()
 end)
 ```
 
-### storage.slotInfoAsync(slot)
+### storage.slotInfoAsync(slot, options)
 
-Returns a promise of what `storage.slotInfo` returns. A slot without a sound file or backup rejects it with `The save slot "<slot>" is damaged.`.
+Returns a promise of what `storage.slotInfo` returns. A slot without a sound file or backup rejects it with `The save slot "<slot>" is damaged.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -593,9 +602,9 @@ async.spawn(function()
 end)
 ```
 
-### storage.removeSlotAsync(slot)
+### storage.removeSlotAsync(slot, options)
 
-Returns a promise that resolves with whether the slot existed, once the slot and its backup are removed and the removal is durable. A bad slot name rejects the promise.
+Returns a promise that resolves with whether the slot existed, once the slot and its backup are removed and the removal is durable. A bad slot name rejects the promise. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A removal that the call gave up may still remove the slot.
 
 ```lua
 local async = require('async')
@@ -607,9 +616,9 @@ async.spawn(function()
 end)
 ```
 
-### storage.listSlotsAsync()
+### storage.listSlotsAsync(options)
 
-Returns a promise of what `storage.listSlots` returns. A slot without a sound file or backup rejects it with `The save slot "<slot>" is damaged.`.
+Returns a promise of what `storage.listSlots` returns. A slot without a sound file or backup rejects it with `The save slot "<slot>" is damaged.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')

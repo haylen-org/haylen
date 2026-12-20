@@ -92,14 +92,16 @@ print('Fullscreen:', window.fullscreen())
 
 Switches between fullscreen and a window, and returns a Varn promise that resolves on a later frame, with nothing once the window is in that mode, so `window.fullscreen()` reports the new mode from then on. A desktop such as macOS animates the window into its mode, and the promise waits for the end of that animation. Nothing changes when the window already is in that mode on that display. A call that comes while the window has not finished the change of an earlier call replaces it, and the promise of the earlier call rejects with the code `'denied'`. Every change, from the app or from the player, publishes the event `windowFullscreenChanged` on the next frame. A platform that refuses the change rejects the promise with a [failure](system.md#failures) of the code `'denied'`, such as a browser without a click, a tap or a key of the person shortly before, or of the code `'unsupported'` with the reason, such as a phone that cannot move its window to another display. The engine logs each reason once, and a rejection that nothing awaits never stops the app.
 
-The table `options` goes only with `true`, and chooses where and how the window goes fullscreen. Without it, the window covers the display that shows it, at the mode that the desktop runs in.
+The table `options` is optional. Its `display` and `mode` go only with `true`, and choose where and how the window goes fullscreen. Without them, the window covers the display that shows it, at the mode that the desktop runs in. A call that its owner or its cancellation gives up rejects with the message `The call "window.setFullscreenAsync" was cancelled.`, while the request to the system goes on, since the system cannot take it back.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `display` | The display of the window | The id of the display to cover, from [`display.list()`](display.md#displaylist). A desktop window moves there first. |
 | `mode` | none | A mode of the display, such as one of the `modes` of `display.list()`, which makes the fullscreen exclusive: the display runs in that mode while the window holds it, and goes back to its own mode when the window leaves fullscreen. It needs `width` and `height` in pixels, and `refreshRate` picks the rate, the highest rate of the size without it. |
+| `owner` | the [default owner](events.md#owners) | A table or a userdata that gives the call up when it ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | none | A `Cancellation` that gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-Exclusive fullscreen works on macOS, Windows and Linux. On the web the page puts the element that holds the canvas in fullscreen, so the fields and the views of plugins stay over the app. A page covers another screen once the person lets it see every screen through [`display.requestEveryScreenAsync()`](display.md#displayrequesteveryscreenasync). Browsers allow fullscreen only shortly after a click, a tap or a key of the person, so the `fullscreen` key of `haylen.json` leaves a page as it is when it loads, and browsers have no modes. Phones, tablets and TVs keep the window on its display in the mode that the system picks, and another display or a mode answers `'unsupported'` there. The window of an Android app always fills the screen, so `true` resolves at once and `false` rejects with the code `'unsupported'`.
+Exclusive fullscreen works on macOS, Windows and Linux. On the web the page puts the element that holds the canvas in fullscreen, so the fields and the views of plugins stay over the app. A page covers another screen once the person lets it see every screen through [`display.requestEveryScreenAsync()`](display.md#displayrequesteveryscreenasyncoptions). Browsers allow fullscreen only shortly after a click, a tap or a key of the person, so the `fullscreen` key of `haylen.json` leaves a page as it is when it loads, and browsers have no modes. Phones, tablets and TVs keep the window on its display in the mode that the system picks, and another display or a mode answers `'unsupported'` there. The window of an Android app always fills the screen, so `true` resolves at once and `false` rejects with the code `'unsupported'`.
 
 ```lua
 local async = require('async')
@@ -190,7 +192,7 @@ hoverButton(true)
 
 ### window.mouseMode()
 
-Returns the mode of the mouse over the window, one of the names of [`window.setMouseModeAsync`](#windowsetmousemodeasyncmode). It is `'normal'` until the platform grants another mode.
+Returns the mode of the mouse over the window, one of the names of [`window.setMouseModeAsync`](#windowsetmousemodeasyncmode-options). It is `'normal'` until the platform grants another mode.
 
 ```lua
 local window = require('haylen.window')
@@ -198,7 +200,7 @@ local window = require('haylen.window')
 print(window.mouseMode())
 ```
 
-### window.setMouseModeAsync(mode)
+### window.setMouseModeAsync(mode, options)
 
 Puts the mouse in a mode and returns a Varn promise that resolves on a later frame, with nothing once the mouse is in the mode. When the platform cannot keep the mode, the promise rejects with a [failure](system.md#failures) of the code `'denied'` or `'unsupported'` and the sentence that says why, and the mouse keeps the mode it had. An unknown name raises a bad argument error, such as `bad argument #1 to 'setMouseMode' (unknown value 'captured')`. When the platform grants an older request after a newer one, the mouse keeps the mode of the newer one.
 
@@ -209,6 +211,13 @@ Puts the mouse in a mode and returns a Varn promise that resolves on a later fra
 | `'locked'` | The cursor hides and stays in place, and `input.mouseDelta()` of [`haylen.input`](input.md) reads how the mouse moves. It suits a camera that the mouse turns, or a paddle. |
 | `'confined'` | The cursor shows and cannot leave the window, for a strategy game that scrolls when the cursor reaches an edge. |
 | `'confinedHidden'` | The cursor hides and cannot leave the window, for a game that draws its own cursor and scrolls at the edges. |
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "window.setMouseModeAsync" was cancelled.`, while the request to the system goes on, since the system cannot take it back.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 A mode that holds the pointer, `'locked'`, `'confined'` or `'confinedHidden'`, lets it go while the window has no focus, as the system does, and holds it again once the window gets the focus back. A browser holds it again at the next click on the page. The error screen puts the mouse back in the mode `'normal'`, and an app that restarts starts with the mouse in the mode `'normal'`, the cursor in its default shape and the on-screen keyboard hidden.
 
@@ -312,7 +321,7 @@ if window.orientation() == 'portrait' then
 end
 ```
 
-### window.lockOrientationAsync(orientation)
+### window.lockOrientationAsync(orientation, options)
 
 Keeps the screen in `'landscape'` or `'portrait'`, or lets it turn freely again with `'any'`. The file `haylen.json` sets the orientations an app starts with, and this function changes them while it runs. It returns a Varn promise that resolves on a later frame, with nothing once the window turned to an orientation of the lock, or at once for `'any'`. A platform that keeps the orientation of the window itself rejects the promise with a [failure](system.md#failures) of the code `'unsupported'` and the reason, and the engine logs each reason once, so a rejection that nothing awaits never stops the app. An unknown name raises a bad argument error.
 
@@ -320,6 +329,13 @@ Keeps the screen in `'landscape'` or `'portrait'`, or lets it turn freely again 
 - iPads and Android on a large screen turn and resize the window of every app with the device and the person, so they refuse the lock and the promise rejects. An app of one orientation still runs in every window, as the [orientation guide](../platform/orientation.md#tablets-turn-and-resize-every-window) describes.
 - Browsers lock through the Screen Orientation API, which usually works only for a fullscreen page on a phone or a tablet, and reject the promise elsewhere. The page asks again whenever it enters fullscreen, and a phone or a tablet that holds the page the other way meanwhile shows the turn screen of the page until the device turns, while the app runs under it, as the [build guide](../tools/build.md#runtime-api) describes for `onTurnDevice`.
 - Desktop windows, Mac Catalyst windows, TVs and Apple Vision Pro do not turn, so the promise rejects.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "window.lockOrientationAsync" was cancelled.`, while the request to the system goes on, since the system cannot take it back.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -477,9 +493,16 @@ local window = require('haylen.window')
 print('Screen kept on:', window.keepScreenOn())
 ```
 
-### window.setKeepScreenOnAsync(enabled)
+### window.setKeepScreenOnAsync(enabled, options)
 
 Keeps the screen on while the app shows, or leaves it to the settings of the system again. While it is `true`, the screen saver of a desktop or an Apple TV does not start, an iPhone or an iPad does not lock and an Android device does not turn its screen off. The input of game controllers does not count as activity for iOS, tvOS and desktops, so an app that players drive with them keeps the screen on while they play, and so does an app that plays a cutscene or runs a long task without input. iOS, tvOS and Mac Catalyst turn the idle timer of the app off, macOS, Windows and Linux hold off the screen saver of the desktop, Android keeps the screen of the activity on, and a browser keeps it on through its Screen Wake Lock API while the page shows. The browser releases that lock whenever the page hides, and the page takes it again each time it shows while the app keeps the screen on. The function returns a Varn promise that resolves on a later frame, with nothing once the screen stays on or follows the system again. A browser that refuses the lock, such as for a page that hides or a device that saves battery, rejects it with a [failure](system.md#failures) of the code `'denied'`, and a browser without the API rejects it with the code `'unsupported'`, while the app runs on with the screen of the system. The setting ends with the app, and a restarted app starts with the value of `haylen.json` again.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "window.setKeepScreenOnAsync" was cancelled.`, while the request to the system goes on, since the system cannot take it back.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local window = require('haylen.window')
@@ -982,7 +1005,7 @@ These messages are raised by the functions of the module.
 | `The display "<id>" has no mode of <width> by <height> pixels at <rate> frames per second. The modes of "display.list()" are the ones it runs in.` | The `mode` of `window.setFullscreenAsync` is not a mode of the display. |
 | `A fullscreen mode needs a positive "width" and "height" in pixels.` | The `mode` of `window.setFullscreenAsync` has no size. |
 | `The window of this platform stays on the display that shows it, in the mode that the system picks.` | The rejection of `window.setFullscreenAsync` with the code `'unsupported'` on a phone, a tablet or a TV that got another display or a mode. |
-| `bad argument #2 to 'setFullscreen' (options only go with true)` | The function `window.setFullscreenAsync(false, options)` got options. |
+| `bad argument #2 to 'setFullscreenAsync' (a display or a mode only goes with true)` | The function `window.setFullscreenAsync(false, options)` got a `display` or a `mode`. |
 | `A newer change of fullscreen replaced this one before the window finished it.` | The rejection of `window.setFullscreenAsync` with the code `'denied'` for a call that a later call replaced. |
 | `The window closed before it finished the change of fullscreen.` | The rejection of `window.setFullscreenAsync` with the code `'denied'` for a call whose window closed first. |
 | `bad argument #1 to '<function>' (unknown value '<name>')` | The functions `setCursor`, `lockOrientation`, `setStatusBar` or `setSystemGestures` got a name they do not know. |

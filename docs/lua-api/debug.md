@@ -578,9 +578,16 @@ local debug = require('haylen.debug')
 print(debug.tracing())
 ```
 
-### debug.stopTraceAsync(path)
+### debug.stopTraceAsync(path, options)
 
-Stops the trace and writes it to the file `path` of [user storage](storage.md), on the I/O pool. It returns a promise that resolves with `{path, spans, dropped}`, the number of spans written and the number that the full trace dropped, or rejects with the error of the write. Calling it without a trace raises `No trace is recording. Start one with "debug.startTrace".`. The file is JSON, which the profilers of browsers and trace viewers open. A job, a read or a decode that still runs when the trace stops is in the file as a span that began and has not ended, which trace viewers draw up to the end of the trace.
+Stops the trace and writes it to the file `path` of [user storage](storage.md), on the I/O pool. It returns a promise that resolves with `{path, spans, dropped}`, the number of spans written and the number that the full trace dropped, or rejects with the error of the write. Calling it without a trace raises `No trace is recording. Start one with "debug.startTrace".`. The table `options` is optional, and an unknown option raises `Unknown option "<key>".`:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+The trace stops when the call is made, and a call that its owner or its cancellation gives up rejects with the message `The call "debug.stopTraceAsync" was cancelled.`. A trace that the call gave up before its write started is not written, while a write that already runs still completes, since the I/O pool cannot take it back. The file is JSON, which the profilers of browsers and trace viewers open. A job, a read or a decode that still runs when the trace stops is in the file as a span that began and has not ended, which trace viewers draw up to the end of the trace.
 
 ```lua
 local async = require('async')
@@ -627,6 +634,8 @@ Captures the next frames of the GPU. It returns a promise that resolves with `{p
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `frames` | integer | `1` | The number of frames that the capture records. Fewer than 1 raises `A GPU capture records at least 1 frame.`. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 The promise rejects with the table `{code, message}`, which `await` returns as its third value:
 
@@ -635,6 +644,7 @@ The promise rejects with the table `{code, message}`, which `await` returns as i
 | `unsupported` | The GPU device has no capture tool. The message says what is missing and how to get it, such as `RenderDoc is not loaded into the app. Launch the app from RenderDoc, through its "Launch Application" panel or "renderdoccmd capture", which loads it before the graphics API starts, and capture again.` |
 | `busy` | A capture records already, with `A GPU capture is already recording. Wait for it to end before capturing again.`. |
 | `failed` | The capture tool refused to start or wrote no file, with its reason, which the log shows too. |
+| `cancelled` | The owner or the cancellation gave the call up first, with `The call "debug.captureGpuAsync" was cancelled.`. The capture still records its frames and writes its file, whose path the log shows, since a capture tool cannot stop halfway. |
 
 An unknown option raises `Unknown option "<key>".`.
 

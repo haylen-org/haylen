@@ -54,8 +54,8 @@ class StorageBinding final {
     [[nodiscard]] static Pusher pushJson(haylen::core::Json value);
     [[nodiscard]] static Pusher pushInfos(std::vector<haylen::storage::SaveSlots::Info> infos);
 
-    // Queues work with the other storage operations on the I/O pool and pushes a promise that settles on the frame thread with the value that the pusher returned by `work` pushes, or rejects with what `work` or the pusher threw. A durable operation flushes user storage before it settles.
-    static int queue(lua_State* L, bool durable, std::function<Pusher()> work);
+    // Queues work with the other storage operations on the I/O pool and pushes a promise that settles on the frame thread with the value that the pusher returned by `work` pushes, or rejects with what `work` or the pusher threw. A durable operation flushes user storage before it settles. The `owner` and the `cancel` of the options at index give the call up, while the operation that reached the queue still runs to its end.
+    static int queue(lua_State* L, int options, std::string_view function, bool durable, std::function<Pusher()> work);
 
     // Pushes the result on the main thread `L` and resolves the promise with it, or rejects the promise with the error the pusher raised.
     static void settle(lua_State* L, const lua::Promise& promise, const Pusher& pushResult);

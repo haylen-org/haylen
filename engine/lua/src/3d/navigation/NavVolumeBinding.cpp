@@ -21,6 +21,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -42,7 +43,7 @@ int NavVolumeBinding::build(lua_State* L) {
 // The bake reads a copy of the geometry, so the app may change its geometry while the bake runs.
 int NavVolumeBinding::buildAsync(lua_State* L) {
     const haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 1);
-    const haylen::navigation3d::NavVolume3D::Settings settings = NavigationOptions::readVolumeSettings(L, 2);
+    const haylen::navigation3d::NavVolume3D::Settings settings = NavigationOptions::readVolumeSettings(L, 2, lua::Promise::kTieOptions);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 
@@ -51,6 +52,7 @@ int NavVolumeBinding::buildAsync(lua_State* L) {
         settleBuild(promise, std::move(result));
     });
     // clang-format on
+    promise.tie(L, 2, "navigation3d.buildVolumeAsync");
     promise.push(L);
     return 1;
 }
@@ -101,10 +103,10 @@ int NavVolumeBinding::findPath(lua_State* L) {
     return 1;
 }
 
-// Searches on the task pool with `findPathAsync(start, goal[, options])` and returns a promise of what `findPath` returns.
+// Searches on the task pool with `findPathAsync(start, goal[, options])`, whose options also take `owner` and `cancel`, and returns a promise of what `findPath` returns.
 int NavVolumeBinding::findPathAsync(lua_State* L) {
     const VolumeHandle& self = check(L);
-    const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4);
+    const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4, {lua::Promise::kTieOptions});
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 
@@ -113,6 +115,7 @@ int NavVolumeBinding::findPathAsync(lua_State* L) {
         settlePath(promise, std::move(result));
     });
     // clang-format on
+    promise.tie(L, 4, "volume:findPathAsync");
     promise.push(L);
     return 1;
 }

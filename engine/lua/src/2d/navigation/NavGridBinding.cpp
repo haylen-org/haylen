@@ -59,14 +59,14 @@ haylen::navigation2d::Grid::Cell NavGridBinding::readCell(lua_State* L, int firs
     return {lua::Stack::read<int>(L, first), lua::Stack::read<int>(L, first + 1)};
 }
 
-haylen::navigation2d::GridSearch::Options NavGridBinding::readPathOptions(lua_State* L, int index) {
+haylen::navigation2d::GridSearch::Options NavGridBinding::readPathOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::navigation2d::GridSearch::Options options;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kPathFields});
+    lua::Table::checkFields(L, index, {kPathFields, extra});
     lua::Table::readField(L, index, "diagonal", options.diagonal);
     lua::Table::readField(L, index, "smooth", options.smooth);
     lua::Table::readField(L, index, "heuristic", options.heuristic);
@@ -75,11 +75,11 @@ haylen::navigation2d::GridSearch::Options NavGridBinding::readPathOptions(lua_St
     return options;
 }
 
-bool NavGridBinding::readDiagonal(lua_State* L, int index) {
+bool NavGridBinding::readDiagonal(lua_State* L, int index, std::span<const std::string_view> extra) {
     bool diagonal = true;
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kMapFields});
+        lua::Table::checkFields(L, index, {kMapFields, extra});
         lua::Table::readField(L, index, "diagonal", diagonal);
     }
 
@@ -240,7 +240,7 @@ int NavGridBinding::estimate(lua_State* L) {
 // Finds a path with `findPath(startX, startY, goalX, goalY[, options])` and returns its cells and cost, or `nil` when there is none.
 int NavGridBinding::findPath(lua_State* L) {
     ScriptedGrid& self = lua::Userdata::check<ScriptedGrid>(L, 1);
-    const std::span<const haylen::navigation2d::Grid::Cell> path = self.search.findPath(self.grid, readCell(L, 2), readCell(L, 4), readPathOptions(L, 6));
+    const std::span<const haylen::navigation2d::Grid::Cell> path = self.search.findPath(self.grid, readCell(L, 2), readCell(L, 4), readPathOptions(L, 6, {}));
     pushPath(L, path);
 
     if (path.empty()) {
@@ -255,7 +255,7 @@ int NavGridBinding::findPath(lua_State* L) {
 int NavGridBinding::findPathAsync(lua_State* L) {
     const haylen::navigation2d::Grid::Cell start = readCell(L, 2);
     const haylen::navigation2d::Grid::Cell goal = readCell(L, 4);
-    const haylen::navigation2d::GridSearch::Options options = readPathOptions(L, 6);
+    const haylen::navigation2d::GridSearch::Options options = readPathOptions(L, 6, lua::Promise::kTieOptions);
     haylen::navigation2d::GridSearch::requireValid(check(L), options);
     const std::shared_ptr<const haylen::navigation2d::Grid> grid = snapshotOf(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -270,6 +270,7 @@ int NavGridBinding::findPathAsync(lua_State* L) {
         promise.settle(std::move(result), &pushPath);
     });
     // clang-format on
+    promise.tie(L, 6, "grid:findPathAsync");
     promise.push(L);
     return 1;
 }
@@ -314,7 +315,7 @@ int NavGridBinding::raycast(lua_State* L) {
 int NavGridBinding::dijkstraMap(lua_State* L) {
     const haylen::navigation2d::Grid& grid = check(L);
     const std::vector<haylen::navigation2d::DijkstraMap::Source> sources = readSources(L, 2);
-    const bool diagonal = readDiagonal(L, 3);
+    const bool diagonal = readDiagonal(L, 3, {});
     haylen::navigation2d::DijkstraMap& map = pushOwned<haylen::navigation2d::DijkstraMap>(L, 1);
     map.compute(grid, sources, diagonal);
     return 1;
@@ -323,7 +324,7 @@ int NavGridBinding::dijkstraMap(lua_State* L) {
 // Returns a promise for the map of `dijkstraMap`, computed on the snapshot of the grid in the background.
 int NavGridBinding::dijkstraMapAsync(lua_State* L) {
     std::vector<haylen::navigation2d::DijkstraMap::Source> sources = readSources(L, 2);
-    const bool diagonal = readDiagonal(L, 3);
+    const bool diagonal = readDiagonal(L, 3, lua::Promise::kTieOptions);
     haylen::navigation2d::DijkstraMap::requireValid(sources);
     const std::shared_ptr<const haylen::navigation2d::Grid> grid = snapshotOf(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -339,6 +340,7 @@ int NavGridBinding::dijkstraMapAsync(lua_State* L) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on
+    promise.tie(L, 3, "grid:dijkstraMapAsync");
     promise.push(L);
     return 1;
 }
@@ -347,7 +349,7 @@ int NavGridBinding::dijkstraMapAsync(lua_State* L) {
 int NavGridBinding::flowField(lua_State* L) {
     const haylen::navigation2d::Grid& grid = check(L);
     const std::vector<haylen::navigation2d::Grid::Cell> goals = lua::Stack::read<std::vector<haylen::navigation2d::Grid::Cell>>(L, 2);
-    const bool diagonal = readDiagonal(L, 3);
+    const bool diagonal = readDiagonal(L, 3, {});
     haylen::navigation2d::FlowField& field = pushOwned<haylen::navigation2d::FlowField>(L, 1);
     field.compute(grid, goals, diagonal);
     return 1;
@@ -356,7 +358,7 @@ int NavGridBinding::flowField(lua_State* L) {
 // Returns a promise for the field of `flowField`, computed on the snapshot of the grid in the background.
 int NavGridBinding::flowFieldAsync(lua_State* L) {
     std::vector<haylen::navigation2d::Grid::Cell> goals = lua::Stack::read<std::vector<haylen::navigation2d::Grid::Cell>>(L, 2);
-    const bool diagonal = readDiagonal(L, 3);
+    const bool diagonal = readDiagonal(L, 3, lua::Promise::kTieOptions);
     const std::shared_ptr<const haylen::navigation2d::Grid> grid = snapshotOf(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
@@ -371,19 +373,20 @@ int NavGridBinding::flowFieldAsync(lua_State* L) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on
+    promise.tie(L, 3, "grid:flowFieldAsync");
     promise.push(L);
     return 1;
 }
 
 // Reads `{clusterSize = 16, diagonal = true}`, where `nil` gives the defaults.
-haylen::navigation2d::HierarchicalPathfinder::Options NavGridBinding::readHierarchyOptions(lua_State* L, int index) {
+haylen::navigation2d::HierarchicalPathfinder::Options NavGridBinding::readHierarchyOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::navigation2d::HierarchicalPathfinder::Options options;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kHierarchyFields});
+    lua::Table::checkFields(L, index, {kHierarchyFields, extra});
     lua::Table::readField(L, index, "clusterSize", options.clusterSize);
     lua::Table::readField(L, index, "diagonal", options.diagonal);
     return options;
@@ -392,13 +395,13 @@ haylen::navigation2d::HierarchicalPathfinder::Options NavGridBinding::readHierar
 // Builds a hierarchical path finder over the grid with `hierarchicalPathfinder([options])`.
 int NavGridBinding::hierarchicalPathfinder(lua_State* L) {
     const haylen::navigation2d::Grid& grid = check(L);
-    pushOwned<haylen::navigation2d::HierarchicalPathfinder>(L, 1, grid, readHierarchyOptions(L, 2));
+    pushOwned<haylen::navigation2d::HierarchicalPathfinder>(L, 1, grid, readHierarchyOptions(L, 2, {}));
     return 1;
 }
 
 // Returns a promise for the path finder of `hierarchicalPathfinder`, built from the snapshot of the grid in the background.
 int NavGridBinding::hierarchicalPathfinderAsync(lua_State* L) {
-    const haylen::navigation2d::HierarchicalPathfinder::Options options = readHierarchyOptions(L, 2);
+    const haylen::navigation2d::HierarchicalPathfinder::Options options = readHierarchyOptions(L, 2, lua::Promise::kTieOptions);
     haylen::navigation2d::HierarchicalPathfinder::requireValid(check(L), options);
     const std::shared_ptr<const haylen::navigation2d::Grid> grid = snapshotOf(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -412,6 +415,7 @@ int NavGridBinding::hierarchicalPathfinderAsync(lua_State* L) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on
+    promise.tie(L, 2, "grid:hierarchicalPathfinderAsync");
     promise.push(L);
     return 1;
 }

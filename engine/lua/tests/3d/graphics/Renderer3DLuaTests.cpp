@@ -139,6 +139,35 @@ TEST_F(Renderer3DLuaTest, CapturesAWorldIntoAnImageInTiles) {
     EXPECT_NE(lua("graphics3d.captureAsync(world, camera, {width = 64, height = 64, tileSize = 100})").find("The tile size of a capture must be a multiple of 64"), std::string::npos);
 }
 
+// A capture that its owner or its cancellation gives up always settles as cancelled, stops drawing its tiles and never stops the app.
+TEST_F(Renderer3DLuaTest, TheOwnerOrTheCancellationGivesUpACapture) {
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    // clang-format off
+    fixture.runLua(R"(
+        async, haylen = require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('shot', graphics3d.captureAsync(world, camera, {width = 300, height = 200, tileSize = 128, owner = owner}))
+        watch('panorama', graphics3d.capturePanoramaAsync(world, camera, {size = 8, cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return failures.shot ~= nil and failures.panorama ~= nil") == "true"; }));
+    EXPECT_EQ(lua("return failures.shot"), "cancelled The call \"graphics3d.captureAsync\" was cancelled.");
+    EXPECT_EQ(lua("return failures.panorama"), "cancelled The call \"graphics3d.capturePanoramaAsync\" was cancelled.");
+    fixture.frames(4);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(lua("graphics3d.captureAsync(world, camera, {width = 64, height = 64, timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
 // A camera names the antialiasing of its view, the built-in temporal, fast approximate and subpixel morphological ones or one with options of its own that joins under a name of its own and leaves with its owner, cuts its history, and an instance teleports without motion, while the options take their checks.
 TEST_F(Renderer3DLuaTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) {
     // clang-format off

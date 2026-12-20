@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -14,7 +15,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -30,7 +31,6 @@
 #include "haylen/lua/modules/AssetsModule.hpp"
 #include "haylen/text/Font.hpp"
 #include "runtime/Owners.hpp"
-#include "varn/async/Promise.h"
 
 namespace haylen::lua::assets {
 
@@ -57,7 +57,7 @@ haylen::core::Json AssetsBinding::readTypeOptions(lua_State* L, int index) {
     lua_newtable(L);
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
-        const bool own = lua_type(L, -2) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, -2) == kOwnerOption;
+        const bool own = lua_type(L, -2) == LUA_TSTRING && std::ranges::find(lua::Promise::kTieOptions, lua::Stack::read<std::string_view>(L, -2)) != lua::Promise::kTieOptions.end();
         if (own) {
             lua_pop(L, 1);
             continue;
@@ -118,10 +118,14 @@ int AssetsBinding::bytes(lua_State* L) {
     return 1;
 }
 
-// Reads a file, or a range of it, off the frame thread and returns a promise of its bytes as a string, which rejects with the reason of a file that is missing or does not come down.
+// Reads a file, or a range of it, off the frame thread and returns a promise of its bytes as a string, which rejects with the reason of a file that is missing or does not come down. A read that the owner or the cancellation gives up still runs to its end on the I/O pool, and its bytes never reach the app.
 int AssetsBinding::bytesAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::string path = lua::Stack::read<std::string>(L, 1);
+    const bool ranged = !lua_isnoneornil(L, 2) && !lua_istable(L, 2);
+    const int options = ranged ? 4 : 2;
+    lua::Promise::checkOptions(L, options);
+
     const lua::Promise promise(engine);
     // clang-format off
     auto settle = [promise](std::vector<std::uint8_t> data, std::string error) {
@@ -133,12 +137,14 @@ int AssetsBinding::bytesAsync(lua_State* L) {
         promise.settle(std::move(result), &pushBytes);
     };
     // clang-format on
-    if (lua_isnoneornil(L, 2)) {
-        engine.getAssets().bytesAsync(path, std::move(settle));
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    if (ranged) {
+        engine.getAssets().bytesAsync(path, lua::Stack::read<std::uint64_t>(L, 2), lua::Stack::read<std::size_t>(L, 3), std::move(settle), cancellation->getLifetime());
     } else {
-        engine.getAssets().bytesAsync(path, lua::Stack::read<std::uint64_t>(L, 2), lua::Stack::read<std::size_t>(L, 3), std::move(settle));
+        engine.getAssets().bytesAsync(path, std::move(settle), cancellation->getLifetime());
     }
 
+    promise.tie(L, options, "assets.bytesAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
 }
@@ -179,27 +185,17 @@ int AssetsBinding::load(lua_State* L) {
     return 1;
 }
 
-// Returns a promise that resolves with the asset, for use with `:await()` inside `async.run` or `async.spawn`. The `owner` of the options cancels the load when it ends, and without one the load takes the default owner, which in development is the module that loads at its top level.
+// Returns a promise that resolves with the asset, for use with `:await()` inside `async.run` or `async.spawn`. The `owner` and the `cancel` of the options cancel the load when they end first, and without an owner the load takes the default owner, which in development is the module that loads at its top level.
 int AssetsBinding::loadAsync(lua_State* L) {
     const std::string path = lua::Stack::read<std::string>(L, 1);
     const std::string type = readType(L, 2, path);
     haylen::core::Json options = haylen::core::Json::object();
-    int owner = 0;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         options = readTypeOptions(L, 3);
-        if (lua_getfield(L, 3, kOwnerOption.data()) != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
-
-    const haylen::core::Lifetime cancellation = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
-    getForms(L).loadAsync(L, type, path, options, cancellation);
+    getForms(L).loadAsync(L, type, path, options, 3);
     return 1;
 }
 
@@ -216,7 +212,7 @@ int AssetsBinding::defineGroup(lua_State* L) {
     return 0;
 }
 
-// Starts loading a group and returns a promise that resolves with the list of failures. The optional function receives progress from 0 to 1 while its owner lives, and without an `owner` it takes the default owner, which in development is the module that preloads at its top level.
+// Starts loading a group and returns a promise that resolves with the list of failures. The optional function receives progress from 0 to 1 while its owner lives, and without an `owner` it takes the default owner, which in development is the module that preloads at its top level. The owner and the cancellation give the call up, while the group goes on loading for the other preloads that wait for it.
 int AssetsBinding::preload(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::string name = lua::Stack::read<std::string>(L, 1);
@@ -228,7 +224,7 @@ int AssetsBinding::preload(lua_State* L) {
     int owner = 0;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kPreloadOptions});
+        lua::Table::checkFields(L, 3, {lua::Promise::kTieOptions});
         if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             owner = lua_gettop(L);
@@ -255,14 +251,14 @@ int AssetsBinding::preload(lua_State* L) {
         // clang-format on
     }
 
-    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    const lua::Promise promise(engine);
     // clang-format off
     engine.getAssets().preload(name, std::move(onProgress), [promise](std::vector<std::string> errors) {
-        promise->resolveCustom([errors = std::move(errors)](lua_State* state) { lua::Stack::push(state, errors); });
+        promise.resolveWith([errors = std::move(errors)](lua_State* state) { lua::Stack::push(state, errors); });
     });
     // clang-format on
-
-    varn::async::Promise::push(L, promise);
+    promise.tie(L, 3, "assets.preloadAsync");
+    promise.push(L);
     return 1;
 }
 
@@ -303,7 +299,7 @@ int AssetsBinding::addSource(lua_State* L) {
     int owner = 0;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kPreloadOptions});
+        lua::Table::checkFields(L, 2, {kSourceOptions});
         if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             owner = lua_gettop(L);

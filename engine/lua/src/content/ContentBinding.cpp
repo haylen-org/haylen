@@ -96,7 +96,7 @@ haylen::content::ContentManager::ProgressCallback ContentBinding::readProgress(l
     int owner = 0;
     if (!lua_isnoneornil(L, index + 1)) {
         luaL_checktype(L, index + 1, LUA_TTABLE);
-        lua::Table::checkFields(L, index + 1, {kOptions});
+        lua::Table::checkFields(L, index + 1, {lua::Promise::kTieOptions});
         if (lua_getfield(L, index + 1, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             owner = lua_gettop(L);
@@ -248,11 +248,15 @@ int ContentBinding::prefetch(lua_State* L) {
         promise.resolve(true);
     });
     // clang-format on
+    promise.tie(L, 3, "content.prefetchAsync");
     promise.push(L);
     return 1;
 }
 
+// The owner and the cancellation give the call up while the check goes on, since `content.cancel` stops every call that waits for it.
 int ContentBinding::check(lua_State* L) {
+    lua::Promise::checkOptions(L, 1);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
@@ -265,10 +269,12 @@ int ContentBinding::check(lua_State* L) {
         promise.resolve(found ? haylen::core::Json{{"generation", found->generation}, {"downloadBytes", found->downloadBytes}} : haylen::core::Json());
     });
     // clang-format on
+    promise.tie(L, 1, "content.checkAsync");
     promise.push(L);
     return 1;
 }
 
+// The owner and the cancellation give the call up while the download goes on, as a check does.
 int ContentBinding::download(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::content::ContentManager::ProgressCallback onProgress = readProgress(L, 1);
@@ -283,6 +289,7 @@ int ContentBinding::download(lua_State* L) {
         promise.resolve(true);
     });
     // clang-format on
+    promise.tie(L, 2, "content.downloadAsync");
     promise.push(L);
     return 1;
 }

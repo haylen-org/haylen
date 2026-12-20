@@ -7,6 +7,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/Rect.hpp"
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::math {
@@ -148,6 +149,25 @@ TEST_F(MathLuaTest, SamplesGridsOfNoiseInOneCall) {
     EXPECT_NE(lua("m.noise2d():sampleGrid({columns = 2, rows = 2, octaves = 40})").find("The option \"octaves\" must be a whole number from 1 to 16."), std::string::npos);
     EXPECT_NE(lua("m.noise2d():sampleGrid({columns = 4, rows = 4, into = require('haylen.collections').newFloatBuffer(8)})").find("The buffer of \"into\" holds 8 floats, fewer than the 16 samples of the grid."), std::string::npos);
     EXPECT_NE(lua("m.noise2d():sampleGridAsync({columns = 2, rows = 2, into = require('haylen.collections').newFloatBuffer(8)})").find("Unknown option \"into\"."), std::string::npos);
+}
+
+// A grid of noise sampled on the task pool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
+TEST_F(MathLuaTest, GivesUpAGridOfNoiseWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        noise = m.noise2d(7)
+        giveUp('noise:sampleGridAsync', 'owner', noise:sampleGridAsync({columns = 32, rows = 32, owner = owner}))
+        giveUp('noise:sampleGridAsync', 'cancel', noise:sampleGridAsync({columns = 32, rows = 32, cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(lua("noise:sampleGridAsync({columns = 2, rows = 2, owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 TEST_F(MathLuaTest, BoundsTheOctavesOfNoise) {

@@ -9,11 +9,21 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
+#include "haylen/lua/Table.hpp"
 #include "varn/async/Promise.h"
 
 namespace haylen::lua {
 
 Promise::Promise(haylen::core::Engine& engine) : promise(std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime())), call(std::make_shared<Cancellation::Call>()) {}
+
+void Promise::checkOptions(lua_State* L, int index) {
+    if (lua_isnoneornil(L, index)) {
+        return;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    Table::checkFields(L, index, {kTieOptions});
+}
 
 bool Promise::isPromise(lua_State* L, int index) {
     return luaL_testudata(L, index, kVarnType) != nullptr;

@@ -348,6 +348,36 @@ TEST_F(VideoTest, ResolvesAnAsynchronousLoadOnceReadyAndEndsWithItsOwner) {
     EXPECT_EQ(plugin.getVideoCount(), 1U);
 }
 
+// A load that its owner or its cancellation gives up releases its video and rejects as cancelled without stopping the app.
+TEST_F(VideoTest, TheOwnerOrTheCancellationGivesUpAnAsynchronousLoad) {
+    // clang-format off
+    fixture.runLua(R"(
+        async, haylen = require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('owned', video.loadAsync('videos/intro.mp4', {owner = owner}))
+        watch('cancelled', video.loadAsync('videos/intro.mp4', {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return failures.owned ~= nil and failures.cancelled ~= nil") == "true"; }));
+    const std::string cancelled = "cancelled The call \"video.loadAsync\" was cancelled.";
+    EXPECT_EQ(fixture.lua("return failures.owned"), cancelled);
+    EXPECT_EQ(fixture.lua("return failures.cancelled"), cancelled);
+    fixture.frames(2);
+    EXPECT_EQ(fixture.engine().getService<haylen::plugins::VideoPlugin>().getVideoCount(), 0U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("video.loadAsync('videos/intro.mp4', {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
 TEST_F(VideoTest, FollowsADecoderWithAClockOfItsOwn) {
     useDecoder({.info = {.duration = 2.0, .width = 8, .height = 4, .sampleRate = 8000, .channels = 1, .clocked = true}});
 

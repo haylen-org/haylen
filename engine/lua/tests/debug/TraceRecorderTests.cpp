@@ -68,6 +68,40 @@ TEST_F(TraceLuaTest, StopsRecordingAfterItsFramesAndWritesTheTraceToAFile) {
     EXPECT_NE(fixture.lua("debugging.startTrace({seconds = 2})").find("Unknown option \"seconds\"."), std::string::npos);
 }
 
+// A write of a trace that its owner or its cancellation gives up rejects as cancelled, and its result never reaches the app.
+TEST_F(TraceLuaTest, TheOwnerOrTheCancellationGivesUpTheWriteOfATrace) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        debugging, async, haylen = require('haylen.debug'), require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        debugging.startTrace()
+        watch('owned', debugging.stopTraceAsync('traces/owned.json', {owner = owner}))
+        debugging.startTrace()
+        watch('cancelled', debugging.stopTraceAsync('traces/cancelled.json', {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.owned ~= nil and failures.cancelled ~= nil") == "true"; }));
+    const std::string cancelled = "cancelled The call \"debug.stopTraceAsync\" was cancelled.";
+    EXPECT_EQ(fixture.lua("return failures.owned"), cancelled);
+    EXPECT_EQ(fixture.lua("return failures.cancelled"), cancelled);
+    fixture.frames(2);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    fixture.runLua("debugging.startTrace()");
+    EXPECT_NE(fixture.lua("debugging.stopTraceAsync('traces/again.json', {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return tostring(debugging.tracing())"), "true");
+}
+
 // The trace records until the decode handed its value back, so the job ran inside it however late a worker took it.
 TEST_F(TraceLuaTest, TracesTheJobsThatRunOffTheFrameThread) {
     test::LuaFixture fixture;

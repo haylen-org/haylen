@@ -613,11 +613,18 @@ scene.push({
 })
 ```
 
-### context:preloadAsync(groups)
+### context:preloadAsync(groups, options)
 
 Loads one [preload group of `haylen.assets`](assets.md#preload-groups), named by a string, or a list of them, and holds the load until all of them loaded. It returns a promise that resolves with `true` once every group loaded, and at once for an empty list. The progress of each group counts in the progress of the load.
 
 An asset of a group that fails fails the load, and the promise rejects with `The asset group "<name>" could not load <path>: <reason>.`, with every failed asset after the first one joined by commas. The load reports that failure itself, so the promise never stops the app when nothing waits for it. A group whose assets are not on the device yet downloads them first, as the [loading guide](../content/loading.md#scenes) describes. A group that is not defined raises `The asset group "<name>" is not defined.`, and a call once the load is over raises `The scene load is over.`.
+
+The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app, while the load still holds until the groups loaded. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local assets = require('haylen.assets')

@@ -13,16 +13,14 @@
 
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
 
-namespace varn::async {
-class Promise;
-}
-
 namespace haylen::core {
 class Engine;
-}
+class Lifetime;
+} // namespace haylen::core
 
 namespace haylen::lua {
 
@@ -52,14 +50,14 @@ class GltfBinding final {
 
     static int open(lua_State* L);
 
-    // Reads a document with `gltf.read(path)`, which fails for a file that is not on the device yet, and with `gltf.readAsync(path)`, which brings the file and the files beside it onto the device first and reads on the I/O pool and the task pool.
+    // Reads a document with `gltf.read(path)`, which fails for a file that is not on the device yet, and with `gltf.readAsync(path[, {owner, cancel}])`, which brings the file and the files beside it onto the device first and reads on the I/O pool and the task pool.
     static int read(lua_State* L);
     static int readAsync(lua_State* L);
 
     // The steps of `readAsync` after the file is on the device: opening it on the I/O pool, bringing the files beside it and loading them on the I/O pool, and checking the data on the task pool.
-    static void openAsync(haylen::core::Engine& engine, const std::shared_ptr<varn::async::Promise>& promise, const std::string& path);
-    static void loadAsync(haylen::core::Engine& engine, const std::shared_ptr<varn::async::Promise>& promise, const SharedReader& reader);
-    static void finishAsync(haylen::core::Engine& engine, const std::shared_ptr<varn::async::Promise>& promise, const SharedReader& reader);
+    static void openAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path);
+    static void loadAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
+    static void finishAsync(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
 
     static int graphField(lua_State* L);
     static int readAccessor(lua_State* L);

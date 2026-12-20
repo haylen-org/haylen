@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <span>
 #include <string_view>
 
 #include "haylen/core/Connection.hpp"
@@ -57,8 +58,8 @@ class VideoBinding final {
     static constexpr std::array<std::string_view, 8> kLoadOptions{"bus", "volume", "muted", "loop", "rate", "autoplay", "processMode", "owner"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 
-    // Makes the video of the file or the path at index 1 with the options at index 2. A path loads its asset at once, or in the background with `background`, which downloads a file that is not on the device first.
-    [[nodiscard]] static std::shared_ptr<haylen::graphics::Video> create(lua_State* L, bool background);
+    // Makes the video of the file or the path at index 1 with the options at index 2, which may also hold the keys of `extraFields`, such as the `cancel` of a load in the background. A path loads its asset at once, or in the background with `background`, which downloads a file that is not on the device first.
+    [[nodiscard]] static std::shared_ptr<haylen::graphics::Video> create(lua_State* L, bool background, std::span<const std::string_view> extraFields);
 
     static int load(lua_State* L);
     static int loadAsync(lua_State* L);

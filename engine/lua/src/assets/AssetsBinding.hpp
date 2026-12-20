@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -25,9 +24,8 @@ class AssetsBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 1> kPreloadOptions{"owner"};
     static constexpr std::array<std::string_view, 2> kSourceFields{"isLocal", "acquire"};
-    static constexpr std::string_view kOwnerOption = "owner";
+    static constexpr std::array<std::string_view, 1> kSourceOptions{"owner"};
 
     [[nodiscard]] static haylen::assets::Manager& getAssets(lua_State* L);
     [[nodiscard]] static const lua::modules::AssetsModule& getForms(lua_State* L);

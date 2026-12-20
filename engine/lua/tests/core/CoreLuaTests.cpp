@@ -176,6 +176,37 @@ TEST(CoreLuaTest, ReadsWhatAnAppPackageSaysAboutItself) {
     EXPECT_NE(read.find("The app package could not be read. No app package is at"), std::string::npos);
 }
 
+// A read of an app package that its owner or its cancellation gives up rejects as cancelled, and its result never reaches the app.
+TEST(CoreLuaTest, TheOwnerOrTheCancellationGivesUpTheReadOfAnAppPackage) {
+    test::TemporaryDirectory guest;
+    guest.write("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})");
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        async, haylen = require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('owned', haylen.packageInfoAsync(')" + guest.getPath().generic_string() + R"(', {owner = owner}))
+        watch('cancelled', haylen.packageInfoAsync(')" + guest.getPath().generic_string() + R"(', {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.owned ~= nil and failures.cancelled ~= nil") == "true"; }));
+    const std::string cancelled = "cancelled The call \"haylen.packageInfoAsync\" was cancelled.";
+    EXPECT_EQ(fixture.lua("return failures.owned"), cancelled);
+    EXPECT_EQ(fixture.lua("return failures.cancelled"), cancelled);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("haylen.packageInfoAsync('guest', {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
 TEST(CoreLuaTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.video"], "choose": {"haylen.net.Net": "haylen.net"}}})"}});
     fixture.runLua("haylen = require('haylen')");

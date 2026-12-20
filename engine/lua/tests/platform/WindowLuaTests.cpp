@@ -167,6 +167,35 @@ TEST(WindowLuaTest, PutsTheMouseInEachModeOrSaysWhyNot) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A call of the window that its owner or its cancellation gives up rejects as cancelled, while the request it made of the system stays.
+TEST(WindowLuaTest, TheOwnerOrTheCancellationGivesUpACallOfTheWindow) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        window, async, haylen = require('haylen.window'), require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('mouse', window.setMouseModeAsync('locked', {owner = owner}))
+        watch('fullscreen', window.setFullscreenAsync(true, {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.mouse ~= nil and failures.fullscreen ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return failures.mouse"), "cancelled The call \"window.setMouseModeAsync\" was cancelled.");
+    EXPECT_EQ(fixture.lua("return failures.fullscreen"), "cancelled The call \"window.setFullscreenAsync\" was cancelled.");
+    EXPECT_EQ(fixture.lua("return window.mouseMode()"), "locked");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("window.setKeepScreenOnAsync(true, {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
 // The external displays connect as haylen.json asks at every start, so a restarted app keeps them, and an app that leaves the key out lets them mirror it.
 TEST(WindowLuaTest, LetsExternalDisplaysConnectAsHaylenJsonAsks) {
     {

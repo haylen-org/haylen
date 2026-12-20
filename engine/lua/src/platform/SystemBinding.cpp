@@ -83,19 +83,25 @@ int SystemBinding::timeZone(lua_State* L) {
 
 // Returns a promise that resolves on a later frame with the text on the clipboard.
 int SystemBinding::clipboard(lua_State* L) {
+    lua::Promise::checkOptions(L, 1);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     engine.getSystem().readClipboard([&engine, promise](haylen::platform::SystemAnswer answer, std::string text) { SystemAnswerBinding::settle(engine, promise, answer, std::move(text)); });
+    promise.tie(L, 1, "system.readClipboardAsync");
     promise.push(L);
     return 1;
 }
 
-// Returns a promise that resolves on a later frame once the text reached the clipboard.
+// Returns a promise that resolves on a later frame once the text reached the clipboard. A write that the owner or the cancellation gives up may still reach the clipboard, since the system cannot take it back.
 int SystemBinding::setClipboard(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const auto text = lua::Stack::read<std::string_view>(L, 1);
+    lua::Promise::checkOptions(L, 2);
+
     const lua::Promise promise(engine);
     engine.getSystem().setClipboard(text, [&engine, promise](haylen::platform::SystemAnswer answer) { SystemAnswerBinding::settle(engine, promise, answer); });
+    promise.tie(L, 2, "system.writeClipboardAsync");
     promise.push(L);
     return 1;
 }

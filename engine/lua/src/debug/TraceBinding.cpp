@@ -11,6 +11,8 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -50,9 +52,11 @@ int TraceBinding::tracing(lua_State* L) {
     return 1;
 }
 
-// Stops the trace with `stopTraceAsync(path)` and writes it to user storage on the I/O pool, resolving with `{path, spans, dropped}`.
+// Stops the trace with `stopTraceAsync(path, {owner, cancel})` and writes it to user storage on the I/O pool, resolving with `{path, spans, dropped}`. A call that the owner or the cancellation gives up before the write starts writes nothing, and a write that already runs completes without reaching the app.
 int TraceBinding::stopTraceAsync(lua_State* L) {
     std::string path = lua::Stack::read<std::string>(L, 1);
+    lua::Promise::checkOptions(L, 2);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     std::shared_ptr<haylen::debug::TraceRecorder> trace = engine.getService<haylen::plugins::DebugPlugin>().stopTrace();
     if (!trace) {
@@ -60,17 +64,22 @@ int TraceBinding::stopTraceAsync(lua_State* L) {
     }
 
     const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     haylen::storage::UserStorage& files = engine.getStorage();
     // clang-format off
-    engine.getJobs().schedule([promise, &files, path = std::move(path), trace = std::move(trace)] {
-        try {
-            files.writeText(path, trace->toJson());
-            promise.resolve({{"path", path}, {"spans", trace->size()}, {"dropped", trace->getDropped()}});
-        } catch (const std::exception& error) {
-            promise.reject(error.what());
+    engine.getJobs().run([&files, path = std::move(path), trace = std::move(trace)] {
+        files.writeText(path, trace->toJson());
+        return haylen::core::Json{{"path", path}, {"spans", trace->size()}, {"dropped", trace->getDropped()}};
+    }, [promise](haylen::core::JobSystem::Result<haylen::core::Json> result) {
+        if (!result.isOk()) {
+            promise.reject(result.error);
+            return;
         }
-    }, {.pool = haylen::core::JobSystem::Pool::Io});
+
+        promise.resolve(std::move(*result.value));
+    }, {.owner = cancellation->getLifetime(), .pool = haylen::core::JobSystem::Pool::Io});
     // clang-format on
+    promise.tie(L, 2, "debug.stopTraceAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
 }

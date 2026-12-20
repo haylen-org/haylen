@@ -279,12 +279,12 @@ TEST_F(AssetsManagerTest, CancelsALoadOfLuaWhenItsOwnerEnds) {
     fixture.runLua(R"(
         require('async').spawn(function()
             local value, message, failure = pending:await()
-            result = table.concat({tostring(value), failure.code, failure.data.path, tostring(message == failure.message)}, ' ')
+            result = table.concat({tostring(value), failure.code, message, tostring(message == failure.message)}, ' ')
         end)
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return result ~= nil") == "true"; }));
-    EXPECT_EQ(fixture.lua("return result"), "nil cancelled levels/one.slow true");
+    EXPECT_EQ(fixture.lua("return result"), "nil cancelled The call \"assets.loadAsync\" was cancelled. true");
     EXPECT_EQ(slow.stage->load(), SlowLoad::Stage::Decoding);
 
     slow.stage->store(SlowLoad::Stage::Released);

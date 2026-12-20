@@ -24,13 +24,13 @@ namespace haylen::lua::graphics3d {
 using haylen::graphics3d::MeshData3D;
 using haylen::graphics3d::MeshTools3D;
 
-bool MeshTools3DBinding::takeOptions(lua_State* L, int index, std::span<const std::string_view> fields) {
+bool MeshTools3DBinding::takeOptions(lua_State* L, int index, std::span<const std::string_view> fields, std::span<const std::string_view> extra) {
     if (lua_isnoneornil(L, index)) {
         return false;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {fields});
+    lua::Table::checkFields(L, index, {fields, extra});
     return true;
 }
 
@@ -48,7 +48,7 @@ void MeshTools3DBinding::pushResult(lua_State* L, const MeshData3D& data) {
     lua::Userdata::emplace<MeshData3D>(L, data);
 }
 
-template <typename Work> int MeshTools3DBinding::pushAsync(lua_State* L, Work work) {
+template <typename Work> int MeshTools3DBinding::pushAsync(lua_State* L, int options, std::string_view function, Work work) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 
@@ -57,6 +57,7 @@ template <typename Work> int MeshTools3DBinding::pushAsync(lua_State* L, Work wo
         promise.settle(std::move(result), &MeshTools3DBinding::pushResult);
     });
     // clang-format on
+    promise.tie(L, options, function);
     promise.push(L);
     return 1;
 }
@@ -74,18 +75,18 @@ std::vector<MeshData3D> MeshTools3DBinding::readMeshes(lua_State* L, int index) 
     return meshes;
 }
 
-MeshTools3D::WeldOptions MeshTools3DBinding::readWeld(lua_State* L, int index) {
+MeshTools3D::WeldOptions MeshTools3DBinding::readWeld(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::WeldOptions options;
-    if (takeOptions(L, index, kWeldFields)) {
+    if (takeOptions(L, index, kWeldFields, extra)) {
         lua::Table::readField(L, index, "tolerance", options.tolerance);
         lua::Table::readField(L, index, "attributeTolerance", options.attributeTolerance);
     }
     return options;
 }
 
-MeshTools3D::SimplifyOptions MeshTools3DBinding::readSimplify(lua_State* L, int index) {
+MeshTools3D::SimplifyOptions MeshTools3DBinding::readSimplify(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::SimplifyOptions options;
-    if (takeOptions(L, index, kSimplifyFields)) {
+    if (takeOptions(L, index, kSimplifyFields, extra)) {
         lua::Table::readField(L, index, "ratio", options.ratio);
         lua::Table::readField(L, index, "maxError", options.maxError);
         lua::Table::readField(L, index, "absoluteError", options.absoluteError);
@@ -94,9 +95,9 @@ MeshTools3D::SimplifyOptions MeshTools3DBinding::readSimplify(lua_State* L, int 
     return options;
 }
 
-MeshTools3D::LodOptions MeshTools3DBinding::readLods(lua_State* L, int index) {
+MeshTools3D::LodOptions MeshTools3DBinding::readLods(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::LodOptions options;
-    if (takeOptions(L, index, kLodFields)) {
+    if (takeOptions(L, index, kLodFields, extra)) {
         lua::Table::readField(L, index, "levels", options.levels);
         lua::Table::readField(L, index, "ratio", options.ratio);
         lua::Table::readField(L, index, "maxError", options.maxError);
@@ -106,27 +107,27 @@ MeshTools3D::LodOptions MeshTools3DBinding::readLods(lua_State* L, int index) {
     return options;
 }
 
-MeshTools3DBinding::Subdivide MeshTools3DBinding::readSubdivide(lua_State* L, int index) {
+MeshTools3DBinding::Subdivide MeshTools3DBinding::readSubdivide(lua_State* L, int index, std::span<const std::string_view> extra) {
     Subdivide options;
-    if (takeOptions(L, index, kSubdivideFields)) {
+    if (takeOptions(L, index, kSubdivideFields, extra)) {
         lua::Table::readField(L, index, "scheme", options.scheme);
         lua::Table::readField(L, index, "iterations", options.iterations);
     }
     return options;
 }
 
-MeshTools3D::BendOptions MeshTools3DBinding::readBend(lua_State* L, int index) {
+MeshTools3D::BendOptions MeshTools3DBinding::readBend(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::BendOptions options;
-    if (takeOptions(L, index, kBendFields)) {
+    if (takeOptions(L, index, kBendFields, extra)) {
         lua::Table::readField(L, index, "offset", options.offset);
         lua::Table::readField(L, index, "stretch", options.stretch);
     }
     return options;
 }
 
-MeshTools3D::UnwrapOptions MeshTools3DBinding::readUnwrap(lua_State* L, int index) {
+MeshTools3D::UnwrapOptions MeshTools3DBinding::readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::UnwrapOptions options;
-    if (takeOptions(L, index, kUnwrapFields)) {
+    if (takeOptions(L, index, kUnwrapFields, extra)) {
         lua::Table::readField(L, index, "resolution", options.resolution);
         lua::Table::readField(L, index, "padding", options.padding);
     }
@@ -141,7 +142,7 @@ int MeshTools3DBinding::merge(lua_State* L) {
 }
 
 int MeshTools3DBinding::weld(lua_State* L) {
-    return pushData(L, MeshTools3D::weld(lua::Userdata::check<MeshData3D>(L, 1), readWeld(L, 2)));
+    return pushData(L, MeshTools3D::weld(lua::Userdata::check<MeshData3D>(L, 1), readWeld(L, 2, {})));
 }
 
 int MeshTools3DBinding::deindex(lua_State* L) {
@@ -205,14 +206,14 @@ int MeshTools3DBinding::interleave(lua_State* L) {
 
 // Returns the simplified data and the error it reached.
 int MeshTools3DBinding::simplify(lua_State* L) {
-    MeshTools3D::Simplified simplified = MeshTools3D::simplify(lua::Userdata::check<MeshData3D>(L, 1), readSimplify(L, 2));
+    MeshTools3D::Simplified simplified = MeshTools3D::simplify(lua::Userdata::check<MeshData3D>(L, 1), readSimplify(L, 2, {}));
     pushData(L, std::move(simplified.mesh));
     lua_pushnumber(L, simplified.error);
     return 2;
 }
 
 int MeshTools3DBinding::generateLods(lua_State* L) {
-    return pushData(L, MeshTools3D::generateLods(lua::Userdata::check<MeshData3D>(L, 1), readLods(L, 2)));
+    return pushData(L, MeshTools3D::generateLods(lua::Userdata::check<MeshData3D>(L, 1), readLods(L, 2, {})));
 }
 
 int MeshTools3DBinding::optimize(lua_State* L) {
@@ -225,7 +226,7 @@ int MeshTools3DBinding::buildMeshlets(lua_State* L) {
     std::size_t maxVertices = 64;
     std::size_t maxTriangles = 124;
     float coneWeight = 0.25F;
-    if (takeOptions(L, 2, kMeshletFields)) {
+    if (takeOptions(L, 2, kMeshletFields, {})) {
         lua::Table::readField(L, 2, "maxVertices", maxVertices);
         lua::Table::readField(L, 2, "maxTriangles", maxTriangles);
         lua::Table::readField(L, 2, "coneWeight", coneWeight);
@@ -255,7 +256,7 @@ int MeshTools3DBinding::buildMeshlets(lua_State* L) {
 }
 
 int MeshTools3DBinding::subdivide(lua_State* L) {
-    const Subdivide options = readSubdivide(L, 2);
+    const Subdivide options = readSubdivide(L, 2, {});
     return pushData(L, MeshTools3D::subdivide(lua::Userdata::check<MeshData3D>(L, 1), options.scheme, options.iterations));
 }
 
@@ -268,7 +269,7 @@ int MeshTools3DBinding::tessellate(lua_State* L) {
 int MeshTools3DBinding::samplePoints(lua_State* L) {
     const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
     MeshTools3D::SampleOptions options;
-    if (takeOptions(L, 2, kSampleFields)) {
+    if (takeOptions(L, 2, kSampleFields, {})) {
         lua::Table::readField(L, 2, "count", options.count);
         lua::Table::readField(L, 2, "seed", options.seed);
         lua::Table::readField(L, 2, "weights", options.weights);
@@ -294,7 +295,7 @@ int MeshTools3DBinding::convexHull(lua_State* L) {
 
 int MeshTools3DBinding::bend(lua_State* L) {
     const haylen::math::Spline3D& curve = lua::Userdata::check<haylen::math::Spline3D>(L, 2);
-    return pushData(L, MeshTools3D::bend(lua::Userdata::check<MeshData3D>(L, 1), curve, readBend(L, 3)));
+    return pushData(L, MeshTools3D::bend(lua::Userdata::check<MeshData3D>(L, 1), curve, readBend(L, 3, {})));
 }
 
 // Changes the data in place and returns the `SculptUndo3D` that `undo` takes to put it back.
@@ -325,7 +326,7 @@ int MeshTools3DBinding::pose(lua_State* L) {
 }
 
 int MeshTools3DBinding::unwrap(lua_State* L) {
-    return pushData(L, MeshTools3D::unwrap(lua::Userdata::check<MeshData3D>(L, 1), readUnwrap(L, 2)));
+    return pushData(L, MeshTools3D::unwrap(lua::Userdata::check<MeshData3D>(L, 1), readUnwrap(L, 2, {})));
 }
 
 // Returns `{cpu = bytes, gpu = bytes}`.
@@ -340,51 +341,55 @@ int MeshTools3DBinding::byteSize(lua_State* L) {
 int MeshTools3DBinding::mergeAsync(lua_State* L) {
     std::vector<MeshData3D> meshes = readMeshes(L, 1);
     auto transforms = lua_isnoneornil(L, 2) ? std::vector<haylen::math::Mat4>{} : lua::Stack::read<std::vector<haylen::math::Mat4>>(L, 2);
-    return pushAsync(L, [meshes = std::move(meshes), transforms = std::move(transforms)] { return MeshTools3D::merge(meshes, transforms); });
+    lua::Promise::checkOptions(L, 3);
+    return pushAsync(L, 3, "meshTools.mergeAsync", [meshes = std::move(meshes), transforms = std::move(transforms)] { return MeshTools3D::merge(meshes, transforms); });
 }
 
 int MeshTools3DBinding::weldAsync(lua_State* L) {
-    const MeshTools3D::WeldOptions options = readWeld(L, 2);
-    return pushAsync(L, [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::weld(data, options); });
+    const MeshTools3D::WeldOptions options = readWeld(L, 2, lua::Promise::kTieOptions);
+    return pushAsync(L, 2, "meshTools.weldAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::weld(data, options); });
 }
 
 // Resolves with the simplified data alone, while `simplify` also returns the error it reached.
 int MeshTools3DBinding::simplifyAsync(lua_State* L) {
-    const MeshTools3D::SimplifyOptions options = readSimplify(L, 2);
-    return pushAsync(L, [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::simplify(data, options).mesh; });
+    const MeshTools3D::SimplifyOptions options = readSimplify(L, 2, lua::Promise::kTieOptions);
+    return pushAsync(L, 2, "meshTools.simplifyAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::simplify(data, options).mesh; });
 }
 
 int MeshTools3DBinding::generateLodsAsync(lua_State* L) {
-    const MeshTools3D::LodOptions options = readLods(L, 2);
-    return pushAsync(L, [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::generateLods(data, options); });
+    const MeshTools3D::LodOptions options = readLods(L, 2, lua::Promise::kTieOptions);
+    return pushAsync(L, 2, "meshTools.generateLodsAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::generateLods(data, options); });
 }
 
 int MeshTools3DBinding::optimizeAsync(lua_State* L) {
-    return pushAsync(L, [data = lua::Userdata::check<MeshData3D>(L, 1)] { return MeshTools3D::optimize(data); });
+    lua::Promise::checkOptions(L, 2);
+    return pushAsync(L, 2, "meshTools.optimizeAsync", [data = lua::Userdata::check<MeshData3D>(L, 1)] { return MeshTools3D::optimize(data); });
 }
 
 int MeshTools3DBinding::subdivideAsync(lua_State* L) {
-    const Subdivide options = readSubdivide(L, 2);
-    return pushAsync(L, [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::subdivide(data, options.scheme, options.iterations); });
+    const Subdivide options = readSubdivide(L, 2, lua::Promise::kTieOptions);
+    return pushAsync(L, 2, "meshTools.subdivideAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::subdivide(data, options.scheme, options.iterations); });
 }
 
 int MeshTools3DBinding::tessellateAsync(lua_State* L) {
     const auto maxEdgeLength = static_cast<float>(luaL_checknumber(L, 2));
-    return pushAsync(L, [data = lua::Userdata::check<MeshData3D>(L, 1), maxEdgeLength] { return MeshTools3D::tessellate(data, maxEdgeLength); });
+    lua::Promise::checkOptions(L, 3);
+    return pushAsync(L, 3, "meshTools.tessellateAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), maxEdgeLength] { return MeshTools3D::tessellate(data, maxEdgeLength); });
 }
 
 int MeshTools3DBinding::convexHullAsync(lua_State* L) {
-    return pushAsync(L, [points = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 1)] { return MeshTools3D::convexHull(points); });
+    lua::Promise::checkOptions(L, 2);
+    return pushAsync(L, 2, "meshTools.convexHullAsync", [points = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 1)] { return MeshTools3D::convexHull(points); });
 }
 
 int MeshTools3DBinding::bendAsync(lua_State* L) {
-    const MeshTools3D::BendOptions options = readBend(L, 3);
-    return pushAsync(L, [data = lua::Userdata::check<MeshData3D>(L, 1), curve = lua::Userdata::check<haylen::math::Spline3D>(L, 2), options] { return MeshTools3D::bend(data, curve, options); });
+    const MeshTools3D::BendOptions options = readBend(L, 3, lua::Promise::kTieOptions);
+    return pushAsync(L, 3, "meshTools.bendAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), curve = lua::Userdata::check<haylen::math::Spline3D>(L, 2), options] { return MeshTools3D::bend(data, curve, options); });
 }
 
 int MeshTools3DBinding::unwrapAsync(lua_State* L) {
-    const MeshTools3D::UnwrapOptions options = readUnwrap(L, 2);
-    return pushAsync(L, [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::unwrap(data, options); });
+    const MeshTools3D::UnwrapOptions options = readUnwrap(L, 2, lua::Promise::kTieOptions);
+    return pushAsync(L, 2, "meshTools.unwrapAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::unwrap(data, options); });
 }
 
 int MeshTools3DBinding::undoVertexCount(lua_State* L) {

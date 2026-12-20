@@ -7,6 +7,7 @@
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -23,6 +24,7 @@
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
@@ -39,15 +41,15 @@ const std::shared_ptr<const CollisionShape3D>& CollisionShape3DBinding::check(lu
     return lua::Userdata::checkShared<const CollisionShape3D>(L, index);
 }
 
-template <typename Geometry> CollisionShape3D::Settings CollisionShape3DBinding::readSettings(lua_State* L, int options, Geometry geometry) {
+template <typename Geometry> CollisionShape3D::Settings CollisionShape3DBinding::readSettings(lua_State* L, int options, Geometry geometry, std::span<const std::string_view> extra) {
     CollisionShape3D::Settings settings;
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
         if constexpr (requires { geometry.convexRadius; }) {
-            lua::Table::checkFields(L, options, {kRoundedFields});
+            lua::Table::checkFields(L, options, {kRoundedFields, extra});
             lua::Table::readField(L, options, "convexRadius", geometry.convexRadius);
         } else {
-            lua::Table::checkFields(L, options, {kDensityFields});
+            lua::Table::checkFields(L, options, {kDensityFields, extra});
         }
 
         lua::Table::readField(L, options, "density", settings.density);
@@ -63,7 +65,7 @@ int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings
 }
 
 // A shape that fails to build rejects the promise with the sentence that says why.
-int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings settings) {
+int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings settings, int options, std::string_view function) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
@@ -71,6 +73,7 @@ int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings 
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const CollisionShape3D>& shape) { push(state, shape); });
     });
     // clang-format on
+    promise.tie(L, options, function);
     promise.push(L);
     return 1;
 }
@@ -115,10 +118,15 @@ std::size_t CollisionShape3DBinding::readGltfNode(lua_State* L, int index) {
     return static_cast<std::size_t>(node);
 }
 
+int CollisionShape3DBinding::findHullOptions(lua_State* L) {
+    return lua::Userdata::test<haylen::gltf::Document>(L, 1) != nullptr ? 3 : 2;
+}
+
 // Takes the points of a float buffer of three numbers for each point or a list of `Vec3` values, or the mesh of a node of a glTF document.
-CollisionShape3D::Settings CollisionShape3DBinding::readHull(lua_State* L) {
+CollisionShape3D::Settings CollisionShape3DBinding::readHull(lua_State* L, std::span<const std::string_view> extra) {
+    const int options = findHullOptions(L);
     if (const haylen::gltf::Document* document = lua::Userdata::test<haylen::gltf::Document>(L, 1)) {
-        return readSettings(L, 3, CollisionShape3D::ConvexHull::fromGltf(*document, readGltfNode(L, 2)));
+        return readSettings(L, options, CollisionShape3D::ConvexHull::fromGltf(*document, readGltfNode(L, 2)), extra);
     }
 
     const std::vector<float> positions = lua::spatial3d::MeshBvhBinding::readPositions(L, 1);
@@ -132,16 +140,21 @@ CollisionShape3D::Settings CollisionShape3DBinding::readHull(lua_State* L) {
         hull.points.push_back({positions[base], positions[base + 1], positions[base + 2]});
     }
 
-    return readSettings(L, 2, std::move(hull));
+    return readSettings(L, options, std::move(hull), extra);
 }
 
 // Makes the hull of the points with `newConvexHull(points[, {density, convexRadius}])` or `newConvexHull(document, node[, {density, convexRadius}])`.
 int CollisionShape3DBinding::newConvexHull(lua_State* L) {
-    return make(L, readHull(L));
+    return make(L, readHull(L, {}));
 }
 
 int CollisionShape3DBinding::newConvexHullAsync(lua_State* L) {
-    return makeAsync(L, readHull(L));
+    return makeAsync(L, readHull(L, lua::Promise::kTieOptions), findHullOptions(L), "physics3d.newConvexHullAsync");
+}
+
+// The options of `newMeshAsync` follow a `MeshBvh` at index 2, and the node of a glTF document or the optional indices at index 3.
+int CollisionShape3DBinding::findMeshOptions(lua_State* L) {
+    return lua::Userdata::test<lua::spatial3d::ScriptedMesh>(L, 1) != nullptr ? 2 : 3;
 }
 
 // Takes a `MeshBvh`, a glTF document and one of its nodes, or the positions and the optional indices that `newMeshBvh` takes, with no options, since a mesh has no mass.
@@ -166,7 +179,10 @@ int CollisionShape3DBinding::newMesh(lua_State* L) {
 }
 
 int CollisionShape3DBinding::newMeshAsync(lua_State* L) {
-    return makeAsync(L, readMesh(L));
+    const int options = findMeshOptions(L);
+    lua::Promise::checkOptions(L, options);
+
+    return makeAsync(L, readMesh(L), options, "physics3d.newMeshAsync");
 }
 
 std::vector<float> CollisionShape3DBinding::readHeights(lua_State* L, int index) {
@@ -214,13 +230,13 @@ std::vector<std::uint32_t> CollisionShape3DBinding::readHoles(lua_State* L, int 
     return holes;
 }
 
-CollisionShape3D::Settings CollisionShape3DBinding::readHeightField(lua_State* L) {
+CollisionShape3D::Settings CollisionShape3DBinding::readHeightField(lua_State* L, std::span<const std::string_view> extra) {
     CollisionShape3D::HeightField field;
     field.heights = readHeights(L, 1);
     field.sampleCount = lua::Stack::read<int>(L, 2);
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kHeightFieldFields});
+        lua::Table::checkFields(L, 3, {kHeightFieldFields, extra});
         lua::Table::readField(L, 3, "scale", field.scale);
         lua::Table::readField(L, 3, "offset", field.offset);
         if (lua_getfield(L, 3, "holes") != LUA_TNIL) {
@@ -235,11 +251,11 @@ CollisionShape3D::Settings CollisionShape3DBinding::readHeightField(lua_State* L
 
 // Makes a terrain with `newHeightField(heights, sampleCount[, {scale, offset, holes}])`, whose heights fill `sampleCount` rows of `sampleCount` samples along `x`, from a float buffer or a list of numbers, and whose holes list the samples without collision.
 int CollisionShape3DBinding::newHeightField(lua_State* L) {
-    return make(L, readHeightField(L));
+    return make(L, readHeightField(L, {}));
 }
 
 int CollisionShape3DBinding::newHeightFieldAsync(lua_State* L) {
-    return makeAsync(L, readHeightField(L));
+    return makeAsync(L, readHeightField(L, lua::Promise::kTieOptions), 3, "physics3d.newHeightFieldAsync");
 }
 
 // Makes the half space under a plane with `newPlane(normal, distance[, {halfExtent}])`, where `distance` is how far the plane lies from the origin along its normal.

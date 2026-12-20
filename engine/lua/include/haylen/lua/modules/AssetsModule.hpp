@@ -63,8 +63,8 @@ class AssetsModule final : public Module {
 
     // Load an asset and push it, or push a promise that resolves with it. Throw `std::logic_error` when no module added how the assets of the type reach Lua.
     void load(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options) const;
-    // Pushes the promise of a load in the background, which the end of the cancellation settles with the code `cancelled`.
-    void loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options, haylen::core::Lifetime cancellation) const;
+    // Pushes the promise of a load in the background, which the `owner` and the `cancel` of the options table at index give up with the code `cancelled`, as `Promise::tie` describes.
+    void loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options, int tieOptions) const;
 
   private:
     // Rejects with the one failure shape, whose code is the name of the problem and whose data holds the path of the asset, and a cancellation that the app asked for never stops the app.

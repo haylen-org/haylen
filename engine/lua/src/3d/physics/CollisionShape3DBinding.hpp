@@ -35,21 +35,25 @@ class CollisionShape3DBinding final {
     static constexpr std::array<std::string_view, 1> kCompoundFields{"mutable"};
     static constexpr std::array<std::string_view, 3> kChildFields{"shape", "position", "rotation"};
 
-    // Reads the density and, for a shape with edges to round, the convex radius of the options at the stack index into the settings of the geometry.
-    template <typename Geometry> [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readSettings(lua_State* L, int options, Geometry geometry);
+    // Reads the density and, for a shape with edges to round, the convex radius of the options at the stack index into the settings of the geometry, where `extra` names the other keys the options may hold.
+    template <typename Geometry> [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readSettings(lua_State* L, int options, Geometry geometry, std::span<const std::string_view> extra = {});
 
     // Returns the place in the file of the node table at index, a node of the glTF document at index 1.
     [[nodiscard]] static std::size_t readGltfNode(lua_State* L, int index);
-    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHull(lua_State* L);
+    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHull(lua_State* L, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readMesh(lua_State* L);
-    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHeightField(lua_State* L);
+    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHeightField(lua_State* L, std::span<const std::string_view> extra);
+
+    // Returns the stack index of the options of a hull or a mesh, which follow the arguments of its form.
+    [[nodiscard]] static int findHullOptions(lua_State* L);
+    [[nodiscard]] static int findMeshOptions(lua_State* L);
     [[nodiscard]] static std::vector<haylen::physics3d::CollisionShape3D::Child> readChildren(lua_State* L, int index);
     [[nodiscard]] static std::vector<float> readHeights(lua_State* L, int index);
     [[nodiscard]] static std::vector<std::uint32_t> readHoles(lua_State* L, int index, std::size_t samples);
 
-    // Makes the shape now and pushes it, or makes it on the task pool and pushes a promise of it.
+    // Makes the shape now and pushes it, or makes it on the task pool and pushes a promise of it, which the `owner` and the `cancel` of the options at index give up, under the name of the function.
     static int make(lua_State* L, const haylen::physics3d::CollisionShape3D::Settings& settings);
-    static int makeAsync(lua_State* L, haylen::physics3d::CollisionShape3D::Settings settings);
+    static int makeAsync(lua_State* L, haylen::physics3d::CollisionShape3D::Settings settings, int options, std::string_view function);
 
     static int newSphere(lua_State* L);
     static int newBox(lua_State* L);

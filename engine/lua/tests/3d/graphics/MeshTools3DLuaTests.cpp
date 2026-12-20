@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -60,6 +61,41 @@ TEST_F(MeshTools3DLuaTest, RunsTheSlowToolsOnTheWorkers) {
 
     ASSERT_TRUE(waitFor("done"));
     EXPECT_EQ(lua("return result"), "8 true");
+}
+
+// Every slow tool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
+TEST_F(MeshTools3DLuaTest, GivesUpTheSlowToolsWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        box = graphics3d.primitives.box({tangents = false})
+        rail = m.spline3d({{0, 0, 0}, {1, 1, 0}, {2, 0, 0}})
+        local calls = {
+            mergeAsync = function(options) return tools.mergeAsync({box, box}, nil, options) end,
+            weldAsync = function(options) return tools.weldAsync(box, options) end,
+            simplifyAsync = function(options) return tools.simplifyAsync(box, options) end,
+            generateLodsAsync = function(options) return tools.generateLodsAsync(box, options) end,
+            optimizeAsync = function(options) return tools.optimizeAsync(box, options) end,
+            subdivideAsync = function(options) return tools.subdivideAsync(box, options) end,
+            tessellateAsync = function(options) return tools.tessellateAsync(box, 0.25, options) end,
+            convexHullAsync = function(options) return tools.convexHullAsync({m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0), m.vec3(0, 0, 1)}, options) end,
+            bendAsync = function(options) return tools.bendAsync(box, rail, options) end,
+            unwrapAsync = function(options) return tools.unwrapAsync(box, options) end,
+        }
+        for name, call in pairs(calls) do
+            giveUp('meshTools.' .. name, 'owner', call({owner = owner}))
+            giveUp('meshTools.' .. name, 'cancel', call({cancel = cancellation}))
+        end
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(lua("tools.weldAsync(box, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(lua("tools.optimizeAsync(box, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics3d

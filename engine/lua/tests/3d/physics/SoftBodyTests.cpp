@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::physics3d {
@@ -131,6 +132,27 @@ TEST(SoftBody3DLuaTest, RaisesOnceTheSoftBodyOrItsWorldIsGone) {
     EXPECT_EQ(fixture.lua("rope:destroy() local ok, message = pcall(function() return rope.volume end) return tostring(rope.valid) .. ' ' .. message:match('The 3D soft.*')"), "false The 3D soft body was destroyed.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addSoftBody, world, {shape = shape, stiffness = 1}) return message:match('Unknown.*')"), "Unknown option \"stiffness\".");
     EXPECT_EQ(fixture.lua("world:destroy() local ok, message = pcall(function() return other.awake end) return message:match('The 3D physics.*')"), "The 3D physics world of the soft body was destroyed.");
+}
+
+// The template of a soft body on the task pool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
+TEST(SoftBody3DLuaTest, GivesUpTheTemplateWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::LuaFixture fixture;
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        corners = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}
+        giveUp('physics3d.newSoftBodyShapeAsync', 'owner', physics3d.newSoftBodyShapeAsync({vertices = corners, faces = {1, 2, 3}, owner = owner}))
+        giveUp('physics3d.newSoftBodyShapeAsync', 'cancel', physics3d.newSoftBodyShapeAsync({vertices = corners, faces = {1, 2, 3}, cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("physics3d.newSoftBodyShapeAsync({vertices = corners, faces = {1, 2, 3}, owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::physics3d

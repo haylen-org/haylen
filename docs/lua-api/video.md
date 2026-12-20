@@ -54,7 +54,13 @@ local background = video.load('videos/sea.mp4', {autoplay = true, loop = true, m
 
 ### video.loadAsync(file, options)
 
-Takes the arguments of `video.load` and returns a promise. A path loads the asset `video` of the file in the background, so a file of the content that is not on the device downloads first. The promise resolves with the `Video` once it is ready, or rejects with the reason it failed, such as the error of an asset that did not load. A video that its owner releases before it is ready leaves the promise unsettled, as the tasks of that owner end with it.
+Takes the arguments of `video.load` and returns a promise. A path loads the asset `video` of the file in the background, so a file of the content that is not on the device downloads first. The promise resolves with the `Video` once it is ready, or rejects with the reason it failed, such as the error of an asset that did not load. The `owner` of the options also owns the call, and the options take one key of the call, which `video.load` does not take:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+An owner or a cancellation that ends before the video is ready releases the video, and the promise rejects with the code `cancelled` and the message `The call "video.loadAsync" was cancelled.`, which never stops the app.
 
 ```lua
 local async = require('async')

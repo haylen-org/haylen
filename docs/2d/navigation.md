@@ -249,7 +249,7 @@ scene.push({
 })
 ```
 
-Moving an obstacle marks the mesh as dirty, and the next query rebuilds it. A rebuild costs much more than a query, so move obstacles rarely, such as a door that opens, and keep moving things, such as other characters, to a crowd instead. A large level builds in the background with [`navigation2d.buildNavMeshAsync`](../lua-api/navigation2d.md#navigation2dbuildnavmeshasyncboundary-obstacles).
+Moving an obstacle marks the mesh as dirty, and the next query rebuilds it. A rebuild costs much more than a query, so move obstacles rarely, such as a door that opens, and keep moving things, such as other characters, to a crowd instead. A large level builds in the background with [`navigation2d.buildNavMeshAsync`](../lua-api/navigation2d.md#navigation2dbuildnavmeshasyncboundary-obstacles-options).
 
 ## Steering
 

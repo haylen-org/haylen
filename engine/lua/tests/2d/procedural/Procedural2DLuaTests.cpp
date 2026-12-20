@@ -3,6 +3,7 @@
 #include <chrono>
 #include <string>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::procedural2d {
@@ -206,6 +207,40 @@ TEST_F(Procedural2DLuaTest, TriangulatesAndRelaxesPoints) {
     EXPECT_EQ(lua("return #done[1]"), "5");
     await("procedural2d.relaxAsync(points, {0, 0, 100, 100}, 1)");
     EXPECT_EQ(lua("return #done[1]"), "5");
+}
+
+// The generators that answer a promise give their call up when the owner ends or the cancellation is cancelled first, and the app goes on.
+TEST_F(Procedural2DLuaTest, GivesUpGeneratorsWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        points, bounds = {{0, 0}, {100, 0}, {0, 100}, {100, 100}, {50, 40}}, {0, 0, 100, 100}
+        coast = {{0, 0, 'right'}, {0, 0, 'down'}, {1, 1, 'right'}, {1, 1, 'down'}, {0, 1, 'right'}, {1, 0, 'right'}, {0, 1, 'down'}, {1, 0, 'down'}}
+        local calls = {
+            scatterAsync = function(options) options.region = bounds return procedural2d.scatterAsync(options) end,
+            voronoiAsync = function(options) return procedural2d.voronoiAsync(points, bounds, options) end,
+            relaxAsync = function(options) return procedural2d.relaxAsync(points, bounds, 1, options) end,
+            cellularAutomatonAsync = function(options) options.width, options.height = 20, 20 return procedural2d.cellularAutomatonAsync(options) end,
+            drunkardWalkAsync = function(options) options.width, options.height = 20, 20 return procedural2d.drunkardWalkAsync(options) end,
+            dungeonAsync = function(options) options.width, options.height = 50, 40 return procedural2d.dungeonAsync(options) end,
+            mazeAsync = function(options) options.width, options.height = 5, 5 return procedural2d.mazeAsync(options) end,
+            waveFunctionCollapseAsync = function(options) options.tiles, options.allow = 2, coast return procedural2d.waveFunctionCollapseAsync(options) end,
+        }
+        for name, call in pairs(calls) do
+            giveUp('procedural2d.' .. name, 'owner', call({owner = owner}))
+            giveUp('procedural2d.' .. name, 'cancel', call({cancel = cancellation}))
+        end
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(lua("procedural2d.scatterAsync({region = bounds, owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(lua("procedural2d.relaxAsync(points, bounds, 1, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(lua("procedural2d.mazeAsync({owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 TEST_F(Procedural2DLuaTest, AutotilesByNeighborsAndWangSets) {

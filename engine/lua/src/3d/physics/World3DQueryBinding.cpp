@@ -1,7 +1,9 @@
 #include "3d/physics/World3DQueryBinding.hpp"
 
 #include <functional>
+#include <memory>
 #include <span>
+#include <string_view>
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
@@ -56,14 +58,14 @@ void World3DQueryBinding::readFilterFields(lua_State* L, int index, Filter& filt
     lua_pop(L, 1);
 }
 
-World3DQueryBinding::Filter World3DQueryBinding::readFilter(lua_State* L, int index) {
+World3DQueryBinding::Filter World3DQueryBinding::readFilter(lua_State* L, int index, std::span<const std::string_view> extra) {
     Filter filter;
     if (lua_isnoneornil(L, index)) {
         return filter;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kFilterFields});
+    lua::Table::checkFields(L, index, {kFilterFields, extra});
     readFilterFields(L, index, filter);
     return filter;
 }
@@ -293,17 +295,30 @@ int World3DQueryBinding::raycastBatch(lua_State* L) {
     return 0;
 }
 
-// Casts a batch on the workers with `raycastBatchAsync(batch[, filter])` and returns a promise that resolves with the batch once every ray is cast.
+// Casts a batch on the workers with `raycastBatchAsync(batch[, filter])`, whose filter also takes `owner` and `cancel`, and returns a promise that resolves with the batch once every ray is cast. A world destroyed before the casts reach the frame thread rejects the promise with the code `cancelled`, since the hits name bodies of a world that is gone.
 int World3DQueryBinding::raycastBatchAsync(lua_State* L) {
     World& world = WorldBinding::check(L);
+    const std::weak_ptr<World> held = lua::Userdata::checkShared<World>(L, 1);
     const std::shared_ptr<RayBatch3D>& batch = lua::Userdata::checkShared<RayBatch3D>(L, 2);
-    const Filter filter = readFilter(L, 3);
+    const Filter filter = readFilter(L, 3, lua::Promise::kTieOptions);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     const auto owner = std::make_shared<lua::Reference>(L, 2);
     const std::function<void(lua_State*)> pushBatch = [owner](lua_State* state) { owner->push(state); };
-    world.raycastBatchAsync(batch, filter.get(), [promise, pushBatch] { promise.resolveWith(pushBatch); });
+    const lua::Promise::Failure destroyed{.code = "cancelled", .message = "The call \"world:raycastBatchAsync\" was cancelled because its world was destroyed."};
+    // clang-format off
+    world.raycastBatchAsync(batch, filter.get(), [promise, pushBatch, destroyed, held] {
+        const std::shared_ptr<World> cast = held.lock();
+        if (cast == nullptr || cast->isDestroyed()) {
+            promise.rejectHandled(destroyed);
+            return;
+        }
+
+        promise.resolveWith(pushBatch);
+    });
+    // clang-format on
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, 2, 1);
+    promise.tie(L, 3, "world:raycastBatchAsync");
     promise.push(L);
     return 1;
 }

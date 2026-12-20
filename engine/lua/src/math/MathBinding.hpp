@@ -100,8 +100,8 @@ class MathBinding final {
     static int noiseWarp(lua_State* L);
     [[nodiscard]] static int checkOctaves(int octaves);
 
-    // Reads the grid of `sampleGrid` from the options at index 2, and the buffer of `into` when `into` is allowed and given.
-    [[nodiscard]] static haylen::math::Noise2D::Grid readGrid(lua_State* L, bool intoAllowed, std::shared_ptr<haylen::core::FloatBuffer>& into);
+    // Reads the grid of `sampleGrid` from the options at index 2 with the buffer of `into` when it is given, or the grid of `sampleGridAsync`, whose options take `owner` and `cancel` instead of `into`.
+    [[nodiscard]] static haylen::math::Noise2D::Grid readGrid(lua_State* L, bool asynchronous, std::shared_ptr<haylen::core::FloatBuffer>& into);
     static int noiseSampleGrid(lua_State* L);
     static int noiseSampleGridAsync(lua_State* L);
     static void pushSampledGrid(lua_State* L, const std::shared_ptr<haylen::core::FloatBuffer>& buffer);

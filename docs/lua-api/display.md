@@ -10,7 +10,7 @@ local display = require('haylen.display')
 
 ### display.list()
 
-Returns every display of the device as a list of tables, in the order of the platform, and then the displays that plugins provide, such as the car display of CarPlay. The list always holds at least one display, and the primary one is flagged. A browser lists only the screen of the page until the person lets the page see every screen, which [`display.requestEveryScreenAsync()`](#displayrequesteveryscreenasync) asks for.
+Returns every display of the device as a list of tables, in the order of the platform, and then the displays that plugins provide, such as the car display of CarPlay. The list always holds at least one display, and the primary one is flagged. A browser lists only the screen of the page until the person lets the page see every screen, which [`display.requestEveryScreenAsync()`](#displayrequesteveryscreenasyncoptions) asks for.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ print('The window is on', shown.name, 'at', shown.refreshRate, 'frames per secon
 
 ### display.unlisted()
 
-Returns `true` when the device has displays that `display.list()` leaves out until the person lets the app see every screen. A browser tells that the device has more screens than the page sees before the person lets the page see them, so the app asks with [`display.requestEveryScreenAsync()`](#displayrequesteveryscreenasync) instead of telling the person that there is a single display. Every other platform lists all of its displays and returns `false`. An iPhone or an iPad without [`window.externalDisplays`](../reference/haylen-json.md#window) in `haylen.json` mirrors the app on an external display and tells nothing of it, so it returns `false` too.
+Returns `true` when the device has displays that `display.list()` leaves out until the person lets the app see every screen. A browser tells that the device has more screens than the page sees before the person lets the page see them, so the app asks with [`display.requestEveryScreenAsync()`](#displayrequesteveryscreenasyncoptions) instead of telling the person that there is a single display. Every other platform lists all of its displays and returns `false`. An iPhone or an iPad without [`window.externalDisplays`](../reference/haylen-json.md#window) in `haylen.json` mirrors the app on an external display and tells nothing of it, so it returns `false` too.
 
 ```lua
 local display = require('haylen.display')
@@ -62,7 +62,7 @@ if #display.list() == 1 and display.unlisted() then
 end
 ```
 
-### display.requestEveryScreenAsync()
+### display.requestEveryScreenAsync(options)
 
 Asks to list every display of the device and returns a Varn promise that resolves on a later frame, with nothing, once `display.list()` holds them. Only a browser asks: it shows every screen to a page once the person allows it through the Window Management API, which Chrome and Edge offer, and it asks the person only shortly after a click or a key, so an app asks from a button. The screens that the answer adds reach the app as `displayConnected` events too. A refusal of the person rejects with the code `'denied'`, and a browser without the API, outside a secure context or without the feature `window-management` of the permissions policy of the page rejects with the code `'unsupported'`, whose `data.missing` names what the page lacks. Every other platform lists every display already and resolves at once.
 
@@ -70,6 +70,13 @@ Asks to list every display of the device and returns a Varn promise that resolve
 | --- | --- |
 | Web | The prompt of `getScreenDetails`, which a page that the person allowed before answers without showing. |
 | Every other platform | Resolves at once, since the list holds every display. |
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "display.requestEveryScreenAsync" was cancelled.`, while the browser keeps its prompt, whose answer still adds the screens that the person allows.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')

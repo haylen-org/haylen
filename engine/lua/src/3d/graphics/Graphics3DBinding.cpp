@@ -44,6 +44,7 @@
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -224,61 +225,52 @@ int Graphics3DBinding::renderGroup(lua_State* L) {
     return 0;
 }
 
-// The capture settles its promise on the frame thread, and a capture whose owner ended never settles it.
+// The capture settles its promise on the frame thread. It draws for a cancellation of its own, which the tie ends when the owner or the cancellation of the call ends first, so the renderer drops it and the tie rejects the promise.
 int Graphics3DBinding::capture(lua_State* L) {
     const std::shared_ptr<haylen::graphics3d::RenderWorld3D>& world = lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 1);
     const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 2);
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kCaptureFields});
+    lua::Table::checkFields(L, 3, {kCaptureFields, lua::Promise::kTieOptions});
     haylen::graphics3d::Renderer3D::CaptureOptions options;
     lua::Table::readField(L, 3, "width", options.width);
     lua::Table::readField(L, 3, "height", options.height);
     lua::Table::readField(L, 3, "tileSize", options.tileSize);
-    const int owner = pushOptionalOwner(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().capture(world, camera, options, [promise](std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
         settleCapture(promise, std::move(drawn), error);
-    }, getLifetime(L, owner));
+    }, cancellation->getLifetime());
     // clang-format on
+    promise.tie(L, 3, "graphics3d.captureAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
 }
 
-// The panorama settles its promise on the frame thread, and a panorama whose owner ended never settles it.
+// The panorama settles its promise on the frame thread and stops as a capture does.
 int Graphics3DBinding::capturePanorama(lua_State* L) {
     const std::shared_ptr<haylen::graphics3d::RenderWorld3D>& world = lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 1);
     const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 2);
     haylen::graphics3d::Renderer3D::PanoramaOptions options;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kPanoramaFields});
+        lua::Table::checkFields(L, 3, {kPanoramaFields, lua::Promise::kTieOptions});
         lua::Table::readField(L, 3, "layout", options.layout);
         lua::Table::readField(L, 3, "size", options.size);
     }
 
-    const int owner = lua_isnoneornil(L, 3) ? lua::Owners::pushDefault(L) : pushOptionalOwner(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().capturePanorama(world, camera, options, [promise](std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
         settleCapture(promise, std::move(drawn), error);
-    }, getLifetime(L, owner));
+    }, cancellation->getLifetime());
     // clang-format on
+    promise.tie(L, 3, "graphics3d.capturePanoramaAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
-}
-
-// The owner of the options at the index, or the default owner in its place, which is pushed and whose index returns, or 0 when there is none.
-int Graphics3DBinding::pushOptionalOwner(lua_State* L, int index) {
-    if (lua_getfield(L, index, "owner") != LUA_TNIL) {
-        lua::Owners::checkOwner(L, -1);
-        return lua_gettop(L);
-    }
-
-    lua_pop(L, 1);
-    return lua::Owners::pushDefault(L);
 }
 
 void Graphics3DBinding::settleCapture(const lua::Promise& promise, std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {

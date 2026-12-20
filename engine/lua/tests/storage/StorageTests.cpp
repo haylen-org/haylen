@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -319,6 +321,40 @@ TEST(StorageLuaTest, RunsAsynchronousOperationsInOrderOnTheIoPool) {
     EXPECT_NE(fixture.lua("storage.writeJsonAsync('bad.json', {callback = print})").find("A function cannot be converted to JSON."), std::string::npos);
     EXPECT_NE(fixture.lua("storage.writeSlotAsync('slot', {}, {print})").find("cannot be converted to JSON"), std::string::npos);
     EXPECT_NE(fixture.lua("storage.readTextAsync()").find("error: "), std::string::npos);
+}
+
+// An operation that its owner or its cancellation gives up rejects as cancelled, while one that reached the queue still runs, so a write still lands.
+TEST(StorageLuaTest, TheOwnerOrTheCancellationGivesUpAQueuedOperation) {
+    test::LuaFixture fixture;
+    std::promise<void> gate;
+    std::shared_future<void> opened = gate.get_future().share();
+    fixture.engine().getService<haylen::plugins::StoragePlugin>().queueOperation([opened] { static_cast<void>(opened.wait_for(std::chrono::seconds(10))); });
+    // clang-format off
+    fixture.runLua(R"(
+        storage, async, haylen = require('haylen.storage'), require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('written', storage.writeTextAsync('notes.txt', 'kept', {owner = owner}))
+        watch('read', storage.readTextAsync('notes.txt', {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    gate.set_value();
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.written ~= nil and failures.read ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return failures.written"), "cancelled The call \"storage.writeTextAsync\" was cancelled.");
+    EXPECT_EQ(fixture.lua("return failures.read"), "cancelled The call \"storage.readTextAsync\" was cancelled.");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return storage.exists('notes.txt')") == "true"; }));
+    EXPECT_EQ(fixture.lua("return storage.readText('notes.txt')"), "kept");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("storage.readTextAsync('notes.txt', {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
 }
 
 // The event tells what the write stored, even when an operation queued after it changed the slot before the frame thread heard of it.

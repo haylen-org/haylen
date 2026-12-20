@@ -140,7 +140,7 @@ events.on('timeZoneChanged', function(change)
 end)
 ```
 
-### system.readClipboardAsync()
+### system.readClipboardAsync(options)
 
 Reads the text on the clipboard of the system. It returns a Varn promise that resolves on a later frame with the text, or with an empty string when the clipboard holds no text. Some systems ask the person before an app reads text that another app wrote, and the promise waits for the answer. A refusal rejects with a [failure](#failures) of the code `'denied'` and the sentence that says why, since the clipboard has no permission of its own to check beforehand. The engine keeps up to 64 KiB of clipboard text on macOS, Windows, Linux and the Apple TV.
 
@@ -151,6 +151,13 @@ Reads the text on the clipboard of the system. It returns a Varn promise that re
 - Browsers read the clipboard only in a secure context, served over https or from localhost. Chromium asks the person the first time, and Safari and Firefox show a paste control at each read. Outside a secure context the promise rejects with the code `'unsupported'`.
 
 A paste of the person into a field of the UI reads the clipboard on its own, without this function.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "system.readClipboardAsync" was cancelled.`, while a question that the system asks the person stays until the person answers.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')
@@ -166,11 +173,18 @@ async.spawn(function()
 end)
 ```
 
-### system.writeClipboardAsync(text)
+### system.writeClipboardAsync(text, options)
 
 Puts `text` on the clipboard of the system. It returns a Varn promise that resolves on a later frame, with nothing once the text reached the clipboard. A `text` that is not a string raises a bad argument error, and bytes of `text` that are not UTF-8 reach the clipboard as U+FFFD.
 
 Desktops, phones, tablets and TVs take the text at once, and an Apple TV keeps it inside the app. A browser writes the clipboard only for a page served over https or from localhost, which has the focus and an input of the person shortly before. Browsers count a key, a press of the mouse and the lift of a finger as such an input, never the touch of a finger, and Safari and Firefox keep it for a short time only. So a copy that a key or a button of the app asks for reaches the clipboard, since a button of [`haylen.ui`](ui.md) runs its action as the finger lifts, while a copy from the moment a finger touches the screen, or without an input of the person, rejects with a [failure](#failures) of the code `'denied'` and the reason of the browser. A page that is no secure context, such as one served over plain http from the address of another machine, has no clipboard in any browser, so the copy rejects with the code `'unsupported'` and a reason that names where the page comes from and says to open it over https or from localhost. Serve the page over https, or reach it as localhost, such as through `adb reverse` on an Android device.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "system.writeClipboardAsync" was cancelled.`, while the text may still reach the clipboard, since the system cannot take a write back.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 ```lua
 local async = require('async')

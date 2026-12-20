@@ -111,6 +111,39 @@ TEST_F(DisplayLuaTest, AsksForEveryScreen) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A request for every screen that its owner or its cancellation gives up rejects as cancelled, while the answer still lists every screen.
+TEST_F(DisplayLuaTest, TheOwnerOrTheCancellationGivesUpARequestForEveryScreen) {
+    test::LuaFixture fixture;
+    fixture.host().setUnlistedDisplays(true);
+    fixture.host().setDisplays(twoDisplays());
+    fixture.host().setEveryScreenAnswer({.state = haylen::platform::SystemAnswer::State::Granted});
+    // clang-format off
+    fixture.runLua(R"(
+        display, async, haylen = require('haylen.display'), require('async'), require('haylen')
+        failures = {}
+        function watch(name, promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                failures[name] = failure and (failure.code .. ' ' .. message) or 'settled'
+            end)
+        end
+        owner, cancellation = {}, haylen.newCancellation()
+        watch('owned', display.requestEveryScreenAsync({owner = owner}))
+        watch('cancelled', display.requestEveryScreenAsync({cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return failures.owned ~= nil and failures.cancelled ~= nil") == "true"; }));
+    const std::string cancelled = "cancelled The call \"display.requestEveryScreenAsync\" was cancelled.";
+    EXPECT_EQ(fixture.lua("return failures.owned"), cancelled);
+    EXPECT_EQ(fixture.lua("return failures.cancelled"), cancelled);
+    EXPECT_EQ(fixture.lua("return #display.list() .. ' ' .. tostring(display.unlisted())"), "2 false");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("display.requestEveryScreenAsync({timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+}
+
 TEST_F(DisplayLuaTest, PublishesEveryDisplayThatConnectsDisconnectsOrChanges) {
     test::LuaFixture fixture;
     fixture.runLua("events = require('haylen.events') heard = {} "
@@ -168,7 +201,7 @@ TEST_F(DisplayLuaTest, GoesFullscreenOnAChosenDisplayInAChosenMode) {
     EXPECT_NE(fixture.lua("window.setFullscreenAsync(true, {display = 'side-id', mode = {width = 800, height = 600, refreshRate = 60}})").find("The display \"side-id\" has no mode of 800 by 600 pixels at 60 frames per second."), std::string::npos);
     EXPECT_NE(fixture.lua("window.setFullscreenAsync(true, {mode = {width = 0, height = 600}})").find("A fullscreen mode needs a positive \"width\" and \"height\" in pixels."), std::string::npos);
     EXPECT_NE(fixture.lua("window.setFullscreenAsync(true, {screen = 1})").find("Unknown option \"screen\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("window.setFullscreenAsync(false, {display = 'main-id'})").find("options only go with true"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setFullscreenAsync(false, {display = 'main-id'})").find("a display or a mode only goes with true"), std::string::npos);
 }
 
 // A window that a window system moves and sizes onto its display a moment after it opened, such as a fullscreen window of Wayland, draws the color of the output meanwhile, which Wayland needs before it places the window, and the output announces itself once the window got there, with its size and scale on that display.

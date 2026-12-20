@@ -190,6 +190,13 @@ print(mesh.tileCount > 0) -- true
 
 Bakes a copy of the geometry with every tile in a job of its own on the task pool, and returns a promise that resolves with the [`NavMesh3D`](#navmesh3d) or rejects with the error of the bake. The geometry may change while the bake runs. Settings out of their range raise at once.
 
+The settings also take two keys of the call, which `navigation3d.build` does not take:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | the [default owner](events.md#owners) | A table or userdata that gives the call up when it ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
+
 ```lua
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
@@ -345,9 +352,16 @@ local ladder = mesh:addLink({10, 0, 4}, {10, 6, 5}, {kind = 'ladder'})
 print(mesh:link(ladder).kind) -- ladder
 ```
 
-### mesh:rebuildAsync(geometry, box)
+### mesh:rebuildAsync(geometry, box, options)
 
 Bakes the tiles that touch the `Box` again from a copy of the geometry, such as after a wall fell, and returns a promise that resolves with `true` once every tile is in place. The links of the geometry stay out, since links belong to the mesh. A box outside the bounds the mesh was baked for raises `The area of a rebuild must touch the bounds that the navigation mesh was baked for.`.
+
+The optional table `options` takes:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | the [default owner](events.md#owners) | A table or userdata that gives the call up when it ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -372,9 +386,16 @@ end
 scene.push(level)
 ```
 
-### mesh:updatedAsync()
+### mesh:updatedAsync(options)
 
 Returns a promise that resolves with `true` once no tile waits for its rebuild, or rejects with the error of a rebuild that failed.
+
+The optional table `options` takes:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | the [default owner](events.md#owners) | A table or userdata that gives the call up when it ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
 
 ### mesh:encode()
 
@@ -586,6 +607,13 @@ print(volume.cellCount > 0) -- true
 
 Bakes a copy of the geometry on the task pool, with the parts of the space side by side, and returns a promise that resolves with the [`NavVolume3D`](#navvolume3d) or rejects with the error of the bake. The geometry may change while the bake runs. Settings out of their range raise at once.
 
+The settings also take two keys of the call, which `navigation3d.buildVolume` does not take:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | the [default owner](events.md#owners) | A table or userdata that gives the call up when it ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
+
 ```lua
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
@@ -625,6 +653,13 @@ print(path.partial, #path.points) -- false, with corners over the ridge
 ### volume:findPathAsync(start, goal, options)
 
 Searches on the task pool with a copy of the filter and returns a promise that resolves with what [`volume:findPath`](#volumefindpathstart-goal-options) returns, so a long search never holds a frame. Options out of their range raise at once.
+
+The options also take two keys of the call, which `volume:findPath` does not take:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | the [default owner](events.md#owners) | A table or userdata that gives the call up when it ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
 
 ```lua
 local m = require('haylen.math')

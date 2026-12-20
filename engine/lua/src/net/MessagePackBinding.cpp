@@ -61,6 +61,8 @@ int MessagePackBinding::decodeMessagePack(lua_State* L) {
 // The bytes are copied once, and the value that the task pool builds reaches Lua on the frame thread.
 int MessagePackBinding::decodeMessagePackAsync(lua_State* L) {
     const std::string_view text = lua::Stack::read<std::string_view>(L, 1);
+    lua::Promise::checkOptions(L, 2);
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     std::vector<std::byte> bytes(text.size());
@@ -74,6 +76,7 @@ int MessagePackBinding::decodeMessagePackAsync(lua_State* L) {
         }
     });
     // clang-format on
+    promise.tie(L, 2, "net.decodeMessagePackAsync");
     promise.push(L);
     return 1;
 }
