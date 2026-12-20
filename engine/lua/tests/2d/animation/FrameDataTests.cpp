@@ -10,6 +10,7 @@
 #include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/Animator.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/graphics/AtlasRegion2D.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -191,34 +192,36 @@ TEST_F(FrameDataTest, PlacesBoxesAndPointsWithTheSprite) {
     animator.play("punch");
     animator.update(0.15F);
     ASSERT_EQ(animator.getFrame(), 1U);
+    ASSERT_NE(animator.getShownFrame(), nullptr);
+    const haylen::graphics2d::AtlasRegion2D region(*animator.getShownFrame());
 
     // The trimmed frame keeps its pivot on the feet, and a flip mirrors it inside the quad.
     haylen::graphics2d::Sprite sprite{.position = {100.0F, 200.0F}};
-    animator.apply(sprite);
+    region.apply(sprite, atlas.getTexture(), animator.pivot);
     EXPECT_EQ(sprite.pivot, haylen::math::Vec2(8.0F / 24.0F, 30.0F / 32.0F));
-    const std::optional<haylen::math::Rect> box = animator.getBox("hit", sprite);
+    const std::optional<haylen::math::Rect> box = region.getBox("hit", sprite);
     ASSERT_TRUE(box.has_value());
     EXPECT_FLOAT_EQ(box->x, 104.0F);
     EXPECT_FLOAT_EQ(box->y, 178.0F);
     EXPECT_FLOAT_EQ(box->width, 10.0F);
 
     sprite.flip.horizontal = true;
-    animator.apply(sprite);
-    const std::optional<haylen::math::Rect> mirrored = animator.getBox("hit", sprite);
+    region.apply(sprite, atlas.getTexture(), animator.pivot);
+    const std::optional<haylen::math::Rect> mirrored = region.getBox("hit", sprite);
     ASSERT_TRUE(mirrored.has_value());
     EXPECT_FLOAT_EQ(mirrored->x, 86.0F);
     EXPECT_FLOAT_EQ(mirrored->getRight(), 96.0F);
 
     // A quarter turn and a double scale turn the hand around the feet.
     sprite.flip.horizontal = false;
-    animator.apply(sprite);
+    region.apply(sprite, atlas.getTexture(), animator.pivot);
     sprite.rotation = std::numbers::pi_v<float> * 0.5F;
     sprite.scale = {2.0F, 2.0F};
-    const std::optional<haylen::math::Vec2> hand = animator.getPoint("hand", sprite);
+    const std::optional<haylen::math::Vec2> hand = region.getPoint("hand", sprite);
     ASSERT_TRUE(hand.has_value());
     EXPECT_NEAR(hand->x, 100.0F + 32.0F, 1.0e-3F);
     EXPECT_NEAR(hand->y, 200.0F + 8.0F, 1.0e-3F);
-    EXPECT_FALSE(animator.getBox("guard", sprite).has_value());
+    EXPECT_FALSE(region.getBox("guard", sprite).has_value());
 }
 
 TEST_F(FrameDataTest, ExposesFrameDataToLua) {

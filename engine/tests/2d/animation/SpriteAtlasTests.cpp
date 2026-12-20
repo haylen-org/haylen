@@ -5,9 +5,7 @@
 #include <vector>
 
 #include "haylen/2d/animation/Animation.hpp"
-#include "haylen/2d/animation/Animator.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
@@ -43,20 +41,12 @@ TEST(SpriteAtlasTest, ReadsArrayFramesTagsAndSlices) {
     EXPECT_TRUE(atlas.hasAnimation("walk"));
 
     EXPECT_EQ(atlas.getSliceNames(), (std::vector<std::string>{"panel"}));
-    EXPECT_EQ(atlas.getSlice("panel").getBorders(), (haylen::math::Insets{.left = 4.0F, .top = 4.0F, .right = 4.0F, .bottom = 4.0F}));
+    EXPECT_EQ(atlas.getSlice("panel").borders, (haylen::math::Insets{.left = 4.0F, .top = 4.0F, .right = 4.0F, .bottom = 4.0F}));
     EXPECT_TRUE(atlas.hasSlice("panel"));
     EXPECT_FALSE(atlas.hasSlice("marker"));
 
     const Animation custom = atlas.animationFromFrames({"hero 2", "hero 0"}, 4.0F, Animation::Loop::Once);
     EXPECT_FLOAT_EQ(custom.getDuration(), 0.5F);
-
-    Animator animator;
-    animator.add("walk", atlas.getAnimation("walk"));
-    animator.play("walk");
-    haylen::graphics2d::Sprite sprite;
-    animator.apply(sprite);
-    EXPECT_EQ(sprite.pivot, haylen::math::Vec2(0.5F, 0.5F));
-    EXPECT_EQ(sprite.size, haylen::math::Vec2(8.0F, 16.0F));
 
     EXPECT_THROW((void)atlas.getFrame("missing"), std::invalid_argument);
     EXPECT_THROW((void)atlas.getAnimation("missing"), std::invalid_argument);
@@ -79,10 +69,18 @@ TEST(SpriteAtlasTest, PlacesTheSlicesOfTrimmedFramesInTheSheet) {
     // clang-format on
 
     const SpriteAtlas atlas = SpriteAtlas::parse(trimmed(R"({"x": 4, "y": 3, "w": 18, "h": 12})"), texture);
-    const haylen::graphics2d::NineSlice& slice = atlas.getSlice("panel");
-    EXPECT_EQ(slice.pieces[0], (haylen::math::Rect{42.0F, 10.0F, 4.0F, 4.0F}));
-    EXPECT_EQ(slice.pieces[8], (haylen::math::Rect{56.0F, 18.0F, 4.0F, 4.0F}));
+    const SpriteAtlas::Slice& slice = atlas.getSlice("panel");
+    EXPECT_EQ(slice.source, (haylen::math::Rect{42.0F, 10.0F, 18.0F, 12.0F}));
+    EXPECT_EQ(slice.borders, (haylen::math::Insets{.left = 4.0F, .top = 4.0F, .right = 4.0F, .bottom = 4.0F}));
     EXPECT_THROW((void)SpriteAtlas::parse(trimmed(R"({"x": 0, "y": 0, "w": 24, "h": 18})"), texture), std::invalid_argument);
+
+    // A center that reaches past the bounds of its slice leaves no room for its borders.
+    try {
+        (void)SpriteAtlas::parse(trimmed(R"({"x": 4, "y": 3, "w": 10, "h": 6})"), texture);
+        FAIL() << "A center past the bounds of its slice was accepted.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The center of the slice \"panel\" must lie inside its bounds.");
+    }
 }
 
 TEST(SpriteAtlasTest, ReadsHashFramesAndRejectsUnsupportedData) {

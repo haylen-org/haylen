@@ -85,6 +85,7 @@ Loading an atlas can also raise these errors:
 - `The atlas has the frame "<name>" twice.` and `The atlas has the animation "<name>" twice.`
 - `The slice "<name>" has a key for a frame that does not exist.`
 - `The slice "<name>" reaches past the pixels its frame keeps in the atlas. Keep the slice inside the opaque pixels of the frame or export the atlas without trimming.`
+- `The center of the slice "<name>" must lie inside its bounds.`
 
 ## State graph descriptions
 

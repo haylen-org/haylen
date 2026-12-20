@@ -8,16 +8,22 @@
 
 #include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/animation/SpriteFrame.hpp"
-#include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 
 namespace haylen::animation2d {
 
-// A sprite atlas JSON in the hash or array layout: frames packed into one texture, with frame tags and slices. Frame tags become animations, slices with a nine-slice center become nine-slices, and the other slices become the boxes, points and pivots of the frames their keys cover, while the user data of a frame names its events.
+// A sprite atlas JSON in the hash or array layout: frames packed into one texture, with frame tags and slices. Frame tags become animations, slices with a nine-slice center become slices that scale as nine-slices, and the other slices become the boxes, points and pivots of the frames their keys cover, while the user data of a frame names its events.
 class SpriteAtlas final {
   public:
+    // A slice that scales as a nine-slice: its rectangle in the texture and the borders that keep their size around its center.
+    struct Slice {
+        math::Rect source{};
+        math::Insets borders{};
+    };
+
     // Reads the hash and array JSON layouts. The document keeps its keys in file order, because frame tags count frames by their position in the file. Rotated frames and tags that repeat a fixed number of times above one are rejected.
     [[nodiscard]] static SpriteAtlas parse(const nlohmann::ordered_json& document, graphics::Texture image);
 
@@ -45,7 +51,7 @@ class SpriteAtlas final {
     [[nodiscard]] std::vector<std::string> getAnimationNames() const;
 
     [[nodiscard]] bool hasSlice(std::string_view name) const;
-    [[nodiscard]] const graphics2d::NineSlice& getSlice(std::string_view name) const;
+    [[nodiscard]] const Slice& getSlice(std::string_view name) const;
     [[nodiscard]] std::vector<std::string> getSliceNames() const;
 
     // Builds an animation that shows the named frames in order.
@@ -65,7 +71,7 @@ class SpriteAtlas final {
     std::map<std::string, SpriteFrame, std::less<>> frames;
     std::vector<std::string> frameOrder;
     std::map<std::string, Animation, std::less<>> animations;
-    std::map<std::string, graphics2d::NineSlice, std::less<>> slices;
+    std::map<std::string, Slice, std::less<>> slices;
 };
 
 } // namespace haylen::animation2d

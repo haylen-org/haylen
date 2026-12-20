@@ -747,6 +747,38 @@ scene.push({
 })
 ```
 
+## Atlas frames on sprites
+
+The animations of [`haylen.animation2d`](animation.md) keep frames: regions of an atlas texture with their trim, pivot, boxes and points. The class `graphics2d::AtlasRegion2D` shows one frame on a sprite. Its method `apply(sprite, texture, pivot)` sets the texture, source, size and pivot of the sprite and leaves its place, scale, rotation, colors and flips alone. The pivot is the pivot of the frame, or the share `pivot` of the untrimmed frame, so a trimmed frame stays in place, and it mirrors where the sprite flips, so a flipped character stays on its feet. The methods `getBox(name, sprite)` and `getPoint(name, sprite)` place a box or a point of the frame in the world through the place, size, scale, rotation and flips of the sprite. A region only views its frame, so the frame must outlive it. In Lua, `animator:apply(sprite)`, `animator:box(name, sprite)` and `animator:point(name, sprite)` do the same with the current frame of an animator, as the [`haylen.animation2d` reference](../lua-api/animation2d.md#animatorapplysprite) shows.
+
+```cpp
+#include <optional>
+
+#include "haylen/2d/animation/Animator.hpp"
+#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/graphics/AtlasRegion2D.hpp"
+#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Vec2.hpp"
+
+class Archer final {
+  public:
+    // Shows the current frame of the animator and returns where the arrow leaves the bow.
+    std::optional<haylen::math::Vec2> show(const haylen::animation2d::Animator& animator, const haylen::graphics::Texture& sheet) {
+        const haylen::animation2d::SpriteFrame* shown = animator.getShownFrame();
+        if (shown == nullptr) {
+            return std::nullopt;
+        }
+
+        const haylen::graphics2d::AtlasRegion2D region(*shown);
+        region.apply(sprite, sheet, animator.pivot);
+        return region.getPoint("muzzle", sprite);
+    }
+
+    haylen::graphics2d::Sprite sprite;
+};
+```
+
 ## Recoloring by parts
 
 Recoloring by parts lets one set of images make every outfit of a character. A sprite or a sprite batch whose draw order has a `partMask` draws with the recolor program. The base is a white or gray sprite. The mask is a texture with the layout of the base. It marks every part in red, green, blue or yellow, such as the hat, the shirt, the trousers and the boots.
