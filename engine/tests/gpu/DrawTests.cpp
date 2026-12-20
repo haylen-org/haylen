@@ -297,6 +297,35 @@ TEST_P(GpuDrawTest, RefusesDrawsOutsideAPass) {
     EXPECT_EQ(test::ContractRule::of([&] { device().endPass(); }), gpu::ContractError::Rule::PassOrder);
 }
 
+// A frame without a surface, such as one of an app in the background, draws nothing into the swapchain, while its draws there keep the rules that they keep on a surface.
+TEST_P(GpuDrawTest, DrawsNothingIntoTheSwapchainWithoutASurface) {
+    if (offscreen().getSurface().has_value()) {
+        device().detachSurface();
+    }
+
+    const std::array<Device::VertexBufferLayout, 1> buffers{{{.stride = sizeof(Vertex)}}};
+    const std::array<Device::VertexAttribute, 2> attributes{{{.location = attribute("color", "position"), .format = Device::VertexFormat::Float3}, {.location = attribute("color", "color0"), .offset = 12, .format = Device::VertexFormat::Float4}}};
+    const std::array<Device::ColorTarget, 1> colors{};
+    const Device::Pipeline swapchain = device().makePipeline({.program = program("color"), .buffers = buffers, .attributes = attributes, .colors = colors, .swapchain = true, .label = "haylen-test-swapchain"});
+    const Device::Buffer square = makeVertices(kSquare);
+
+    device().beginPass({.load = Device::Load::Clear, .label = "haylen-test-swapchain"});
+    device().applyViewport({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)});
+    EXPECT_EQ(test::ContractRule::of([&] { device().draw(0, 6, 1); }), gpu::ContractError::Rule::PipelineState);
+    device().applyPipeline(swapchain);
+    Device::Bindings bindings;
+    bindings.vertexBuffers[0] = square;
+    device().applyBindings(bindings);
+    applyColorParams({});
+    device().draw(0, 6, 1);
+    device().endPass();
+    device().commit();
+
+    EXPECT_FALSE(device().isLost());
+    device().destroy(square);
+    device().destroy(swapchain);
+}
+
 // A frame writes a dynamic buffer at offsets that are multiples of 4, which every device refuses otherwise.
 TEST_P(GpuDrawTest, RefusesBufferWritesAtUnalignedOffsets) {
     const Device::Buffer buffer = device().makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-unaligned"});

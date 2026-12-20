@@ -179,15 +179,6 @@ TEST_F(VulkanDeviceTest, RefusesImagesBeyondTheLimitsOfTheirFormat) {
     EXPECT_EQ(test::ContractRule::of([&] { (void)device->makeImage({.type = gpu::Device::TextureType::Array, .width = kSize, .height = kSize, .layers = 1 << 24, .label = "haylen-test-layers"}); }), gpu::ContractError::Rule::Image);
 }
 
-TEST_F(VulkanDeviceTest, DrawsNothingIntoTheSwapchainOfADeviceWithoutASurface) {
-    device->beginPass({.load = gpu::Device::Load::Clear, .label = "haylen-test-swapchain"});
-    device->applyViewport({0.0F, 0.0F, 8.0F, 8.0F});
-    device->draw(0, 3, 1);
-    device->endPass();
-    device->commit();
-    EXPECT_FALSE(device->isLost());
-}
-
 // An app without a window shows itself only on the surfaces of plugins, such as the image reader of a car display on Android, which may offer only a format that the window would not take, so the first surface sets the format that the swapchains draw with.
 TEST_F(VulkanDeviceTest, ClearsANativeSurfaceOfAPluginWithoutAWindow) {
     test::OffscreenSurface offscreen(gpu::Device::Api::Vulkan);
