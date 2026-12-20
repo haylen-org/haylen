@@ -605,7 +605,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button. Only the suites "android" and "all" of the workflow "Device tests" start it.
+  # The UI tests of the test project on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button. Only the suites "android" and "all" of the workflow "Device tests" start it.
   android-ui:
     if: contains(fromJSON(needs.plan.outputs.jobs), 'android-ui')
     name: Android UI tests
@@ -649,13 +649,9 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-ui-tests --device medium_phone --package "$ANDROID_IMAGE"
           sed -i '/^hw.camera.front=/d' "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
           echo "hw.camera.front=emulated" >> "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
-      - name: Create an upload key
-        run: uv run --locked haylen --verbose app sign samples/tests --target android
-      - name: Start the protected release
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target android --config Release
       - name: UI tests on the emulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target android
-      # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into "build/logs", with the screenshots of the UI tests.
+      # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the UI tests write into "build/logs", with their screenshots.
       - name: Keep the logs and the results
         if: failure()
         uses: actions/upload-artifact@v7
@@ -802,13 +798,16 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The signed protected release of the starter app and the starter C++ app, whose C++ code Gradle compiles for every ABI against the Android SDK of the run.
+  # The signed protected release of the starter app, the starter C++ app, whose C++ code Gradle compiles for every ABI against the Android SDK of the run, and the start of the protected release of the test project on the Android emulator, which proves the release format and the bootstrap on a device.
   android-apps:
     if: contains(fromJSON(needs.plan.outputs.jobs), 'android-apps')
     name: Android apps
     needs: [plan, linux-sdk, android-sdk]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      ANDROID_AVD_HOME: ${{ github.workspace }}/.android/avd
+      ANDROID_IMAGE_TAG: google_apis
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -835,6 +834,31 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter --target android --config Release
       - name: Build the C++ app
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --target android
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and its image
+        run: |
+          image="system-images;$ANDROID_EMULATOR_RELEASE;$ANDROID_IMAGE_TAG;x86_64"
+          echo "ANDROID_IMAGE=$image" >> "$GITHUB_ENV"
+          sdkmanager platform-tools emulator "$image"
+      - name: Create the virtual device
+        run: mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-release-start --device medium_phone --package "$ANDROID_IMAGE"
+      - name: Create an upload key for the test project
+        run: uv run --locked haylen --verbose app sign samples/tests --target android
+      - name: Start the protected release
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target android --config Release
+      # A failed start keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the check writes into "build/logs".
+      - name: Keep the logs of the start
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-apps-results
+          path: build/logs/android-*
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
