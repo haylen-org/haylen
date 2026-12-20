@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
