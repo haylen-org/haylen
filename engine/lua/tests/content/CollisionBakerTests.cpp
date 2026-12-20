@@ -46,9 +46,9 @@ class CollisionBakerTest : public ::testing::Test {
         test::GltfFiles::File file;
         const std::uint32_t positionsAt = test::GltfFiles::append(file.binary, positions);
         const std::uint32_t indicesAt = test::GltfFiles::append(file.binary, indices);
-        core::Json physics = {{"collider", {{"geometry", {{"mesh", 0}}}}}};
+        haylen::core::Json physics = {{"collider", {{"geometry", {{"mesh", 0}}}}}};
         if (moving) {
-            physics["motion"] = core::Json::object();
+            physics["motion"] = haylen::core::Json::object();
         }
 
         file.document = {
@@ -88,7 +88,7 @@ TEST_F(CollisionBakerTest, SplitsTheMeshOfAMovingColliderIntoHullsThatTheFileKee
     EXPECT_EQ(output.str(), "Split the collider of the node 0 into " + std::to_string(hulls) + " convex hulls.\nWrote the hulls into \"models/boxes.glb\".\n");
     EXPECT_FALSE(document.nodes[0].extensions.at("KHR_physics_rigid_bodies").contains("collider"));
     for (const std::size_t child : document.nodes[0].children) {
-        const core::Json& geometry = document.nodes[child].extensions.at("KHR_physics_rigid_bodies").at("collider").at("geometry");
+        const haylen::core::Json& geometry = document.nodes[child].extensions.at("KHR_physics_rigid_bodies").at("collider").at("geometry");
         EXPECT_TRUE(geometry.at("convexHull"));
         const gltf::Accessor& points = document.accessors[document.meshes[geometry.at("mesh").get<std::size_t>()].primitives[0].findAttribute("POSITION").value()];
         const double center = std::round(points.max[0] / 1.5) * 1.5;
