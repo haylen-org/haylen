@@ -14,6 +14,10 @@ namespace varn::async {
 class Promise;
 }
 
+namespace varn::runtime {
+class Runtime;
+}
+
 namespace haylen::core {
 class Engine;
 }
@@ -23,6 +27,13 @@ namespace haylen::lua {
 // A result that Lua waits for with `promise:await()` inside a coroutine. Native code creates it, returns it to Lua with `push` and settles it once. It may be settled from any thread while the engine runs, and the waiting coroutine resumes on the frame thread.
 class Promise final {
   public:
+    // The one shape of the failures of the Lua API, which Lua receives as the table `{code = code, message = message, data = data}`, the third result of `await` after the message, without `data` while it is null.
+    struct Failure {
+        std::string code;
+        std::string message;
+        haylen::core::Json data;
+    };
+
     explicit Promise(haylen::core::Engine& engine);
 
     // Returns whether the value at index is a promise of Varn, whoever created it.
@@ -53,6 +64,10 @@ class Promise final {
     // Rejects with a failure that reaches the app another way, such as through an error handler or the log, or that the app asked for, such as a cancellation, so the rejection never stops the app when nothing awaits it.
     void rejectHandled(std::string message) const;
 
+    // Rejects with the failure from any thread, and the handled one never stops the app when nothing awaits it, like `rejectHandled`. The table of the failure lives in the Lua state, so the promise settles once the frame thread built it. Throws `std::invalid_argument` when Lua cannot hold the data, as `resolve` rejects such a value.
+    void reject(Failure failure) const;
+    void rejectHandled(Failure failure) const;
+
     // Rejects with the table at the top of the stack, which describes the failure with its message in the field `error` and anything else the app may act on, and pop it. Awaiters receive `nil`, the message and the table. They run on the frame thread, and the handled one never stops the app when nothing awaits it, like `rejectHandled`.
     void rejectFailure(lua_State* L) const;
     void rejectHandledFailure(lua_State* L) const;
@@ -62,6 +77,11 @@ class Promise final {
     // The metatable name of the promises of Varn.
     static constexpr const char* kVarnType = "varn.Promise";
 
+    static void pushFailure(lua_State* L, const Failure& failure);
+
+    void rejectDescribed(Failure failure, bool handled) const;
+
+    varn::runtime::Runtime* runtime;
     std::shared_ptr<varn::async::Promise> promise;
 };
 
