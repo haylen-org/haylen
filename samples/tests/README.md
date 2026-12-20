@@ -334,7 +334,7 @@ TrueType, OpenType and bitmap fonts, families and fallbacks, complex scripts, wr
 | `TXT-017` | Fonts of the system | Chinese, Japanese, Korean, Thai, Hindi and a field to type in, drawn with the fonts of the system that the default font lacks, beside a family that keeps the missing glyph box. | web |
 | `TXT-018` | Line heights | Burmese, Khmer, Tibetan, Thai, Hindi, Vietnamese capitals, mixed sizes and emoji in lines that each take their own height, grown by the ink of stacked marks, beside lines that all take the tallest height. |  |
 | `TXT-019` | Forms and autofill | A sign in, a sign up with a new password, a code from a message and an address, each a form whose fields name what they hold, so the password and autofill services of the system fill them and offer to keep them. |  |
-| `TXT-020` | Touch editing | A sentence, a paragraph and a password whose text a finger edits: a tap places the caret with its handle, a finger held on a word selects it, and the handles drag the ends of the selection with the loupe over the line while the keyboard moves the form. | tvos |
+| `TXT-020` | Touch editing | A sentence, a paragraph and a password whose text a finger edits: a tap places the caret with its handle, a finger held on a word selects it and opens the edit menu, which a right click opens too, and the handles drag the ends of the selection with the loupe over the line while the keyboard moves the form. | tvos |
 
 #### Lighting (LIT)
 
