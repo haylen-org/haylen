@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/particles/Effect.hpp"
+#include "haylen/2d/particles/ImageShape.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"

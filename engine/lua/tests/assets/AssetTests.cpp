@@ -732,7 +732,7 @@ TEST_F(AssetsManagerTest, AddsTypesWhoseLoadsHandOutTheirValues) {
     EXPECT_EQ(assets.getTypeForPath("levels/one.level"), "level");
     EXPECT_EQ(*assets.load<std::shared_ptr<int>>("level", "levels/one.level"), 3);
     EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("level", "levels/one.level"), haylen::assets::LoadError);
-    EXPECT_THROW(assets.addType<std::shared_ptr<int>, int, int>({.name = "broken"}, plugin.getLifetime()), std::invalid_argument);
+    EXPECT_THROW((void)(assets.addType<std::shared_ptr<int>, int, int>({.name = "broken"}, plugin.getLifetime())), std::invalid_argument);
 
     // A type whose resources fail to build on the frame thread hands the failure to the load that waits for it, which then no longer counts as pending.
     // clang-format off
