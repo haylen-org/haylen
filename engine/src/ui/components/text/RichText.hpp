@@ -12,6 +12,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Alignment.hpp"
 #include "haylen/text/RichText.hpp"
+#include "haylen/text/RichTextDocument.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -68,6 +69,8 @@ class RichText final : public Component {
     // Makes the rich text match the properties and the theme, keeping its effects and reveal while only the width changes.
     [[nodiscard]] text::RichText& refreshText(Context& context);
     void interactWithLinks(Context& context, math::Vec2 origin);
+    void readLinkLabels();
+    static void appendLinkText(const text::RichTextDocument& document, const std::vector<text::RichTextDocument::Paragraph>& paragraphs, std::vector<std::string>& labels);
     void showHint(Context& context, math::Vec2 origin);
 
     TextValue text;
@@ -87,6 +90,7 @@ class RichText final : public Component {
 
     // Whether each link of the text met its first piece in the frame, kept between frames so they allocate nothing.
     std::vector<bool> reachedLinks;
+    std::vector<std::string> linkLabels;
 };
 
 } // namespace haylen::ui
