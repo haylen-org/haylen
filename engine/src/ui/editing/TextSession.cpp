@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <string_view>
 #include <utility>
 
@@ -143,6 +144,21 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
 
 void TextSession::addField(ImGuiID id, const math::Rect& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions) {
     fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions, .form = currentForm});
+
+    // The texts outlive the frame in the place of their field, so a field whose text did not grow reuses the storage of the frames before.
+    if (fieldTexts.size() < fields.size()) {
+        fieldTexts.emplace_back();
+    }
+}
+
+void TextSession::setFieldText(ImGuiID id, std::string_view value) {
+    const auto entry = std::ranges::find(fields, id, &Entry::id);
+    if (entry == fields.end()) {
+        return;
+    }
+
+    const auto index = static_cast<std::size_t>(entry - fields.begin());
+    fieldTexts[index].assign(value);
 }
 
 void TextSession::submit(ImGuiID id) {
@@ -152,7 +168,6 @@ void TextSession::submit(ImGuiID id) {
     }
 
     submittedForm = entry->form;
-    input.submitForm(entry->form);
 }
 
 void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
@@ -266,6 +281,9 @@ void TextSession::publish(bool plainKeyboard) {
     }
 
     publishVisibleFields();
+    if (submittedForm != 0) {
+        input.submitForm(submittedForm);
+    }
 
     // A value for a field that did not draw since the system filled it answers a field that is gone.
     autofills.clear();
@@ -281,11 +299,17 @@ math::Rect TextSession::toFramebuffer(const math::Rect& rect) const noexcept {
     return math::Rect::fromMinMax(viewport.toFramebuffer(rect.getMin() * scale + origin), viewport.toFramebuffer(rect.getMax() * scale + origin));
 }
 
-// The list is rebuilt every frame in storage kept from the frames before, and the platform hears it only when it or the slop of a tap changes. A press that travels the slop of a drag scrolls instead of tapping.
+// The list is rebuilt every frame in storage kept from the frames before, with the text that each field holds, and the platform hears it only when it or the slop of a tap changes. A press that travels the slop of a drag scrolls instead of tapping.
 void TextSession::publishVisibleFields() {
-    visibleFields.clear();
-    for (const Entry& entry : fields) {
-        visibleFields.push_back({.id = entry.id, .bounds = toFramebuffer(entry.bounds), .options = entry.options, .form = entry.form});
+    visibleFields.resize(fields.size());
+    for (std::size_t index = 0; index < fields.size(); ++index) {
+        const Entry& entry = fields[index];
+        platform::TextInput::Field& field = visibleFields[index];
+        field.id = entry.id;
+        field.text.assign(fieldTexts[index]);
+        field.bounds = toFramebuffer(entry.bounds);
+        field.options = entry.options;
+        field.form = entry.form;
     }
 
     const float tapSlop = toFramebuffer({0.0F, 0.0F, slop, 0.0F}).width;
