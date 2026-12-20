@@ -450,7 +450,7 @@ A rejection that the engine reports another way never stops the app like this. S
 
 ### Long computations
 
-Long computations written in Lua, such as generating a map, run as jobs of [`haylen.jobs`](../lua-api/jobs.md). The Lua state belongs to the frame thread, so a job cannot run on another thread. Instead, a job is a coroutine that works within a time budget each frame and pauses at `jobs.checkpoint()` when the budget is spent. The function `jobs.spawn` returns a promise of the result of the job.
+Long computations written in Lua, such as generating a map, run as jobs of [`haylen.jobs`](../lua-api/jobs.md). The Lua state belongs to the frame thread, so a job cannot run on another thread. Instead, a job is a coroutine that works within a time budget each frame and pauses at `jobs.checkpoint()` when the budget is spent. The function `jobs.spawn` returns the [`Task`](../lua-api/haylen.md#task) of the job, whose `promise` gives its result and whose `cancel` ends it early.
 
 ```lua
 local async = require('async')
@@ -464,7 +464,7 @@ async.spawn(function()
             jobs.checkpoint()
         end
         return sum
-    end):await()
+    end).promise:await()
     print('The total is ' .. total .. '.')
 end)
 ```

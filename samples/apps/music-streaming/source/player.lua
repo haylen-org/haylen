@@ -99,7 +99,7 @@ function Player.sound(track)
     local promise = jobs.spawn(function()
         local bytes = Synth.render(track.seed, Catalog.genre(track.genre).style)
         return audio.newSound(bytes, {format = 'int16', sampleRate = Synth.rate, channels = 1})
-    end, {owner = Player})
+    end, {owner = Player}).promise
     Player.cache[track.id] = promise
     Player.cacheOrder[#Player.cacheOrder + 1] = track.id
     if #Player.cacheOrder > Player.cacheSize then

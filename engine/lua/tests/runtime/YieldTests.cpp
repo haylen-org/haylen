@@ -148,7 +148,7 @@ TEST_F(YieldTest, PassesThroughJobCheckpoints) {
                         jobs.checkpoint()
                     end
                     return sum
-                end)
+                end).promise
             end
             local sums = async.all(work):await()
             total = 0

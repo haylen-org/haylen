@@ -366,7 +366,7 @@ TEST_F(CollectionLuaTest, ShowsPlaceholdersUntilAPromiseResolves) {
                 local page = {}
                 for i = 1, count do page[i] = {id = 'e' .. (first + i - 1), type = 'entry', title = 'Entry ' .. (first + i - 1)} end
                 return page
-            end)
+            end).promise
         end})
     )");
     // clang-format on
@@ -396,7 +396,7 @@ TEST_F(CollectionLuaTest, DropsPagesThatArriveAfterTheGuiWasUnmounted) {
                 for i = 1, count do page[i] = {id = 'e' .. i, type = 'entry', title = 'Entry'} end
                 done = true
                 return page
-            end)
+            end).promise
         end})
     )");
     // clang-format on

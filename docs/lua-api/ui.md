@@ -3576,7 +3576,7 @@ entries:setPages{count = 100000, pageSize = 100, load = function(first, count)
             jobs.checkpoint()
         end
         return page
-    end)
+    end).promise
 end}
 
 entries:scrollTo(50000, {align = 'center', animated = false})
@@ -3610,7 +3610,7 @@ Shows a list too long to build at once, which a loader gives a page at a time. T
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `count` | integer from 0 to 16777216 | required | The number of items. |
-| `load` | function | required | The function `load(first, count)`, which returns a list of `count` items from the index `first`, or a promise of one, such as the promise of `jobs.spawn`. |
+| `load` | function | required | The function `load(first, count)`, which returns a list of `count` items from the index `first`, or a promise of one, such as the `promise` of the task of `jobs.spawn`. |
 | `pageSize` | integer, at least 1 | `50` | The items of a page. |
 | `maxPages` | integer, at least 1 | `16` | The pages that stay loaded. |
 

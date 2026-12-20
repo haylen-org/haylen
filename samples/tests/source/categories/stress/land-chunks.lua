@@ -182,7 +182,7 @@ function LandChunks:build(chunkX, chunkZ, distance)
         if not heights then
             error(failure, 0)
         end
-        local data, problem = jobs.spawn(function() return LandChunks.vertices(heights, chunkX, chunkZ, self.seed) end, {owner = self.owner}):await()
+        local data, problem = jobs.spawn(function() return LandChunks.vertices(heights, chunkX, chunkZ, self.seed) end, {owner = self.owner}).promise:await()
         if not data then
             error(problem, 0)
         end

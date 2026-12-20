@@ -62,7 +62,9 @@ graphics2d.drawCircle(320, 180, 24, '#FFE0A040', {layer = 2, blend = 'additive'}
 
 ### Asynchronous calls
 
-- A call that finishes later returns a Varn promise, which a coroutine awaits. The asynchronous version of a synchronous function ends with `Async`, such as `assets.loadAsync`.
+- A call that finishes later returns a Varn promise, which a coroutine awaits. The name of every function and method that returns a promise ends with `Async`, such as `assets.loadAsync` and `tween:waitAsync`, while a property that holds a promise keeps its plain name, such as `task.promise`.
+- Work that the app starts and may end early, such as a coroutine of `haylen.spawn` or a job of `jobs.spawn`, returns one [`Task`](../lua-api/haylen.md#task) with `cancel()`, `active` and `promise`, whatever runs it.
+- Every promise settles. Work that ends before it finishes, because the app cancelled it or its owner ended, rejects its promise with the code `cancelled`.
 - A call takes an `owner` and a `cancel` in its options, a [`Cancellation`](../lua-api/haylen.md#cancellation) of `haylen.newCancellation()`, and gives up when either ends it.
 - A rejection that the app asked for, such as a cancellation, never stops the app. Its failure has the `code` `cancelled`, and a task that raises such a failure ends without the error screen too.
 - A rejection that the app may act on carries a table next to its message, which `await` returns as its third value. The table holds the one shape `{code, message, data}` and the same fields as the other failures of its module, such as the `code` and the IDs of the content failures.
@@ -153,6 +155,7 @@ Only the engine takes the prefix `haylen.`. The plugin set refuses it for a plug
 | Control what plays | `play()`, `pause()`, `stop()` | `voice:pause()` |
 | Listen | `object:on(event, fn, {owner})`, which returns a `Connection` | `events.on('appBackground', fn)` |
 | Call something that finishes later | `nameAsync(..., {owner, cancel})`, which returns a promise | `assets.loadAsync(path)` |
+| Start work that may end early | `spawn(fn, {owner})`, which returns a `Task` | `jobs.spawn(fn)` |
 | Keep and bring back a state | `save()` returns a table and `restore(table)` takes it, while `encode` and `decode` work on bytes | `world:save()` |
 | Read a state that the app does not change | a property | `world.bodyCount` |
 | Fail | one shape, `{code, message, data}`, through `lua::Promise::reject` | — |

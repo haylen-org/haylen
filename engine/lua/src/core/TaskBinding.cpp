@@ -13,6 +13,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
+#include "runtime/Task.hpp"
 
 namespace haylen::lua::core {
 
@@ -51,17 +52,17 @@ int TaskBinding::spawn(lua_State* L) {
     });
     // clang-format on
 
-    lua::Userdata::emplace<Handle>(L, Handle{.task = std::move(task), .promise = promise});
+    lua::Userdata::emplace<Handle>(L, Handle{.work = std::move(task), .promise = promise});
     return 1;
 }
 
 int TaskBinding::cancel(lua_State* L) {
-    lua::Userdata::check<Handle>(L, 1).task->cancel();
+    lua::Userdata::check<Handle>(L, 1).work->cancel();
     return 0;
 }
 
 int TaskBinding::isActive(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<Handle>(L, 1).task->isRunning());
+    lua::Stack::push(L, lua::Userdata::check<Handle>(L, 1).work->isActive());
     return 1;
 }
 

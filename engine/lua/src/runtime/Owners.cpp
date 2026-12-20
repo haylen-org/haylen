@@ -208,7 +208,7 @@ void Owners::addTask(lua_State* L, int owner, const std::shared_ptr<Task>& task)
     checkOwner(L, owner);
     Scope& scope = pushScope(L, owner);
     lua_pop(L, 1);
-    std::erase_if(scope.tasks, [](const std::weak_ptr<Task>& held) { return held.expired() || !held.lock()->isRunning(); });
+    std::erase_if(scope.tasks, [](const std::weak_ptr<Task>& held) { return held.expired() || !held.lock()->isActive(); });
     scope.tasks.push_back(task);
 }
 

@@ -8,16 +8,16 @@
 
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
-#include "runtime/Task.hpp"
+#include "runtime/Work.hpp"
 
 namespace haylen::lua::core {
 
-// Installs the class `haylen.Task` of the tasks that `haylen.spawn` starts.
+// Installs the class `haylen.Task` of the work that `haylen.spawn` and `jobs.spawn` start.
 class TaskBinding final {
   public:
-    // A task that `haylen.spawn` started, with the promise that resolves with `true` once the task finished and rejects when it fails or is cancelled.
+    // Work that the app started, with the promise that settles once the work finished, failed or was cancelled.
     struct Handle {
-        std::shared_ptr<lua::Task> task;
+        std::shared_ptr<lua::Work> work;
         lua::Promise promise;
     };
 

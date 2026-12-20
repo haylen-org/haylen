@@ -136,7 +136,7 @@ void Task::finish(const std::optional<haylen::core::AppError>& error) {
 }
 
 void Task::cancel() {
-    if (!isRunning()) {
+    if (!isActive()) {
         return;
     }
 

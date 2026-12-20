@@ -5,8 +5,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 
+#include "core/TaskBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -14,6 +17,7 @@
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "runtime/Jobs.hpp"
 #include "runtime/Owners.hpp"
 
@@ -27,7 +31,7 @@ bool JobsBinding::isCheckpoint(lua_State* job, int results) {
     return results == 1 && lua_touserdata(job, -1) == &checkpointKey;
 }
 
-// Runs `fn` as a job with `spawn(fn, options)` and returns a promise for the first value `fn` returns. A job without an `owner` belongs to the default owner.
+// Runs `fn` as a job with `spawn(fn, options)` and returns its `haylen.Task`, whose promise resolves with the first value `fn` returns. A job without an `owner` belongs to the default owner.
 int JobsBinding::spawn(lua_State* L) {
     luaL_checktype(L, 1, LUA_TFUNCTION);
     int owner = 0;
@@ -46,8 +50,8 @@ int JobsBinding::spawn(lua_State* L) {
 
     const Promise promise(Runtime::getEngine(L));
     lua_pushvalue(L, 1);
-    getJobs(L).spawn(L, owner, promise);
-    promise.push(L);
+    std::shared_ptr<Work> job = getJobs(L).spawn(L, owner, promise);
+    Userdata::emplace<TaskBinding::Handle>(L, TaskBinding::Handle{.work = std::move(job), .promise = promise});
     return 1;
 }
 

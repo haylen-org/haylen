@@ -7,11 +7,12 @@
 #include <optional>
 
 #include "haylen/core/AppError.hpp"
+#include "runtime/Work.hpp"
 
 namespace haylen::lua {
 
 // A Lua function that runs in a coroutine of its own, waits on promises with `:await()` like a task of `async.spawn` and can be cancelled like one. A function that returns a promise finishes once the promise settles.
-class Task final : public std::enable_shared_from_this<Task> {
+class Task final : public Work, public std::enable_shared_from_this<Task> {
   public:
     // Receives the error of a task that failed, or nothing once it finished.
     using Completion = std::function<void(const std::optional<haylen::core::AppError>& error)>;
@@ -20,7 +21,7 @@ class Task final : public std::enable_shared_from_this<Task> {
     using Cancelled = std::function<void()>;
 
     Task(lua_State* L, Completion onFinish, Cancelled onCancel);
-    ~Task();
+    ~Task() override;
 
     Task(const Task&) = delete;
     Task& operator=(const Task&) = delete;
@@ -29,8 +30,8 @@ class Task final : public std::enable_shared_from_this<Task> {
     static std::shared_ptr<Task> start(lua_State* L, int function, int arguments, int owner, Completion onFinish, Cancelled onCancel = {});
 
     // Stops the task for good the way `task.cancel()` of Varn stops a task: its code never runs again, even when a promise it waits for settles later, and its coroutine closes, which runs its pending to-be-closed variables. A task cancelled while its own code runs stops at its next wait.
-    void cancel();
-    [[nodiscard]] bool isRunning() const noexcept {
+    void cancel() override;
+    [[nodiscard]] bool isActive() const noexcept override {
         return !finished && !cancelled;
     }
 

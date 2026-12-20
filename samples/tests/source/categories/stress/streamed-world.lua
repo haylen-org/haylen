@@ -48,7 +48,7 @@ StreamedWorld.arrival = 6
 
 StreamedWorld.code = [[
 local heights = noise:sampleGridAsync({columns = 35, rows = 35, x = x, y = y, step = 1 / 140, octaves = 5}):await()
-local data = jobs.spawn(function() return LandChunks.vertices(heights, chunkX, chunkZ, seed) end, {owner = self}):await()
+local data = jobs.spawn(function() return LandChunks.vertices(heights, chunkX, chunkZ, seed) end, {owner = self}).promise:await()
 local chunk = graphics3d.newMesh({positions = data.positions, normals = data.normals, colors = data.colors, indices = indices, lods = lods})
 world:add({mesh = chunk, materials = {ground}, transform = m.compose({chunkX * 32, 0, chunkZ * 32})})
 -- 5 chunks around the balloon, 4 ms of jobs each frame.]]
@@ -267,7 +267,7 @@ end
 function StreamedWorld:showCode()
     local lines = {
         string.format('local heights = noise:sampleGridAsync({columns = 35, rows = 35, x = x, y = y, step = 1 / %d, octaves = %d}):await()', LandChunks.scale, LandChunks.octaves),
-        'local data = jobs.spawn(function() return LandChunks.vertices(heights, chunkX, chunkZ, seed) end, {owner = self}):await()',
+        'local data = jobs.spawn(function() return LandChunks.vertices(heights, chunkX, chunkZ, seed) end, {owner = self}).promise:await()',
         'local chunk = graphics3d.newMesh({positions = data.positions, normals = data.normals, colors = data.colors, indices = indices, lods = lods})',
         string.format('world:add({mesh = chunk, materials = {ground}, transform = m.compose({chunkX * %d, 0, chunkZ * %d})})', LandChunks.size, LandChunks.size),
         string.format('-- Seed %d, %d chunks around the balloon, %d ms of jobs each frame.', self.seed, self.distance, self.budget),

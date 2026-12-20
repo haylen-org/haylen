@@ -183,7 +183,7 @@ A binding test runs Lua through the fixture and checks what matters to an app: r
 - Advance frames for anything asynchronous. Promises settle and coroutines resume during a frame, so a test waits with `frameUntil`.
 - Check engine state through `fixture.engine()` and `fixture.device()` when a binding changes the engine, such as the window title or a platform call.
 
-The test `Spatial2DLuaTest.StoresLuaValuesInEveryStructure` in `engine/lua/tests/2d/spatial/Spatial2DTests.cpp` is a compact model for a synchronous module. A test like this one covers `jobs.spawn`, whose promise resolves in a later frame, as the tests of `JobsLuaTest` in `engine/lua/tests/core/CoreLuaTests.cpp` do:
+The test `Spatial2DLuaTest.StoresLuaValuesInEveryStructure` in `engine/lua/tests/2d/spatial/Spatial2DTests.cpp` is a compact model for a synchronous module. A test like this one covers `jobs.spawn`, whose task resolves its promise in a later frame, as the tests of `JobsLuaTest` in `engine/lua/tests/core/CoreLuaTests.cpp` do:
 
 ```cpp
 #include <gtest/gtest.h>
@@ -209,7 +209,7 @@ TEST(JobsLuaTest, ResolvesSpawnedJobsInLaterFrames) {
                     jobs.checkpoint()
                 end
                 return sum
-            end):await()
+            end).promise:await()
         end)
     )");
     // clang-format on
