@@ -8,12 +8,14 @@
 
 namespace haylen::platform {
 
-// Every element is checked before any changes, so a refused update leaves the elements as they were. The removed branches go before the changed elements, so an element that an update removes and gives again comes back new.
+// The whole update is checked before anything changes, so a refused update leaves the elements as they were and the host keeps what it was told. The removed branches go before the changed elements, so an element that an update removes and gives again comes back new.
 AccessibilityElements::Changes AccessibilityElements::apply(const AccessibilityClient::Update& update) {
     const std::scoped_lock lock(mutex);
     for (const HaylenPlatformAccessibilityElement& value : update.elements) {
         check(AccessibilityClient::Element::fromC(value));
     }
+
+    checkPlaces(update);
 
     changed.clear();
     removed.clear();
@@ -34,15 +36,6 @@ AccessibilityElements::Changes AccessibilityElements::apply(const AccessibilityC
     // The elements that came or moved join their parents once every element of the update is in place, so an update may give a parent after its children.
     for (const std::uint64_t id : pending) {
         attach(id, nodes.at(id).entry.element.parent);
-    }
-
-    for (const std::uint64_t id : changed) {
-        if (!isRooted(id)) {
-            clear();
-            changed.clear();
-            removed.clear();
-            throw core::ContractError(HAYLEN_RESULT_INVALID, "An element of the tree of accessibility sits under an element that the tree lacks.");
-        }
     }
 
     focused = update.focused;
@@ -140,6 +133,67 @@ AccessibilityElement::Role AccessibilityElements::fromContract(AccessibilityClie
     return static_cast<AccessibilityElement::Role>(role);
 }
 
+// Every element of the update must lead to the root through the parents that the tree has once the update is in place, which the update gives or the tree keeps.
+void AccessibilityElements::checkPlaces(const AccessibilityClient::Update& update) {
+    given.clear();
+    for (const HaylenPlatformAccessibilityElement& value : update.elements) {
+        given.emplace_back(value.id, value.parent);
+    }
+
+    std::ranges::sort(given);
+    removing.assign(update.removed.begin(), update.removed.end());
+    std::ranges::sort(removing);
+    for (const auto& [id, parent] : given) {
+        if (!leadsToRoot(parent, update.replaces)) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "An element of the tree of accessibility sits under an element that the tree lacks.");
+        }
+    }
+}
+
+// A chain of parents longer than every element there is goes round in a circle.
+bool AccessibilityElements::leadsToRoot(std::uint64_t parent, bool replaces) const {
+    const std::size_t limit = given.size() + nodes.size();
+    for (std::size_t step = 0; step <= limit; ++step) {
+        if (parent == 0) {
+            return true;
+        }
+
+        const auto found = std::ranges::lower_bound(given, parent, {}, &std::pair<std::uint64_t, std::uint64_t>::first);
+        if (found != given.end() && found->first == parent) {
+            parent = found->second;
+            continue;
+        }
+
+        const auto kept = nodes.find(parent);
+        if (replaces || kept == nodes.end() || isRemoved(parent)) {
+            return false;
+        }
+
+        parent = kept->second.entry.element.parent;
+    }
+
+    return false;
+}
+
+// An element that the update does not give leaves with the branch of any of its ancestors that the update removes.
+bool AccessibilityElements::isRemoved(std::uint64_t id) const {
+    std::uint64_t current = id;
+    for (std::size_t step = 0; step <= nodes.size() && current != 0; ++step) {
+        if (std::ranges::binary_search(removing, current)) {
+            return true;
+        }
+
+        const auto found = nodes.find(current);
+        if (found == nodes.end()) {
+            return false;
+        }
+
+        current = found->second.entry.element.parent;
+    }
+
+    return false;
+}
+
 // The strings take the new text into the room they already hold, so an element that only moves allocates nothing.
 void AccessibilityElements::store(const AccessibilityClient::Element& element) {
     const auto [found, added] = nodes.try_emplace(element.id);
@@ -196,7 +250,6 @@ void AccessibilityElements::detach(std::uint64_t id, std::uint64_t parent) {
     std::erase(getChildList(parent), id);
 }
 
-// A parent that the update leaves out takes no child, which the check of the roots of the update then refuses.
 void AccessibilityElements::attach(std::uint64_t id, std::uint64_t parent) {
     if (parent != 0 && !nodes.contains(parent)) {
         return;
@@ -216,25 +269,6 @@ void AccessibilityElements::attach(std::uint64_t id, std::uint64_t parent) {
 void AccessibilityElements::clear() {
     nodes.clear();
     roots.clear();
-}
-
-// An element sits in the tree when its parents lead to the root, which a chain longer than the elements never does.
-bool AccessibilityElements::isRooted(std::uint64_t id) const {
-    std::uint64_t current = nodes.at(id).entry.element.parent;
-    for (std::size_t step = 0; step <= nodes.size(); ++step) {
-        if (current == 0) {
-            return true;
-        }
-
-        const auto found = nodes.find(current);
-        if (found == nodes.end()) {
-            return false;
-        }
-
-        current = found->second.entry.element.parent;
-    }
-
-    return false;
 }
 
 std::vector<std::uint64_t>& AccessibilityElements::getChildList(std::uint64_t parent) {

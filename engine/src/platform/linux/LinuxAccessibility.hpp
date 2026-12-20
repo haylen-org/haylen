@@ -5,10 +5,8 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -16,6 +14,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "platform/AccessibilityElements.hpp"
+#include "platform/linux/LinuxToldElements.hpp"
 
 namespace haylen::platform {
 
@@ -72,12 +71,6 @@ class LinuxAccessibility final {
 
         Kind kind = Kind::None;
         std::uint64_t id = 0;
-    };
-
-    // An element that left the children of its parent, which the update removed or moved.
-    struct Departure {
-        std::uint64_t id = 0;
-        std::uint64_t parent = 0;
     };
 
     static constexpr int kSessionBus = 2;
@@ -223,8 +216,8 @@ class LinuxAccessibility final {
     static bool active;
     static int applicationId;
     static std::shared_ptr<const AccessibilityElements> elements;
-    // Each element as the assistive technologies last heard of it, which the events of its next change compare with.
-    static std::unordered_map<std::uint64_t, AccessibilityElements::Entry> told;
+    // The elements as the assistive technologies last heard of them, which the events of the next update compare with.
+    static LinuxToldElements told;
     static std::uint64_t focusedElement;
 
     [[nodiscard]] static bool load(void* library);
@@ -271,8 +264,7 @@ class LinuxAccessibility final {
     static void perform(const Object& object, AccessibilityElement::Action action);
 
     static void emit(const Object& object, const char* interface, const char* signal, const char* detail, int first, int second, void* data);
-    [[nodiscard]] static std::vector<Departure> takeDepartures(const AccessibilityElements::Changes& changes);
-    static void announceChildren(std::span<const Departure> departures, std::span<const std::uint64_t> joined);
+    static void announceChild(const LinuxToldElements::ChildChange& change);
     static void announceProperties(const AccessibilityElement& before, const AccessibilityElement& after);
     static void announceFocus(std::uint64_t focusedBefore);
 };

@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-#include "haylen/platform/AccessibilityElement.hpp"
+#include "platform/AccessibilityElements.hpp"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -27,8 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (instancetype)initWithIdentifier:(std::uint64_t)identifier view:(HaylenAccessibilityView*)view;
 
-// Takes what the element is, says and can do.
-- (void)update:(const haylen::platform::AccessibilityElement&)element;
+// Takes what the element is, says and can do, and answers whether its bounds, the place of its content or its clip changed since the update before, which moves the frames that the screen reader reads of it or of its children.
+- (BOOL)update:(const haylen::platform::AccessibilityElements::Entry&)entry;
 
 @end
 

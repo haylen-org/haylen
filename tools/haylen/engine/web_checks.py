@@ -132,7 +132,7 @@ class WebChecks:
         "reaches the module of its dependency",
         "kept the newest events before the app started",
     ]
-    # The editor check: a page of the web player of the web SDK in development whose editor builds a project file by file, runs it, turns a failed call of the page into an engine error, reloads, rejects and restores a module, applies a failing batch atomically, keeps the budget of the project, stops code and a finalizer that never end through the execution budget, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, without an error of the page, and a page that names a development server without asking for development runs its app outside development.
+    # The editor check: a page of the web player of the web SDK in development whose editor builds a project file by file, runs it, turns a failed call of the page into an engine error, reloads, rejects and restores a module, applies a failing batch atomically, keeps the budget of the project, stops code and a finalizer that never end through the execution budget, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, without an error of the page, while the mirror of screen readers keeps the focus of the page through a reorder and the items of a menu in the menu, and a page that names a development server without asking for development runs its app outside development.
     EDITOR_PAGE = "editor-check.html"
     EDITOR_STEPS: ClassVar[list[str]] = [
         "ready",
@@ -155,6 +155,9 @@ class WebChecks:
         "stopped early",
         "restarted cleanly",
         "disposed",
+        "kept the focus through a reorder",
+        "kept the focus through a reorder without moveBefore",
+        "kept the items of a menu in the menu",
         "stayed outside development",
     ]
     # The same page in the Worker mode, whose runtime runs in a dedicated worker that the page reaches for audio, input, gamepads, the mirror of screen readers, plugins and videos, and whose editor terminates a worker that stopped answering or that has not started.
@@ -187,6 +190,9 @@ class WebChecks:
         "stopped early",
         "restarted cleanly",
         "disposed",
+        "kept the focus through a reorder",
+        "kept the focus through a reorder without moveBefore",
+        "kept the items of a menu in the menu",
         "ready again",
         "terminated a stuck worker",
         "terminated before the worker started",

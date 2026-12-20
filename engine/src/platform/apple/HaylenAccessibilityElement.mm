@@ -1,5 +1,7 @@
 #import "platform/apple/HaylenAccessibilityElement.h"
 
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
@@ -7,6 +9,7 @@
 #import "platform/apple/HaylenAccessibilityView.h"
 
 using haylen::platform::AccessibilityElement;
+using haylen::platform::AccessibilityElements;
 using haylen::platform::AccessibilityRelay;
 using haylen::platform::AppleStrings;
 using haylen::platform::BoundaryGuard;
@@ -14,6 +17,10 @@ using haylen::platform::BoundaryGuard;
 @implementation HaylenAccessibilityElement {
     __weak HaylenAccessibilityView* view;
     std::uint8_t actions;
+    haylen::math::Rect bounds;
+    haylen::math::Vec2 offset;
+    bool clipsChildren;
+    bool placed;
 }
 
 #if TARGET_OS_OSX
@@ -33,15 +40,26 @@ using haylen::platform::BoundaryGuard;
 }
 #endif
 
+- (BOOL)update:(const AccessibilityElements::Entry&)entry {
+    actions = entry.element.actions;
+    [self describe:entry.element];
+
+    const bool moved = !placed || entry.element.bounds != bounds || entry.offset != offset || entry.clipsChildren != clipsChildren;
+    placed = true;
+    bounds = entry.element.bounds;
+    offset = entry.offset;
+    clipsChildren = entry.clipsChildren;
+    return moved;
+}
+
 - (void)perform:(AccessibilityElement::Action)action {
     BoundaryGuard::run(__func__, [&] { haylen::platform::SystemStateService::reportAccessibilityAction({.element = _identifier, .action = action}); });
 }
 
 #if TARGET_OS_OSX
 // The roles of AppKit for the roles of the engine, where switches and tabs are check boxes and radio buttons of their own subrole.
-- (void)update:(const AccessibilityElement&)element {
+- (void)describe:(const AccessibilityElement&)element {
     using Role = AccessibilityElement::Role;
-    actions = element.actions;
     NSAccessibilityRole role = NSAccessibilityGroupRole;
     NSAccessibilitySubrole subrole = nil;
     switch (element.role) {
@@ -175,9 +193,8 @@ using haylen::platform::BoundaryGuard;
 }
 #else
 // The traits of UIKit for the roles and states of the engine. Switches and check boxes are toggle buttons where the system has the trait, and selected buttons before, a text field, for which UIKit has no trait, says its label and its text, and menus and areas that scroll, which UIKit has no trait of either, read as the groups of their items.
-- (void)update:(const AccessibilityElement&)element {
+- (void)describe:(const AccessibilityElement&)element {
     using Role = AccessibilityElement::Role;
-    actions = element.actions;
     UIAccessibilityTraits traits = UIAccessibilityTraitNone;
     switch (element.role) {
     case Role::Group:
@@ -242,6 +259,9 @@ using haylen::platform::BoundaryGuard;
         traits |= UIAccessibilityTraitAdjustable;
     }
 
+    // A container without a label is no element of its own on UIKit, so VoiceOver moves straight to its items, which follow it in the elements of the view.
+    const bool container = element.role == Role::Group || element.role == Role::List || element.role == Role::Menu || element.role == Role::ScrollArea || element.role == Role::RadioGroup || element.role == Role::TabList || element.role == Role::Dialog;
+    self.isAccessibilityElement = !container || !element.label.empty();
     self.accessibilityTraits = traits;
     self.accessibilityLabel = AppleStrings::toNSString(element.label);
     self.accessibilityValue = element.value.empty() ? nil : AppleStrings::toNSString(element.value);

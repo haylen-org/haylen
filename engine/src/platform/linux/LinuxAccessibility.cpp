@@ -4,7 +4,6 @@
 #include <charconv>
 #include <cmath>
 #include <cstring>
-#include <unordered_set>
 
 #include "haylen/core/Version.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -62,7 +61,7 @@ bool LinuxAccessibility::asked = false;
 bool LinuxAccessibility::active = false;
 int LinuxAccessibility::applicationId = 0;
 std::shared_ptr<const AccessibilityElements> LinuxAccessibility::elements;
-std::unordered_map<std::uint64_t, AccessibilityElements::Entry> LinuxAccessibility::told;
+LinuxToldElements LinuxAccessibility::told;
 std::uint64_t LinuxAccessibility::focusedElement = 0;
 
 // The session bus names the accessibility bus, where the app serves its objects, and tells whether assistive technologies run.
@@ -205,40 +204,25 @@ void LinuxAccessibility::embedded(void* source, void* result, void*) {
     // clang-format on
 }
 
-// The elements that left go before the changed ones, since an element that an update removes and gives again comes back new. An element that joins a parent, new or moved, is told to that parent once the update is in place, and every other changed element tells what changed since the assistive technologies last heard of it.
+// The elements given again tell what changed since the assistive technologies last heard of them, before the children that left and joined their parents, and the focus comes last.
 void LinuxAccessibility::update(const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes) {
     elements = source;
     const std::uint64_t focusedBefore = focusedElement;
     focusedElement = changes.focused;
-
-    std::vector<Departure> departures = takeDepartures(changes);
-    std::vector<std::uint64_t> joined;
-    for (const std::uint64_t id : changes.changed) {
-        AccessibilityElements::Entry entry = source->find(id).value();
-        const auto known = told.find(id);
-        if (known == told.end()) {
-            told.emplace(id, std::move(entry));
-            joined.push_back(id);
-            continue;
-        }
-
-        AccessibilityElements::Entry& previous = known->second;
-        if (previous.element.parent != entry.element.parent || previous.order != entry.order) {
-            departures.push_back({.id = id, .parent = previous.element.parent});
-            joined.push_back(id);
-        }
-
-        if (bus != nullptr) {
-            announceProperties(previous.element, entry.element);
-        }
-
-        previous = std::move(entry);
+    const LinuxToldElements::Report& report = told.apply(*source, changes);
+    if (bus == nullptr) {
+        return;
     }
 
-    if (bus != nullptr) {
-        announceChildren(departures, joined);
-        announceFocus(focusedBefore);
+    for (const LinuxToldElements::PropertyChange& change : report.properties) {
+        announceProperties(change.before, change.after);
     }
+
+    for (const LinuxToldElements::ChildChange& change : report.children) {
+        announceChild(change);
+    }
+
+    announceFocus(focusedBefore);
 }
 
 // The window announces the text with the politeness of a live region, as screen readers that read the announcements of AT-SPI expect.
@@ -877,62 +861,10 @@ void LinuxAccessibility::emit(const Object& object, const char* interface, const
     emitSignal(bus, nullptr, getPath(object).c_str(), interface, signal, newVariant("(siiv@a{sv})", detail, first, second, data, properties), nullptr);
 }
 
-// The elements that the update removed, or every element that a tree that replaces the last one leaves out, which the assistive technologies stop hearing of.
-std::vector<LinuxAccessibility::Departure> LinuxAccessibility::takeDepartures(const AccessibilityElements::Changes& changes) {
-    std::vector<Departure> departures;
-    if (changes.replaces) {
-        const std::unordered_set<std::uint64_t> kept(changes.changed.begin(), changes.changed.end());
-        for (const auto& [id, entry] : told) {
-            if (!kept.contains(id)) {
-                departures.push_back({.id = id, .parent = entry.element.parent});
-            }
-        }
-    } else {
-        for (const std::uint64_t id : changes.removed) {
-            const auto found = told.find(id);
-            if (found != told.end()) {
-                departures.push_back({.id = id, .parent = found->second.element.parent});
-            }
-        }
-    }
-
-    for (const Departure& departure : departures) {
-        told.erase(departure.id);
-    }
-
-    return departures;
-}
-
-// A parent that left with its children tells nothing of them. An element that left is told by reference alone, since its place among the siblings it had is gone with the update, and the elements that joined are told in the order of their places, so each place counts the elements before it.
-void LinuxAccessibility::announceChildren(std::span<const Departure> departures, std::span<const std::uint64_t> joined) {
-    const auto parentOf = [](std::uint64_t id) { return id == 0 ? Object{.kind = Object::Kind::Window} : Object{.kind = Object::Kind::Element, .id = id}; };
-    for (const Departure& departure : departures) {
-        if (departure.parent == 0 || told.contains(departure.parent)) {
-            emit(parentOf(departure.parent), kObjectEvents, "ChildrenChanged", "remove", -1, 0, newVariant("(so)", uniqueName.c_str(), getPath({.kind = Object::Kind::Element, .id = departure.id}).c_str()));
-        }
-    }
-
-    if (joined.empty()) {
-        return;
-    }
-
-    std::vector<std::uint64_t> parents;
-    for (const std::uint64_t id : joined) {
-        parents.push_back(told.at(id).element.parent);
-    }
-
-    std::ranges::sort(parents);
-    const auto repeated = std::ranges::unique(parents);
-    parents.erase(repeated.begin(), repeated.end());
-    const std::unordered_set<std::uint64_t> arrivals(joined.begin(), joined.end());
-    for (const std::uint64_t parent : parents) {
-        const std::vector<std::uint64_t> current = elements->getChildren(parent);
-        for (std::size_t index = 0; index < current.size(); ++index) {
-            if (arrivals.contains(current[index])) {
-                emit(parentOf(parent), kObjectEvents, "ChildrenChanged", "add", static_cast<int>(index), 0, newReference({.kind = Object::Kind::Element, .id = current[index]}));
-            }
-        }
-    }
+void LinuxAccessibility::announceChild(const LinuxToldElements::ChildChange& change) {
+    const Object parent = change.parent == 0 ? Object{.kind = Object::Kind::Window} : Object{.kind = Object::Kind::Element, .id = change.parent};
+    const Object child{.kind = Object::Kind::Element, .id = change.child};
+    emit(parent, kObjectEvents, "ChildrenChanged", change.added ? "add" : "remove", static_cast<int>(change.index), 0, newReference(child));
 }
 
 // An element tells what changed in its name, description, value and states.

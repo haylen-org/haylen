@@ -32,6 +32,7 @@ class AccessibilityServiceTest : public ::testing::Test {
         [] { return true; },
         [this](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
             shownElements = elements;
+            ++shows;
             shownFocus = changes.focused;
             lastChanged.assign(changes.changed.begin(), changes.changed.end());
         },
@@ -41,6 +42,7 @@ class AccessibilityServiceTest : public ::testing::Test {
     AccessibilityClient reader{service.getObject()};
     std::shared_ptr<const AccessibilityElements> shownElements;
     std::uint64_t shownFocus = 0;
+    std::size_t shows = 0;
     std::vector<std::uint64_t> lastChanged;
     std::vector<Spoken> spoken;
 
@@ -147,7 +149,31 @@ TEST_F(AccessibilityServiceTest, RefusesAnElementWithoutAnIdARoleOrAPlaceInTheTr
     EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu"}));
 
     EXPECT_EQ(refuse({.id = 2, .parent = 7, .label = "Orphan"}), HAYLEN_RESULT_INVALID);
-    EXPECT_TRUE(getShown().empty());
+    EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu"}));
+}
+
+// An update that the check refuses leaves every element as it was and tells the host nothing, so the elements and the host still agree.
+TEST_F(AccessibilityServiceTest, AnUpdateThatIsRefusedChangesNeitherTheElementsNorWhatTheHostWasTold) {
+    const std::vector<AccessibilityClient::Element> tree{
+        {.id = 1, .bounds = {0.0F, 0.0F, 100.0F, 100.0F}, .label = "Menu"},
+        {.id = 2, .parent = 1, .label = "Play"},
+        {.id = 3, .parent = 2, .label = "Level"},
+    };
+    update(tree, {}, true, 2);
+    ASSERT_EQ(shows, 1U);
+
+    // The update renames the menu and removes the branch of the button, while it keeps an element under that branch.
+    const std::vector<AccessibilityClient::Element> underRemoved{{.id = 1, .bounds = {0.0F, 0.0F, 100.0F, 100.0F}, .label = "Paused"}, {.id = 4, .parent = 3, .label = "Lost"}};
+    const std::vector<std::uint64_t> removed{2};
+    EXPECT_THROW(update(underRemoved, removed, false), core::ContractError);
+
+    // The update puts the menu under its own child, which leads nowhere.
+    const std::vector<AccessibilityClient::Element> circle{{.id = 1, .parent = 3, .label = "Paused"}};
+    EXPECT_THROW(update(circle, {}, false), core::ContractError);
+
+    EXPECT_EQ(shows, 1U);
+    EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu", "Play", "Level"}));
+    EXPECT_EQ(shownElements->getFocused(), 2U);
 }
 
 // A window that moves changes only itself, and its children follow it on the screen through their bounds in its content.
