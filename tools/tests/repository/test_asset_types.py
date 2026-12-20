@@ -1,4 +1,5 @@
 import re
+from typing import ClassVar
 
 from tests.support.engine_sources import EngineSources
 
@@ -13,7 +14,7 @@ class AssetTypesTest:
     PLUGIN_SOURCE = re.compile(r"engine/src/plugins/\w+Plugin\.cpp")
     ENGINE_CODE = ("engine/src/", "engine/lua/src/")
     # The plain JSON of a file belongs to the core, which has no plugin, so the content plugin that delivers the files of the package adds its type.
-    CORE_VALUES = {"content": "core"}
+    CORE_VALUES: ClassVar[dict[str, str]] = {"content": "core"}
 
     @staticmethod
     def registrations() -> list[tuple[str, str | None, str, str]]:
