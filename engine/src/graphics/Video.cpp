@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <exception>
+#include <format>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -15,20 +16,12 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ExternalTextures.hpp"
 #include "haylen/platform/AudioStream.hpp"
 
 namespace haylen::graphics {
 
 using Read = platform::VideoDecoderClient::Read;
-
-// A picture as RGBA8 rows without padding, with its time from the start of the video in seconds.
-struct Video::Frame {
-    std::vector<std::uint8_t> pixels;
-    int width = 0;
-    int height = 0;
-    double time = 0.0;
-};
 
 // What the frame thread and the workers share. The decoder belongs to one worker at a time, which `busy` marks, and to the frame thread alone for a decoder with a clock of its own. A seek starts a new generation, and the work of an older generation goes away unused. The last owner of the state, the video or a worker, releases the decoder.
 struct Video::Shared {
@@ -49,8 +42,8 @@ struct Video::Shared {
     bool unsupported = false;
     std::string failure;
 
-    std::vector<Frame> queued;
-    std::vector<Frame> spare;
+    std::vector<ExternalTexture::Frame> queued;
+    std::vector<ExternalTexture::Frame> spare;
     std::uint64_t generation = 0;
     std::optional<double> seekTo;
     bool busy = false;
@@ -62,7 +55,7 @@ struct Video::Shared {
     std::vector<float> samples;
 };
 
-Video::Video(core::JobSystem& jobSystem, Device& graphics, audio::Mixer& audioMixer, const Options& options) : jobs(jobSystem), device(graphics), mixer(audioMixer), shared(std::make_shared<Shared>()), bus(options.bus), processMode(options.processMode), volume(options.volume), rate(options.rate), muted(options.muted), loop(options.loop), playing(options.autoplay) {
+Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& externalTextures, audio::Mixer& audioMixer, const Options& options) : jobs(jobSystem), device(graphics), mixer(audioMixer), shared(std::make_shared<Shared>()), picture(std::make_shared<ExternalTexture>(0, 0)), bus(options.bus), processMode(options.processMode), volume(options.volume), rate(options.rate), muted(options.muted), loop(options.loop), playing(options.autoplay) {
     if (!(options.rate >= kMinimumRate && options.rate <= kMaximumRate)) {
         throw std::invalid_argument("The rate of a video must be from 0.25 to 4.");
     }
@@ -77,7 +70,7 @@ Video::Video(core::JobSystem& jobSystem, Device& graphics, audio::Mixer& audioMi
         throw std::invalid_argument("The audio bus \"" + bus + "\" does not exist.");
     }
 
-    texture = device.createDynamicTexture(1, 1, math::Color::transparent(), {.filter = Texture::Filter::Linear});
+    pictureEntry = core::ScopedConnection(externalTextures.add(picture, {}));
 }
 
 Video::~Video() {
@@ -191,7 +184,7 @@ void Video::seek(double seconds) {
         shared->seekTo = time;
         shared->framesEnded = false;
         shared->soundEnded = false;
-        for (Frame& frame : shared->queued) {
+        for (ExternalTexture::Frame& frame : shared->queued) {
             shared->spare.push_back(std::move(frame));
         }
 
@@ -263,7 +256,7 @@ void Video::update(double seconds, bool running) {
         if (failure.empty() && shared->decoder.getInfo().clocked) {
             try {
                 if (shared->decoder.getInfo().width == 0) {
-                    Frame& probe = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
+                    ExternalTexture::Frame& probe = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
                     (void)readFrame(shared->decoder, probe);
                     return;
                 }
@@ -292,7 +285,7 @@ void Video::update(double seconds, bool running) {
         return;
     }
 
-    std::optional<Frame> shown;
+    std::optional<ExternalTexture::Frame> shown;
     {
         const std::scoped_lock lock(shared->mutex);
         if (!shared->failure.empty()) {
@@ -318,7 +311,7 @@ void Video::update(double seconds, bool running) {
     {
         const std::scoped_lock lock(shared->mutex);
         std::size_t passed = 0;
-        while (passed < shared->queued.size() && shared->queued[passed].time <= time) {
+        while (passed < shared->queued.size() && shared->queued[passed].timestamp <= time) {
             ++passed;
         }
 
@@ -365,15 +358,17 @@ void Video::finishOpening(std::string failure) {
         return;
     }
 
-    // A size that the device cannot hold fails the video like a file that its decoder refuses.
+    // A size that the device cannot hold fails the video like a file that its decoder refuses, and the picture takes the size of the video, transparent until its first frame.
     const platform::VideoDecoderClient::Info& info = shared->info;
-    try {
-        device.replaceTexture(texture, Image(std::max(info.width, 1), std::max(info.height, 1), std::vector<std::uint8_t>(static_cast<std::size_t>(std::max(info.width, 1)) * static_cast<std::size_t>(std::max(info.height, 1)) * 4U, 0)));
-    } catch (const std::exception& exception) {
-        error = exception.what();
+    const int maxSide = device.getMaxTextureSize();
+    if (info.width > maxSide || info.height > maxSide) {
+        error = std::format("The video is {} by {} pixels, larger than the {} pixels that a texture of this GPU holds on each side.", info.width, info.height, maxSide);
         fail();
         return;
     }
+
+    ExternalTexture::Frame clear{.pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(std::max(info.width, 1)) * static_cast<std::size_t>(std::max(info.height, 1)) * 4U, 0), .width = std::max(info.width, 1), .height = std::max(info.height, 1)};
+    picture->push(clear);
 
     state = State::Ready;
 
@@ -399,13 +394,9 @@ void Video::fail() {
     failed.emit(error);
 }
 
-void Video::present(Frame& frame) {
-    if (frame.width == texture.getWidth() && frame.height == texture.getHeight()) {
-        device.updateTexture(texture, frame.pixels);
-    } else {
-        device.replaceTexture(texture, Image(frame.width, frame.height, frame.pixels));
-    }
-
+// The picture takes the frame and hands back the storage of an older one, which goes back to the spare frames.
+void Video::present(ExternalTexture::Frame& frame) {
+    picture->push(frame);
     ++frameCount;
 }
 
@@ -423,7 +414,7 @@ void Video::updateClocked() {
     }
 
     time = decoder.getTime();
-    Frame& frame = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
+    ExternalTexture::Frame& frame = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
     const Read read = readFrame(decoder, frame);
     if (read == Read::Frame) {
         present(frame);
@@ -517,7 +508,7 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
         }
 
         while (true) {
-            Frame frame;
+            ExternalTexture::Frame frame;
             {
                 const std::scoped_lock lock(state.mutex);
                 if (state.generation != generation || state.queued.size() >= kFramesAhead) {
@@ -532,7 +523,7 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
             const Read read = readFrame(state.decoder, frame);
             const bool last = read != Read::Frame;
             if (sounded && !soundEnded) {
-                soundEnded = !readAudio(state.decoder, state.samples, last ? state.info.duration : frame.time + kSoundAhead);
+                soundEnded = !readAudio(state.decoder, state.samples, last ? state.info.duration : frame.timestamp + kSoundAhead);
             }
 
             const std::scoped_lock lock(state.mutex);
@@ -561,7 +552,7 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
     state.busy = false;
 }
 
-Read Video::readFrame(const platform::VideoDecoderClient& decoder, Frame& frame) {
+Read Video::readFrame(const platform::VideoDecoderClient& decoder, ExternalTexture::Frame& frame) {
     const platform::VideoDecoderClient::Frame read = decoder.readFrame();
     if (read.read != Read::Frame) {
         return read.read;
@@ -571,7 +562,7 @@ Read Video::readFrame(const platform::VideoDecoderClient& decoder, Frame& frame)
     std::memcpy(frame.pixels.data(), read.pixels.data(), read.pixels.size());
     frame.width = read.width;
     frame.height = read.height;
-    frame.time = read.time;
+    frame.timestamp = read.time;
     return read.read;
 }
 

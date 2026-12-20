@@ -191,6 +191,7 @@ set(HAYLEN_LUA_SOURCES
   src/development/ThreadWalk.cpp
   src/development/Tracer.cpp
   src/development/ValueRemap.cpp
+  src/graphics/ExternalTextureBinding.cpp
   src/graphics/GizmoContextBinding.cpp
   src/graphics/GizmoPointHandleBinding.cpp
   src/graphics/GraphicsBinding.cpp
