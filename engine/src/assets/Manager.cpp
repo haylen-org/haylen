@@ -96,7 +96,7 @@ std::shared_ptr<const Manager::TypeEntry> Manager::findType(std::string_view nam
 std::shared_ptr<const Manager::TypeEntry> Manager::getType(std::string_view name) const {
     std::shared_ptr<const TypeEntry> entry = findType(name);
     if (!entry) {
-        throw std::invalid_argument("The asset type \"" + std::string(name) + "\" does not exist.");
+        throw LoadError(LoadError::Problem::UnknownType, "The asset type \"" + std::string(name) + "\" does not exist. Load the asset with a type that the engine or a plugin of the app adds.");
     }
 
     return entry;
@@ -104,7 +104,7 @@ std::shared_ptr<const Manager::TypeEntry> Manager::getType(std::string_view name
 
 void Manager::requireHeld(const TypeEntry& entry, std::type_index held) {
     if (entry.held != held) {
-        throw std::invalid_argument("The asset type \"" + entry.type.name + "\" makes another kind of object than the one asked for.");
+        throw LoadError(LoadError::Problem::OtherKind, "The asset type \"" + entry.type.name + "\" makes another kind of object than the one asked for. Load the asset as the kind of object that its type makes.");
     }
 }
 
@@ -121,7 +121,7 @@ std::string Manager::getTypeForPath(std::string_view path) const {
         }
     }
 
-    throw std::invalid_argument("No asset type handles the file \"" + std::string(path) + "\". Pass its type or use an extension that an asset type handles.");
+    throw LoadError(LoadError::Problem::UnknownType, "No asset type handles the file \"" + std::string(path) + "\". Pass its type or use an extension that an asset type handles.");
 }
 
 Manager::Reload Manager::reload(std::string_view path) {
@@ -175,7 +175,12 @@ std::shared_ptr<void> Manager::findCached(const std::string& key) const {
 }
 
 core::Json Manager::normalizeOptions(std::string_view typeName, const core::Json& options) const {
-    return getType(typeName)->type.normalize(options);
+    const std::shared_ptr<const TypeEntry> source = getType(typeName);
+    try {
+        return source->type.normalize(options);
+    } catch (const std::invalid_argument& failure) {
+        throw LoadError(LoadError::Problem::Options, failure.what());
+    }
 }
 
 std::shared_ptr<void> Manager::load(std::string_view typeName, std::string_view path, const core::Json& options) {
@@ -229,15 +234,19 @@ std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request&
 }
 
 void Manager::loadAsync(std::string_view typeName, std::string_view path, Callback callback, const core::Json& options, core::Lifetime owner) {
-    startLoad(makeRequest(typeName, path, options), owner.guard(std::move(callback)));
+    // clang-format off
+    startLoad(makeRequest(typeName, path, options), [callback = owner.guard(std::move(callback))](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
+        callback(std::move(asset), error ? std::string(error->what()) : std::string());
+    });
+    // clang-format on
 }
 
-void Manager::startLoad(Request request, Callback callback) {
+void Manager::startLoad(Request request, Done callback) {
     const std::string key = cacheKey(request.type, request.path, request.options);
 
     // Callbacks always run later on the frame thread, so callers never see them run inside the call itself.
     if (std::shared_ptr<void> cached = findCached(key)) {
-        jobs.postToFrame([callback = std::move(callback), cached] { callback(cached, {}); });
+        jobs.postToFrame([callback = std::move(callback), cached] { callback(cached, std::nullopt); });
         return;
     }
 
@@ -269,7 +278,7 @@ void Manager::startLoad(Request request, Callback callback) {
 
         jobs.postToFrame([this, owner, key, loading, source, error] {
             if (!owner.isEnded()) {
-                uploads.push_back({.key = key, .request = loading, .source = source, .error = error});
+                uploads.push_back({.key = key, .request = loading, .source = source, .error = LoadError(LoadError::Problem::Download, error)});
             }
         });
     });
@@ -279,7 +288,7 @@ void Manager::startLoad(Request request, Callback callback) {
 void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source) {
     // The file is read on the I/O pool, where waiting on the disk blocks no decoding, then decoded on the task pool and queued on the frame thread, where `finalizePending` creates its GPU resources within the upload budget. An asset that streams decodes on the I/O pool as well, since its decoder reads the file.
     // clang-format off
-    const auto deliver = [this, owner = lifetime.getLifetime(), key, loading, source](std::shared_ptr<void> decoded, std::string error) {
+    const auto deliver = [this, owner = lifetime.getLifetime(), key, loading, source](std::shared_ptr<void> decoded, std::optional<LoadError> error) {
         jobs.postToFrame([this, owner, key, loading, source, decoded = std::move(decoded), error = std::move(error)]() mutable {
             if (!owner.isEnded()) {
                 queueUpload({.key = key, .request = loading, .source = source, .decoded = std::move(decoded), .error = std::move(error)});
@@ -288,11 +297,11 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
     };
     const auto decodeFile = [loading, source, deliver] {
         std::shared_ptr<void> decoded;
-        std::string error;
+        std::optional<LoadError> error;
         try {
             decoded = decode(*loading, source->type.decode);
-        } catch (const std::exception& exception) {
-            error = exception.what();
+        } catch (const LoadError& failure) {
+            error = failure;
         }
 
         deliver(std::move(decoded), std::move(error));
@@ -301,8 +310,8 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
     jobs.schedule([this, loading, decodeFile, deliver, streamed = isStreamed(*loading, source->type)] {
         try {
             readFile(*loading, streamed);
-        } catch (const std::exception& exception) {
-            deliver(nullptr, exception.what());
+        } catch (const LoadError& failure) {
+            deliver(nullptr, failure);
             return;
         }
 
@@ -323,8 +332,10 @@ void Manager::queueUpload(Upload upload) {
     if (assetType.dependencies && upload.decoded) {
         try {
             needed = assetType.dependencies(upload.decoded, *upload.request);
-        } catch (const std::exception& exception) {
-            upload.error = exception.what();
+        } catch (const LoadError& failure) {
+            upload.error = failure;
+        } catch (const std::exception& failure) {
+            upload.error = LoadError(LoadError::Problem::Unreadable, failure.what());
         }
     }
 
@@ -336,15 +347,15 @@ void Manager::queueUpload(Upload upload) {
     auto waiting = std::make_shared<Upload>(std::move(upload));
     auto left = std::make_shared<std::size_t>(needed.size());
     // clang-format off
-    const auto arrive = [this, owner = lifetime.getLifetime(), waiting, left](std::shared_ptr<void> asset, std::string error) {
+    const auto arrive = [this, owner = lifetime.getLifetime(), waiting, left](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
         if (owner.isEnded()) {
             return;
         }
 
         if (asset) {
             waiting->held.push_back(std::move(asset));
-        } else if (waiting->error.empty()) {
-            waiting->error = std::move(error);
+        } else if (!waiting->error) {
+            waiting->error = error;
         }
 
         if (--*left == 0) {
@@ -355,8 +366,8 @@ void Manager::queueUpload(Upload upload) {
     for (const Dependency& dependency : needed) {
         try {
             startLoad(makeRequest(dependency.type, dependency.path, dependency.options), arrive);
-        } catch (const std::exception& exception) {
-            arrive(nullptr, exception.what());
+        } catch (const LoadError& failure) {
+            arrive(nullptr, failure);
         }
     }
 }
@@ -365,10 +376,14 @@ std::shared_ptr<void> Manager::decode(Request& request, const Decoder& decoder) 
     const debug::TraceSpan span("decode", request.path);
     try {
         return decoder(request);
+    } catch (const LoadError&) {
+        throw;
     } catch (const core::Json::exception& failure) {
-        throw std::invalid_argument(describeJson(failure, request));
+        throw LoadError(LoadError::Problem::Unreadable, describeJson(failure, request));
     } catch (const std::bad_alloc&) {
-        throw std::runtime_error("The asset \"" + request.path + "\" needs more memory than the app has.");
+        throw LoadError(LoadError::Problem::Unreadable, "The asset \"" + request.path + "\" needs more memory than the app has.");
+    } catch (const std::exception& failure) {
+        throw LoadError(LoadError::Problem::Unreadable, failure.what());
     }
 }
 
@@ -376,8 +391,12 @@ std::shared_ptr<void> Manager::finalize(std::shared_ptr<void> decoded, const Req
     const debug::TraceSpan span("create", request.path);
     try {
         return finalizer(std::move(decoded), request);
+    } catch (const LoadError&) {
+        throw;
     } catch (const core::Json::exception& failure) {
-        throw std::invalid_argument(describeJson(failure, request));
+        throw LoadError(LoadError::Problem::Unreadable, describeJson(failure, request));
+    } catch (const std::exception& failure) {
+        throw LoadError(LoadError::Problem::Creation, failure.what());
     }
 }
 
@@ -391,12 +410,16 @@ bool Manager::isStreamed(const Request& request, const Type& assetType) {
 }
 
 void Manager::readFile(Request& request, bool streamed) const {
-    if (streamed) {
-        request.reader = package.openAssetReader(request.path);
-        return;
-    }
+    try {
+        if (streamed) {
+            request.reader = package.openAssetReader(request.path);
+            return;
+        }
 
-    request.bytes = package.readAsset(request.path);
+        request.bytes = package.readAsset(request.path);
+    } catch (const std::exception& failure) {
+        throw LoadError(package.assetExists(request.path) ? LoadError::Problem::Unreadable : LoadError::Problem::Missing, failure.what());
+    }
 }
 
 void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner) {
@@ -433,18 +456,18 @@ bool Manager::isLocal(std::string_view path) const {
 
 void Manager::requireLocal(std::string_view path) const {
     if (!isLocal(path)) {
-        throw std::runtime_error("The asset \"" + std::string(path) + "\" is not on the device yet, since it downloads when the app asks for it. Load it with \"loadAsync\" or a preload group, which bring it first.");
+        throw LoadError(LoadError::Problem::NotLocal, "The asset \"" + std::string(path) + "\" is not on the device yet, since it downloads when the app asks for it. Load it with \"loadAsync\" or a preload group, which bring it first.");
     }
 }
 
-void Manager::finish(const std::string& key, const std::shared_ptr<void>& asset, const std::string& error) {
-    std::vector<Callback> callbacks;
+void Manager::finish(const std::string& key, const std::shared_ptr<void>& asset, const std::optional<LoadError>& error) {
+    std::vector<Done> callbacks;
     if (const auto found = pending.find(key); found != pending.end()) {
         callbacks = std::move(found->second.callbacks);
         pending.erase(found);
     }
 
-    for (const Callback& callback : callbacks) {
+    for (const Done& callback : callbacks) {
         callback(asset, error);
     }
 }
@@ -677,7 +700,7 @@ void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, 
     for (Request& request : requests) {
         const std::string path = request.path;
         // clang-format off
-        startLoad(std::move(request), [this, groupName, generation, path](std::shared_ptr<void> asset, std::string error) {
+        startLoad(std::move(request), [this, groupName, generation, path](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
             Group& target = groups.at(groupName);
             if (target.generation != generation) {
                 return;
@@ -685,8 +708,8 @@ void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, 
 
             if (asset) {
                 target.held.push_back(std::move(asset));
-            } else {
-                target.errors.push_back(path + ": " + error);
+            } else if (error) {
+                target.errors.push_back(path + ": " + error->what());
             }
 
             ++target.completed;
@@ -816,18 +839,18 @@ bool Manager::finalizePending() {
         // A synchronous load may have cached the asset while this one decoded, and every load of an asset shares that one object.
         std::shared_ptr<void> asset = findCached(upload.key);
         if (asset) {
-            upload.error.clear();
-        } else if (upload.error.empty()) {
+            upload.error.reset();
+        } else if (!upload.error) {
             try {
                 const Request& request = *upload.request;
                 if (!upload.source->isConnected()) {
-                    throw std::invalid_argument("The asset type \"" + request.type + "\" was removed before the asset \"" + request.path + "\" finished loading.");
+                    throw LoadError(LoadError::Problem::TypeRemoved, "The asset type \"" + request.type + "\" was removed before the asset \"" + request.path + "\" finished loading. Load it again once a plugin adds the type.");
                 }
 
                 asset = track(finalize(std::move(upload.decoded), request, upload.source->type.finalize), request);
                 cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options});
-            } catch (const std::exception& exception) {
-                upload.error = exception.what();
+            } catch (const LoadError& failure) {
+                upload.error = failure;
             }
         }
 
