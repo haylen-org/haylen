@@ -2,14 +2,15 @@
 
 #include <memory>
 
+#include "conversation/ConversationPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "haylen/plugins/HotReloadPlugin.hpp"
-#include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/Navigation3DPlugin.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
@@ -25,7 +26,6 @@
 #include "platform/Host.hpp"
 #include "plugins/AudioPlugin.hpp"
 #include "plugins/ContentPlugin.hpp"
-#include "plugins/ConversationPlugin.hpp"
 #include "plugins/InputPlugin.hpp"
 #include "plugins/ReturnHoldPlugin.hpp"
 #include "plugins/ScenesPlugin.hpp"
@@ -54,8 +54,8 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<Nodes3DPlugin>());
     set.addBuiltIn(std::make_unique<Animation3DPlugin>());
     set.addBuiltIn(std::make_unique<Navigation3DPlugin>());
-    set.addBuiltIn(std::make_unique<LocalizationPlugin>());
-    set.addBuiltIn(std::make_unique<ConversationPlugin>());
+    set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
+    set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
     set.addBuiltIn(std::make_unique<StoragePlugin>());
     set.addBuiltIn(std::make_unique<DebugPlugin>(host.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<HotReloadPlugin>(host.getDevelopmentSession()));

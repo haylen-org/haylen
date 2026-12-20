@@ -82,6 +82,30 @@ TEST_F(CatalogTest, FallsBackAndMergesLanguages) {
     EXPECT_THROW(catalog.setFallback("fr"), std::invalid_argument);
 }
 
+// A layer lies over the tables that "add" merged key by key, a higher layer over a lower one, in the current and then the fallback language, and its texts of another language wait until that language shows.
+TEST_F(CatalogTest, LaysLayersOverTheAddedTables) {
+    Catalog catalog = makeEnglish();
+    catalog.add("pt", haylen::core::Json::parse(R"({"menu": {"play": "Jogar"}})"));
+    catalog.setLayer(2, "en", haylen::core::Json::parse(R"({"menu": {"play": "Start"}})"));
+    catalog.setLayer(1, "en", haylen::core::Json::parse(R"({"menu": {"play": "Go", "quit": "Leave"}})"));
+    catalog.setLayer(1, "pt_br", haylen::core::Json::parse(R"({"menu": {"quit": "Sair"}})"));
+
+    EXPECT_EQ(catalog.getText("menu.play"), "Start");
+    EXPECT_EQ(catalog.getText("menu.quit"), "Leave");
+    EXPECT_EQ(catalog.getLanguages(), (std::vector<std::string>{"en", "pt"}));
+
+    catalog.setLanguage("pt");
+    EXPECT_EQ(catalog.getText("menu.play"), "Jogar");
+    EXPECT_EQ(catalog.getText("menu.quit"), "Leave");
+
+    catalog.setLayer(1, "pt", haylen::core::Json::parse(R"({"menu": {"quit": "Sair"}})"));
+    EXPECT_EQ(catalog.getText("menu.quit"), "Sair");
+
+    catalog.removeLayer(1);
+    EXPECT_EQ(catalog.getText("menu.quit"), "Quit");
+    EXPECT_THROW(catalog.setLayer(3, "en", haylen::core::Json::array()), std::invalid_argument);
+}
+
 TEST_F(CatalogTest, HandlesBracesAndGroupsThatLookLikePlurals) {
     Catalog catalog;
     catalog.add("en", haylen::core::Json::parse(R"({"note": "{{literal}} {missing} {flag} {n} {oops", "odd": {"several": "a", "other": "b"}})"));

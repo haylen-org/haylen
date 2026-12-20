@@ -226,6 +226,7 @@ set(HAYLEN_TEST_SOURCES
   input/InputTests.cpp
   input/PointerEmulationTests.cpp
   io/IoTests.cpp
+  localization/CatalogSourcesTests.cpp
   localization/CatalogTests.cpp
   localization/FormatTests.cpp
   math/BatchMathTests.cpp

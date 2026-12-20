@@ -6,6 +6,7 @@
 #include <charconv>
 #include <cmath>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -145,12 +146,7 @@ std::string Catalog::translatePseudo(std::string_view pattern) {
     return result;
 }
 
-void Catalog::add(const std::string& name, const core::Json& table) {
-    if (name.empty()) {
-        throw std::invalid_argument("A localization table needs a language.");
-    }
-
-    const std::string tag = LanguageTag::normalize(name);
+std::optional<text::Direction> Catalog::read(const std::string& tag, const core::Json& table, Table& entries) {
     if (!table.is_object()) {
         throw std::invalid_argument("The localization table of \"" + tag + "\" must be a JSON object.");
     }
@@ -163,13 +159,23 @@ void Catalog::add(const std::string& name, const core::Json& table) {
         }
     }
 
-    Table entries = tables.contains(tag) ? tables.find(tag)->second : Table{};
     for (const auto& [key, value] : table.items()) {
         if (key != kDirectionKey) {
             flatten(key, value, 1, entries);
         }
     }
 
+    return direction;
+}
+
+void Catalog::add(const std::string& name, const core::Json& table) {
+    if (name.empty()) {
+        throw std::invalid_argument("A localization table needs a language.");
+    }
+
+    const std::string tag = LanguageTag::normalize(name);
+    Table entries = tables.contains(tag) ? tables.find(tag)->second : Table{};
+    const std::optional<text::Direction> direction = read(tag, table, entries);
     tables[tag] = std::move(entries);
 
     if (direction) {
@@ -185,6 +191,30 @@ void Catalog::add(const std::string& name, const core::Json& table) {
     }
 
     resolveLanguage();
+}
+
+void Catalog::setLayer(std::uint64_t layer, const std::string& name, const core::Json& table) {
+    if (name.empty()) {
+        throw std::invalid_argument("A localization table needs a language.");
+    }
+
+    const std::string tag = LanguageTag::normalize(name);
+    Table entries;
+    const std::optional<text::Direction> direction = read(tag, table, entries);
+
+    auto place = std::ranges::lower_bound(layers, layer, {}, &Layer::number);
+    if (place == layers.end() || place->number != layer) {
+        place = layers.insert(place, Layer{.number = layer, .tables = {}});
+    }
+
+    place->tables.insert_or_assign(tag, std::move(entries));
+    if (direction) {
+        directions.insert_or_assign(tag, *direction);
+    }
+}
+
+void Catalog::removeLayer(std::uint64_t layer) {
+    std::erase_if(layers, [layer](const Layer& candidate) { return candidate.number == layer; });
 }
 
 void Catalog::requireLanguage(std::string_view name) const {
@@ -241,20 +271,31 @@ text::Direction Catalog::getDirection(std::string_view name) const {
     return found != directions.end() ? found->second : text::Direction::LeftToRight;
 }
 
+// The layers lie over the tables that `add` merged, the highest first, in the current language and then in the fallback language.
 std::pair<const core::Json*, const std::string*> Catalog::find(std::string_view key) const {
     for (const std::string* candidate : {&language, &fallback}) {
-        const auto found = tables.find(*candidate);
-        if (found == tables.end()) {
-            continue;
+        for (const Layer& layer : std::views::reverse(layers)) {
+            if (const core::Json* entry = findEntry(layer.tables, *candidate, key)) {
+                return {entry, candidate};
+            }
         }
 
-        const auto entry = found->second.find(key);
-        if (entry != found->second.end()) {
-            return {&entry->second, candidate};
+        if (const core::Json* entry = findEntry(tables, *candidate, key)) {
+            return {entry, candidate};
         }
     }
 
     return {nullptr, nullptr};
+}
+
+const core::Json* Catalog::findEntry(const Tables& source, std::string_view tag, std::string_view key) {
+    const auto found = source.find(tag);
+    if (found == source.end()) {
+        return nullptr;
+    }
+
+    const auto entry = found->second.find(key);
+    return entry != found->second.end() ? &entry->second : nullptr;
 }
 
 bool Catalog::has(std::string_view key) const {

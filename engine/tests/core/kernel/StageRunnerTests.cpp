@@ -20,8 +20,10 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/localization/Catalog.hpp"
-#include "haylen/plugins/LocalizationPlugin.hpp"
+#include "haylen/localization/CatalogsClient.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
@@ -83,7 +85,7 @@ class StageRunnerTest : public ::testing::Test {
                 return;
             }
 
-            localization::Catalog& catalog = engine.getService<plugins::LocalizationPlugin>().getCatalog();
+            localization::Catalog& catalog = engine.getService<localization::Catalog>();
             catalog.add("pt", Json{{"hello", "Olá"}});
             catalog.setLanguage("pt");
         }
@@ -113,7 +115,13 @@ class StageRunnerTest : public ::testing::Test {
         test::EngineFixture app({}, std::make_unique<test::TestApplication>(nullptr, [&made](PluginSet& set) { set.add(std::move(made)); }));
         std::optional<std::uint64_t> announced;
         Engine& engine = app.engine();
-        const ScopedConnection listening(engine.getEvents().on<plugins::LocalizationPlugin::LanguageChanged>([&announced, &engine](const plugins::LocalizationPlugin::LanguageChanged&, EventBus::Event&) { announced = engine.getClock().getFrameIndex(); }));
+        const TypeDescriptor* changed = engine.getTypes().find(localization::CatalogsClient::LanguageChanged::kName);
+        EXPECT_NE(changed, nullptr);
+        if (changed == nullptr) {
+            return 0;
+        }
+
+        const ScopedConnection listening(engine.getEvents().on(*changed, [&announced, &engine](EventBus::Event&) { announced = engine.getClock().getFrameIndex(); }));
         app.frames(1);
         speaker.speaking = engine.getClock().getFrameIndex() + 1;
         app.frames(3);

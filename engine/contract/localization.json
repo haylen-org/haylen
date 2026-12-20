@@ -1,0 +1,132 @@
+{
+  "context": "localization",
+  "documentation": "The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release.",
+  "interfaces": [
+    {
+      "name": "CatalogSource",
+      "documentation": "A source of texts that a plugin adds to the catalog, such as one that downloads the texts of each language from a server. The texts of a source lie over the texts of the package, key by key, and the texts of a source added later lie over those of a source added before it.",
+      "functions": [
+        {
+          "name": "load",
+          "documentation": "Asks the source for the texts of a language, once a language becomes the current or the fallback language for the first time since the source was added. The source answers with `CatalogSources.deliver`, at once or later, and delivers again whenever its texts change.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language in the canonical form of BCP 47, such as `pt-BR`."}
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Catalogs",
+      "kind": "singleton",
+      "documentation": "The catalog of one engine, whose texts the interface of the app and the scripts read in the current language. Keys missing from the current language come from the fallback language, and keys missing from both come back unchanged so the gap shows on screen.",
+      "events": [
+        {
+          "name": "LanguageChanged",
+          "documentation": "The current language changed, because the app picked one, the languages of the system changed, the fallback changed or the app added a language that matches better. It arrives at the start of the frame after the change.",
+          "fields": [
+            {"name": "language", "type": "string", "documentation": "The current language."},
+            {"name": "previous", "type": "string", "documentation": "The language that was current before, which is empty when no language was current."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getLanguage",
+          "documentation": "Returns the current language, which is empty until a language is added.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The language in the canonical form of BCP 47."}
+        },
+        {
+          "name": "getFallback",
+          "documentation": "Returns the fallback language, whose texts fill the keys that the current language lacks.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The language in the canonical form of BCP 47."}
+        },
+        {
+          "name": "setLanguage",
+          "documentation": "Picks the language of the app, which stays picked while languages are added, so the current language is the added one closest to it, or the fallback language when none is close.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."}
+          ]
+        },
+        {
+          "name": "followSystem",
+          "documentation": "Lets the current language follow the languages that the person prefers on the system again.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "has",
+          "documentation": "Returns whether the current or the fallback language holds a text for the key.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "key", "type": "string", "documentation": "The dotted key of the text, such as `menu.start`."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether a text exists for the key."}
+        },
+        {
+          "name": "getText",
+          "documentation": "Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "key", "type": "string", "documentation": "The dotted key of the text."},
+            {"name": "arguments", "type": "variant", "documentation": "A map of the arguments by their names, each a text, a number or a boolean, or null for none."}
+          ],
+          "returns": {"type": "string", "documentation": "The text, or the key itself when no language holds it."}
+        }
+      ]
+    },
+    {
+      "name": "CatalogSources",
+      "kind": "registry",
+      "documentation": "The sources of texts that plugins add to the catalog, whose texts lie over the texts of the package while their owners last.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a source under an owner, whose end removes the source with its texts. The engine asks the source for the current and the fallback language at once.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the source, which starts with the id of the plugin and a dot, such as `remote-texts.Server`."},
+            {"name": "source", "type": "object<CatalogSource>", "documentation": "The source."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the source, or 0 for a source that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<CatalogSource>", "documentation": "The handle of the source, which `deliver` and `remove` take."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a source with its texts, so the texts under them show again.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "source", "type": "handle<CatalogSource>", "documentation": "The handle of the source."}
+          ]
+        },
+        {
+          "name": "deliver",
+          "documentation": "Hands the catalog the texts of a language from a source, which replace what the source delivered for that language before. The texts are read as a language file of the package is read, and they show from the next frame when the language is the current or the fallback language, while the texts of any other language wait until it becomes one.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "source", "type": "handle<CatalogSource>", "documentation": "The handle of the source."},
+            {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."},
+            {"name": "texts", "type": "string", "documentation": "The JSON text of the language, an object as a language file of the package holds, with nested objects, plural forms and `@direction`."}
+          ]
+        }
+      ]
+    }
+  ]
+}

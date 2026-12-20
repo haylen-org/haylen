@@ -1,4 +1,4 @@
-#include "haylen/plugins/LocalizationPlugin.hpp"
+#include "haylen/localization/LocalizationPlugin.hpp"
 
 #include <algorithm>
 #include <exception>
@@ -14,26 +14,43 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/EventsClient.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/core/TypesClient.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/localization/CatalogSourcesClient.hpp"
+#include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/localization/LanguageTag.hpp"
 #include "haylen/platform/System.hpp"
+#include "localization/CatalogSourcesService.hpp"
+#include "localization/CatalogsService.hpp"
 
-namespace haylen::plugins {
+namespace haylen::localization {
+
+LocalizationPlugin::LocalizationPlugin() : catalogs(std::make_unique<CatalogsService>(catalog)), sources(std::make_unique<CatalogSourcesService>(catalog)) {}
+
+LocalizationPlugin::~LocalizationPlugin() = default;
 
 void LocalizationPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.localization");
     definition.setName("Localization");
     definition.provide(*this);
+    definition.provide(catalog);
+    definition.provide(CatalogsClient::kName, catalogs->getObject());
+    definition.provide(CatalogSourcesClient::kName, sources->getObject());
+    definition.require(core::TypesClient::kName, typesObject);
+    definition.require(core::EventsClient::kName, eventsObject);
     definition.hook<&LocalizationPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
 // The languages of the configuration load before the scripts, once the content manager has their files on the device, which a release may download first, as a web page does. The system decides the language unless the app names one.
 void LocalizationPlugin::start(core::Engine& engine) {
-    engine.getTypes().add<LanguageChanged>();
+    languageChangedType = CatalogsClient::LanguageChanged::addType(core::TypesClient(typesObject));
+    sources->start(engine.getKernel().getLifetimes(), [&engine] { engine.requestRedraw(); });
     engine.getEvents().on<core::Engine::PackageChanged>([this, &engine](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { reloadChangedFiles(engine, changed.paths); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
     const std::string& folder = engine.getConfig().localization.folder;
     std::vector<std::string> files = folder.empty() ? std::vector<std::string>() : getLanguageFiles(engine.getPackage(), folder);
@@ -64,6 +81,12 @@ void LocalizationPlugin::loadConfiguredLanguages(core::Engine& engine) {
 
     catalog.setSystemLanguages(engine.getSystem().getLanguages());
     announced = catalog.getLanguage();
+    fallback = catalog.getFallback();
+    sources->ask();
+}
+
+void LocalizationPlugin::stop(core::Engine&) {
+    sources->clear();
 }
 
 // The list of the system is compared, not copied, on frames where nothing changed.
@@ -73,14 +96,21 @@ void LocalizationPlugin::beginFrame(core::Engine& engine, const core::Plugin::St
         catalog.setSystemLanguages(reported);
     }
 
-    if (catalog.getLanguage() == announced) {
+    const bool languageChanged = catalog.getLanguage() != announced;
+    if (!languageChanged && catalog.getFallback() == fallback) {
+        return;
+    }
+
+    fallback = catalog.getFallback();
+    sources->ask();
+    if (!languageChanged) {
         return;
     }
 
     // Text in the new language shows in the next frame, also in an app that redraws on change.
     const std::string previous = std::exchange(announced, catalog.getLanguage());
     engine.requestRedraw();
-    engine.getEvents().emit(LanguageChanged{.language = announced, .previous = previous});
+    (void)CatalogsClient::LanguageChanged::emit(core::EventsClient(eventsObject), languageChangedType, {.language = announced, .previous = previous, .next = nullptr}, "");
 }
 
 std::vector<std::string> LocalizationPlugin::getLanguageFiles(const io::Package& package, std::string_view folder) {
@@ -104,7 +134,7 @@ std::string LocalizationPlugin::addFile(const io::Package& package, const std::s
     const core::Json table = core::JsonValidator::parse(package.readAssetText(file), file);
 
     const std::string name = std::filesystem::path(file).stem().string();
-    const std::optional<std::string> language = localization::LanguageTag::parse(name);
+    const std::optional<std::string> language = LanguageTag::parse(name);
     if (!language) {
         throw std::runtime_error("The localization file \"" + file + "\" is not named after a language tag. Name it after its language, such as \"en.json\", \"pt-BR.json\" or \"pt_BR.json\".");
     }
@@ -114,7 +144,7 @@ std::string LocalizationPlugin::addFile(const io::Package& package, const std::s
 }
 
 std::string LocalizationPlugin::getAssetPath(const assets::Manager& assets, std::string_view path) const {
-    for (std::string_view tag = catalog.getLanguage(); !tag.empty(); tag = localization::LanguageTag::getParent(tag)) {
+    for (std::string_view tag = catalog.getLanguage(); !tag.empty(); tag = LanguageTag::getParent(tag)) {
         std::string localized = "i18n/" + std::string(tag) + "/" + std::string(path);
         if (assets.exists(localized)) {
             return localized;
@@ -145,4 +175,4 @@ void LocalizationPlugin::reloadChangedFiles(core::Engine& engine, std::span<cons
     }
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::localization

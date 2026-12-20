@@ -12,7 +12,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/localization/Catalog.hpp"
-#include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -124,7 +123,7 @@ TEST_F(RightToLeftTest, MirrorsLayoutsInARightToLeftUi) {
     ui.getUi().unmount(*mirrored);
 
     // An automatic direction takes the one the current language declares.
-    localization::Catalog& catalog = ui.getEngine().getService<plugins::LocalizationPlugin>().getCatalog();
+    localization::Catalog& catalog = ui.getEngine().getService<localization::Catalog>();
     catalog.add("en", core::Json::parse(R"({"hello": "Hello"})"));
     catalog.add("ar", core::Json::parse(R"({"@direction": "rightToLeft", "hello": "مرحبا"})"));
     ui.getUi().setDirection(text::Direction::Auto);

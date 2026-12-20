@@ -3,9 +3,9 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 
-namespace haylen::plugins {
+namespace haylen::conversation {
 
-// Registers the `conversation` asset type for `.conversation` files, which are read on a worker thread.
+// The built-in plugin `haylen.conversation`, which registers the `conversation` asset type for `.conversation` files, which are read on a worker thread.
 class ConversationPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.conversation.Conversation";
@@ -14,4 +14,4 @@ class ConversationPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::conversation

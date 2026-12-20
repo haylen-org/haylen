@@ -49,7 +49,6 @@
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
@@ -169,7 +168,7 @@ void UiPlugin::start(core::Engine& engine) {
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
     };
-    context = std::make_unique<ui::Context>(*backend, focus, engine.getService<LocalizationPlugin>().getCatalog(), engine.getService<input::Input>(), std::move(sources), engine.getService<TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), std::move(sources), engine.getService<TextPlugin>().getRegistry());
     // clang-format on
 
     for (const auto& [name, theme] : themes) {
@@ -366,7 +365,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     images->beginFrame();
 
     // Text reads in the current language, and an automatic direction takes the one that language declares.
-    const localization::Catalog& catalog = engine.getService<LocalizationPlugin>().getCatalog();
+    const localization::Catalog& catalog = engine.getService<localization::Catalog>();
     const bool known = !catalog.getLanguage().empty();
     const text::Direction resolved = direction == text::Direction::Auto ? (known ? catalog.getDirection(catalog.getLanguage()) : text::Direction::LeftToRight) : direction;
     context->setBaseWriting(resolved, catalog.getLanguage());

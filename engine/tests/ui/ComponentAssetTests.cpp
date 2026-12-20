@@ -16,13 +16,13 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
@@ -126,7 +126,7 @@ TEST_F(ComponentAssetTest, LoadsImagesThemesAndTranslations) {
     EXPECT_THROW(getUi().setTheme("marble"), std::invalid_argument);
     EXPECT_THROW((void)getUi().loadTheme(getEngine(), "themes/wood.json", "marble"), std::invalid_argument);
 
-    getEngine().getService<plugins::LocalizationPlugin>().loadFolder(getEngine().getPackage(), "i18n");
+    getEngine().getService<localization::LocalizationPlugin>().loadFolder(getEngine().getPackage(), "i18n");
     EXPECT_EQ(getUi().getContext().getText({.literal = {}, .key = "menu.play", .arguments = {{"n", 2}}}), "Play 2");
     EXPECT_EQ(getUi().getContext().getText({.literal = "plain"}), "plain");
 

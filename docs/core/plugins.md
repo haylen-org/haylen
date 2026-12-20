@@ -288,6 +288,8 @@ The built-in plugins provide these services to the plugins of the engine:
 
 | Service | Plugin | What it offers |
 | --- | --- | --- |
+| `haylen.localization.CatalogSources` | `haylen.localization` | Adds sources of texts under an owner, which the engine asks for every language that becomes the current or the fallback language and whose delivered texts lie over the texts of the package, and removes them by their handles. |
+| `haylen.localization.Catalogs` | `haylen.localization` | Reads the current and the fallback language, picks a language or follows the system again, fills the text of a key with its arguments, and publishes `LanguageChanged` with every change of the current language. |
 | `haylen.scenes.SceneTypes` | `haylen.scenes` | Adds types of scenes by name under an owner, whose objects hear every hook of the scenes of the type with the handle of the scene, and removes them by their handles. |
 | `haylen.scenes.Scenes` | `haylen.scenes` | Pushes, replaces and pops scenes of the added types with their parameters, a transition effect by name with its seconds and easing curve, and a callback that hears how the change ended, and gives the owner of each scene, which ends when it unloads. |
 | `haylen.timers.Timers` | `haylen.timers` | Starts timers that fire once after a delay or at every interval on the frame thread, on scaled or real time and by a process mode, with an owner whose end cancels them, and pauses, resumes and cancels them by their handles. |
