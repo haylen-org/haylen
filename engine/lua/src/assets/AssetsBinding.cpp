@@ -9,7 +9,9 @@
 #include <utility>
 #include <vector>
 
+#include "assets/ScriptedSource.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -24,6 +26,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/modules/AssetsModule.hpp"
 #include "haylen/text/Font.hpp"
 #include "runtime/Owners.hpp"
@@ -293,6 +296,33 @@ int AssetsBinding::pendingCount(lua_State* L) {
     return 1;
 }
 
+// Adds a source of assets made of the functions `isLocal` and `acquire` of the table, which answers until its owner ends or its connection is disconnected.
+int AssetsBinding::addSource(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    lua::Table::checkFields(L, 1, {kSourceFields});
+    int owner = 0;
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {kPreloadOptions});
+        if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
+            lua::Owners::checkOwner(L, -1);
+            owner = lua_gettop(L);
+        }
+    }
+
+    if (owner == 0) {
+        owner = lua::Owners::pushDefault(L);
+    }
+
+    haylen::core::Connection connection = getAssets(L).addSource(std::make_shared<ScriptedSource>(L, 1, owner));
+    if (owner != 0) {
+        lua::Owners::add(L, owner, connection);
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, connection);
+    return 1;
+}
+
 int AssetsBinding::releaseUnused(lua_State* L) {
     lua::Stack::push(L, getAssets(L).releaseUnused());
     return 1;
@@ -315,7 +345,7 @@ int AssetsBinding::uploadCount(lua_State* L) {
 
 int AssetsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preload", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"cachedCount", &cachedCount}, {"pendingCount", &pendingCount}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
+        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preload", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"cachedCount", &cachedCount}, {"pendingCount", &pendingCount}, {"addSource", &lua::Binding::native<&addSource>}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

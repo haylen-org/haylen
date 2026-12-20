@@ -630,3 +630,27 @@ try {
 
 - The load hook of a C++ scene preloads groups with `core::SceneLoad::preload`, and `engine.getService<haylen::core::SceneManager>()` preloads scenes with `SceneManager::preload`.
 - The call `engine.getContent()` returns the `content::ContentManager`, with `isLocal`, `acquire`, `addPackFolder`, `addPackSource`, `check`, `download` and `apply`, as [the content manager](content.md#the-content-manager) describes.
+- The assets learn which files are on the device from an `assets::Source`, whose `isLocal(path)` answers on the frame thread and whose `acquire(paths, progress, done)` brings the others and calls `progress` with the share brought and then `done` once with an error, empty once every file is on the device, both on the frame thread through the event loop. The content plugin adds the source of the content manager with `addSource(source, owner)`, which returns a `Connection`. The last source added whose connection and owner live answers, so a plugin that brings the content of the app from somewhere else adds its own, and once it ends the source before it answers again. Without a source, as in an app that leaves out the plugin `haylen.content`, every file is on the device. A script adds a source with [`assets.addSource`](../lua-api/assets.md#assetsaddsourcesource-options).
+
+```cpp
+// The server of the app downloads the files of its catalog and calls back through the event loop.
+class CatalogFiles final : public haylen::assets::Source {
+  public:
+    explicit CatalogFiles(CatalogServer& catalogServer) : server(catalogServer) {}
+
+    bool isLocal(std::string_view path) const override {
+        return !path.starts_with("catalog/") || server.isDownloaded(path);
+    }
+
+    void acquire(std::vector<std::string> paths, Progress progress, Completion done) override {
+        server.download(std::move(paths), std::move(progress), std::move(done));
+    }
+
+  private:
+    CatalogServer& server;
+};
+
+void CatalogPlugin::start(haylen::core::Engine& engine) {
+    engine.getAssets().addSource(std::make_shared<CatalogFiles>(server), getLifetime());
+}
+```

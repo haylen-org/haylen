@@ -19,6 +19,7 @@
 #include "haylen/assets/GroupManifest.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
+#include "haylen/assets/Source.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
@@ -84,12 +85,6 @@ class Manager final {
 
     using GroupProgress = std::function<void(float)>;
     using GroupCompletion = std::function<void(std::vector<std::string>)>;
-
-    // How the manager learns which assets have their bytes on the device and brings the ones that do not, before it reads them: the content of a protected release whose files download on demand. The request calls back on the frame thread with an error message, empty once every asset is on the device.
-    struct Availability {
-        std::function<bool(std::string_view)> isLocal;
-        std::function<void(std::vector<std::string>, GroupProgress, std::function<void(std::string)>)> acquire;
-    };
 
     // The events of the assets, which carry the asset type and the path of the asset. Assets load and go on any thread, so these events reach their listeners at the end of the frame.
     struct AssetLoaded {
@@ -250,8 +245,8 @@ class Manager final {
     // Throws for an asset whose bytes are not on the device, which a synchronous read never waits for.
     void requireLocal(std::string_view path) const;
 
-    // Makes loads ask the availability before they read, so a synchronous load of an asset that is not on the device fails at once and an asynchronous load or a preload brings it first. Without one every asset is on the device.
-    void setAvailability(Availability value);
+    // Makes loads ask the source before they read, so a synchronous load of an asset that is not on the device fails at once and an asynchronous load or a preload brings it first. The last source added whose connection and owner live answers, as for asset types, so a plugin that adds its own takes over from the content plugin, and once it ends the source before it answers again. Without a source every asset is on the device.
+    core::Connection addSource(std::shared_ptr<Source> value, core::Lifetime owner = {});
 
     // Finalizes the assets that finished decoding in the background, creating their GPU resources, until the upload budget of the frame runs out, and at least one per call so loading always moves on, and returns whether it finished any. The engine calls it once per frame and never while the app is in the background.
     bool finalizePending();
@@ -393,6 +388,29 @@ class Manager final {
     // Publishes the asset events from any thread for as long as the manager lives, because the last holder of an asset may let go anywhere.
     struct Publisher;
 
+    // A source as the manager holds it, which stops answering once it is disconnected or its owner ends.
+    class SourceLink final : public core::Connection::Link {
+      public:
+        SourceLink(std::shared_ptr<Source> value, core::Lifetime sourceOwner) : source(std::move(value)), owner(std::move(sourceOwner)) {}
+
+        void disconnect() override {
+            source.reset();
+        }
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return source != nullptr && !owner.isEnded();
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+
+        std::shared_ptr<Source> source;
+        core::Lifetime owner;
+        bool blocked = false;
+    };
+
     [[nodiscard]] static std::string cacheKey(std::string_view type, std::string_view path, const core::Json& options);
 
     core::Connection addLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing);
@@ -436,6 +454,10 @@ class Manager final {
     [[nodiscard]] static std::string describeJson(const core::Json::exception& failure, const Request& request);
 
     [[nodiscard]] bool isLocal(std::string_view path) const;
+
+    // The source that answers now, or nothing when every asset is on the device.
+    [[nodiscard]] Source* findSource() const;
+    void acquire(std::vector<std::string> paths, Source::Progress progress, Source::Completion done) const;
     void loadGroup(const std::string& groupName, std::uint64_t generation, std::vector<Request> requests);
     [[nodiscard]] static float getProgress(const Group& group) noexcept;
     void reportGroupProgress(Group& group) const;
@@ -451,7 +473,7 @@ class Manager final {
     std::unordered_map<std::string, Cached> cache;
     std::unordered_map<std::string, Pending> pending;
     std::unordered_map<std::string, Group> groups;
-    Availability availability;
+    std::vector<std::shared_ptr<SourceLink>> sources;
     std::deque<Upload> uploads;
     double uploadBudget = kDefaultUploadBudget;
     core::LifetimeSource lifetime;

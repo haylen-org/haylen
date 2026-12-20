@@ -54,6 +54,45 @@ TEST_F(AssetsLuaTest, LoadsAssetsSynchronously) {
     EXPECT_EQ(lua("return type(assets.releaseUnused())"), "number");
 }
 
+// A source of Lua answers on every load whether a file is on the device and brings the others through its done function, while a failure fails the load, and every file is on the device once its connection ends.
+TEST_F(AssetsLuaTest, BringsAssetsThroughASourceOfLua) {
+    // clang-format off
+    lua(R"(
+        owner = {}
+        brought, asked, shares, requests = {}, {}, {}, {}
+        source = assets.addSource({
+            isLocal = function(path) return path ~= 'images/tree.png' or brought[path] == true end,
+            acquire = function(paths, progress, done)
+                asked[#asked + 1] = table.concat(paths, ',')
+                progress(0.5)
+                requests[#requests + 1] = function(reason) if not reason then brought[paths[1]] = true end done(reason) end
+            end,
+        }, {owner = owner})
+    )");
+    // clang-format on
+    EXPECT_NE(lua("assets.load('images/tree.png')").find("The asset " images / tree.png " is not on the device yet"), std::string::npos);
+
+    lua("async.spawn(function() local tree = assets.loadAsync('images/tree.png'):await() width = tree.width end)");
+    ASSERT_TRUE(waitFor("#requests == 1"));
+    EXPECT_EQ(lua("return asked[1]"), "images/tree.png");
+    lua("requests[1]()");
+    ASSERT_TRUE(waitFor("width ~= nil"));
+    EXPECT_EQ(lua("return width .. ' ' .. assets.texture('images/tree.png').height"), "8 4");
+    EXPECT_NE(lua("requests[1]()").find("The function \"done\" of an asset source answers its request once."), std::string::npos);
+
+    lua("width = nil collectgarbage() collectgarbage() assets.releaseUnused() brought = {} async.spawn(function() local _, failure = assets.loadAsync('images/tree.png'):await() refused = failure end)");
+    ASSERT_TRUE(waitFor("#requests == 2"));
+    lua("requests[2]('The server is down.')");
+    ASSERT_TRUE(waitFor("refused ~= nil"));
+    EXPECT_NE(lua("return tostring(refused)").find("The server is down."), std::string::npos);
+
+    EXPECT_NE(lua("assets.addSource({isLocal = function() return true end})").find("An asset source needs the function \"acquire\""), std::string::npos);
+    EXPECT_NE(lua("assets.addSource({isLocal = function() end, acquire = function() end, extra = 1})").find("Unknown option \"extra\"."), std::string::npos);
+
+    lua("source:disconnect()");
+    EXPECT_EQ(lua("return assets.texture('images/tree.png').width"), "8");
+}
+
 TEST_F(AssetsLuaTest, InspectsTypesFilesAndTheCache) {
     EXPECT_EQ(lua("return assets.typeForPath('images/hero.png') .. ' ' .. assets.typeForPath('DATA/LEVEL.JSON')"), "texture json");
     EXPECT_NE(lua("return assets.typeForPath('data/notes.txt')").find("No asset type handles the file \"data/notes.txt\"."), std::string::npos);

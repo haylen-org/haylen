@@ -145,21 +145,6 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.assets = std::make_unique<assets::Manager>(*current.package, *current.jobs, current.events);
     current.content = std::make_unique<content::ContentManager>(*this, current.package, current.config);
 
-    // Assets whose bytes are not on the device come down through the content manager before the asset manager reads them.
-    content::ContentManager& contentManager = *current.content;
-    // clang-format off
-    current.assets->setAvailability({
-        .isLocal = [&contentManager](std::string_view path) { return contentManager.isLocal(path); },
-        .acquire = [&contentManager](std::vector<std::string> paths, assets::Manager::GroupProgress onProgress, std::function<void(std::string)> done) {
-            contentManager.acquire(paths, [onProgress = std::move(onProgress)](const content::ContentManager::Progress& progress) {
-                if (onProgress) {
-                    onProgress(progress.totalBytes == 0 ? 1.0F : static_cast<float>(progress.receivedBytes) / static_cast<float>(progress.totalBytes));
-                }
-            }, [done = std::move(done)](std::optional<content::Error> error) { done(error ? error->what() : std::string()); });
-        },
-    });
-    // clang-format on
-
     const std::span<const std::uint8_t> font = EmbeddedFiles::getDefaultFont();
     current.defaultFont = std::make_shared<text::TrueTypeFont>(*current.graphics, std::vector<std::uint8_t>(font.begin(), font.end()));
 

@@ -22,9 +22,11 @@
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/assets/Source.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -33,6 +35,7 @@
 #include "haylen/lua/modules/AssetsModule.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/text/Font.hpp"
+#include "support/FakeAssetSource.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -171,10 +174,9 @@ TEST_F(AssetsManagerTest, NamesTheReasonOfEveryLoadThatFails) {
 
     // A file that downloads when the app asks for it never loads synchronously.
     // clang-format off
-    assets.setAvailability({
-        .isLocal = [](std::string_view path) { return path != "images/blue.png"; },
-        .acquire = [](std::vector<std::string>, haylen::assets::Manager::GroupProgress, std::function<void(std::string)>) {},
-    });
+    const haylen::core::Connection source = assets.addSource(std::make_shared<test::FakeAssetSource>(
+        [](std::string_view path) { return path != "images/blue.png"; },
+        [](std::vector<std::string>, haylen::assets::Source::Progress, haylen::assets::Source::Completion) {}), {});
     // clang-format on
     EXPECT_EQ(problemOf([&assets] { (void)assets.load<haylen::graphics::Texture>("texture", "images/blue.png"); }), Problem::NotLocal);
     EXPECT_EQ(haylen::core::EnumNames<Problem>::name(Problem::NotLocal), "notLocal");
@@ -579,17 +581,16 @@ TEST_F(AssetsManagerTest, ReportsOneProgressForAGroupWhoseAssetsDownloadFirst) {
     test::LuaFixture fixture(getAssetFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     assets.defineGroups(*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "preload.json"));
-    haylen::assets::Manager::GroupProgress downloading;
-    std::function<void(std::string)> downloaded;
+    haylen::assets::Source::Progress downloading;
+    haylen::assets::Source::Completion downloaded;
     bool delivered = false;
     // clang-format off
-    assets.setAvailability({
-        .isLocal = [&delivered](std::string_view path) { return delivered || path != "data/config.json"; },
-        .acquire = [&downloading, &downloaded](std::vector<std::string>, haylen::assets::Manager::GroupProgress progress, std::function<void(std::string)> done) {
+    const haylen::core::Connection source = assets.addSource(std::make_shared<test::FakeAssetSource>(
+        [&delivered](std::string_view path) { return delivered || path != "data/config.json"; },
+        [&downloading, &downloaded](std::vector<std::string>, haylen::assets::Source::Progress progress, haylen::assets::Source::Completion done) {
             downloading = std::move(progress);
             downloaded = std::move(done);
-        },
-    });
+        }), {});
     // clang-format on
 
     std::vector<float> reported;
@@ -615,14 +616,14 @@ TEST_F(AssetsManagerTest, BringsTheFilesThatALoaderReadsOntoTheDevice) {
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     std::vector<std::vector<std::string>> requests;
     const std::string failure = "The download failed.";
+    haylen::core::JobSystem& jobs = fixture.engine().getJobs();
     // clang-format off
-    assets.setAvailability({
-        .isLocal = [](std::string_view path) { return path != "data/config.json" && path != "images/tile.png"; },
-        .acquire = [&requests, &failure](std::vector<std::string> paths, haylen::assets::Manager::GroupProgress, std::function<void(std::string)> done) {
+    const haylen::core::Connection source = assets.addSource(std::make_shared<test::FakeAssetSource>(
+        [](std::string_view path) { return path != "data/config.json" && path != "images/tile.png"; },
+        [&requests, &failure, &jobs](std::vector<std::string> paths, haylen::assets::Source::Progress, haylen::assets::Source::Completion done) {
             requests.push_back(std::move(paths));
-            done(failure);
-        },
-    });
+            jobs.postToFrame([&failure, done = std::move(done)] { done(failure); });
+        }), {});
     // clang-format on
 
     std::optional<std::string> local;
@@ -634,10 +635,38 @@ TEST_F(AssetsManagerTest, BringsTheFilesThatALoaderReadsOntoTheDevice) {
     assets.acquireAsync({"data/config.json", "./data/config.json", "images/tile.png", "preload.json"}, [&missing](const std::string& error) { missing = error; });
     ASSERT_EQ(requests.size(), 1U);
     EXPECT_EQ(requests[0], (std::vector<std::string>{"data/config.json", "images/tile.png"}));
+    ASSERT_TRUE(fixture.frameUntil([&missing] { return missing.has_value(); }));
     EXPECT_EQ(missing, "The download failed.");
 
     EXPECT_THROW(assets.requireLocal("data/config.json"), std::runtime_error);
     EXPECT_NO_THROW(assets.requireLocal("preload.json"));
+}
+
+// The last source added answers while it lives, the one before it answers again once its owner ends, and without a source every asset is on the device, as in an app that leaves out the content plugin.
+TEST_F(AssetsManagerTest, AsksTheLastSourceThatLives) {
+    std::map<std::string, std::string> files = getAssetFiles();
+    files.emplace("haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.content"]}})");
+    test::LuaFixture fixture(files);
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+    haylen::core::LifetimeSource first;
+    haylen::core::LifetimeSource second;
+    // clang-format off
+    const auto make = [](bool local) {
+        return std::make_shared<test::FakeAssetSource>([local](std::string_view) { return local; }, [](std::vector<std::string>, haylen::assets::Source::Progress, haylen::assets::Source::Completion) {});
+    };
+    // clang-format on
+    EXPECT_NO_THROW(assets.requireLocal("images/red.png"));
+
+    const haylen::core::Connection lacking = assets.addSource(make(false), first.getLifetime());
+    const haylen::core::Connection holding = assets.addSource(make(true), second.getLifetime());
+    EXPECT_NO_THROW(assets.requireLocal("images/red.png"));
+
+    second.end();
+    EXPECT_THROW(assets.requireLocal("images/red.png"), std::runtime_error);
+
+    first.end();
+    EXPECT_NO_THROW(assets.requireLocal("images/red.png"));
+    EXPECT_EQ(assets.load<haylen::graphics::Texture>("texture", "images/red.png").getSize(), haylen::math::Vec2(4.0F, 4.0F));
 }
 
 TEST_F(AssetsManagerTest, KeepsAGroupAsItWasWhenItsPreloadFails) {

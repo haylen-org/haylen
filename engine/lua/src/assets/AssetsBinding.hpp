@@ -26,6 +26,7 @@ class AssetsBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kPreloadOptions{"owner"};
+    static constexpr std::array<std::string_view, 2> kSourceFields{"isLocal", "acquire"};
     static constexpr std::string_view kOwnerOption = "owner";
 
     [[nodiscard]] static haylen::assets::Manager& getAssets(lua_State* L);
@@ -61,6 +62,7 @@ class AssetsBinding final {
     static int groups(lua_State* L);
     static int cachedCount(lua_State* L);
     static int pendingCount(lua_State* L);
+    static int addSource(lua_State* L);
     static int releaseUnused(lua_State* L);
     static int setUploadBudget(lua_State* L);
     static int uploadBudget(lua_State* L);

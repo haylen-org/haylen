@@ -1,18 +1,22 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
+#include "haylen/assets/Source.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 
 namespace haylen::content {
+class ContentManager;
 class UpdateScreen;
-}
+} // namespace haylen::content
 
 namespace haylen::plugins {
 
-// Wires the content manager into the engine: it starts it, which holds the start of the app while its required content downloads, drives its downloads every frame, draws the update screen while the app waits.
+// Wires the content manager into the engine: it starts it, which holds the start of the app while its required content downloads, makes it the source of the assets, drives its downloads every frame, draws the update screen while the app waits.
 class ContentPlugin final : public core::Plugin {
   public:
     ContentPlugin();
@@ -31,6 +35,18 @@ class ContentPlugin final : public core::Plugin {
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
   private:
+    // Brings the assets whose bytes are not on the device through the content manager.
+    class AssetSource final : public assets::Source {
+      public:
+        explicit AssetSource(content::ContentManager& contentManager) : manager(contentManager) {}
+
+        [[nodiscard]] bool isLocal(std::string_view path) const override;
+        void acquire(std::vector<std::string> paths, Progress progress, Completion done) override;
+
+      private:
+        content::ContentManager& manager;
+    };
+
     // Whether the update screen shows the progress of the content that the start of the app waits for.
     [[nodiscard]] bool isMoving() const;
 
