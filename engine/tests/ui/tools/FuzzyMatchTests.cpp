@@ -44,4 +44,10 @@ TEST_F(FuzzyMatchTest, MatchesNoTextForAQueryPastItsBound) {
     EXPECT_TRUE(FuzzyMatch::score(std::string(FuzzyMatch::kMaxQuery, 'a'), std::string(400, 'a')));
 }
 
+TEST_F(FuzzyMatchTest, SearchesOnlyTheStartOfATextUpToItsBound) {
+    const std::string filler(FuzzyMatch::kMaxText - 1, '.');
+    EXPECT_TRUE(FuzzyMatch::score("z", filler + "z"));
+    EXPECT_FALSE(FuzzyMatch::score("z", filler + ".z"));
+}
+
 } // namespace haylen::ui
