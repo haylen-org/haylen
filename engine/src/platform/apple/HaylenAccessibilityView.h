@@ -9,9 +9,9 @@
 #endif
 
 #include <cstdint>
-#include <span>
+#include <memory>
 
-#include "haylen/platform/AccessibilityElement.hpp"
+#include "platform/AccessibilityElements.hpp"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -33,8 +33,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)attachToView:(UIView*)host;
 #endif
 
-// Takes the elements of the UI, with bounds in framebuffer pixels, and the id of the element that holds the focus or 0, on the main thread.
-- (void)updateElements:(std::span<const haylen::platform::AccessibilityElement>)elements focused:(std::uint64_t)focused;
+// Takes what an update of the elements of the UI changed, on the main thread, and keeps the elements, which every element object reads its frame from when a screen reader asks for it.
+- (void)updateElements:(const std::shared_ptr<const haylen::platform::AccessibilityElements>&)elements changes:(const haylen::platform::AccessibilityElements::Changes&)changes;
+
+// The part of an element that shows, in points of the view, or an empty frame for an element that the elements lack.
+- (CGRect)frameOfElement:(std::uint64_t)identifier;
 
 - (void)announce:(NSString*)text interrupt:(BOOL)interrupt;
 

@@ -88,13 +88,4 @@ TEST(AccessibilityTest, ReadsEveryRoleFromItsName) {
     EXPECT_EQ(core::EnumNames<AccessibilityElement::Role>::fromName("menuItem"), AccessibilityElement::Role::MenuItem);
 }
 
-// The tree that Android and the web receive carries any text an app gives its elements, where bytes that are no UTF-8 become replacement characters instead of stopping the tree.
-TEST(AccessibilityTest, WritesTheTreeOfElementsWhoseTextsAreNotUtf8) {
-    const std::vector<AccessibilityElement> elements{{.id = 1, .role = AccessibilityElement::Role::Button, .label = "Caf\xE9"}, {.id = 2, .parent = 1, .label = "Play"}};
-    const haylen::core::Json tree = haylen::core::Json::parse(AccessibilityElement::writeTree(elements, 2));
-    EXPECT_EQ(tree.at("focused"), 2);
-    EXPECT_EQ(tree.at("elements").at(0).at("label"), "Caf\xEF\xBF\xBD");
-    EXPECT_EQ(tree.at("elements").at(1).at("parent"), 1);
-}
-
 } // namespace haylen::platform

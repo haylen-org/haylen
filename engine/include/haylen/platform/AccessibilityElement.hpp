@@ -62,7 +62,7 @@ struct AccessibilityElement {
     std::uint64_t id = 0;
     std::uint64_t parent = 0;
 
-    // The part of the element that shows on the screen, in framebuffer pixels from the top left corner.
+    // The part of the element that shows on the screen, in framebuffer pixels from the top left corner of the window, or from the top left corner of the content of its parent in the elements that the screen reader of a platform keeps.
     math::Rect bounds{};
     Role role = Role::Group;
     std::string label;
@@ -83,8 +83,6 @@ struct AccessibilityElement {
     // The element as the JSON that the screen readers of Android and the web receive it in, with its role by name, its bounds as `[x, y, width, height]` and its states and actions as the bits of `State` and `Action`.
     [[nodiscard]] core::Json toJson() const;
 
-    // The tree as the JSON text that the screen readers of Android and the web receive it in, with the focused element, where the bytes of a text that is no UTF-8 become replacement characters, so no text of an app stops the tree.
-    [[nodiscard]] static std::string writeTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
 };
 
 } // namespace haylen::platform

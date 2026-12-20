@@ -125,8 +125,8 @@ EM_JS(char*, haylen_js_languages, (), {
     return stringToNewUTF8(Module.haylenRuntime.page.languages());
 });
 
-EM_JS(void, haylen_js_update_accessibility, (const char* tree), {
-    Module.haylenRuntime.page.accessibility.update(UTF8ToString(tree));
+EM_JS(void, haylen_js_update_accessibility, (const char* changes), {
+    Module.haylenRuntime.page.accessibility.update(UTF8ToString(changes));
 });
 
 EM_JS(void, haylen_js_announce, (const char* text, int interrupt), {
@@ -322,8 +322,8 @@ bool WebServices::isTreeWanted() noexcept {
     return true;
 }
 
-void WebServices::showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
-    haylen_js_update_accessibility(AccessibilityElement::writeTree(elements, focused).c_str());
+void WebServices::showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
+    haylen_js_update_accessibility(elements->write(changes).c_str());
 }
 
 void WebServices::announce(std::string_view text, bool interrupt) {

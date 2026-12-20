@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstring>
+#include <unordered_set>
 
 #include "haylen/core/Version.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -60,9 +61,8 @@ bool LinuxAccessibility::screenReader = false;
 bool LinuxAccessibility::asked = false;
 bool LinuxAccessibility::active = false;
 int LinuxAccessibility::applicationId = 0;
-std::vector<AccessibilityElement> LinuxAccessibility::elements;
-std::unordered_map<std::uint64_t, std::size_t> LinuxAccessibility::indices;
-std::unordered_map<std::uint64_t, std::vector<std::uint64_t>> LinuxAccessibility::children;
+std::shared_ptr<const AccessibilityElements> LinuxAccessibility::elements;
+std::unordered_map<std::uint64_t, AccessibilityElements::Entry> LinuxAccessibility::told;
 std::uint64_t LinuxAccessibility::focusedElement = 0;
 
 // The session bus names the accessibility bus, where the app serves its objects, and tells whether assistive technologies run.
@@ -205,25 +205,39 @@ void LinuxAccessibility::embedded(void* source, void* result, void*) {
     // clang-format on
 }
 
-void LinuxAccessibility::update(std::span<const AccessibilityElement> tree, std::uint64_t focused) {
-    std::vector<AccessibilityElement> before = std::move(elements);
-    std::unordered_map<std::uint64_t, std::size_t> indicesBefore = std::move(indices);
-    std::unordered_map<std::uint64_t, std::vector<std::uint64_t>> childrenBefore = std::move(children);
+// The elements that left go before the changed ones, since an element that an update removes and gives again comes back new. An element that joins a parent, new or moved, is told to that parent once the update is in place, and every other changed element tells what changed since the assistive technologies last heard of it.
+void LinuxAccessibility::update(const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes) {
+    elements = source;
     const std::uint64_t focusedBefore = focusedElement;
+    focusedElement = changes.focused;
 
-    elements.assign(tree.begin(), tree.end());
-    indices.clear();
-    children.clear();
-    for (std::size_t index = 0; index < elements.size(); ++index) {
-        indices.emplace(elements[index].id, index);
-        children[elements[index].parent].push_back(elements[index].id);
+    std::vector<Departure> departures = takeDepartures(changes);
+    std::vector<std::uint64_t> joined;
+    for (const std::uint64_t id : changes.changed) {
+        AccessibilityElements::Entry entry = source->find(id).value();
+        const auto known = told.find(id);
+        if (known == told.end()) {
+            told.emplace(id, std::move(entry));
+            joined.push_back(id);
+            continue;
+        }
+
+        AccessibilityElements::Entry& previous = known->second;
+        if (previous.element.parent != entry.element.parent || previous.order != entry.order) {
+            departures.push_back({.id = id, .parent = previous.element.parent});
+            joined.push_back(id);
+        }
+
+        if (bus != nullptr) {
+            announceProperties(previous.element, entry.element);
+        }
+
+        previous = std::move(entry);
     }
 
-    focusedElement = focused;
-
     if (bus != nullptr) {
-        announceChildren(childrenBefore);
-        announceChanges(before, indicesBefore, focusedBefore);
+        announceChildren(departures, joined);
+        announceFocus(focusedBefore);
     }
 }
 
@@ -332,7 +346,7 @@ void LinuxAccessibility::answerAccessible(const Object& object, const char* meth
             return;
         }
 
-        const std::span<const std::uint64_t> found = getChildren(object);
+        const std::vector<std::uint64_t> found = getChildren(object);
         const bool inside = index >= 0 && static_cast<std::size_t>(index) < found.size();
         returnValue(invocation, newVariant("(@(so))", inside ? newReference({.kind = Object::Kind::Element, .id = found[static_cast<std::size_t>(index)]}) : newVariant("(so)", "", kNullPath)));
     } else if (name == "GetChildren") {
@@ -351,7 +365,7 @@ void LinuxAccessibility::answerAccessible(const Object& object, const char* meth
     } else if (name == "GetIndexInParent") {
         int index = 0;
         if (object.kind == Object::Kind::Element) {
-            const std::span<const std::uint64_t> siblings = getChildren(getParent(object));
+            const std::vector<std::uint64_t> siblings = getChildren(getParent(object));
             index = static_cast<int>(std::ranges::find(siblings, object.id) - siblings.begin());
         }
 
@@ -432,8 +446,8 @@ void LinuxAccessibility::answerComponent(const Object& object, const char* metho
     } else if (name == "GetMDIZOrder") {
         returnValue(invocation, newVariant("(n)", 0));
     } else if (name == "GrabFocus") {
-        const AccessibilityElement* element = object.kind == Object::Kind::Element ? findElement(object.id) : nullptr;
-        const bool focusable = element != nullptr && element->can(AccessibilityElement::Focus);
+        const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+        const bool focusable = element && element->can(AccessibilityElement::Focus);
         if (focusable) {
             perform(object, AccessibilityElement::Focus);
         }
@@ -448,8 +462,8 @@ void LinuxAccessibility::answerComponent(const Object& object, const char* metho
 
 void LinuxAccessibility::answerAction(const Object& object, const char* method, void* parameters, void* invocation) {
     const std::string_view name = method;
-    const AccessibilityElement* element = findElement(object.id);
-    const std::vector<AccessibilityElement::Action> actions = element != nullptr ? getActions(*element) : std::vector<AccessibilityElement::Action>{};
+    const std::optional<AccessibilityElement> element = findElement(object.id);
+    const std::vector<AccessibilityElement::Action> actions = element ? getActions(*element) : std::vector<AccessibilityElement::Action>{};
     const auto nameOf = [](AccessibilityElement::Action action) { return std::ranges::find(kActions, action, &std::pair<AccessibilityElement::Action, std::string_view>::first)->second.data(); };
     if (name == "GetActions") {
         void* builder = newBuilder("a(sss)");
@@ -512,22 +526,22 @@ void* LinuxAccessibility::readProperty(void*, const char*, const char* path, con
             }
 
             if (name == "HelpText") {
-                const AccessibilityElement* element = findElement(object.id);
-                return newVariant("s", object.kind == Object::Kind::Element && element != nullptr ? TextHelper::toValidUtf8(element->hint).c_str() : "");
+                const std::optional<AccessibilityElement> element = findElement(object.id);
+                return newVariant("s", object.kind == Object::Kind::Element && element ? TextHelper::toValidUtf8(element->hint).c_str() : "");
             }
 
             return newVariant("s", "");
         }
 
         if (std::strcmp(interface, kAction) == 0) {
-            const AccessibilityElement* element = findElement(object.id);
-            return newVariant("i", element != nullptr ? static_cast<int>(getActions(*element).size()) : 0);
+            const std::optional<AccessibilityElement> element = findElement(object.id);
+            return newVariant("i", element ? static_cast<int>(getActions(*element).size()) : 0);
         }
 
         if (std::strcmp(interface, kValue) == 0) {
             // The engine knows the number of a value and not its range, so the range is the value itself and the text says the rest.
-            const AccessibilityElement* element = findElement(object.id);
-            const std::string text = element != nullptr ? TextHelper::toValidUtf8(element->value) : std::string();
+            const std::optional<AccessibilityElement> element = findElement(object.id);
+            const std::string text = element ? TextHelper::toValidUtf8(element->value) : std::string();
             if (name == "Text") {
                 return newVariant("s", text.c_str());
             }
@@ -567,8 +581,8 @@ int LinuxAccessibility::writeProperty(void*, const char*, const char* path, cons
             return 1;
         }
 
-        const AccessibilityElement* element = findElement(object.id);
-        if (std::strcmp(interface, kValue) == 0 && std::strcmp(property, "CurrentValue") == 0 && element != nullptr) {
+        const std::optional<AccessibilityElement> element = findElement(object.id);
+        if (std::strcmp(interface, kValue) == 0 && std::strcmp(property, "CurrentValue") == 0 && element) {
             double target = 0.0;
             unpack(value, "d", &target);
             const double current = readNumber(element->value);
@@ -610,16 +624,30 @@ LinuxAccessibility::Object LinuxAccessibility::findObject(const char* path) {
     std::uint64_t id = 0;
     const std::string_view digits = text.substr(prefix.size() + 1);
     const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), id);
-    if (error != std::errc{} || end != digits.data() + digits.size() || !indices.contains(id)) {
+    if (error != std::errc{} || end != digits.data() + digits.size() || !findElement(id)) {
         return {};
     }
 
     return {.kind = Object::Kind::Element, .id = id};
 }
 
-const AccessibilityElement* LinuxAccessibility::findElement(std::uint64_t id) {
-    const auto found = indices.find(id);
-    return found != indices.end() ? &elements[found->second] : nullptr;
+// The element as the update gave it, with its bounds in the content of its parent.
+std::optional<AccessibilityElement> LinuxAccessibility::findElement(std::uint64_t id) {
+    if (elements == nullptr) {
+        return std::nullopt;
+    }
+
+    std::optional<AccessibilityElements::Entry> entry = elements->find(id);
+    if (!entry) {
+        return std::nullopt;
+    }
+
+    return std::move(entry->element);
+}
+
+// The part of an element that shows, in framebuffer pixels.
+std::optional<math::Rect> LinuxAccessibility::getScreenBounds(std::uint64_t id) {
+    return elements != nullptr ? elements->getScreenBounds(id) : std::nullopt;
 }
 
 std::string LinuxAccessibility::getPath(const Object& object) {
@@ -646,25 +674,24 @@ LinuxAccessibility::Object LinuxAccessibility::getParent(const Object& object) {
         return {.kind = Object::Kind::Root};
     }
 
-    const AccessibilityElement* element = object.kind == Object::Kind::Element ? findElement(object.id) : nullptr;
-    if (element == nullptr) {
+    const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+    if (!element) {
         return {};
     }
 
-    if (element->parent == 0 || !indices.contains(element->parent)) {
+    if (element->parent == 0 || !findElement(element->parent)) {
         return {.kind = Object::Kind::Window};
     }
 
     return {.kind = Object::Kind::Element, .id = element->parent};
 }
 
-std::span<const std::uint64_t> LinuxAccessibility::getChildren(const Object& object) {
-    if (object.kind != Object::Kind::Window && object.kind != Object::Kind::Element) {
+std::vector<std::uint64_t> LinuxAccessibility::getChildren(const Object& object) {
+    if (elements == nullptr || (object.kind != Object::Kind::Window && object.kind != Object::Kind::Element)) {
         return {};
     }
 
-    const auto found = children.find(object.kind == Object::Kind::Window ? 0 : object.id);
-    return found != children.end() ? std::span<const std::uint64_t>(found->second) : std::span<const std::uint64_t>();
+    return elements->getChildren(object.kind == Object::Kind::Window ? 0 : object.id);
 }
 
 std::vector<const char*> LinuxAccessibility::getInterfaces(const Object& object) {
@@ -680,7 +707,7 @@ std::vector<const char*> LinuxAccessibility::getInterfaces(const Object& object)
     }
 
     std::vector<const char*> interfaces{kAccessible, kComponent};
-    const AccessibilityElement& element = *findElement(object.id);
+    const AccessibilityElement element = findElement(object.id).value();
     if (!getActions(element).empty()) {
         interfaces.push_back(kAction);
     }
@@ -697,14 +724,14 @@ std::string LinuxAccessibility::getName(const Object& object) {
         return TextHelper::toValidUtf8(X11Desktop::getTitle());
     }
 
-    const AccessibilityElement* element = findElement(object.id);
-    return element != nullptr ? TextHelper::toValidUtf8(element->label) : std::string();
+    const std::optional<AccessibilityElement> element = findElement(object.id);
+    return element ? TextHelper::toValidUtf8(element->label) : std::string();
 }
 
 // The value of an element that serves no value interface, such as the text of a field, comes before its hint.
 std::string LinuxAccessibility::getDescription(const Object& object) {
-    const AccessibilityElement* element = object.kind == Object::Kind::Element ? findElement(object.id) : nullptr;
-    if (element == nullptr) {
+    const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+    if (!element) {
         return {};
     }
 
@@ -720,8 +747,8 @@ std::uint32_t LinuxAccessibility::getRole(const Object& object) {
         return kRoleApplication;
     }
 
-    const AccessibilityElement* element = object.kind == Object::Kind::Element ? findElement(object.id) : nullptr;
-    return element != nullptr ? kRoles[static_cast<std::size_t>(element->role)] : kRoleFrame;
+    const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+    return element ? kRoles[static_cast<std::size_t>(element->role)] : kRoleFrame;
 }
 
 std::string_view LinuxAccessibility::getRoleName(const Object& object) {
@@ -729,14 +756,14 @@ std::string_view LinuxAccessibility::getRoleName(const Object& object) {
         return "application";
     }
 
-    const AccessibilityElement* element = object.kind == Object::Kind::Element ? findElement(object.id) : nullptr;
-    return element != nullptr ? RoleNames::name(element->role) : "frame";
+    const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+    return element ? RoleNames::name(element->role) : "frame";
 }
 
 std::array<std::uint32_t, 2> LinuxAccessibility::getStates(const Object& object) {
     if (object.kind == Object::Kind::Element) {
-        const AccessibilityElement* element = findElement(object.id);
-        return element != nullptr ? getStates(*element, object.id == focusedElement) : std::array<std::uint32_t, 2>{};
+        const std::optional<AccessibilityElement> element = findElement(object.id);
+        return element ? getStates(*element, object.id == focusedElement) : std::array<std::uint32_t, 2>{};
     }
 
     std::array<std::uint32_t, 2> states{};
@@ -782,21 +809,22 @@ std::array<std::uint32_t, 2> LinuxAccessibility::getStates(const AccessibilityEl
     return states;
 }
 
-// The bounds of the elements are in framebuffer pixels, which the scale of the window turns into its pixels. The screen takes the corner of the window on it, and a parent is the element around, or the window for the elements at the top.
+// The part of an element that shows is in framebuffer pixels, which the scale of the window turns into its pixels. The screen takes the corner of the window on it, and a parent is the element around, or the window for the elements at the top.
 math::Rect LinuxAccessibility::getBounds(const Object& object, std::uint32_t coordinates) {
-    const AccessibilityElement* element = object.kind == Object::Kind::Element ? findElement(object.id) : nullptr;
-    const math::Rect framebuffer = element != nullptr ? element->bounds : math::Rect{0.0F, 0.0F, NativeWindow::getFramebufferSize().x, NativeWindow::getFramebufferSize().y};
+    const std::optional<math::Rect> shown = object.kind == Object::Kind::Element ? getScreenBounds(object.id) : std::nullopt;
+    const math::Rect framebuffer = shown ? *shown : math::Rect{0.0F, 0.0F, NativeWindow::getFramebufferSize().x, NativeWindow::getFramebufferSize().y};
     const float scale = NativeWindow::getScale();
     math::Rect area{framebuffer.x / scale, framebuffer.y / scale, framebuffer.width / scale, framebuffer.height / scale};
     if (coordinates == 0) {
         const math::Vec2 origin = X11Desktop::getOrigin();
         area.x += origin.x;
         area.y += origin.y;
-    } else if (coordinates == 2 && element != nullptr) {
-        const AccessibilityElement* parent = findElement(element->parent);
-        if (parent != nullptr) {
-            area.x -= parent->bounds.x / scale;
-            area.y -= parent->bounds.y / scale;
+    } else if (coordinates == 2 && shown) {
+        const std::optional<AccessibilityElement> element = findElement(object.id);
+        const std::optional<math::Rect> parent = element ? getScreenBounds(element->parent) : std::nullopt;
+        if (parent) {
+            area.x -= parent->x / scale;
+            area.y -= parent->y / scale;
         }
     }
 
@@ -809,10 +837,11 @@ LinuxAccessibility::Object LinuxAccessibility::findAt(const Object& object, math
         return findAt({.kind = Object::Kind::Window}, point);
     }
 
-    const std::span<const std::uint64_t> found = getChildren(object);
+    const std::vector<std::uint64_t> found = getChildren(object);
     const math::Vec2 pixel = point * NativeWindow::getScale();
     for (auto child = found.rbegin(); child != found.rend(); ++child) {
-        if (findElement(*child)->bounds.contains(pixel)) {
+        const std::optional<math::Rect> shown = getScreenBounds(*child);
+        if (shown && shown->contains(pixel)) {
             return findAt({.kind = Object::Kind::Element, .id = *child}, point);
         }
     }
@@ -848,80 +877,100 @@ void LinuxAccessibility::emit(const Object& object, const char* interface, const
     emitSignal(bus, nullptr, getPath(object).c_str(), interface, signal, newVariant("(siiv@a{sv})", detail, first, second, data, properties), nullptr);
 }
 
-// Each list of children that changed tells what left it and what joined it, with the place of each.
-void LinuxAccessibility::announceChildren(const std::unordered_map<std::uint64_t, std::vector<std::uint64_t>>& before) {
-    const auto parentOf = [](std::uint64_t id) { return id == 0 ? Object{.kind = Object::Kind::Window} : Object{.kind = Object::Kind::Element, .id = id}; };
-    const std::vector<std::uint64_t> none;
-    for (const auto& [parent, previous] : before) {
-        const auto found = children.find(parent);
-        const std::vector<std::uint64_t>& current = found != children.end() ? found->second : none;
-        if (current == previous || (parent != 0 && !indices.contains(parent))) {
-            continue;
+// The elements that the update removed, or every element that a tree that replaces the last one leaves out, which the assistive technologies stop hearing of.
+std::vector<LinuxAccessibility::Departure> LinuxAccessibility::takeDepartures(const AccessibilityElements::Changes& changes) {
+    std::vector<Departure> departures;
+    if (changes.replaces) {
+        const std::unordered_set<std::uint64_t> kept(changes.changed.begin(), changes.changed.end());
+        for (const auto& [id, entry] : told) {
+            if (!kept.contains(id)) {
+                departures.push_back({.id = id, .parent = entry.element.parent});
+            }
         }
-
-        for (std::size_t index = 0; index < previous.size(); ++index) {
-            if (std::ranges::find(current, previous[index]) == current.end()) {
-                emit(parentOf(parent), kObjectEvents, "ChildrenChanged", "remove", static_cast<int>(index), 0, newVariant("(so)", uniqueName.c_str(), getPath({.kind = Object::Kind::Element, .id = previous[index]}).c_str()));
+    } else {
+        for (const std::uint64_t id : changes.removed) {
+            const auto found = told.find(id);
+            if (found != told.end()) {
+                departures.push_back({.id = id, .parent = found->second.element.parent});
             }
         }
     }
 
-    for (const auto& [parent, current] : children) {
-        const auto found = before.find(parent);
-        const std::vector<std::uint64_t>& previous = found != before.end() ? found->second : none;
-        if (current == previous || (parent != 0 && !indices.contains(parent))) {
-            continue;
-        }
+    for (const Departure& departure : departures) {
+        told.erase(departure.id);
+    }
 
+    return departures;
+}
+
+// A parent that left with its children tells nothing of them. An element that left is told by reference alone, since its place among the siblings it had is gone with the update, and the elements that joined are told in the order of their places, so each place counts the elements before it.
+void LinuxAccessibility::announceChildren(std::span<const Departure> departures, std::span<const std::uint64_t> joined) {
+    const auto parentOf = [](std::uint64_t id) { return id == 0 ? Object{.kind = Object::Kind::Window} : Object{.kind = Object::Kind::Element, .id = id}; };
+    for (const Departure& departure : departures) {
+        if (departure.parent == 0 || told.contains(departure.parent)) {
+            emit(parentOf(departure.parent), kObjectEvents, "ChildrenChanged", "remove", -1, 0, newVariant("(so)", uniqueName.c_str(), getPath({.kind = Object::Kind::Element, .id = departure.id}).c_str()));
+        }
+    }
+
+    if (joined.empty()) {
+        return;
+    }
+
+    std::vector<std::uint64_t> parents;
+    for (const std::uint64_t id : joined) {
+        parents.push_back(told.at(id).element.parent);
+    }
+
+    std::ranges::sort(parents);
+    const auto repeated = std::ranges::unique(parents);
+    parents.erase(repeated.begin(), repeated.end());
+    const std::unordered_set<std::uint64_t> arrivals(joined.begin(), joined.end());
+    for (const std::uint64_t parent : parents) {
+        const std::vector<std::uint64_t> current = elements->getChildren(parent);
         for (std::size_t index = 0; index < current.size(); ++index) {
-            if (std::ranges::find(previous, current[index]) == previous.end()) {
+            if (arrivals.contains(current[index])) {
                 emit(parentOf(parent), kObjectEvents, "ChildrenChanged", "add", static_cast<int>(index), 0, newReference({.kind = Object::Kind::Element, .id = current[index]}));
             }
         }
     }
 }
 
-// The elements that stay tell what changed in their names, descriptions, values and states, and the focus tells where it went.
-void LinuxAccessibility::announceChanges(const std::vector<AccessibilityElement>& before, const std::unordered_map<std::uint64_t, std::size_t>& indicesBefore, std::uint64_t focusedBefore) {
-    for (const AccessibilityElement& element : elements) {
-        const auto found = indicesBefore.find(element.id);
-        if (found == indicesBefore.end()) {
-            continue;
-        }
-
-        const AccessibilityElement& previous = before[found->second];
-        const Object object{.kind = Object::Kind::Element, .id = element.id};
-        if (element.label != previous.label) {
-            emit(object, kObjectEvents, "PropertyChange", "accessible-name", 0, 0, newVariant("s", TextHelper::toValidUtf8(element.label).c_str()));
-        }
-
-        if (hasValue(element) && element.value != previous.value) {
-            emit(object, kObjectEvents, "PropertyChange", "accessible-value", 0, 0, newVariant("d", readNumber(element.value)));
-        }
-
-        if (element.hint != previous.hint || (!hasValue(element) && element.value != previous.value)) {
-            emit(object, kObjectEvents, "PropertyChange", "accessible-description", 0, 0, newVariant("s", getDescription(object).c_str()));
-        }
-
-        const std::array<std::uint32_t, 2> states = getStates(element, false);
-        const std::array<std::uint32_t, 2> statesBefore = getStates(previous, false);
-        for (const auto& [state, name] : kAnnouncedStates) {
-            const bool on = (states[state / 32] & (1U << (state % 32))) != 0;
-            if (on != ((statesBefore[state / 32] & (1U << (state % 32))) != 0)) {
-                emit(object, kObjectEvents, "StateChanged", name, on ? 1 : 0, 0, newVariant("i", 0));
-            }
-        }
+// An element tells what changed in its name, description, value and states.
+void LinuxAccessibility::announceProperties(const AccessibilityElement& before, const AccessibilityElement& after) {
+    const Object object{.kind = Object::Kind::Element, .id = after.id};
+    if (after.label != before.label) {
+        emit(object, kObjectEvents, "PropertyChange", "accessible-name", 0, 0, newVariant("s", TextHelper::toValidUtf8(after.label).c_str()));
     }
 
+    if (hasValue(after) && after.value != before.value) {
+        emit(object, kObjectEvents, "PropertyChange", "accessible-value", 0, 0, newVariant("d", readNumber(after.value)));
+    }
+
+    if (after.hint != before.hint || (!hasValue(after) && after.value != before.value)) {
+        emit(object, kObjectEvents, "PropertyChange", "accessible-description", 0, 0, newVariant("s", getDescription(object).c_str()));
+    }
+
+    const std::array<std::uint32_t, 2> states = getStates(after, false);
+    const std::array<std::uint32_t, 2> statesBefore = getStates(before, false);
+    for (const auto& [state, name] : kAnnouncedStates) {
+        const bool on = (states[state / 32] & (1U << (state % 32))) != 0;
+        if (on != ((statesBefore[state / 32] & (1U << (state % 32))) != 0)) {
+            emit(object, kObjectEvents, "StateChanged", name, on ? 1 : 0, 0, newVariant("i", 0));
+        }
+    }
+}
+
+// The focus tells where it went.
+void LinuxAccessibility::announceFocus(std::uint64_t focusedBefore) {
     if (focusedElement == focusedBefore) {
         return;
     }
 
-    if (indices.contains(focusedBefore)) {
+    if (told.contains(focusedBefore)) {
         emit({.kind = Object::Kind::Element, .id = focusedBefore}, kObjectEvents, "StateChanged", "focused", 0, 0, newVariant("i", 0));
     }
 
-    if (indices.contains(focusedElement)) {
+    if (told.contains(focusedElement)) {
         const Object object{.kind = Object::Kind::Element, .id = focusedElement};
         emit(object, kObjectEvents, "StateChanged", "focused", 1, 0, newVariant("i", 0));
         emit(object, kFocusEvents, "Focus", "", 0, 0, newVariant("i", 0));

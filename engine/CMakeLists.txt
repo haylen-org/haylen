@@ -731,7 +731,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/WebSocket.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElement.cpp
-  src/platform/AccessibilityMirror.cpp
+  src/platform/AccessibilityElements.cpp
   src/platform/SystemService.cpp
   src/platform/AccessibilityRelay.cpp
   src/platform/AppPlugin.cpp

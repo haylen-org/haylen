@@ -2,7 +2,7 @@
 
 #include <oleauto.h>
 
-#include <algorithm>
+#include <unordered_set>
 #include <utility>
 
 #include "platform/windows/WindowsAccessibilityElement.hpp"
@@ -15,59 +15,38 @@ WindowsAccessibilityTree::WindowsAccessibilityTree(HWND owner, Performer action)
 
 WindowsAccessibilityTree::~WindowsAccessibilityTree() = default;
 
-void WindowsAccessibilityTree::update(std::span<const AccessibilityElement> tree, std::uint64_t focusedElement, math::Vec2 framebuffer) {
-    std::vector<Change> changes;
-    bool structureChanged = false;
+void WindowsAccessibilityTree::update(const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes, math::Vec2 framebuffer) {
+    std::vector<Change> found;
     bool focusChanged = false;
     {
         const std::scoped_lock lock(mutex);
-        std::vector<AccessibilityElement> before = std::move(elements);
-        const std::unordered_map<std::uint64_t, std::size_t> indicesBefore = std::move(indices);
-        const std::unordered_map<std::uint64_t, std::vector<std::uint64_t>> childrenBefore = std::move(children);
-
-        elements.assign(tree.begin(), tree.end());
-        indices.clear();
-        children.clear();
-        for (std::size_t index = 0; index < elements.size(); ++index) {
-            indices.emplace(elements[index].id, index);
-            children[elements[index].parent].push_back(elements[index].id);
-        }
-
-        structureChanged = children != childrenBefore;
-        focusChanged = focusedElement != focused;
-        focused = focusedElement;
+        elements = source;
+        focusChanged = changes.focused != focused;
+        focused = changes.focused;
 
         // The framebuffer covers the client area of the window, which UI Automation measures in pixels of the screen.
         RECT client{};
-        if (window != nullptr && GetClientRect(window, &client) != FALSE && framebuffer.x > 0.0F) {
+        if (window != nullptr && GetClientRect(window, &client) != FALSE && client.right > 0 && framebuffer.x > 0.0F) {
             scale = static_cast<float>(client.right) / framebuffer.x;
         }
 
-        for (const AccessibilityElement& element : elements) {
-            if (const auto found = indicesBefore.find(element.id); found != indicesBefore.end()) {
-                std::vector<Change> elementChanges = compare(before[found->second], element);
-                changes.insert(changes.end(), elementChanges.begin(), elementChanges.end());
-            }
-        }
-
-        // The providers of the elements that left the tree go, and clients that still hold one hear that it is gone.
-        std::erase_if(providers, [this](const auto& entry) { return !indices.contains(entry.first); });
+        follow(*source, changes, found);
     }
 
     if (UiaClientsAreListening() == FALSE) {
         return;
     }
 
-    if (structureChanged) {
+    if (changes.structureChanged) {
         UiaRaiseStructureChangedEvent(getRoot().Get(), StructureChangeType_ChildrenInvalidated, nullptr, 0);
     }
 
-    for (const Change& change : changes) {
+    for (const Change& change : found) {
         raise(change);
     }
 
-    if (focusChanged && find(focusedElement)) {
-        UiaRaiseAutomationEvent(getProvider(focusedElement).Get(), UIA_AutomationFocusChangedEventId);
+    if (focusChanged && changes.focused != 0 && source->getFocused() == changes.focused) {
+        UiaRaiseAutomationEvent(getProvider(changes.focused).Get(), UIA_AutomationFocusChangedEventId);
     }
 }
 
@@ -108,59 +87,48 @@ Microsoft::WRL::ComPtr<WindowsAccessibilityElement> WindowsAccessibilityTree::ge
 }
 
 std::optional<AccessibilityElement> WindowsAccessibilityTree::find(std::uint64_t id) const {
-    const std::scoped_lock lock(mutex);
-    const auto found = indices.find(id);
-    if (found == indices.end()) {
+    const std::shared_ptr<const AccessibilityElements> source = getElements();
+    if (source == nullptr) {
         return std::nullopt;
     }
 
-    return elements[found->second];
+    std::optional<AccessibilityElements::Entry> entry = source->find(id);
+    const std::optional<math::Rect> shown = source->getScreenBounds(id);
+    if (!entry || !shown) {
+        return std::nullopt;
+    }
+
+    entry->element.bounds = *shown;
+    return std::move(entry->element);
 }
 
 std::vector<std::uint64_t> WindowsAccessibilityTree::getChildren(std::uint64_t parent) const {
-    const std::scoped_lock lock(mutex);
-    const auto found = children.find(parent);
-    return found != children.end() ? found->second : std::vector<std::uint64_t>{};
+    const std::shared_ptr<const AccessibilityElements> source = getElements();
+    return source != nullptr ? source->getChildren(parent) : std::vector<std::uint64_t>{};
 }
 
 std::uint64_t WindowsAccessibilityTree::getFocused() const {
-    const std::scoped_lock lock(mutex);
-    return indices.contains(focused) ? focused : 0;
+    const std::shared_ptr<const AccessibilityElements> source = getElements();
+    return source != nullptr ? source->getFocused() : 0;
 }
 
+// The point of the screen turns into pixels of the framebuffer, where the elements lie.
 std::uint64_t WindowsAccessibilityTree::findAt(math::Vec2 point) const {
-    const std::scoped_lock lock(mutex);
-    return findAtLocked(0, point);
-}
-
-// Later siblings lie above earlier ones, so the search goes from the last child back.
-std::uint64_t WindowsAccessibilityTree::findAtLocked(std::uint64_t parent, math::Vec2 point) const {
-    const auto found = children.find(parent);
-    if (found == children.end()) {
-        return parent;
+    std::shared_ptr<const AccessibilityElements> source;
+    math::Vec2 pixel{};
+    {
+        const std::scoped_lock lock(mutex);
+        source = elements;
+        pixel = (point - getOrigin()) / scale;
     }
 
-    for (auto child = found->second.rbegin(); child != found->second.rend(); ++child) {
-        if (toScreenLocked(elements[indices.at(*child)].bounds).contains(point)) {
-            return findAtLocked(*child, point);
-        }
-    }
-
-    return parent;
+    return source != nullptr ? source->findAt(pixel) : 0;
 }
 
 math::Rect WindowsAccessibilityTree::toScreen(const math::Rect& bounds) const {
     const std::scoped_lock lock(mutex);
-    return toScreenLocked(bounds);
-}
-
-math::Rect WindowsAccessibilityTree::toScreenLocked(const math::Rect& bounds) const {
-    POINT origin{};
-    if (window != nullptr) {
-        ClientToScreen(window, &origin);
-    }
-
-    return {static_cast<float>(origin.x) + bounds.x * scale, static_cast<float>(origin.y) + bounds.y * scale, bounds.width * scale, bounds.height * scale};
+    const math::Vec2 origin = getOrigin();
+    return {origin.x + bounds.x * scale, origin.y + bounds.y * scale, bounds.width * scale, bounds.height * scale};
 }
 
 void WindowsAccessibilityTree::disconnect() {
@@ -169,13 +137,58 @@ void WindowsAccessibilityTree::disconnect() {
         const std::scoped_lock lock(mutex);
         released = std::move(providers);
         providers.clear();
-        elements.clear();
-        indices.clear();
-        children.clear();
+        elements.reset();
+        told.clear();
     }
 
     for (const auto& [id, provider] : released) {
         UiaDisconnectProvider(provider.Get());
+    }
+}
+
+std::shared_ptr<const AccessibilityElements> WindowsAccessibilityTree::getElements() const {
+    const std::scoped_lock lock(mutex);
+    return elements;
+}
+
+math::Vec2 WindowsAccessibilityTree::getOrigin() const {
+    POINT origin{};
+    if (window != nullptr) {
+        ClientToScreen(window, &origin);
+    }
+
+    return {static_cast<float>(origin.x), static_cast<float>(origin.y)};
+}
+
+// The provider of an element that left goes, and clients that still hold one hear that it is gone.
+void WindowsAccessibilityTree::forget(std::uint64_t id) {
+    told.erase(id);
+    providers.erase(id);
+}
+
+// The elements that left go before the changed ones, since an element that an update removes and gives again comes back new. Every other changed element raises the events of what changed since clients last heard of it. The elements take a lock of their own and never call the tree, so the tree reads them while it holds its lock.
+void WindowsAccessibilityTree::follow(const AccessibilityElements& source, const AccessibilityElements::Changes& changes, std::vector<Change>& found) {
+    if (changes.replaces) {
+        const std::unordered_set<std::uint64_t> kept(changes.changed.begin(), changes.changed.end());
+        std::erase_if(told, [&kept](const auto& entry) { return !kept.contains(entry.first); });
+        std::erase_if(providers, [&kept](const auto& entry) { return !kept.contains(entry.first); });
+    }
+
+    for (const std::uint64_t id : changes.removed) {
+        forget(id);
+    }
+
+    for (const std::uint64_t id : changes.changed) {
+        AccessibilityElement element = source.find(id).value().element;
+        const auto known = told.find(id);
+        if (known == told.end()) {
+            told.emplace(id, std::move(element));
+            continue;
+        }
+
+        const std::vector<Change> elementChanges = compare(known->second, element);
+        found.insert(found.end(), elementChanges.begin(), elementChanges.end());
+        known->second = std::move(element);
     }
 }
 

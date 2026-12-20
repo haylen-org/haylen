@@ -2,20 +2,19 @@
 
 #include <cstdint>
 #include <functional>
-#include <span>
+#include <memory>
 #include <string_view>
 
-#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilityProvider.hpp"
-#include "platform/AccessibilityMirror.hpp"
+#include "platform/AccessibilityElements.hpp"
 
 namespace haylen::platform {
 
-// Provides `haylen.platform.Accessibility` for a platform from the functions of its screen reader, such as the accessibility of UIKit or AT-SPI on Linux. It keeps the tree of the updates and hands the screen reader every element in its place on the screen, with the element that holds the focus.
+// Provides `haylen.platform.Accessibility` for a platform from the functions of its screen reader, such as the accessibility of UIKit or AT-SPI on Linux. It keeps the elements of the updates and hands the screen reader what each update changed, which the screen reader reads from the elements, each in its place on the screen.
 class AccessibilityService final : public AccessibilityProvider {
   public:
     using Wanted = std::function<bool()>;
-    using Show = std::function<void(std::span<const AccessibilityElement> elements, std::uint64_t focused)>;
+    using Show = std::function<void(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes)>;
     using Say = std::function<void(std::string_view text, bool interrupt)>;
 
     AccessibilityService(Wanted wanted, Show show, Say say);
@@ -28,7 +27,7 @@ class AccessibilityService final : public AccessibilityProvider {
     Wanted wantsTree;
     Show showTree;
     Say sayText;
-    AccessibilityMirror mirror;
+    std::shared_ptr<AccessibilityElements> elements = std::make_shared<AccessibilityElements>();
 };
 
 } // namespace haylen::platform

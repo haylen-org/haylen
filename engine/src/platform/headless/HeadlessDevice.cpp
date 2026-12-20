@@ -259,8 +259,20 @@ std::vector<std::uint8_t> HeadlessDevice::readSystemFont(const SystemFont& font)
     return SystemFontReader::read(font);
 }
 
-void HeadlessDevice::showAccessibilityTree(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
-    accessibilityTrees.push_back({.elements = {elements.begin(), elements.end()}, .focused = focused});
+// The device keeps the whole tree that the screen reader holds after each update, so tests read what a screen reader reads.
+void HeadlessDevice::showAccessibilityTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
+    AccessibilityTree tree{.focused = changes.focused};
+    addAccessibilityElements(*elements, 0, tree.elements);
+    accessibilityTrees.push_back(std::move(tree));
+}
+
+void HeadlessDevice::addAccessibilityElements(const AccessibilityElements& elements, std::uint64_t parent, std::vector<AccessibilityElement>& placed) {
+    for (const std::uint64_t id : elements.getChildren(parent)) {
+        AccessibilityElement element = elements.find(id).value().element;
+        element.bounds = elements.getScreenBounds(id).value();
+        placed.push_back(std::move(element));
+        addAccessibilityElements(elements, id, placed);
+    }
 }
 
 void HeadlessDevice::announce(std::string_view text, bool interrupt) {

@@ -3,6 +3,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -11,11 +13,14 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "platform/AccessibilityElements.hpp"
 
 namespace haylen::platform {
 
-// Serves the tree of accessible elements to the screen readers of Linux, such as Orca, over AT-SPI, the protocol of the accessibility bus of D-Bus, which the engine reaches with the GDBus of GIO loaded at run time. The app is an object of the bus with one frame, its window, whose children are the elements of the UI, each with the interfaces of its role: every element is accessible and a component, the ones with actions take them, and sliders and progress bars give their value. The connection, the method calls of screen readers and the events the engine sends all run on the frame thread, in the main context of GLib that the frame iterates. Without GIO or an accessibility bus nothing happens.
+// Serves the tree of accessible elements to the screen readers of Linux, such as Orca, over AT-SPI, the protocol of the accessibility bus of D-Bus, which the engine reaches with the GDBus of GIO loaded at run time. The app is an object of the bus with one frame, its window, whose children are the elements of the UI, each with the interfaces of its role: every element is accessible and a component, the ones with actions take them, and sliders and progress bars give their value. The method calls of screen readers read the elements that the provider of the contract keeps, and each update tells the assistive technologies only what it changed. The connection, the method calls of screen readers and the events the engine sends all run on the frame thread, in the main context of GLib that the frame iterates. Without GIO or an accessibility bus nothing happens.
 class LinuxAccessibility final {
   public:
     // Connects to the accessibility bus in the background, embeds the app in its registry and follows whether assistive technologies run.
@@ -24,8 +29,8 @@ class LinuxAccessibility final {
     // Whether an assistive technology runs, as the bus reports, or asked for the elements of the app.
     [[nodiscard]] static bool isWanted() noexcept;
 
-    // Takes the tree of a frame and tells the assistive technologies what changed in it.
-    static void update(std::span<const AccessibilityElement> elements, std::uint64_t focused);
+    // Takes the elements after an update and tells the assistive technologies what the update changed.
+    static void update(const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes);
 
     // Has screen readers say a text, politely or at once.
     static void announce(std::string_view text, bool interrupt);
@@ -68,6 +73,12 @@ class LinuxAccessibility final {
 
         Kind kind = Kind::None;
         std::uint64_t id = 0;
+    };
+
+    // An element that left the children of its parent, which the update removed or moved.
+    struct Departure {
+        std::uint64_t id = 0;
+        std::uint64_t parent = 0;
     };
 
     static constexpr int kSessionBus = 2;
@@ -217,9 +228,9 @@ class LinuxAccessibility final {
     static bool asked;
     static bool active;
     static int applicationId;
-    static std::vector<AccessibilityElement> elements;
-    static std::unordered_map<std::uint64_t, std::size_t> indices;
-    static std::unordered_map<std::uint64_t, std::vector<std::uint64_t>> children;
+    static std::shared_ptr<const AccessibilityElements> elements;
+    // Each element as the assistive technologies last heard of it, which the events of its next change compare with.
+    static std::unordered_map<std::uint64_t, AccessibilityElements::Entry> told;
     static std::uint64_t focusedElement;
 
     [[nodiscard]] static bool load(void* library);
@@ -241,11 +252,12 @@ class LinuxAccessibility final {
     static int writeProperty(void* connection, const char* sender, const char* path, const char* interface, const char* property, void* value, void** error, void* data);
 
     [[nodiscard]] static Object findObject(const char* path);
-    [[nodiscard]] static const AccessibilityElement* findElement(std::uint64_t id);
+    [[nodiscard]] static std::optional<AccessibilityElement> findElement(std::uint64_t id);
+    [[nodiscard]] static std::optional<math::Rect> getScreenBounds(std::uint64_t id);
     [[nodiscard]] static std::string getPath(const Object& object);
     [[nodiscard]] static void* newReference(const Object& object);
     [[nodiscard]] static Object getParent(const Object& object);
-    [[nodiscard]] static std::span<const std::uint64_t> getChildren(const Object& object);
+    [[nodiscard]] static std::vector<std::uint64_t> getChildren(const Object& object);
     [[nodiscard]] static std::vector<const char*> getInterfaces(const Object& object);
     [[nodiscard]] static std::string getName(const Object& object);
     [[nodiscard]] static std::string getDescription(const Object& object);
@@ -265,8 +277,10 @@ class LinuxAccessibility final {
     static void perform(const Object& object, AccessibilityElement::Action action);
 
     static void emit(const Object& object, const char* interface, const char* signal, const char* detail, int first, int second, void* data);
-    static void announceChildren(const std::unordered_map<std::uint64_t, std::vector<std::uint64_t>>& before);
-    static void announceChanges(const std::vector<AccessibilityElement>& before, const std::unordered_map<std::uint64_t, std::size_t>& indicesBefore, std::uint64_t focusedBefore);
+    [[nodiscard]] static std::vector<Departure> takeDepartures(const AccessibilityElements::Changes& changes);
+    static void announceChildren(std::span<const Departure> departures, std::span<const std::uint64_t> joined);
+    static void announceProperties(const AccessibilityElement& before, const AccessibilityElement& after);
+    static void announceFocus(std::uint64_t focusedBefore);
 };
 
 } // namespace haylen::platform

@@ -394,8 +394,8 @@ bool AppleServices::isTreeWanted() noexcept {
     return HaylenAccessibilityView.shared.wanted;
 }
 
-void AppleServices::showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
-    [HaylenAccessibilityView.shared updateElements:elements focused:focused];
+void AppleServices::showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
+    [HaylenAccessibilityView.shared updateElements:elements changes:changes];
 }
 
 void AppleServices::announce(std::string_view text, bool interrupt) {

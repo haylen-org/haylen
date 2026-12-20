@@ -261,7 +261,9 @@ class HeadlessDevice : public NativeWindow {
     void recordCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint);
     [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font);
-    void showAccessibilityTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
+    void showAccessibilityTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
+    // Adds the children of an element in the order that a reader moves through them, each with its bounds on the screen, and their children after each.
+    static void addAccessibilityElements(const AccessibilityElements& elements, std::uint64_t parent, std::vector<AccessibilityElement>& placed);
     void announce(std::string_view text, bool interrupt);
 
     static constexpr int kMaxHaltedPumps = 2000;
@@ -364,7 +366,7 @@ class HeadlessDevice : public NativeWindow {
     // clang-format off
     AccessibilityService screenReader{
         [this] { return accessibilityWanted; },
-        [this](std::span<const AccessibilityElement> elements, std::uint64_t focused) { showAccessibilityTree(elements, focused); },
+        [this](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { showAccessibilityTree(elements, changes); },
         [this](std::string_view text, bool interrupt) { announce(text, interrupt); }
     };
     SystemFontsService fonts{[this](char32_t codePoint) { return findSystemFont(codePoint); }, [this](const SystemFont& font) { return readSystemFont(font); }};

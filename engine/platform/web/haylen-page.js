@@ -929,7 +929,7 @@ class HaylenOverlays {
     }
 }
 
-// The mirror of the UI for screen readers: a layer over the canvas that nothing shows, where every element of the UI is an element of the page with its ARIA role, name, value and states, placed where the app draws it, and two live regions that say the announcements of the app. Activating, focusing or adjusting an element of the mirror asks the engine for the same action through `haylen_web_accessibility_action`, and a focus that moves in the UI moves along in the mirror while the focus of the page is in it.
+// The mirror of the UI for screen readers: a layer over the canvas that nothing shows, where every element of the UI is an element of the page with its ARIA role, name, value and states, nested in the element of its parent and placed where the app draws it, and two live regions that say the announcements of the app. Each update of the engine brings only the elements that changed, and an element of the page follows its parent as it moves, since it lies in the content box of its parent, which the offset of the parent shifts and which cuts it where the parent clips its children. Activating, focusing or adjusting an element of the mirror asks the engine for the same action through `haylen_web_accessibility_action`, and a focus that moves in the UI moves along in the mirror while the focus of the page is in it.
 class HaylenAccessibilityMirror {
     static kStates = { disabled: 1, checked: 2, selected: 4, focused: 8, expanded: 16, busy: 32 };
     static kActions = { focus: 1, activate: 2, increment: 4, decrement: 8 };
@@ -967,7 +967,7 @@ class HaylenAccessibilityMirror {
         this.polite = null;
         this.assertive = null;
         this.nodes = new Map();
-        this.elements = [];
+        this.scale = 0;
         this.focused = 0;
     }
 
@@ -999,11 +999,16 @@ class HaylenAccessibilityMirror {
 
     createNode(element) {
         const node = document.createElement("div");
-        node.style.cssText = "position:absolute;margin:0;padding:0;overflow:hidden;";
+        node.style.cssText = "position:absolute;margin:0;padding:0;";
         node.addEventListener("click", () => this.clicked(node));
         node.addEventListener("focus", () => this.focusedNode(node));
         node.addEventListener("keydown", (event) => this.keyDown(node, event));
+        const content = document.createElement("div");
+        content.style.cssText = "position:absolute;width:0;height:0;margin:0;padding:0;";
+        node.appendChild(content);
         node.haylenId = element.id;
+        node.haylenContent = content;
+        node.haylenElement = null;
         return node;
     }
 
@@ -1071,7 +1076,38 @@ class HaylenAccessibilityMirror {
         set(node, "tabindex", element.actions & HaylenAccessibilityMirror.kActions.focus ? -1 : null);
     }
 
-    // Places every element in CSS pixels inside its parent, from its bounds in canvas pixels.
+    // Places an element in CSS pixels inside the content box of its parent, from its bounds in canvas pixels, and shifts its own content box by its offset.
+    static position(node, scale) {
+        const element = node.haylenElement;
+        node.style.left = element.bounds[0] * scale + "px";
+        node.style.top = element.bounds[1] * scale + "px";
+        node.style.width = element.bounds[2] * scale + "px";
+        node.style.height = element.bounds[3] * scale + "px";
+        node.style.overflow = element.clipsChildren ? "hidden" : "visible";
+        node.haylenContent.style.left = -element.offset[0] * scale + "px";
+        node.haylenContent.style.top = -element.offset[1] * scale + "px";
+    }
+
+    // Whether the element of the page comes before another among the children of their parent, by their order and then by their id.
+    static precedes(node, other) {
+        const element = node.haylenElement;
+        const sibling = other.haylenElement;
+        return element.order !== sibling.order ? element.order < sibling.order : element.id < sibling.id;
+    }
+
+    // Puts an element of the page among the children of its parent in their order, past the live regions of the layer.
+    insert(node) {
+        const parentId = node.haylenElement.parent;
+        const parent = parentId === 0 ? this.layer : this.nodes.get(parentId).haylenContent;
+        let next = parent.firstChild;
+        while (next !== null && (next.haylenElement === undefined || HaylenAccessibilityMirror.precedes(next, node))) {
+            next = next.nextSibling;
+        }
+
+        parent.insertBefore(node, next);
+    }
+
+    // Covers the canvas with the layer and places every element again when the size of a canvas pixel in CSS pixels changed.
     place() {
         const layer = this.layer;
         if (!layer) {
@@ -1082,51 +1118,64 @@ class HaylenAccessibilityMirror {
         HaylenPage.coverBox(layer, box);
         const drawableWidth = this.page.layout.drawableWidth;
         const scale = drawableWidth > 0 ? box.width / drawableWidth : 1;
-        const byId = new Map(this.elements.map((element) => [element.id, element]));
-        for (const element of this.elements) {
-            const node = this.nodes.get(element.id);
-            const parent = byId.get(element.parent);
-            const originX = parent ? parent.bounds[0] : 0;
-            const originY = parent ? parent.bounds[1] : 0;
-            node.style.left = (element.bounds[0] - originX) * scale + "px";
-            node.style.top = (element.bounds[1] - originY) * scale + "px";
-            node.style.width = element.bounds[2] * scale + "px";
-            node.style.height = element.bounds[3] * scale + "px";
+        if (scale === this.scale) {
+            return;
+        }
+
+        this.scale = scale;
+        for (const node of this.nodes.values()) {
+            HaylenAccessibilityMirror.position(node, scale);
         }
     }
 
+    // Takes the changes of an update: the removed branches go first, since an update may remove an element and give it again, and the elements that came or moved join their parents once every changed element exists, since an update may give a parent after its children.
     update(json) {
-        const tree = JSON.parse(json);
+        const changes = JSON.parse(json);
         const layer = this.layer || this.createLayer();
-        const kept = new Map();
-        for (const element of tree.elements) {
-            const node = this.nodes.get(element.id) || this.createNode(element);
-            HaylenAccessibilityMirror.describe(node, element);
-            kept.set(element.id, node);
-        }
-
-        for (const [id, node] of this.nodes) {
-            if (!kept.has(id)) {
+        if (changes.replaces) {
+            for (const node of this.nodes.values()) {
                 node.remove();
             }
+
+            this.nodes.clear();
         }
 
-        // Every element goes into its parent in the order screen readers read them.
-        for (const element of tree.elements) {
-            const parent = kept.get(element.parent) || layer;
-            const node = kept.get(element.id);
-            if (node.parentNode !== parent || node.nextSibling !== null) {
-                parent.appendChild(node);
-            }
+        for (const id of changes.removed) {
+            this.nodes.get(id).remove();
+            this.nodes.delete(id);
         }
 
-        this.nodes = kept;
-        this.elements = tree.elements;
         this.place();
+        const moved = [];
+        for (const element of changes.elements) {
+            let node = this.nodes.get(element.id);
+            if (!node) {
+                node = this.createNode(element);
+                this.nodes.set(element.id, node);
+            }
 
-        if (tree.focused !== this.focused) {
-            this.focused = tree.focused;
-            const node = kept.get(tree.focused);
+            const previous = node.haylenElement;
+            if (previous === null || previous.parent !== element.parent || previous.order !== element.order) {
+                moved.push(node);
+            }
+
+            node.haylenElement = element;
+            HaylenAccessibilityMirror.describe(node, element);
+            HaylenAccessibilityMirror.position(node, this.scale);
+        }
+
+        // The elements that move leave their places first, so every element joins siblings that already lie in their order.
+        for (const node of moved) {
+            node.remove();
+        }
+
+        for (const node of moved) {
+            this.insert(node);
+        }
+
+        if (changes.focused !== this.focused) {
+            this.focused = changes.focused;
+            const node = this.nodes.get(changes.focused);
             if (node && layer.contains(document.activeElement)) {
                 node.focus({ preventScroll: true });
             }

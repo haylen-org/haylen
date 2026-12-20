@@ -4,6 +4,7 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/SystemStateService.hpp"
 #import "platform/apple/AppleStrings.hpp"
+#import "platform/apple/HaylenAccessibilityView.h"
 
 using haylen::platform::AccessibilityElement;
 using haylen::platform::AccessibilityRelay;
@@ -11,20 +12,23 @@ using haylen::platform::AppleStrings;
 using haylen::platform::BoundaryGuard;
 
 @implementation HaylenAccessibilityElement {
+    __weak HaylenAccessibilityView* view;
     std::uint8_t actions;
 }
 
 #if TARGET_OS_OSX
-- (instancetype)initWithIdentifier:(std::uint64_t)identifier parent:(id)parent {
+- (instancetype)initWithIdentifier:(std::uint64_t)identifier view:(HaylenAccessibilityView*)parent {
     self = [super init];
     _identifier = identifier;
+    view = parent;
     self.accessibilityParent = parent;
     return self;
 }
 #else
-- (instancetype)initWithIdentifier:(std::uint64_t)identifier container:(id)container {
+- (instancetype)initWithIdentifier:(std::uint64_t)identifier view:(HaylenAccessibilityView*)container {
     self = [super initWithAccessibilityContainer:container];
     _identifier = identifier;
+    view = container;
     return self;
 }
 #endif
@@ -35,7 +39,7 @@ using haylen::platform::BoundaryGuard;
 
 #if TARGET_OS_OSX
 // The roles of AppKit for the roles of the engine, where switches and tabs are check boxes and radio buttons of their own subrole.
-- (void)update:(const AccessibilityElement&)element frame:(CGRect)frame {
+- (void)update:(const AccessibilityElement&)element {
     using Role = AccessibilityElement::Role;
     actions = element.actions;
     NSAccessibilityRole role = NSAccessibilityGroupRole;
@@ -121,7 +125,17 @@ using haylen::platform::BoundaryGuard;
     self.accessibilityEnabled = !element.has(AccessibilityElement::Disabled);
     self.accessibilitySelected = element.has(AccessibilityElement::Selected);
     self.accessibilityExpanded = element.has(AccessibilityElement::Expanded);
-    self.accessibilityFrameInParentSpace = frame;
+}
+
+// The frame on the screen of the part of the element that shows.
+- (NSRect)accessibilityFrame {
+    HaylenAccessibilityView* parent = view;
+    if (parent == nil) {
+        return NSZeroRect;
+    }
+
+    const NSRect frame = BoundaryGuard::run(__func__, NSZeroRect, [&] { return [parent frameOfElement:_identifier]; });
+    return NSAccessibilityFrameInView(parent, frame);
 }
 
 - (BOOL)accessibilityPerformPress {
@@ -161,7 +175,7 @@ using haylen::platform::BoundaryGuard;
 }
 #else
 // The traits of UIKit for the roles and states of the engine. Switches and check boxes are toggle buttons where the system has the trait, and selected buttons before, a text field, for which UIKit has no trait, says its label and its text, and menus and areas that scroll, which UIKit has no trait of either, read as the groups of their items.
-- (void)update:(const AccessibilityElement&)element frame:(CGRect)frame {
+- (void)update:(const AccessibilityElement&)element {
     using Role = AccessibilityElement::Role;
     actions = element.actions;
     UIAccessibilityTraits traits = UIAccessibilityTraitNone;
@@ -232,7 +246,17 @@ using haylen::platform::BoundaryGuard;
     self.accessibilityLabel = AppleStrings::toNSString(element.label);
     self.accessibilityValue = element.value.empty() ? nil : AppleStrings::toNSString(element.value);
     self.accessibilityHint = element.hint.empty() ? nil : AppleStrings::toNSString(element.hint);
-    self.accessibilityFrameInContainerSpace = frame;
+}
+
+// The frame on the screen of the part of the element that shows.
+- (CGRect)accessibilityFrame {
+    HaylenAccessibilityView* container = view;
+    if (container == nil) {
+        return CGRectZero;
+    }
+
+    const CGRect frame = BoundaryGuard::run(__func__, CGRectZero, [&] { return [container frameOfElement:_identifier]; });
+    return UIAccessibilityConvertFrameToScreenCoordinates(frame, container);
 }
 
 - (BOOL)accessibilityActivate {

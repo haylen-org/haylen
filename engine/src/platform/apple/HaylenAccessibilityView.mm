@@ -1,11 +1,15 @@
 #import "platform/apple/HaylenAccessibilityView.h"
 
+#include <optional>
+
+#include "haylen/math/Rect.hpp"
 #include "platform/NativeWindow.hpp"
 #import "platform/apple/HaylenAccessibilityElement.h"
 
-using haylen::platform::AccessibilityElement;
+using haylen::platform::AccessibilityElements;
 
 @implementation HaylenAccessibilityView {
+    std::shared_ptr<const AccessibilityElements> elements;
     NSMutableDictionary<NSNumber*, HaylenAccessibilityElement*>* known;
     NSArray<HaylenAccessibilityElement*>* shown;
     std::uint64_t focusedId;
@@ -51,42 +55,40 @@ using haylen::platform::AccessibilityElement;
 #endif
 }
 
-// The elements keep their objects by id, and a change of the ids or of the focus tells the screen reader that the layout changed, with the element to move to when the focus moved.
-- (void)updateElements:(std::span<const AccessibilityElement>)elements focused:(std::uint64_t)focused {
-    const CGFloat scale = haylen::platform::NativeWindow::getScale();
-    NSMutableDictionary<NSNumber*, HaylenAccessibilityElement*>* kept = [NSMutableDictionary dictionaryWithCapacity:elements.size()];
-    NSMutableArray<HaylenAccessibilityElement*>* ordered = [NSMutableArray arrayWithCapacity:elements.size()];
-    BOOL moved = elements.size() != shown.count;
-    for (const AccessibilityElement& element : elements) {
-        NSNumber* key = @(element.id);
-        HaylenAccessibilityElement* object = known[key];
-        if (object == nil) {
-#if TARGET_OS_OSX
-            object = [[HaylenAccessibilityElement alloc] initWithIdentifier:element.id parent:self];
-#else
-            object = [[HaylenAccessibilityElement alloc] initWithIdentifier:element.id container:self];
-#endif
-            moved = YES;
-        }
-
-        CGRect frame = CGRectMake(element.bounds.x / scale, element.bounds.y / scale, element.bounds.width / scale, element.bounds.height / scale);
-#if TARGET_OS_OSX
-        // AppKit places the frames of elements from the bottom of their parent.
-        frame.origin.y = self.bounds.size.height - CGRectGetMaxY(frame);
-#endif
-        [object update:element frame:frame];
-        kept[key] = object;
-        [ordered addObject:object];
+// The view keeps one object for every element id, creates or updates only the elements that the update changed and orders the objects again only when an element came, went or moved, which tells the screen reader that the layout changed, with the element to move to when the focus moved.
+- (void)updateElements:(const std::shared_ptr<const AccessibilityElements>&)value changes:(const AccessibilityElements::Changes&)changes {
+    elements = value;
+    if (changes.replaces) {
+        [known removeAllObjects];
     }
 
-    known = kept;
-    shown = ordered;
+    for (const std::uint64_t id : changes.removed) {
+        [known removeObjectForKey:@(id)];
+    }
 
-    const BOOL refocused = focused != focusedId;
-    focusedId = focused;
-    HaylenAccessibilityElement* target = focused != 0 ? known[@(focused)] : nil;
+    for (const std::uint64_t id : changes.changed) {
+        const std::optional<AccessibilityElements::Entry> entry = elements->find(id);
+        NSNumber* key = @(id);
+        HaylenAccessibilityElement* object = known[key];
+        if (object == nil) {
+            object = [[HaylenAccessibilityElement alloc] initWithIdentifier:id view:self];
+            known[key] = object;
+        }
+
+        [object update:entry->element];
+    }
+
+    if (changes.structureChanged) {
+        NSMutableArray<HaylenAccessibilityElement*>* ordered = [NSMutableArray arrayWithCapacity:known.count];
+        [self appendChildrenOf:0 to:ordered];
+        shown = ordered;
+    }
+
+    const BOOL refocused = changes.focused != focusedId;
+    focusedId = changes.focused;
+    HaylenAccessibilityElement* target = focusedId != 0 ? known[@(focusedId)] : nil;
 #if TARGET_OS_OSX
-    if (moved) {
+    if (changes.structureChanged) {
         NSAccessibilityPostNotification(self, NSAccessibilityLayoutChangedNotification);
     }
 
@@ -94,10 +96,33 @@ using haylen::platform::AccessibilityElement;
         NSAccessibilityPostNotification(target, NSAccessibilityFocusedUIElementChangedNotification);
     }
 #else
-    if (moved || (refocused && target != nil)) {
+    if (changes.structureChanged || (refocused && target != nil)) {
         UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, refocused ? target : nil);
     }
 #endif
+}
+
+// The objects follow the order that a reader moves through the elements, each element before its children.
+- (void)appendChildrenOf:(std::uint64_t)parent to:(NSMutableArray<HaylenAccessibilityElement*>*)ordered {
+    for (const std::uint64_t id : elements->getChildren(parent)) {
+        [ordered addObject:known[@(id)]];
+        [self appendChildrenOf:id to:ordered];
+    }
+}
+
+- (CGRect)frameOfElement:(std::uint64_t)identifier {
+    const std::optional<haylen::math::Rect> bounds = elements->getScreenBounds(identifier);
+    if (!bounds) {
+        return CGRectZero;
+    }
+
+    const CGFloat scale = haylen::platform::NativeWindow::getScale();
+    CGRect frame = CGRectMake(bounds->x / scale, bounds->y / scale, bounds->width / scale, bounds->height / scale);
+#if TARGET_OS_OSX
+    // AppKit places the frames of elements from the bottom of the view.
+    frame.origin.y = self.bounds.size.height - CGRectGetMaxY(frame);
+#endif
+    return frame;
 }
 
 - (void)announce:(NSString*)text interrupt:(BOOL)interrupt {
