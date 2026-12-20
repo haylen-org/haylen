@@ -164,10 +164,14 @@ public class HaylenAccessibilityTreeTest {
         return node.get();
     }
 
-    private static Rect boundsOf(AccessibilityNodeInfoCompat node) {
+    // The bounds of a node on the screen, moved back into the view that holds the tree.
+    private Rect boundsOf(AccessibilityNodeInfoCompat node) {
         assertNotNull(node);
         Rect bounds = new Rect();
-        node.getBoundsInParent(bounds);
+        node.getBoundsInScreen(bounds);
+        int[] location = new int[2];
+        instrumentation.runOnMainSync(() -> view.getLocationOnScreen(location));
+        bounds.offset(-location[0], -location[1]);
         return bounds;
     }
 }

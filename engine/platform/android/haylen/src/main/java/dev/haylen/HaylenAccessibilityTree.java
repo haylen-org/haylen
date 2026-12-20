@@ -266,6 +266,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
     private final View view;
     private final AccessibilityManager manager;
+    private final int[] location = new int[2];
     private NodeProvider provider;
     private long focused;
     private boolean asked;
@@ -481,14 +482,13 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     }
 
     // The classes of Android widgets tell services how to describe each role. A menu is the list that the popup menus of Android show, and a link, which no class of Android describes, is a text that activates.
-    @SuppressWarnings("deprecation")
     @Override
     protected void onPopulateNodeForVirtualView(int virtualViewId, @NonNull AccessibilityNodeInfoCompat node) {
         markAsked();
 
         if (virtualViewId == ANNOUNCER) {
             node.setClassName("android.widget.TextView");
-            node.setBoundsInParent(new Rect(0, 0, view.getWidth(), view.getHeight()));
+            setBounds(node, new Rect(0, 0, view.getWidth(), view.getHeight()));
             node.setText(announcement);
             node.setLiveRegion(interrupting ? ViewCompat.ACCESSIBILITY_LIVE_REGION_ASSERTIVE : ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
             return;
@@ -497,13 +497,13 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         // The helper still describes a virtual view that left the tree when it tells services that the view lost the accessibility focus.
         Element element = latest.findByVirtualId(virtualViewId);
         if (element == null) {
-            node.setBoundsInParent(new Rect());
+            setBounds(node, new Rect());
             node.setContentDescription("");
             return;
         }
 
         node.setClassName(classOf(element.role));
-        node.setBoundsInParent(latest.show(element).toRect());
+        setBounds(node, latest.show(element).toRect());
         if (element.role.equals("textField")) {
             node.setText(element.value);
             node.setHintText(element.label);
@@ -521,7 +521,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         node.setHeading(element.role.equals("heading"));
         boolean checkable = element.role.equals("checkBox") || element.role.equals("switch") || element.role.equals("radioButton");
         node.setCheckable(checkable);
-        node.setChecked((element.states & CHECKED) != 0);
+        node.setChecked((element.states & CHECKED) != 0 ? AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE : AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE);
         node.setSelected((element.states & SELECTED) != 0);
         node.setEnabled((element.states & DISABLED) == 0);
         if ((element.states & EXPANDED) != 0) {
@@ -577,6 +577,13 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && (element.actions & ACTION_FOCUS) != 0 && element.id != focused) {
             nativePerform(element.id, ACTION_FOCUS);
         }
+    }
+
+    // Services read the bounds of a node on the screen, so the bounds in the view move by where the view lies on the screen, as the helper moves bounds in the parent.
+    private void setBounds(AccessibilityNodeInfoCompat node, Rect bounds) {
+        view.getLocationOnScreen(location);
+        bounds.offset(location[0] - view.getScrollX(), location[1] - view.getScrollY());
+        node.setBoundsInScreen(bounds);
     }
 
     private static String classOf(String role) {
