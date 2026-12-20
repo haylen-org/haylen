@@ -35,7 +35,7 @@ scene.push({
 
 ## The shaders of the engine
 
-The shaders of the engine live in `engine/shaders`. They are written in the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language) and compiled by the Haylen shader compiler `haylen-shaderc` when the engine builds. A build keeps only the code of the shader languages of its own graphics APIs. Each source holds the programs of one kind of draw:
+The shaders of 2D live in `engine/shaders/2d`, next to `engine/shaders/3d` of 3D, while the filter program of `engine/shaders/filter.glsl`, which the composition of the frame shares with every renderer, stays in `engine/shaders`. They are written in the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language) and compiled by the Haylen shader compiler `haylen-shaderc` when the engine builds. A build keeps only the code of the shader languages of its own graphics APIs. Each source holds the programs of one kind of draw:
 
 | Source | Programs |
 | --- | --- |
