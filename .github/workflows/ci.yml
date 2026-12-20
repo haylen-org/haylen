@@ -1,9 +1,10 @@
 name: CI
 
-# The workflow only tests: it publishes nothing, and tags and releases start no run. A push or a pull request runs the small set: the format and the tests of the tooling, and the engine tests on Linux and macOS. A run started by hand with the scope "full", the default, runs the full matrix, every SDK and slice, every platform, the GPU tests, the sanitizers, the test project, the fuzzers and the checks of releases, which gates each train and runs at the end of each block of work. A run started by hand with the scope "linux" runs only the jobs of the full matrix that run on Linux runners, which gates a line of work. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
+# The workflow only tests: it publishes nothing, and tags and releases start no run. A push to "main" or a pull request runs the small set: the format and the tests of the tooling, and the engine tests on Linux and macOS. A run started by hand with the scope "full", the default, runs the full matrix, every SDK and slice, every platform, the GPU tests, the sanitizers, the test project, the fuzzers and the checks of releases, which gates each train and runs at the end of each block of work. A run started by hand with the scope "linux" runs only the jobs of the full matrix that run on Linux runners, which gates a line of work. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
 on:
+  # A push to any other branch runs nothing, since each line of work gates its fixes on its own machines and with runs started by hand.
   push:
-    branches: ["**"]
+    branches: [main]
     paths-ignore: ["**.md", "docs/**", "extras/**"]
   pull_request:
     paths-ignore: ["**.md", "docs/**", "extras/**"]
