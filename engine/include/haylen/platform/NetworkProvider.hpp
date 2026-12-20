@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d6e688da456d143b8141cfcde017d61485185a49428d9c451f724dd08f4a089c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d8b2a9f405cc6cc92ac20ba9bae8f434adff4433df91e1ea5a1d3b62f0e0c02f`.
 #pragma once
 
 #include <cstdint>
@@ -35,23 +35,18 @@ class NetworkProvider {
         return {};
     }
 
-    [[nodiscard]] virtual std::string_view explainBlockedSocket(std::int64_t socket) noexcept = 0;
     [[nodiscard]] virtual std::string_view getRequirement() noexcept = 0;
 
   protected:
     NetworkProvider() = default;
 
   private:
-    static HaylenString explainBlockedSocketEntry(void* self, int64_t socket) noexcept {
-        return core::ContractGuard::call([&]() noexcept { return core::ContractValues::toC(static_cast<NetworkProvider*>(self)->explainBlockedSocket(socket)); });
-    }
-
     static HaylenString getRequirementEntry(void* self) noexcept {
         return core::ContractGuard::call({core::ContractChecks::Thread::Frame, NetworkClient::kName, "getRequirement", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<NetworkProvider*>(self)->getRequirement()); });
     }
 
     [[nodiscard]] static const HaylenPlatformNetworkTable& getTable() noexcept {
-        static constexpr HaylenPlatformNetworkTable table{.explainBlockedSocket = &NetworkProvider::explainBlockedSocketEntry, .getRequirement = &NetworkProvider::getRequirementEntry};
+        static constexpr HaylenPlatformNetworkTable table{.getRequirement = &NetworkProvider::getRequirementEntry};
         return table;
     }
 };

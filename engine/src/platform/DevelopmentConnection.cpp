@@ -5,6 +5,7 @@
 #include <exception>
 #include <span>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
@@ -12,14 +13,17 @@
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "haylen/platform/NetworkClient.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/ConsoleRelay.hpp"
-#include "platform/RuntimeServices.hpp"
 
 namespace haylen::platform {
 
-DevelopmentConnection::DevelopmentConnection(std::string url, DevelopmentSession& owner, core::Kernel& processKernel) : session(owner), address(std::move(url)), kernel(processKernel) {}
+// The job system keeps one worker in each pool, which starts only for work that needs it, such as the lookup of the host of the server that a connect runs on the I/O pool.
+DevelopmentConnection::DevelopmentConnection(std::string url, DevelopmentSession& owner) : session(owner), address(std::move(url)), jobs(std::make_unique<core::JobSystem>(&DevelopmentConnection::reportFailure, core::JobSystem::Workers::One)) {}
+
+void DevelopmentConnection::reportFailure(const std::string& message) {
+    core::Log::error("The connection to the development server failed: {}", message);
+}
 
 // The lines that the server sent and no frame ran yet would answer into the socket that goes away here.
 DevelopmentConnection::~DevelopmentConnection() {
@@ -32,6 +36,8 @@ void DevelopmentConnection::pump() {
         return;
     }
 
+    std::ignore = jobs->poll(kPollBudget);
+
     if (!held.empty() && !session.isHalted()) {
         for (const auto& [data, binary] : std::exchange(held, {})) {
             receive(data, binary);
@@ -42,13 +48,7 @@ void DevelopmentConnection::pump() {
 }
 
 void DevelopmentConnection::open() {
-    net::WebSocket::Options options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}};
-    const auto network = RuntimeServices::find<NetworkClient>(kernel);
-    if (network.isPresent()) {
-        options.blockedReason = [network](std::intptr_t handle) { return std::string(network.explainBlockedSocket(handle)); };
-    }
-
-    socket = std::make_unique<net::WebSocket>(address, std::move(options));
+    socket = std::make_unique<net::WebSocket>(*jobs, address, net::WebSocket::Options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}});
     socket->opened.connect([this] { sendHello(); });
     socket->received.connect([this](std::string_view data, bool binary) { receive(data, binary); });
     socket->failed.connect([](std::string_view message) { core::Log::warning("The development server is out of reach: {}", message); });

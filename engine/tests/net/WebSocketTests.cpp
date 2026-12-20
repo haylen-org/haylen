@@ -1,22 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <Poco/Base64Encoder.h>
-#include <Poco/Buffer.h>
-#include <Poco/DigestEngine.h>
-#include <Poco/Exception.h>
-#include <Poco/Net/HTTPRequestHandler.h>
-#include <Poco/Net/HTTPRequestHandlerFactory.h>
-#include <Poco/Net/HTTPServer.h>
-#include <Poco/Net/HTTPServerParams.h>
-#include <Poco/Net/HTTPServerRequest.h>
-#include <Poco/Net/HTTPServerResponse.h>
-#include <Poco/Net/ServerSocket.h>
-#include <Poco/Net/StreamSocket.h>
-#include <Poco/Net/WebSocket.h>
-#include <Poco/SHA1Engine.h>
-
-#include <algorithm>
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -24,35 +7,29 @@
 #include <limits>
 #include <memory>
 #include <mutex>
-#include <sstream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include "haylen/net/WebSocket.hpp"
 #include "net/WebSocketFixture.hpp"
 #include "net/WebSocketTransport.hpp"
+#include "support/LoopbackServer.hpp"
+#include "support/LoopbackWebSocket.hpp"
 
 namespace haylen::net {
 
 class WebSocketTest : public WebSocketFixture {
   protected:
-    // Accepts one connection and never answers, like a server that hangs, and records whether the client sent something and whether it hung up.
+    // Accepts connections and never answers, like a server that hangs, and records whether a client sent something and whether it hung up.
     class SilentServer final {
       public:
-        SilentServer() : listener(Poco::Net::SocketAddress("127.0.0.1", 0)), thread([this] { serve(); }) {}
-        ~SilentServer() {
-            done = true;
-            thread.join();
-        }
-
-        SilentServer(const SilentServer&) = delete;
-        SilentServer& operator=(const SilentServer&) = delete;
-
         [[nodiscard]] std::string getUrl(const std::string& scheme) const {
-            return scheme + "://127.0.0.1:" + std::to_string(listener.address().port()) + "/";
+            return server.getUrl(scheme);
         }
         [[nodiscard]] bool hasReceived() const noexcept {
             return received;
@@ -62,42 +39,17 @@ class WebSocketTest : public WebSocketFixture {
         }
 
       private:
-        static constexpr int kTickMicroseconds = 10000;
-
-        // Whether the test still runs and the server still has time, so its thread never outlives a test that hangs.
-        [[nodiscard]] bool isServing() const {
-            return !done && std::chrono::steady_clock::now() < deadline;
-        }
-
-        void serve() {
-            while (!listener.poll(Poco::Timespan(0, kTickMicroseconds), Poco::Net::Socket::SELECT_READ)) {
-                if (!isServing()) {
-                    return;
-                }
-            }
-
-            Poco::Net::StreamSocket peer = listener.acceptConnection();
-            std::array<char, 1024> buffer{};
-            while (isServing()) {
-                if (!peer.poll(Poco::Timespan(0, kTickMicroseconds), Poco::Net::Socket::SELECT_READ)) {
-                    continue;
-                }
-
-                if (peer.receiveBytes(buffer.data(), static_cast<int>(buffer.size())) == 0) {
-                    hungUp = true;
-                    return;
-                }
-
+        void serve(test::LoopbackPeer& peer) {
+            while (peer.read()) {
                 received = true;
             }
+
+            hungUp = peer.hasEnded();
         }
 
-        Poco::Net::ServerSocket listener;
-        std::atomic<bool> done = false;
-        const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + kServeLimit;
         std::atomic<bool> received = false;
         std::atomic<bool> hungUp = false;
-        std::thread thread;
+        test::LoopbackServer server{[this](test::LoopbackPeer& peer) { serve(peer); }};
     };
 
     // Answers connections the way a broken server does: with the status line of an HTTP error, as a server that speaks no TLS, with a reset once the client sent its request, as a server that crashes, or with an upgrade and then half a frame before it hangs up, as a server that crashes while it writes.
@@ -109,195 +61,94 @@ class WebSocketTest : public WebSocketFixture {
             BrokenFrame,
         };
 
-        explicit RawServer(Behavior answer) : listener(Poco::Net::SocketAddress("127.0.0.1", 0)), behavior(answer), thread([this] { serve(); }) {}
-        ~RawServer() {
-            done = true;
-            thread.join();
-        }
-
-        RawServer(const RawServer&) = delete;
-        RawServer& operator=(const RawServer&) = delete;
+        explicit RawServer(Behavior answer) : behavior(answer) {}
 
         [[nodiscard]] std::string getUrl(const std::string& scheme) const {
-            return scheme + "://127.0.0.1:" + std::to_string(listener.address().port()) + "/";
+            return server.getUrl(scheme);
         }
 
       private:
-        static constexpr int kTickMicroseconds = 10000;
-        static constexpr std::string_view kKeyField = "Sec-WebSocket-Key: ";
-        static constexpr std::string_view kAcceptSuffix = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+        static constexpr std::size_t kRequestStart = 4;
 
-        // Whether the test still runs and the server still has time, so its thread never outlives a test that hangs.
-        [[nodiscard]] bool isServing() const {
-            return !done && std::chrono::steady_clock::now() < deadline;
-        }
-
-        // The plain answer ends the stream of the server, since a TLS client may read it as the start of a longer record and wait for the rest. The reset waits for the request, so it reaches the client while the client waits for the answer, and closing without lingering resets the connection. Half a frame announces five bytes and carries two.
-        void serve() {
-            while (isServing()) {
-                if (!listener.poll(Poco::Timespan(0, kTickMicroseconds), Poco::Net::Socket::SELECT_READ)) {
-                    continue;
-                }
-
-                Poco::Net::StreamSocket peer = listener.acceptConnection();
-
-                // A client that already gave up the connection ends the answer, since the tests check what the client saw.
-                try {
-                    answer(peer);
-                } catch (const Poco::Exception&) {}
-            }
-        }
-
-        void answer(Poco::Net::StreamSocket& peer) const {
+        // The plain answer ends the stream of the server, since a TLS client may read it as the start of a longer record and wait for the rest, and then reads until the client hangs up. The reset reads only the start of the request and closes with the rest unread, which resets the connection while the client waits for the answer. Half a frame announces five bytes and carries two.
+        void serve(test::LoopbackPeer& peer) const {
             switch (behavior) {
             case Behavior::PlainText:
-                send(peer, "HTTP/1.1 400 Bad Request\r\n\r\n");
+                peer.write("HTTP/1.1 400 Bad Request\r\n\r\n");
                 peer.shutdownSend();
-                drain(peer);
+                while (peer.read()) {}
+
                 break;
             case Behavior::Reset:
-                (void)readRequest(peer);
-                peer.setLinger(true, 0);
+                std::ignore = peer.read(kRequestStart);
                 peer.close();
                 break;
-            case Behavior::BrokenFrame:
-                send(peer, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept(readRequest(peer)) + "\r\n\r\n\x81\x05he");
+            case Behavior::BrokenFrame: {
+                test::LoopbackWebSocket socket(peer);
+                const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
+                if (request && socket.accept(*request)) {
+                    peer.write("\x81\x05he");
+                }
+
                 break;
             }
-        }
-
-        [[nodiscard]] static bool isReadable(const Poco::Net::StreamSocket& peer) {
-            return peer.poll(Poco::Timespan(0, kTickMicroseconds), Poco::Net::Socket::SELECT_READ);
-        }
-
-        static void send(Poco::Net::StreamSocket& peer, const std::string& bytes) {
-            peer.sendBytes(bytes.data(), static_cast<int>(bytes.size()));
-        }
-
-        // Reads until the client hangs up, and a client that hangs up with bytes it never read resets the connection, which ends the answer.
-        void drain(Poco::Net::StreamSocket& peer) const {
-            std::array<char, 1024> buffer{};
-            while (isServing()) {
-                if (isReadable(peer) && peer.receiveBytes(buffer.data(), static_cast<int>(buffer.size())) <= 0) {
-                    return;
-                }
             }
         }
 
-        // Reads the request of the client up to the blank line that ends its header.
-        [[nodiscard]] std::string readRequest(Poco::Net::StreamSocket& peer) const {
-            std::string request;
-            std::array<char, 1024> buffer{};
-            while (isServing() && request.find("\r\n\r\n") == std::string::npos) {
-                if (!isReadable(peer)) {
-                    continue;
-                }
-
-                const int received = peer.receiveBytes(buffer.data(), static_cast<int>(buffer.size()));
-                if (received <= 0) {
-                    break;
-                }
-
-                request.append(buffer.data(), static_cast<std::size_t>(received));
-            }
-
-            return request;
-        }
-
-        // Answers the key of an upgrade request the way the WebSocket protocol asks, by hand, since no WebSocket of Poco sends half a frame.
-        [[nodiscard]] static std::string accept(const std::string& request) {
-            const std::size_t start = request.find(kKeyField) + kKeyField.size();
-            Poco::SHA1Engine engine;
-            engine.update(request.substr(start, request.find("\r\n", start) - start) + std::string(kAcceptSuffix));
-            const Poco::DigestEngine::Digest& digest = engine.digest();
-            std::ostringstream text;
-            Poco::Base64Encoder encoder(text);
-            encoder.write(reinterpret_cast<const char*>(digest.data()), static_cast<std::streamsize>(digest.size()));
-            encoder.close();
-            return text.str();
-        }
-
-        Poco::Net::ServerSocket listener;
         Behavior behavior;
-        std::atomic<bool> done = false;
-        const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + kServeLimit;
-        std::thread thread;
+        test::LoopbackServer server{[this](test::LoopbackPeer& peer) { serve(peer); }};
     };
 
+    // Waits for the first message of a client and then sends it a few large binary messages before it reads anything more, while the client still sends, the way two sides that both stream do, and finally reports what the client sent.
     class FloodServer final {
       public:
-        // Waits for the first message of a client and then sends it a few large binary messages before it reads anything more, while the client still sends, the way two sides that both stream do, and finally reports what the client sent.
-        class Handler final : public Poco::Net::HTTPRequestHandler {
-          public:
-            static constexpr int kMessages = 4;
-            static constexpr int kMessageSize = 8 * 1024 * 1024;
-
-            void handleRequest(Poco::Net::HTTPServerRequest& request, Poco::Net::HTTPServerResponse& response) override {
-                Poco::Net::WebSocket socket(request, response);
-                socket.setMaxPayloadSize(kMessageSize);
-                socket.setReceiveTimeout(Poco::Timespan(kReceiveSeconds, 0));
-                Poco::Buffer<char> frame(0);
-                std::size_t received = 0;
-                // clang-format off
-                const auto receive = [&] {
-                    int flags = 0;
-                    frame.resize(0);
-                    const int length = socket.receiveFrame(frame, flags);
-                    received += static_cast<std::size_t>(std::max(length, 0));
-                    return length > 0;
-                };
-                // clang-format on
-                if (!receive()) {
-                    return;
-                }
-
-                const std::string flood(kMessageSize, 'f');
-                for (int message = 0; message < kMessages; ++message) {
-                    socket.sendFrame(flood.data(), static_cast<int>(flood.size()), Poco::Net::WebSocket::FRAME_BINARY);
-                }
-
-                while (received < static_cast<std::size_t>(kMessages) * kMessageSize) {
-                    if (!receive()) {
-                        return;
-                    }
-                }
-
-                const std::string done = "received " + std::to_string(received);
-                socket.sendFrame(done.data(), static_cast<int>(done.size()), Poco::Net::WebSocket::FRAME_TEXT);
-                (void)receive();
-            }
-        };
-
-        class Factory final : public Poco::Net::HTTPRequestHandlerFactory {
-          public:
-            Poco::Net::HTTPRequestHandler* createRequestHandler(const Poco::Net::HTTPServerRequest&) override {
-                return new Handler();
-            }
-        };
-
-        FloodServer() : listener(Poco::Net::SocketAddress("127.0.0.1", 0)), server(new Factory(), listener, new Poco::Net::HTTPServerParams()) {
-            server.start();
-        }
-        ~FloodServer() {
-            server.stopAll(true);
-        }
-
-        FloodServer(const FloodServer&) = delete;
-        FloodServer& operator=(const FloodServer&) = delete;
+        static constexpr int kMessages = 4;
+        static constexpr int kMessageSize = 8 * 1024 * 1024;
 
         [[nodiscard]] std::string getUrl() const {
-            return "ws://127.0.0.1:" + std::to_string(listener.address().port()) + "/flood";
+            return server.getUrl("ws", "/flood");
         }
 
       private:
-        Poco::Net::ServerSocket listener;
-        Poco::Net::HTTPServer server;
+        static void serve(test::LoopbackPeer& peer) {
+            test::LoopbackWebSocket socket(peer);
+            const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
+            if (!request || !socket.accept(*request)) {
+                return;
+            }
+
+            std::size_t received = 0;
+            std::optional<test::LoopbackWebSocket::Frame> frame = socket.receive();
+            if (!frame) {
+                return;
+            }
+
+            received += frame->payload.size();
+            const std::string flood(kMessageSize, 'f');
+            for (int message = 0; message < kMessages; ++message) {
+                socket.send(test::LoopbackWebSocket::Opcode::Binary, flood);
+            }
+
+            while (received < static_cast<std::size_t>(kMessages) * kMessageSize) {
+                frame = socket.receive();
+                if (!frame) {
+                    return;
+                }
+
+                received += frame->payload.size();
+            }
+
+            socket.send(test::LoopbackWebSocket::Opcode::Text, "received " + std::to_string(received));
+            std::ignore = socket.receive();
+        }
+
+        test::LoopbackServer server{[](test::LoopbackPeer& peer) { serve(peer); }};
     };
 };
 
 TEST_F(WebSocketTest, ExchangesMessagesAndCloses) {
     const EchoServer server;
-    WebSocket socket(server.getUrl(), {.protocols = {"chat", "json"}});
+    WebSocket socket(jobs, server.getUrl(), {.protocols = {"chat", "json"}});
     EXPECT_EQ(socket.getState(), WebSocket::State::Connecting);
     EXPECT_THROW(socket.send("early"), std::logic_error);
     EXPECT_THROW(socket.ping(), std::logic_error);
@@ -345,7 +196,7 @@ TEST_F(WebSocketTest, ExchangesMessagesAndCloses) {
 
 TEST_F(WebSocketTest, ReportsServerClosesAndFailures) {
     const EchoServer server;
-    WebSocket socket(server.getUrl());
+    WebSocket socket(jobs, server.getUrl());
     int closedCode = 0;
     std::string closedReason;
     // clang-format off
@@ -362,7 +213,7 @@ TEST_F(WebSocketTest, ReportsServerClosesAndFailures) {
     EXPECT_EQ(closedReason, "server bye");
 
     // A port without a server fails, and the socket still closes.
-    WebSocket missing(refusedUrl());
+    WebSocket missing(jobs, refusedUrl());
     std::string failure;
     missing.failed.connect([&failure](std::string_view message) { failure = message; });
     missing.closed.connect([&closedCode](int code, std::string_view) { closedCode = code; });
@@ -370,7 +221,7 @@ TEST_F(WebSocketTest, ReportsServerClosesAndFailures) {
     EXPECT_FALSE(failure.empty());
     EXPECT_EQ(closedCode, 1006);
 
-    EXPECT_THROW(WebSocket("http://127.0.0.1"), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, "http://127.0.0.1"), std::invalid_argument);
     EXPECT_THROW(missing.close(1234), std::invalid_argument);
     EXPECT_THROW(missing.close(1000, std::string(124, 'x')), std::invalid_argument);
     EXPECT_EQ(WebSocket::stateName(WebSocket::State::Closing), "closing");
@@ -380,48 +231,42 @@ TEST_F(WebSocketTest, ReportsServerClosesAndFailures) {
 TEST_F(WebSocketTest, TakesTheRefusedPortBelowThePortsThatTheSystemHandsOut) {
     const std::string url = refusedUrl();
     const int port = std::stoi(url.substr(url.rfind(':') + 1));
-    EXPECT_GE(port, kFirstRefusedPort);
-    EXPECT_LT(port, kFirstEphemeralPort);
+    EXPECT_GE(port, test::LoopbackServer::kFirstRefusedPort);
+    EXPECT_LT(port, test::LoopbackServer::kFirstEphemeralPort);
 }
 
 TEST_F(WebSocketTest, ExplainsWhyAConnectionFailed) {
     const std::string url = refusedUrl();
-    WebSocket refused(url);
+    WebSocket refused(jobs, url);
     std::string failure;
     refused.failed.connect([&failure](std::string_view message) { failure = message; });
     ASSERT_TRUE(pumpUntil(refused, [&] { return refused.getState() == WebSocket::State::Closed; }));
-    EXPECT_EQ(failure, "The WebSocket connection to \"" + url + "\" failed. The server refused the connection.");
+    EXPECT_EQ(failure, "The WebSocket connection to \"" + url + "\" failed. The connection to " + url.substr(std::string_view("ws://").size()) + " was refused.");
 
-    WebSocket unknown("ws://no-such-host.invalid/lobby");
+    WebSocket unknown(jobs, "ws://no-such-host.invalid/lobby");
     unknown.failed.connect([&failure](std::string_view message) { failure = message; });
     ASSERT_TRUE(pumpUntil(unknown, [&] { return unknown.getState() == WebSocket::State::Closed; }));
-    EXPECT_EQ(failure, "The WebSocket connection to \"ws://no-such-host.invalid/lobby\" failed. The host \"no-such-host.invalid\" was not found.");
-
-    // An address that the network libraries cannot read fails in their own words.
-    WebSocket unreadable("ws://127.0.0.1:99999/lobby");
-    unreadable.failed.connect([&failure](std::string_view message) { failure = message; });
-    ASSERT_TRUE(pumpUntil(unreadable, [&] { return unreadable.getState() == WebSocket::State::Closed; }));
-    EXPECT_EQ(failure, "The WebSocket connection to \"ws://127.0.0.1:99999/lobby\" failed. The network libraries reported \"Bad URI syntax: bad or invalid port number: 99999\".");
+    EXPECT_EQ(failure, "The WebSocket connection to \"ws://no-such-host.invalid/lobby\" failed. The host \"no-such-host.invalid\" could not be resolved.");
 
     const EchoServer server;
     const std::string refusing = server.getUrl("/refuse");
-    WebSocket forbidden(refusing);
+    WebSocket forbidden(jobs, refusing);
     forbidden.failed.connect([&failure](std::string_view message) { failure = message; });
     ASSERT_TRUE(pumpUntil(forbidden, [&] { return forbidden.getState() == WebSocket::State::Closed; }));
-    EXPECT_EQ(failure, "The WebSocket connection to \"" + refusing + "\" failed. The server did not accept the WebSocket and answered \"WebSocket Exception: Cannot upgrade to WebSocket connection: Forbidden\".");
+    EXPECT_EQ(failure, "The WebSocket connection to \"" + refusing + "\" failed. The server did not accept the WebSocket and answered \"403 Forbidden\".");
 
     const RawServer crashing(RawServer::Behavior::Reset);
-    WebSocket abandoned(crashing.getUrl("ws"));
+    WebSocket abandoned(jobs, crashing.getUrl("ws"));
     abandoned.failed.connect([&failure](std::string_view message) { failure = message; });
     ASSERT_TRUE(pumpUntil(abandoned, [&] { return abandoned.getState() == WebSocket::State::Closed; }));
-    EXPECT_EQ(failure, "The WebSocket connection to \"" + crashing.getUrl("ws") + "\" failed. The server reset the connection.");
+    EXPECT_TRUE(failure.starts_with("The WebSocket connection to \"" + crashing.getUrl("ws") + "\" failed. The receive from 127.0.0.1:")) << failure;
 }
 
 // Every attempt of a socket that reconnects fails its TLS handshake with a server that speaks no TLS, and the second attempt shares the TLS context of the first.
 TEST_F(WebSocketTest, ExplainsFailedTlsHandshakes) {
     const RawServer server(RawServer::Behavior::PlainText);
     const std::string url = server.getUrl("wss");
-    WebSocket socket(url, {.reconnect = {.enabled = true, .initialDelay = 0.0F, .maxAttempts = 1}});
+    WebSocket socket(jobs, url, {.reconnect = {.enabled = true, .initialDelay = 0.0F, .maxAttempts = 1}});
     std::vector<std::string> failures;
     int closedCode = 0;
     socket.failed.connect([&failures](std::string_view message) { failures.emplace_back(message); });
@@ -431,8 +276,8 @@ TEST_F(WebSocketTest, ExplainsFailedTlsHandshakes) {
     ASSERT_EQ(failures.size(), 2U);
 
     for (const std::string& failure : failures) {
-        EXPECT_TRUE(failure.starts_with("The WebSocket connection to \"" + url + "\" failed. The TLS handshake failed with \"")) << failure;
-        EXPECT_TRUE(failure.ends_with("\".")) << failure;
+        EXPECT_TRUE(failure.starts_with("The WebSocket connection to \"" + url + "\" failed. The TLS handshake with 127.0.0.1 failed")) << failure;
+        EXPECT_TRUE(failure.ends_with(".")) << failure;
     }
 
     EXPECT_EQ(closedCode, 1006);
@@ -440,7 +285,7 @@ TEST_F(WebSocketTest, ExplainsFailedTlsHandshakes) {
 
 TEST_F(WebSocketTest, ReportsAnAbnormalCloseWhenTheServerHangsUp) {
     const EchoServer server;
-    WebSocket socket(server.getUrl());
+    WebSocket socket(jobs, server.getUrl());
     int closedCode = 0;
     std::string closedReason = "unset";
     // clang-format off
@@ -456,11 +301,11 @@ TEST_F(WebSocketTest, ReportsAnAbnormalCloseWhenTheServerHangsUp) {
     EXPECT_EQ(closedReason, "");
 }
 
-// A server that accepted the WebSocket and then broke off a frame did accept it, so the failure keeps the words of the network libraries.
+// A server that accepted the WebSocket and then broke off a frame did accept it, so the socket opened before it failed.
 TEST_F(WebSocketTest, ExplainsFramesThatEndEarly) {
     const RawServer server(RawServer::Behavior::BrokenFrame);
     const std::string url = server.getUrl("ws");
-    WebSocket socket(url);
+    WebSocket socket(jobs, url);
     bool opened = false;
     std::string failure;
     int closedCode = 0;
@@ -469,17 +314,17 @@ TEST_F(WebSocketTest, ExplainsFramesThatEndEarly) {
     socket.closed.connect([&closedCode](int code, std::string_view) { closedCode = code; });
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Closed; }));
     EXPECT_TRUE(opened);
-    EXPECT_EQ(failure, "The WebSocket connection to \"" + url + "\" failed. The network libraries reported \"WebSocket Exception: Incomplete frame received\".");
+    EXPECT_EQ(failure, "The WebSocket connection to \"" + url + "\" failed. The server closed the connection in the middle of a message.");
     EXPECT_EQ(closedCode, 1006);
 }
 
-// The thread of a connection gives up a TLS handshake that never finishes at its own deadline, even when nothing pumps the socket.
+// A transport gives up a TLS handshake that never finishes at its own deadline, while nothing pumps the socket.
 TEST_F(WebSocketTest, TransportsEndTlsHandshakesAtTheirDeadline) {
     const SilentServer server;
     std::mutex mutex;
     std::vector<WebSocketTransport::Event> events;
     // clang-format off
-    const std::unique_ptr<WebSocketTransport> transport = WebSocketTransport::open(server.getUrl("wss"), {}, 1024, 0.3F, nullptr, [&](WebSocketTransport::Event event) {
+    const std::unique_ptr<WebSocketTransport> transport = WebSocketTransport::open(jobs, server.getUrl("wss"), {}, 1024, 0.3F, [&](WebSocketTransport::Event event) {
         const std::scoped_lock lock(mutex);
         events.push_back(std::move(event));
     });
@@ -492,14 +337,14 @@ TEST_F(WebSocketTest, TransportsEndTlsHandshakesAtTheirDeadline) {
 
     const std::scoped_lock lock(mutex);
     EXPECT_EQ(events[0].kind, WebSocketTransport::Event::Kind::Failed);
-    EXPECT_EQ(events[0].text, "The WebSocket connection to \"" + server.getUrl("wss") + "\" failed. The TLS handshake with \"127.0.0.1\" timed out.");
+    EXPECT_EQ(events[0].text, "The WebSocket connection to \"" + server.getUrl("wss") + "\" failed. The TLS handshake with 127.0.0.1 did not finish within 300 ms.");
     EXPECT_EQ(events[1].kind, WebSocketTransport::Event::Kind::Closed);
     EXPECT_EQ(events[1].code, 1006);
 }
 
 TEST_F(WebSocketTest, TimesOutAttemptsThatNeverOpen) {
     SilentServer server;
-    WebSocket socket(server.getUrl("ws"), {.connectTimeout = 0.3F});
+    WebSocket socket(jobs, server.getUrl("ws"), {.connectTimeout = 0.3F});
     std::string failure;
     int closedCode = 0;
     socket.failed.connect([&failure](std::string_view message) { failure = message; });
@@ -509,42 +354,23 @@ TEST_F(WebSocketTest, TimesOutAttemptsThatNeverOpen) {
     EXPECT_LT(std::chrono::steady_clock::now() - started, std::chrono::seconds(3));
     EXPECT_EQ(failure, "The WebSocket connection to \"" + server.getUrl("ws") + "\" did not open within 0.3 seconds.");
     EXPECT_EQ(closedCode, 1006);
-    EXPECT_THROW(WebSocket(server.getUrl("ws"), {.connectTimeout = 0.0F}), std::invalid_argument);
-    EXPECT_THROW(WebSocket(server.getUrl("ws"), {.connectTimeout = std::numeric_limits<float>::infinity()}), std::invalid_argument);
-    EXPECT_THROW(WebSocket(server.getUrl("ws"), {.connectTimeout = 3601.0F}), std::invalid_argument);
-}
-
-// A platform that drops the packets of a socket it blocks, such as Android with its Local Network Protection, records why, so the attempt fails at once with that reason instead of at its timeout.
-TEST_F(WebSocketTest, FailsAtOnceWithTheReasonOfABlockedSocket) {
-    SilentServer server;
-    std::atomic<std::intptr_t> asked = -1;
-    // clang-format off
-    WebSocket socket(server.getUrl("ws"), {.connectTimeout = 30.0F, .blockedReason = [&asked](std::intptr_t descriptor) {
-        asked = descriptor;
-        return std::string("The platform blocked the socket.");
-    }});
-    // clang-format on
-    std::string failure;
-    socket.failed.connect([&failure](std::string_view message) { failure = message; });
-    const auto started = std::chrono::steady_clock::now();
-    ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Closed; }));
-    EXPECT_LT(std::chrono::steady_clock::now() - started, std::chrono::seconds(3));
-    EXPECT_EQ(failure, "The WebSocket connection to \"" + server.getUrl("ws") + "\" failed. The platform blocked the socket.");
-    EXPECT_GE(asked.load(), 0);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl("ws"), {.connectTimeout = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl("ws"), {.connectTimeout = std::numeric_limits<float>::infinity()}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl("ws"), {.connectTimeout = 3601.0F}), std::invalid_argument);
 }
 
 TEST_F(WebSocketTest, GivesUpAnUpgradeRequestWithTheConnectTimeout) {
     const SilentServer server;
-    WebSocket socket(server.getUrl("ws"), {.connectTimeout = 0.3F});
+    WebSocket socket(jobs, server.getUrl("ws"), {.connectTimeout = 0.3F});
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Closed; }));
 
-    // The thread of the attempt stops waiting for the answer to its upgrade request when the connect timeout runs out.
+    // The attempt stops waiting for the answer to its upgrade request when the connect timeout runs out.
     EXPECT_TRUE(waitUntil([&] { return server.hasHungUp(); }, std::chrono::seconds(3)));
 }
 
 TEST_F(WebSocketTest, ASocketClosedWhileConnectingNeverOpens) {
     const EchoServer server;
-    WebSocket socket(server.getUrl());
+    WebSocket socket(jobs, server.getUrl());
     bool opened = false;
     int closedCode = 0;
     socket.opened.connect([&opened] { opened = true; });
@@ -558,7 +384,7 @@ TEST_F(WebSocketTest, ASocketClosedWhileConnectingNeverOpens) {
 
 TEST_F(WebSocketTest, CountsTheBytesThatWaitToBeWritten) {
     const EchoServer server;
-    WebSocket socket(server.getUrl());
+    WebSocket socket(jobs, server.getUrl());
     std::size_t echoed = 0;
     socket.received.connect([&echoed](std::string_view data, bool) { echoed += data.size(); });
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
@@ -586,7 +412,7 @@ TEST_F(WebSocketTest, CountsTheBytesThatWaitToBeWritten) {
 
 TEST_F(WebSocketTest, KeepsReadingWhileItWaitsToWrite) {
     const FloodServer server;
-    WebSocket socket(server.getUrl(), {.maxMessageSize = FloodServer::Handler::kMessageSize});
+    WebSocket socket(jobs, server.getUrl(), {.maxMessageSize = FloodServer::kMessageSize});
     int floods = 0;
     std::string report;
     // clang-format off
@@ -599,19 +425,19 @@ TEST_F(WebSocketTest, KeepsReadingWhileItWaitsToWrite) {
     });
     // clang-format on
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
-    const std::vector<std::uint8_t> message(FloodServer::Handler::kMessageSize, 'm');
-    for (int index = 0; index < FloodServer::Handler::kMessages; ++index) {
+    const std::vector<std::uint8_t> message(FloodServer::kMessageSize, 'm');
+    for (int index = 0; index < FloodServer::kMessages; ++index) {
         socket.sendBinary(message);
     }
 
     ASSERT_TRUE(pumpUntil(socket, [&] { return !report.empty(); })) << "Both sides waited for the other to read.";
-    EXPECT_EQ(floods, FloodServer::Handler::kMessages);
-    EXPECT_EQ(report, "received " + std::to_string(static_cast<std::size_t>(FloodServer::Handler::kMessages) * FloodServer::Handler::kMessageSize));
+    EXPECT_EQ(floods, FloodServer::kMessages);
+    EXPECT_EQ(report, "received " + std::to_string(static_cast<std::size_t>(FloodServer::kMessages) * FloodServer::kMessageSize));
 }
 
 TEST_F(WebSocketTest, DisconnectListenersSeeTheStateThatFollows) {
     const EchoServer server;
-    WebSocket socket(server.getUrl(), {.reconnect = {.enabled = true}});
+    WebSocket socket(jobs, server.getUrl(), {.reconnect = {.enabled = true}});
     std::string seen;
     int closedCode = 0;
     // clang-format off
@@ -638,7 +464,7 @@ TEST_F(WebSocketTest, RefusesMessagesLargerThanTheLimit) {
 
     // The message `hello` comes back in one frame, `fragments` grows past the limit with its second frame, and the long message is larger than any frame the socket reads.
     for (const std::string& request : {std::string("hello"), std::string("fragments"), std::string(200, 'x')}) {
-        WebSocket socket(server.getUrl(), {.maxMessageSize = 4});
+        WebSocket socket(jobs, server.getUrl(), {.maxMessageSize = 4});
         std::vector<std::string> received;
         std::string failure;
         int closedCode = 0;
@@ -651,17 +477,17 @@ TEST_F(WebSocketTest, RefusesMessagesLargerThanTheLimit) {
         socket.send(request);
         ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Closed; }));
         EXPECT_EQ(received, (std::vector<std::string>{"abcd"}));
-        EXPECT_EQ(failure, "The server sent a WebSocket message larger than the maximum of 4 bytes.");
+        EXPECT_EQ(failure, "The WebSocket connection to \"" + server.getUrl() + "\" failed. The server sent a WebSocket message larger than the maximum of 4 bytes.");
         EXPECT_EQ(closedCode, 1009);
     }
 
-    EXPECT_THROW(WebSocket(server.getUrl(), {.maxMessageSize = 0}), std::invalid_argument);
-    EXPECT_THROW(WebSocket(server.getUrl(), {.maxMessageSize = 2147483648U}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.maxMessageSize = 0}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.maxMessageSize = 2147483648U}), std::invalid_argument);
 }
 
 TEST_F(WebSocketTest, DestroyingNeverWaitsForAConnectionThatHangs) {
     const SilentServer server;
-    auto socket = std::make_unique<WebSocket>(server.getUrl("ws"));
+    auto socket = std::make_unique<WebSocket>(jobs, server.getUrl("ws"));
     ASSERT_TRUE(waitUntil([&] { return server.hasReceived(); })) << "The upgrade request waits for an answer that never comes.";
 
     const auto start = std::chrono::steady_clock::now();
@@ -671,22 +497,22 @@ TEST_F(WebSocketTest, DestroyingNeverWaitsForAConnectionThatHangs) {
 
 TEST_F(WebSocketTest, AbandonsATlsHandshakeAtOnce) {
     const SilentServer server;
-    auto socket = std::make_unique<WebSocket>(server.getUrl("wss"));
+    auto socket = std::make_unique<WebSocket>(jobs, server.getUrl("wss"));
     ASSERT_TRUE(waitUntil([&] { return server.hasReceived(); })) << "The client hello waits for a server hello that never comes.";
 
-    // The thread leaves the handshake as soon as the socket is gone and closes its connection, long before the handshake would time out.
+    // The transport leaves the handshake as soon as the socket is gone and closes its connection, long before the handshake would time out.
     socket.reset();
     EXPECT_TRUE(waitUntil([&] { return server.hasHungUp(); }, std::chrono::seconds(2)));
 }
 
 TEST_F(WebSocketTest, SleepingConnectionsWakeForTheApp) {
     const EchoServer server;
-    WebSocket socket(server.getUrl());
+    WebSocket socket(jobs, server.getUrl());
     std::vector<std::string> received;
     socket.received.connect([&received](std::string_view data, bool) { received.emplace_back(data); });
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
 
-    // The connection thread sleeps until the socket or the app has something for it, so a send after a quiet moment goes out at once.
+    // The event loop watches the socket only while it has something to do, so a send after a quiet moment goes out at once.
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
     const auto start = std::chrono::steady_clock::now();
     socket.send("awake");
@@ -705,7 +531,7 @@ TEST_F(WebSocketTest, BacksOffBetweenReconnectAttempts) {
 
     // The fake clock decides when each attempt starts, and every attempt fails because nothing listens.
     double now = 0.0;
-    WebSocket socket(refusedUrl(), {.reconnect = backoff, .clock = [&now] { return now; }});
+    WebSocket socket(jobs, refusedUrl(), {.reconnect = backoff, .clock = [&now] { return now; }});
     std::vector<std::string> log;
     int failures = 0;
     socket.failed.connect([&failures](std::string_view) { ++failures; });
@@ -732,7 +558,7 @@ TEST_F(WebSocketTest, BacksOffBetweenReconnectAttempts) {
 TEST_F(WebSocketTest, ReconnectsAfterTheServerDropsAndStopsWhenClosed) {
     const EchoServer server;
     double now = 0.0;
-    WebSocket socket(server.getUrl(), {.reconnect = {.enabled = true, .initialDelay = 2.0F, .jitter = 0.5F}, .clock = [&now] { return now; }, .seed = 7});
+    WebSocket socket(jobs, server.getUrl(), {.reconnect = {.enabled = true, .initialDelay = 2.0F, .jitter = 0.5F}, .clock = [&now] { return now; }, .seed = 7});
     std::vector<std::string> log;
     float wait = 0.0F;
     socket.opened.connect([&log] { log.emplace_back("open"); });
@@ -760,7 +586,7 @@ TEST_F(WebSocketTest, ReconnectsAfterTheServerDropsAndStopsWhenClosed) {
     EXPECT_EQ(log, (std::vector<std::string>{"open", "disconnected 4001 server bye", "reconnecting 1", "open", "disconnected 1000 ", "closed 1000"}));
 
     // Closing while the socket waits for its next attempt ends it with the code of the app.
-    WebSocket waiting(refusedUrl(), {.reconnect = {.enabled = true, .initialDelay = 60.0F, .maxDelay = 60.0F}, .clock = [&now] { return now; }});
+    WebSocket waiting(jobs, refusedUrl(), {.reconnect = {.enabled = true, .initialDelay = 60.0F, .maxDelay = 60.0F}, .clock = [&now] { return now; }});
     int closedCode = 0;
     waiting.closed.connect([&closedCode](int code, std::string_view) { closedCode = code; });
     ASSERT_TRUE(pumpUntil(waiting, [&] { return waiting.getState() == WebSocket::State::Reconnecting; }));
@@ -770,17 +596,17 @@ TEST_F(WebSocketTest, ReconnectsAfterTheServerDropsAndStopsWhenClosed) {
     EXPECT_EQ(waiting.getState(), WebSocket::State::Closed);
     EXPECT_EQ(closedCode, 4002);
 
-    EXPECT_THROW(WebSocket(server.getUrl(), {.reconnect = {.enabled = true, .multiplier = 0.5F}}), std::invalid_argument);
-    EXPECT_THROW(WebSocket(server.getUrl(), {.reconnect = {.enabled = true, .initialDelay = 5.0F, .maxDelay = 1.0F}}), std::invalid_argument);
-    EXPECT_THROW(WebSocket(server.getUrl(), {.reconnect = {.enabled = true, .jitter = 2.0F}}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.reconnect = {.enabled = true, .multiplier = 0.5F}}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.reconnect = {.enabled = true, .initialDelay = 5.0F, .maxDelay = 1.0F}}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.reconnect = {.enabled = true, .jitter = 2.0F}}), std::invalid_argument);
 
     // Delays that are not numbers would leave the socket waiting forever.
     const float notANumber = std::numeric_limits<float>::quiet_NaN();
-    EXPECT_THROW(WebSocket(server.getUrl(), {.reconnect = {.enabled = true, .initialDelay = notANumber}}), std::invalid_argument);
-    EXPECT_THROW(WebSocket(server.getUrl(), {.reconnect = {.enabled = true, .maxDelay = notANumber}}), std::invalid_argument);
-    EXPECT_THROW(WebSocket(server.getUrl(), {.reconnect = {.enabled = true, .multiplier = notANumber}}), std::invalid_argument);
-    EXPECT_THROW(WebSocket(server.getUrl(), {.reconnect = {.enabled = true, .jitter = notANumber}}), std::invalid_argument);
-    EXPECT_THROW(WebSocket(server.getUrl(), {.reconnect = {.enabled = true, .maxDelay = std::numeric_limits<float>::infinity()}}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.reconnect = {.enabled = true, .initialDelay = notANumber}}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.reconnect = {.enabled = true, .maxDelay = notANumber}}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.reconnect = {.enabled = true, .multiplier = notANumber}}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.reconnect = {.enabled = true, .jitter = notANumber}}), std::invalid_argument);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.reconnect = {.enabled = true, .maxDelay = std::numeric_limits<float>::infinity()}}), std::invalid_argument);
 }
 
 } // namespace haylen::net

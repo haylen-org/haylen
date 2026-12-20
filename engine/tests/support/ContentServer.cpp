@@ -2,86 +2,29 @@
 
 #include <gtest/gtest.h>
 
-#include <Poco/Net/HTTPRequestHandler.h>
-#include <Poco/Net/HTTPRequestHandlerFactory.h>
-#include <Poco/Net/HTTPServerParams.h>
-#include <Poco/Net/HTTPServerRequest.h>
-#include <Poco/Net/HTTPServerRequestImpl.h>
-
 #include <algorithm>
-#include <array>
 #include <charconv>
 #include <chrono>
-#include <cstdlib>
 #include <format>
 #include <fstream>
-#include <iostream>
 #include <system_error>
 #include <thread>
+#include <tuple>
 #include <utility>
+
+#include "support/HttpHead.hpp"
 
 namespace haylen::test {
 
-// A handler counts among the ones the server waits for until it goes away, which Poco does once its answer ends, also when an exception ends it.
-class ContentServer::Handler final : public Poco::Net::HTTPRequestHandler {
-  public:
-    explicit Handler(ContentServer& owner) : server(owner) {
-        std::scoped_lock lock(server.mutex);
-        ++server.handlers;
-    }
+ContentServer::ContentServer(std::filesystem::path servedFolder) : folder(std::move(servedFolder)), server([this](LoopbackPeer& peer) { serveConnection(peer); }) {}
 
-    ~Handler() override {
-        {
-            std::scoped_lock lock(server.mutex);
-            --server.handlers;
-        }
-        server.idle.notify_all();
-    }
-
-    Handler(const Handler&) = delete;
-    Handler& operator=(const Handler&) = delete;
-
-    void handleRequest(Poco::Net::HTTPServerRequest& request, Poco::Net::HTTPServerResponse& response) override {
-        Poco::Net::StreamSocket& socket = static_cast<Poco::Net::HTTPServerRequestImpl&>(request).socket();
-        server.serve(request.getURI(), request.get("Range", ""), request.get("If-Range", ""), response, socket);
-    }
-
-  private:
-    ContentServer& server;
-};
-
-class ContentServer::Factory final : public Poco::Net::HTTPRequestHandlerFactory {
-  public:
-    explicit Factory(ContentServer& owner) : server(owner) {}
-
-    Poco::Net::HTTPRequestHandler* createRequestHandler(const Poco::Net::HTTPServerRequest&) override {
-        return new Handler(server);
-    }
-
-  private:
-    ContentServer& server;
-};
-
-ContentServer::ContentServer(std::filesystem::path servedFolder) : folder(std::move(servedFolder)), listener(Poco::Net::SocketAddress("127.0.0.1", 0)) {
-    auto* params = new Poco::Net::HTTPServerParams();
-    params->setMaxThreads(8);
-    server = std::make_unique<Poco::Net::HTTPServer>(new Factory(*this), listener, params);
-    server->start();
-}
-
-// Aborting the connections ends their answers, which still touch the server until their handlers go away, and an answer that never ends stops the tests, since the server cannot go away under it.
+// An answer that stalls notices that the server stops and ends its wait.
 ContentServer::~ContentServer() {
     stopping = true;
-    server->stopAll(true);
-    std::unique_lock lock(mutex);
-    if (!idle.wait_for(lock, kStopTimeout, [this] { return handlers == 0; })) {
-        std::cerr << "An answer of the content server never ended after the server stopped.\n";
-        std::abort();
-    }
 }
 
 std::string ContentServer::getUrl() const {
-    return "http://127.0.0.1:" + std::to_string(listener.address().port()) + "/";
+    return server.getUrl("http", "/");
 }
 
 void ContentServer::touch(const std::string& path) {
@@ -151,7 +94,41 @@ bool ContentServer::readRange(std::string_view spec, std::uint64_t& first, std::
     return end.ec == std::errc{} && end.ptr == spec.data() + spec.size();
 }
 
-void ContentServer::serve(const std::string& target, const std::string& range, const std::string& ifRange, Poco::Net::HTTPServerResponse& response, Poco::Net::StreamSocket& socket) {
+std::string_view ContentServer::getReason(int status) {
+    switch (status) {
+    case 200:
+        return "OK";
+    case 206:
+        return "Partial Content";
+    case 400:
+        return "Bad Request";
+    case 404:
+        return "Not Found";
+    case 416:
+        return "Range Not Satisfiable";
+    case 500:
+        return "Internal Server Error";
+    default:
+        return "Status";
+    }
+}
+
+// A request may carry a body, which the server reads and leaves aside, since it serves files alone.
+void ContentServer::serveConnection(LoopbackPeer& peer) {
+    while (const std::optional<std::string> head = peer.readUntil("\r\n\r\n")) {
+        const std::string length = HttpHead::findField(*head, "Content-Length").value_or("0");
+        std::size_t bodySize = 0;
+        std::ignore = std::from_chars(length.data(), length.data() + length.size(), bodySize);
+        if (!peer.readExactly(bodySize) || !serve(peer, *head)) {
+            return;
+        }
+    }
+}
+
+bool ContentServer::serve(LoopbackPeer& peer, const std::string& head) {
+    const std::string target = HttpHead::getTarget(head);
+    const std::string range = HttpHead::findField(head, "Range").value_or("");
+    const std::string ifRange = HttpHead::findField(head, "If-Range").value_or("");
     const std::string path = target.substr(1, target.find('?') == std::string::npos ? std::string::npos : target.find('?') - 1);
     Exchange exchange{.path = path};
     const int answering = ++concurrent;
@@ -168,39 +145,30 @@ void ContentServer::serve(const std::string& target, const std::string& range, c
     }
 
     if (exchange.status != 0) {
-        response.setStatus(static_cast<Poco::Net::HTTPResponse::HTTPStatus>(exchange.status));
-        response.setContentLength(0);
-        response.send();
+        const bool sent = peer.write(std::format("HTTP/1.1 {} {}\r\nContent-Length: 0\r\n\r\n", exchange.status, getReason(exchange.status)));
         record(std::move(exchange));
-        return;
+        return sent;
     }
 
     const std::uint64_t size = std::filesystem::file_size(file);
     const std::string validator = getValidator(path);
-    response.set("ETag", validator);
-    response.set("Accept-Ranges", "bytes");
     std::uint64_t first = 0;
     std::uint64_t last = size == 0 ? 0 : size - 1;
     bool partial = false;
     if (range.starts_with("bytes=") && !ignoresRanges && (ifRange.empty() || ifRange == validator)) {
-        if (!readRange(range.substr(6), first, last)) {
+        if (!readRange(std::string_view(range).substr(6), first, last)) {
             ADD_FAILURE() << "The content server received the range \"" << range << "\", which is no single range of bytes.";
-            response.setStatus(Poco::Net::HTTPResponse::HTTP_BAD_REQUEST);
-            response.setContentLength(0);
-            response.send();
             exchange.status = 400;
+            const bool sent = peer.write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n");
             record(std::move(exchange));
-            return;
+            return sent;
         }
 
         if (first >= size) {
-            response.setStatus(Poco::Net::HTTPResponse::HTTP_REQUESTED_RANGE_NOT_SATISFIABLE);
-            response.set("Content-Range", std::format("bytes */{}", size));
-            response.setContentLength(0);
-            response.send();
             exchange.status = 416;
+            const bool sent = peer.write(std::format("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{}\r\nContent-Length: 0\r\n\r\n", size));
             record(std::move(exchange));
-            return;
+            return sent;
         }
 
         last = std::min(last, size - 1);
@@ -209,33 +177,41 @@ void ContentServer::serve(const std::string& target, const std::string& range, c
         exchange.last = last;
     }
 
-    std::uint64_t sent = shiftsRanges && partial ? first + 1 : first;
-    const std::uint64_t length = size == 0 ? 0 : last - sent + 1;
-    exchange.status = partial ? 206 : 200;
-    response.setStatus(partial ? Poco::Net::HTTPResponse::HTTP_PARTIAL_CONTENT : Poco::Net::HTTPResponse::HTTP_OK);
+    Answer answer{.status = partial ? 206 : 200};
+    answer.offset = shiftsRanges && partial ? first + 1 : first;
+    answer.length = size == 0 ? 0 : last - answer.offset + 1;
+    answer.fields = std::format("ETag: {}\r\nAccept-Ranges: bytes\r\n", validator);
     if (partial) {
-        response.set("Content-Range", std::format("bytes {}-{}/{}", sent, last, size));
+        answer.fields += std::format("Content-Range: bytes {}-{}/{}\r\n", answer.offset, last, size);
     }
 
+    exchange.status = answer.status;
+    const bool drop = answer.length > dropBytes.load() && drops.load() > 0 && drops.fetch_sub(1) > 0;
+    if (drop) {
+        answer.fields += "Connection: close\r\n";
+    }
+
+    const std::uint64_t limit = drop ? std::min(answer.length, dropBytes.load()) : answer.length;
+    const bool whole = sendFile(peer, file, answer, limit, exchange);
+    record(std::move(exchange));
+
+    // A body that ends early closes its connection, so the client sees it end.
+    return whole && !drop;
+}
+
+bool ContentServer::sendFile(LoopbackPeer& peer, const std::filesystem::path& file, const Answer& answer, std::uint64_t limit, Exchange& exchange) {
     std::ifstream stream(file, std::ios::binary);
-    stream.seekg(static_cast<std::streamoff>(sent));
+    stream.seekg(static_cast<std::streamoff>(answer.offset));
     if (!stream) {
         ADD_FAILURE() << "The content server could not read \"" << file.string() << "\".";
-        response.setStatus(Poco::Net::HTTPResponse::HTTP_INTERNAL_SERVER_ERROR);
-        response.setContentLength(0);
-        response.send();
         exchange.status = 500;
-        record(std::move(exchange));
-        return;
+        std::ignore = peer.write("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n");
+        return false;
     }
 
-    response.setContentLength64(static_cast<Poco::Int64>(length));
-    const bool drop = length > dropBytes.load() && drops.load() > 0 && drops.fetch_sub(1) > 0;
-    if (drop) {
-        response.setKeepAlive(false);
+    if (!peer.write(std::format("HTTP/1.1 {} {}\r\n{}Content-Length: {}\r\n\r\n", answer.status, getReason(answer.status), answer.fields, answer.length))) {
+        return false;
     }
-
-    std::ostream& output = response.send();
 
     for (int waited = 0; stalls && waited < kStallMilliseconds && !stopping; waited += 10) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -243,29 +219,22 @@ void ContentServer::serve(const std::string& target, const std::string& range, c
 
     std::this_thread::sleep_for(std::chrono::milliseconds(delay.load()));
 
-    std::array<char, 64 * 1024> buffer{};
-    const std::uint64_t limit = drop ? std::min(length, dropBytes.load()) : length;
-    bool unread = false;
-    while (exchange.bytes < limit && output) {
+    std::string buffer(kBodyChunk, '\0');
+    while (exchange.bytes < limit) {
         const auto count = static_cast<std::streamsize>(std::min<std::uint64_t>(buffer.size(), limit - exchange.bytes));
         if (!stream.read(buffer.data(), count)) {
             ADD_FAILURE() << "The content server could not read \"" << file.string() << "\" to its end.";
-            unread = true;
-            break;
+            return false;
         }
 
-        output.write(buffer.data(), count);
+        if (!peer.write(buffer.substr(0, static_cast<std::size_t>(count)))) {
+            return false;
+        }
+
         exchange.bytes += static_cast<std::uint64_t>(count);
     }
 
-    output.flush();
-
-    // A body that ends early closes its connection, so the client sees it end.
-    if (drop || unread) {
-        socket.shutdown();
-    }
-
-    record(std::move(exchange));
+    return exchange.bytes == answer.length;
 }
 
 } // namespace haylen::test

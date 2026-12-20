@@ -78,6 +78,7 @@ class NetPlugin : public core::Plugin {
     HaylenObject networkObject{};
     platform::NetworkClient network;
     core::EventBus* events = nullptr;
+    core::JobSystem* jobs = nullptr;
     std::vector<std::shared_ptr<net::WebSocket>> sockets;
     std::vector<std::shared_ptr<net::WebSocket>> pumping;
 };

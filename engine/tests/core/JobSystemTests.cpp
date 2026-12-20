@@ -217,6 +217,19 @@ TEST_F(JobSystemTest, PostAndPostIoRunInBackground) {
     EXPECT_GE(jobs.getWorkerCount(), 1U);
 }
 
+// A job system of one worker in each pool, as a development connection keeps, still runs the jobs of both pools and the work of its event loop.
+TEST_F(JobSystemTest, RunsBothPoolsWithOneWorkerEach) {
+    std::atomic<int> count{0};
+    JobSystem jobs([](const std::string& message) { FAIL() << message; }, JobSystem::Workers::One);
+
+    jobs.schedule([&] { ++count; });
+    jobs.schedule([&] { ++count; }, {.pool = JobSystem::Pool::Io});
+    jobs.postToFrame([&] { ++count; });
+
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return count.load() == 3; }));
+    EXPECT_EQ(jobs.getWorkerCount(), 1U);
+}
+
 TEST_F(JobSystemTest, ReportsExceptionsThatEscapePostedWork) {
     std::vector<std::string> errors;
     JobSystem jobs([&](const std::string& message) { errors.push_back(message); });

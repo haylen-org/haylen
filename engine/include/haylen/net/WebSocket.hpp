@@ -15,12 +15,16 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Random.hpp"
 
+namespace haylen::core {
+class JobSystem;
+}
+
 namespace haylen::net {
 
 class WebSocketTransport;
 
-// A WebSocket client connection to a `ws://` or `wss://` address. It connects in the background, and its signals fire on the thread that pumps it. After the close event it drops its listeners.
-// Native builds run the connection on a thread of its own and check certificates against the Windows root store or, elsewhere, the trust store Varn finds, while the browser build uses the WebSocket of the page. Reconnection works the same way on both.
+// A WebSocket client connection to a `ws://` or `wss://` address, which throws `std::invalid_argument` for an address it cannot read. It connects in the background, and its signals fire on the thread that pumps it, which is the thread that polls the event loop of the job system it was given. After the close event it drops its listeners.
+// Native builds run the connection on that event loop and check certificates against the roots of the system, while the browser build uses the WebSocket of the page. Reconnection works the same way on both.
 class WebSocket final {
   public:
     // Reconnecting waits between a lost connection or a failed attempt and the next attempt.
@@ -45,22 +49,18 @@ class WebSocket final {
     // Returns the current time in seconds, which tests replace to drive the delays. Without one, the socket reads the steady clock.
     using Clock = std::function<double()>;
 
-    // Explains, from the thread of the connection, why the platform blocked a socket, given its descriptor, or answers an empty text.
-    using BlockedReason = std::function<std::string(std::intptr_t socket)>;
-
-    // Native builds refuse a message of the server larger than the maximum size in bytes, at most 2147483647, and close the connection with status 1009. An attempt that does not open within the connect timeout, above 0 and at most 3600 seconds, fails on every platform, and on native builds it also bounds the connection, the TLS handshake and the upgrade request. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access. On native builds the blocked reason explains a connection that the platform blocked, such as one that Local Network Protection of Android drops, which then fails at once with the explanation instead of at its timeout.
+    // Native builds refuse a message of the server larger than the maximum size in bytes, at most 2147483647, and close the connection with status 1009. An attempt that does not open within the connect timeout, above 0 and at most 3600 seconds, fails on every platform, and on native builds it also bounds the connection, the TLS handshake and the upgrade request. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access. On native builds a connection that the platform blocked, such as one that Local Network Protection of Android drops, fails at once with the reason of the platform instead of at its timeout.
     struct Options {
         std::vector<std::string> protocols{};
         std::size_t maxMessageSize = 16U * 1024U * 1024U;
         float connectTimeout = 10.0F;
         Reconnect reconnect{};
         std::string failureHint{};
-        BlockedReason blockedReason{};
         Clock clock{};
         std::uint64_t seed = 0;
     };
 
-    explicit WebSocket(std::string address, Options options = kDefaultOptions);
+    WebSocket(core::JobSystem& jobSystem, std::string address, Options options = kDefaultOptions);
     ~WebSocket();
 
     WebSocket(const WebSocket&) = delete;
@@ -84,6 +84,9 @@ class WebSocket final {
     // Delivers the events that arrived since the last call and starts the next attempt once its wait is over, and returns whether it delivered an event or changed the state of the socket.
     bool pump();
     void dropListeners() noexcept;
+
+    // Lets go of the connection at once, without waiting for the server, which the owner of the job system does before the job system ends, such as an engine that stops. The socket reports nothing after and never connects again.
+    void detach() noexcept;
 
     [[nodiscard]] State getState() const noexcept {
         return state;
@@ -148,7 +151,7 @@ class WebSocket final {
     float connectTimeout = 0.0F;
     Reconnect reconnect;
     std::string failureHint;
-    BlockedReason blockedReason;
+    core::JobSystem& jobs;
     Clock clock;
     math::Random random;
     std::string protocol;

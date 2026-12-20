@@ -1,7 +1,6 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `60881a99f3cedf3949f3ab2577249b15d4cb0244f6e1bcf074816078b1dc3e5f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `36193df557b038bd3096fa60da4e1fb53e47d10acde8b865d615e0e093bef559`.
 #pragma once
 
-#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -13,11 +12,11 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.Network`, which calls the table of its provider. What the platform tells of the network of the app: why it blocked a connection and what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person.
+// The client of the service `haylen.platform.Network`, which calls the table of its provider. What the platform tells of the network of the app: what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person.
 class NetworkClient final {
   public:
     static constexpr std::string_view kName = "haylen.platform.Network";
-    static constexpr std::string_view kAbsent = "This platform neither blocks the connections of an app nor gates its network access in the project of the app, so it has nothing to explain.";
+    static constexpr std::string_view kAbsent = "This platform does not gate the network access of an app in the project of the app, so it has nothing to explain.";
 
     NetworkClient() = default;
     explicit NetworkClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformNetworkTable*>(object.table)), self(object.self) {}
@@ -27,13 +26,6 @@ class NetworkClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
-    }
-
-    [[nodiscard]] std::string_view explainBlockedSocket(std::int64_t socket) const noexcept {
-        if (table == nullptr) {
-            return {};
-        }
-        return core::ContractValues::fromC(table->explainBlockedSocket(self, socket));
     }
 
     [[nodiscard]] std::string_view getRequirement() const noexcept {

@@ -720,6 +720,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/HttpClient.cpp
   src/net/SocketLink.cpp
   src/net/WebSocket.cpp
+  src/net/WebSocketProtocol.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElement.cpp
   src/platform/AccessibilityMirror.cpp
@@ -1060,13 +1061,11 @@ else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/content/posix/StoreFile.cpp src/localization/posix/LocalTime.cpp)
 endif()
 
-# The browser build talks WebSocket through the page and plays audio through it, while native builds use the sockets of Poco on threads of their own with the TLS stack that Varn builds, whatever its event loop.
+# The browser build talks WebSocket through the page and plays audio through it, while native builds speak WebSocket on the sockets of the event loop of the engine.
 if(EMSCRIPTEN)
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/web/BrowserAudioOutput.cpp src/platform/web/BrowserWebSocket.cpp)
-elseif(VARN_ENABLE_TLS)
-  list(APPEND HAYLEN_ENGINE_SOURCES src/net/PocoWebSocket.cpp)
 else()
-  list(APPEND HAYLEN_ENGINE_SOURCES src/net/unavailable/WebSocketTransport.cpp)
+  list(APPEND HAYLEN_ENGINE_SOURCES src/net/NativeWebSocket.cpp)
 endif()
 
 set(HAYLEN_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/include")
@@ -1118,10 +1117,6 @@ target_link_libraries(haylen-engine
   PUBLIC nlohmann_json::nlohmann_json varn-runtime haylen-imgui
   PRIVATE box2d::box2d Jolt Clipper2 haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
 )
-
-if(TARGET Poco::NetSSL)
-  target_link_libraries(haylen-engine PRIVATE Poco::NetSSL)
-endif()
 
 # The native callbacks of the engine are closures of the libffi that Varn builds.
 if(HAYLEN_NATIVE_CALLBACKS_LIBFFI)

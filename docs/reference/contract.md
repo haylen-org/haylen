@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 41 of the contract.
+The engine follows version 42 of the contract.
 
 ## The context core
 
@@ -850,13 +850,12 @@ Without a provider: This platform keeps every app running in the background, so 
 
 ### `haylen.platform.Network`
 
-A singleton service. What the platform tells of the network of the app: why it blocked a connection and what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person. The C++ layer calls it through `platform::NetworkClient` and implements it through `platform::NetworkProvider`.
+A singleton service. What the platform tells of the network of the app: what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person. The C++ layer calls it through `platform::NetworkClient` and implements it through `platform::NetworkProvider`.
 
-Without a provider: This platform neither blocks the connections of an app nor gates its network access in the project of the app, so it has nothing to explain.
+Without a provider: This platform does not gate the network access of an app in the project of the app, so it has nothing to explain.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `explainBlockedSocket(socket: i64)` | `string` | `any` | None | Explains why the platform blocked the connection of a socket, such as one that Local Network Protection of Android drops, or answers an empty text. |
 | `getRequirement()` | `string` | `frame` | None | Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text. |
 
 ### `haylen.platform.TurnScreen`

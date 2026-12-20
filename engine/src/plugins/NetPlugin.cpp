@@ -1,13 +1,13 @@
 #include "haylen/plugins/NetPlugin.hpp"
 
 #include <algorithm>
-#include <cstdint>
 #include <string>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 
@@ -28,16 +28,16 @@ void NetPlugin::start(core::Engine& engine) {
     types.add<WebSocketDisconnected>();
     types.add<WebSocketReconnecting>();
     events = &engine.getEvents();
+    jobs = &engine.getJobs();
     network = platform::NetworkClient(networkObject);
 }
 
 std::shared_ptr<net::WebSocket> NetPlugin::connectWebSocket(std::string url, net::WebSocket::Options options) {
     if (network.isPresent()) {
         options.failureHint = network.getRequirement();
-        options.blockedReason = [service = network](std::intptr_t handle) { return std::string(service.explainBlockedSocket(handle)); };
     }
 
-    auto socket = std::make_shared<net::WebSocket>(std::move(url), std::move(options));
+    auto socket = std::make_shared<net::WebSocket>(*jobs, std::move(url), std::move(options));
     if (events != nullptr) {
         publishEvents(*socket);
     }
@@ -59,6 +59,7 @@ void NetPlugin::stop(core::Engine&) {
     for (const std::shared_ptr<net::WebSocket>& socket : sockets) {
         socket->dropListeners();
         socket->close();
+        socket->detach();
     }
 
     sockets.clear();

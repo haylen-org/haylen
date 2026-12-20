@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -7,24 +8,22 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/net/WebSocket.hpp"
-
-namespace haylen::core {
-class Kernel;
-}
 
 namespace haylen::platform {
 
 class DevelopmentSession;
 
-// The connection of an app in development to the development server of `haylen app run` or `haylen app serve`, which pushes the files saved on the machine of the developer, such as to a browser tab. Every batch arrives as a JSON text message with the paths, followed by one binary message with the bytes of each file. The connection writes them into the overlay of the package that plays, queues their paths in the session and answers with the report of what the batch did. It also runs the lines of the developer console that the server sends and answers with their results, and carries the messages of the Lua debugger and its client, which keep arriving while the debugger halts the app, when everything else waits for the halt to end. Losing the server lets the debugger forget its client. It reconnects on its own, so it outlives restarts of the app and of the server, and it only ever accepts files of the package. It connects at its first pump, once the plugins of the process started, and reads why the platform blocked the connection from `haylen.platform.Network` where the platform provides it.
+// The connection of an app in development to the development server of `haylen app run` or `haylen app serve`, which pushes the files saved on the machine of the developer, such as to a browser tab. Every batch arrives as a JSON text message with the paths, followed by one binary message with the bytes of each file. The connection writes them into the overlay of the package that plays, queues their paths in the session and answers with the report of what the batch did. It also runs the lines of the developer console that the server sends and answers with their results, and carries the messages of the Lua debugger and its client, which keep arriving while the debugger halts the app, when everything else waits for the halt to end. Losing the server lets the debugger forget its client. It reconnects on its own, so it outlives restarts of the app and of the server, and it only ever accepts files of the package. It connects at its first pump, once the plugins of the process started.
+// The socket runs on an event loop of its own, which only the pumps of the connection poll: the frames of every app and the gaps between them, and the debugger while it halts the app. The debugger halts inside code that the event loop of the engine runs, such as a timer or a promise continuation, and an event loop is never polled from inside one of its own callbacks, so only a loop of its own keeps the connection going while nothing of the app runs.
 class DevelopmentConnection final {
   public:
-    DevelopmentConnection(std::string url, DevelopmentSession& owner, core::Kernel& processKernel);
+    DevelopmentConnection(std::string url, DevelopmentSession& owner);
     ~DevelopmentConnection();
 
-    // Delivers what arrived since the last call. It runs on the frame thread.
+    // Polls the event loop of the connection and delivers what arrived since the last call. It runs on the frame thread.
     void pump();
 
     // Sends the report of a batch to the server.
@@ -36,7 +35,12 @@ class DevelopmentConnection final {
   private:
     static constexpr float kMaxReconnectDelay = 5.0F;
 
+    // A poll serves the socket of one connection, which never needs more of a frame.
+    static constexpr std::chrono::milliseconds kPollBudget{2};
+
     void open();
+
+    static void reportFailure(const std::string& message);
 
     // Returns the text of a key of a message, or an empty text when the message or the key holds something else.
     [[nodiscard]] static std::string readText(const core::Json& message, const char* key);
@@ -50,7 +54,9 @@ class DevelopmentConnection final {
 
     DevelopmentSession& session;
     std::string address;
-    core::Kernel& kernel;
+
+    // Declared before the socket, so the socket lets go of its connection before the job system ends.
+    std::unique_ptr<core::JobSystem> jobs;
     std::unique_ptr<net::WebSocket> socket;
 
     // The messages that arrived while the debugger halted the app, which the first pump after the halt delivers in order, each with whether it is binary.

@@ -7,8 +7,11 @@
 #include <mutex>
 #include <random>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
+#include "haylen/core/JobSystem.hpp"
+#include "net/WebSocketProtocol.hpp"
 #include "net/WebSocketTransport.hpp"
 
 namespace haylen::net {
@@ -41,10 +44,8 @@ bool WebSocket::isToken(std::string_view text) noexcept {
     return !text.empty() && std::ranges::all_of(text, visible);
 }
 
-WebSocket::WebSocket(std::string address, Options options) : url(std::move(address)), protocols(std::move(options.protocols)), maxMessageSize(options.maxMessageSize), connectTimeout(options.connectTimeout), reconnect(options.reconnect), failureHint(std::move(options.failureHint)), blockedReason(std::move(options.blockedReason)), clock(options.clock ? std::move(options.clock) : Clock(&getSteadySeconds)), random(options.seed != 0 ? options.seed : std::random_device{}()), inbox(std::make_shared<Inbox>()) {
-    if (!url.starts_with("ws://") && !url.starts_with("wss://")) {
-        throw std::invalid_argument("The WebSocket address \"" + url + "\" must start with \"ws://\" or \"wss://\".");
-    }
+WebSocket::WebSocket(core::JobSystem& jobSystem, std::string address, Options options) : url(std::move(address)), protocols(std::move(options.protocols)), maxMessageSize(options.maxMessageSize), connectTimeout(options.connectTimeout), reconnect(options.reconnect), failureHint(std::move(options.failureHint)), jobs(jobSystem), clock(options.clock ? std::move(options.clock) : Clock(&getSteadySeconds)), random(options.seed != 0 ? options.seed : std::random_device{}()), inbox(std::make_shared<Inbox>()) {
+    std::ignore = WebSocketProtocol::parseAddress(url);
 
     for (auto offered = protocols.begin(); offered != protocols.end(); ++offered) {
         if (!isToken(*offered)) {
@@ -79,7 +80,7 @@ void WebSocket::connect() {
     attemptStartedAt = clock();
     bufferedAmount = 0;
     // clang-format off
-    transport = WebSocketTransport::open(url, protocols, maxMessageSize, connectTimeout, blockedReason, [delivery = inbox](WebSocketTransport::Event event) {
+    transport = WebSocketTransport::open(jobs.getScheduler(), url, protocols, maxMessageSize, connectTimeout, [delivery = inbox](WebSocketTransport::Event event) {
         const std::scoped_lock lock(delivery->mutex);
         delivery->events.push_back(std::move(event));
     });
@@ -246,13 +247,25 @@ void WebSocket::checkConnectTimeout() {
     (void)finishConnection(kAbnormalClosure, {});
 }
 
-// The messages of the transport, such as the ones of Poco, may end without a period, and the hint follows as a sentence of its own.
+// The messages of the transport may end without a period, and the hint follows as a sentence of its own.
 std::string WebSocket::describeFailure(const std::string& message) const {
     if (failureHint.empty()) {
         return message;
     }
 
     return message + (message.ends_with('.') ? " " : ". ") + failureHint;
+}
+
+// A closing state keeps the socket from connecting again, and the events that the transport delivered go with it.
+void WebSocket::detach() noexcept {
+    if (state != State::Closed) {
+        state = State::Closing;
+    }
+
+    closeRequested = true;
+    transport.reset();
+    const std::scoped_lock lock(inbox->mutex);
+    inbox->events.clear();
 }
 
 void WebSocket::dropListeners() noexcept {

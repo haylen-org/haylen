@@ -460,19 +460,9 @@
     {
       "name": "Network",
       "kind": "singleton",
-      "documentation": "What the platform tells of the network of the app: why it blocked a connection and what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person.",
-      "absent": "This platform neither blocks the connections of an app nor gates its network access in the project of the app, so it has nothing to explain.",
+      "documentation": "What the platform tells of the network of the app: what the project of the app lacks for network access, which the failures of the sockets of the engine tell the person.",
+      "absent": "This platform does not gate the network access of an app in the project of the app, so it has nothing to explain.",
       "functions": [
-        {
-          "name": "explainBlockedSocket",
-          "documentation": "Explains why the platform blocked the connection of a socket, such as one that Local Network Protection of Android drops, or answers an empty text.",
-          "thread": "any",
-          "errors": [],
-          "parameters": [
-            {"name": "socket", "type": "i64", "documentation": "The descriptor of the socket of the system."}
-          ],
-          "returns": {"type": "string", "documentation": "The sentence that explains the block, which stays valid while the process lives, or an empty text."}
-        },
         {
           "name": "getRequirement",
           "documentation": "Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text.",
