@@ -14,6 +14,8 @@
 #include <imgui_internal.h>
 
 #include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -151,6 +153,32 @@ TEST_F(PaintTest, RecordsOnlyTheHighlightOfAHoveredButton) {
     EXPECT_NE(getShapeColors(play.getLayer(PaintLayer::Highlight)), resting);
     EXPECT_EQ(play.getLayer(PaintLayer::Highlight).count<DrawList::Text>(), 0U);
     EXPECT_EQ(findPaintedText(play.getPaint()), "Play");
+}
+
+// The focus ring records its own layer alone, so a ring that moves from one control to the next never records the paint of either control again.
+TEST_F(PaintTest, MovesTheFocusRingWithoutRecordingTheControls) {
+    auto gui = mountControls();
+    gui->command(getUi().getContext(), "play", "focus", core::Json::object());
+    frames(2);
+
+    // A key shows the ring, which a focus that the app moves leaves hidden.
+    key(input::Key::Down);
+    frames(2);
+    key(input::Key::Up);
+    frames(getTransitionFrames());
+    const Component& play = getComponent(*gui, "play");
+    const Component& sound = getComponent(*gui, "sound");
+    const std::uint64_t records = countRecords(*gui);
+    ASSERT_TRUE(isFocused(*gui, "play"));
+    ASSERT_GT(play.getLayer(PaintLayer::Focus).count<DrawList::Shape>(), 0U);
+
+    key(input::Key::Down);
+    frames(getTransitionFrames());
+    ASSERT_TRUE(isFocused(*gui, "sound"));
+    EXPECT_GT(sound.getLayer(PaintLayer::Focus).count<DrawList::Shape>(), 0U);
+    EXPECT_EQ(sound.getLayer(PaintLayer::Focus).count<DrawList::Text>(), 0U);
+    EXPECT_EQ(play.getLayer(PaintLayer::Focus).count<DrawList::Shape>(), 0U);
+    EXPECT_EQ(countRecords(*gui), records);
 }
 
 // Once the pointer went over a button and away from it, the frames of every later hover allocate nothing more than frames without one.
