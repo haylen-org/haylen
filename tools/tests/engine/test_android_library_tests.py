@@ -20,7 +20,7 @@ class AndroidLibraryTestsTest:
         (sdk / "platform-tools").mkdir()
         return RecordedCommands(tmp_path, {"ANDROID_HOME": str(sdk)})
 
-    def test_the_tree_builds_the_player_alone_into_the_folder_of_its_abi(self, tmp_path, monkeypatch):
+    def test_the_tree_builds_the_test_library_alone_into_the_folder_of_its_abi(self, tmp_path, monkeypatch):
         monkeypatch.setattr(ShaderCompiler, "found", {"compiler": tmp_path / "haylen-shaderc"})
         monkeypatch.setattr(EngineTree, "uv", lambda self: tmp_path / "uv")
         recorded = AndroidLibraryTestsTest.recorded(tmp_path)
@@ -28,16 +28,17 @@ class AndroidLibraryTestsTest:
         command = [str(part) for part in AndroidLibraryTests(recorded.context).configure_command(tree, "x86_64", "Debug")]
         assert "-DANDROID_ABI=x86_64" in command
         assert "-DHAYLEN_BUILD_PLAYER=ON" in command
-        assert "-DHAYLEN_BUILD_TESTS=OFF" in command
-        assert f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={(tree.folder / 'players' / 'x86_64').as_posix()}" in command
+        assert "-DHAYLEN_BUILD_TESTS=ON" in command
+        assert f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={(tree.folder / 'libraries' / 'x86_64').as_posix()}" in command
 
-    def test_gradle_runs_the_tests_of_the_libraries_on_the_device_with_the_player_and_the_sources_of_varn(self, tmp_path, monkeypatch):
+    def test_gradle_runs_the_tests_of_the_libraries_on_the_device_with_the_test_library_and_the_sources_of_varn(self, tmp_path, monkeypatch):
         monkeypatch.setattr(AndroidTestDevice, "abi", lambda device: "x86_64")
         monkeypatch.setattr(AndroidTestDevice, "__enter__", lambda device: "emulator-5554")
         monkeypatch.setattr(AndroidTestDevice, "__exit__", lambda device, *_: None)
         monkeypatch.setattr(EngineTree, "command", lambda tree, configuration, *options: ["cmake"])
         monkeypatch.setattr(EngineTree, "ensure", lambda tree, command, env=None: None)
-        monkeypatch.setattr(EngineTree, "build", lambda tree, targets, configuration, *arguments: None)
+        built: list[list[str]] = []
+        monkeypatch.setattr(EngineTree, "build", lambda tree, targets, configuration, *arguments: built.append(targets))
         monkeypatch.setattr(CMakeTree, "cache_value", lambda tree, name: "/sources/varn" if name == "varn_SOURCE_DIR" else None)
         monkeypatch.setattr(Gradle, "path", lambda context: Path("/tools/gradle"))
         recorded = AndroidLibraryTestsTest.recorded(tmp_path)
@@ -46,7 +47,8 @@ class AndroidLibraryTestsTest:
         tree = Path(str(result["tree"]))
         command = recorded.commands[-1]
         assert command[:5] == ["/tools/gradle", "-p", str(Repository.ANDROID_LIBRARIES), ":haylen:testDebugUnitTest", ":haylen:connectedDebugAndroidTest"]
-        assert f"-PhaylenNativeLibraries={tree / 'players'}" in command
+        assert f"-PhaylenTestLibraries={tree / 'libraries'}" in command
+        assert built == [["haylen-android-tests"]]
         assert "-PhaylenVarnSourceDir=/sources/varn" in command
         assert recorded.options[-1]["env"]["ANDROID_SERIAL"] == "emulator-5554"
         assert result["abi"] == "x86_64"
