@@ -192,7 +192,7 @@ TEST_F(WindowContractTest, HandsTheWindowItselfThroughTheContract) {
 }
 
 TEST_F(WindowContractTest, OpensTheSurfaceOfEveryGraphicsApiThroughTheContract) {
-    for (const auto& [name, api] : gpu::Device::kApiNames) {
+    for (const auto& [name, api] : core::EnumNames<gpu::Device::Api>::kNames) {
         client.openFor(ContractWindow::write(api));
 
         EXPECT_EQ(ContractWindow::read(client.getApi()), api) << name;

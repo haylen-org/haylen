@@ -118,18 +118,17 @@ bool Devices::usesGlContext(Device::Api api) noexcept {
     return api == Device::Api::OpenGl || api == Device::Api::OpenGlEs || api == Device::Api::WebGl2;
 }
 
-std::string_view Devices::getApiName(Device::Api api) noexcept {
-    const auto found = std::ranges::find(Device::kApiNames, api, &std::pair<std::string_view, Device::Api>::second);
-    return found == Device::kApiNames.end() ? Device::kApiNames.front().first : found->first;
+std::string_view Devices::getApiName(Device::Api api) {
+    return core::EnumNames<Device::Api>::name(api);
 }
 
 std::optional<Device::Api> Devices::findApi(std::string_view name) noexcept {
-    const auto found = std::ranges::find(Device::kApiNames, name, &std::pair<std::string_view, Device::Api>::first);
-    if (found == Device::kApiNames.end() || found->second == Device::Api::None) {
+    const std::optional<Device::Api> found = core::EnumNames<Device::Api>::fromName(name);
+    if (found == Device::Api::None) {
         return std::nullopt;
     }
 
-    return found->second;
+    return found;
 }
 
 bool Devices::prepare(Device::Api api, const DeviceOptions& options) {

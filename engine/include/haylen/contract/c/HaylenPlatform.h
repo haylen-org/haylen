@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b96bb33a73190e9b5646e943fcb68a5660d72b4b0cf186a43f4b8bdcb7a61bcd`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f753372f14626e76b9c3897a83e31c267349f9af414103c61ad204ff2be041ae`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -14,7 +14,7 @@ extern "C" {
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
 
-// A graphics API that a GPU device draws through, with the names of `gpu::Device::kApiNames`.
+// A graphics API that a GPU device draws through, with the names of `core::EnumNames<gpu::Device::Api>`.
 enum HaylenPlatformGpuApi { HAYLEN_PLATFORM_GPU_API_NONE = 0, HAYLEN_PLATFORM_GPU_API_METAL = 1, HAYLEN_PLATFORM_GPU_API_DIRECT3_D11 = 2, HAYLEN_PLATFORM_GPU_API_DIRECT3_D12 = 3, HAYLEN_PLATFORM_GPU_API_VULKAN = 4, HAYLEN_PLATFORM_GPU_API_OPEN_GL = 5, HAYLEN_PLATFORM_GPU_API_OPEN_GL_ES = 6, HAYLEN_PLATFORM_GPU_API_WEB_GL2 = 7, HAYLEN_PLATFORM_GPU_API_WEB_GPU = 8, HAYLEN_PLATFORM_GPU_API_PORT = 9 };
 
 // What the handles of a surface that the GPU device draws into are.

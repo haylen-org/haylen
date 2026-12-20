@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f0641559027466274aef20a8d6cd97aa01affd2f22d4bdd1cf8467634ad392ae`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `be1f66bda8f612ebcdadeb31ab4a8f2374e15fc6691ae3ee03f3386f19f565de`.
 #pragma once
 
 #include <array>
@@ -7,7 +7,7 @@
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::platform {
-// A graphics API that a GPU device draws through, with the names of `gpu::Device::kApiNames`.
+// A graphics API that a GPU device draws through, with the names of `core::EnumNames<gpu::Device::Api>`.
 enum class GpuApi : std::uint32_t {
     None,
     Metal,

@@ -85,7 +85,7 @@ haylen_port(
 | `VARN_DRIVER_SOURCES` | The sources of each driver `EXTERNAL` of `VARN_DRIVERS`, as `<NAME>=<path>`, which implement the public header of the module of Varn that every driver of it implements, such as `varn/socket/SocketTransport.h`, so a port brings the sockets, the HTTP transport, the crypto, the processes, the native calls or the files of its system. A transport that completes work through a callback of the system while the loop is pumped counts it in `varn::runtime::HostWork`. |
 | `RUNTIME_SOURCES` | The sources of the runtime of the platform, which `haylen-runtime` compiles instead of the SDL platform layer, the Android runtime and the services of the engine. |
 | `RUNTIME_LIBRARIES` | The libraries that the runtime links, such as the targets of the SDK. |
-| `GRAPHICS_APIS` | The graphics APIs of the engine whose devices the port compiles, by their names in `gpu::Device::kApiNames`, such as `openGl`. |
+| `GRAPHICS_APIS` | The graphics APIs of the engine whose devices the port compiles, by their names in `core::EnumNames<gpu::Device::Api>`, such as `openGl`. |
 | `DEVICE_SOURCES` | The sources of the device of the API `port`, which `haylen-gpu` compiles. They define `port::PortDevice::create`. |
 | `DEVICE_LIBRARIES` | The libraries that the device links. |
 | `SHADER_LANGUAGES` | The languages of `haylen-shaderc` that the shader tool of the port reads, such as `spirv` or `hlsl5`. The shader packages of the engine carry them. |
@@ -299,7 +299,7 @@ The device implements the whole contract of `gpu::Device`, waits for its frames 
 
 ### Why the API and the language are reserved values
 
-The enums `gpu::Device::Api` and `gpu::Device::Language` stay closed, with one value for every port: `Port`. A build targets one platform, so it holds at most one port, and one reserved value names its device in every build. The closed enums keep their one table of names each, `kApiNames` for the APIs and the names of the languages in shader packages, so `haylen.json`, `--graphics-api`, the shader packages and Lua all read the same names. They keep the arrays that the engine indexes by language, and the validation of `window.graphicsApis` stays in the engine library, which runs before any device exists and never links the devices. A registration of APIs at run time would need tables of names that grow while the app runs, which the validation of `haylen.json` could not read, for a choice that a build makes only once. The name of the platform comes from the platform name and from `getAdapterName` of the device instead.
+The enums `gpu::Device::Api` and `gpu::Device::Language` stay closed, with one value for every port: `Port`. A build targets one platform, so it holds at most one port, and one reserved value names its device in every build. The closed enums keep their one table of names each, `core::EnumNames<gpu::Device::Api>` for the APIs and the names of the languages in shader packages, so `haylen.json`, `--graphics-api`, the shader packages and Lua all read the same names. They keep the arrays that the engine indexes by language, and the validation of `window.graphicsApis` stays in the engine library, which runs before any device exists and never links the devices. A registration of APIs at run time would need tables of names that grow while the app runs, which the validation of `haylen.json` could not read, for a choice that a build makes only once. The name of the platform comes from the platform name and from `getAdapterName` of the device instead.
 
 ## Shaders
 

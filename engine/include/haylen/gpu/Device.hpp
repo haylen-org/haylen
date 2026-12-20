@@ -63,19 +63,6 @@ class Device {
         Port,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Api>, 10> kApiNames{{
-        {"none", Api::None},
-        {"metal", Api::Metal},
-        {"direct3D11", Api::Direct3D11},
-        {"direct3D12", Api::Direct3D12},
-        {"vulkan", Api::Vulkan},
-        {"openGl", Api::OpenGl},
-        {"openGlEs", Api::OpenGlEs},
-        {"webGl2", Api::WebGl2},
-        {"webGpu", Api::WebGpu},
-        {"port", Api::Port},
-    }};
-
     // The tool of a graphics API that records the commands of frames into a capture file, which its debugger opens: the frame capture of Metal, which writes a `.gputrace` document, RenderDoc, which writes an `.rdc` file, and PIX, which writes a `.wpix` file.
     enum class CaptureTool : std::uint8_t {
         None,
@@ -948,6 +935,21 @@ class Device {
 } // namespace haylen::gpu
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::gpu::Device::Api> : EnumTable<haylen::gpu::Device::Api> {
+    static constexpr std::array<Entry, 10> kNames{{
+        {"none", Value::None},
+        {"metal", Value::Metal},
+        {"direct3D11", Value::Direct3D11},
+        {"direct3D12", Value::Direct3D12},
+        {"vulkan", Value::Vulkan},
+        {"openGl", Value::OpenGl},
+        {"openGlEs", Value::OpenGlEs},
+        {"webGl2", Value::WebGl2},
+        {"webGpu", Value::WebGpu},
+        {"port", Value::Port},
+    }};
+};
 
 template <> struct EnumNames<haylen::gpu::Device::CaptureTool> : EnumTable<haylen::gpu::Device::CaptureTool> {
     static constexpr std::array<Entry, 4> kNames{{

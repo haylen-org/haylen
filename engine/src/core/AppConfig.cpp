@@ -296,7 +296,7 @@ bool AppConfig::isPluginId(std::string_view text) noexcept {
     return true;
 }
 
-// The names are the ones of `gpu::Device::kApiNames`, each once, and the name that means none draws nothing.
+// The names are the ones of `EnumNames<gpu::Device::Api>`, each once, and the name that means none draws nothing.
 std::vector<gpu::Device::Api> AppConfig::readGraphicsApis(const Json& value) {
     if (!value.is_array()) {
         throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" is not an array of graphics API names, such as [\"vulkan\", \"openGl\"].");
@@ -305,16 +305,16 @@ std::vector<gpu::Device::Api> AppConfig::readGraphicsApis(const Json& value) {
     std::vector<gpu::Device::Api> apis;
     for (const Json& entry : value) {
         const std::string name = entry.is_string() ? entry.get<std::string>() : entry.dump();
-        const auto found = std::ranges::find(gpu::Device::kApiNames, name, &std::pair<std::string_view, gpu::Device::Api>::first);
-        if (found == gpu::Device::kApiNames.end() || found->second == gpu::Device::Api::None) {
+        const std::optional<gpu::Device::Api> found = EnumNames<gpu::Device::Api>::fromName(name);
+        if (!found || *found == gpu::Device::Api::None) {
             throw std::invalid_argument("The \"window.graphicsApis\" value \"" + name + "\" in \"haylen.json\" is not a graphics API. It is \"metal\", \"direct3D12\", \"direct3D11\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGpu\", \"webGl2\" or \"port\".");
         }
 
-        if (std::ranges::find(apis, found->second) != apis.end()) {
+        if (std::ranges::find(apis, *found) != apis.end()) {
             throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" names \"" + name + "\" twice.");
         }
 
-        apis.push_back(found->second);
+        apis.push_back(*found);
     }
 
     return apis;
@@ -970,7 +970,7 @@ Json AppConfig::toJson() const {
     windowJson["graphicsApis"] = Json::array();
 
     for (const gpu::Device::Api api : window.graphicsApis) {
-        windowJson["graphicsApis"].push_back(std::ranges::find(gpu::Device::kApiNames, api, &std::pair<std::string_view, gpu::Device::Api>::second)->first);
+        windowJson["graphicsApis"].push_back(EnumNames<gpu::Device::Api>::name(api));
     }
 
     // A rule that names a group keeps the name until `Content::expandGroups` replaces it with the patterns of the group.

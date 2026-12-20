@@ -55,7 +55,7 @@ TEST_F(DevicesTest, OrdersThePreferredApisFirst) {
 
 // Only OpenGL, OpenGL ES and WebGL2 draw through a context that the platform creates with the window.
 TEST_F(DevicesTest, TellsTheApisThatDrawThroughAGlContext) {
-    for (const auto& [name, api] : Device::kApiNames) {
+    for (const auto& [name, api] : core::EnumNames<Device::Api>::kNames) {
         const bool gl = api == Device::Api::OpenGl || api == Device::Api::OpenGlEs || api == Device::Api::WebGl2;
         EXPECT_EQ(Devices::usesGlContext(api), gl) << name;
     }
@@ -63,7 +63,7 @@ TEST_F(DevicesTest, TellsTheApisThatDrawThroughAGlContext) {
 
 // The names of the APIs go both ways, and the name that means none names no API to create.
 TEST_F(DevicesTest, ReadsAndWritesTheNamesOfTheApis) {
-    for (const auto& [name, api] : Device::kApiNames) {
+    for (const auto& [name, api] : core::EnumNames<Device::Api>::kNames) {
         EXPECT_EQ(Devices::getApiName(api), name);
         EXPECT_EQ(Devices::findApi(name), api == Device::Api::None ? std::nullopt : std::optional<Device::Api>(api)) << name;
     }
@@ -73,7 +73,7 @@ TEST_F(DevicesTest, ReadsAndWritesTheNamesOfTheApis) {
 
 // Only WebGPU waits for the browser before its device can be made, and every other API is ready at once.
 TEST_F(DevicesTest, PreparesTheApisThatStartAtOnce) {
-    for (const auto& [name, api] : Device::kApiNames) {
+    for (const auto& [name, api] : core::EnumNames<Device::Api>::kNames) {
         if (api != Device::Api::WebGpu) {
             EXPECT_TRUE(Devices::prepare(api, {})) << name;
         }
@@ -82,7 +82,7 @@ TEST_F(DevicesTest, PreparesTheApisThatStartAtOnce) {
 
 // An API that the build did not compile fails with a sentence that names it, so the platform tries the next one.
 TEST_F(DevicesTest, RefusesApisTheBuildDidNotCompile) {
-    for (const auto& [name, api] : Device::kApiNames) {
+    for (const auto& [name, api] : core::EnumNames<Device::Api>::kNames) {
         if (isListed(api)) {
             continue;
         }

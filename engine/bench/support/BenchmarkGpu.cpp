@@ -23,7 +23,7 @@ BenchmarkGpu::BenchmarkGpu(int argc, char** argv) {
         const std::string_view name = argv[++index];
         api = gpu::Devices::findApi(name);
         if (!api || *api == gpu::Device::Api::None) {
-            throw std::invalid_argument(std::format("The name \"{}\" is not a graphics API of \"gpu::Device::kApiNames\".", name));
+            throw std::invalid_argument(std::format("The name \"{}\" is not a graphics API, such as \"metal\", \"vulkan\" or \"direct3D12\".", name));
         }
     }
 }
