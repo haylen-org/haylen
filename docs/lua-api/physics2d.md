@@ -458,6 +458,43 @@ scene.push({
 })
 ```
 
+### body:occluders()
+
+Returns a list of [`Occluder`](lighting2d.md#occluder) values of [`haylen.lighting2d`](lighting2d.md), one for each shape of the body, which block the lights with shadows. The occluders sit in the space of the body at its current position and rotation. Polygons, boxes, circles and capsules make closed occluders, and segments open ones. The segments of a chain join into one outline, closed when the chain loops. To follow a moving body, give its occluders its position and rotation in every frame.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local lighting2d = require('haylen.lighting2d')
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local crate = world:createBody({x = 0, y = -200})
+crate:addBox(40, 40)
+local floor = world:createBody({type = 'static', x = 0, y = 150})
+floor:addBox(600, 20)
+local shapes = crate:occluders()
+local camera = graphics2d.newCamera()
+local lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, shadows = true, shadowFilter = 'pcf5'})
+
+scene.push({
+    update = function(self, dt)
+        world:step(dt)
+        for _, shape in ipairs(shapes) do
+            shape.x, shape.y, shape.rotation = crate.x, crate.y, crate.rotation
+        end
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera, {ambientLight = '#FF181820'})
+        graphics2d.drawRect({-600, -400, 1200, 800}, '#FF6A6A62')
+        for _, shape in ipairs(shapes) do
+            graphics2d.drawOccluder(shape)
+        end
+        graphics2d.drawLight(lamp)
+    end,
+})
+```
+
 ### body:contacts()
 
 Returns a list of the contacts of the body that touch, one table for each pair of touching shapes. Each table has `shape`, the shape of this body, `otherShape`, the shape it touches, and `other`, the body of `otherShape`. It also has the fields of a [contact table](#contact-tables), read from this body: the normal points from `shape` toward `otherShape`, and the relative velocity is that of `other`. Unlike the events, the list tells at any moment what a body stands on and pushes against, and how hard.

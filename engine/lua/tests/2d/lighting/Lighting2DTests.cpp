@@ -57,23 +57,18 @@ TEST(Lighting2DLuaTest, CreatesLightsAndAsksWhereTheyReach) {
     EXPECT_NE(fixture.lua("flat:shadowedAt(0, 0, {})").find("A light radius must be positive."), std::string::npos);
 }
 
-TEST(Lighting2DLuaTest, BuildsOccludersFromTablesBodiesAndMaps) {
+TEST(Lighting2DLuaTest, BuildsOccludersFromTables) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
         lighting2d = require('haylen.lighting2d')
-        physics2d = require('haylen.physics2d')
         wall = lighting2d.newOccluder({points = {{0, 0}, {10, 0}, {10, 10}}, cull = 'clockwise', mask = 3, x = 5, y = 6, rotation = 0, scaleX = 2, scaleY = 1})
-        world = physics2d.newWorld({gravity = {0, 0}})
-        crate = world:createBody({x = 100, y = 50})
-        crate:addBox(20, 20)
     )");
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return #wall.points .. ' ' .. tostring(wall.closed) .. ' ' .. wall.cull .. ' ' .. wall.mask .. ' ' .. wall.x .. ' ' .. wall.scaleX"), "3 true clockwise 3 5.0 2.0");
     EXPECT_EQ(fixture.lua("local points = wall:worldPoints() return points[2].x .. ' ' .. points[2].y"), "25.0 6.0");
     EXPECT_EQ(fixture.lua("wall.points = {1, 2, 3, 4} wall.closed = false return #wall.points .. ' ' .. wall.points[2].y"), "2 4.0");
-    EXPECT_EQ(fixture.lua("local list = lighting2d.occludersFromBody(world, crate) return #list .. ' ' .. #list[1].points .. ' ' .. list[1].x .. ' ' .. tostring(list[1].closed)"), "1 4 100.0 true");
 
     EXPECT_NE(fixture.lua("wall.points = {1, 2, 3}").find("A flat list of points needs two numbers per point."), std::string::npos);
     EXPECT_NE(fixture.lua("lighting2d.newOccluder({points = {1, 2, 3, 'four'}})").find("A flat list of points needs two numbers per point."), std::string::npos);

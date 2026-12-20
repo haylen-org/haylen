@@ -10,6 +10,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedHandle.hpp"
 #include "ai/PerceptionBinding.hpp"
+#include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -351,7 +352,8 @@ int Senses2DBinding::getVisible(lua_State* L) {
 // Draws the cone and the lines to the bodies in view on the current canvas with `debugDraw([order])`.
 int Senses2DBinding::debugDraw(lua_State* L) {
     const Sight2D& sight = check<Sight>(L).sense;
-    sight.debugDraw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    sight.debugDraw(drawing);
     return 0;
 }
 

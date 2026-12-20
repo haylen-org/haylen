@@ -1,12 +1,14 @@
 #include "haylen/2d/physics/RayDebugDraw.hpp"
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
-
 namespace haylen::physics2d {
 
 const math::Color RayDebugDraw::kMissColor = math::Color::fromHex(0x66CC66CCU);
 const math::Color RayDebugDraw::kHitColor = math::Color::fromHex(0xFF5544EEU);
 const math::Color RayDebugDraw::kNormalColor = math::Color::fromHex(0x55AAFFEEU);
+
+math::Vec3 RayDebugDraw::toPoint(math::Vec2 point) noexcept {
+    return {point.x, point.y, 0.0F};
+}
 
 void RayDebugDraw::add(std::uint64_t frameIndex, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit) {
     if (frameIndex != frame) {
@@ -17,23 +19,23 @@ void RayDebugDraw::add(std::uint64_t frameIndex, math::Vec2 from, math::Vec2 to,
     rays.push_back({.from = from, .to = to, .hit = hit});
 }
 
-void RayDebugDraw::drawRay(graphics2d::Renderer2D& renderer, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit, const graphics2d::DrawOrder& order) {
+void RayDebugDraw::drawRay(debug::DebugDraw& target, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit) {
     if (!hit) {
-        renderer.drawLine(from, to, kLineWidth, kMissColor, order);
+        target.drawLine(toPoint(from), toPoint(to), kLineWidth, kMissColor);
         return;
     }
 
-    renderer.drawLine(from, hit->point, kLineWidth, kHitColor, order);
-    renderer.drawCircle(hit->point, kHitRadius, kHitColor, order);
+    target.drawLine(toPoint(from), toPoint(hit->point), kLineWidth, kHitColor);
+    target.drawCircle(toPoint(hit->point), kHitRadius, kHitColor);
 
     if (!hit->normal.isZero()) {
-        renderer.drawLine(hit->point, hit->point + hit->normal * kNormalLength, kLineWidth, kNormalColor, order);
+        target.drawLine(toPoint(hit->point), toPoint(hit->point + hit->normal * kNormalLength), kLineWidth, kNormalColor);
     }
 }
 
-void RayDebugDraw::draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order) {
+void RayDebugDraw::draw(debug::DebugDraw& target) {
     for (const Ray& ray : rays) {
-        drawRay(renderer, ray.from, ray.to, ray.hit, order);
+        drawRay(target, ray.from, ray.to, ray.hit);
     }
 
     rays.clear();

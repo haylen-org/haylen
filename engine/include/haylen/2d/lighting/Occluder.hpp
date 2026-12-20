@@ -9,11 +9,6 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
-namespace haylen::physics2d {
-class Body;
-class World;
-} // namespace haylen::physics2d
-
 namespace haylen::tiled {
 class MapRenderer;
 }
@@ -36,9 +31,6 @@ struct Occluder {
     float rotation = 0.0F;
     math::Vec2 scale{1.0F, 1.0F};
 
-    // Builds one occluder per shape of a body, in the space of the body at the position and rotation it has now: polygons, boxes, circles and capsules closed, and segments and chains open. Occluders of moving bodies follow them when they take the position and rotation of the body every frame.
-    [[nodiscard]] static std::vector<Occluder> fromBody(const physics2d::World& world, const physics2d::Body& body);
-
     // Builds one occluder per object of the named object layer of a Tiled map, or of every object layer when the name is empty, in world coordinates: closed shapes closed and polylines open. Points and text have no outline and make no occluder.
     [[nodiscard]] static std::vector<Occluder> fromMap(const tiled::MapRenderer& map, std::string_view layer = {});
 
@@ -48,9 +40,6 @@ struct Occluder {
     // Returns the points in world coordinates, through the scale, the rotation and the position.
     [[nodiscard]] std::vector<math::Vec2> getWorldPoints() const;
     [[nodiscard]] math::Vec2 toWorld(math::Vec2 point) const noexcept;
-
-  private:
-    static constexpr int kCurveSegments = 16;
 };
 
 } // namespace haylen::lighting2d

@@ -41,6 +41,9 @@ class DebugDraw {
     virtual void drawPolyline(std::span<const math::Vec3> points, bool closed, float thickness, math::Color color) = 0;
     virtual void drawCircle(math::Vec3 center, float radius, math::Color color) = 0;
     virtual void drawRing(math::Vec3 center, float radius, float thickness, math::Color color) = 0;
+
+    // Draws the part of a ring from one angle to the other, in radians, in the plane where the ring draws.
+    virtual void drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) = 0;
 };
 
 } // namespace haylen::debug

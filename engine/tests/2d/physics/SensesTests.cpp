@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Hearing2D.hpp"
 #include "haylen/2d/physics/Senses2D.hpp"
@@ -136,8 +137,10 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&sight](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        sight.debugDraw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        renderer.beginWorld(haylen::graphics2d::Camera{});
+        graphics2d::DebugDraw2D drawing(renderer, {.layer = 10});
+        sight.debugDraw(drawing);
     }));
     // clang-format on
     // The line to the thief adds to what the cone draws.

@@ -42,4 +42,8 @@ void DebugDraw2D::drawRing(math::Vec3 center, float radius, float thickness, mat
     renderer.drawRing({center.x, center.y}, radius, thickness, color, order);
 }
 
+void DebugDraw2D::drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) {
+    renderer.drawArc({center.x, center.y}, radius, thickness, startAngle, endAngle, color, order);
+}
+
 } // namespace haylen::graphics2d

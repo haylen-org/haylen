@@ -6,9 +6,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Senses2D.hpp"
 #include "haylen/2d/physics/World.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics2d {
 
@@ -118,24 +118,29 @@ void Sight2D::setOccluders(std::uint64_t value) {
     options.occluders = value;
 }
 
-void Sight2D::debugDraw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order) const {
+void Sight2D::debugDraw(debug::DebugDraw& target) const {
     if (!options.body.isValid()) {
         throw std::logic_error("The body of the 2D sight was destroyed.");
     }
 
     const float rotation = options.body.getRotation();
     const math::Vec2 eye = options.body.getPosition() + options.eye.rotated(rotation);
+    const math::Vec3 center{eye.x, eye.y, 0.0F};
     const float facing = std::atan2(options.forward.y, options.forward.x) + rotation;
     const float half = options.angle * 0.5F;
-    const float width = kLineWidth * renderer.getCanvasUnitSize();
-    renderer.drawArc(eye, options.range, width, facing - half, facing + half, kConeColor, order);
+    const float width = kLineWidth * target.getUnitSize();
+    target.drawArc(center, options.range, width, facing - half, facing + half, kConeColor);
     if (options.angle < 2.0F * std::numbers::pi_v<float>) {
-        renderer.drawLine(eye, eye + math::Vec2::fromAngle(facing - half, options.range), width, kConeColor, order);
-        renderer.drawLine(eye, eye + math::Vec2::fromAngle(facing + half, options.range), width, kConeColor, order);
+        for (const float edge : {facing - half, facing + half}) {
+            const math::Vec2 end = eye + math::Vec2::fromAngle(edge, options.range);
+            target.drawLine(center, {end.x, end.y, 0.0F}, width, kConeColor);
+        }
     }
+
     for (const Body& body : visible) {
         if (body.isValid()) {
-            renderer.drawLine(eye, body.getWorldCenter(), width, kSeenColor, order);
+            const math::Vec2 seen = body.getWorldCenter();
+            target.drawLine(center, {seen.x, seen.y, 0.0F}, width, kSeenColor);
         }
     }
 }

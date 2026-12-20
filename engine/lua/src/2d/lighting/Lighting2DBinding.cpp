@@ -31,7 +31,7 @@ int Lighting2DBinding::flicker(lua_State* L) {
 
 int Lighting2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"flicker", &lua::Binding::native<&flicker>}, {"newLight", &lua::Binding::native<&LightBinding::newLight>}, {"illuminate", &lua::Binding::native<&LightBinding::illuminate>}, {"falloff", &lua::Binding::native<&LightBinding::falloff>}, {"newOccluder", &lua::Binding::native<&OccluderBinding::newOccluder>}, {"occludersFromBody", &lua::Binding::native<&OccluderBinding::fromBody>}, {"occludersFromMap", &lua::Binding::native<&OccluderBinding::fromMap>}, {nullptr, nullptr},
+        {"flicker", &lua::Binding::native<&flicker>}, {"newLight", &lua::Binding::native<&LightBinding::newLight>}, {"illuminate", &lua::Binding::native<&LightBinding::illuminate>}, {"falloff", &lua::Binding::native<&LightBinding::falloff>}, {"newOccluder", &lua::Binding::native<&OccluderBinding::newOccluder>}, {"occludersFromMap", &lua::Binding::native<&OccluderBinding::fromMap>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

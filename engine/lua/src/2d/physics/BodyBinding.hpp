@@ -102,6 +102,7 @@ class BodyBinding final {
     static int addChain(lua_State* L);
     static int shapes(lua_State* L);
     static int outlines(lua_State* L);
+    static int occluders(lua_State* L);
     static int destroy(lua_State* L);
     static int moveToWorld(lua_State* L);
     static int equal(lua_State* L);

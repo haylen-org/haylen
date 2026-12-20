@@ -181,4 +181,20 @@ TEST(Physics2DLuaTest, DestroysWorldsFromLua) {
     EXPECT_EQ(fixture.lua("crate:destroy() return tostring(physics2d.newWorld().destroyed)"), "false");
 }
 
+// A body gives one occluder of the lights of 2D for each of its shapes, placed where the body stands.
+TEST(Physics2DLuaTest, BuildsTheOccludersOfABody) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.newWorld({gravity = {0, 0}})
+        crate = world:createBody({x = 100, y = 50})
+        crate:addBox(20, 20)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("local list = crate:occluders() return #list .. ' ' .. #list[1].points .. ' ' .. list[1].x .. ' ' .. tostring(list[1].closed)"), "1 4 100.0 true");
+    EXPECT_NE(fixture.lua("crate:destroy() crate:occluders()").find("The body was destroyed."), std::string::npos);
+}
+
 } // namespace haylen::lua::physics2d
