@@ -95,7 +95,6 @@ class CellTemplate final {
   private:
     static constexpr std::array<std::string_view, 5> kKeys{"template", "estimatedSize", "span", "sticky", "interactive"};
     static constexpr std::array<std::string_view, 5> kReservedProperties{"kind", "id", "children", "part", "bind"};
-    static constexpr std::array<std::string_view, 2> kRejectedKinds{"scroll", "collection"};
     static constexpr float kMaxEstimatedSize = 100000.0F;
 
     void readDefinition(const core::Json& definition);

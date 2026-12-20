@@ -123,6 +123,8 @@ void DrawListPlayer::playCommand(Replay& replay, const DrawList::Command& comman
             renderer.drawBox(drawn.rect, drawn.box);
         } else if constexpr (std::is_same_v<Kind, DrawList::Polygon>) {
             renderer.drawPolygon(drawn.points, drawn.color);
+        } else if constexpr (std::is_same_v<Kind, DrawList::Polyline>) {
+            renderer.drawStroke(drawn.points, {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap});
         } else if constexpr (std::is_same_v<Kind, DrawList::Text>) {
             renderer.drawText(*drawn.layout, drawn.position, drawn.style);
         } else if constexpr (std::is_same_v<Kind, DrawList::RichText>) {
@@ -241,6 +243,14 @@ void DrawListPlayer::collect(const Segment& segment, const DrawList& list, Range
             drawn.shapes.push_back(transformShape(segment, shape->shape));
         } else if (const auto* glass = std::get_if<DrawList::Glass>(&command)) {
             drawn.shapes.push_back(transformShape(segment, glass->shape));
+        } else if (const auto* line = std::get_if<DrawList::Polyline>(&command)) {
+            DrawList::Polyline& placed = drawn.polylines.emplace_back(*line);
+            for (math::Vec2& point : placed.points) {
+                point = segment.transform.apply(point);
+            }
+
+            placed.width = line->width * getMagnitude(segment.transform);
+            placed.color = line->color * segment.tint;
         } else if (const auto* text = std::get_if<DrawList::Text>(&command)) {
             text::Style style = text->style;
             style.size *= getMagnitude(segment.transform);

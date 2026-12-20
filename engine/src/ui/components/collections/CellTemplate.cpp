@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <exception>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionSource.hpp"
 #include "haylen/ui/Component.hpp"
@@ -94,8 +96,10 @@ void CellTemplate::flatten(const core::Json& node, std::size_t parent, std::size
         throw std::invalid_argument(problem + "A template is limited to " + std::to_string(Gui::kMaxDepth) + " levels.");
     }
 
-    if (std::ranges::find(kRejectedKinds, kindName) != kRejectedKinds.end()) {
-        throw std::invalid_argument("The template of the type \"" + name + "\" cannot hold a \"scroll\" or a \"collection\".");
+    // Every kind that builds on a collection scrolls, such as a data grid, so a template rejects it with the scroll.
+    const std::unique_ptr<Component> probe = registry.create(kindName);
+    if (kindName == "scroll" || dynamic_cast<const Collection*>(probe.get()) != nullptr) {
+        throw std::invalid_argument("The template of the type \"" + name + "\" cannot hold a \"scroll\" or a kind of collection, such as \"collection\" or \"dataGrid\".");
     }
 
     if (node.contains("id")) {

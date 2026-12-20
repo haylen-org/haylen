@@ -59,34 +59,9 @@ Collection::Collection() : layout(std::make_unique<LinearLayout>()), sizes(std::
 Collection::~Collection() = default;
 
 void Collection::describe(KindBuilder<Collection>& builder) {
-    const core::TypeDescriptor::Flags inspected{.inspect = true};
-    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
     builder.name("Collection").parts({"cell", "scrollbar"});
-    builder.event<Selected>().event<ItemFocused>().event<Reordered>().event<DragStarted>().event<Refreshed>().event<VisibleChanged>().event<EndReached>().event<StartReached>().event<ScrollEnded>();
-    builder.choice<kAxes, &Collection::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.choice<kArrangements, &Collection::arrangement>("layout", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&Collection::lanes>("lanes", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = kMaxLanes, .flags = inspected});
-    builder.property<&Collection::minCellSize>("minCellSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = animated});
-    builder.property<&Collection::cellAspect>("cellAspect", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 100.0, .flags = animated});
-    builder.property<&Collection::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = {.inspect = true}});
-    builder.property<&Collection::padding>("padding", {.invalidation = Invalidation::kLayout});
-    builder.custom<&Collection::readTypeDefinitions, &Collection::writeTypeDefinitions>("types", {.invalidation = Invalidation::kStructure});
-    builder.property<&Collection::placeholder>("placeholder", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
-    builder.property<&Collection::stickToEnd>("stickToEnd", {.flags = inspected});
-    builder.choice<kSnaps, &Collection::snap>("snap", {.flags = inspected});
-    builder.property<&Collection::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&Collection::prefetch>("prefetch", {.minimum = 0.0, .maximum = kMaxPrefetch, .flags = inspected});
-    builder.property<&Collection::poolSize>("poolSize", {.minimum = 0, .maximum = kMaxPool, .flags = inspected});
-    builder.choice<kSelections, &Collection::selection>("selection", {.invalidation = Invalidation::kPaint, .flags = inspected});
-    builder.custom<&Collection::readSelected, &Collection::writeSelected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
-    builder.property<&Collection::selectionFollowsFocus>("selectionFollowsFocus", {.flags = inspected});
-    builder.choice<kScrollAligns, &Collection::focusAlign>("focusAlign", {.flags = inspected});
-    builder.property<&Collection::rememberFocus>("rememberFocus", {.flags = inspected});
-    builder.property<&Collection::refreshable>("refreshable", {.flags = inspected});
-    builder.property<&Collection::refreshing>("refreshing", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&Collection::endThreshold>("endThreshold", {.minimum = 0, .maximum = 10000, .flags = inspected});
-    builder.property<&Collection::animateChanges>("animateChanges", {.flags = inspected});
-    builder.property<&Collection::reorderable>("reorderable", {.flags = inspected});
+    describeBehavior(builder);
+    describeItems(builder);
 }
 
 void Collection::readTypeDefinitions(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -217,6 +192,12 @@ void Collection::rebuildTypes() {
     }
 }
 
+void Collection::setTypes(core::Json definitions) {
+    typeDefinitions = std::move(definitions);
+    typesChanged = true;
+    layoutDirty = true;
+}
+
 void Collection::checkType(std::string_view item, std::string_view type) const {
     checkType(item, type, *types);
 }
@@ -251,6 +232,14 @@ void Collection::readTypes(std::size_t first, std::size_t count, const CellTypes
 }
 
 void Collection::setSource(std::shared_ptr<CollectionSource> value) {
+    if (makesItems()) {
+        throw std::logic_error("The \"" + std::string(getKind()) + "\" \"" + getId() + "\" shows the items of its property \"items\", so it takes no list or pages of items.");
+    }
+
+    showItems(std::move(value));
+}
+
+void Collection::showItems(std::shared_ptr<CollectionSource> value) {
     if (isBusy()) {
         throw std::logic_error("The collection \"" + getId() + "\" cannot change its items while it binds cells or loads them.");
     }
@@ -598,6 +587,13 @@ float Collection::getLaneReserve(const Context& context) const {
     const math::Insets insets = padding.resolve(context.isRightToLeft());
     const float edge = isVertical() ? (context.isRightToLeft() ? insets.left : insets.right) : insets.bottom;
     return Scrollbar::getReserve(context, edge, !isVertical());
+}
+
+math::Rect Collection::getCellSpan(const Context& context, const math::Rect& area) const {
+    const math::Insets insets = padding.resolve(context.isRightToLeft());
+    const float reserve = getLaneReserve(context);
+    const float start = insets.left + (context.isRightToLeft() ? reserve : 0.0F);
+    return {area.x + start, area.y, std::max(0.0F, area.width - insets.left - insets.right - reserve), area.height};
 }
 
 float Collection::getMainLength() const noexcept {
@@ -1790,7 +1786,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
     return true;
 }
 
-// The cell paints the surface of its state behind its parts, and returns whether it was clicked, which a press that picks up or drops a carried item is not.
+// The cell paints the surface of its state and what its kind paints behind its parts, and returns whether it was clicked, which a press that picks up or drops a carried item or that its kind takes is not.
 bool Collection::drawInteractive(Context& context, CollectionCell& cell, const math::Rect& rect) {
     const float radius = context.getMetric(Theme::Metric::CellRadius);
     const Widgets::Interaction state = Widgets::interact(context, rect, radius, "##cell");
@@ -1805,8 +1801,12 @@ bool Collection::drawInteractive(Context& context, CollectionCell& cell, const m
     }
 
     ListRow::paintHighlight(painter, context, rect, state.state, chosen, context.getInnerRadii(rect, radius));
+    paintCell(painter, context, cell, rect);
 
-    const bool clicked = state.clicked && !(reorderable && GImGui->NavActivatePressedId == item && takeCarry(context, cell));
+    const bool activated = GImGui->NavActivatePressedId == item;
+    const bool carried = state.clicked && reorderable && activated && takeCarry(context, cell);
+    const std::optional<math::Vec2> point = activated ? std::nullopt : context.getBackend().getPointer().getPosition();
+    const bool clicked = state.clicked && !carried && !takePress(context, cell.index, rect, point);
     const FocusNavigator& focus = context.getFocus();
     if (reorderable && focus.getCarried() && focus.getCarried()->source == getId()) {
         paintCarryMarks(painter, context, cell, rect, item);

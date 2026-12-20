@@ -37,6 +37,19 @@ void Painter::drawPolygon(std::span<const math::Vec2> points, math::Color color)
     recorded.color = applyOpacity(color);
 }
 
+void Painter::drawPolyline(std::span<const math::Vec2> points, const Line& line) {
+    if (points.size() < 2 || line.width <= 0.0F || line.color.a <= 0.0F) {
+        return;
+    }
+
+    DrawList::Polyline& recorded = list.add<DrawList::Polyline>();
+    recorded.points.assign(points.begin(), points.end());
+    recorded.width = line.width;
+    recorded.color = applyOpacity(line.color);
+    recorded.join = line.join;
+    recorded.cap = line.cap;
+}
+
 void Painter::drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass) {
     DrawList::Glass& recorded = list.add<DrawList::Glass>();
     recorded.shape = shape;

@@ -16,6 +16,8 @@
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -23,7 +25,9 @@
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/ScrollArbiter.hpp"
@@ -41,6 +45,39 @@ class CollectionTest : public ::testing::Test, public test::UiFixture {
         }
 
         mutable std::size_t reads = 0;
+    };
+
+    // A kind of a test that builds on a collection as a kind of a plugin does: it gives the collection one type of rows, takes the presses of the item `i2` and paints a mark at the start of every cell.
+    class MarkedList final : public Collection {
+      public:
+        MarkedList() {
+            core::Json title{{"kind", "label"}, {"part", "title"}, {"bind", {{"text", "title"}}}, {"height", 60}};
+            core::Json row{{"template", std::move(title)}, {"estimatedSize", 60}};
+            setTypes(core::Json{{"row", std::move(row)}});
+        }
+
+        static void describe(KindBuilder<MarkedList>& builder) {
+            builder.name("MarkedList").parts({"cell"});
+            describeBehavior(builder);
+        }
+
+        std::size_t taken = 0;
+        std::size_t painted = 0;
+
+      protected:
+        [[nodiscard]] bool takePress(Context&, std::size_t index, const math::Rect&, std::optional<math::Vec2>) override {
+            if (getSource()->getId(index) != "i2") {
+                return false;
+            }
+
+            ++taken;
+            return true;
+        }
+
+        void paintCell(Painter& painter, Context&, const CollectionCell&, const math::Rect& rect) override {
+            ++painted;
+            painter.drawShape({.bounds = {rect.x, rect.y, 4.0F, rect.height}, .color = math::Color::white()});
+        }
     };
 
     // A list 600 units tall of rows 60 units tall, which shows ten rows.
@@ -1176,6 +1213,30 @@ TEST_F(CollectionTest, AllocatesNothingWhileIdle) {
     EXPECT_EQ(measure(), without);
 }
 
+TEST_F(CollectionTest, AKindThatBuildsOnACollectionKeepsItsVirtualizationSelectionAndEvents) {
+    getUi().getComponents().add<MarkedList>("markedList");
+    auto gui = mountCollection(R"({"kind": "markedList", "id": "list", "height": 600, "prefetch": 0, "poolSize": 4, "selection": "single"})");
+    Collection& list = gui->getCollection("list");
+    auto& marked = dynamic_cast<MarkedList&>(list);
+    const debug::ObjectCounter::Snapshot before = getCells();
+    show(list, makeItems(100000));
+    EXPECT_LE(getCells().alive - before.alive, 20U);
+    EXPECT_GT(marked.painted, 0U);
+
+    click(getItemBounds(list, 0).getCenter());
+    frames();
+    EXPECT_EQ(findLastEvent("select").value.at("index"), 1);
+    EXPECT_EQ(list.getSelected(), (std::vector<std::size_t>{0}));
+
+    // The press that the kind takes selects nothing and reports nothing.
+    clearEvents();
+    click(getItemBounds(list, 1).getCenter());
+    frames();
+    EXPECT_EQ(marked.taken, 1U);
+    EXPECT_EQ(countEvents("select"), 0U);
+    EXPECT_EQ(list.getSelected(), (std::vector<std::size_t>{0}));
+}
+
 TEST_F(CollectionTest, ReportsProblemsOfTypesAndTemplates) {
     // clang-format off
     const auto problem = [this](const std::string& collection) {
@@ -1196,7 +1257,7 @@ TEST_F(CollectionTest, ReportsProblemsOfTypesAndTemplates) {
     EXPECT_EQ(problem(R"({"kind": "collection", "types": {"row": {"template": {"kind": "row", "children": [{"kind": "label", "part": "a"}, {"kind": "label", "part": "a"}]}}}})"), "The part \"a\" is used more than once in the template of the type \"row\".");
     EXPECT_EQ(problem(R"({"kind": "collection", "types": {"row": {"template": {"kind": "label", "width": -3}}}})"), "The template of the type \"row\" has a problem. The property \"width\" of a \"label\" must be a non-negative number or \"auto\".");
     EXPECT_EQ(problem(R"({"kind": "collection", "types": {"row": {"template": {"kind": "label", "bind": {"text": 3}}}}})"), "The \"bind\" of a \"label\" in the template of the type \"row\" must map property names to field names.");
-    EXPECT_EQ(problem(R"({"kind": "collection", "types": {"row": {"template": {"kind": "scroll"}}}})"), "The template of the type \"row\" cannot hold a \"scroll\" or a \"collection\".");
+    EXPECT_EQ(problem(R"({"kind": "collection", "types": {"row": {"template": {"kind": "scroll"}}}})"), "The template of the type \"row\" cannot hold a \"scroll\" or a kind of collection, such as \"collection\" or \"dataGrid\".");
     EXPECT_EQ(problem(R"({"kind": "collection", "placeholder": "wait", "types": {"row": {"template": {"kind": "label"}}}})"), "The property \"placeholder\" of a \"collection\" names the type \"wait\", which it does not declare.");
     EXPECT_EQ(problem(R"({"kind": "collection", "layout": "grid", "types": {"head": {"template": {"kind": "label"}, "sticky": true}}})"), "The sticky type \"head\" of a grid collection must span the whole line.");
     EXPECT_EQ(problem(R"({"kind": "collection", "types": {"row": {"template": {"kind": "label"}, "span": 0}}})"), "The \"span\" of the type \"row\" must be a whole number from 1 to 64 or \"full\".");

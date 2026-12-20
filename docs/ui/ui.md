@@ -1088,6 +1088,42 @@ A change of the items costs only the items it touches. The methods `reload` and 
 
 A frame at rest binds nothing, calls no binder and creates no cell. The engine tests check that it calls no Lua and that the collection allocates nothing in it. A frame of a fling binds only the items that enter the window. The cells stay bounded by the window, its prefetch and the pools of the types. The components inside the cells keep their own costs, since every visible container measures its children every frame. So cells with few parts keep long lists cheapest.
 
+### Data grids and tree tables
+
+Two kinds build on the collection and add a header of columns above the rows. Every column names the field of an item that it shows with its `key`, so the app writes no template, and the columns make the one type of the rows. The header is not an item, so the indices of their events and of their `UiCollection` count the rows alone.
+
+A [`dataGrid`](../lua-api/ui.md#uidatagridproperties) shows the list of the app, which it gives with `setItems` or `setPages` as it gives a collection its items. So it scales like a collection, and a change of the list crosses into the engine only for the items it touches. A press on a sortable title reports `sort` and orders nothing. The app keeps the order of its data, sorts its own list, sets it again and tells the header which column and direction it shows. A grid over a server that sorts on its side asks for the pages in the new order the same way.
+
+```lua
+local ui = require('haylen.ui')
+
+local scores = {}
+for index = 1, 10000 do
+    scores[index] = {id = 'p' .. index, player = 'Player ' .. index, points = (index * 7919) % 10000}
+end
+
+local function sortScores(event)
+    table.sort(scores, function(a, b)
+        if event.descending then
+            return a[event.column] > b[event.column]
+        end
+        return a[event.column] < b[event.column]
+    end)
+    event.gui:collection('scores'):setItems(scores)
+    event.gui:set('scores', {sortColumn = event.column, sortDescending = event.descending})
+end
+
+local gui = ui.mount(ui.dataGrid{id = 'scores', height = 640, scrollbar = true, onSort = sortScores, columns = {
+    {key = 'player', text = 'Player'},
+    {key = 'points', text = 'Points', width = 140, align = 'end'},
+}})
+gui:collection('scores'):setItems(scores)
+```
+
+A [`treeTable`](../lua-api/ui.md#uitreetableproperties) holds nested items in its property `items`, like a `tree`, and lists the rows of the items that show as the items of its collection. Opening an item adds the rows of its children below it, and the rows that stay keep their cells, their selection and the focus. Since the open items decide which rows exist, its `UiCollection` reads and moves the view but never takes a list.
+
+A C++ plugin builds a kind of its own on the collection the same way. It derives from `ui::Collection`, describes the properties it keeps with `describeBehavior` and `describeItems`, gives the collection the types it generates with `setTypes`, and paints over its cells and takes their presses through `paintCell` and `takePress`. The virtualization, the pools, the selection, the focus, the scrolling and the events stay those of the collection.
+
 ## Redraw only when something changes
 
 A screen of forms, lists and pages looks the same in most of its frames, and drawing it again in every frame costs the GPU and the battery as much as a frame that scrolls. An app made of such screens sets `window.redraw` to `"onChange"` in `haylen.json`, and then updates and draws only the frames that something changed in, while the picture of the last one stays on the screen. A game keeps the default `"always"`, since its world moves in every frame, and a game can switch to `"onChange"` for its menus with [`window.setRedraw`](../lua-api/window.md#windowsetredrawvalue).
@@ -1354,7 +1390,7 @@ ui.mount(ui.row{gap = 24,
 
 ## Component catalog
 
-The engine ships 63 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
+The engine ships 66 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
 
 | Purpose | Kinds |
 | --- | --- |
@@ -1363,8 +1399,8 @@ The engine ships 63 component kinds, and `ui.kinds()` lists them. This table gro
 | [Buttons](../lua-api/ui.md#buttons) | `button` (variants `default`, `primary`, `destructive`, `toolbar`, `icon` and `link`), `imageButton`, `chip`, `menuButton` |
 | [Choices](../lua-api/ui.md#choices) | `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl` |
 | [Inputs](../lua-api/ui.md#inputs) | `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `colorField`, `keyCapture` |
-| [Indicators](../lua-api/ui.md#indicators) | `badge`, `statusIndicator`, `busyIndicator`, `progress`, `circularProgress`, `icon`, `image`, `avatar` |
-| [Lists and grids](../lua-api/ui.md#lists-and-grids) | `list` (with draggable rows), `tree`, `table`, `slotGrid`, `collection` (any number of items of several types, as [long lists](#long-lists) explains) |
+| [Indicators](../lua-api/ui.md#indicators) | `badge`, `statusIndicator`, `busyIndicator`, `progress`, `circularProgress`, `chart` (lines and bars of series of numbers), `icon`, `image`, `avatar` |
+| [Lists and grids](../lua-api/ui.md#lists-and-grids) | `list` (with draggable rows), `tree`, `table`, `slotGrid`, `collection` (any number of items of several types, as [long lists](#long-lists) explains), `dataGrid` and `treeTable` (rows of values under a header of columns, as [data grids and tree tables](#data-grids-and-tree-tables) explains) |
 | [Settings](../lua-api/ui.md#settings) | `settingsForm`, `settingsRow`, `settingsActions` |
 | [Overlays](../lua-api/ui.md#overlays) | `dialog`, `window`, `contextMenu` |
 | [Touch controls](../lua-api/ui.md#touch-controls) | `touchStick`, `touchButton` |
