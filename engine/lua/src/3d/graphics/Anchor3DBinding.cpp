@@ -166,7 +166,7 @@ void Anchor3DBinding::install(lua_State* L) {
         .meta("__eq", &lua::Userdata::equal<Anchor3D>)
         .install();
     // clang-format on
-    luaL_getmetatable(L, lua::Type<Anchor3D>::name);
+    luaL_getmetatable(L, lua::Type<Anchor3D>::kName);
     lua::GuiAnchorConverter::record<Anchor3D>(L, lua_gettop(L));
     lua_pop(L, 1);
 }

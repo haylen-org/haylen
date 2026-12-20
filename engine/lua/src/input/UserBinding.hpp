@@ -49,7 +49,7 @@ class UserBinding final {
 namespace haylen::lua {
 
 template <> struct Type<lua::input::UserBinding::Handle> {
-    static constexpr const char* name = "haylen.User";
+    static constexpr const char* kName = "haylen.User";
     using Storage = lua::input::UserBinding::Handle;
 };
 

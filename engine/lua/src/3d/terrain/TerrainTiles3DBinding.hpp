@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::terrain3d::TerrainTiles3D> {
-    static constexpr const char* name = "haylen.TerrainTiles3D";
+    static constexpr const char* kName = "haylen.TerrainTiles3D";
     using Storage = haylen::terrain3d::TerrainTiles3D;
 };
 

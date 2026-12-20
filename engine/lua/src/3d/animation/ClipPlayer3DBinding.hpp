@@ -14,7 +14,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::animation3d::ClipPlayer3D> {
-    static constexpr const char* name = "haylen.ClipPlayer3D";
+    static constexpr const char* kName = "haylen.ClipPlayer3D";
     using Storage = std::shared_ptr<haylen::animation3d::ClipPlayer3D>;
 };
 

@@ -15,7 +15,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::lighting2d::Occluder> {
-    static constexpr const char* name = "haylen.Occluder";
+    static constexpr const char* kName = "haylen.Occluder";
     using Storage = haylen::lighting2d::Occluder;
 };
 

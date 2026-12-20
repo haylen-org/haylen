@@ -19,7 +19,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::ForceField>> {
-    static constexpr const char* name = "haylen.ForceField2D";
+    static constexpr const char* kName = "haylen.ForceField2D";
     using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::ForceField>;
 };
 

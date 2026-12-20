@@ -15,7 +15,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::audio::Tap> {
-    static constexpr const char* name = "haylen.AudioTap";
+    static constexpr const char* kName = "haylen.AudioTap";
     using Storage = std::shared_ptr<haylen::audio::Tap>;
 };
 

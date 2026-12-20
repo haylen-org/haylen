@@ -49,52 +49,52 @@ class TypeConverter2D final {
 };
 
 template <> struct Type<haylen::graphics2d::Material> {
-    static constexpr const char* name = "haylen.Material";
+    static constexpr const char* kName = "haylen.Material";
     using Storage = haylen::graphics2d::Material;
 };
 
 template <> struct Type<haylen::animation2d::Animation> {
-    static constexpr const char* name = "haylen.Animation";
+    static constexpr const char* kName = "haylen.Animation";
     using Storage = haylen::animation2d::Animation;
 };
 
 template <> struct Type<haylen::animation2d::Animator> {
-    static constexpr const char* name = "haylen.Animator";
+    static constexpr const char* kName = "haylen.Animator";
     using Storage = std::shared_ptr<haylen::animation2d::Animator>;
 };
 
 template <> struct Type<haylen::animation2d::SpriteAtlas> {
-    static constexpr const char* name = "haylen.SpriteAtlas";
+    static constexpr const char* kName = "haylen.SpriteAtlas";
     using Storage = std::shared_ptr<haylen::animation2d::SpriteAtlas>;
 };
 
 template <> struct Type<haylen::graphics2d::Camera> {
-    static constexpr const char* name = "haylen.Camera";
+    static constexpr const char* kName = "haylen.Camera";
     using Storage = haylen::graphics2d::Camera;
 };
 
 template <> struct Type<haylen::graphics2d::Parallax> {
-    static constexpr const char* name = "haylen.Parallax";
+    static constexpr const char* kName = "haylen.Parallax";
     using Storage = haylen::graphics2d::Parallax;
 };
 
 template <> struct Type<haylen::graphics2d::NineSlice> {
-    static constexpr const char* name = "haylen.NineSlice";
+    static constexpr const char* kName = "haylen.NineSlice";
     using Storage = haylen::graphics2d::NineSlice;
 };
 
 template <> struct Type<haylen::graphics2d::Sprite> {
-    static constexpr const char* name = "haylen.Sprite";
+    static constexpr const char* kName = "haylen.Sprite";
     using Storage = haylen::graphics2d::Sprite;
 };
 
 template <> struct Type<haylen::graphics2d::SpriteBatch> {
-    static constexpr const char* name = "haylen.SpriteBatch";
+    static constexpr const char* kName = "haylen.SpriteBatch";
     using Storage = std::shared_ptr<haylen::graphics2d::SpriteBatch>;
 };
 
 template <> struct Type<haylen::graphics2d::StaticSpriteBatch> {
-    static constexpr const char* name = "haylen.StaticSpriteBatch";
+    static constexpr const char* kName = "haylen.StaticSpriteBatch";
     using Storage = haylen::graphics2d::StaticSpriteBatch;
 };
 

@@ -16,12 +16,12 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::math::ShuffleBag> {
-    static constexpr const char* name = "haylen.ShuffleBag";
+    static constexpr const char* kName = "haylen.ShuffleBag";
     using Storage = haylen::math::ShuffleBag;
 };
 
 template <> struct Type<haylen::math::WeightedChoice> {
-    static constexpr const char* name = "haylen.WeightedChoice";
+    static constexpr const char* kName = "haylen.WeightedChoice";
     using Storage = haylen::math::WeightedChoice;
 };
 

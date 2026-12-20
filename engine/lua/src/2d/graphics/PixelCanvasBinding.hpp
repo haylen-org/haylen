@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics2d::PixelCanvas> {
-    static constexpr const char* name = "haylen.PixelCanvas";
+    static constexpr const char* kName = "haylen.PixelCanvas";
     using Storage = std::shared_ptr<haylen::graphics2d::PixelCanvas>;
 };
 

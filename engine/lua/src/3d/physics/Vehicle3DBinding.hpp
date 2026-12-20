@@ -8,7 +8,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::physics3d::Vehicle3D> {
-    static constexpr const char* name = "haylen.Vehicle3D";
+    static constexpr const char* kName = "haylen.Vehicle3D";
     using Storage = haylen::physics3d::Vehicle3D;
 };
 

@@ -22,18 +22,18 @@ class NodeTree3D;
 namespace haylen::lua {
 
 template <> struct Type<haylen::nodes3d::NodeTree3D> {
-    static constexpr const char* name = "haylen.NodeTree3D";
+    static constexpr const char* kName = "haylen.NodeTree3D";
     using Storage = std::shared_ptr<haylen::nodes3d::NodeTree3D>;
 };
 
 // A node keeps the userdata of its tree as its user value, where the tree keeps the data tables of its nodes.
 template <> struct Type<haylen::nodes3d::Node3D> {
-    static constexpr const char* name = "haylen.Node3D";
+    static constexpr const char* kName = "haylen.Node3D";
     using Storage = haylen::nodes3d::Node3D;
 };
 
 template <> struct Type<haylen::nodes3d::Component3D> {
-    static constexpr const char* name = "haylen.Component3D";
+    static constexpr const char* kName = "haylen.Component3D";
     using Storage = haylen::nodes3d::Component3D;
 };
 

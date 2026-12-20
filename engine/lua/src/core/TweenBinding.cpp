@@ -30,12 +30,12 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::core::Tween> {
-    static constexpr const char* name = "haylen.Tween";
+    static constexpr const char* kName = "haylen.Tween";
     using Storage = std::shared_ptr<haylen::core::Tween>;
 };
 
 template <> struct Type<haylen::core::Timeline> {
-    static constexpr const char* name = "haylen.Timeline";
+    static constexpr const char* kName = "haylen.Timeline";
     using Storage = std::shared_ptr<haylen::core::Timeline>;
 };
 
@@ -44,11 +44,11 @@ template <> struct Type<haylen::core::Timeline> {
 namespace haylen::lua::core {
 
 std::shared_ptr<haylen::core::Tween> TweenBinding::check(lua_State* L, int index) {
-    if (auto* tween = static_cast<std::shared_ptr<haylen::core::Tween>*>(luaL_testudata(L, index, lua::Type<haylen::core::Tween>::name)); tween != nullptr && *tween) {
+    if (auto* tween = static_cast<std::shared_ptr<haylen::core::Tween>*>(luaL_testudata(L, index, lua::Type<haylen::core::Tween>::kName)); tween != nullptr && *tween) {
         return *tween;
     }
 
-    if (auto* timeline = static_cast<std::shared_ptr<haylen::core::Timeline>*>(luaL_testudata(L, index, lua::Type<haylen::core::Timeline>::name)); timeline != nullptr && *timeline) {
+    if (auto* timeline = static_cast<std::shared_ptr<haylen::core::Timeline>*>(luaL_testudata(L, index, lua::Type<haylen::core::Timeline>::kName)); timeline != nullptr && *timeline) {
         return *timeline;
     }
 

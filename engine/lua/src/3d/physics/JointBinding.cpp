@@ -16,7 +16,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::physics3d::ScriptedJoint> {
-    static constexpr const char* name = "haylen.Joint3D";
+    static constexpr const char* kName = "haylen.Joint3D";
     using Storage = lua::physics3d::ScriptedJoint;
 };
 

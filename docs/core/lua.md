@@ -896,7 +896,7 @@ The template `Binding::native<&f>` wraps a function that takes the Lua state. A 
 
 ### A type of your own
 
-A C++ type becomes a Lua type with two things. A specialization of `Type<T>` names its metatable and says whether Lua holds the value itself or a `std::shared_ptr` to it. A `ClassBuilder` fills the metatable in the `install` of a module.
+A C++ type becomes a Lua type with two things. A specialization of `Type<T>` names its metatable in its constant `kName` and says whether Lua holds the value itself or a `std::shared_ptr` to it. A `ClassBuilder` fills the metatable in the `install` of a module.
 
 The metatable is protected like the ones of the engine, so `getmetatable` returns the type name and Lua code never reaches the finalizer. It also keeps the getters and setters of the properties, so the [inspector](../lua-api/debug.md#inspector) lists and edits the properties of every bound type, those of plugins too. A binding that creates a userdata metatable of its own does it with `Userdata::newMetatable`, which protects it the same way.
 
@@ -916,7 +916,7 @@ struct Wallet {
 namespace haylen::lua {
 
 template <> struct Type<app::Wallet> {
-    static constexpr const char* name = "app.Wallet";
+    static constexpr const char* kName = "app.Wallet";
     using Storage = app::Wallet;
 };
 

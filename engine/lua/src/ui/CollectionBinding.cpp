@@ -203,7 +203,7 @@ std::shared_ptr<haylen::ui::Gui> CollectionBinding::checkGui(lua_State* L) {
     }
 
     if (gui->find(handle.id) != handle.collection) {
-        luaL_error(L, "This \"%s\" was already released.", lua::Type<Handle>::name);
+        luaL_error(L, "This \"%s\" was already released.", lua::Type<Handle>::kName);
     }
 
     return gui;

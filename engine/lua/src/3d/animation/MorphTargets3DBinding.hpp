@@ -15,7 +15,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::animation3d::MorphTargets3D> {
-    static constexpr const char* name = "haylen.MorphTargets3D";
+    static constexpr const char* kName = "haylen.MorphTargets3D";
     using Storage = std::shared_ptr<haylen::animation3d::MorphTargets3D>;
 };
 

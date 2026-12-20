@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::ScreenGlobalIllumination3D> {
-    static constexpr const char* name = "haylen.ScreenGlobalIllumination3D";
+    static constexpr const char* kName = "haylen.ScreenGlobalIllumination3D";
     using Storage = std::shared_ptr<haylen::graphics3d::ScreenGlobalIllumination3D>;
 };
 

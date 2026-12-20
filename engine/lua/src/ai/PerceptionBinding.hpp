@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::ai::Perception> {
-    static constexpr const char* name = "haylen.Perception";
+    static constexpr const char* kName = "haylen.Perception";
     using Storage = std::shared_ptr<haylen::ai::Perception>;
 };
 

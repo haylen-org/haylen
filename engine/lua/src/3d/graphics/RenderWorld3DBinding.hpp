@@ -17,22 +17,22 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::RenderWorld3D> {
-    static constexpr const char* name = "haylen.RenderWorld3D";
+    static constexpr const char* kName = "haylen.RenderWorld3D";
     using Storage = std::shared_ptr<haylen::graphics3d::RenderWorld3D>;
 };
 
 template <> struct Type<haylen::graphics3d::MeshInstance3D> {
-    static constexpr const char* name = "haylen.MeshInstance3D";
+    static constexpr const char* kName = "haylen.MeshInstance3D";
     using Storage = haylen::graphics3d::MeshInstance3D;
 };
 
 template <> struct Type<haylen::graphics3d::LightInstance3D> {
-    static constexpr const char* name = "haylen.LightInstance3D";
+    static constexpr const char* kName = "haylen.LightInstance3D";
     using Storage = haylen::graphics3d::LightInstance3D;
 };
 
 template <> struct Type<haylen::graphics3d::OccluderInstance3D> {
-    static constexpr const char* name = "haylen.OccluderInstance3D";
+    static constexpr const char* kName = "haylen.OccluderInstance3D";
     using Storage = haylen::graphics3d::OccluderInstance3D;
 };
 
@@ -148,7 +148,7 @@ using InstanceList3D = lua::HandleList<haylen::graphics3d::MeshInstance3D, &Rend
 namespace haylen::lua {
 
 template <> struct Type<graphics3d::InstanceList3D> {
-    static constexpr const char* name = "haylen.InstanceList3D";
+    static constexpr const char* kName = "haylen.InstanceList3D";
     using Storage = graphics3d::InstanceList3D;
 };
 

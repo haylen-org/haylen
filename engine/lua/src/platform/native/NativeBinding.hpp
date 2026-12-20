@@ -12,7 +12,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::platform::NativeCallback> {
-    static constexpr const char* name = "haylen.NativeCallback";
+    static constexpr const char* kName = "haylen.NativeCallback";
     using Storage = std::shared_ptr<haylen::platform::NativeCallback>;
 };
 

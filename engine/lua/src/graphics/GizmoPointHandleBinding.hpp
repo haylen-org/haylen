@@ -10,7 +10,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics::GizmoPointHandle> {
-    static constexpr const char* name = "haylen.GizmoPointHandle";
+    static constexpr const char* kName = "haylen.GizmoPointHandle";
     using Storage = std::shared_ptr<haylen::graphics::GizmoPointHandle>;
 };
 

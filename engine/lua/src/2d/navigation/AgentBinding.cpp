@@ -19,12 +19,12 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::navigation2d::ScriptedAgent> {
-    static constexpr const char* name = "haylen.SteeringAgent";
+    static constexpr const char* kName = "haylen.SteeringAgent";
     using Storage = lua::navigation2d::ScriptedAgent;
 };
 
 template <> struct Type<haylen::navigation2d::Crowd> {
-    static constexpr const char* name = "haylen.Crowd2D";
+    static constexpr const char* kName = "haylen.Crowd2D";
     using Storage = haylen::navigation2d::Crowd;
 };
 

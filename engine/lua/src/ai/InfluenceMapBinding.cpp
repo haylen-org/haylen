@@ -15,7 +15,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::ai::InfluenceMap> {
-    static constexpr const char* name = "haylen.InfluenceMap";
+    static constexpr const char* kName = "haylen.InfluenceMap";
     using Storage = haylen::ai::InfluenceMap;
 };
 

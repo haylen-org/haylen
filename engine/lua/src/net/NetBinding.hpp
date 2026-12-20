@@ -12,7 +12,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::net::WebSocket> {
-    static constexpr const char* name = "haylen.WebSocket";
+    static constexpr const char* kName = "haylen.WebSocket";
     using Storage = std::shared_ptr<haylen::net::WebSocket>;
 };
 

@@ -32,17 +32,17 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::particles2d::Effect> {
-    static constexpr const char* name = "haylen.ParticleEffect";
+    static constexpr const char* kName = "haylen.ParticleEffect";
     using Storage = std::shared_ptr<haylen::particles2d::Effect>;
 };
 
 template <> struct Type<haylen::particles2d::Trail> {
-    static constexpr const char* name = "haylen.Trail";
+    static constexpr const char* kName = "haylen.Trail";
     using Storage = std::shared_ptr<haylen::particles2d::Trail>;
 };
 
 template <> struct Type<haylen::particles2d::ImageShape> {
-    static constexpr const char* name = "haylen.ImageShape";
+    static constexpr const char* kName = "haylen.ImageShape";
     using Storage = std::shared_ptr<haylen::particles2d::ImageShape>;
 };
 

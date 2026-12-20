@@ -17,22 +17,22 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::audio::Filter> {
-    static constexpr const char* name = "haylen.Filter";
+    static constexpr const char* kName = "haylen.Filter";
     using Storage = std::shared_ptr<haylen::audio::Filter>;
 };
 
 template <> struct Type<haylen::audio::Delay> {
-    static constexpr const char* name = "haylen.Delay";
+    static constexpr const char* kName = "haylen.Delay";
     using Storage = std::shared_ptr<haylen::audio::Delay>;
 };
 
 template <> struct Type<haylen::audio::Reverb> {
-    static constexpr const char* name = "haylen.Reverb";
+    static constexpr const char* kName = "haylen.Reverb";
     using Storage = std::shared_ptr<haylen::audio::Reverb>;
 };
 
 template <> struct Type<haylen::audio::Limiter> {
-    static constexpr const char* name = "haylen.Limiter";
+    static constexpr const char* kName = "haylen.Limiter";
     using Storage = std::shared_ptr<haylen::audio::Limiter>;
 };
 

@@ -31,17 +31,17 @@ class Userdata final {
 
     // The owner of a weakly bound object keeps it alive for as long as the frame thread uses it, so the reference outlives the lock.
     template <Bound T> [[nodiscard]] static T& check(lua_State* L, int index) {
-        auto* storage = static_cast<typename Type<T>::Storage*>(luaL_checkudata(L, index, Type<T>::name));
+        auto* storage = static_cast<typename Type<T>::Storage*>(luaL_checkudata(L, index, Type<T>::kName));
         if constexpr (SharedBound<T>) {
             if (!*storage) {
-                luaL_error(L, "This \"%s\" was already released.", Type<T>::name);
+                luaL_error(L, "This \"%s\" was already released.", Type<T>::kName);
             }
 
             return **storage;
         } else if constexpr (WeakBound<T>) {
             T* object = storage->lock().get();
             if (object == nullptr) {
-                luaL_error(L, "This \"%s\" was already released.", Type<T>::name);
+                luaL_error(L, "This \"%s\" was already released.", Type<T>::kName);
             }
 
             return *object;
@@ -51,9 +51,9 @@ class Userdata final {
     }
 
     template <SharedBound T> [[nodiscard]] static const std::shared_ptr<T>& checkShared(lua_State* L, int index) {
-        auto* storage = static_cast<std::shared_ptr<T>*>(luaL_checkudata(L, index, Type<T>::name));
+        auto* storage = static_cast<std::shared_ptr<T>*>(luaL_checkudata(L, index, Type<T>::kName));
         if (!*storage) {
-            luaL_error(L, "This \"%s\" was already released.", Type<T>::name);
+            luaL_error(L, "This \"%s\" was already released.", Type<T>::kName);
         }
 
         return *storage;
@@ -63,7 +63,7 @@ class Userdata final {
         using Storage = typename Type<T>::Storage;
         void* memory = lua_newuserdatauv(L, sizeof(Storage), 1);
         auto* storage = new (memory) Storage(std::forward<Args>(args)...);
-        luaL_setmetatable(L, Type<T>::name);
+        luaL_setmetatable(L, Type<T>::kName);
         getCounter<T>().add();
         return *storage;
     }
@@ -78,7 +78,7 @@ class Userdata final {
 
     // Counts the userdata of the type that Lua created and collected, which the debug statistics list by the type name.
     template <Bound T> [[nodiscard]] static haylen::debug::ObjectCounter& getCounter() {
-        static haylen::debug::ObjectCounter& counter = *new haylen::debug::ObjectCounter(Type<T>::name, haylen::debug::ObjectCounter::Kind::Userdata);
+        static haylen::debug::ObjectCounter& counter = *new haylen::debug::ObjectCounter(Type<T>::kName, haylen::debug::ObjectCounter::Kind::Userdata);
         return counter;
     }
 
@@ -94,7 +94,7 @@ class Userdata final {
 
   private:
     template <Bound T> [[nodiscard]] static typename Type<T>::Storage* testStorage(lua_State* L, int index) {
-        return static_cast<typename Type<T>::Storage*>(luaL_testudata(L, index, Type<T>::name));
+        return static_cast<typename Type<T>::Storage*>(luaL_testudata(L, index, Type<T>::kName));
     }
 };
 

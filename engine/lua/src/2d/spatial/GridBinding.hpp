@@ -16,7 +16,7 @@ namespace haylen::lua {
 
 // The class `GridBinding` installs the metatable of this type, and the map generators of `haylen.procedural2d` push their maps with it.
 template <> struct Type<haylen::spatial2d::CellGrid> {
-    static constexpr const char* name = "haylen.CellGrid";
+    static constexpr const char* kName = "haylen.CellGrid";
     using Storage = haylen::spatial2d::CellGrid;
 };
 

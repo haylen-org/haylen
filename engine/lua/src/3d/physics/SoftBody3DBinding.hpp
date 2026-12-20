@@ -32,12 +32,12 @@ struct ScriptedSoftBody {
 namespace haylen::lua {
 
 template <> struct Type<lua::physics3d::ScriptedSoftBody> {
-    static constexpr const char* name = "haylen.SoftBody3D";
+    static constexpr const char* kName = "haylen.SoftBody3D";
     using Storage = lua::physics3d::ScriptedSoftBody;
 };
 
 template <> struct Type<const haylen::physics3d::SoftBodyShape3D> {
-    static constexpr const char* name = "haylen.SoftBodyShape3D";
+    static constexpr const char* kName = "haylen.SoftBodyShape3D";
     using Storage = std::shared_ptr<const haylen::physics3d::SoftBodyShape3D>;
 };
 

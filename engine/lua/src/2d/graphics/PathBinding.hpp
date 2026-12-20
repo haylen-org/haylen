@@ -16,7 +16,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics2d::Path> {
-    static constexpr const char* name = "haylen.Path";
+    static constexpr const char* kName = "haylen.Path";
     using Storage = std::shared_ptr<haylen::graphics2d::Path>;
 };
 

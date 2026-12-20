@@ -16,7 +16,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::text::FontFamily> {
-    static constexpr const char* name = "haylen.FontFamily";
+    static constexpr const char* kName = "haylen.FontFamily";
     using Storage = std::shared_ptr<haylen::text::FontFamily>;
 };
 

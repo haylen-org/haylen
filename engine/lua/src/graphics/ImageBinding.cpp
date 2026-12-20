@@ -37,7 +37,7 @@ void ImageBinding::push(lua_State* L, haylen::graphics::Image image) {
 }
 
 haylen::graphics::Image& ImageBinding::checkWritable(lua_State* L, int index) {
-    auto& storage = *static_cast<lua::Type<haylen::graphics::Image>::Storage*>(luaL_checkudata(L, index, lua::Type<haylen::graphics::Image>::name));
+    auto& storage = *static_cast<lua::Type<haylen::graphics::Image>::Storage*>(luaL_checkudata(L, index, lua::Type<haylen::graphics::Image>::kName));
     if (storage.use_count() > 1) {
         storage = std::make_shared<haylen::graphics::Image>(*storage);
     }

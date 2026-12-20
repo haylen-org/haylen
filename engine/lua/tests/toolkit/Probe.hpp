@@ -33,7 +33,7 @@ struct Probe {
 };
 
 template <> struct Type<Probe> {
-    static constexpr const char* name = "haylen.test.Probe";
+    static constexpr const char* kName = "haylen.test.Probe";
     using Storage = std::shared_ptr<Probe>;
 };
 

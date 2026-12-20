@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics2d::CameraRig> {
-    static constexpr const char* name = "haylen.CameraRig";
+    static constexpr const char* kName = "haylen.CameraRig";
     using Storage = std::shared_ptr<haylen::graphics2d::CameraRig>;
 };
 

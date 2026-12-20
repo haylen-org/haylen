@@ -22,7 +22,7 @@ struct ScriptedTrack3D {
 namespace haylen::lua {
 
 template <> struct Type<lua::animation3d::ScriptedTrack3D> {
-    static constexpr const char* name = "haylen.Track3D";
+    static constexpr const char* kName = "haylen.Track3D";
     using Storage = lua::animation3d::ScriptedTrack3D;
 };
 

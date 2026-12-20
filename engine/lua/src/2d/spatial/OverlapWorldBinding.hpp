@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<lua::spatial2d::ScriptedOverlapWorld> {
-    static constexpr const char* name = "haylen.OverlapWorld";
+    static constexpr const char* kName = "haylen.OverlapWorld";
     using Storage = lua::spatial2d::ScriptedOverlapWorld;
 };
 

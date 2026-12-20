@@ -20,12 +20,12 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Vehicle>> {
-    static constexpr const char* name = "haylen.Vehicle";
+    static constexpr const char* kName = "haylen.Vehicle";
     using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::Vehicle>;
 };
 
 template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::TopDownVehicle>> {
-    static constexpr const char* name = "haylen.TopDownVehicle";
+    static constexpr const char* kName = "haylen.TopDownVehicle";
     using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::TopDownVehicle>;
 };
 

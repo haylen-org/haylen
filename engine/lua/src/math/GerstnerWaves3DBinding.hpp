@@ -14,7 +14,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::math::GerstnerWaves3D> {
-    static constexpr const char* name = "haylen.GerstnerWaves3D";
+    static constexpr const char* kName = "haylen.GerstnerWaves3D";
     using Storage = haylen::math::GerstnerWaves3D;
 };
 

@@ -107,7 +107,7 @@ int NativeBinding::callback(lua_State* L) {
 }
 
 std::shared_ptr<haylen::platform::NativeCallback>& NativeBinding::getStorage(lua_State* L) {
-    return *static_cast<std::shared_ptr<haylen::platform::NativeCallback>*>(luaL_checkudata(L, 1, lua::Type<haylen::platform::NativeCallback>::name));
+    return *static_cast<std::shared_ptr<haylen::platform::NativeCallback>*>(luaL_checkudata(L, 1, lua::Type<haylen::platform::NativeCallback>::kName));
 }
 
 int NativeBinding::getPointer(lua_State* L) {

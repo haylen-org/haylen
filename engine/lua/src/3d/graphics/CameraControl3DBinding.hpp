@@ -108,17 +108,17 @@ class CameraControl3DBinding final {
 namespace haylen::lua {
 
 template <> struct Type<haylen::lua::graphics3d::CameraControl3DBinding::Control3D> {
-    static constexpr const char* name = "haylen.CameraControl3D";
+    static constexpr const char* kName = "haylen.CameraControl3D";
     using Storage = haylen::lua::graphics3d::CameraControl3DBinding::Control3D;
 };
 
 template <> struct Type<haylen::graphics3d::CameraShake3D> {
-    static constexpr const char* name = "haylen.CameraShake3D";
+    static constexpr const char* kName = "haylen.CameraShake3D";
     using Storage = haylen::graphics3d::CameraShake3D;
 };
 
 template <> struct Type<haylen::graphics3d::CameraTransition3D> {
-    static constexpr const char* name = "haylen.CameraTransition3D";
+    static constexpr const char* kName = "haylen.CameraTransition3D";
     using Storage = haylen::graphics3d::CameraTransition3D;
 };
 

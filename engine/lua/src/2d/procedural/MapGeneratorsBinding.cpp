@@ -20,12 +20,12 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::procedural2d::Maze> {
-    static constexpr const char* name = "haylen.Maze";
+    static constexpr const char* kName = "haylen.Maze";
     using Storage = haylen::procedural2d::Maze;
 };
 
 template <> struct Type<haylen::procedural2d::WaveFunctionCollapse::Rules> {
-    static constexpr const char* name = "haylen.WaveFunctionCollapseRules";
+    static constexpr const char* kName = "haylen.WaveFunctionCollapseRules";
     using Storage = haylen::procedural2d::WaveFunctionCollapse::Rules;
 };
 

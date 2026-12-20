@@ -13,7 +13,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::spatial3d::ScriptedMesh> {
-    static constexpr const char* name = "haylen.MeshBvh";
+    static constexpr const char* kName = "haylen.MeshBvh";
     using Storage = lua::spatial3d::ScriptedMesh;
 };
 

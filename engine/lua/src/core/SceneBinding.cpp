@@ -37,7 +37,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::core::SceneLoad> {
-    static constexpr const char* name = "haylen.SceneLoad";
+    static constexpr const char* kName = "haylen.SceneLoad";
     using Storage = std::weak_ptr<haylen::core::SceneLoad>;
 };
 

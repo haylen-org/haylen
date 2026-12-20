@@ -21,27 +21,27 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::math::LowPassFilter> {
-    static constexpr const char* name = "haylen.LowPassFilter";
+    static constexpr const char* kName = "haylen.LowPassFilter";
     using Storage = haylen::math::LowPassFilter;
 };
 
 template <> struct Type<haylen::math::MovingAverage> {
-    static constexpr const char* name = "haylen.MovingAverage";
+    static constexpr const char* kName = "haylen.MovingAverage";
     using Storage = haylen::math::MovingAverage;
 };
 
 template <> struct Type<haylen::math::MedianFilter> {
-    static constexpr const char* name = "haylen.MedianFilter";
+    static constexpr const char* kName = "haylen.MedianFilter";
     using Storage = haylen::math::MedianFilter;
 };
 
 template <> struct Type<haylen::math::HampelFilter> {
-    static constexpr const char* name = "haylen.HampelFilter";
+    static constexpr const char* kName = "haylen.HampelFilter";
     using Storage = haylen::math::HampelFilter;
 };
 
 template <> struct Type<haylen::math::KalmanFilter> {
-    static constexpr const char* name = "haylen.KalmanFilter";
+    static constexpr const char* kName = "haylen.KalmanFilter";
     using Storage = haylen::math::KalmanFilter;
 };
 

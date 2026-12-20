@@ -10,7 +10,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<const haylen::text::Layout> {
-    static constexpr const char* name = "haylen.TextLayout";
+    static constexpr const char* kName = "haylen.TextLayout";
     using Storage = std::shared_ptr<const haylen::text::Layout>;
 };
 

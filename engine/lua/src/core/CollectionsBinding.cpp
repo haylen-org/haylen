@@ -15,12 +15,12 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::core::CollectionsBinding::Pool> {
-    static constexpr const char* name = "haylen.Pool";
+    static constexpr const char* kName = "haylen.Pool";
     using Storage = lua::core::CollectionsBinding::Pool;
 };
 
 template <> struct Type<lua::core::CollectionsBinding::ValueBuffer> {
-    static constexpr const char* name = "haylen.RingBuffer";
+    static constexpr const char* kName = "haylen.RingBuffer";
     using Storage = lua::core::CollectionsBinding::ValueBuffer;
 };
 

@@ -22,7 +22,7 @@ using BodyList3D = lua::HandleList<haylen::physics3d::Body, &BodyList3DBinding::
 namespace haylen::lua {
 
 template <> struct Type<physics3d::BodyList3D> {
-    static constexpr const char* name = "haylen.BodyList3D";
+    static constexpr const char* kName = "haylen.BodyList3D";
     using Storage = physics3d::BodyList3D;
 };
 
