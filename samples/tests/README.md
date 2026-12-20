@@ -6,18 +6,17 @@ Haylen Tests is the test project of the engine: one app with a test of every eng
 
 - Desktop: `haylen app run samples/tests` runs the project in the player of the desktop SDK with hot reload, once `haylen sdk build --target player` built that SDK.
 - A target: `haylen app run samples/tests --target ios-simulator`, and the same with `tvos-simulator`, `android`, `web`, `macos`, `windows` or `linux`, once `haylen sdk build --target <target>` built the SDK of the target.
-- Automatic: the headless player runs every test that the headless platform supports, one after the other for 2 seconds each, lists the tests that raised an error, failed a check of their results or whose scene failed to load, and exits with the status 1 when any test failed:
+- Automatic: the headless player of the desktop SDK runs every test that the headless platform supports, one after the other for 2 seconds each, lists the tests that raised an error, failed a check of their results or whose scene failed to load, and exits with the status 1 when any test failed. The command `app build --target player` builds the native libraries and the engine part of the plugins of the project, which the headless player takes with `--native` and `--plugins` from the `auxiliary` of the product in the result:
 
 ```sh
-haylen engine build --cmake-target haylen-headless
-haylen engine build --cmake-target haylen-native-test
-build/engine/macos-debug/bin/haylen-headless samples/tests --frames 60000
+haylen --json app build samples/tests --target player > build/test-project.json
+"$sdk/bin/haylen-headless" --native "$native" --plugins "$plugins" "$package" --frames 60000
 ```
 
 - Shards: the variable `HAYLEN_TESTS_SHARD` of the headless player names one part of the automatic run, such as `2/4`, so several machines run the project side by side, as the CI job `test-project` does in every run of the full matrix. Whole categories go to the shards, the category with the most tests first, each to the shard with the fewest tests so far, so the shards take about the same time and together run every test once:
 
 ```sh
-HAYLEN_TESTS_SHARD=2/4 build/engine/macos-debug/bin/haylen-headless samples/tests --frames 60000
+HAYLEN_TESTS_SHARD=2/4 "$sdk/bin/haylen-headless" --native "$native" --plugins "$plugins" "$package" --frames 60000
 ```
 
 - UI tests: `haylen app test samples/tests --target ios-simulator --device "iPad Pro 13-inch (M5)"` taps a category of the menu, and on an iPad tiles the window to each half, resizes it there and resizes it in Stage Manager, checking at each size that the framebuffer follows the window. The same command with `--target visionos-simulator` taps the menu with a look and a pinch. The tests of the plugins answer the prompts, tap the notifications, press the remote and the back button and read the checks of PLG-008, PLG-009, PLG-015, PLG-016, PLG-017, PLG-019, PLG-023, PLG-024 and PLG-025 on the simulators, on the devices of `--target ios`, `tvos` and `android`, and on the phones of AWS Device Farm with `--device-farm`, as [the UI tests](../../docs/tools/testing.md#the-ui-tests) describe. On the Android emulator, the test of GUI-040 sets the font scale of the system and compares the sizes that the labels of the test draw at with the sizes that the system gives text of each size. On the iOS simulator, it sets the content size category of the system from the smallest to the largest size of accessibility and compares the same sizes with the sizes that `UIFontMetrics` gives text of each size in the text style of its family. The accessibility tree holds only the cards of checks that show, so on a small screen, such as a phone held in landscape, the Android tests drag the list of checks toward each end until the check they read shows, as a person does.
