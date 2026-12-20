@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -23,7 +24,7 @@ TEST_F(AudioAssetTest, LoadsSoundsThroughTheAssetManager) {
     const auto decoded = assets.load("sound", "sfx/hit.wav");
     EXPECT_EQ(assets.load("sound", "sfx/hit.wav", {{"stream", false}}), decoded);
     EXPECT_NE(assets.load("sound", "sfx/hit.wav", {{"stream", true}}), decoded);
-    EXPECT_THROW((void)assets.load("sound", "sfx/hit.wav", {{"loop", true}}), std::invalid_argument);
+    EXPECT_THROW((void)assets.load("sound", "sfx/hit.wav", {{"loop", true}}), haylen::assets::LoadError);
     EXPECT_EQ(fixture.engine().getAudio().getSampleRate(), 48000U);
 }
 

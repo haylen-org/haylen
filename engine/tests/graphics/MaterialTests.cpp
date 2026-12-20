@@ -18,6 +18,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteData.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -316,7 +317,7 @@ TEST_F(MaterialTest, ReloadsItsShaderInPlace) {
     fixture.package().setFile("content/shaders/tint.shader", test::TestFiles::bytes("{}"));
     EXPECT_THROW((void)assets.reload("shaders/tint.shader"), std::invalid_argument);
     EXPECT_EQ(shader.getVersion(), 2U);
-    EXPECT_THROW((void)assets.load("shader", "shaders/tint.shader", core::Json{{"filter", "linear"}}), std::invalid_argument);
+    EXPECT_THROW((void)assets.load("shader", "shaders/tint.shader", core::Json{{"filter", "linear"}}), haylen::assets::LoadError);
 }
 
 } // namespace haylen::graphics2d

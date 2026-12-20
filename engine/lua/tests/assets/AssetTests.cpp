@@ -11,13 +11,17 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -40,6 +44,17 @@ class AssetsManagerTest : public ::testing::Test {
         }
 
         return {};
+    }
+
+    // The reason of the load error that a call throws, or nothing when it throws none.
+    [[nodiscard]] static std::optional<haylen::assets::LoadError::Problem> problemOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const haylen::assets::LoadError& failure) {
+            return failure.getProblem();
+        }
+
+        return std::nullopt;
     }
 
     [[nodiscard]] static std::string getFontFile() {
@@ -81,18 +96,44 @@ TEST_F(AssetsManagerTest, LoadsAndCachesSynchronously) {
     try {
         (void)*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/broken.json");
         ADD_FAILURE() << "A JSON asset that is not valid JSON loads.";
-    } catch (const std::invalid_argument& error) {
+    } catch (const haylen::assets::LoadError& error) {
+        EXPECT_EQ(error.getProblem(), haylen::assets::LoadError::Problem::Unreadable);
         EXPECT_STREQ(error.what(), "The asset \"data/broken.json\" is not valid JSON, since it ends before its last value is complete.");
     }
 
-    EXPECT_THROW((void)assets.load("model", "images/red.png"), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("texture", "images/red.png", {{"filter", "blurry"}}), std::invalid_argument);
-    EXPECT_THROW((void)assets.getTypeForPath("images/readme.txt"), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("texture", "images/red.png", {{"filter", "linear"}, {"sharpness", 4}}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("texture", "images/red.png", {{"mipmaps", "yes"}}), std::invalid_argument);
+    EXPECT_THROW((void)assets.load("model", "images/red.png"), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load("texture", "images/red.png", {{"filter", "blurry"}}), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.getTypeForPath("images/readme.txt"), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load("texture", "images/red.png", {{"filter", "linear"}, {"sharpness", 4}}), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load("texture", "images/red.png", {{"mipmaps", "yes"}}), haylen::assets::LoadError);
     EXPECT_TRUE(assets.load<haylen::graphics::Texture>("texture", "images/red.png", haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear, .mipmaps = true})).getOptions().hasMipmaps());
-    EXPECT_THROW((void)assets.load("json", "data/config.json", {{"strict", true}}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("json", "data/config.json", 3), std::invalid_argument);
+    EXPECT_THROW((void)assets.load("json", "data/config.json", {{"strict", true}}), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load("json", "data/config.json", 3), haylen::assets::LoadError);
+}
+
+TEST_F(AssetsManagerTest, NamesTheReasonOfEveryLoadThatFails) {
+    test::LuaFixture fixture(getAssetFiles());
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+    using Problem = haylen::assets::LoadError::Problem;
+
+    EXPECT_EQ(problemOf([&assets] { (void)assets.load("model", "images/red.png"); }), Problem::UnknownType);
+    EXPECT_EQ(problemOf([&assets] { (void)assets.getTypeForPath("images/readme.txt"); }), Problem::UnknownType);
+    EXPECT_EQ(problemOf([&assets] { (void)assets.load<haylen::graphics::Shader>("texture", "images/red.png"); }), Problem::OtherKind);
+    EXPECT_EQ(problemOf([&assets] { (void)assets.load("texture", "images/red.png", {{"filter", "blurry"}}); }), Problem::Options);
+    EXPECT_EQ(problemOf([&assets] { (void)assets.load("texture", "images/missing.png"); }), Problem::Missing);
+    EXPECT_EQ(problemOf([&assets] { (void)assets.load("texture", "pictures/broken.png"); }), Problem::Unreadable);
+    EXPECT_EQ(problemOf([&assets] { (void)assets.load("json", "data/broken.json"); }), Problem::Unreadable);
+    EXPECT_EQ(problemOf([&assets] { (void)assets.load("texture", "images/red.png"); }), std::nullopt);
+
+    // A file that downloads when the app asks for it never loads synchronously.
+    // clang-format off
+    assets.setAvailability({
+        .isLocal = [](std::string_view path) { return path != "images/blue.png"; },
+        .acquire = [](std::vector<std::string>, haylen::assets::Manager::GroupProgress, std::function<void(std::string)>) {},
+    });
+    // clang-format on
+    EXPECT_EQ(problemOf([&assets] { (void)assets.load("texture", "images/blue.png"); }), Problem::NotLocal);
+    EXPECT_EQ(haylen::core::EnumNames<Problem>::name(Problem::NotLocal), "notLocal");
 }
 
 // The manager learns when the last holder of an asset lets go, so a preloaded asset stays loaded until every group that holds it unloads.
@@ -513,7 +554,7 @@ TEST_F(AssetsManagerTest, AddsTypesWhoseLoadsHandOutTheirValues) {
     EXPECT_TRUE(assets.hasType("level"));
     EXPECT_EQ(assets.getTypeForPath("levels/one.level"), "level");
     EXPECT_EQ(*assets.load<std::shared_ptr<int>>("level", "levels/one.level"), 3);
-    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("level", "levels/one.level"), std::invalid_argument);
+    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("level", "levels/one.level"), haylen::assets::LoadError);
     EXPECT_THROW(assets.addType<std::shared_ptr<int>>({.name = "broken"}, number, plugin.getLifetime()), std::invalid_argument);
 
     // A type whose resources fail to build on the frame thread hands the failure to the load that waits for it, which then no longer counts as pending.

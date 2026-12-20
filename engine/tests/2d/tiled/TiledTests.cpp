@@ -18,6 +18,7 @@
 #include "haylen/2d/tiled/ObjectFactories.hpp"
 #include "haylen/2d/tiled/PropertyTypes.hpp"
 #include "haylen/2d/tiled/World.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -462,7 +463,7 @@ TEST(MapRendererTest, LoadsDrawsAndAnimatesMaps) {
     EXPECT_THROW((void)map.getTile("missing", 0, 0), std::invalid_argument);
     EXPECT_THROW(map.setLayerVisible("missing", true), std::invalid_argument);
     EXPECT_THROW(map.drawLayer(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "missing", {}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("tiled", "maps/island.tmj", {{"scale", 2}}), std::invalid_argument);
+    EXPECT_THROW((void)assets.load("tiled", "maps/island.tmj", {{"scale", 2}}), haylen::assets::LoadError);
 }
 
 TEST(MapRendererTest, DrawsTheSameMapAgainWithoutAllocating) {

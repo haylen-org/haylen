@@ -8,6 +8,7 @@
 #include "haylen/2d/animation/Animator.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -140,7 +141,7 @@ TEST(SpriteAtlasTest, LoadsThroughAssetsAndSharesItsTexture) {
     std::string error;
     assets.loadAsync("atlas", "ui/missing.json", [&](std::shared_ptr<void>, std::string message) { error = message; });
     ASSERT_TRUE(fixture.frameUntil([&] { return !error.empty(); }));
-    EXPECT_THROW((void)assets.load("atlas", "ui/hero.json", {{"scale", 2}}), std::invalid_argument);
+    EXPECT_THROW((void)assets.load("atlas", "ui/hero.json", {{"scale", 2}}), haylen::assets::LoadError);
 }
 
 } // namespace haylen::animation2d
