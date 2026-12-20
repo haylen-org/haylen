@@ -173,7 +173,7 @@ TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
     core::Engine& engine = fixture.engine();
     assets::Manager& assets = engine.getAssets();
 
-    const auto font = std::static_pointer_cast<Font>(assets.load(assets.getTypeForPath("fonts/pixel.fnt"), "fonts/pixel.fnt"));
+    const auto font = assets.load<std::shared_ptr<Font>>(assets.getTypeForPath("fonts/pixel.fnt"), "fonts/pixel.fnt");
     EXPECT_FALSE(font->isDistanceField());
     EXPECT_EQ(font->getPageCount(), 2U);
     EXPECT_FLOAT_EQ(font->getNativeSize(), 16.0F);
@@ -202,12 +202,12 @@ TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
     EXPECT_EQ(shaped[0].cluster, 1U);
     EXPECT_FLOAT_EQ(shaped[0].advance, font->getGlyph(U'B').advance);
 
-    const auto grid = std::static_pointer_cast<Font>(assets.load("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8}, {"cellHeight", 8}, {"filter", "nearest"}}));
+    const auto grid = assets.load<std::shared_ptr<Font>>("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8}, {"cellHeight", 8}, {"filter", "nearest"}});
     EXPECT_TRUE(grid->hasGlyph(U'9'));
-    EXPECT_EQ(assets.load("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8}, {"cellHeight", 8}}), assets.load("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8.0}, {"cellHeight", 8.0}, {"spacing", {0, 0}}}));
-    EXPECT_THROW((void)assets.load("gridFont", "fonts/grid.png", {{"cellWidth", 8}, {"cellHeight", 8}}), haylen::assets::LoadError);
-    EXPECT_THROW((void)assets.load("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"spacing", 2}}), haylen::assets::LoadError);
-    EXPECT_THROW((void)assets.load("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"advance", "wide"}}), haylen::assets::LoadError);
+    EXPECT_EQ(assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8}, {"cellHeight", 8}}), assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8.0}, {"cellHeight", 8.0}, {"spacing", {0, 0}}}));
+    EXPECT_THROW((void)assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"cellWidth", 8}, {"cellHeight", 8}}), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"spacing", 2}}), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"advance", "wide"}}), haylen::assets::LoadError);
 
     fixture.frames(1);
     // clang-format off

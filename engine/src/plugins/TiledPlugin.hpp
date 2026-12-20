@@ -2,16 +2,16 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
+#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Color.hpp"
-
-namespace haylen::assets {
-class Manager;
-}
 
 namespace haylen::graphics {
 class Device;
@@ -20,10 +20,6 @@ class Image;
 
 namespace haylen::io {
 class Package;
-}
-
-namespace haylen::tiled {
-class Map;
 }
 
 namespace haylen::plugins {
@@ -37,16 +33,20 @@ class TiledPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
 
   private:
-    struct DecodedImage;
     struct DecodedMap;
     struct DecodedRules;
 
     // Clears every pixel that matches the transparent color, the way Tiled shows images without an alpha channel.
     static void applyColorKey(graphics::Image& image, math::Color key);
 
-    // Decodes the images of the tilesets and image layers of a map on a worker thread, and hands the map its textures on the frame thread.
-    static void decodeImages(const tiled::Map& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, DecodedImage>& images);
-    static void attachImages(tiled::Map& map, const std::map<std::string, DecodedImage>& images, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson);
+    // Decodes the keyed images of the tilesets and image layers of a map on a worker thread, names the others as dependencies, and hands the map its textures on the frame thread.
+    [[nodiscard]] static std::vector<tiled::Map::Image> getDrawnImages(const tiled::Map& map);
+    static void decodeKeyedImages(const tiled::Map& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images);
+    static void addImageDependencies(const tiled::Map& map, const core::Json& textureJson, std::vector<assets::Manager::Dependency>& needed);
+    static void attachImages(tiled::Map& map, const std::map<std::string, graphics::TextureImage>& keyed, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson);
+
+    // The options of a map: those of its textures and the `project` whose property types it reads.
+    [[nodiscard]] static std::vector<std::string> getMapOptions();
 
     // Returns the options of a map without its `project`, the options its images load with.
     [[nodiscard]] static core::Json getTextureOptions(const core::Json& options);

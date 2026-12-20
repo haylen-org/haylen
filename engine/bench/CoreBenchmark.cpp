@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
@@ -308,18 +310,18 @@ class CoreBenchmark final {
         measure("1000 JSON assets loaded in the background", 5, [&engine, &assets] {
             int loaded = 0;
             std::string failure;
-            std::vector<std::shared_ptr<void>> held;
+            std::vector<assets::Handle<std::shared_ptr<const core::Json>>> held;
             held.reserve(kAssets);
             for (int index = 0; index < kAssets; ++index) {
+                const auto& handle = held.emplace_back(assets.loadAsync<std::shared_ptr<const core::Json>>("json", "data/item-" + std::to_string(index) + ".json"));
                 // clang-format off
-                assets.loadAsync("json", "data/item-" + std::to_string(index) + ".json", [&loaded, &failure, &held](std::shared_ptr<void> asset, const std::string& error) {
-                    if (!asset && failure.empty()) {
-                        failure = error;
+                handle.onDone([&loaded, &failure](const assets::Handle<std::shared_ptr<const core::Json>>& done) {
+                    if (const assets::LoadError* error = done.getError(); error != nullptr && failure.empty()) {
+                        failure = error->what();
                     }
 
-                    held.push_back(std::move(asset));
                     ++loaded;
-                });
+                }, {});
                 // clang-format on
             }
 
@@ -335,10 +337,10 @@ class CoreBenchmark final {
             (void)assets.releaseUnused();
         });
         measure("1000 JSON assets loaded on the frame thread", 5, [&assets] {
-            std::vector<std::shared_ptr<void>> held;
+            std::vector<std::shared_ptr<const core::Json>> held;
             held.reserve(kAssets);
             for (int index = 0; index < kAssets; ++index) {
-                held.push_back(assets.load("json", "data/item-" + std::to_string(index) + ".json"));
+                held.push_back(assets.load<std::shared_ptr<const core::Json>>("json", "data/item-" + std::to_string(index) + ".json"));
             }
 
             held.clear();

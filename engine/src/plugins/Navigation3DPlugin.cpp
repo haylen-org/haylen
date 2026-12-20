@@ -5,7 +5,6 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
-#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Stages.hpp"
 
 namespace haylen::plugins {
@@ -20,21 +19,16 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
 
 void Navigation3DPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<navigation3d::NavMesh>>({
+    engine.getAssets().addType<std::shared_ptr<navigation3d::NavMesh>, std::shared_ptr<navigation3d::NavMesh>, navigation3d::NavMesh>({
         .name = "navmesh",
         .extensions = {".navmesh"},
-        .normalize = [](const core::Json& options) {
-            core::JsonValidator::requireKnownOptions(options, {}, "Navigation mesh options");
-            return core::Json::object();
-        },
-        .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<navigation3d::NavMesh>(navigation3d::NavMesh::decode(request.bytes, request.path));
-        },
-        .finalize = [this](std::shared_ptr<void> decoded, const assets::Manager::Request&) {
-            track(std::static_pointer_cast<navigation3d::NavMesh>(decoded));
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return std::make_shared<navigation3d::NavMesh>(navigation3d::NavMesh::decode(request.bytes, request.path)); },
+        .finalize = [this](std::shared_ptr<navigation3d::NavMesh> decoded, const assets::Manager::Request&) {
+            track(decoded);
             return decoded;
         },
-    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<navigation3d::NavMesh>(asset); }, getLifetime());
+    }, getLifetime());
     // clang-format on
 }
 

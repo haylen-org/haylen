@@ -317,7 +317,7 @@ TEST_F(MaterialTest, ReloadsItsShaderInPlace) {
     fixture.package().setFile("content/shaders/tint.shader", test::TestFiles::bytes("{}"));
     EXPECT_THROW((void)assets.reload("shaders/tint.shader"), std::invalid_argument);
     EXPECT_EQ(shader.getVersion(), 2U);
-    EXPECT_THROW((void)assets.load("shader", "shaders/tint.shader", core::Json{{"filter", "linear"}}), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load<haylen::graphics::Shader>("shader", "shaders/tint.shader", core::Json{{"filter", "linear"}}), haylen::assets::LoadError);
 }
 
 } // namespace haylen::graphics2d

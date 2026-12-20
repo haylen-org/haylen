@@ -1,6 +1,7 @@
 #include "ui/SoundLibrary.hpp"
 
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "audio/SoundData.hpp"
@@ -56,14 +57,17 @@ SoundLibrary::File& SoundLibrary::find(std::string_view path) {
 
 // A load that fails keeps its error, which every play of the sound reports, until a reload brings the sound.
 void SoundLibrary::request(const std::string& path) {
+    File& file = files.at(path);
+    file.loading = assets.loadAsync<std::shared_ptr<audio::SoundData>>("sound", path);
     // clang-format off
-    assets.loadAsync("sound", path, [this, path](std::shared_ptr<void> asset, std::string error) {
-        File& file = files.at(path);
-        file.error = std::move(error);
-        if (file.error.empty()) {
-            file.sound = audio::Sound(std::static_pointer_cast<const audio::SoundData>(asset));
+    file.loading->onDone([this, path](const assets::Handle<std::shared_ptr<audio::SoundData>>& loaded) {
+        File& done = files.at(path);
+        const assets::LoadError* failure = loaded.getError();
+        done.error = failure != nullptr ? failure->what() : std::string();
+        if (failure == nullptr) {
+            done.sound = audio::Sound(loaded.get());
         }
-    }, core::Json::object(), lifetime.getLifetime());
+    }, lifetime.getLifetime());
     // clang-format on
 }
 

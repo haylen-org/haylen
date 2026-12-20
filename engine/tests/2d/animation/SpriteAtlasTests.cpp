@@ -8,7 +8,9 @@
 #include "haylen/2d/animation/Animator.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
+#include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -109,7 +111,7 @@ TEST(SpriteAtlasTest, KeepsHashFramesInFileOrder) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(96, 8, 0xFFFFFFFFU);
     test::EngineFixture fixture({{"content/hero.json", R"({"frames": {)" + frames + R"(}, "meta": {"image": "hero.png", "frameTags": [{"name": "walk", "from": 0, "to": 11}]}})"}, {"content/hero.png", std::string(image.begin(), image.end())}});
 
-    const auto atlas = std::static_pointer_cast<SpriteAtlas>(fixture.engine().getAssets().load("atlas", "hero.json"));
+    const auto atlas = fixture.engine().getAssets().load<std::shared_ptr<SpriteAtlas>>("atlas", "hero.json");
     EXPECT_EQ(atlas->getFrameNames()[10], "hero 10");
     const Animation& walk = atlas->getAnimation("walk");
     ASSERT_EQ(walk.frames.size(), 12U);
@@ -124,24 +126,21 @@ TEST(SpriteAtlasTest, LoadsThroughAssetsAndSharesItsTexture) {
     test::EngineFixture fixture({{"content/ui/hero.json", test::SpriteAtlasFiles::kTaggedAtlas}, {"content/ui/hero.png", std::string(image.begin(), image.end())}});
     haylen::assets::Manager& assets = fixture.engine().getAssets();
 
-    const auto atlas = std::static_pointer_cast<SpriteAtlas>(assets.load("atlas", "ui/hero.json"));
+    const auto atlas = assets.load<std::shared_ptr<SpriteAtlas>>("atlas", "ui/hero.json");
     EXPECT_EQ(atlas->getTexture(), assets.load<graphics::Texture>("texture", "ui/hero.png"));
-    EXPECT_EQ(std::static_pointer_cast<SpriteAtlas>(assets.load("atlas", "ui/hero.json", {{"filter", "nearest"}})), atlas);
+    EXPECT_EQ(assets.load<std::shared_ptr<SpriteAtlas>>("atlas", "ui/hero.json", {{"filter", "nearest"}}), atlas);
 
-    std::shared_ptr<SpriteAtlas> smooth;
-    // clang-format off
-    assets.loadAsync("atlas", "ui/hero.json", [&](std::shared_ptr<void> asset, std::string) {
-        smooth = std::static_pointer_cast<SpriteAtlas>(asset);
-    }, {{"filter", "linear"}});
-    // clang-format on
-    ASSERT_TRUE(fixture.frameUntil([&] { return smooth != nullptr; }));
+    const haylen::assets::Handle<std::shared_ptr<SpriteAtlas>> loading = assets.loadAsync<std::shared_ptr<SpriteAtlas>>("atlas", "ui/hero.json", {.options = {{"filter", "linear"}}});
+    ASSERT_TRUE(fixture.frameUntil([&loading] { return loading.getState() != haylen::assets::LoadState::Loading; }));
+    const std::shared_ptr<SpriteAtlas> smooth = loading.get();
     EXPECT_NE(smooth, atlas);
     EXPECT_EQ(smooth->getTexture(), assets.load<graphics::Texture>("texture", "ui/hero.png", graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear})));
 
-    std::string error;
-    assets.loadAsync("atlas", "ui/missing.json", [&](std::shared_ptr<void>, std::string message) { error = message; });
-    ASSERT_TRUE(fixture.frameUntil([&] { return !error.empty(); }));
-    EXPECT_THROW((void)assets.load("atlas", "ui/hero.json", {{"scale", 2}}), haylen::assets::LoadError);
+    const haylen::assets::Handle<std::shared_ptr<SpriteAtlas>> missing = assets.loadAsync<std::shared_ptr<SpriteAtlas>>("atlas", "ui/missing.json");
+    ASSERT_TRUE(fixture.frameUntil([&missing] { return missing.getState() != haylen::assets::LoadState::Loading; }));
+    ASSERT_NE(missing.getError(), nullptr);
+    EXPECT_EQ(missing.getError()->getProblem(), haylen::assets::LoadError::Problem::Missing);
+    EXPECT_THROW((void)assets.load<std::shared_ptr<SpriteAtlas>>("atlas", "ui/hero.json", {{"scale", 2}}), haylen::assets::LoadError);
 }
 
 } // namespace haylen::animation2d

@@ -51,7 +51,6 @@ void TextPlugin::define(core::PluginDefinition& definition) {
 struct TextPlugin::DecodedFont {
     text::BitmapFont::Description description;
     std::vector<std::string> paths;
-    std::vector<graphics::TextureImage> images;
 };
 
 // Grid options travel as `{"characters": "ABC", "cellWidth": 8, "cellHeight": 8, "spacing": [1, 1], "margin": [0, 0], "advance": 0, "lineHeight": 0, "baseline": 0}` with the texture options of the image.
@@ -99,7 +98,6 @@ text::BitmapFont::Grid TextPlugin::readGrid(const core::Json& options) {
 }
 
 core::Json TextPlugin::normalizeGrid(const core::Json& options) {
-    core::JsonValidator::requireKnownOptions(options, {"characters", "cellWidth", "cellHeight", "spacing", "margin", "advance", "lineHeight", "baseline", "filter", "wrap"}, "grid font options");
     const text::BitmapFont::Grid grid = readGrid(options);
     core::Json normalized = graphics::TextureAssetOptions::write(graphics::TextureAssetOptions::read(graphics::TextureAssetOptions::pick(options)));
     normalized.update({{"characters", grid.characters}, {"cellWidth", core::JsonNumber::fromFloat(grid.cellWidth)}, {"cellHeight", core::JsonNumber::fromFloat(grid.cellHeight)}, {"spacing", {core::JsonNumber::fromFloat(grid.spacing.x), core::JsonNumber::fromFloat(grid.spacing.y)}}, {"margin", {core::JsonNumber::fromFloat(grid.margin.x), core::JsonNumber::fromFloat(grid.margin.y)}}, {"advance", core::JsonNumber::fromFloat(grid.advance)}, {"lineHeight", core::JsonNumber::fromFloat(grid.lineHeight)}, {"baseline", core::JsonNumber::fromFloat(grid.baseline)}});
@@ -118,72 +116,67 @@ void TextPlugin::start(core::Engine& engine) {
     graphics::Device& device = engine.getGraphics();
 
     // clang-format off
-    manager.addType<std::shared_ptr<text::Font>>({
+    manager.addType<std::shared_ptr<text::Font>, std::vector<std::uint8_t>, text::Font>({
         .name = "font",
         .extensions = {".ttf", ".otf", ".ttc"},
+        .options = {text::FontAssetOptions::kKeys.begin(), text::FontAssetOptions::kKeys.end()},
         .normalize = [](const core::Json& options) { return text::FontAssetOptions::write(text::FontAssetOptions::read(options)); },
-        .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<std::vector<std::uint8_t>>(std::move(request.bytes));
+        .decode = [](assets::Manager::Request& request) { return std::move(request.bytes); },
+        .finalize = [&device](std::vector<std::uint8_t> data, const assets::Manager::Request& request) -> std::shared_ptr<text::Font> {
+            return std::make_shared<text::TrueTypeFont>(device, std::move(data), text::FontAssetOptions::read(request.options));
         },
-        .finalize = [&device](std::shared_ptr<void> decoded, const assets::Manager::Request& request) -> std::shared_ptr<void> {
-            auto& data = *std::static_pointer_cast<std::vector<std::uint8_t>>(decoded);
-            const std::shared_ptr<text::Font> font = std::make_shared<text::TrueTypeFont>(device, std::move(data), text::FontAssetOptions::read(request.options));
-            return font;
-        },
-        .reload = [](const std::shared_ptr<void>& asset, assets::Manager::Request& request) {
-            const std::shared_ptr<text::Font> font = std::static_pointer_cast<text::Font>(asset);
+        .reload = [](const std::shared_ptr<text::Font>& font, assets::Manager::Request& request) {
             static_cast<text::TrueTypeFont&>(*font).replace(std::move(request.bytes));
         },
-    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<text::Font>(asset); }, getLifetime());
+    }, getLifetime());
 
-    // Page images of a BMFont sit next to the file and load like textures with the options of the font, so they share the texture cache.
-    manager.addType<std::shared_ptr<text::Font>>({
+    // Page images of a BMFont sit next to the file and load as textures with the options of the font, so they share the texture cache.
+    manager.addType<std::shared_ptr<text::Font>, DecodedFont, text::Font>({
         .name = "bitmapFont",
         .extensions = {".fnt"},
+        .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
         .normalize = [&manager](const core::Json& options) { return manager.normalizeOptions("texture", options); },
-        .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
-            auto decoded = std::make_shared<DecodedFont>();
-            decoded->description = text::BitmapFont::parse(request.bytes);
-            for (const std::string& page : decoded->description.pages) {
-                decoded->paths.push_back(io::Path::join(io::Path::directory(request.path), page));
-                decoded->images.push_back(graphics::TextureImage::prepare(graphics::Image::decode(request.package->readAsset(decoded->paths.back()), graphics::Image::kMaxSide, decoded->paths.back()), graphics::TextureAssetOptions::read(request.options)));
+        .decode = [](assets::Manager::Request& request) {
+            DecodedFont decoded{.description = text::BitmapFont::parse(request.bytes)};
+            for (const std::string& page : decoded.description.pages) {
+                decoded.paths.push_back(io::Path::join(io::Path::directory(request.path), page));
             }
 
             return decoded;
         },
-        .finalize = [&manager, &device](std::shared_ptr<void> result, const assets::Manager::Request& request) -> std::shared_ptr<void> {
-            const auto& decoded = *std::static_pointer_cast<DecodedFont>(result);
+        .finalize = [&manager](DecodedFont decoded, const assets::Manager::Request& request) -> std::shared_ptr<text::Font> {
             std::vector<graphics::Texture> pages;
-            for (std::size_t index = 0; index < decoded.paths.size(); ++index) {
-                const auto resource = manager.share("texture", decoded.paths[index], request.options, [&](const assets::Manager::Request& texture) {
-                    return device.createTexture(decoded.images[index], graphics::TextureAssetOptions::read(texture.options)).getResource();
-                });
-                pages.emplace_back(std::static_pointer_cast<graphics::TextureResource>(resource));
+            for (const std::string& path : decoded.paths) {
+                pages.push_back(manager.load<graphics::Texture>("texture", path, request.options));
             }
 
-            const std::shared_ptr<text::Font> font = std::make_shared<text::BitmapFont>(decoded.description, std::move(pages));
-            return font;
+            return std::make_shared<text::BitmapFont>(decoded.description, std::move(pages));
         },
-    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<text::Font>(asset); }, getLifetime());
-    manager.addType<std::shared_ptr<text::Font>>({
+        .dependencies = [](const DecodedFont& decoded, const assets::Manager::Request& request) {
+            std::vector<assets::Manager::Dependency> needed;
+            for (const std::string& path : decoded.paths) {
+                needed.push_back({.type = "texture", .path = path, .options = request.options});
+            }
+
+            return needed;
+        },
+    }, getLifetime());
+
+    // The image of a grid font loads as a texture with the texture options of the font, so it shares the texture cache. The font reads nothing of the file itself, so it takes the reader of a streamed asset and leaves the file to the texture.
+    manager.addType<std::shared_ptr<text::Font>, text::BitmapFont::Grid, text::Font>({
         .name = "gridFont",
-        .extensions = {},
+        .options = {"characters", "cellWidth", "cellHeight", "spacing", "margin", "advance", "lineHeight", "baseline", "filter", "wrap"},
         .normalize = &normalizeGrid,
-        .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
-            const graphics::Texture::Options options = graphics::TextureAssetOptions::read(graphics::TextureAssetOptions::pick(request.options));
-            return std::make_shared<graphics::TextureImage>(graphics::TextureImage::prepare(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), options));
+        .decode = [](assets::Manager::Request& request) { return readGrid(request.options); },
+        .streams = [](const core::Json&) { return true; },
+        .finalize = [&manager](text::BitmapFont::Grid grid, const assets::Manager::Request& request) -> std::shared_ptr<text::Font> {
+            const graphics::Texture page = manager.load<graphics::Texture>("texture", request.path, graphics::TextureAssetOptions::pick(request.options));
+            return std::make_shared<text::BitmapFont>(text::BitmapFont::describeGrid(grid, page.getSize()), std::vector<graphics::Texture>{page});
         },
-        .finalize = [&manager, &device](std::shared_ptr<void> result, const assets::Manager::Request& request) -> std::shared_ptr<void> {
-            const graphics::TextureImage& image = *std::static_pointer_cast<graphics::TextureImage>(result);
-            const core::Json textureOptions = graphics::TextureAssetOptions::pick(request.options);
-            const auto resource = manager.share("texture", request.path, textureOptions, [&](const assets::Manager::Request& texture) {
-                return device.createTexture(image, graphics::TextureAssetOptions::read(texture.options)).getResource();
-            });
-            const graphics::Texture page(std::static_pointer_cast<graphics::TextureResource>(resource));
-            const std::shared_ptr<text::Font> font = std::make_shared<text::BitmapFont>(text::BitmapFont::describeGrid(readGrid(request.options), page.getSize()), std::vector<graphics::Texture>{page});
-            return font;
+        .dependencies = [](const text::BitmapFont::Grid&, const assets::Manager::Request& request) {
+            return std::vector<assets::Manager::Dependency>{{.type = "texture", .path = request.path, .options = graphics::TextureAssetOptions::pick(request.options)}};
         },
-    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<text::Font>(asset); }, getLifetime());
+    }, getLifetime());
     // clang-format on
 }
 

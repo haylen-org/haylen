@@ -1,5 +1,6 @@
 #include "haylen/text/FontAssetOptions.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -12,7 +13,16 @@ namespace haylen::text {
 
 // The values convert only once they fit their types, since a number past the range of its type has no conversion.
 TrueTypeFont::Options FontAssetOptions::read(const core::Json& options) {
-    core::JsonValidator::requireKnownOptions(options, {"bakeSize", "spread", "atlasSize", "face"}, "font options");
+    if (!options.is_object()) {
+        throw std::invalid_argument("Expected font options to be a JSON object.");
+    }
+
+    for (const auto& [key, value] : options.items()) {
+        if (std::ranges::find(kKeys, key) == kKeys.end()) {
+            throw std::invalid_argument("Unknown option \"" + key + "\".");
+        }
+    }
+
     TrueTypeFont::Options result;
     result.bakeSize = readSize(options, "bakeSize", result.bakeSize);
     result.spread = readInteger(options, "spread", result.spread);

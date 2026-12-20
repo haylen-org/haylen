@@ -24,6 +24,7 @@
 #include "graphics/ShaderPackageWriter.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/2d/graphics/Material.hpp"
+#include "haylen/assets/Handle.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -834,18 +835,20 @@ TEST_F(ShaderTest, PreparesTheProgramsOfShaderAssetsThatDecodeAtOnce) {
 
     test::EngineFixture fixture(std::move(files), nullptr, portDevice());
     std::vector<graphics::Shader> loaded;
+    std::vector<assets::Handle<graphics::Shader>> loads;
     for (int file = 0; file < kFiles; ++file) {
+        const assets::Handle<graphics::Shader>& load = loads.emplace_back(fixture.engine().getAssets().loadAsync<graphics::Shader>("shader", std::format("shaders/many-{}.shader", file)));
         // clang-format off
-        fixture.engine().getAssets().loadAsync("shader", std::format("shaders/many-{}.shader", file), [&loaded](std::shared_ptr<void> asset, const std::string& error) {
-            ASSERT_TRUE(error.empty()) << error;
-            const graphics::Shader shader(std::static_pointer_cast<graphics::ShaderResource>(asset));
+        load.onDone([&loaded](const assets::Handle<graphics::Shader>& done) {
+            ASSERT_EQ(done.getError(), nullptr) << done.getError()->what();
+            const graphics::Shader& shader = done.get();
             EXPECT_EQ(shader.getResource()->decodes.size(), static_cast<std::size_t>(kPrograms));
             for (const auto& [name, decode] : shader.getResource()->decodes) {
                 decode.task.wait();
             }
 
             loaded.push_back(shader);
-        });
+        }, {});
         // clang-format on
     }
 

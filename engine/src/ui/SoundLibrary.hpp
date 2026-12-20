@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/assets/Handle.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -14,6 +15,10 @@
 
 namespace haylen::assets {
 class Manager;
+}
+
+namespace haylen::audio {
+class SoundData;
 }
 
 namespace haylen::ui {
@@ -40,9 +45,11 @@ class SoundLibrary final {
     void reload(std::string_view path);
 
   private:
+    // The sound of a file, and the load that brings it, which a reload replaces.
     struct File {
         audio::Sound sound;
         std::string error;
+        std::optional<assets::Handle<std::shared_ptr<audio::SoundData>>> loading;
     };
 
     struct Channel {

@@ -9,7 +9,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
-#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Stages.hpp"
 
 namespace haylen::plugins {
@@ -30,24 +29,22 @@ void AudioPlugin::start(core::Engine& engine) {
     types.add<audio::Mixer::AudioUnlocked>();
 
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<audio::SoundData>>({
+    engine.getAssets().addType<std::shared_ptr<audio::SoundData>, std::shared_ptr<audio::SoundData>, audio::SoundData>({
         .name = "sound",
         .extensions = {".wav", ".ogg", ".mp3", ".flac"},
-        .normalize = [](const core::Json& options) {
-            core::JsonValidator::requireKnownOptions(options, {"stream"}, "sound options");
-            return core::Json{{"stream", options.value("stream", false)}};
-        },
-        .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
+        .options = {"stream"},
+        .normalize = [](const core::Json& options) { return core::Json{{"stream", options.value("stream", false)}}; },
+        .decode = [](assets::Manager::Request& request) {
             const audio::Sound sound = request.reader ? audio::Sound::stream(std::move(request.reader)) : audio::Sound::decode(request.bytes);
             return std::const_pointer_cast<audio::SoundData>(sound.getData());
         },
-        .finalize = [](std::shared_ptr<void> decoded, const assets::Manager::Request&) { return decoded; },
+        .finalize = [](std::shared_ptr<audio::SoundData> data, const assets::Manager::Request&) { return data; },
         .streams = [](const core::Json& options) { return options.at("stream").get<bool>(); },
-        .reload = [](const std::shared_ptr<void>& asset, assets::Manager::Request& request) {
+        .reload = [](const std::shared_ptr<audio::SoundData>& data, assets::Manager::Request& request) {
             const audio::Sound fresh = request.reader ? audio::Sound::stream(std::move(request.reader)) : audio::Sound::decode(request.bytes);
-            std::static_pointer_cast<audio::SoundData>(asset)->replace(*fresh.getData());
+            data->replace(*fresh.getData());
         },
-    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<audio::SoundData>(asset); }, getLifetime());
+    }, getLifetime());
     // clang-format on
 
     audio::Mixer& output = engine.getAudio();
