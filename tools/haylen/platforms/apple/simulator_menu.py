@@ -48,7 +48,7 @@ on run arguments
     error "The menu did not mark the item."
 end run
 """
-    # The script that shows the window of the simulator that its first argument names in the submenu of the runtime that its second argument names, through the menu File > Open Simulator, which opens the window of a booted simulator that has none and brings forward one that has it. The Simulator app shows a window for a simulator that another process boots only as a side effect that it sometimes skips, so the run asks for the window. The script waits for the process of the app, which "open" only starts, and then for the window, a check each tenth of a second for at most ten seconds each, while the app shows the window within a second of the menu. A runtime whose name more than one submenu holds the simulator in, such as two builds of one version, leaves the simulator unnamed, and the script fails instead of guessing.
+    # The script that shows the window of the simulator that its first argument names in the submenu of the runtime that its second argument names, through the menu File > Open Simulator, which opens the window of a booted simulator that has none and brings forward one that has it. The Simulator app shows a window for a simulator that another process boots only as a side effect that it sometimes skips, so the run asks for the window. The script waits for the process of the app, which "open" only starts, and then for the window of the screen of the simulator, which the app names after the simulator and its runtime, while the windows of its external displays end with the name of the display, a check each tenth of a second for at most ten seconds each, while the app shows the window within a second of the menu. A runtime whose name more than one submenu holds the simulator in, such as two builds of one version, leaves the simulator unnamed, and the script fails instead of guessing.
     SHOW_SCRIPT = """
 on run arguments
     set deviceName to item 1 of arguments
@@ -72,7 +72,7 @@ on run arguments
             if (count of holders) is not 1 then error "The menu lists the simulator in " & (count of holders) & " runtimes of that name."
             click menu item deviceName of menu 1 of item 1 of holders
             repeat 100 times
-                if exists (first window whose name starts with (deviceName & " \u2013 ") and name does not end with " \u2013 CarPlay") then return
+                if exists window (deviceName & " \u2013 " & runtimeName) then return
                 delay 0.1
             end repeat
         end tell
