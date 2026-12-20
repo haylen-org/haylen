@@ -494,6 +494,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/format/StoreEntry.cpp
   src/content/format/StoreState.cpp
   src/content/HpakFileReader.cpp
+  src/content/BundledPackage.cpp
   src/content/Downloader.cpp
   src/content/HpakPackage.cpp
   src/content/HttpTransport.cpp

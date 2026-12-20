@@ -7,7 +7,7 @@ else()
 endif()
 
 haylen_port(
-  CONTRACT 29
+  CONTRACT 30
   PLATFORM test-port
   SYSTEM_API ${test_port_system_api}
   CAPABILITIES dynamicLibraries
@@ -19,6 +19,7 @@ haylen_port(
     "${CMAKE_CURRENT_LIST_DIR}/TestPortDisplays.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortRuntime.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortServices.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/TestPortStoreFiles.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortSystem.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortUserData.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortWindow.cpp"

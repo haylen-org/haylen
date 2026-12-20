@@ -46,7 +46,7 @@ The folder holds a `port.cmake`, which describes the port with one call of `hayl
 
 ```cmake
 haylen_port(
-  CONTRACT 29
+  CONTRACT 30
   PLATFORM console
   SYSTEM_API posix
   THREADS ON
@@ -195,6 +195,20 @@ Every platform, of the engine or of a port, registers the services of the capabi
 
 The platforms of the engine register their services the same way, so the table is also the map of what each platform offers.
 
+### The package that ships with the app
+
+The `openBundledPackage` of the `PlatformService` of a port opens what the console package holds with `content::BundledPackage::open` of `haylen/content/BundledPackage.hpp`, as every platform of the engine does. It takes the files of the package, the bootstrap that `content::Bootstrap::find` returns and a function that opens the files of the content store of the app by its identifier. Those files are a `content::StoreFiles` of `haylen/content/StoreFiles.hpp`, which the port writes over the storage of its console, such as a save area or a cache partition, so the content that the app downloads lands where the console lets it keep data. A release build opens its protected release there, and a Debug build plays the files as they are. The test port keeps its store in a folder of the machine with `TestPortStoreFiles`.
+
+```cpp
+std::shared_ptr<haylen::io::Package> ConsoleServices::openBundledPackage() {
+    return haylen::content::BundledPackage::open(ConsolePackage::open("app"), haylen::content::Bootstrap::find(), [](std::string_view identifier) {
+        return std::make_unique<ConsoleStoreFiles>(identifier);
+    });
+}
+```
+
+The store files have no Lua binding. A port opens the package before any engine or Lua runs, because the required content downloads while the start of the app holds, and store files of a script would carry every byte of every shard through the Lua state.
+
 The capabilities that the [plugin contract](../reference/contract.md) describes reach the engine as services of the contract instead, which the field `provisions` of `port::Services` lists, each made with `port::Provision::of` from a provider of the contract. The plugin of the runtime of the port provides them to every plugin. Every port provides `haylen.platform.System`, `haylen.platform.UserData` and `haylen.platform.SystemDisplays`, and `port::Services` refuses services without them, while a capability that the port leaves out has no provider, whose client answers with the sentence of the description.
 
 | Service | What it covers | What the engine answers without it |
@@ -331,7 +345,7 @@ The custom shaders of apps are packages too, which `haylen app shaders` compiles
 
 ## Testing a port
 
-The test port has two apps. The smoke app of `engine/tests/data/port-app` checks that the raw runtime of the port plays an app with the player of an engine tree, with its threads, its refused capabilities, its device and its sound. The end-to-end app of `tools/tests/data/test-port-app` checks that the backend of the port builds, verifies and runs an app with a file of content and the linked part of a plugin. The command `haylen engine test --port` builds the engine with the test port of `engine/tests/data/port` in `build/engine/<host>-port-<config>` and plays the smoke app on it. The test port has the platform `test-port`, a runtime that plays the app without a window, services that answer like a console without plugins, and a device of the API `port` built on `gpu::NullDevice`, which checks every call of the engine against the contract and runs the code that its shader tool wrote. The test port runs threads with the `PUMP` loop of Varn, which its frames pump, and builds the target `port` of Varn with the drivers of the desktop that need no network and an external driver of processes of its own, which starts nothing. Its services provide an audio output, which its run loop reads after each frame. The app checks the platform, the operating system and the graphics API, that `io.popen` refuses to start a program, since the test port does not allow `processes`, that `ffi.cast` of a Lua function refuses to make a callback, since it does not allow `executableMemory`, and that the module `process` runs on the external driver. It checks in a trace that its jobs run on a worker of the pools rather than on the thread of the frames, draws shapes, sprites and text until its sound plays through the output of the port with the latency of that output, and quits with the status `0`. The command `haylen engine test --port --sanitizer thread` plays the same app under ThreadSanitizer. The runtime fails a run that played no sound. It needs no SDK, so it builds on the desktops of the public repository and keeps the mechanism working for every port.
+The test port has two apps. The smoke app of `engine/tests/data/port-app` checks that the raw runtime of the port plays an app with the player of an engine tree, with its threads, its refused capabilities, its device and its sound. The end-to-end app of `tools/tests/data/test-port-app` checks that the backend of the port builds, verifies and runs an app with a file of content and the linked part of a plugin. The command `haylen engine test --port` builds the engine with the test port of `engine/tests/data/port` in `build/engine/<host>-port-<config>` and plays the smoke app on it. The test port has the platform `test-port`, a runtime that plays the app without a window, services that answer like a console without plugins, and a device of the API `port` built on `gpu::NullDevice`, which checks every call of the engine against the contract and runs the code that its shader tool wrote. The test port runs threads with the `PUMP` loop of Varn, which its frames pump, and builds the target `port` of Varn with the drivers of the desktop that need no network and an external driver of processes of its own, which starts nothing. Its services provide an audio output, which its run loop reads after each frame. They open the package of the app with `content::BundledPackage::open` and the store files of `TestPortStoreFiles`, written from the public headers alone, while the engine test `BootstrapTest.OpensItsStoreInTheFilesThatAPortGives` opens a protected release through the same call and checks that its store keeps every file in the store files it was given. The app checks the platform, the operating system and the graphics API, that `io.popen` refuses to start a program, since the test port does not allow `processes`, that `ffi.cast` of a Lua function refuses to make a callback, since it does not allow `executableMemory`, and that the module `process` runs on the external driver. It checks in a trace that its jobs run on a worker of the pools rather than on the thread of the frames, draws shapes, sprites and text until its sound plays through the output of the port with the latency of that output, and quits with the status `0`. The command `haylen engine test --port --sanitizer thread` plays the same app under ThreadSanitizer. The runtime fails a run that played no sound. It needs no SDK, so it builds on the desktops of the public repository and keeps the mechanism working for every port.
 
 ```sh
 haylen engine test --port
@@ -391,7 +405,7 @@ These steps are the same for every console:
 10. **Play real apps.** Play the test project of `samples/tests` and the sample games on the kit with a controller, and fix in the port what differs from the other platforms.
 11. **Write the console plugin.** Bring users and sign-in, achievements, the store, the saves of each user, the storage quota and the setup of controllers with their glyphs through the plugin contract, so apps reach them from Lua and C++.
 12. **Meet the requirements of the console.** Every console has rules that a game passes before release, such as how it suspends and resumes, how users sign in, where it saves, and what it shows when a controller disconnects. The runtime and the plugin carry them, so apps meet them without code of their own.
-13. **Pack the app.** The `package` operation of the backend puts the app package, or its protected release, inside the package of the console with the packaging tool of the SDK, and the runtime opens it through `Services::openBundledPackage`.
+13. **Pack the app.** The `package` operation of the backend puts the app package, or its protected release, inside the package of the console with the packaging tool of the SDK, and the runtime opens it through `content::BundledPackage::open` in its `openBundledPackage`, as [the package that ships with the app](#the-package-that-ships-with-the-app) describes.
 14. **Automate it.** Run steps 8 to 10 on private runners for every commit of Haylen that the port follows, as [continuous integration](#continuous-integration) describes.
 
 ## Other platforms

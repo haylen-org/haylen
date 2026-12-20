@@ -12,8 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "content/ReleasePackage.hpp"
 #include "haylen/content/Bootstrap.hpp"
+#include "haylen/content/BundledPackage.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Package.hpp"
@@ -200,7 +200,7 @@ std::shared_ptr<io::Package> WebServices::openBundledPackage() {
     std::string remote(address);
     std::free(address);
     // clang-format off
-    return content::ReleasePackage::openBundled(io::Package::openDirectory("/app"), content::Bootstrap::find(), [](std::string_view) { return std::make_unique<WebStoreFiles>(); }, std::move(remote));
+    return content::BundledPackage::open(io::Package::openDirectory("/app"), content::Bootstrap::find(), [](std::string_view) { return std::make_unique<WebStoreFiles>(); }, std::move(remote));
     // clang-format on
 }
 

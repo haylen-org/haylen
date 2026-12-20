@@ -7,7 +7,7 @@
 #include <string>
 
 #include "content/StoreFile.hpp"
-#include "content/StoreFiles.hpp"
+#include "haylen/content/StoreFiles.hpp"
 
 namespace haylen::content {
 

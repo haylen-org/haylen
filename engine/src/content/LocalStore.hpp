@@ -16,10 +16,10 @@
 #include <unordered_set>
 #include <vector>
 
-#include "content/StoreFiles.hpp"
 #include "content/crypto/Digest.hpp"
 #include "content/format/PartialRecord.hpp"
 #include "content/format/StoreState.hpp"
+#include "haylen/content/StoreFiles.hpp"
 
 namespace haylen::content {
 

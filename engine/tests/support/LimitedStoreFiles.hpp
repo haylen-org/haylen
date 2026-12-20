@@ -5,7 +5,7 @@
 #include <memory>
 
 #include "content/FolderStoreFiles.hpp"
-#include "content/StoreFiles.hpp"
+#include "haylen/content/StoreFiles.hpp"
 
 namespace haylen::test {
 

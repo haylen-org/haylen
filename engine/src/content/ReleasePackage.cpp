@@ -60,23 +60,6 @@ std::unique_ptr<ReleasePackage> ReleasePackage::open(std::shared_ptr<const io::P
     return package;
 }
 
-std::shared_ptr<io::Package> ReleasePackage::openBundled(std::shared_ptr<io::Package> files, const Bootstrap* bootstrap, std::function<std::unique_ptr<StoreFiles>(std::string_view identifier)> openStore, std::string remoteAddress) {
-    // A build with the keys of its app plays only its protected release, so plain files in its place never run.
-    if (bootstrap != nullptr && !files->exists(kAppManifestFile)) {
-        throw Error(Error::Code::MissingManifest, "This build of the app plays only its protected release, and the release is missing or damaged. Install the app again.");
-    }
-
-    if (!files->exists(kAppManifestFile)) {
-        return files;
-    }
-
-    if (bootstrap == nullptr) {
-        throw Error(Error::Code::KeyUnavailable, "The app ships a protected release, and this build holds no keys to open it. Build the app with \"haylen app build --config Release\", which compiles the keys of the app into it.");
-    }
-
-    return open(std::move(files), *bootstrap, std::move(openStore), std::move(remoteAddress));
-}
-
 std::shared_ptr<const KeyRing> ReleasePackage::getKeys() const {
     const std::scoped_lock lock(keys->mutex);
     return keys->ring;
