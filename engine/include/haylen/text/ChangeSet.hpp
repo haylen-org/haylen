@@ -16,7 +16,7 @@ class ChangeSet final {
     struct Change {
         std::size_t from = 0;
         std::size_t to = 0;
-        std::string text;
+        std::string text{};
 
         friend bool operator==(const Change&, const Change&) = default;
     };
