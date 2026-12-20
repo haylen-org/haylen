@@ -209,7 +209,7 @@ UIKit and TalkBack have no role for a menu item, so an item of a menu reads as a
 
 ARIA makes the children of a button, a check box, a switch, a radio button, a tab, a slider, a progress bar and an image presentational, so a screen reader reads such an element as one, and its children are not elements of their own on the web.
 
-On the web, the mirror moves an element among its siblings or to another parent with `moveBefore` of the DOM, which keeps the focus of the page on an element that moves. Chrome and Edge from version 133 and Firefox from version 144 have it. Safari on macOS and iOS and older versions of the other browsers lack it, so there the mirror moves the other siblings around the element with the focus, which keeps it, while an element with the focus that moves to another parent loses the focus of the page, and the screen reader takes it again from the next element it reads. The mirror never gives the focus back by itself, since a focus that the page moves on its own would make the screen reader speak again.
+On the web, the mirror moves an element among its siblings or to another parent with `moveBefore` of the DOM, which keeps the focus of the page on an element that moves. Chrome and Edge from version 133 and Firefox from version 144 have it. Safari on macOS and iOS and older versions of the other browsers lack it, so there the mirror moves the other siblings around the element with the focus, which keeps it, while an element with the focus that moves to another parent loses the focus of the page, which goes back to the body of the page. The mirror never gives the focus back by itself, since a focus that the page moves on its own would make the screen reader speak again.
 
 ## What follows the settings
 
