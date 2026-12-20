@@ -8,6 +8,7 @@
 #include "content/FolderStoreFiles.hpp"
 #include "content/ReleasePackage.hpp"
 #include "haylen/content/Bootstrap.hpp"
+#include "haylen/content/BundledPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/ClipboardService.hpp"
@@ -99,7 +100,7 @@ std::shared_ptr<io::Package> AndroidServices::openBundledPackage() {
     AAssetManager* manager = &AndroidContext::getAssets();
     const AndroidAssetReader::Handle manifest(AAssetManager_open(manager, ("app/" + std::string(content::ReleasePackage::kAppManifestFile)).c_str(), AASSET_MODE_UNKNOWN), &AAsset_close);
     if (manifest != nullptr) {
-        return content::ReleasePackage::openBundled(AndroidAssetPackage::openFlat(manager, "app"), content::Bootstrap::find(), [](std::string_view identifier) { return std::make_unique<content::FolderStoreFiles>(getContentStoreDirectory(identifier)); });
+        return content::BundledPackage::open(AndroidAssetPackage::openFlat(manager, "app"), content::Bootstrap::find(), [](std::string_view identifier) { return std::make_unique<content::FolderStoreFiles>(getContentStoreDirectory(identifier)); });
     }
 
     return AndroidAssetPackage::openIndexed(manager, "app");

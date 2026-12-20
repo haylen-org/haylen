@@ -2,21 +2,28 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <future>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
 #include "content/BytecodeCompiler.hpp"
+#include "content/LocalStore.hpp"
 #include "content/ReleasePackage.hpp"
+#include "content/format/StoreState.hpp"
 #include "haylen/content/Bootstrap.hpp"
+#include "haylen/content/BundledPackage.hpp"
 #include "haylen/content/EmbeddedKeyProvider.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/StoreFiles.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "support/ReleaseFixture.hpp"
@@ -31,6 +38,71 @@ class BootstrapTest : public ::testing::Test {
     struct KeyRead {
         std::future<std::shared_ptr<const haylen::content::KeyRing>> keys;
         std::promise<bool> readable;
+    };
+
+    // The files of a content store that a port keeps in memory, written from the public headers alone, which keep every file that the store reads and writes.
+    class MemoryStoreFiles final : public haylen::content::StoreFiles {
+      public:
+        explicit MemoryStoreFiles(std::map<std::string, std::vector<std::uint8_t>>& storage) : files(storage) {}
+
+        [[nodiscard]] std::optional<std::vector<std::uint8_t>> read(const std::string& name) const override {
+            const auto found = files.find(name);
+            return found == files.end() ? std::nullopt : std::optional(found->second);
+        }
+
+        void write(const std::string& name, std::span<const std::uint8_t> bytes) override {
+            files[name].assign(bytes.begin(), bytes.end());
+        }
+
+        std::uint64_t append(const std::string& name, std::span<const std::uint8_t> bytes) override {
+            std::vector<std::uint8_t>& file = files[name];
+            const std::uint64_t offset = file.size();
+            file.insert(file.end(), bytes.begin(), bytes.end());
+            return offset;
+        }
+
+        void sync(const std::string&) override {}
+
+        void truncate(const std::string& name, std::uint64_t size) override {
+            files[name].resize(size);
+        }
+
+        void remove(const std::string& name) override {
+            files.erase(name);
+        }
+
+        [[nodiscard]] std::uint64_t getSize(const std::string& name) const override {
+            const auto found = files.find(name);
+            return found == files.end() ? 0 : found->second.size();
+        }
+
+        [[nodiscard]] std::vector<std::string> list(const std::string& folder) const override {
+            std::vector<std::string> names;
+            const std::string prefix = folder + "/";
+            for (const auto& [name, bytes] : files) {
+                if (name.starts_with(prefix) && name.find('/', prefix.size()) == std::string::npos) {
+                    names.push_back(name.substr(prefix.size()));
+                }
+            }
+
+            return names;
+        }
+
+        void readRange(const std::string& name, std::uint64_t offset, std::span<std::uint8_t> target) const override {
+            const auto found = files.find(name);
+            if (found == files.end() || offset + target.size() > found->second.size()) {
+                throw haylen::content::Error(haylen::content::Error::Code::CacheCorrupt, "The file \"" + name + "\" of the store ends before the range.");
+            }
+
+            std::ranges::copy(std::span(found->second).subspan(offset, target.size()), target.begin());
+        }
+
+        [[nodiscard]] std::uint64_t getAvailableSpace() const override {
+            return std::uint64_t{1} << 30U;
+        }
+
+      private:
+        std::map<std::string, std::vector<std::uint8_t>>& files;
     };
 
     static constexpr std::chrono::seconds kAnswerTimeout{10};
@@ -118,21 +190,46 @@ TEST_F(BootstrapTest, OpensTheReleaseOfItsApp) {
 
     // A development build ships the package itself, which opens as it is with or without a bootstrap.
     const auto plain = std::make_shared<haylen::io::MemoryPackage>("plain", std::map<std::string, std::vector<std::uint8_t>>{{"haylen.json", test::TestFiles::bytes("{}")}});
-    EXPECT_EQ(haylen::content::ReleasePackage::openBundled(plain, nullptr), plain);
+    EXPECT_EQ(haylen::content::BundledPackage::open(plain, nullptr), plain);
     const haylen::content::Bootstrap bootstrap = makeBootstrap();
     const std::shared_ptr<haylen::io::Package> folder = haylen::io::Package::openDirectory(release.getFolder());
-    EXPECT_TRUE(haylen::content::ReleasePackage::openBundled(folder, &bootstrap)->isLuaBytecode("source/main.lua"));
+    EXPECT_TRUE(haylen::content::BundledPackage::open(folder, &bootstrap)->isLuaBytecode("source/main.lua"));
+}
+
+// A port opens the release that ships with its app through the public API, with the files of a content store of its own, which every file of the store goes through.
+TEST_F(BootstrapTest, OpensItsStoreInTheFilesThatAPortGives) {
+    std::map<std::string, std::vector<std::uint8_t>> storage;
+    std::string openedFor;
+    const haylen::content::Bootstrap bootstrap = makeBootstrap();
+    // clang-format off
+    const std::shared_ptr<haylen::io::Package> package = haylen::content::BundledPackage::open(haylen::io::Package::openDirectory(release.getFolder()), &bootstrap, [&](std::string_view identifier) {
+        openedFor = identifier;
+        return std::make_unique<MemoryStoreFiles>(storage);
+    });
+    // clang-format on
+    EXPECT_EQ(openedFor, test::ReleaseFixture::kIdentifier);
+    EXPECT_EQ(package->readAssetText("data/config.json"), R"({"level": 3})");
+
+    const auto* opened = dynamic_cast<const haylen::content::ReleasePackage*>(package.get());
+    ASSERT_NE(opened, nullptr);
+    ASSERT_NE(opened->getStore(), nullptr);
+    const haylen::content::Digest shard(test::ReleaseFixture::makeKey(9));
+    const std::vector<std::uint8_t> index = test::TestFiles::bytes("index");
+    opened->getStore()->writeShardIndex(shard, index);
+    opened->getStore()->commit([](haylen::content::StoreState&) {});
+    EXPECT_EQ(opened->getStore()->readShardIndex(shard), index);
+    EXPECT_FALSE(storage.empty()) << "The store keeps its files in the files that the port gave.";
 }
 
 // A release build never plays plain files that someone put in the place of its release.
 TEST_F(BootstrapTest, RefusesPlainFilesInThePlaceOfItsRelease) {
     const auto plain = std::make_shared<haylen::io::MemoryPackage>("plain", std::map<std::string, std::vector<std::uint8_t>>{{"haylen.json", test::TestFiles::bytes("{}")}, {"source/main.lua", test::TestFiles::bytes("print('swapped')")}});
     const haylen::content::Bootstrap bootstrap = makeBootstrap();
-    expectCode(haylen::content::Error::Code::MissingManifest, [&] { (void)haylen::content::ReleasePackage::openBundled(plain, &bootstrap); });
+    expectCode(haylen::content::Error::Code::MissingManifest, [&] { (void)haylen::content::BundledPackage::open(plain, &bootstrap); });
 }
 
 TEST_F(BootstrapTest, RefusesReleasesItHasNoKeysFor) {
-    expectCode(haylen::content::Error::Code::KeyUnavailable, [&] { (void)haylen::content::ReleasePackage::openBundled(haylen::io::Package::openDirectory(release.getFolder()), nullptr); });
+    expectCode(haylen::content::Error::Code::KeyUnavailable, [&] { (void)haylen::content::BundledPackage::open(haylen::io::Package::openDirectory(release.getFolder()), nullptr); });
 
     haylen::content::Bootstrap damaged = makeBootstrap();
     haylen::content::EmbeddedKeyProvider::SealedKey sealed = haylen::content::EmbeddedKeyProvider::seal(getKeyId(), test::ReleaseFixture::makeKey(1));

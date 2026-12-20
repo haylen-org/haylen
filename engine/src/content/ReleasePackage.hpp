@@ -16,12 +16,12 @@
 #include "content/HpakPackage.hpp"
 #include "content/LocalStore.hpp"
 #include "content/ShardSet.hpp"
-#include "content/StoreFiles.hpp"
 #include "content/crypto/KeyRing.hpp"
 #include "content/crypto/VerifyingKey.hpp"
 #include "content/format/Catalog.hpp"
 #include "content/format/Manifest.hpp"
 #include "haylen/content/Bootstrap.hpp"
+#include "haylen/content/StoreFiles.hpp"
 #include "haylen/io/Package.hpp"
 
 namespace haylen::content {
@@ -54,9 +54,6 @@ class ReleasePackage final : public io::Package {
 
     // Opens a release with what the bootstrap of the app holds: the content keys of its provider, which the key ring derives its subkeys from before they are wiped, the public keys it trusts, and its app, build and profile, and with the local store in the files given, when any. A store that the device refuses to open leaves the release without one, which plays the content that ships with the app. Throws `KeyUnavailable` when the provider cannot give a key it lists, and keeps the provider for the keys that later content needs.
     [[nodiscard]] static std::unique_ptr<ReleasePackage> open(std::shared_ptr<const io::Package> files, const Bootstrap& bootstrap, std::function<std::unique_ptr<StoreFiles>(std::string_view identifier)> openStore = {}, std::string remoteAddress = {});
-
-    // Opens the package that ships with an app: the protected release, with the bootstrap that the release build of the app compiled in, when the files hold an app manifest, or else the files themselves, which development builds ship. Throws `KeyUnavailable` for a release in a build without a bootstrap.
-    [[nodiscard]] static std::shared_ptr<io::Package> openBundled(std::shared_ptr<io::Package> files, const Bootstrap* bootstrap, std::function<std::unique_ptr<StoreFiles>(std::string_view identifier)> openStore = {}, std::string remoteAddress = {});
 
     // The name of the manifest file of a domain in a release.
     [[nodiscard]] static std::string_view getManifestFile(Manifest::Domain domain) noexcept;

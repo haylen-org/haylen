@@ -15,8 +15,8 @@
 #include <utility>
 
 #include "content/FolderStoreFiles.hpp"
-#include "content/ReleasePackage.hpp"
 #include "haylen/content/Bootstrap.hpp"
+#include "haylen/content/BundledPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
@@ -198,7 +198,7 @@ std::shared_ptr<io::Package> AppleServices::openBundledPackage() {
             files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openDirectory(packs)});
         }
 #endif
-        return content::ReleasePackage::openBundled(std::move(files), content::Bootstrap::find(), [](std::string_view identifier) { return std::make_unique<content::FolderStoreFiles>(getContentStoreDirectory(identifier)); });
+        return content::BundledPackage::open(std::move(files), content::Bootstrap::find(), [](std::string_view identifier) { return std::make_unique<content::FolderStoreFiles>(getContentStoreDirectory(identifier)); });
     }
 
     return io::Package::open(folder.string() + ".zip");
