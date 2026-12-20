@@ -16,8 +16,10 @@
 #include <vector>
 
 #include "haylen/assets/GroupManifest.hpp"
+#include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -32,7 +34,6 @@ class PackageReader;
 
 namespace haylen::core {
 class EventBus;
-class JobSystem;
 } // namespace haylen::core
 
 namespace haylen::assets {
@@ -158,12 +159,46 @@ class Manager final {
     std::shared_ptr<void> share(std::string_view type, std::string_view path, const core::Json& options, const std::function<std::shared_ptr<void>(const Request&)>& make);
     // Loads in the background and calls back on the frame thread with the asset or the error message, unless the owner ended by then. The asynchronous loads and reads below take an owner the same way.
     void loadAsync(std::string_view type, std::string_view path, Callback callback, const core::Json& options = core::Json::object(), core::Lifetime owner = {});
-    template <typename T> void loadAsync(std::string_view type, std::string_view path, std::function<void(T, std::string)> callback, const core::Json& options = core::Json::object(), core::Lifetime owner = {}) {
+
+    // The options of a load in the background: the options of its type, and a cancellation, the lifetime of an owner whose end gives the load up and fails its handle with `LoadError::Problem::Cancelled` on the frame thread at once.
+    struct AsyncOptions {
+        core::Json options = core::Json::object();
+        core::Lifetime cancellation{};
+    };
+
+    // Loads in the background as the value that the type hands out, and returns the handle of the load. Throws a `LoadError` at once for a type or options that cannot load.
+    template <typename T> [[nodiscard]] Handle<T> loadAsync(std::string_view type, std::string_view path, AsyncOptions options = {}) {
+        const std::shared_ptr<const View<T>> view = getView<T>(type);
+        auto shared = std::make_shared<typename Handle<T>::Shared>();
+        shared->jobs = &jobs;
+        const std::weak_ptr<typename Handle<T>::Shared> weak = shared;
+        Request request = makeRequest(type, path, options.options);
+        const std::string loaded = request.path;
+
         // clang-format off
-        loadAsync(type, path, [view = getView<T>(type), callback = std::move(callback)](const std::shared_ptr<void>& asset, std::string error) {
-            callback(asset ? (*view)(asset) : T{}, std::move(error));
-        }, options, std::move(owner));
+        const auto isWaiting = [weak] {
+            const auto state = weak.lock();
+            return state != nullptr && state->state == LoadState::Loading;
+        };
+        const auto done = [weak, view](const std::shared_ptr<void>& asset, const std::optional<LoadError>& error) {
+            const auto state = weak.lock();
+            if (state == nullptr || state->state != LoadState::Loading) {
+                return;
+            }
+
+            const Handle<T> handle(state);
+            handle.settle(asset ? std::optional<T>((*view)(asset)) : std::nullopt, error);
+        };
+        const auto cancel = [weak, loaded] {
+            const auto state = weak.lock();
+            if (state != nullptr && state->state == LoadState::Loading) {
+                Handle<T>(state).settle(std::nullopt, LoadError(LoadError::Problem::Cancelled, "The load of the asset \"" + loaded + "\" was cancelled before it finished."));
+            }
+        };
         // clang-format on
+        shared->cancelling = core::ScopedConnection(options.cancellation.onEnd([frame = &jobs, cancel] { frame->postToFrame(cancel); }));
+        startLoad(std::move(request), {.done = done, .isWanted = isWaiting});
+        return Handle<T>(std::move(shared));
     }
 
     [[nodiscard]] std::string text(std::string_view path) const;
@@ -285,8 +320,14 @@ class Manager final {
     // What a load hands the parts of the manager that wait for it: the asset, or the error that ended the load.
     using Done = std::function<void(std::shared_ptr<void>, const std::optional<LoadError>&)>;
 
+    // A part that waits for a load, and whether it still wants it, which a handle that went away or a group that unloaded no longer does. A waiter without `isWanted` always wants the load.
+    struct Waiter {
+        Done done;
+        std::function<bool()> isWanted{};
+    };
+
     struct Pending {
-        std::vector<Done> callbacks;
+        std::vector<Waiter> waiters;
     };
 
     // A cached asset with the type, path and options it was loaded with, so a changed file finds every asset read from it.
@@ -319,7 +360,10 @@ class Manager final {
     [[nodiscard]] std::shared_ptr<void> findCached(const std::string& key) const;
     [[nodiscard]] std::vector<GroupManifest::Entry> expand(const std::vector<GroupManifest::Entry>& entries) const;
     void readAsync(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback);
-    void startLoad(Request request, Done callback);
+    void startLoad(Request request, Waiter waiter);
+
+    // Whether a part still waits for the load of the key, so a load that nothing wants is given up before its asset is made.
+    [[nodiscard]] bool isWanted(const std::string& key) const;
     void readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source);
 
     // Queues a decoded asset for its finalizer once the assets it needs are loaded.

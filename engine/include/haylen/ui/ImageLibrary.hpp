@@ -5,10 +5,12 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 
+#include "haylen/assets/Handle.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -86,9 +88,11 @@ class ImageLibrary final {
     // Marks this frame as one that asked for a picture with nothing to draw yet.
     void markWaiting() noexcept;
 
+    // A picture file, with the handle of its load until the load ends.
     struct File {
         graphics::Texture texture;
         std::string error;
+        std::optional<assets::Handle<graphics::Texture>> load{};
     };
 
     struct Raster {
@@ -100,6 +104,7 @@ class ImageLibrary final {
     struct Vector {
         graphics::VectorImage image;
         std::string error{};
+        std::optional<assets::Handle<graphics::VectorImage>> load{};
         std::map<int, Raster> rasters{};
         std::set<int> pending{};
     };

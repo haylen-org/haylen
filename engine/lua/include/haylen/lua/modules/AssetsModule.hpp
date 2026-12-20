@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -7,8 +8,11 @@
 #include <unordered_map>
 #include <utility>
 
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/Module.hpp"
 #include "haylen/lua/Promise.hpp"
 
@@ -38,15 +42,19 @@ class AssetsModule final : public Module {
             .load = [push](lua_State* L, haylen::assets::Manager& assets, std::string_view name, std::string_view path, const haylen::core::Json& options) {
                 (*push)(L, assets.load<T>(name, path, options));
             },
-            .loadAsync = [push](haylen::assets::Manager& assets, std::string_view name, std::string_view path, const haylen::core::Json& options, Promise promise) {
-                assets.loadAsync<T>(name, path, [push, promise](T asset, std::string error) {
-                    if (!error.empty()) {
-                        promise.reject(std::move(error));
+            .loadAsync = [this, push](haylen::assets::Manager& assets, std::string_view name, std::string_view path, const haylen::core::Json& options, Promise promise) {
+                const std::uint64_t id = ++lastLoad;
+                const haylen::assets::Handle<T> handle = assets.loadAsync<T>(name, path, {.options = options});
+                loading.insert_or_assign(id, std::make_shared<const haylen::assets::Handle<T>>(handle));
+                handle.onDone([this, id, push, promise](const haylen::assets::Handle<T>& done) {
+                    loading.erase(id);
+                    if (const haylen::assets::LoadError* error = done.getError()) {
+                        promise.reject(error->what());
                         return;
                     }
 
-                    promise.resolveWith([push, asset = std::move(asset)](lua_State* state) { (*push)(state, asset); });
-                }, options);
+                    promise.resolveWith([push, asset = done.get()](lua_State* state) { (*push)(state, asset); });
+                }, lifetime.getLifetime());
             },
         });
         // clang-format on
@@ -67,6 +75,11 @@ class AssetsModule final : public Module {
     [[nodiscard]] const Form& getForm(std::string_view type) const;
 
     std::unordered_map<std::string, Form> forms;
+
+    // The handles of the loads that Lua waits for, which keep each load going until it ends.
+    std::unordered_map<std::uint64_t, std::shared_ptr<const void>> loading;
+    std::uint64_t lastLoad = 0;
+    haylen::core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::lua::modules

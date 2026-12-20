@@ -606,8 +606,17 @@ A release keeps the files of an app away from the common ways of taking them: br
 
 C++ code reaches the same loading through the engine.
 
-- The call `engine.getAssets()` returns the `assets::Manager`, with `load`, `loadAsync`, `defineGroups`, `preload`, `unloadGroup` and `setUploadBudget`. The typed `load<T>` and `loadAsync<T>` hand out the value of the asset type, such as `assets.load<graphics::Texture>("texture", "images/hero.png")`, and throw for a type that makes another kind of object. A plugin adds a type of its own with `addType<T>(type, view, owner)` and changes how a type of another plugin loads with `replaceType<T>`, which names the type it replaces and ends with its owner. A loader that reads files of its own, such as the files beside a glTF model, brings them with `acquireAsync(paths, callback)`, which calls back on the frame thread with an error, empty once every file is on the device, and at once when they are there already, and a synchronous reader guards each file with `requireLocal(path)`, which throws for a file that is not on the device yet.
-- A load that fails throws an `assets::LoadError`, whose `getProblem()` tells why: `UnknownType`, `OtherKind`, `Options`, `Missing`, `NotLocal`, `Download`, `Unreadable`, `Creation` or `TypeRemoved`. Its message names the asset and says what to do.
+- The call `engine.getAssets()` returns the `assets::Manager`, with `load`, `loadAsync`, `defineGroups`, `preload`, `unloadGroup` and `setUploadBudget`. The typed `load<T>` hands out the value of the asset type, such as `assets.load<graphics::Texture>("texture", "images/hero.png")`. The typed `loadAsync<T>` returns an `assets::Handle<T>`, which tells the `LoadState` of the load with `getState()`, hands out the asset with `get()` or the reason it failed with `getError()`, and calls back once the load ends with `onDone(callback, owner)`, which returns a `Connection`. A handle holds the asset while it lives, and the load is given up once its last handle goes before it ends, so no callback runs and nothing stays in the cache. The `cancellation` of its options is the lifetime of an owner whose end fails the handle with `LoadError::Problem::Cancelled` on the frame thread as soon as it ends, through `Lifetime::onEnd`, even while the asset still decodes on the pool, and the decoded asset is then given up. A plugin adds a type of its own with `addType<T>(type, view, owner)` and changes how a type of another plugin loads with `replaceType<T>`, which names the type it replaces and ends with its owner. A loader that reads files of its own, such as the files beside a glTF model, brings them with `acquireAsync(paths, callback)`, which calls back on the frame thread with an error, empty once every file is on the device, and at once when they are there already, and a synchronous reader guards each file with `requireLocal(path)`, which throws for a file that is not on the device yet.
+```cpp
+const haylen::assets::Handle<haylen::graphics::Texture> hero = engine.getAssets().loadAsync<haylen::graphics::Texture>("texture", "images/hero.png", {.cancellation = level.getLifetime()});
+hero.onDone([this](const haylen::assets::Handle<haylen::graphics::Texture>& done) {
+    if (done.getState() == haylen::assets::LoadState::Ready) {
+        sprite.setTexture(done.get());
+    }
+}, lifetime.getLifetime());
+```
+
+- A load that fails throws an `assets::LoadError`, whose `getProblem()` tells why: `UnknownType`, `OtherKind`, `Options`, `Missing`, `NotLocal`, `Download`, `Unreadable`, `Creation`, `TypeRemoved` or `Cancelled`. Its message names the asset and says what to do.
 
 ```cpp
 try {
