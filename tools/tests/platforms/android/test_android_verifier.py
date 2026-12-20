@@ -36,8 +36,8 @@ class AndroidVerifierTest:
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: {"activity": {"dev.haylen.HaylenActivity"}})
         verifier = AndroidVerifier(fixture.context)
 
-        whole = AndroidVerifierTest.product(fixture, app, [f"lib/{abi}/lib{name}.so" for abi in ("arm64-v8a", "x86_64") for name in ("haylen", "physics")])
-        lacking = AndroidVerifierTest.product(fixture, app, ["lib/arm64-v8a/libhaylen.so", "lib/arm64-v8a/libphysics.so", "lib/x86_64/libhaylen.so"])
+        whole = AndroidVerifierTest.product(fixture, app, [f"lib/{abi}/lib{name}.so" for abi in ("arm64-v8a", "x86_64") for name in ("haylen-app", "physics")])
+        lacking = AndroidVerifierTest.product(fixture, app, ["lib/arm64-v8a/libhaylen-app.so", "lib/arm64-v8a/libphysics.so", "lib/x86_64/libhaylen-app.so"])
 
         assert verifier.verify(whole).passed
         report = verifier.verify(lacking)
@@ -52,7 +52,7 @@ class AndroidVerifierTest:
         (plugin / "android" / "src" / "main" / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
         merged = {"activity": {"dev.haylen.HaylenActivity"}}
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: merged)
-        product = AndroidVerifierTest.product(fixture, app, [f"lib/{abi}/libhaylen.so" for abi in ("arm64-v8a", "x86_64")])
+        product = AndroidVerifierTest.product(fixture, app, [f"lib/{abi}/libhaylen-app.so" for abi in ("arm64-v8a", "x86_64")])
 
         checks = AndroidVerifierTest.outcomes(AndroidVerifier(fixture.context).verify(product))["manifest"]
 
@@ -69,7 +69,7 @@ class AndroidVerifierTest:
         merged = {"activity": {"dev.haylen.HaylenActivity"}}
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: merged)
         verifier = AndroidVerifier(fixture.context)
-        libraries = [f"lib/{abi}/libhaylen.so" for abi in ("arm64-v8a", "x86_64")]
+        libraries = [f"lib/{abi}/libhaylen-app.so" for abi in ("arm64-v8a", "x86_64")]
 
         without_class = fixture.app({"plugins": {"links": {}}}, "without-class")
         fixture.plugin(without_class, "links", {})
@@ -89,20 +89,20 @@ class AndroidVerifierTest:
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: {"activity": {"dev.haylen.HaylenActivity"}})
         verifier = AndroidVerifier(fixture.context)
         abis = ("arm64-v8a", "armeabi-v7a")
-        entries = [f"lib/{abi}/libhaylen.so" for abi in abis]
+        entries = [f"lib/{abi}/libhaylen-app.so" for abi in abis]
 
-        whole = {"lib/armeabi-v7a/libhaylen.so": NativeBinaries.elf(AndroidFixture.NATIVES, wide=False)}
+        whole = {"lib/armeabi-v7a/libhaylen-app.so": NativeBinaries.elf(AndroidFixture.NATIVES, wide=False)}
         assert AndroidVerifierTest.outcomes(verifier.verify(AndroidVerifierTest.product(fixture, app, entries, whole, abis)))["natives"] == [
-            ("passed", 'The library "libhaylen.so" defines the JNI functions of every native method of the engine for "arm64-v8a", "armeabi-v7a".')
+            ("passed", 'The library "libhaylen-app.so" defines the JNI functions of every native method of the engine for "arm64-v8a", "armeabi-v7a".')
         ]
 
         # The library of the release that dropped the JNI functions of the runtime still needed them and defined only the entry of GameActivity.
-        dropped = {"lib/armeabi-v7a/libhaylen.so": NativeBinaries.elf(["Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"], needed=AndroidFixture.NATIVES, wide=False)}
+        dropped = {"lib/armeabi-v7a/libhaylen-app.so": NativeBinaries.elf(["Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"], needed=AndroidFixture.NATIVES, wide=False)}
         report = verifier.verify(AndroidVerifierTest.product(fixture, app, entries, dropped, abis))
         assert not report.passed
         assert AndroidVerifierTest.outcomes(report)["natives"] == [
             (
                 "failed",
-                'The library "lib/armeabi-v7a/libhaylen.so" lacks the JNI functions of 2 native methods of the engine, such as "JNI_OnLoad", "dev.haylen.HaylenActivity.nativeTelevision", so the app crashes as soon as Java calls one. Build the app again, and the engine SDK with "haylen sdk build --target android" when the library still lacks them.',
+                'The library "lib/armeabi-v7a/libhaylen-app.so" lacks the JNI functions of 2 native methods of the engine, such as "JNI_OnLoad", "dev.haylen.HaylenActivity.nativeTelevision", so the app crashes as soon as Java calls one. Build the app again, and the engine SDK with "haylen sdk build --target android" when the library still lacks them.',
             )
         ]
