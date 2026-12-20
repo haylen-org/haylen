@@ -47,6 +47,7 @@ public final class HaylenBridge {
 
     // Thrown by a handler to fail its call with a code and data.
     public static final class Failure extends Exception {
+        private static final long serialVersionUID = 1L;
         private final String code;
         private final transient Object data;
 

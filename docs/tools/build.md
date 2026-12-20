@@ -329,6 +329,8 @@ The folder `engine/platform/android` is a Gradle project with five modules. The 
 - `HaylenBridge` for the platform bridge, and the host of the Android parts of [plugins](../platform/plugins.md#the-android-part): `HaylenPluginProvider`, which loads them when the process starts, `HaylenPlugin`, `HaylenPluginContext`, `HaylenRequirements`, `HaylenOverlay` with its `HaylenPlacement`, the screens of plugins with `HaylenScreens` and `HaylenScreen`, and the streams `HaylenVideoStream` and `HaylenAudioStream`.
 - The splash themes, the R8 rules for the classes that C++ calls by name, the Kotlin HTTP transport of Varn and the Java class of its data views.
 
+Its Java and the Java of its tests compile with every warning of `javac` on, through `-Xlint:all`, and `-Werror` fails the build on any of them.
+
 The manifest of `haylen` declares only the OpenGL ES 3 requirement, with no permission and no component. So the permissions, the back policy and the components that only some apps want never reach an app through it. The other modules each depend on `haylen` as an API:
 
 - `haylen-plugins` holds only a manifest, which declares `HaylenPluginProvider` for the modules of plugins.

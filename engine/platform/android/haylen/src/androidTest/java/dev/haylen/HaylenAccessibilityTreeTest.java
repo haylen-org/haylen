@@ -69,8 +69,10 @@ public class HaylenAccessibilityTreeTest {
         assertNotNull(moved);
         assertEquals("Start the camera", moved.getContentDescription().toString());
         Rect bounds = new Rect();
-        moved.getBoundsInParent(bounds);
-        assertEquals(60, bounds.top);
+        moved.getBoundsInScreen(bounds);
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        assertEquals(location[1] + 60, bounds.top);
 
         update(element(5, "Checks", 0, 0), element(8, "Start the front camera", 60, 0));
         assertNull(node(camera));

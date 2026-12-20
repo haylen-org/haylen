@@ -38,6 +38,11 @@ android {
     }
 }
 
+// Every warning of javac fails the build of the library and of its tests.
+tasks.withType<JavaCompile>().configureEach {
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+}
+
 // The class `HaylenActivity` extends `GameActivity`, whose native side the engine links into the library of every app from the AAR of the same version, so no other version of its Java classes may reach an app. The class `GameActivity` extends `AppCompatActivity`, and its POM declares no dependencies, so AppCompat, the activity library and core come from here.
 dependencies {
     api("androidx.games:games-activity") {
