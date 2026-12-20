@@ -6,7 +6,6 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
-#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Stages.hpp"
 
 namespace haylen::plugins {
@@ -20,18 +19,15 @@ void Nodes2DPlugin::define(core::PluginDefinition& definition) {
 
 void Nodes2DPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<nodes2d::Prefab>>({
+    engine.getAssets().addType<std::shared_ptr<nodes2d::Prefab>, std::shared_ptr<nodes2d::Prefab>, nodes2d::Prefab>({
         .name = "prefab",
         .extensions = {".prefab"},
-        .normalize = [](const core::Json& options) {
-            core::JsonValidator::requireKnownOptions(options, {}, "Prefab options");
-            return core::Json::object();
-        },
-        .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) {
             return std::make_shared<nodes2d::Prefab>(nodes2d::Prefab::parse(core::Json::parse(request.bytes.begin(), request.bytes.end())));
         },
-        .finalize = [](std::shared_ptr<void> decoded, const assets::Manager::Request&) { return decoded; },
-    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<nodes2d::Prefab>(asset); }, getLifetime());
+        .finalize = [](std::shared_ptr<nodes2d::Prefab> decoded, const assets::Manager::Request&) { return decoded; },
+    }, getLifetime());
     // clang-format on
 }
 

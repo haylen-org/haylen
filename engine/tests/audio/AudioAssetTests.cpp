@@ -21,10 +21,10 @@ TEST_F(AudioAssetTest, LoadsSoundsThroughTheAssetManager) {
     assets::Manager& assets = fixture.engine().getAssets();
 
     EXPECT_EQ(assets.getTypeForPath("sfx/hit.wav"), "sound");
-    const auto decoded = assets.load("sound", "sfx/hit.wav");
-    EXPECT_EQ(assets.load("sound", "sfx/hit.wav", {{"stream", false}}), decoded);
-    EXPECT_NE(assets.load("sound", "sfx/hit.wav", {{"stream", true}}), decoded);
-    EXPECT_THROW((void)assets.load("sound", "sfx/hit.wav", {{"loop", true}}), haylen::assets::LoadError);
+    const auto decoded = assets.load<std::shared_ptr<haylen::audio::SoundData>>("sound", "sfx/hit.wav");
+    EXPECT_EQ(assets.load<std::shared_ptr<haylen::audio::SoundData>>("sound", "sfx/hit.wav", {{"stream", false}}), decoded);
+    EXPECT_NE(assets.load<std::shared_ptr<haylen::audio::SoundData>>("sound", "sfx/hit.wav", {{"stream", true}}), decoded);
+    EXPECT_THROW((void)assets.load<std::shared_ptr<haylen::audio::SoundData>>("sound", "sfx/hit.wav", {{"loop", true}}), haylen::assets::LoadError);
     EXPECT_EQ(fixture.engine().getAudio().getSampleRate(), 48000U);
 }
 

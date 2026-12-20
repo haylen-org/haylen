@@ -49,7 +49,7 @@ TEST_F(AssetReloadTest, UpdatesJsonInPlaceAndAnnouncesStaleAssets) {
     )");
     // clang-format on
     haylen::assets::Manager& assets = fixture.engine().getAssets();
-    const std::shared_ptr<void> held = assets.load("json", "data.json");
+    const auto held = assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data.json");
 
     fixture.package().setFile("content/data.json", test::TestFiles::bytes(R"({"level": 2})"));
     fixture.package().setFile("content/icon.svg", test::TestFiles::bytes(R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 12"><path d="M0 0h48v12z"/></svg>)"));

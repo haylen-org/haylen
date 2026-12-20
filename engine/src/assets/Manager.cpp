@@ -45,9 +45,15 @@ Manager::~Manager() {
     publisher->events = nullptr;
 }
 
-core::Connection Manager::addEntry(Type type, std::type_index held, std::shared_ptr<const void> view, core::Lifetime owner, bool replacing) {
-    if (type.name.empty() || !type.normalize || !type.decode || !type.finalize) {
-        throw std::invalid_argument("An asset type needs a name, an option normalizer, a decoder and a finalizer.");
+core::Connection Manager::addLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing) {
+    if (type.name.empty() || !type.normalize || !type.decode || !type.finalize || !type.view) {
+        throw std::invalid_argument("An asset type needs a name, an option normalizer, a decoder, a finalizer and the view of the value that its loads hand out.");
+    }
+
+    for (const std::string& option : type.options) {
+        if (std::ranges::find(kReservedOptions, option) != kReservedOptions.end()) {
+            throw std::invalid_argument("The asset type \"" + type.name + "\" names the option \"" + option + "\", which every load keeps for itself. Give the option of the type another name.");
+        }
     }
 
     const std::shared_ptr<const TypeEntry> current = findType(type.name);
@@ -69,7 +75,6 @@ core::Connection Manager::addEntry(Type type, std::type_index held, std::shared_
 
     auto entry = std::make_shared<TypeEntry>();
     entry->held = held;
-    entry->view = std::move(view);
     entry->owner = std::move(owner);
     std::vector<std::shared_ptr<TypeEntry>>& stack = types[type.name];
     entry->type = std::move(type);
@@ -174,8 +179,19 @@ std::shared_ptr<void> Manager::findCached(const std::string& key) const {
     return found == cache.end() ? nullptr : found->second.asset.lock();
 }
 
+// The manager refuses the options that the type does not name, so a type validates only the values of its own.
 core::Json Manager::normalizeOptions(std::string_view typeName, const core::Json& options) const {
     const std::shared_ptr<const TypeEntry> source = getType(typeName);
+    if (!options.is_object()) {
+        throw LoadError(LoadError::Problem::Options, "The options of the asset type \"" + source->type.name + "\" must be an object of named options.");
+    }
+
+    for (const auto& [key, value] : options.items()) {
+        if (std::ranges::find(source->type.options, key) == source->type.options.end()) {
+            throw LoadError(LoadError::Problem::Options, "Unknown option \"" + key + "\".");
+        }
+    }
+
     try {
         return source->type.normalize(options);
     } catch (const std::invalid_argument& failure) {
@@ -183,38 +199,29 @@ core::Json Manager::normalizeOptions(std::string_view typeName, const core::Json
     }
 }
 
-std::shared_ptr<void> Manager::load(std::string_view typeName, std::string_view path, const core::Json& options) {
+std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::string_view path, const core::Json& options) {
     const std::shared_ptr<const TypeEntry> source = getType(typeName);
-    const Type& assetType = source->type;
-    // clang-format off
-    return share(typeName, path, options, [this, &assetType](const Request& shared) {
-        requireLocal(shared.path);
-        Request loading = shared;
-        readFile(loading, isStreamed(loading, assetType));
-        std::shared_ptr<void> decoded = decode(loading, assetType.decode);
-
-        // The dependencies stay cached while the finalizer takes them.
-        std::vector<std::shared_ptr<void>> held;
-        if (assetType.dependencies) {
-            for (const Dependency& dependency : assetType.dependencies(decoded, loading)) {
-                held.push_back(load(dependency.type, dependency.path, dependency.options));
-            }
-        }
-
-        return finalize(std::move(decoded), loading, assetType.finalize);
-    });
-    // clang-format on
-}
-
-std::shared_ptr<void> Manager::share(std::string_view typeName, std::string_view path, const core::Json& options, const std::function<std::shared_ptr<void>(const Request&)>& make) {
-    const Request request = makeRequest(typeName, path, options);
-    const std::string key = cacheKey(request.type, request.path, request.options);
+    const Loader& assetType = source->type;
+    Request loading = makeRequest(typeName, path, options);
+    const std::string key = cacheKey(loading.type, loading.path, loading.options);
     if (std::shared_ptr<void> cached = findCached(key)) {
         return cached;
     }
 
-    std::shared_ptr<void> asset = track(make(request), request);
-    cache.insert_or_assign(key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options});
+    requireLocal(loading.path);
+    readFile(loading, isStreamed(loading, assetType));
+    std::shared_ptr<void> decoded = decode(loading, assetType);
+
+    // The dependencies stay cached while the finalizer takes them.
+    std::vector<std::shared_ptr<void>> held;
+    if (assetType.dependencies) {
+        for (const Dependency& dependency : assetType.dependencies(decoded, loading)) {
+            held.push_back(loadResource(dependency.type, dependency.path, dependency.options));
+        }
+    }
+
+    std::shared_ptr<void> asset = track(finalize(std::move(decoded), loading, assetType), loading);
+    cache.insert_or_assign(key, Cached{.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options});
     return asset;
 }
 
@@ -231,16 +238,6 @@ std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request&
         }
     }};
     // clang-format on
-}
-
-void Manager::loadAsync(std::string_view typeName, std::string_view path, Callback callback, const core::Json& options, core::Lifetime owner) {
-    const auto isWanted = [owner] { return !owner.isEnded(); };
-    // clang-format off
-    const auto done = [callback = owner.guard(std::move(callback))](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
-        callback(std::move(asset), error ? std::string(error->what()) : std::string());
-    };
-    // clang-format on
-    startLoad(makeRequest(typeName, path, options), {.done = done, .isWanted = isWanted});
 }
 
 void Manager::startLoad(Request request, Waiter waiter) {
@@ -301,7 +298,7 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
         std::shared_ptr<void> decoded;
         std::optional<LoadError> error;
         try {
-            decoded = decode(*loading, source->type.decode);
+            decoded = decode(*loading, source->type);
         } catch (const LoadError& failure) {
             error = failure;
         }
@@ -335,7 +332,7 @@ void Manager::queueUpload(Upload upload) {
         return;
     }
 
-    const Type& assetType = upload.source->type;
+    const Loader& assetType = upload.source->type;
     std::vector<Dependency> needed;
     if (assetType.dependencies && upload.decoded) {
         try {
@@ -380,10 +377,10 @@ void Manager::queueUpload(Upload upload) {
     }
 }
 
-std::shared_ptr<void> Manager::decode(Request& request, const Decoder& decoder) {
+std::shared_ptr<void> Manager::decode(Request& request, const Loader& loader) {
     const debug::TraceSpan span("decode", request.path);
     try {
-        return decoder(request);
+        return loader.decode(request);
     } catch (const LoadError&) {
         throw;
     } catch (const core::Json::exception& failure) {
@@ -395,10 +392,10 @@ std::shared_ptr<void> Manager::decode(Request& request, const Decoder& decoder) 
     }
 }
 
-std::shared_ptr<void> Manager::finalize(std::shared_ptr<void> decoded, const Request& request, const Finalizer& finalizer) {
+std::shared_ptr<void> Manager::finalize(std::shared_ptr<void> decoded, const Request& request, const Loader& loader) {
     const debug::TraceSpan span("create", request.path);
     try {
-        return finalizer(std::move(decoded), request);
+        return loader.finalize(std::move(decoded), request);
     } catch (const LoadError&) {
         throw;
     } catch (const core::Json::exception& failure) {
@@ -413,7 +410,7 @@ std::string Manager::describeJson(const core::Json::exception& failure, const Re
     return core::JsonValidator::describe(failure, text, "The asset \"" + request.path + "\"");
 }
 
-bool Manager::isStreamed(const Request& request, const Type& assetType) {
+bool Manager::isStreamed(const Request& request, const Loader& assetType) {
     return assetType.streams && assetType.streams(request.options);
 }
 
@@ -869,7 +866,7 @@ bool Manager::finalizePending() {
                     throw LoadError(LoadError::Problem::TypeRemoved, "The asset type \"" + request.type + "\" was removed before the asset \"" + request.path + "\" finished loading. Load it again once a plugin adds the type.");
                 }
 
-                asset = track(finalize(std::move(upload.decoded), request, upload.source->type.finalize), request);
+                asset = track(finalize(std::move(upload.decoded), request, upload.source->type), request);
                 cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options});
             } catch (const LoadError& failure) {
                 upload.error = failure;

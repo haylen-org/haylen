@@ -10,6 +10,9 @@
 #include <vector>
 
 #include "content/UpdateScreen.hpp"
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadError.hpp"
+#include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/AppError.hpp"
@@ -109,17 +112,10 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
         EXPECT_NE(std::string(error.what()).find("loadAsync"), std::string::npos) << error.what();
     }
 
-    std::shared_ptr<void> loaded;
-    std::string failure;
-    // clang-format off
-    engine->getAssets().loadAsync("json", "levels/forest.json", [&loaded, &failure](std::shared_ptr<void> asset, std::string error) {
-        loaded = std::move(asset);
-        failure = std::move(error);
-    });
-    // clang-format on
-    ASSERT_TRUE(frameUntil([&loaded, &failure] { return loaded || !failure.empty(); })) << failure;
-    ASSERT_TRUE(loaded) << failure;
-    EXPECT_EQ((*std::static_pointer_cast<haylen::core::Json>(loaded))["trees"], 12);
+    const haylen::assets::Handle<std::shared_ptr<const haylen::core::Json>> forest = engine->getAssets().loadAsync<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json");
+    ASSERT_TRUE(frameUntil([&forest] { return forest.getState() != haylen::assets::LoadState::Loading; }));
+    ASSERT_EQ(forest.getError(), nullptr) << forest.getError()->what();
+    EXPECT_EQ(forest.get()->at("trees"), 12);
     EXPECT_TRUE(engine->getContent().isLocal("levels/forest.json"));
     EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")->at("trees"), 12);
 
@@ -238,16 +234,10 @@ TEST_F(ContentManagerTest, RefusesToBringAnAssetWithoutRoomForIt) {
     run(ship());
     engine->frame(1.0 / 60.0);
 
-    std::string failure;
-    bool loaded = false;
-    // clang-format off
-    engine->getAssets().loadAsync("json", "levels/forest.json", [&loaded, &failure](std::shared_ptr<void> asset, std::string error) {
-        loaded = asset != nullptr;
-        failure = std::move(error);
-    });
-    // clang-format on
-    ASSERT_TRUE(frameUntil([&loaded, &failure] { return loaded || !failure.empty(); }));
-    EXPECT_FALSE(loaded);
+    const haylen::assets::Handle<std::shared_ptr<const haylen::core::Json>> forest = engine->getAssets().loadAsync<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json");
+    ASSERT_TRUE(frameUntil([&forest] { return forest.getState() != haylen::assets::LoadState::Loading; }));
+    ASSERT_NE(forest.getError(), nullptr);
+    const std::string failure = forest.getError()->what();
     EXPECT_NE(failure.find("1024 are free"), std::string::npos) << failure;
     EXPECT_FALSE(engine->getContent().isLocal("levels/forest.json"));
 }

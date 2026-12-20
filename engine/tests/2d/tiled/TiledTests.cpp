@@ -414,7 +414,7 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
 TEST(MapRendererTest, LoadsDrawsAndAnimatesMaps) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
-    const auto data = std::static_pointer_cast<Map>(assets.load("tiled", "maps/island.tmj"));
+    const auto data = assets.load<std::shared_ptr<Map>>("tiled", "maps/island.tmj");
     EXPECT_EQ(data->tilesets[0].tileset->texture, assets.load<graphics::Texture>("texture", "maps/images/terrain.png"));
     EXPECT_TRUE(test::TiledHelper::layer(*data, "sky").texture.isValid());
     EXPECT_NE(test::TiledHelper::layer(*data, "sky").texture, assets.load<graphics::Texture>("texture", "maps/backgrounds/sky.png")) << "Keyed images stay private.";
@@ -463,12 +463,12 @@ TEST(MapRendererTest, LoadsDrawsAndAnimatesMaps) {
     EXPECT_THROW((void)map.getTile("missing", 0, 0), std::invalid_argument);
     EXPECT_THROW(map.setLayerVisible("missing", true), std::invalid_argument);
     EXPECT_THROW(map.drawLayer(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "missing", {}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("tiled", "maps/island.tmj", {{"scale", 2}}), haylen::assets::LoadError);
+    EXPECT_THROW((void)assets.load<std::shared_ptr<haylen::tiled::Map>>("tiled", "maps/island.tmj", {{"scale", 2}}), haylen::assets::LoadError);
 }
 
 TEST(MapRendererTest, DrawsTheSameMapAgainWithoutAllocating) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    MapRenderer map(*fixture.engine().getAssets().load<std::shared_ptr<Map>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
     const MapRenderer::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
@@ -495,7 +495,7 @@ TEST(MapRendererTest, BakesTheRegionsOfChangedCellsAgain) {
     std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
     files["content/maps/island.tmj"] = document.dump();
     test::EngineFixture fixture(files);
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")));
+    MapRenderer map(*fixture.engine().getAssets().load<std::shared_ptr<Map>>("tiled", "maps/island.tmj"));
     // clang-format off
     const auto sprites = [&](const MapRenderer::View& view, bool ysort) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
@@ -526,7 +526,7 @@ TEST(MapRendererTest, BakesTheRegionsOfChangedCellsAgain) {
 
 TEST(MapRendererTest, PlacesMapsAtAWorldOffset) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    MapRenderer map(*fixture.engine().getAssets().load<std::shared_ptr<Map>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
     // clang-format off
     const auto render = [&](const MapRenderer::View& view, haylen::math::Vec2 offset) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
@@ -549,7 +549,7 @@ TEST(MapRendererTest, PlacesMapsAtAWorldOffset) {
 
 TEST(MapRendererTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    MapRenderer map(*fixture.engine().getAssets().load<std::shared_ptr<Map>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
     const haylen::graphics::Texture unit = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
 
     // clang-format off
@@ -588,7 +588,7 @@ TEST(MapRendererTest, DrawsObliqueMapsWithLayerBlendModes) {
     std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
     files["content/maps/island.tmj"] = test::TiledMaps::obliqueMap().dump();
     test::EngineFixture fixture(files);
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    MapRenderer map(*fixture.engine().getAssets().load<std::shared_ptr<Map>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
@@ -613,7 +613,7 @@ TEST(MapRendererTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
 
     files["content/maps/island.tmj"] = oblique.dump();
     test::EngineFixture fixture(files);
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
+    MapRenderer map(*fixture.engine().getAssets().load<std::shared_ptr<Map>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
@@ -638,7 +638,7 @@ TEST(MapRendererTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
 
 TEST(MapRendererTest, RejectsDrawingWhatItCannotPlace) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    const auto data = std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj"));
+    const auto data = fixture.engine().getAssets().load<std::shared_ptr<Map>>("tiled", "maps/island.tmj");
 
     MapRenderer textless(*data);
     std::string error;
@@ -666,7 +666,7 @@ TEST(MapRendererTest, RejectsDrawingWhatItCannotPlace) {
 
 TEST(MapRendererTest, BuildsCollisionBodies) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    const auto data = std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj"));
+    const auto data = fixture.engine().getAssets().load<std::shared_ptr<Map>>("tiled", "maps/island.tmj");
     MapRenderer map(*data);
     haylen::physics2d::World world({.gravity = {}});
 

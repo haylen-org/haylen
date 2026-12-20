@@ -2,7 +2,6 @@
 #include <lua.hpp>
 
 #include <memory>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -10,6 +9,9 @@
 
 #include "content/ReleaseInspector.hpp"
 #include "content/ReleaseStager.hpp"
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadError.hpp"
+#include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -43,13 +45,13 @@ class ContentPackTest : public test::ContentAppFixture {
 
     // Loads an asset of the expansion and returns the error of the load, empty once the asset loaded.
     [[nodiscard]] std::string loadIsland() {
-        std::optional<std::string> failure;
-        engine->getAssets().loadAsync("json", "expansion/island.json", [&failure](const std::shared_ptr<void>&, std::string error) { failure = std::move(error); });
-        if (!frameUntil([&failure] { return failure.has_value(); })) {
+        const haylen::assets::Handle<std::shared_ptr<const haylen::core::Json>> island = engine->getAssets().loadAsync<std::shared_ptr<const haylen::core::Json>>("json", "expansion/island.json");
+        if (!frameUntil([&island] { return island.getState() != haylen::assets::LoadState::Loading; })) {
             throw std::runtime_error("The load of the island never ended.");
         }
 
-        return *failure;
+        const haylen::assets::LoadError* failure = island.getError();
+        return failure != nullptr ? failure->what() : std::string();
     }
 };
 
@@ -89,12 +91,13 @@ TEST_F(ContentPackTest, FailsALoadWhoseSourceFailsOrGoesAway) {
     slow->install("expansion", shipped.getPath() / "packs" / "expansion");
     slow->hold();
     haylen::core::Connection waiting = engine->getContent().addPackSource(slow);
-    std::optional<std::string> failure;
-    engine->getAssets().loadAsync("json", "expansion/island.json", [&failure](const std::shared_ptr<void>&, std::string error) { failure = std::move(error); });
+    const haylen::assets::Handle<std::shared_ptr<const haylen::core::Json>> island = engine->getAssets().loadAsync<std::shared_ptr<const haylen::core::Json>>("json", "expansion/island.json");
     ASSERT_TRUE(frameUntil([&slow] { return slow->getRequests() == 1; }));
     waiting.disconnect();
-    ASSERT_TRUE(frameUntil([&failure] { return failure.has_value(); }));
-    EXPECT_NE(failure->find("no source of packs delivered the pack"), std::string::npos) << *failure;
+    ASSERT_TRUE(frameUntil([&island] { return island.getState() != haylen::assets::LoadState::Loading; }));
+    ASSERT_NE(island.getError(), nullptr);
+    const std::string failure = island.getError()->what();
+    EXPECT_NE(failure.find("no source of packs delivered the pack"), std::string::npos) << failure;
     slow->answer();
     engine->frame(1.0 / 60.0);
     EXPECT_FALSE(engine->getContent().isLocal("expansion/island.json"));
@@ -169,9 +172,7 @@ TEST_F(ContentPackTest, StartsWithoutAPackThatIsNotInstalledAndReadsOneThatArriv
     run(shipped.getPath() / "app");
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); })) << "A pack never holds back the start.";
     EXPECT_FALSE(engine->getContent().isLocal("expansion/island.json"));
-    std::string failure;
-    engine->getAssets().loadAsync("json", "expansion/island.json", [&failure](const std::shared_ptr<void>&, std::string error) { failure = std::move(error); });
-    ASSERT_TRUE(frameUntil([&failure] { return !failure.empty(); }));
+    const std::string failure = loadIsland();
     EXPECT_NE(failure.find("no server"), std::string::npos) << failure;
 
     // A store delivers the pack while the app runs, and its assets load from the folder it installed them into.

@@ -206,8 +206,8 @@ TEST(Particles2DLuaTest, CreatesSystemsTrailsAndImageShapes) {
 
     // Options that C++ leaves out are the same as no options.
     haylen::assets::Manager& manager = fixture.engine().getAssets();
-    EXPECT_EQ(manager.load("imageShape", "images/dot.png", haylen::core::Json()), manager.load("imageShape", "images/dot.png"));
-    EXPECT_EQ(manager.load("particles", "effects/spark.particles", haylen::core::Json()), manager.load("particles", "effects/spark.particles"));
+    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::ImageShape>>("imageShape", "images/dot.png", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::ImageShape>>("imageShape", "images/dot.png"));
+    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::Effect>>("particles", "effects/spark.particles", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::Effect>>("particles", "effects/spark.particles"));
 }
 
 TEST(Particles2DLuaTest, LoadsEffectFilesForLua) {

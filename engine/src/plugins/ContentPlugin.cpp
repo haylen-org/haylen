@@ -8,7 +8,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
-#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
@@ -34,21 +33,17 @@ void ContentPlugin::start(core::Engine& engine) {
 
     // The plain data files of the content, which reload in place, so every holder of one reads the changed document.
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<const core::Json>>({
+    engine.getAssets().addType<std::shared_ptr<const core::Json>, core::Json, core::Json>({
         .name = "json",
         .extensions = {".json"},
-        .normalize = [](const core::Json& options) {
-            core::JsonValidator::requireKnownOptions(options, {}, "JSON asset options");
-            return core::Json::object();
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return core::Json::parse(request.bytes.begin(), request.bytes.end()); },
+        .finalize = [](core::Json document, const assets::Manager::Request&) { return std::make_shared<core::Json>(std::move(document)); },
+        .view = [](std::shared_ptr<core::Json> document) { return std::shared_ptr<const core::Json>(std::move(document)); },
+        .reload = [](const std::shared_ptr<core::Json>& document, assets::Manager::Request& request) {
+            *document = core::Json::parse(request.bytes.begin(), request.bytes.end());
         },
-        .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<core::Json>(core::Json::parse(request.bytes.begin(), request.bytes.end()));
-        },
-        .finalize = [](std::shared_ptr<void> decoded, const assets::Manager::Request&) { return decoded; },
-        .reload = [](const std::shared_ptr<void>& asset, assets::Manager::Request& request) {
-            *std::static_pointer_cast<core::Json>(asset) = core::Json::parse(request.bytes.begin(), request.bytes.end());
-        },
-    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<const core::Json>(asset); }, getLifetime());
+    }, getLifetime());
     // clang-format on
 
     // clang-format off
