@@ -23,7 +23,7 @@ class Package;
 }
 
 namespace haylen::tiled {
-class Map;
+class Map2D;
 }
 
 namespace haylen::plugins {
@@ -45,8 +45,8 @@ class TiledPlugin final : public core::Plugin {
     static void applyColorKey(graphics::Image& image, math::Color key);
 
     // Decodes the images of the tilesets and image layers of a map on a worker thread, and hands the map its textures on the frame thread.
-    static void decodeImages(const tiled::Map& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, DecodedImage>& images);
-    static void attachImages(tiled::Map& map, const std::map<std::string, DecodedImage>& images, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson);
+    static void decodeImages(const tiled::Map2D& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, DecodedImage>& images);
+    static void attachImages(tiled::Map2D& map, const std::map<std::string, DecodedImage>& images, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson);
 
     // Returns the options of a map without its `project`, the options its images load with.
     [[nodiscard]] static core::Json getTextureOptions(const core::Json& options);

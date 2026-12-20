@@ -3724,7 +3724,7 @@ Stops the hearing at once. Destroying a destroyed hearing does nothing.
 
 ## TileCollision2D
 
-A `TileCollision2D`, named `haylen.TileCollision2D` in messages, holds the static bodies of the collision of a [`Map`](tiled.md#map) of `haylen.tiled` in a world. On orthogonal maps the solid shapes of touching tiles merge into chain loops, so bodies slide along them without catching. Tiled shapes can also become sensors and [one-way platforms](#one-way-platforms). The [Tiled guide](../2d/tiled.md#collision) explains how the collision of a map works.
+A `TileCollision2D`, named `haylen.TileCollision2D` in messages, holds the static bodies of the collision of a [`Map2D`](tiled.md#map2d) of `haylen.tiled` in a world. On orthogonal maps the solid shapes of touching tiles merge into chain loops, so bodies slide along them without catching. Tiled shapes can also become sensors and [one-way platforms](#one-way-platforms). The [Tiled guide](../2d/tiled.md#collision) explains how the collision of a map works.
 
 ### world:addTileCollision(map, options)
 

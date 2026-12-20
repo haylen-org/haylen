@@ -11,7 +11,7 @@
 
 #include "haylen/2d/tiled/AutoMapper.hpp"
 #include "haylen/2d/tiled/Layer.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/2d/tiled/Properties.hpp"
 #include "haylen/2d/tiled/Tileset.hpp"
@@ -22,14 +22,14 @@
 
 namespace haylen::lua {
 
-template <> struct Type<const haylen::tiled::Map> {
-    static constexpr const char* name = "haylen.MapAsset";
-    using Storage = std::shared_ptr<const haylen::tiled::Map>;
+template <> struct Type<const haylen::tiled::Map2D> {
+    static constexpr const char* name = "haylen.MapAsset2D";
+    using Storage = std::shared_ptr<const haylen::tiled::Map2D>;
 };
 
-template <> struct Type<haylen::tiled::Map> {
-    static constexpr const char* name = "haylen.Map";
-    using Storage = std::shared_ptr<haylen::tiled::Map>;
+template <> struct Type<haylen::tiled::Map2D> {
+    static constexpr const char* name = "haylen.Map2D";
+    using Storage = std::shared_ptr<haylen::tiled::Map2D>;
 };
 
 template <> struct Type<haylen::tiled::AutoMapper> {
@@ -44,13 +44,13 @@ struct World;
 }
 
 namespace haylen::lua::tiled {
-// Installs `haylen.tiled` with the `MapAsset` class of loaded maps and the `Map` class of the maps that the app reads and edits. Map data crosses into Lua as plain tables.
+// Installs `haylen.tiled` with the `MapAsset2D` class of loaded maps and the `Map2D` class of the maps that the app reads and edits. Map data crosses into Lua as plain tables.
 class TiledBinding final {
   public:
     static void install(lua_State* L);
 
     // Pushes a loaded map, which the asset loader of Tiled maps hands to Lua.
-    static void pushMap(lua_State* L, std::shared_ptr<const haylen::tiled::Map> data);
+    static void pushMap(lua_State* L, std::shared_ptr<const haylen::tiled::Map2D> data);
 
     // Pushes the maps of a loaded world as `{path, x, y, width, height}` tables.
     static void pushWorld(lua_State* L, const haylen::tiled::World& world);
@@ -83,7 +83,7 @@ class TiledBinding final {
     static void pushLayer(lua_State* L, const haylen::tiled::Layer& layer);
     static void collectObjects(const std::vector<haylen::tiled::Layer>& layers, std::vector<haylen::tiled::Object>& objects);
     static void pushTileset(lua_State* L, const haylen::tiled::Tileset& tileset, std::uint32_t firstGid);
-    [[nodiscard]] static haylen::tiled::Map& checkMap(lua_State* L);
+    [[nodiscard]] static haylen::tiled::Map2D& checkMap(lua_State* L);
 
     static int mapTile(lua_State* L);
     static int mapSetTile(lua_State* L);

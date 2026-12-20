@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -19,7 +19,7 @@ class Properties;
 // Writes a map as the Tiled JSON that the map loader and the Tiled editor read, with every tileset embedded and every path relative to the folder of the file it will be saved as, a package path such as `maps/cave.tmj`.
 class MapWriter final {
   public:
-    [[nodiscard]] static core::Json write(const Map& map, std::string_view file);
+    [[nodiscard]] static core::Json write(const Map2D& map, std::string_view file);
 
   private:
     [[nodiscard]] static std::vector<std::string_view> split(std::string_view path);

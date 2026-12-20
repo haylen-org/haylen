@@ -318,18 +318,18 @@ void MapWriter::collectIds(const Layer& layer, std::uint32_t& layerId, std::uint
     }
 }
 
-core::Json MapWriter::write(const Map& map, std::string_view file) {
+core::Json MapWriter::write(const Map2D& map, std::string_view file) {
     const std::string directory(io::Path::directory(file));
     core::Json document{
         {"type", "map"}, {"version", "1.10"}, {"class", map.type}, {"orientation", TiledNames::Orientations::name(map.orientation)}, {"renderorder", TiledNames::RenderOrders::name(map.renderOrder)}, {"width", map.width}, {"height", map.height}, {"tilewidth", map.tileSize.x}, {"tileheight", map.tileSize.y}, {"infinite", map.infinite}, {"parallaxoriginx", map.parallaxOrigin.x}, {"parallaxoriginy", map.parallaxOrigin.y},
     };
 
-    if (map.orientation == Map::Orientation::Staggered || map.orientation == Map::Orientation::Hexagonal) {
+    if (map.orientation == Map2D::Orientation::Staggered || map.orientation == Map2D::Orientation::Hexagonal) {
         document["staggeraxis"] = map.staggerX ? "x" : "y";
         document["staggerindex"] = map.staggerEven ? "even" : "odd";
     }
 
-    if (map.orientation == Map::Orientation::Hexagonal) {
+    if (map.orientation == Map2D::Orientation::Hexagonal) {
         document["hexsidelength"] = map.hexSideLength;
     }
 
@@ -347,7 +347,7 @@ core::Json MapWriter::write(const Map& map, std::string_view file) {
     }
 
     core::Json tilesets = core::Json::array();
-    for (const Map::TilesetReference& reference : map.tilesets) {
+    for (const Map2D::TilesetReference& reference : map.tilesets) {
         tilesets.push_back(writeTileset(*reference.tileset, reference.firstGid, directory));
     }
 

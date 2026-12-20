@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/MapQuery.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "support/TiledHelper.hpp"
@@ -17,13 +17,13 @@ namespace haylen::tiled {
 class MapQueryTest : public ::testing::Test {
   protected:
     // An 8 by 6 map of 16 pixel tiles with a wall down column 5 that leaves row 3 open, and objects in a group moved by 4, 2.
-    [[nodiscard]] static Map queryMap(Map::Orientation orientation) {
-        Map map;
+    [[nodiscard]] static Map2D queryMap(Map2D::Orientation orientation) {
+        Map2D map;
         map.orientation = orientation;
         map.width = 8;
         map.height = 6;
-        map.tileSize = orientation == Map::Orientation::Isometric ? haylen::math::Vec2{32.0F, 16.0F} : haylen::math::Vec2{16.0F, 16.0F};
-        map.skew = orientation == Map::Orientation::Oblique ? haylen::math::Vec2{8.0F, 0.0F} : haylen::math::Vec2{};
+        map.tileSize = orientation == Map2D::Orientation::Isometric ? haylen::math::Vec2{32.0F, 16.0F} : haylen::math::Vec2{16.0F, 16.0F};
+        map.skew = orientation == Map2D::Orientation::Oblique ? haylen::math::Vec2{8.0F, 0.0F} : haylen::math::Vec2{};
 
         Layer walls{.name = "walls", .kind = Layer::Kind::Tile, .width = 8, .height = 6};
         walls.gids.assign(48, 0);
@@ -45,7 +45,7 @@ class MapQueryTest : public ::testing::Test {
 };
 
 TEST_F(MapQueryTest, CastsRaysOverTileLayers) {
-    const Map map = queryMap(Map::Orientation::Orthogonal);
+    const Map2D map = queryMap(Map2D::Orientation::Orthogonal);
     const MapQuery query(map);
 
     const std::optional<MapQuery::TileHit> wall = query.castTiles("walls", haylen::math::Ray2D::between({8.0F, 8.0F}, {200.0F, 8.0F}));
@@ -67,12 +67,12 @@ TEST_F(MapQueryTest, CastsRaysOverTileLayers) {
 
     EXPECT_THROW((void)query.castTiles("rocks", haylen::math::Ray2D::between({}, {1.0F, 0.0F})), std::invalid_argument);
     EXPECT_THROW((void)query.castTiles("missing", haylen::math::Ray2D::between({}, {1.0F, 0.0F})), std::invalid_argument);
-    const Map staggered = queryMap(Map::Orientation::Staggered);
+    const Map2D staggered = queryMap(Map2D::Orientation::Staggered);
     EXPECT_THROW((void)MapQuery(staggered).castTiles("walls", haylen::math::Ray2D::between({}, {1.0F, 0.0F})), std::invalid_argument);
 }
 
 TEST_F(MapQueryTest, CastsTileRaysOnlyOverTheCellsOfTheLayer) {
-    const Map map = queryMap(Map::Orientation::Orthogonal);
+    const Map2D map = queryMap(Map2D::Orientation::Orthogonal);
     const MapQuery query(map);
 
     // Rays of any length walk at most across the layer, so far ends and infinite rays cost no more than short rays.
@@ -98,7 +98,7 @@ TEST_F(MapQueryTest, CastsTileRaysOnlyOverTheCellsOfTheLayer) {
     EXPECT_FALSE(query.castTiles("walls", haylen::math::Ray2D::between({-1000.0F, -8.0F}, {1000.0F, -8.0F})).has_value());
 
     // An infinite layer spans its chunks, which may start left of the origin.
-    Map endlessMap = map;
+    Map2D endlessMap = map;
     Layer& walls = endlessMap.layers.front();
     walls.chunks = {{.x = -4, .y = 0, .width = 2, .height = 1, .gids = {0, 1}}, {.x = 2, .y = 0, .width = 2, .height = 1, .gids = {1, 0}}};
     walls.infinite = true;
@@ -109,8 +109,8 @@ TEST_F(MapQueryTest, CastsTileRaysOnlyOverTheCellsOfTheLayer) {
 }
 
 TEST_F(MapQueryTest, CastsRaysOverIsometricAndObliqueTiles) {
-    for (const Map::Orientation orientation : {Map::Orientation::Isometric, Map::Orientation::Oblique}) {
-        const Map map = queryMap(orientation);
+    for (const Map2D::Orientation orientation : {Map2D::Orientation::Isometric, Map2D::Orientation::Oblique}) {
+        const Map2D map = queryMap(orientation);
         const MapQuery query(map);
 
         // A ray from the middle of cell 1, 0 toward the middle of cell 7, 0 stops in the wall at cell 5, 0.
@@ -127,7 +127,7 @@ TEST_F(MapQueryTest, CastsRaysOverIsometricAndObliqueTiles) {
 }
 
 TEST_F(MapQueryTest, OutlinesObjectsAndCastsRaysAgainstThem) {
-    const Map map = queryMap(Map::Orientation::Orthogonal);
+    const Map2D map = queryMap(Map2D::Orientation::Orthogonal);
     const MapQuery query(map);
     const std::vector<Object>& objects = test::TiledHelper::layer(map, "rocks").objects;
     const haylen::math::Vec2 offset{4.0F, 2.0F};
@@ -178,7 +178,7 @@ TEST_F(MapQueryTest, OutlinesObjectsAndCastsRaysAgainstThem) {
 
 TEST_F(MapQueryTest, OutlinesTileObjectsWhereTheirImagesDraw) {
     // The tree tileset aligns its objects by their bottom center, so the tree at 100, 40 covers 92 to 108 across.
-    Map map = queryMap(Map::Orientation::Orthogonal);
+    Map2D map = queryMap(Map2D::Orientation::Orthogonal);
     map.tilesets.front().tileset->objectAlignment = "bottom";
     const Object& tree = test::TiledHelper::layer(map, "rocks").objects[4];
     std::vector<haylen::math::Vec2> outline;
@@ -186,7 +186,7 @@ TEST_F(MapQueryTest, OutlinesTileObjectsWhereTheirImagesDraw) {
     EXPECT_EQ(outline, (std::vector<haylen::math::Vec2>{{92.0F, 8.0F}, {108.0F, 8.0F}, {108.0F, 40.0F}, {92.0F, 40.0F}}));
 
     // On isometric maps the image stands upright on the world position of the object, centered by the unspecified alignment.
-    const Map isometric = queryMap(Map::Orientation::Isometric);
+    const Map2D isometric = queryMap(Map2D::Orientation::Isometric);
     const haylen::math::Vec2 anchor = isometric.objectToWorld(tree.position);
     MapQuery(isometric).getOutline(test::TiledHelper::layer(isometric, "rocks").objects[4], {}, outline);
     EXPECT_EQ(outline.front(), anchor - haylen::math::Vec2(8.0F, 32.0F));

@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/2d/tiled/Properties.hpp"
 #include "haylen/math/Random.hpp"
@@ -31,14 +31,14 @@ class AutoMapper final {
 
     // A rule map with the filter of map names that the rules file gave it, empty for every map.
     struct RuleMap {
-        std::shared_ptr<Map> map;
+        std::shared_ptr<Map2D> map;
         std::string filter;
     };
 
     explicit AutoMapper(std::vector<RuleMap> ruleMaps);
 
     // Loads a rules file, whose lines name rule maps, other rules files and `[filters]`, or one rule map, by its path inside the package content folder. Throws `std::invalid_argument` for rule maps without input or output layers and for rule maps with `regions` layers.
-    [[nodiscard]] static AutoMapper load(std::string_view path, const TextReader& readText, const Map::JsonReader& readJson);
+    [[nodiscard]] static AutoMapper load(std::string_view path, const TextReader& readText, const Map2D::JsonReader& readJson);
 
     // Tells whether a filter of a rules file, where `*` stands for any text, matches the file name of a map.
     [[nodiscard]] static bool matchesFilter(std::string_view filter, std::string_view mapPath) noexcept;
@@ -48,13 +48,13 @@ class AutoMapper final {
     }
 
     // Applies every rule map whose filter matches the map, in order, so later rule maps see what earlier ones wrote. The random generator picks the outputs and the rules with a probability.
-    Result apply(Map& map, math::Random& random) const;
+    Result apply(Map2D& map, math::Random& random) const;
 
   private:
     friend class TiledNames;
 
     // The flips and rotation a layer of input ignores when it compares tiles, as gid flag bits.
-    static constexpr std::uint32_t kAllFlags = Map::kFlagMask;
+    static constexpr std::uint32_t kAllFlags = Map2D::kFlagMask;
 
     // The global id of an input tile whose tileset the map lacks, which no cell holds.
     static constexpr std::uint32_t kMissingTile = 0xFFFFFFFFU;
@@ -135,7 +135,7 @@ class AutoMapper final {
     };
 
     struct CompiledMap {
-        std::shared_ptr<Map> source;
+        std::shared_ptr<Map2D> source;
         std::string filter;
         std::vector<Rule> rules{};
         bool deleteTiles = false;
@@ -149,9 +149,9 @@ class AutoMapper final {
     struct Target;
 
     static void collectLayers(std::vector<Layer>& layers, std::vector<Layer*>& found);
-    static void loadRules(std::string_view path, const TextReader& readText, const Map::JsonReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth);
+    static void loadRules(std::string_view path, const TextReader& readText, const Map2D::JsonReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth);
     [[nodiscard]] static CompiledMap compile(const RuleMap& ruleMap);
-    [[nodiscard]] static Match matchOf(const Map& map, std::uint32_t gid);
+    [[nodiscard]] static Match matchOf(const Map2D& map, std::uint32_t gid);
     [[nodiscard]] static Cell objectCell(const Object& object, math::Vec2 tileSize) noexcept;
     [[nodiscard]] static Options readOptions(const Properties& properties, Options defaults);
     [[nodiscard]] static bool matches(const Entry& entry, std::uint32_t gid, const TargetCondition& target) noexcept;

@@ -42,7 +42,7 @@ TEST(TileMapRenderer2DLuaTest, DrawsMapsAndFollowsTheirEdits) {
 
     EXPECT_NE(fixture.lua("drawing:draw(camera, {layer = 1, z = 2})").find("Unknown option \"z\""), std::string::npos);
     EXPECT_NE(fixture.lua("drawing:drawLayer('missing', camera)").find("The map has no layer named \"missing\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("graphics2d.newTileMapRenderer(require('haylen.assets').load('maps/island.tmj'))").find("haylen.Map expected, got haylen.MapAsset"), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics2d.newTileMapRenderer(require('haylen.assets').load('maps/island.tmj'))").find("haylen.Map2D expected, got haylen.MapAsset2D"), std::string::npos);
 }
 
 TEST(TileMapRenderer2DLuaTest, CullsWithTheActiveCanvasAndPlacesWorldMaps) {

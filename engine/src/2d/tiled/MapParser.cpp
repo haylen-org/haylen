@@ -17,8 +17,8 @@
 
 namespace haylen::tiled {
 
-Map MapParser::parse(const core::Json& document, std::string_view file, const Map::JsonReader& reader) {
-    Map result;
+Map2D MapParser::parse(const core::Json& document, std::string_view file, const Map2D::JsonReader& reader) {
+    Map2D result;
     result.path = io::Path::normalize(file);
     const std::string directory{io::Path::directory(result.path)};
 
@@ -32,8 +32,8 @@ Map MapParser::parse(const core::Json& document, std::string_view file, const Ma
         throw std::invalid_argument("The Tiled map \"" + result.path + "\" has a negative size.");
     }
 
-    if (static_cast<std::int64_t>(result.width) * result.height > Map::kMaxCells) {
-        throw std::invalid_argument("The Tiled map \"" + result.path + "\" has more than the " + std::to_string(Map::kMaxCells) + " cells that a map holds.");
+    if (static_cast<std::int64_t>(result.width) * result.height > Map2D::kMaxCells) {
+        throw std::invalid_argument("The Tiled map \"" + result.path + "\" has more than the " + std::to_string(Map2D::kMaxCells) + " cells that a map holds.");
     }
 
     if (!(result.tileSize.x > 0.0F && result.tileSize.y > 0.0F && std::isfinite(result.tileSize.x) && std::isfinite(result.tileSize.y))) {
@@ -45,7 +45,7 @@ Map MapParser::parse(const core::Json& document, std::string_view file, const Ma
     result.staggerX = document.value("staggeraxis", std::string("y")) == "x";
     result.staggerEven = document.value("staggerindex", std::string("odd")) == "even";
     result.skew = {core::JsonNumber::toFloat(document, "skewx", 0.0F), core::JsonNumber::toFloat(document, "skewy", 0.0F)};
-    if (result.orientation == Map::Orientation::Oblique && result.skew.x * result.skew.y == result.tileSize.x * result.tileSize.y) {
+    if (result.orientation == Map2D::Orientation::Oblique && result.skew.x * result.skew.y == result.tileSize.x * result.tileSize.y) {
         throw std::invalid_argument("The skew of the oblique map \"" + result.path + "\" folds its grid onto a line.");
     }
 
@@ -65,7 +65,7 @@ Map MapParser::parse(const core::Json& document, std::string_view file, const Ma
         result.tilesets.push_back({firstGid, parser.readTileset(reader(source), io::Path::directory(source), source)});
     }
 
-    std::sort(result.tilesets.begin(), result.tilesets.end(), [](const Map::TilesetReference& lhs, const Map::TilesetReference& rhs) { return lhs.firstGid < rhs.firstGid; });
+    std::sort(result.tilesets.begin(), result.tilesets.end(), [](const Map2D::TilesetReference& lhs, const Map2D::TilesetReference& rhs) { return lhs.firstGid < rhs.firstGid; });
 
     for (const core::Json& entry : document.value("layers", core::Json::array())) {
         result.layers.push_back(parser.readLayer(entry, directory, 1));
@@ -265,8 +265,8 @@ core::Json MapParser::resolveValue(std::string_view type, core::Json value, std:
         return value;
     }
 
-    if (depth >= Map::kMaxNesting) {
-        throw std::invalid_argument("The list properties of a Tiled map nest deeper than " + std::to_string(Map::kMaxNesting) + " levels.");
+    if (depth >= Map2D::kMaxNesting) {
+        throw std::invalid_argument("The list properties of a Tiled map nest deeper than " + std::to_string(Map2D::kMaxNesting) + " levels.");
     }
 
     for (core::Json& item : value) {
@@ -287,8 +287,8 @@ Properties MapParser::readProperties(const core::Json& owner, std::string_view d
     return Properties(std::move(items));
 }
 
-Map::Orientation MapParser::readOrientation(const std::string& name) {
-    const std::optional<Map::Orientation> orientation = TiledNames::Orientations::fromName(name);
+Map2D::Orientation MapParser::readOrientation(const std::string& name) {
+    const std::optional<Map2D::Orientation> orientation = TiledNames::Orientations::fromName(name);
     if (!orientation) {
         throw std::invalid_argument("The orientation of a Tiled map must be \"orthogonal\", \"isometric\", \"staggered\", \"hexagonal\" or \"oblique\", not \"" + name + "\".");
     }
@@ -296,8 +296,8 @@ Map::Orientation MapParser::readOrientation(const std::string& name) {
     return *orientation;
 }
 
-Map::RenderOrder MapParser::readRenderOrder(const std::string& name) {
-    const std::optional<Map::RenderOrder> order = TiledNames::RenderOrders::fromName(name);
+Map2D::RenderOrder MapParser::readRenderOrder(const std::string& name) {
+    const std::optional<Map2D::RenderOrder> order = TiledNames::RenderOrders::fromName(name);
     if (!order) {
         throw std::invalid_argument("The render order of a Tiled map must be \"right-down\", \"right-up\", \"left-down\" or \"left-up\", not \"" + name + "\".");
     }
@@ -391,10 +391,10 @@ Object MapParser::readObject(const core::Json& source, std::string_view director
 std::uint32_t MapParser::readTemplateGid(const core::Json& document, std::uint32_t gid, std::string_view directory) const {
     const core::Json& reference = document.at("tileset");
     const std::string source = resolve(directory, reference.at("source").get<std::string>());
-    const std::uint32_t local = Map::tileId(gid) - reference.at("firstgid").get<std::uint32_t>();
-    for (const Map::TilesetReference& candidate : map.tilesets) {
+    const std::uint32_t local = Map2D::tileId(gid) - reference.at("firstgid").get<std::uint32_t>();
+    for (const Map2D::TilesetReference& candidate : map.tilesets) {
         if (candidate.tileset->path == source) {
-            return (gid & Map::kFlagMask) | (candidate.firstGid + local);
+            return (gid & Map2D::kFlagMask) | (candidate.firstGid + local);
         }
     }
 
@@ -481,14 +481,14 @@ std::shared_ptr<Tileset> MapParser::readTileset(const core::Json& document, std:
 
 void MapParser::takeCells(std::size_t cells) {
     totalCells += cells;
-    if (totalCells > static_cast<std::size_t>(Map::kMaxTotalCells)) {
-        throw std::invalid_argument("The tile layers of the Tiled map \"" + map.path + "\" hold more than the " + std::to_string(Map::kMaxTotalCells) + " cells that a map holds in all.");
+    if (totalCells > static_cast<std::size_t>(Map2D::kMaxTotalCells)) {
+        throw std::invalid_argument("The tile layers of the Tiled map \"" + map.path + "\" hold more than the " + std::to_string(Map2D::kMaxTotalCells) + " cells that a map holds in all.");
     }
 }
 
 Layer MapParser::readLayer(const core::Json& entry, std::string_view directory, int depth) {
-    if (depth > Map::kMaxNesting) {
-        throw std::invalid_argument("The Tiled map \"" + map.path + "\" nests its group layers deeper than " + std::to_string(Map::kMaxNesting) + " levels.");
+    if (depth > Map2D::kMaxNesting) {
+        throw std::invalid_argument("The Tiled map \"" + map.path + "\" nests its group layers deeper than " + std::to_string(Map2D::kMaxNesting) + " levels.");
     }
 
     const std::string name = entry.value("name", std::string{});

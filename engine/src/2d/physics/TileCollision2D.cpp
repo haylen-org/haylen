@@ -11,7 +11,7 @@
 
 namespace haylen::physics2d {
 
-TileCollision2D::TileCollision2D(World& owner, std::shared_ptr<const tiled::Map> source) : world(owner), map(std::move(source)), revision(map->getRevision()) {
+TileCollision2D::TileCollision2D(World& owner, std::shared_ptr<const tiled::Map2D> source) : world(owner), map(std::move(source)), revision(map->getRevision()) {
     // A layer that refuses its collision leaves no body of the layers before it in the world.
     try {
         buildAll();
@@ -176,7 +176,7 @@ void TileCollision2D::rebuildLayer(std::uint32_t id) {
     // clang-format on
 }
 
-void TileCollision2D::traceCells(const tiled::Map::Change& change) {
+void TileCollision2D::traceCells(const tiled::Map2D::Change& change) {
     const auto found = entries.find(change.layer);
     const tiled::Layer* layer = map->findLayerById(change.layer);
     if (found == entries.end() || found->second.tiles == nullptr || layer == nullptr) {
@@ -199,7 +199,7 @@ void TileCollision2D::update() {
         return;
     }
 
-    const std::optional<std::span<const tiled::Map::Change>> changes = map->getChangesSince(revision);
+    const std::optional<std::span<const tiled::Map2D::Change>> changes = map->getChangesSince(revision);
     revision = map->getRevision();
     if (!changes) {
         destroyAll();
@@ -207,15 +207,15 @@ void TileCollision2D::update() {
         return;
     }
 
-    for (const tiled::Map::Change& change : *changes) {
+    for (const tiled::Map2D::Change& change : *changes) {
         switch (change.kind) {
-        case tiled::Map::Change::Kind::Cells:
+        case tiled::Map2D::Change::Kind::Cells:
             traceCells(change);
             break;
-        case tiled::Map::Change::Kind::Layer:
+        case tiled::Map2D::Change::Kind::Layer:
             rebuildLayer(change.layer);
             break;
-        case tiled::Map::Change::Kind::Removed:
+        case tiled::Map2D::Change::Kind::Removed:
             destroyLayer(change.layer);
             break;
         }
@@ -224,9 +224,9 @@ void TileCollision2D::update() {
 
 void TileCollision2D::fillCell(TileLayerCollision2D& tiles, int column, int row, std::uint32_t gid) const {
     TileLayerCollision2D::Cell cell;
-    const tiled::Map::TilesetReference* reference = map->findTileset(gid);
+    const tiled::Map2D::TilesetReference* reference = map->findTileset(gid);
     const tiled::Tileset* tileset = reference != nullptr ? reference->tileset.get() : nullptr;
-    const std::uint32_t localId = reference != nullptr ? tiled::Map::tileId(gid) - reference->firstGid : 0;
+    const std::uint32_t localId = reference != nullptr ? tiled::Map2D::tileId(gid) - reference->firstGid : 0;
     const tiled::Tile* tile = tileset != nullptr ? tileset->findTile(localId) : nullptr;
     if (tile == nullptr || tile->collision.empty()) {
         tiles.setCell(column, row, std::move(cell));
@@ -234,9 +234,9 @@ void TileCollision2D::fillCell(TileLayerCollision2D& tiles, int column, int row,
     }
 
     // Collision shapes are drawn in the pixels of the tile image and scale with it when the tileset draws its tiles at the size of the grid.
-    const tiled::Map::PlacedTile placed = map->placeTile(*tileset, localId, gid, map->getCellAnchor(column, row) + tiles.getOrigin());
+    const tiled::Map2D::PlacedTile placed = map->placeTile(*tileset, localId, gid, map->getCellAnchor(column, row) + tiles.getOrigin());
     const math::Vec2 topLeft = placed.center - placed.size * 0.5F;
-    const bool merging = map->orientation == tiled::Map::Orientation::Orthogonal;
+    const bool merging = map->orientation == tiled::Map2D::Orientation::Orthogonal;
     const tiled::MapQuery query(*map);
     Body body = tiles.getBody();
     std::vector<math::Vec2> points;
@@ -250,7 +250,7 @@ void TileCollision2D::fillCell(TileLayerCollision2D& tiles, int column, int row,
 
         query.traceOutline(object, points);
         for (math::Vec2& point : points) {
-            point = topLeft + tiled::Map::flipInTile(point * placed.scale, placed.imageSize, gid);
+            point = topLeft + tiled::Map2D::flipInTile(point * placed.scale, placed.imageSize, gid);
         }
 
         if (solid && points.size() >= 3) {

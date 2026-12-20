@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "2d/tiled/TiledBinding.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/MapQuery.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -16,13 +16,13 @@
 
 namespace haylen::lua::tiled {
 
-const haylen::tiled::Map& MapQueryBinding::checkMap(lua_State* L) {
-    return lua::Userdata::check<haylen::tiled::Map>(L, 1);
+const haylen::tiled::Map2D& MapQueryBinding::checkMap(lua_State* L) {
+    return lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
 }
 
 // Casts a ray over a tile layer with `raycastTiles(layer, x1, y1, x2, y2[, solid])`, where `solid(gid)` can tell which tiles block it.
 int MapQueryBinding::raycastTiles(lua_State* L) {
-    const haylen::tiled::Map& map = checkMap(L);
+    const haylen::tiled::Map2D& map = checkMap(L);
     const std::string layer = lua::Stack::read<std::string>(L, 2);
     const haylen::math::Ray2D ray = haylen::math::Ray2D::between({lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, {lua::Stack::read<float>(L, 5), lua::Stack::read<float>(L, 6)});
     haylen::tiled::MapQuery::SolidTile solid;
@@ -58,7 +58,7 @@ int MapQueryBinding::raycastTiles(lua_State* L) {
 
 // Casts a ray against objects with `raycastObjects(layer, x1, y1, x2, y2)`, where a `nil` layer means every object layer.
 int MapQueryBinding::raycastObjects(lua_State* L) {
-    const haylen::tiled::Map& map = checkMap(L);
+    const haylen::tiled::Map2D& map = checkMap(L);
     const std::string layer = lua_isnoneornil(L, 2) ? std::string{} : lua::Stack::read<std::string>(L, 2);
     const haylen::math::Ray2D ray = haylen::math::Ray2D::between({lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, {lua::Stack::read<float>(L, 5), lua::Stack::read<float>(L, 6)});
     const std::optional<haylen::tiled::MapQuery::ObjectHit> hit = haylen::tiled::MapQuery(map).castObjects(layer, ray);
@@ -79,7 +79,7 @@ int MapQueryBinding::raycastObjects(lua_State* L) {
 
 // Lists the closed world outlines of the objects with `objectOutlines([layer])`, ready to become navigation mesh obstacles.
 int MapQueryBinding::objectOutlines(lua_State* L) {
-    const haylen::tiled::Map& map = checkMap(L);
+    const haylen::tiled::Map2D& map = checkMap(L);
     std::vector<std::vector<haylen::math::Vec2>> outlines;
     haylen::tiled::MapQuery(map).getOutlines(lua_isnoneornil(L, 2) ? std::string{} : lua::Stack::read<std::string>(L, 2), outlines);
     lua::Stack::push(L, outlines);

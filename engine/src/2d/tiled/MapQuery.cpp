@@ -16,7 +16,7 @@ math::Vec2 MapQuery::rotateAround(math::Vec2 point, math::Vec2 origin, float ang
     return (point - origin).rotated(angle) + origin;
 }
 
-math::Vec2 MapQuery::alignmentPivot(std::string_view alignment, Map::Orientation orientation) noexcept {
+math::Vec2 MapQuery::alignmentPivot(std::string_view alignment, Map2D::Orientation orientation) noexcept {
     if (alignment == "topleft") {
         return {0.0F, 0.0F};
     }
@@ -53,7 +53,7 @@ math::Vec2 MapQuery::alignmentPivot(std::string_view alignment, Map::Orientation
         return {0.0F, 1.0F};
     }
 
-    return orientation == Map::Orientation::Isometric ? math::Vec2{0.5F, 1.0F} : math::Vec2{0.0F, 1.0F};
+    return orientation == Map2D::Orientation::Isometric ? math::Vec2{0.5F, 1.0F} : math::Vec2{0.0F, 1.0F};
 }
 
 math::Rect MapQuery::getCellBounds(const Layer& layer) noexcept {
@@ -141,13 +141,13 @@ void MapQuery::traceOutline(const Object& object, std::vector<math::Vec2>& point
         placeBox(origin, object.size);
         return;
     case Object::Shape::Tile: {
-        const Map::TilesetReference* reference = map.findTileset(object.gid);
+        const Map2D::TilesetReference* reference = map.findTileset(object.gid);
         if (reference == nullptr) {
-            throw std::invalid_argument("A tile object uses the tile \"" + std::to_string(Map::tileId(object.gid)) + "\", which no tileset of the map holds.");
+            throw std::invalid_argument("A tile object uses the tile \"" + std::to_string(Map2D::tileId(object.gid)) + "\", which no tileset of the map holds.");
         }
 
         const Tileset& tileset = *reference->tileset;
-        const math::Vec2 size = object.size.isZero() ? tileset.getSource(Map::tileId(object.gid) - reference->firstGid).getSize() : object.size;
+        const math::Vec2 size = object.size.isZero() ? tileset.getSource(Map2D::tileId(object.gid) - reference->firstGid).getSize() : object.size;
         placeBox(origin - size * alignmentPivot(tileset.objectAlignment, map.orientation), size);
         return;
     }
@@ -232,13 +232,13 @@ std::optional<MapQuery::ObjectHit> MapQuery::castObjects(std::string_view layer,
 
 math::Vec2 MapQuery::worldToCell(math::Vec2 point) const noexcept {
     const math::Vec2 tile = map.tileSize;
-    if (map.orientation == Map::Orientation::Isometric) {
+    if (map.orientation == Map2D::Orientation::Isometric) {
         const float across = (point.x - static_cast<float>(map.height) * tile.x * 0.5F) / (tile.x * 0.5F);
         const float down = point.y / (tile.y * 0.5F);
         return {(across + down) * 0.5F, (down - across) * 0.5F};
     }
 
-    if (map.orientation == Map::Orientation::Oblique) {
+    if (map.orientation == Map2D::Orientation::Oblique) {
         const float shearX = map.skew.x / tile.y;
         const float shearY = map.skew.y / tile.x;
         const float determinant = 1.0F - shearX * shearY;
@@ -250,12 +250,12 @@ math::Vec2 MapQuery::worldToCell(math::Vec2 point) const noexcept {
 
 math::Vec2 MapQuery::cellToWorldVector(math::Vec2 vector) const noexcept {
     // Isometric object coordinates measure both cell axes in tile heights, and the other orientations measure them in tile sizes.
-    const math::Vec2 scale = map.orientation == Map::Orientation::Isometric ? math::Vec2{map.tileSize.y, map.tileSize.y} : map.tileSize;
+    const math::Vec2 scale = map.orientation == Map2D::Orientation::Isometric ? math::Vec2{map.tileSize.y, map.tileSize.y} : map.tileSize;
     return map.objectToWorld(vector * scale) - map.objectToWorld({});
 }
 
 std::optional<MapQuery::TileHit> MapQuery::castTiles(std::string_view layer, const math::Ray2D& ray, const SolidTile& solid) const {
-    if (map.orientation == Map::Orientation::Staggered || map.orientation == Map::Orientation::Hexagonal) {
+    if (map.orientation == Map2D::Orientation::Staggered || map.orientation == Map2D::Orientation::Hexagonal) {
         throw std::invalid_argument("Tile ray casts need an orthogonal, isometric or oblique map.");
     }
 

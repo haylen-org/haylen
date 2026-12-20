@@ -1,4 +1,4 @@
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,15 +15,15 @@
 
 namespace haylen::tiled {
 
-Map Map::parse(const core::Json& document, std::string_view file, const JsonReader& read) {
+Map2D Map2D::parse(const core::Json& document, std::string_view file, const JsonReader& read) {
     return MapParser::parse(document, file, read);
 }
 
-int Map::positiveModulo(int value, int divisor) noexcept {
+int Map2D::positiveModulo(int value, int divisor) noexcept {
     return ((value % divisor) + divisor) % divisor;
 }
 
-void Map::collectImages(const Layer& layer, std::vector<Image>& images) {
+void Map2D::collectImages(const Layer& layer, std::vector<Image>& images) {
     if (layer.kind == Layer::Kind::Image && !layer.image.empty()) {
         images.push_back({layer.image, layer.transparentColor});
     }
@@ -33,7 +33,7 @@ void Map::collectImages(const Layer& layer, std::vector<Image>& images) {
     }
 }
 
-void Map::attachLayer(Layer& layer, const TextureLoader& load) {
+void Map2D::attachLayer(Layer& layer, const TextureLoader& load) {
     if (layer.kind == Layer::Kind::Image && !layer.image.empty()) {
         layer.texture = load(layer.image);
     }
@@ -43,7 +43,7 @@ void Map::attachLayer(Layer& layer, const TextureLoader& load) {
     }
 }
 
-template <typename Layers> auto Map::findIn(Layers& candidates, std::string_view name) noexcept -> decltype(&candidates.front()) {
+template <typename Layers> auto Map2D::findIn(Layers& candidates, std::string_view name) noexcept -> decltype(&candidates.front()) {
     for (auto& layer : candidates) {
         if (layer.name == name) {
             return &layer;
@@ -57,7 +57,7 @@ template <typename Layers> auto Map::findIn(Layers& candidates, std::string_view
     return nullptr;
 }
 
-std::vector<Map::Image> Map::getImages() const {
+std::vector<Map2D::Image> Map2D::getImages() const {
     std::vector<Image> images;
     for (const TilesetReference& reference : tilesets) {
         const Tileset& tileset = *reference.tileset;
@@ -81,7 +81,7 @@ std::vector<Map::Image> Map::getImages() const {
     return images;
 }
 
-void Map::attachTextures(const TextureLoader& load) {
+void Map2D::attachTextures(const TextureLoader& load) {
     for (TilesetReference& reference : tilesets) {
         Tileset& tileset = *reference.tileset;
         if (!tileset.image.empty()) {
@@ -100,7 +100,7 @@ void Map::attachTextures(const TextureLoader& load) {
     }
 }
 
-const Map::TilesetReference* Map::findTileset(std::uint32_t gid) const noexcept {
+const Map2D::TilesetReference* Map2D::findTileset(std::uint32_t gid) const noexcept {
     const std::uint32_t id = tileId(gid);
     if (id == 0) {
         return nullptr;
@@ -124,15 +124,15 @@ const Map::TilesetReference* Map::findTileset(std::uint32_t gid) const noexcept 
     return holds ? found : nullptr;
 }
 
-const Layer* Map::findLayer(std::string_view name) const noexcept {
+const Layer* Map2D::findLayer(std::string_view name) const noexcept {
     return findIn(layers, name);
 }
 
-const Layer* Map::findLayerById(std::uint32_t id) const noexcept {
+const Layer* Map2D::findLayerById(std::uint32_t id) const noexcept {
     return findLayerIn(layers, id);
 }
 
-const Layer* Map::findLayerIn(const std::vector<Layer>& candidates, std::uint32_t id) noexcept {
+const Layer* Map2D::findLayerIn(const std::vector<Layer>& candidates, std::uint32_t id) noexcept {
     for (const Layer& layer : candidates) {
         if (layer.id == id) {
             return &layer;
@@ -146,11 +146,11 @@ const Layer* Map::findLayerIn(const std::vector<Layer>& candidates, std::uint32_
     return nullptr;
 }
 
-Layer* Map::findLayer(std::string_view name) noexcept {
+Layer* Map2D::findLayer(std::string_view name) noexcept {
     return findIn(layers, name);
 }
 
-math::Vec2 Map::cellToWorld(int column, int row) const noexcept {
+math::Vec2 Map2D::cellToWorld(int column, int row) const noexcept {
     const float tileWidth = tileSize.x;
     const float tileHeight = tileSize.y;
     switch (orientation) {
@@ -178,7 +178,7 @@ math::Vec2 Map::cellToWorld(int column, int row) const noexcept {
     return {static_cast<float>(column) * tileWidth + (shifted ? tileWidth * 0.5F : 0.0F), static_cast<float>(row) * rowHeight};
 }
 
-std::array<int, 2> Map::worldToCell(math::Vec2 position) const noexcept {
+std::array<int, 2> Map2D::worldToCell(math::Vec2 position) const noexcept {
     const float tileWidth = tileSize.x;
     const float tileHeight = tileSize.y;
     if (orientation == Orientation::Orthogonal) {
@@ -223,7 +223,7 @@ std::array<int, 2> Map::worldToCell(math::Vec2 position) const noexcept {
     return best;
 }
 
-math::Vec2 Map::objectToWorld(math::Vec2 position) const noexcept {
+math::Vec2 Map2D::objectToWorld(math::Vec2 position) const noexcept {
     if (orientation == Orientation::Oblique) {
         // Each row slides right by the horizontal skew and each column slides down by the vertical skew.
         return {position.x + position.y / tileSize.y * skew.x, position.y + position.x / tileSize.x * skew.y};
@@ -239,7 +239,7 @@ math::Vec2 Map::objectToWorld(math::Vec2 position) const noexcept {
     return {(across - down) * tileSize.x * 0.5F + static_cast<float>(height) * tileSize.x * 0.5F, (across + down) * tileSize.y * 0.5F};
 }
 
-math::Rect Map::getPixelBounds() const noexcept {
+math::Rect Map2D::getPixelBounds() const noexcept {
     const auto columns = static_cast<float>(width);
     const auto rows = static_cast<float>(height);
     switch (orientation) {
@@ -270,7 +270,7 @@ math::Rect Map::getPixelBounds() const noexcept {
     return {0.0F, 0.0F, columns * tileSize.x + tileSize.x * 0.5F, rows * rowHeight + (tileSize.y - rowHeight)};
 }
 
-void Map::applyPropertyTypes(const PropertyTypes& types) {
+void Map2D::applyPropertyTypes(const PropertyTypes& types) {
     properties = types.complete(properties, type);
 
     for (Layer& layer : layers) {
@@ -293,7 +293,7 @@ void Map::applyPropertyTypes(const PropertyTypes& types) {
     }
 }
 
-void Map::applyToLayer(Layer& layer, const PropertyTypes& types) {
+void Map2D::applyToLayer(Layer& layer, const PropertyTypes& types) {
     layer.properties = types.complete(layer.properties, layer.type);
     for (Object& object : layer.objects) {
         object.properties = types.complete(object.properties, object.type);
@@ -304,7 +304,7 @@ void Map::applyToLayer(Layer& layer, const PropertyTypes& types) {
     }
 }
 
-std::optional<std::span<const Map::Change>> Map::getChangesSince(std::uint64_t since) const noexcept {
+std::optional<std::span<const Map2D::Change>> Map2D::getChangesSince(std::uint64_t since) const noexcept {
     if (since == revision) {
         return std::span<const Change>{};
     }
@@ -316,7 +316,7 @@ std::optional<std::span<const Map::Change>> Map::getChangesSince(std::uint64_t s
     return std::span<const Change>(changes).subspan(static_cast<std::size_t>(since + 1 - changes.front().revision));
 }
 
-void Map::recordChange(Change::Kind kind, std::uint32_t layer, int column, int row, int columns, int rows) {
+void Map2D::recordChange(Change::Kind kind, std::uint32_t layer, int column, int row, int columns, int rows) {
     if (changes.size() == kMaxChanges) {
         changes.erase(changes.begin());
     }
@@ -325,14 +325,14 @@ void Map::recordChange(Change::Kind kind, std::uint32_t layer, int column, int r
     changes.push_back({.revision = revision, .kind = kind, .layer = layer, .column = column, .row = row, .width = columns, .height = rows});
 }
 
-void Map::recordRemoved(const Layer& layer) {
+void Map2D::recordRemoved(const Layer& layer) {
     recordChange(Change::Kind::Removed, layer.id);
     for (const Layer& child : layer.layers) {
         recordRemoved(child);
     }
 }
 
-Layer& Map::requireTileLayer(std::string_view name) {
+Layer& Map2D::requireTileLayer(std::string_view name) {
     Layer* found = findLayer(name);
     if (found == nullptr || found->kind != Layer::Kind::Tile) {
         throw std::invalid_argument("The map has no tile layer named \"" + std::string(name) + "\".");
@@ -341,7 +341,7 @@ Layer& Map::requireTileLayer(std::string_view name) {
     return *found;
 }
 
-std::uint32_t Map::requireTile(std::int32_t value, std::uint32_t firstGid) const {
+std::uint32_t Map2D::requireTile(std::int32_t value, std::uint32_t firstGid) const {
     const std::uint32_t gid = value < 0 ? 0U : firstGid + static_cast<std::uint32_t>(value);
     if (gid != 0 && findTileset(gid) == nullptr) {
         throw std::invalid_argument("The tile \"" + std::to_string(gid) + "\" belongs to no tileset of the map.");
@@ -350,7 +350,7 @@ std::uint32_t Map::requireTile(std::int32_t value, std::uint32_t firstGid) const
     return gid;
 }
 
-std::uint32_t Map::getTile(std::string_view layer, int column, int row) const {
+std::uint32_t Map2D::getTile(std::string_view layer, int column, int row) const {
     const Layer* found = findLayer(layer);
     if (found == nullptr || found->kind != Layer::Kind::Tile) {
         throw std::invalid_argument("The map has no tile layer named \"" + std::string(layer) + "\".");
@@ -359,7 +359,7 @@ std::uint32_t Map::getTile(std::string_view layer, int column, int row) const {
     return found->getGid(column, row);
 }
 
-void Map::setTile(std::string_view layer, int column, int row, std::uint32_t gid) {
+void Map2D::setTile(std::string_view layer, int column, int row, std::uint32_t gid) {
     Layer& found = requireTileLayer(layer);
     if (gid != 0 && findTileset(gid) == nullptr) {
         throw std::invalid_argument("The tile \"" + std::to_string(tileId(gid)) + "\" belongs to no tileset of the map.");
@@ -370,7 +370,7 @@ void Map::setTile(std::string_view layer, int column, int row, std::uint32_t gid
 }
 
 // The visibility of a layer is read where the map draws, so it records no change.
-void Map::setLayerVisible(std::string_view layer, bool visible) {
+void Map2D::setLayerVisible(std::string_view layer, bool visible) {
     Layer* found = findLayer(layer);
     if (found == nullptr) {
         throw std::invalid_argument("The map has no layer named \"" + std::string(layer) + "\".");
@@ -379,7 +379,7 @@ void Map::setLayerVisible(std::string_view layer, bool visible) {
     found->visible = visible;
 }
 
-std::uint32_t Map::nextLayerId() const noexcept {
+std::uint32_t Map2D::nextLayerId() const noexcept {
     std::uint32_t highest = 0;
     // clang-format off
     const auto visit = [&highest](const auto& self, const std::vector<Layer>& candidates) -> void {
@@ -393,7 +393,7 @@ std::uint32_t Map::nextLayerId() const noexcept {
     return highest + 1;
 }
 
-std::uint32_t Map::addTileset(std::shared_ptr<Tileset> tileset) {
+std::uint32_t Map2D::addTileset(std::shared_ptr<Tileset> tileset) {
     if (!tileset || !(tileset->tileSize.x > 0.0F && tileset->tileSize.y > 0.0F) || tileset->tileCount <= 0) {
         throw std::invalid_argument("A tileset needs a positive tile size and at least one tile.");
     }
@@ -407,7 +407,7 @@ std::uint32_t Map::addTileset(std::shared_ptr<Tileset> tileset) {
     return firstGid;
 }
 
-Layer& Map::addLayer(Layer layer) {
+Layer& Map2D::addLayer(Layer layer) {
     if (layer.name.empty() || findLayer(layer.name) != nullptr) {
         throw std::invalid_argument("A layer of a map needs a name of its own, and \"" + layer.name + "\" is empty or taken.");
     }
@@ -425,7 +425,7 @@ Layer& Map::addLayer(Layer layer) {
     return layers.back();
 }
 
-void Map::removeLayer(std::string_view name) {
+void Map2D::removeLayer(std::string_view name) {
     const auto found = std::ranges::find(layers, name, &Layer::name);
     if (found == layers.end()) {
         throw std::invalid_argument("The map has no layer named \"" + std::string(name) + "\" at its top level.");
@@ -435,7 +435,7 @@ void Map::removeLayer(std::string_view name) {
     layers.erase(found);
 }
 
-void Map::fill(std::string_view name, const spatial2d::CellGrid& grid, std::uint32_t firstGid, int column, int row) {
+void Map2D::fill(std::string_view name, const spatial2d::CellGrid& grid, std::uint32_t firstGid, int column, int row) {
     Layer& layer = requireTileLayer(name);
     for (int y = 0; y < grid.getHeight(); ++y) {
         for (int x = 0; x < grid.getWidth(); ++x) {
@@ -446,7 +446,7 @@ void Map::fill(std::string_view name, const spatial2d::CellGrid& grid, std::uint
     recordChange(Change::Kind::Cells, layer.id, column, row, grid.getWidth(), grid.getHeight());
 }
 
-void Map::setChunk(std::string_view name, int column, int row, const spatial2d::CellGrid& grid, std::uint32_t firstGid) {
+void Map2D::setChunk(std::string_view name, int column, int row, const spatial2d::CellGrid& grid, std::uint32_t firstGid) {
     Layer& layer = requireTileLayer(name);
 
     if (!infinite) {
@@ -467,7 +467,7 @@ void Map::setChunk(std::string_view name, int column, int row, const spatial2d::
     recordChange(Change::Kind::Cells, layer.id, column, row, grid.getWidth(), grid.getHeight());
 }
 
-void Map::removeChunk(std::string_view name, int column, int row) {
+void Map2D::removeChunk(std::string_view name, int column, int row) {
     Layer& layer = requireTileLayer(name);
     const auto found = std::ranges::find_if(layer.chunks, [column, row](const Layer::Chunk& chunk) { return chunk.x == column && chunk.y == row; });
     if (found == layer.chunks.end()) {
@@ -480,7 +480,7 @@ void Map::removeChunk(std::string_view name, int column, int row) {
 }
 
 // The cell takes the color on every corner and edge, its neighbours on the corners and edges they share with it, and each of the nine cells takes the tile of the set whose colors match the most, among the corners for a corner set, the edges for an edge set and both for a mixed one.
-void Map::paintTerrain(std::string_view name, std::string_view wangSet, int column, int row, int color) {
+void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int column, int row, int color) {
     Layer& layer = requireTileLayer(name);
     const TilesetReference* owner = nullptr;
     const WangSet* set = nullptr;
@@ -563,15 +563,15 @@ void Map::paintTerrain(std::string_view name, std::string_view wangSet, int colu
     }
 }
 
-core::Json Map::toJson(std::string_view file) const {
+core::Json Map2D::toJson(std::string_view file) const {
     return MapWriter::write(*this, file);
 }
 
-void Map::forEachObject(std::string_view layer, const ObjectVisitor& visit) const {
+void Map2D::forEachObject(std::string_view layer, const ObjectVisitor& visit) const {
     MapQuery(*this).forEachObject(layer, [&](const Object& object, math::Vec2 offset) { visit(object, objectToWorld(object.position) + offset); });
 }
 
-math::Vec2 Map::getCellAnchor(int column, int row) const noexcept {
+math::Vec2 Map2D::getCellAnchor(int column, int row) const noexcept {
     const math::Vec2 cell = cellToWorld(column, row);
     if (orientation == Orientation::Isometric) {
         return {cell.x - tileSize.x * 0.5F, cell.y + tileSize.y};
@@ -584,7 +584,7 @@ math::Vec2 Map::getCellAnchor(int column, int row) const noexcept {
     return {cell.x, cell.y + tileSize.y};
 }
 
-math::Vec2 Map::drawSize(const Tileset& tileset, math::Rect source, math::Vec2 grid) noexcept {
+math::Vec2 Map2D::drawSize(const Tileset& tileset, math::Rect source, math::Vec2 grid) noexcept {
     if (!tileset.renderGridSize) {
         return source.getSize();
     }
@@ -597,7 +597,7 @@ math::Vec2 Map::drawSize(const Tileset& tileset, math::Rect source, math::Vec2 g
     return source.getSize() * scale;
 }
 
-Map::PlacedTile Map::placeTile(const Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const {
+Map2D::PlacedTile Map2D::placeTile(const Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const {
     const math::Rect source = tileset.getSource(localId);
     const math::Vec2 imageSize = drawSize(tileset, source, tileSize);
     const math::Vec2 scale{imageSize.x / source.width, imageSize.y / source.height};
@@ -614,7 +614,7 @@ Map::PlacedTile Map::placeTile(const Tileset& tileset, std::uint32_t localId, st
     };
 }
 
-math::Vec2 Map::flipInTile(math::Vec2 point, math::Vec2 extent, std::uint32_t gid) noexcept {
+math::Vec2 Map2D::flipInTile(math::Vec2 point, math::Vec2 extent, std::uint32_t gid) noexcept {
     math::Vec2 result = point;
     math::Vec2 size = extent;
     if ((gid & kFlipDiagonal) != 0) {

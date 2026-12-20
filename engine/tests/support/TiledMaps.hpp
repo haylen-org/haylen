@@ -8,7 +8,7 @@
 #include <zlib.h>
 #include <zstd.h>
 
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "support/TestFiles.hpp"
 
@@ -176,7 +176,7 @@ class TiledMaps final {
         return map;
     }
 
-    [[nodiscard]] static haylen::tiled::Map::JsonReader reader() {
+    [[nodiscard]] static haylen::tiled::Map2D::JsonReader reader() {
         // clang-format off
         return [](const std::string& path) {
             if (path == "maps/tiles/terrain.tsj") {

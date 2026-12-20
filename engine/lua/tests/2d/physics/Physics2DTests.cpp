@@ -222,7 +222,7 @@ TEST(Physics2DLuaTest, FollowsTheCollisionOfATiledMap) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(owned.valid) .. ' ' .. world.bodyCount"), "false 5");
     EXPECT_EQ(fixture.lua("local first = collision:bodies()[1] collision:remove() return tostring(collision.valid) .. ' ' .. world.bodyCount .. ' ' .. #collision:bodies() .. ' ' .. tostring(first.valid)"), "false 0 0 false");
-    EXPECT_NE(fixture.lua("world:addTileCollision(require('haylen.assets').load('maps/island.tmj'))").find("haylen.Map expected, got haylen.MapAsset"), std::string::npos);
+    EXPECT_NE(fixture.lua("world:addTileCollision(require('haylen.assets').load('maps/island.tmj'))").find("haylen.Map2D expected, got haylen.MapAsset2D"), std::string::npos);
     EXPECT_NE(fixture.lua("world:addTileCollision(map, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 

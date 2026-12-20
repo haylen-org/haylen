@@ -31,7 +31,7 @@ class CellGrid;
 namespace haylen::tiled {
 
 // A Tiled map in the current JSON format, with external tilesets and templates already merged in. Its methods edit it at run time and record each edit as a change with a growing revision, so what follows the map, such as its drawing and its collision, catches up with only what changed.
-class Map final {
+class Map2D final {
   public:
     // The most cells of a finite map and of one layer, 64 MiB of tile ids.
     static constexpr std::int64_t kMaxCells = std::int64_t{1} << 24;
@@ -114,7 +114,7 @@ class Map final {
     }
 
     // Parses a map stored at `file` inside the package content folder. The reader loads external tilesets and templates by their resolved path.
-    [[nodiscard]] static Map parse(const core::Json& document, std::string_view file, const JsonReader& read);
+    [[nodiscard]] static Map2D parse(const core::Json& document, std::string_view file, const JsonReader& read);
 
     // Lists every image the map needs once, resolved against the package content folder.
     [[nodiscard]] std::vector<Image> getImages() const;
@@ -227,7 +227,7 @@ class Map final {
     std::uint64_t revision = 0;
 };
 
-template <typename Visit> void Map::forEachCell(const Layer& layer, Visit&& visit) const {
+template <typename Visit> void Map2D::forEachCell(const Layer& layer, Visit&& visit) const {
     const bool reverseRows = renderOrder == RenderOrder::RightUp || renderOrder == RenderOrder::LeftUp;
     const bool reverseColumns = renderOrder == RenderOrder::LeftDown || renderOrder == RenderOrder::LeftUp;
     // clang-format off
@@ -266,15 +266,15 @@ template <typename Visit> void Map::forEachCell(const Layer& layer, Visit&& visi
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::tiled::Map::Orientation> : EnumTable<haylen::tiled::Map::Orientation> {
+template <> struct EnumNames<haylen::tiled::Map2D::Orientation> : EnumTable<haylen::tiled::Map2D::Orientation> {
     static constexpr std::array<Entry, 5> kNames{{{"orthogonal", Value::Orthogonal}, {"isometric", Value::Isometric}, {"staggered", Value::Staggered}, {"hexagonal", Value::Hexagonal}, {"oblique", Value::Oblique}}};
 };
 
-template <> struct EnumNames<haylen::tiled::Map::RenderOrder> : EnumTable<haylen::tiled::Map::RenderOrder> {
+template <> struct EnumNames<haylen::tiled::Map2D::RenderOrder> : EnumTable<haylen::tiled::Map2D::RenderOrder> {
     static constexpr std::array<Entry, 4> kNames{{{"rightDown", Value::RightDown}, {"rightUp", Value::RightUp}, {"leftDown", Value::LeftDown}, {"leftUp", Value::LeftUp}}};
 };
 
-template <> struct EnumNames<haylen::tiled::Map::Change::Kind> : EnumTable<haylen::tiled::Map::Change::Kind> {
+template <> struct EnumNames<haylen::tiled::Map2D::Change::Kind> : EnumTable<haylen::tiled::Map2D::Change::Kind> {
     static constexpr std::array<Entry, 3> kNames{{{"cells", Value::Cells}, {"layer", Value::Layer}, {"removed", Value::Removed}}};
 };
 

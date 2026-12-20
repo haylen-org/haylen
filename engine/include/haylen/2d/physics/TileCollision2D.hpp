@@ -11,7 +11,7 @@
 #include "haylen/2d/physics/CollisionFilter.hpp"
 #include "haylen/2d/physics/Shape.hpp"
 #include "haylen/2d/tiled/Layer.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -24,13 +24,13 @@ class World;
 class TileCollision2D final {
   public:
     // Throws `std::invalid_argument` when a layer gives its `category` or `mask` property a value that is no integer of at least 0.
-    TileCollision2D(World& owner, std::shared_ptr<const tiled::Map> source);
+    TileCollision2D(World& owner, std::shared_ptr<const tiled::Map2D> source);
     ~TileCollision2D();
 
     TileCollision2D(const TileCollision2D&) = delete;
     TileCollision2D& operator=(const TileCollision2D&) = delete;
 
-    [[nodiscard]] const tiled::Map& getMap() const noexcept {
+    [[nodiscard]] const tiled::Map2D& getMap() const noexcept {
         return *map;
     }
     [[nodiscard]] bool isValid() const noexcept {
@@ -69,13 +69,13 @@ class TileCollision2D final {
     void destroyLayer(std::uint32_t id);
     void destroyAll();
     void rebuildLayer(std::uint32_t id);
-    void traceCells(const tiled::Map::Change& change);
+    void traceCells(const tiled::Map2D::Change& change);
 
     // Places the collision shapes of the tile in a cell: the solid closed shapes of orthogonal maps as outlines that merge, and the others as shapes of the body.
     void fillCell(TileLayerCollision2D& tiles, int column, int row, std::uint32_t gid) const;
 
     World& world;
-    std::shared_ptr<const tiled::Map> map;
+    std::shared_ptr<const tiled::Map2D> map;
     std::map<std::uint32_t, Entry> entries;
     std::uint64_t revision = 0;
     std::uint64_t hook = 0;

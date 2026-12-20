@@ -92,7 +92,7 @@ int OccluderBinding::newOccluder(lua_State* L) {
 }
 
 int OccluderBinding::fromMap(lua_State* L) {
-    const haylen::tiled::Map& map = lua::Userdata::check<haylen::tiled::Map>(L, 1);
+    const haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     pushList(L, haylen::lighting2d::Occluder::fromMap(map, lua_isnoneornil(L, 2) ? std::string_view{} : lua::Stack::read<std::string_view>(L, 2)));
     return 1;
 }

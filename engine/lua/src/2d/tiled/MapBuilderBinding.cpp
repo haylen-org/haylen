@@ -11,7 +11,7 @@
 #include "2d/spatial/GridBinding.hpp"
 #include "2d/tiled/TiledBinding.hpp"
 #include "haylen/2d/tiled/AutoMapper.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -26,14 +26,14 @@ namespace haylen::lua::tiled {
 
 // Creates a map that the app edits, a copy of a loaded map asset with `tiled.newMap(asset)` or an empty map with `tiled.newMap({orientation, width, height, tileWidth, tileHeight, ...})`.
 int MapBuilderBinding::newMap(lua_State* L) {
-    if (const haylen::tiled::Map* asset = lua::Userdata::test<const haylen::tiled::Map>(L, 1)) {
-        lua::Userdata::emplace<haylen::tiled::Map>(L, std::make_shared<haylen::tiled::Map>(*asset));
+    if (const haylen::tiled::Map2D* asset = lua::Userdata::test<const haylen::tiled::Map2D>(L, 1)) {
+        lua::Userdata::emplace<haylen::tiled::Map2D>(L, std::make_shared<haylen::tiled::Map2D>(*asset));
         return 1;
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kMapFields});
-    auto map = std::make_shared<haylen::tiled::Map>();
+    auto map = std::make_shared<haylen::tiled::Map2D>();
     std::string orientation = "orthogonal";
     std::string renderOrder = "rightDown";
     std::string staggerAxis = "y";
@@ -54,8 +54,8 @@ int MapBuilderBinding::newMap(lua_State* L) {
 
     lua_pop(L, 1);
 
-    const std::optional<haylen::tiled::Map::Orientation> parsedOrientation = haylen::core::EnumNames<haylen::tiled::Map::Orientation>::fromName(orientation);
-    const std::optional<haylen::tiled::Map::RenderOrder> parsedOrder = haylen::core::EnumNames<haylen::tiled::Map::RenderOrder>::fromName(renderOrder);
+    const std::optional<haylen::tiled::Map2D::Orientation> parsedOrientation = haylen::core::EnumNames<haylen::tiled::Map2D::Orientation>::fromName(orientation);
+    const std::optional<haylen::tiled::Map2D::RenderOrder> parsedOrder = haylen::core::EnumNames<haylen::tiled::Map2D::RenderOrder>::fromName(renderOrder);
     if (!parsedOrientation || !parsedOrder) {
         return luaL_error(L, "A map has the orientation \"orthogonal\", \"isometric\", \"staggered\", \"hexagonal\" or \"oblique\" and the render order \"rightDown\", \"rightUp\", \"leftDown\" or \"leftUp\".");
     }
@@ -64,8 +64,8 @@ int MapBuilderBinding::newMap(lua_State* L) {
         return luaL_error(L, "A map needs a positive tile size, and a finite map a positive width and height in cells.");
     }
 
-    if (static_cast<std::int64_t>(map->width) * map->height > haylen::tiled::Map::kMaxCells) {
-        return luaL_error(L, "A map holds at most %d cells.", static_cast<int>(haylen::tiled::Map::kMaxCells));
+    if (static_cast<std::int64_t>(map->width) * map->height > haylen::tiled::Map2D::kMaxCells) {
+        return luaL_error(L, "A map holds at most %d cells.", static_cast<int>(haylen::tiled::Map2D::kMaxCells));
     }
 
     if ((staggerAxis != "x" && staggerAxis != "y") || (staggerIndex != "odd" && staggerIndex != "even")) {
@@ -76,13 +76,13 @@ int MapBuilderBinding::newMap(lua_State* L) {
     map->renderOrder = *parsedOrder;
     map->staggerX = staggerAxis == "x";
     map->staggerEven = staggerIndex == "even";
-    lua::Userdata::emplace<haylen::tiled::Map>(L, std::move(map));
+    lua::Userdata::emplace<haylen::tiled::Map2D>(L, std::move(map));
     return 1;
 }
 
 // Adds a tileset cut from an image with `map:addTileset({name, image or texture, tileWidth, tileHeight, ...})` and returns its first global tile id.
 int MapBuilderBinding::addTileset(lua_State* L) {
-    haylen::tiled::Map& map = lua::Userdata::check<haylen::tiled::Map>(L, 1);
+    haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     lua::Table::checkFields(L, 2, {kTilesetFields});
     auto tileset = std::make_shared<haylen::tiled::Tileset>();
@@ -181,7 +181,7 @@ int MapBuilderBinding::addTileset(lua_State* L) {
 
 // Adds a layer on top with `map:addLayer({name, kind = 'tile', ...})`.
 int MapBuilderBinding::addLayer(lua_State* L) {
-    haylen::tiled::Map& map = lua::Userdata::check<haylen::tiled::Map>(L, 1);
+    haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     lua::Table::checkFields(L, 2, {kLayerFields});
     haylen::tiled::Layer layer;
@@ -206,13 +206,13 @@ int MapBuilderBinding::addLayer(lua_State* L) {
 }
 
 int MapBuilderBinding::removeLayer(lua_State* L) {
-    lua::Userdata::check<haylen::tiled::Map>(L, 1).removeLayer(lua::Stack::read<std::string_view>(L, 2));
+    lua::Userdata::check<haylen::tiled::Map2D>(L, 1).removeLayer(lua::Stack::read<std::string_view>(L, 2));
     return 0;
 }
 
 // Fills cells with `map:fill(layer, grid, firstGid, column, row)`, where the column and the row count from 0 like the cells of the map.
 int MapBuilderBinding::fill(lua_State* L) {
-    haylen::tiled::Map& map = lua::Userdata::check<haylen::tiled::Map>(L, 1);
+    haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     const haylen::spatial2d::CellGrid& grid = lua::Userdata::check<haylen::spatial2d::CellGrid>(L, 3);
     map.fill(lua::Stack::read<std::string_view>(L, 2), grid, lua::Stack::read<std::optional<std::uint32_t>>(L, 4).value_or(1), lua::Stack::read<std::optional<int>>(L, 5).value_or(0), lua::Stack::read<std::optional<int>>(L, 6).value_or(0));
     return 0;
@@ -220,7 +220,7 @@ int MapBuilderBinding::fill(lua_State* L) {
 
 // Applies loaded automapping rules with `automap(rules, {seed})`, and returns how many times rules matched. Without a seed the random outputs differ from call to call.
 int MapBuilderBinding::automap(lua_State* L) {
-    haylen::tiled::Map& map = lua::Userdata::check<haylen::tiled::Map>(L, 1);
+    haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     const haylen::tiled::AutoMapper& rules = lua::Userdata::check<haylen::tiled::AutoMapper>(L, 2);
     std::optional<std::uint64_t> seed;
     if (!lua_isnoneornil(L, 3)) {
@@ -238,25 +238,25 @@ int MapBuilderBinding::automap(lua_State* L) {
 }
 
 int MapBuilderBinding::paintTerrain(lua_State* L) {
-    lua::Userdata::check<haylen::tiled::Map>(L, 1).paintTerrain(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<std::string_view>(L, 3), lua::Stack::read<int>(L, 4), lua::Stack::read<int>(L, 5), lua::Stack::read<int>(L, 6));
+    lua::Userdata::check<haylen::tiled::Map2D>(L, 1).paintTerrain(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<std::string_view>(L, 3), lua::Stack::read<int>(L, 4), lua::Stack::read<int>(L, 5), lua::Stack::read<int>(L, 6));
     return 0;
 }
 
 int MapBuilderBinding::setChunk(lua_State* L) {
-    haylen::tiled::Map& map = lua::Userdata::check<haylen::tiled::Map>(L, 1);
+    haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     const haylen::spatial2d::CellGrid& grid = lua::Userdata::check<haylen::spatial2d::CellGrid>(L, 5);
     map.setChunk(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4), grid, lua::Stack::read<std::optional<std::uint32_t>>(L, 6).value_or(1));
     return 0;
 }
 
 int MapBuilderBinding::removeChunk(lua_State* L) {
-    lua::Userdata::check<haylen::tiled::Map>(L, 1).removeChunk(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4));
+    lua::Userdata::check<haylen::tiled::Map2D>(L, 1).removeChunk(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4));
     return 0;
 }
 
 // Returns the Tiled JSON of the map as a table with `map:toJson(path)`, for a file at that package path, the path the map was loaded from by default.
 int MapBuilderBinding::toJson(lua_State* L) {
-    const haylen::tiled::Map& map = lua::Userdata::check<haylen::tiled::Map>(L, 1);
+    const haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     const std::string path = lua_isnoneornil(L, 2) ? map.path : lua::Stack::read<std::string>(L, 2);
     lua::JsonConverter::push(L, map.toJson(path));
     return 1;

@@ -3,7 +3,7 @@
 #include <array>
 
 #include "haylen/2d/tiled/AutoMapper.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 
@@ -12,12 +12,12 @@ namespace haylen::tiled {
 // The names that the JSON files of Tiled give the values of the engine, which the reader and the writer of maps use.
 class TiledNames final {
   public:
-    class Orientations final : public core::EnumTable<Map::Orientation, Orientations> {
+    class Orientations final : public core::EnumTable<Map2D::Orientation, Orientations> {
       public:
         static constexpr std::array<Entry, 5> kNames{{{"orthogonal", Value::Orthogonal}, {"isometric", Value::Isometric}, {"staggered", Value::Staggered}, {"hexagonal", Value::Hexagonal}, {"oblique", Value::Oblique}}};
     };
 
-    class RenderOrders final : public core::EnumTable<Map::RenderOrder, RenderOrders> {
+    class RenderOrders final : public core::EnumTable<Map2D::RenderOrder, RenderOrders> {
       public:
         static constexpr std::array<Entry, 4> kNames{{{"right-down", Value::RightDown}, {"right-up", Value::RightUp}, {"left-down", Value::LeftDown}, {"left-up", Value::LeftUp}}};
     };

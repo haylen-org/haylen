@@ -3,12 +3,12 @@
 #include <algorithm>
 #include <stdexcept>
 
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/MapQuery.hpp"
 
 namespace haylen::lighting2d {
 
-std::vector<Occluder> Occluder::fromMap(const tiled::Map& map, std::string_view layer) {
+std::vector<Occluder> Occluder::fromMap(const tiled::Map2D& map, std::string_view layer) {
     const tiled::MapQuery query(map);
     std::vector<Occluder> occluders;
     std::vector<math::Vec2> points;

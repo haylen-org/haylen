@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "haylen/2d/tiled/AutoMapper.hpp"
-#include "haylen/2d/tiled/Map.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/PropertyTypes.hpp"
 #include "haylen/2d/tiled/World.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -38,7 +38,7 @@ struct TiledPlugin::DecodedImage {
 };
 
 struct TiledPlugin::DecodedMap {
-    tiled::Map map;
+    tiled::Map2D map;
     std::map<std::string, DecodedImage> images;
 };
 
@@ -59,9 +59,9 @@ void TiledPlugin::applyColorKey(graphics::Image& image, math::Color key) {
 }
 
 // The images of the tilesets of special automapping tiles never draw, so they stay unread, since the tileset Tiled adds for them names an image of the editor.
-void TiledPlugin::decodeImages(const tiled::Map& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, DecodedImage>& images) {
+void TiledPlugin::decodeImages(const tiled::Map2D& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, DecodedImage>& images) {
     std::set<std::string> skipped;
-    for (const tiled::Map::TilesetReference& reference : map.tilesets) {
+    for (const tiled::Map2D::TilesetReference& reference : map.tilesets) {
         const tiled::Tileset& tileset = *reference.tileset;
         // clang-format off
         const bool special = tileset.tileCount > 0 && std::ranges::all_of(std::views::iota(0, tileset.tileCount), [&tileset](int id) {
@@ -77,7 +77,7 @@ void TiledPlugin::decodeImages(const tiled::Map& map, const io::Package& package
         }
     }
 
-    for (const tiled::Map::Image& entry : map.getImages()) {
+    for (const tiled::Map2D::Image& entry : map.getImages()) {
         if (skipped.contains(entry.path) || images.contains(entry.path)) {
             continue;
         }
@@ -96,7 +96,7 @@ void TiledPlugin::decodeImages(const tiled::Map& map, const io::Package& package
 }
 
 // Images without a color key share the texture cache, and keyed images stay private to the map because their pixels differ from the file. The skipped images of special tiles have no texture.
-void TiledPlugin::attachImages(tiled::Map& map, const std::map<std::string, DecodedImage>& images, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson) {
+void TiledPlugin::attachImages(tiled::Map2D& map, const std::map<std::string, DecodedImage>& images, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson) {
     const graphics::Texture::Options options = assets::Manager::textureOptionsFromJson(textureJson);
     // clang-format off
     map.attachTextures([&](const std::string& path) {
@@ -145,7 +145,7 @@ void TiledPlugin::start(core::Engine& engine) {
             const auto reader = [&package](const std::string& path) { return core::JsonValidator::parse(package.readAssetText(path), path); };
             auto decoded = std::make_shared<DecodedMap>();
             const graphics::Texture::Options options = assets::Manager::textureOptionsFromJson(getTextureOptions(request.options));
-            decoded->map = tiled::Map::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.path, reader);
+            decoded->map = tiled::Map2D::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.path, reader);
             if (request.options.contains("project")) {
                 decoded->map.applyPropertyTypes(tiled::PropertyTypes::parse(reader(request.options.at("project").get<std::string>())));
             }
@@ -156,7 +156,7 @@ void TiledPlugin::start(core::Engine& engine) {
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<void> result, const assets::Manager::Request& request) -> std::shared_ptr<void> {
             auto& decoded = *std::static_pointer_cast<DecodedMap>(result);
             attachImages(decoded.map, decoded.images, manager, device, getTextureOptions(request.options));
-            return std::make_shared<tiled::Map>(std::move(decoded.map));
+            return std::make_shared<tiled::Map2D>(std::move(decoded.map));
         },
     });
     engine.getAssets().registerType({

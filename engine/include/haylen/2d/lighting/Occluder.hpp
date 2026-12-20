@@ -10,7 +10,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::tiled {
-class Map;
+class Map2D;
 }
 
 namespace haylen::lighting2d {
@@ -32,7 +32,7 @@ struct Occluder {
     math::Vec2 scale{1.0F, 1.0F};
 
     // Builds one occluder per object of the named object layer of a Tiled map, or of every object layer when the name is empty, in world coordinates: closed shapes closed and polylines open. Points and text have no outline and make no occluder.
-    [[nodiscard]] static std::vector<Occluder> fromMap(const tiled::Map& map, std::string_view layer = {});
+    [[nodiscard]] static std::vector<Occluder> fromMap(const tiled::Map2D& map, std::string_view layer = {});
 
     // Throws `std::invalid_argument` when an open occluder has fewer than 2 points or a closed one fewer than 3.
     void validate() const;

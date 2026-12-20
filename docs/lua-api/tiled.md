@@ -12,7 +12,7 @@ Maps, worlds and automapping rules are assets of [`haylen.assets`](assets.md):
 
 | Asset type | Files | What it loads |
 | --- | --- | --- |
-| `tiled` | `.tmj` | A [`MapAsset`](#mapasset), the data of one map with its tilesets, templates and images. |
+| `tiled` | `.tmj` | A [`MapAsset2D`](#mapasset2d), the data of one map with its tilesets, templates and images. |
 | `tiledWorld` | `.world` | A plain list of the maps of a world. |
 | `tiledRules` | None, so pass the type by name | An [`AutoMapper`](#automapper), the rules of [automapping](#automapping). |
 
@@ -88,7 +88,7 @@ end
 
 ### tiled.newMap(asset)
 
-Creates a [`Map`](#map) from a loaded [`MapAsset`](#mapasset), which the app reads and edits. The map owns its own copy of the data. So edits such as `map:setTile` never touch the cached asset, and several maps made from one asset are independent. A [`TileMapRenderer2D`](graphics2d.md#tilemaprenderer2d) draws it, and [`world:addTileCollision`](physics2d.md#worldaddtilecollisionmap-options) gives it collision, and both follow its edits.
+Creates a [`Map2D`](#map2d) from a loaded [`MapAsset2D`](#mapasset2d), which the app reads and edits. The map owns its own copy of the data. So edits such as `map:setTile` never touch the cached asset, and several maps made from one asset are independent. A [`TileMapRenderer2D`](graphics2d.md#tilemaprenderer2d) draws it, and [`world:addTileCollision`](physics2d.md#worldaddtilecollisionmap-options) gives it collision, and both follow its edits.
 
 ```lua
 local assets = require('haylen.assets')
@@ -115,7 +115,7 @@ scene.push({
 
 ### tiled.newMap(options)
 
-Creates an empty [`Map`](#map) for a map that code builds, such as a generated dungeon. The methods of [Building maps at run time](#building-maps-at-run-time) give it tilesets, layers and cells. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
+Creates an empty [`Map2D`](#map2d) for a map that code builds, such as a generated dungeon. The methods of [Building maps at run time](#building-maps-at-run-time) give it tilesets, layers and cells. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -180,11 +180,11 @@ map:setTile('ground', 4, 4, tiled.tileId(gid) | tiled.flipDiagonal | tiled.flipH
 print(tiled.rotateHexagonal == 0x10000000)
 ```
 
-## MapAsset
+## MapAsset2D
 
-A `MapAsset`, named `haylen.MapAsset` in messages, is the data of a loaded map. Loading a `.tmj` file gives one. Make a [`Map`](#map) of it with [`tiled.newMap`](#tilednewmapasset) to read, edit, draw and collide with the map. It is cached by path like any asset, so two loads of the same map compare equal with `==`.
+A `MapAsset2D`, named `haylen.MapAsset2D` in messages, is the data of a loaded map. Loading a `.tmj` file gives one. Make a [`Map2D`](#map2d) of it with [`tiled.newMap`](#tilednewmapasset) to read, edit, draw and collide with the map. It is cached by path like any asset, so two loads of the same map compare equal with `==`. It is a type of its own because every load of the path shares it and no edit may reach it, while each `Map2D` owns its own copy of the data.
 
-### MapAsset properties
+### MapAsset2D properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -216,20 +216,20 @@ for _, ruleMap in ipairs(rules.ruleMaps) do
 end
 ```
 
-## Map
+## Map2D
 
-A `Map`, named `haylen.Map` in messages, is a map that the app reads and edits. The function [`tiled.newMap`](#tilednewmapasset) makes one from a loaded asset or empty. Two maps compare equal with `==` only when they are the same map. It has many methods, which the sections after this one describe by topic:
+A `Map2D`, named `haylen.Map2D` in messages, is a map that the app reads and edits. The function [`tiled.newMap`](#tilednewmapasset) makes one from a loaded asset or empty. Two maps compare equal with `==` only when they are the same map. It has many methods, which the sections after this one describe by topic:
 
 | Topic | Methods |
 | --- | --- |
 | [Cells and tiles](#cells-and-tiles) | [`map:tile`](#maptilelayer-column-row), [`map:setTile`](#mapsettilelayer-column-row-gid), [`map:cellToWorld`](#mapcelltoworldcolumn-row), [`map:worldToCell`](#mapworldtocellx-y), [`map:objectToWorld`](#mapobjecttoworldx-y), [`map:tileInfo`](#maptileinfogid) and [`map:tilesets`](#maptilesets) |
 | [Layers and objects](#layers-and-objects) | [`map:layer`](#maplayername), [`map:layers`](#maplayers), [`map:objects`](#mapobjectslayer), [`map:spawn`](#mapspawnfactories-layer) and [`map:setLayerVisible`](#mapsetlayervisiblename-visible) |
 | [Ray casts and outlines](#ray-casts-and-outlines) | [`map:raycastTiles`](#mapraycasttileslayer-x1-y1-x2-y2-solid), [`map:raycastObjects`](#mapraycastobjectslayer-x1-y1-x2-y2) and [`map:objectOutlines`](#mapobjectoutlineslayer) |
-| [Revisions](#revisions) | [`map.revision`](#map-properties) and [`map:changesSince`](#mapchangessincerevision) |
+| [Revisions](#revisions) | [`map.revision`](#map2d-properties) and [`map:changesSince`](#mapchangessincerevision) |
 | [Building maps at run time](#building-maps-at-run-time) | [`map:addTileset`](#mapaddtilesetoptions), [`map:addLayer`](#mapaddlayeroptions), [`map:removeLayer`](#mapremovelayername), [`map:fill`](#mapfilllayer-grid-firstgid-column-row), [`map:setChunk`](#mapsetchunklayer-column-row-grid-firstgid), [`map:removeChunk`](#mapremovechunklayer-column-row), [`map:paintTerrain`](#mappaintterrainlayer-wangset-column-row-color) and [`map:toJson`](#maptojsonpath) |
 | [Automapping](#automapping) | [`map:automap`](#mapautomaprules-options) |
 
-### Map properties
+### Map2D properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
