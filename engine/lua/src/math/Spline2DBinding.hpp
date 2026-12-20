@@ -11,7 +11,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::math::Spline2D> {
-    static constexpr const char* name = "haylen.Spline2D";
+    static constexpr const char* kName = "haylen.Spline2D";
     using Storage = haylen::math::Spline2D;
 };
 

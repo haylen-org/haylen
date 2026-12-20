@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::ui::Transform> {
-    static constexpr const char* name = "haylen.UiTransform";
+    static constexpr const char* kName = "haylen.UiTransform";
     using Storage = std::weak_ptr<haylen::ui::Transform>;
 };
 

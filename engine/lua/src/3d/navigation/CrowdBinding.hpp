@@ -25,7 +25,7 @@ struct ScriptedCrowd {
 namespace haylen::lua {
 
 template <> struct Type<lua::navigation3d::ScriptedCrowd> {
-    static constexpr const char* name = "haylen.Crowd3D";
+    static constexpr const char* kName = "haylen.Crowd3D";
     using Storage = lua::navigation3d::ScriptedCrowd;
 };
 

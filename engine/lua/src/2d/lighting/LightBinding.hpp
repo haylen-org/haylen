@@ -13,7 +13,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::lighting2d::Light> {
-    static constexpr const char* name = "haylen.Light";
+    static constexpr const char* kName = "haylen.Light";
     using Storage = haylen::lighting2d::Light;
 };
 

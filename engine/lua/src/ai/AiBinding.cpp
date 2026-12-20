@@ -16,7 +16,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::ai::AiBinding::Scripted> {
-    static constexpr const char* name = "haylen.StateMachine";
+    static constexpr const char* kName = "haylen.StateMachine";
     using Storage = lua::ai::AiBinding::Scripted;
 };
 

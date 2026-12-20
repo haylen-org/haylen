@@ -62,7 +62,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::ui::Gui> {
-    static constexpr const char* name = "haylen.Gui";
+    static constexpr const char* kName = "haylen.Gui";
     using Storage = std::shared_ptr<haylen::ui::Gui>;
 };
 

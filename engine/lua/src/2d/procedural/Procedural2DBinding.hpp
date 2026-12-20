@@ -24,7 +24,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::procedural2d::Region> {
-    static constexpr const char* name = "haylen.Region";
+    static constexpr const char* kName = "haylen.Region";
     using Storage = haylen::procedural2d::Region;
 };
 

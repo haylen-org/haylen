@@ -24,7 +24,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::core::ScriptedSignal> {
-    static constexpr const char* name = "haylen.Signal";
+    static constexpr const char* kName = "haylen.Signal";
     using Storage = std::shared_ptr<lua::core::ScriptedSignal>;
 };
 

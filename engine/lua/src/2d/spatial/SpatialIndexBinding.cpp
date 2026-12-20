@@ -25,22 +25,22 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::spatial2d::ScriptedIndex<haylen::spatial2d::HashGrid>> {
-    static constexpr const char* name = "haylen.HashGrid2D";
+    static constexpr const char* kName = "haylen.HashGrid2D";
     using Storage = lua::spatial2d::ScriptedIndex<haylen::spatial2d::HashGrid>;
 };
 
 template <> struct Type<lua::spatial2d::ScriptedIndex<haylen::spatial2d::QuadTree>> {
-    static constexpr const char* name = "haylen.QuadTree";
+    static constexpr const char* kName = "haylen.QuadTree";
     using Storage = lua::spatial2d::ScriptedIndex<haylen::spatial2d::QuadTree>;
 };
 
 template <> struct Type<lua::spatial2d::ScriptedIndex<haylen::spatial2d::AabbTree>> {
-    static constexpr const char* name = "haylen.AabbTree2D";
+    static constexpr const char* kName = "haylen.AabbTree2D";
     using Storage = lua::spatial2d::ScriptedIndex<haylen::spatial2d::AabbTree>;
 };
 
 template <> struct Type<lua::spatial2d::ScriptedIndex<haylen::spatial2d::KdTree>> {
-    static constexpr const char* name = "haylen.KdTree2D";
+    static constexpr const char* kName = "haylen.KdTree2D";
     using Storage = lua::spatial2d::ScriptedIndex<haylen::spatial2d::KdTree>;
 };
 

@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::text::Buffer> {
-    static constexpr const char* name = "haylen.TextBuffer";
+    static constexpr const char* kName = "haylen.TextBuffer";
     using Storage = std::shared_ptr<haylen::text::Buffer>;
 };
 

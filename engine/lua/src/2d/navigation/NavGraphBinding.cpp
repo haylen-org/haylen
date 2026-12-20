@@ -15,7 +15,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::navigation2d::ScriptedGraph> {
-    static constexpr const char* name = "haylen.NavGraph";
+    static constexpr const char* kName = "haylen.NavGraph";
     using Storage = lua::navigation2d::ScriptedGraph;
 };
 

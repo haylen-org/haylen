@@ -63,7 +63,7 @@ CameraControl3D::ReadOptions CameraControl3DBinding::readRead(lua_State* L, int 
 }
 
 CameraControl3DBinding::Control3D& CameraControl3DBinding::push(lua_State* L, Kind kind, int camera, int options) {
-    luaL_checkudata(L, camera, lua::Type<Camera3D>::name);
+    luaL_checkudata(L, camera, lua::Type<Camera3D>::kName);
     Control3D& control = lua::Userdata::emplace<Control3D>(L, Control3D{.kind = kind, .read = readRead(L, options)});
     lua::Userdata::setField(L, -1, "camera", camera);
     if (!lua_isnoneornil(L, options)) {
@@ -298,7 +298,7 @@ void CameraControl3DBinding::assignTarget(lua_State* L, Control3D& control, int 
 }
 
 int CameraControl3DBinding::getFollow(lua_State* L) {
-    luaL_checkudata(L, 1, lua::Type<Control3D>::name);
+    luaL_checkudata(L, 1, lua::Type<Control3D>::kName);
     lua::Userdata::pushField(L, 1, "follow");
     return 1;
 }
@@ -383,7 +383,7 @@ int CameraControl3DBinding::getSpeed(lua_State* L) {
 }
 
 int CameraControl3DBinding::getCamera(lua_State* L) {
-    luaL_checkudata(L, 1, lua::Type<Control3D>::name);
+    luaL_checkudata(L, 1, lua::Type<Control3D>::kName);
     lua::Userdata::pushField(L, 1, "camera");
     return 1;
 }

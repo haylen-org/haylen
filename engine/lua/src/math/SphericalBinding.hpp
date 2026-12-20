@@ -13,17 +13,17 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::math::Spherical> {
-    static constexpr const char* name = "haylen.Spherical";
+    static constexpr const char* kName = "haylen.Spherical";
     using Storage = haylen::math::Spherical;
 };
 
 template <> struct Type<haylen::math::Cylindrical> {
-    static constexpr const char* name = "haylen.Cylindrical";
+    static constexpr const char* kName = "haylen.Cylindrical";
     using Storage = haylen::math::Cylindrical;
 };
 
 template <> struct Type<haylen::math::SphericalHarmonics> {
-    static constexpr const char* name = "haylen.SphericalHarmonics";
+    static constexpr const char* kName = "haylen.SphericalHarmonics";
     using Storage = haylen::math::SphericalHarmonics;
 };
 

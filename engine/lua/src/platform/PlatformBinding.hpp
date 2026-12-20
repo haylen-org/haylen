@@ -107,12 +107,12 @@ class PlatformBinding final {
 namespace haylen::lua {
 
 template <> struct Type<lua::platform::PlatformBinding::Call> {
-    static constexpr const char* name = "haylen.PlatformCall";
+    static constexpr const char* kName = "haylen.PlatformCall";
     using Storage = std::shared_ptr<lua::platform::PlatformBinding::Call>;
 };
 
 template <> struct Type<haylen::platform::AppPlugin> {
-    static constexpr const char* name = "haylen.AppPlugin";
+    static constexpr const char* kName = "haylen.AppPlugin";
     using Storage = haylen::platform::AppPlugin;
 };
 

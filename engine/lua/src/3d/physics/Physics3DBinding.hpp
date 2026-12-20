@@ -20,27 +20,27 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::physics3d::World> {
-    static constexpr const char* name = "haylen.PhysicsWorld3D";
+    static constexpr const char* kName = "haylen.PhysicsWorld3D";
     using Storage = std::shared_ptr<haylen::physics3d::World>;
 };
 
 template <> struct Type<haylen::physics3d::WorldState3D> {
-    static constexpr const char* name = "haylen.WorldState3D";
+    static constexpr const char* kName = "haylen.WorldState3D";
     using Storage = haylen::physics3d::WorldState3D;
 };
 
 template <> struct Type<lua::physics3d::ScriptedBody> {
-    static constexpr const char* name = "haylen.Body3D";
+    static constexpr const char* kName = "haylen.Body3D";
     using Storage = lua::physics3d::ScriptedBody;
 };
 
 template <> struct Type<lua::physics3d::ScriptedStepHooks3D> {
-    static constexpr const char* name = "haylen.StepHooks3D";
+    static constexpr const char* kName = "haylen.StepHooks3D";
     using Storage = lua::physics3d::ScriptedStepHooks3D;
 };
 
 template <> struct Type<const haylen::physics3d::CollisionShape3D> {
-    static constexpr const char* name = "haylen.CollisionShape3D";
+    static constexpr const char* kName = "haylen.CollisionShape3D";
     using Storage = std::shared_ptr<const haylen::physics3d::CollisionShape3D>;
 };
 

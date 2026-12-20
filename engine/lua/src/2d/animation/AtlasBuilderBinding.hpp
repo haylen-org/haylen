@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::animation2d::AtlasBuilder> {
-    static constexpr const char* name = "haylen.AtlasBuilder";
+    static constexpr const char* kName = "haylen.AtlasBuilder";
     using Storage = std::shared_ptr<haylen::animation2d::AtlasBuilder>;
 };
 

@@ -28,7 +28,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::spatial2d::UnionFind> {
-    static constexpr const char* name = "haylen.UnionFind";
+    static constexpr const char* kName = "haylen.UnionFind";
     using Storage = haylen::spatial2d::UnionFind;
 };
 

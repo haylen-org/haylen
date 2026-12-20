@@ -13,7 +13,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics::Video> {
-    static constexpr const char* name = "haylen.Video";
+    static constexpr const char* kName = "haylen.Video";
     using Storage = std::shared_ptr<haylen::graphics::Video>;
 };
 

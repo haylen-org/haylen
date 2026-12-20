@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::animation2d::Chain> {
-    static constexpr const char* name = "haylen.Chain";
+    static constexpr const char* kName = "haylen.Chain";
     using Storage = std::shared_ptr<haylen::animation2d::Chain>;
 };
 

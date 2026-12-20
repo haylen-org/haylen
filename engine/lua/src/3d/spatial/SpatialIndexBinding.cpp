@@ -25,27 +25,27 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::HashGrid>> {
-    static constexpr const char* name = "haylen.HashGrid3D";
+    static constexpr const char* kName = "haylen.HashGrid3D";
     using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::HashGrid>;
 };
 
 template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::Octree>> {
-    static constexpr const char* name = "haylen.Octree";
+    static constexpr const char* kName = "haylen.Octree";
     using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::Octree>;
 };
 
 template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::AabbTree>> {
-    static constexpr const char* name = "haylen.AabbTree3D";
+    static constexpr const char* kName = "haylen.AabbTree3D";
     using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::AabbTree>;
 };
 
 template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::Bvh>> {
-    static constexpr const char* name = "haylen.Bvh";
+    static constexpr const char* kName = "haylen.Bvh";
     using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::Bvh>;
 };
 
 template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::KdTree>> {
-    static constexpr const char* name = "haylen.KdTree3D";
+    static constexpr const char* kName = "haylen.KdTree3D";
     using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::KdTree>;
 };
 

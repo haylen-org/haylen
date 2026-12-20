@@ -13,7 +13,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::platform::Output> {
-    static constexpr const char* name = "haylen.Output";
+    static constexpr const char* kName = "haylen.Output";
     using Storage = std::shared_ptr<haylen::platform::Output>;
 };
 

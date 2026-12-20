@@ -23,7 +23,7 @@ class Promise;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics::Image> {
-    static constexpr const char* name = "haylen.Image";
+    static constexpr const char* kName = "haylen.Image";
     using Storage = std::shared_ptr<haylen::graphics::Image>;
 };
 

@@ -9,7 +9,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::math::Spring> {
-    static constexpr const char* name = "haylen.Spring";
+    static constexpr const char* kName = "haylen.Spring";
     using Storage = haylen::math::Spring;
 };
 

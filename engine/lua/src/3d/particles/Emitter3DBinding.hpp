@@ -11,7 +11,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::particles3d::Emitter3D> {
-    static constexpr const char* name = "haylen.Emitter3D";
+    static constexpr const char* kName = "haylen.Emitter3D";
     using Storage = haylen::particles3d::Emitter3D;
 };
 

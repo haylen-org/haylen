@@ -25,17 +25,17 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::tiled::Map> {
-    static constexpr const char* name = "haylen.Map";
+    static constexpr const char* kName = "haylen.Map";
     using Storage = std::shared_ptr<haylen::tiled::Map>;
 };
 
 template <> struct Type<haylen::tiled::AutoMapper> {
-    static constexpr const char* name = "haylen.AutoMapper";
+    static constexpr const char* kName = "haylen.AutoMapper";
     using Storage = std::shared_ptr<haylen::tiled::AutoMapper>;
 };
 
 template <> struct Type<haylen::tiled::MapRenderer> {
-    static constexpr const char* name = "haylen.MapRenderer";
+    static constexpr const char* kName = "haylen.MapRenderer";
     using Storage = std::shared_ptr<haylen::tiled::MapRenderer>;
 };
 

@@ -15,22 +15,22 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::Lens3D> {
-    static constexpr const char* name = "haylen.Lens3D";
+    static constexpr const char* kName = "haylen.Lens3D";
     using Storage = std::shared_ptr<haylen::graphics3d::Lens3D>;
 };
 
 template <> struct Type<haylen::graphics3d::DepthOfField3D> {
-    static constexpr const char* name = "haylen.DepthOfField3D";
+    static constexpr const char* kName = "haylen.DepthOfField3D";
     using Storage = std::shared_ptr<haylen::graphics3d::DepthOfField3D>;
 };
 
 template <> struct Type<haylen::graphics3d::MotionBlur3D> {
-    static constexpr const char* name = "haylen.MotionBlur3D";
+    static constexpr const char* kName = "haylen.MotionBlur3D";
     using Storage = std::shared_ptr<haylen::graphics3d::MotionBlur3D>;
 };
 
 template <> struct Type<haylen::graphics3d::RadialBlur3D> {
-    static constexpr const char* name = "haylen.RadialBlur3D";
+    static constexpr const char* kName = "haylen.RadialBlur3D";
     using Storage = std::shared_ptr<haylen::graphics3d::RadialBlur3D>;
 };
 

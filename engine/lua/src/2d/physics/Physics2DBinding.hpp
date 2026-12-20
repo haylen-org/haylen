@@ -22,22 +22,22 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::physics2d::World> {
-    static constexpr const char* name = "haylen.PhysicsWorld2D";
+    static constexpr const char* kName = "haylen.PhysicsWorld2D";
     using Storage = std::shared_ptr<haylen::physics2d::World>;
 };
 
 template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Body>> {
-    static constexpr const char* name = "haylen.Body2D";
+    static constexpr const char* kName = "haylen.Body2D";
     using Storage = lua::physics2d::ScriptedHandle<haylen::physics2d::Body>;
 };
 
 template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Shape>> {
-    static constexpr const char* name = "haylen.Shape2D";
+    static constexpr const char* kName = "haylen.Shape2D";
     using Storage = lua::physics2d::ScriptedHandle<haylen::physics2d::Shape>;
 };
 
 template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Joint>> {
-    static constexpr const char* name = "haylen.Joint2D";
+    static constexpr const char* kName = "haylen.Joint2D";
     using Storage = lua::physics2d::ScriptedHandle<haylen::physics2d::Joint>;
 };
 

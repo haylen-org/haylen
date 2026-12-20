@@ -14,12 +14,12 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::platform::VideoStream> {
-    static constexpr const char* name = "haylen.VideoStream";
+    static constexpr const char* kName = "haylen.VideoStream";
     using Storage = std::shared_ptr<haylen::platform::VideoStream>;
 };
 
 template <> struct Type<haylen::platform::AudioStream> {
-    static constexpr const char* name = "haylen.AudioStream";
+    static constexpr const char* kName = "haylen.AudioStream";
     using Storage = std::shared_ptr<haylen::platform::AudioStream>;
 };
 

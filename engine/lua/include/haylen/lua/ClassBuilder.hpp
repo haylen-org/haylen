@@ -17,7 +17,7 @@ namespace haylen::lua {
 template <Bound T> class ClassBuilder final {
   public:
     explicit ClassBuilder(lua_State* L) : state(L) {
-        Userdata::newMetatable(L, Type<T>::name);
+        Userdata::newMetatable(L, Type<T>::kName);
         metatable = lua_gettop(L);
         lua_newtable(L);
         methods = lua_gettop(L);
@@ -323,7 +323,7 @@ template <Bound T> class ClassBuilder final {
             return getter(L);
         }
 
-        return luaL_error(L, "The type \"%s\" has no member \"%s\".", Type<T>::name, luaL_tolstring(L, 2, nullptr));
+        return luaL_error(L, "The type \"%s\" has no member \"%s\".", Type<T>::kName, luaL_tolstring(L, 2, nullptr));
     }
 
     static int indexWithIntegers(lua_State* L) {
@@ -380,7 +380,7 @@ template <Bound T> class ClassBuilder final {
             return setter(L);
         }
 
-        return luaL_error(L, "The type \"%s\" has no writable property \"%s\".", Type<T>::name, luaL_tolstring(L, 2, nullptr));
+        return luaL_error(L, "The type \"%s\" has no writable property \"%s\".", Type<T>::kName, luaL_tolstring(L, 2, nullptr));
     }
 
     lua_State* state;

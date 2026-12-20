@@ -24,7 +24,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::procedural2d::Delaunay> {
-    static constexpr const char* name = "haylen.Delaunay";
+    static constexpr const char* kName = "haylen.Delaunay";
     using Storage = haylen::procedural2d::Delaunay;
 };
 

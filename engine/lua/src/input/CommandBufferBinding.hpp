@@ -13,7 +13,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::input::CommandBuffer> {
-    static constexpr const char* name = "haylen.CommandBuffer";
+    static constexpr const char* kName = "haylen.CommandBuffer";
     using Storage = haylen::input::CommandBuffer;
 };
 

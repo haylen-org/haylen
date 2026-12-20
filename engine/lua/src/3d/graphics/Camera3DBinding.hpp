@@ -17,7 +17,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::Camera3D> {
-    static constexpr const char* name = "haylen.Camera3D";
+    static constexpr const char* kName = "haylen.Camera3D";
     using Storage = haylen::graphics3d::Camera3D;
 };
 

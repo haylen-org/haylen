@@ -15,7 +15,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::ai::BehaviorTreeBinding::Scripted> {
-    static constexpr const char* name = "haylen.BehaviorTree";
+    static constexpr const char* kName = "haylen.BehaviorTree";
     using Storage = lua::ai::BehaviorTreeBinding::Scripted;
 };
 

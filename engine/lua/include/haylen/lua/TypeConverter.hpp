@@ -108,157 +108,157 @@ class TypeConverter final {
 };
 
 template <> struct Type<haylen::math::Vec2> {
-    static constexpr const char* name = "haylen.Vec2";
+    static constexpr const char* kName = "haylen.Vec2";
     using Storage = haylen::math::Vec2;
 };
 
 template <> struct Type<haylen::math::Vec3> {
-    static constexpr const char* name = "haylen.Vec3";
+    static constexpr const char* kName = "haylen.Vec3";
     using Storage = haylen::math::Vec3;
 };
 
 template <> struct Type<haylen::math::Vec4> {
-    static constexpr const char* name = "haylen.Vec4";
+    static constexpr const char* kName = "haylen.Vec4";
     using Storage = haylen::math::Vec4;
 };
 
 template <> struct Type<haylen::math::Mat3> {
-    static constexpr const char* name = "haylen.Mat3";
+    static constexpr const char* kName = "haylen.Mat3";
     using Storage = haylen::math::Mat3;
 };
 
 template <> struct Type<haylen::math::Mat4> {
-    static constexpr const char* name = "haylen.Mat4";
+    static constexpr const char* kName = "haylen.Mat4";
     using Storage = haylen::math::Mat4;
 };
 
 template <> struct Type<haylen::math::Quat> {
-    static constexpr const char* name = "haylen.Quat";
+    static constexpr const char* kName = "haylen.Quat";
     using Storage = haylen::math::Quat;
 };
 
 template <> struct Type<haylen::math::Plane> {
-    static constexpr const char* name = "haylen.Plane";
+    static constexpr const char* kName = "haylen.Plane";
     using Storage = haylen::math::Plane;
 };
 
 template <> struct Type<haylen::math::Transform3D> {
-    static constexpr const char* name = "haylen.Transform3D";
+    static constexpr const char* kName = "haylen.Transform3D";
     using Storage = haylen::math::Transform3D;
 };
 
 template <> struct Type<haylen::math::DualQuat> {
-    static constexpr const char* name = "haylen.DualQuat";
+    static constexpr const char* kName = "haylen.DualQuat";
     using Storage = haylen::math::DualQuat;
 };
 
 template <> struct Type<haylen::math::Ray3D> {
-    static constexpr const char* name = "haylen.Ray3D";
+    static constexpr const char* kName = "haylen.Ray3D";
     using Storage = haylen::math::Ray3D;
 };
 
 template <> struct Type<haylen::math::Segment3D> {
-    static constexpr const char* name = "haylen.Segment3D";
+    static constexpr const char* kName = "haylen.Segment3D";
     using Storage = haylen::math::Segment3D;
 };
 
 template <> struct Type<haylen::math::Box> {
-    static constexpr const char* name = "haylen.Box";
+    static constexpr const char* kName = "haylen.Box";
     using Storage = haylen::math::Box;
 };
 
 template <> struct Type<haylen::math::Sphere> {
-    static constexpr const char* name = "haylen.Sphere";
+    static constexpr const char* kName = "haylen.Sphere";
     using Storage = haylen::math::Sphere;
 };
 
 template <> struct Type<haylen::math::Obb> {
-    static constexpr const char* name = "haylen.Obb";
+    static constexpr const char* kName = "haylen.Obb";
     using Storage = haylen::math::Obb;
 };
 
 template <> struct Type<haylen::math::Capsule> {
-    static constexpr const char* name = "haylen.Capsule";
+    static constexpr const char* kName = "haylen.Capsule";
     using Storage = haylen::math::Capsule;
 };
 
 template <> struct Type<haylen::math::Triangle> {
-    static constexpr const char* name = "haylen.Triangle";
+    static constexpr const char* kName = "haylen.Triangle";
     using Storage = haylen::math::Triangle;
 };
 
 template <> struct Type<haylen::math::Frustum> {
-    static constexpr const char* name = "haylen.Frustum";
+    static constexpr const char* kName = "haylen.Frustum";
     using Storage = haylen::math::Frustum;
 };
 
 template <> struct Type<haylen::math::Rect> {
-    static constexpr const char* name = "haylen.Rect";
+    static constexpr const char* kName = "haylen.Rect";
     using Storage = haylen::math::Rect;
 };
 
 template <> struct Type<haylen::math::Color> {
-    static constexpr const char* name = "haylen.Color";
+    static constexpr const char* kName = "haylen.Color";
     using Storage = haylen::math::Color;
 };
 
 template <> struct Type<haylen::math::Transform2D> {
-    static constexpr const char* name = "haylen.Transform2D";
+    static constexpr const char* kName = "haylen.Transform2D";
     using Storage = haylen::math::Transform2D;
 };
 
 template <> struct Type<haylen::math::Random> {
-    static constexpr const char* name = "haylen.Random";
+    static constexpr const char* kName = "haylen.Random";
     using Storage = haylen::math::Random;
 };
 
 template <> struct Type<haylen::math::Noise2D> {
-    static constexpr const char* name = "haylen.Noise2D";
+    static constexpr const char* kName = "haylen.Noise2D";
     using Storage = haylen::math::Noise2D;
 };
 
 template <> struct Type<haylen::math::EasingCurve> {
-    static constexpr const char* name = "haylen.EasingCurve";
+    static constexpr const char* kName = "haylen.EasingCurve";
     using Storage = haylen::math::EasingCurve;
 };
 
 template <> struct Type<haylen::graphics::Buffer> {
-    static constexpr const char* name = "haylen.Buffer";
+    static constexpr const char* kName = "haylen.Buffer";
     using Storage = haylen::graphics::Buffer;
 };
 
 template <> struct Type<haylen::graphics::Texture> {
-    static constexpr const char* name = "haylen.Texture";
+    static constexpr const char* kName = "haylen.Texture";
     using Storage = haylen::graphics::Texture;
 };
 
 template <> struct Type<haylen::graphics::RenderTarget> {
-    static constexpr const char* name = "haylen.RenderTarget";
+    static constexpr const char* kName = "haylen.RenderTarget";
     using Storage = haylen::graphics::RenderTarget;
 };
 
 template <> struct Type<haylen::graphics::Shader> {
-    static constexpr const char* name = "haylen.Shader";
+    static constexpr const char* kName = "haylen.Shader";
     using Storage = haylen::graphics::Shader;
 };
 
 template <> struct Type<haylen::graphics::VectorImage> {
-    static constexpr const char* name = "haylen.VectorImage";
+    static constexpr const char* kName = "haylen.VectorImage";
     using Storage = haylen::graphics::VectorImage;
 };
 
 template <> struct Type<haylen::text::Font> {
-    static constexpr const char* name = "haylen.Font";
+    static constexpr const char* kName = "haylen.Font";
     using Storage = std::shared_ptr<haylen::text::Font>;
 };
 
 template <> struct Type<haylen::audio::Sound> {
-    static constexpr const char* name = "haylen.Sound";
+    static constexpr const char* kName = "haylen.Sound";
     using Storage = haylen::audio::Sound;
 };
 
 template <> struct Type<haylen::core::Connection> {
-    static constexpr const char* name = "haylen.Connection";
+    static constexpr const char* kName = "haylen.Connection";
     using Storage = haylen::core::Connection;
 };
 

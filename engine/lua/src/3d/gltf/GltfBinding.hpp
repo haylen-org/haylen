@@ -27,7 +27,7 @@ class Engine;
 namespace haylen::lua {
 
 template <> struct Type<haylen::gltf::Document> {
-    static constexpr const char* name = "haylen.Document";
+    static constexpr const char* kName = "haylen.Document";
     using Storage = std::shared_ptr<haylen::gltf::Document>;
 };
 

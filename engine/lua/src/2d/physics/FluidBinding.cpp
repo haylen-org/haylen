@@ -23,7 +23,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Fluid>> {
-    static constexpr const char* name = "haylen.Fluid";
+    static constexpr const char* kName = "haylen.Fluid";
     using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::Fluid>;
 };
 

@@ -27,7 +27,7 @@ struct ScriptedFilter {
 namespace haylen::lua {
 
 template <> struct Type<lua::navigation3d::ScriptedFilter> {
-    static constexpr const char* name = "haylen.QueryFilter";
+    static constexpr const char* kName = "haylen.QueryFilter";
     using Storage = lua::navigation3d::ScriptedFilter;
 };
 

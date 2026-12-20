@@ -39,7 +39,7 @@ class TimerBinding final {
 namespace haylen::lua {
 
 template <> struct Type<lua::core::TimerBinding::Timer> {
-    static constexpr const char* name = "haylen.Timer";
+    static constexpr const char* kName = "haylen.Timer";
     using Storage = lua::core::TimerBinding::Timer;
 };
 

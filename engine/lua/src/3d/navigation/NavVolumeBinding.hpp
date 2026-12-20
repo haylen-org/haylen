@@ -27,7 +27,7 @@ struct VolumeHandle {
 namespace haylen::lua {
 
 template <> struct Type<lua::navigation3d::VolumeHandle> {
-    static constexpr const char* name = "haylen.NavVolume3D";
+    static constexpr const char* kName = "haylen.NavVolume3D";
     using Storage = lua::navigation3d::VolumeHandle;
 };
 
