@@ -91,6 +91,10 @@ void ContentAppFixture::run(std::shared_ptr<const io::Package> files) {
     package = content::ReleasePackage::open(std::move(files), release.getKeys(), std::span(&trusted, 1), release.getCompatibility(), std::move(store));
     auto application = std::make_unique<lua::Application>();
     core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+    if (configurePlugins) {
+        configurePlugins(plugins);
+    }
+
     core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
     application->configure(config);
     engine = std::make_unique<core::Engine>(host, package, std::move(config), std::move(application), std::move(plugins));

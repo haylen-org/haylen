@@ -16,6 +16,7 @@
 
 #include "haylen/content/Error.hpp"
 #include "haylen/content/PackSource.hpp"
+#include "haylen/content/Transport.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -37,7 +38,6 @@ class Package;
 namespace haylen::content {
 
 class Downloader;
-class HttpTransport;
 class ReleasePackage;
 class ShardReference;
 class Updater;
@@ -138,8 +138,11 @@ class ContentManager final {
     ContentManager(const ContentManager&) = delete;
     ContentManager& operator=(const ContentManager&) = delete;
 
-    // Holds the start of the app until its required files are on the device, then collects what the store no longer needs, downloads the prefetched files and, with updates on, checks the channel. The rules of `haylen.json` that name preload groups need the group manifest, which comes down first when the device lacks it.
-    void start();
+    // Holds the start of the app until its required files are on the device, which a release with a store downloads through the transport, then collects what the store no longer needs, downloads the prefetched files and, with updates on, checks the channel. The rules of `haylen.json` that name preload groups need the group manifest, which comes down first when the device lacks it.
+    void start(Transport& network);
+
+    // Ends the downloads and checks that run, so nothing reaches the transport once its provider stops.
+    void stop();
 
     // Brings files that the engine reads before the app starts, by their paths relative to `content`, and calls `ready` on the frame thread once all of them are on the device and readable, before the app starts. It calls `ready` at once when they are on the device already. In a release that holds the start for its required files, the files come down after them behind the update screen, which shows a failure and tries again. Otherwise the start of the app holds for them, and a failure shows the error screen. An error that `ready` throws later shows the error screen like an error of the start. Throws `std::invalid_argument` for a file that does not exist.
     void bringBeforeStart(std::vector<std::string> paths, std::function<void()> ready);
@@ -291,7 +294,6 @@ class ContentManager final {
     core::Engine& engine;
     std::shared_ptr<ReleasePackage> release;
     core::AppConfig::Content settings;
-    std::unique_ptr<HttpTransport> transport;
     std::unique_ptr<Downloader> downloader;
     std::unique_ptr<Updater> updater;
     std::unique_ptr<UpdateOffer> offer;

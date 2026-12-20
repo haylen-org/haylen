@@ -511,7 +511,7 @@ The command `content compact` keeps the current generation of every channel and 
 
 ## Downloads
 
-Content that is not on the device arrives over HTTP or HTTPS through `content::HttpTransport`. It runs on the streaming client of Varn, so a response streams through the engine in pieces and is never held whole. It downloads whole files of a publication tree or of a release, such as channel pointers and manifests, and byte ranges of shards. It checks every response before a byte of it reaches the engine.
+Content that is not on the device arrives through a `content::Transport` of `haylen/content/Transport.hpp`, which is `content::HttpTransport` over HTTP or HTTPS unless the app chooses the transport of a plugin, as [a transport of a plugin](#a-transport-of-a-plugin) describes. The transport over HTTP runs on the streaming client of Varn, so a response streams through the engine in pieces and is never held whole. It downloads whole files of a publication tree or of a release, such as channel pointers and manifests, and byte ranges of shards. It checks every response before a byte of it reaches the engine.
 
 | Check | What happens |
 | --- | --- |
@@ -526,6 +526,32 @@ Content that is not on the device arrives over HTTP or HTTPS through `content::H
 The class `content::RangePlanner` turns the records that an app needs from one shard into few requests. Records with a gap of at most 256 KiB between them share one request, which stays within 16 MiB. So many small records cost few requests, a small shard whose records are all needed arrives in one request, and a large shard is never fetched for a few of its records.
 
 A download that fails, such as when the connection drops in the middle of a range, keeps what it received. The records that arrived whole are still checked and written to the store, and the download reports its failure only once they are there, so an attempt right after it, even by an app that starts again, never downloads them again. The record that stopped keeps its first bytes for a resume, as the validator above describes.
+
+### A transport of a plugin
+
+The content manager downloads through the source-only service `haylen.content.Transport`. The plugin `haylen.content` requires it, so its provider starts first. The built-in plugin `haylen.content.http` provides it over HTTP. A plugin that brings the network of its platform provides a `content::Transport` of its own under its id. Its `fetch(request, callbacks, owner)` starts a download and returns a `Transport::Transfer`, which `cancel` ends and `isActive` tells about. A transport runs every callback on the frame thread, checks every response as the table above says, and ends a download without calling back once the owner of the download ends. The app then removes `haylen.content.http` or chooses the provider, in `Application::configurePlugins` or in the `engine.choose` of `haylen.json`, as [replacing a built-in](../core/plugins.md#replacing-a-built-in) describes.
+
+```cpp
+class StoreTransportPlugin final : public haylen::core::Plugin, public haylen::content::Transport {
+  public:
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("store-network");
+        definition.provide<haylen::content::Transport>(*this);
+    }
+
+    std::shared_ptr<Transfer> fetch(Request request, Callbacks callbacks, haylen::core::Lifetime owner) override;
+};
+```
+
+```json
+{
+  "engine": {
+    "choose": {"haylen.content.Transport": "store-network"}
+  }
+}
+```
+
+The transport has no Lua binding. A plugin provides it before any Lua runs, because the required content downloads while the start of the app holds, and a transport of a script would carry every byte of every shard through the Lua state.
 
 ### Whole shards
 

@@ -15,6 +15,7 @@
 #include "content/BytecodeCompiler.hpp"
 #include "content/ReleasePackage.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Application.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -51,6 +52,8 @@ class ContentAppFixture : public ::testing::Test {
     // The text of a global of the app, or nothing while it holds no text.
     [[nodiscard]] std::string getGlobalText(const char* name) const;
 
+    // Changes the plugins of the next run before any of them starts, such as with a plugin that replaces a part of the engine.
+    std::function<void(core::PluginSet&)> configurePlugins;
     TemporaryDirectory tree;
     ContentServer server{tree.getPath()};
     ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>(), lua::Application::kSections};

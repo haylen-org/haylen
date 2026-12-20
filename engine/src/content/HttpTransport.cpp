@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <format>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <utility>
 
@@ -13,7 +14,7 @@ namespace haylen::content {
 
 namespace client = varn::http::client;
 
-struct HttpTransport::Transfer::State {
+struct HttpTransport::Download::State {
     Request request;
     Callbacks callbacks;
     std::mutex mutex;
@@ -24,9 +25,12 @@ struct HttpTransport::Transfer::State {
     std::uint64_t received = 0;
     std::uint64_t expected = 0;
     std::optional<Error> failure;
+
+    // Cancels the request once its owner ends.
+    core::Connection ending;
 };
 
-void HttpTransport::Transfer::cancel() const {
+void HttpTransport::Download::cancel() {
     if (!state) {
         return;
     }
@@ -36,7 +40,7 @@ void HttpTransport::Transfer::cancel() const {
     state->handle.cancel();
 }
 
-bool HttpTransport::Transfer::isActive() const {
+bool HttpTransport::Download::isActive() const {
     if (!state) {
         return false;
     }
@@ -49,31 +53,31 @@ HttpTransport::HttpTransport(varn::runtime::Scheduler& scheduler) : client(std::
 
 // A request that never completes, such as one that the app cancels as it stops, keeps its state and the transfer of the client alive through each other, so the transport lets both go when it ends.
 HttpTransport::~HttpTransport() {
-    for (const std::weak_ptr<Transfer::State>& weak : states) {
-        if (const std::shared_ptr<Transfer::State> state = weak.lock()) {
+    for (const std::weak_ptr<Download::State>& weak : states) {
+        if (const std::shared_ptr<Download::State> state = weak.lock()) {
             const std::scoped_lock lock(state->mutex);
             state->handle.cancel();
             state->handle = {};
             state->callbacks = {};
+            state->ending.disconnect();
         }
     }
 }
 
-std::chrono::milliseconds HttpTransport::getTimeout(std::uint64_t bytes) noexcept {
-    return kBaseTimeout + std::chrono::milliseconds(bytes * 1000 / kSlowestBytesPerSecond);
-}
-
-HttpTransport::Transfer HttpTransport::fetch(Request request, Callbacks callbacks) {
-    auto state = std::make_shared<Transfer::State>();
+// A request whose owner ends stops at once, and its callbacks no longer run.
+std::shared_ptr<Transport::Transfer> HttpTransport::fetch(Request request, Callbacks callbacks, core::Lifetime owner) {
+    auto state = std::make_shared<Download::State>();
     state->request = std::move(request);
-    state->callbacks = std::move(callbacks);
-    std::erase_if(states, [](const std::weak_ptr<Transfer::State>& weak) { return weak.expired(); });
+    state->callbacks = {.onStart = owner.guard(std::move(callbacks.onStart)), .onBytes = owner.guard(std::move(callbacks.onBytes)), .onComplete = owner.guard(std::move(callbacks.onComplete))};
+    auto download = std::make_shared<Download>(state);
+    state->ending = owner.onEnd([download] { download->cancel(); });
+    std::erase_if(states, [](const std::weak_ptr<Download::State>& weak) { return weak.expired(); });
     states.push_back(state);
     send(state);
-    return Transfer(state);
+    return download;
 }
 
-void HttpTransport::send(const std::shared_ptr<Transfer::State>& state) {
+void HttpTransport::send(const std::shared_ptr<Download::State>& state) {
     // Only a validator guarantees that the bytes held come from the same file, so a range without one starts again.
     if (state->request.validator.empty()) {
         state->request.held = 0;
@@ -134,7 +138,7 @@ void HttpTransport::send(const std::shared_ptr<Transfer::State>& state) {
     }
 }
 
-void HttpTransport::receiveHead(Transfer::State& state, int status, std::optional<std::uint64_t> first, std::optional<std::uint64_t> last, std::optional<std::uint64_t> fileSize, std::string validator) {
+void HttpTransport::receiveHead(Download::State& state, int status, std::optional<std::uint64_t> first, std::optional<std::uint64_t> last, std::optional<std::uint64_t> fileSize, std::string validator) {
     const Request& request = state.request;
     if (!request.size) {
         if (status != 200) {
@@ -174,7 +178,7 @@ void HttpTransport::receiveHead(Transfer::State& state, int status, std::optiona
     state.callbacks.onStart({.resumed = request.held > 0, .validator = std::move(validator), .fileSize = fileSize});
 }
 
-void HttpTransport::receiveBytes(Transfer::State& state, std::span<const std::uint8_t> bytes) {
+void HttpTransport::receiveBytes(Download::State& state, std::span<const std::uint8_t> bytes) {
     if (state.failure) {
         return;
     }
@@ -194,13 +198,13 @@ void HttpTransport::receiveBytes(Transfer::State& state, std::span<const std::ui
     }
 }
 
-void HttpTransport::stop(Transfer::State& state, Error failure) {
+void HttpTransport::stop(Download::State& state, Error failure) {
     state.failure = std::move(failure);
     std::scoped_lock lock(state.mutex);
     state.handle.cancel();
 }
 
-void HttpTransport::complete(const std::shared_ptr<Transfer::State>& state, std::optional<Error> failure) {
+void HttpTransport::complete(const std::shared_ptr<Download::State>& state, std::optional<Error> failure) {
     const Request& request = state->request;
     if (!failure && request.size && state->received != state->expected) {
         failure = Error(Error::Code::UpdateInterrupted, std::format("The download of \"{}\" ended after {} of {} bytes.", request.url, state->received, state->expected));
@@ -208,10 +212,11 @@ void HttpTransport::complete(const std::shared_ptr<Transfer::State>& state, std:
 
     const std::function<void(std::optional<Error>)> onComplete = std::move(state->callbacks.onComplete);
     state->callbacks = {};
+    state->ending.disconnect();
     onComplete(std::move(failure));
 }
 
-Error HttpTransport::describeFailure(const Transfer::State& state, int code, const std::string& message) {
+Error HttpTransport::describeFailure(const Download::State& state, int code, const std::string& message) {
     const std::string& url = state.request.url;
     const Error::Details details{.platformMessage = message};
     switch (static_cast<client::ErrorCode>(code)) {

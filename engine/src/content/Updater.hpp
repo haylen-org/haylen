@@ -10,13 +10,13 @@
 #include <vector>
 
 #include "content/Downloader.hpp"
-#include "content/HttpTransport.hpp"
 #include "content/LocalStore.hpp"
 #include "content/ReleasePackage.hpp"
 #include "content/UpdateOffer.hpp"
 #include "content/format/Catalog.hpp"
 #include "haylen/content/Delivery.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/Transport.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 
@@ -38,7 +38,7 @@ class Updater final {
     };
 
     // The updates of the settings name the publication tree, with its address ending in a slash, and the channel, and their rules name the packs, which updates leave to the stores that deliver them. The settings outlive the updater, which reads their rules at every check, so rules whose preload groups expand later reach the next check.
-    Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem& jobSystem, HttpTransport& httpTransport, Downloader& recordDownloader, const core::AppConfig::Content& contentSettings);
+    Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem& jobSystem, Transport& contentTransport, Downloader& recordDownloader, const core::AppConfig::Content& contentSettings);
     ~Updater();
 
     Updater(const Updater&) = delete;
@@ -78,14 +78,14 @@ class Updater final {
 
     std::shared_ptr<ReleasePackage> release;
     core::JobSystem& jobs;
-    HttpTransport& transport;
+    Transport& transport;
     Downloader& downloader;
     const core::AppConfig::Content& settings;
     std::string baseUrl;
     std::string channel;
     core::LifetimeSource lifetime;
     std::shared_ptr<std::atomic<bool>> stopping = std::make_shared<std::atomic<bool>>(false);
-    std::vector<HttpTransport::Transfer> transfers;
+    std::vector<std::shared_ptr<Transport::Transfer>> transfers;
     std::optional<std::uint64_t> download;
     std::uint64_t checks = 0;
 };

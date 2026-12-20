@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/assets/Source.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 
@@ -16,7 +17,7 @@ class UpdateScreen;
 
 namespace haylen::plugins {
 
-// Wires the content manager into the engine: it starts it, which holds the start of the app while its required content downloads, makes it the source of the assets, drives its downloads every frame, draws the update screen while the app waits.
+// Wires the content manager into the engine: it starts it with the transport that the provider of `haylen.content.Transport` gives, which holds the start of the app while its required content downloads, makes it the source of the assets, drives its downloads every frame, draws the update screen while the app waits.
 class ContentPlugin final : public core::Plugin {
   public:
     ContentPlugin();
@@ -50,6 +51,7 @@ class ContentPlugin final : public core::Plugin {
     // Whether the update screen shows the progress of the content that the start of the app waits for.
     [[nodiscard]] bool isMoving() const;
 
+    HaylenObject transportObject{};
     std::unique_ptr<content::UpdateScreen> screen;
 };
 

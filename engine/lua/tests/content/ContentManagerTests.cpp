@@ -9,18 +9,24 @@
 #include <string_view>
 #include <vector>
 
+#include "content/HttpTransport.hpp"
 #include "content/UpdateScreen.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
+#include "haylen/content/Transport.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/StartHolds.hpp"
@@ -29,6 +35,7 @@
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/headless/HeadlessHost.hpp"
+#include "plugins/HttpTransportPlugin.hpp"
 #include "support/ContentAppFixture.hpp"
 #include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -36,7 +43,49 @@
 
 namespace haylen::lua::content {
 
-class ContentManagerTest : public test::ContentAppFixture {};
+class ContentManagerTest : public test::ContentAppFixture {
+  protected:
+    // A plugin that provides the transport of the content, which counts the requests that it hands to a transport over HTTP.
+    class CountingTransportPlugin final : public haylen::core::Plugin, public haylen::content::Transport {
+      public:
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("tests.counting-transport");
+            definition.provide<haylen::content::Transport>(*this);
+        }
+
+        void start(haylen::core::Engine& engine) override {
+            http.emplace(engine.getJobs().getScheduler());
+        }
+
+        void stop(haylen::core::Engine&) override {
+            http.reset();
+        }
+
+        std::shared_ptr<Transfer> fetch(Request request, Callbacks callbacks, haylen::core::Lifetime owner) override {
+            ++fetches;
+            return http->fetch(std::move(request), std::move(callbacks), std::move(owner));
+        }
+
+        int fetches = 0;
+
+      private:
+        std::optional<haylen::content::HttpTransport> http;
+    };
+
+    // Adds the counting transport to the next run and chooses it over the transport of the engine.
+    void chooseCountingTransport() {
+        // clang-format off
+        configurePlugins = [this](haylen::core::PluginSet& plugins) {
+            auto plugin = std::make_unique<CountingTransportPlugin>();
+            countingTransport = plugin.get();
+            plugins.add(std::move(plugin));
+            plugins.choose(haylen::content::Transport::kService, "tests.counting-transport");
+        };
+        // clang-format on
+    }
+
+    CountingTransportPlugin* countingTransport = nullptr;
+};
 
 TEST_F(ContentManagerTest, StartsAtOnceWhenTheRequiredContentShipsWithTheApp) {
     run(ship());
@@ -56,6 +105,23 @@ TEST_F(ContentManagerTest, HoldsTheStartUntilTheRequiredContentDownloads) {
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
     EXPECT_FALSE(engine->getContent().isHoldingStart());
     EXPECT_EQ(engine->getAssets().text("data/config.json"), R"({"level": 1})");
+}
+
+TEST_F(ContentManagerTest, DownloadsThroughTheTransportThatTheAppChooses) {
+    chooseCountingTransport();
+    run(shipWithoutContent());
+
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+    ASSERT_NE(countingTransport, nullptr);
+    EXPECT_GT(countingTransport->fetches, 0);
+    EXPECT_EQ(engine->getAssets().text("data/config.json"), R"({"level": 1})");
+}
+
+TEST_F(ContentManagerTest, DownloadsOverHttpWithoutATransportOfAPlugin) {
+    run(shipWithoutContent());
+
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+    EXPECT_NE(dynamic_cast<haylen::plugins::HttpTransportPlugin*>(engine->findService<haylen::content::Transport>()), nullptr);
 }
 
 TEST_F(ContentManagerTest, ShowsWhyTheRequiredContentCannotDownloadAndTriesAgain) {

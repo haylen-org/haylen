@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "content/HttpTransport.hpp"
 #include "content/LocalStore.hpp"
 #include "content/ShardReader.hpp"
 #include "content/ShardSet.hpp"
@@ -24,6 +23,7 @@
 #include "content/format/ShardIndex.hpp"
 #include "content/format/ShardReference.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/Transport.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::core {
@@ -81,7 +81,7 @@ class Downloader final {
         std::function<void(std::optional<Error>)> onComplete;
     };
 
-    Downloader(core::JobSystem& jobSystem, HttpTransport& httpTransport, std::shared_ptr<LocalStore> localStore);
+    Downloader(core::JobSystem& jobSystem, Transport& contentTransport, std::shared_ptr<LocalStore> localStore);
     ~Downloader();
 
     Downloader(const Downloader&) = delete;
@@ -161,7 +161,7 @@ class Downloader final {
         std::uint64_t position = 0;
         std::vector<std::uint8_t> buffer;
         std::string validator;
-        HttpTransport::Transfer handle;
+        std::shared_ptr<Transport::Transfer> handle;
         bool abandoned = false;
 
         // Whether the server answered the range with the whole shard, which the downloader keeps to its end.
@@ -215,7 +215,7 @@ class Downloader final {
     void dropUnwanted();
 
     core::JobSystem& jobs;
-    HttpTransport& transport;
+    Transport& transport;
     std::shared_ptr<LocalStore> store;
     core::LifetimeSource lifetime;
     std::uint64_t nextRequest = 1;

@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "content/Downloader.hpp"
-#include "content/HttpTransport.hpp"
 #include "content/ReleasePackage.hpp"
 #include "content/ShardSet.hpp"
 #include "content/UpdateOffer.hpp"
@@ -28,15 +27,7 @@ std::string_view ContentManager::getStatusName(Status value) noexcept {
     return core::EnumNames<Status>::name(value);
 }
 
-ContentManager::ContentManager(core::Engine& owner, std::shared_ptr<io::Package> appPackage, const core::AppConfig& config) : engine(owner), release(std::dynamic_pointer_cast<ReleasePackage>(std::move(appPackage))), settings(config.content) {
-    if (!release || !release->getStore()) {
-        return;
-    }
-
-    transport = std::make_unique<HttpTransport>(engine.getJobs().getScheduler());
-    downloader = std::make_unique<Downloader>(engine.getJobs(), *transport, release->getStore());
-    updater = std::make_unique<Updater>(release, engine.getJobs(), *transport, *downloader, settings);
-}
+ContentManager::ContentManager(core::Engine& owner, std::shared_ptr<io::Package> appPackage, const core::AppConfig& config) : engine(owner), release(std::dynamic_pointer_cast<ReleasePackage>(std::move(appPackage))), settings(config.content) {}
 
 void ContentManager::registerEvents(core::TypeRegistry& types) {
     types.add<ContentUpdateAvailable>();
@@ -126,11 +117,16 @@ void ContentManager::fail(const Error& failure) {
     error = failure;
 }
 
-void ContentManager::start() {
+void ContentManager::start(Transport& network) {
     // Development plays the folder of the app, which holds the group manifest of the rules.
     if (!release) {
         settings.expandGroups(engine.getPackage());
         return;
+    }
+
+    if (release->getStore()) {
+        downloader = std::make_unique<Downloader>(engine.getJobs(), network, release->getStore());
+        updater = std::make_unique<Updater>(release, engine.getJobs(), network, *downloader, settings);
     }
 
     // The app hears of a fall back once it runs, so the listeners that its main module adds receive it.
@@ -523,6 +519,11 @@ void ContentManager::prefetchRules() {
         }, Downloader::Priority::Background);
     });
     // clang-format on
+}
+
+void ContentManager::stop() {
+    updater.reset();
+    downloader.reset();
 }
 
 void ContentManager::startCheck() {
