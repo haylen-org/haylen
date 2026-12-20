@@ -33,6 +33,7 @@ set(HAYLEN_TEST_SOURCES
   2d/nodes/NodeTreeTests.cpp
   2d/particles/Particles2DTests.cpp
   2d/physics/AssemblyTests.cpp
+  2d/physics/BodyOccluders2DTests.cpp
   2d/physics/BodyMotionTests.cpp
   2d/physics/BodyTransferTests.cpp
   2d/physics/ContactTests.cpp

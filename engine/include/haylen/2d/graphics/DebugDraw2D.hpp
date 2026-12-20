@@ -22,6 +22,7 @@ class DebugDraw2D final : public debug::DebugDraw {
     void drawPolyline(std::span<const math::Vec3> points, bool closed, float thickness, math::Color color) override;
     void drawCircle(math::Vec3 center, float radius, math::Color color) override;
     void drawRing(math::Vec3 center, float radius, float thickness, math::Color color) override;
+    void drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) override;
 
   private:
     Renderer2D& renderer;

@@ -9,7 +9,6 @@
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/LightFlicker.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
-#include "haylen/2d/physics/World.hpp"
 #include "haylen/2d/tiled/MapRenderer.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -304,7 +303,7 @@ TEST_F(ShadowMapTest, CastsParallelShadowsOfDirectionalLights) {
     EXPECT_GT(ShadowMap::getBias(sun, cast.axis), 0.0F);
 }
 
-TEST(OccluderTest, PlacesPointsAndBuildsFromBodiesAndMaps) {
+TEST(OccluderTest, PlacesPointsAndBuildsFromMaps) {
     const Occluder turned{.points = {{10.0F, 0.0F}, {10.0F, 5.0F}}, .closed = false, .position = {100.0F, 100.0F}, .rotation = haylen::math::Math::kHalfPi, .scale = {2.0F, 1.0F}};
     const std::vector<haylen::math::Vec2> placed = turned.getWorldPoints();
     EXPECT_NEAR(placed[0].x, 100.0F, 1e-4F);
@@ -313,38 +312,6 @@ TEST(OccluderTest, PlacesPointsAndBuildsFromBodiesAndMaps) {
     EXPECT_NO_THROW(turned.validate());
     EXPECT_THROW((Occluder{.points = {{0.0F, 0.0F}, {1.0F, 0.0F}}}).validate(), std::invalid_argument);
     EXPECT_THROW((Occluder{.points = {{0.0F, 0.0F}}, .closed = false}).validate(), std::invalid_argument);
-
-    // A body gives one occluder per shape in its own space, and the segments of a chain join into one outline, closed for loops. Open chains leave their end points out of the collision, as Box2D uses them as ghost vertices.
-    haylen::physics2d::World world({.gravity = {}});
-    haylen::physics2d::Body body = world.createBody({.position = {50.0F, 60.0F}, .rotation = 0.5F});
-    body.addBox({20.0F, 10.0F});
-    body.addCircle(8.0F, {.offset = {30.0F, 0.0F}});
-    body.addSegment({0.0F, 0.0F}, {0.0F, 40.0F});
-    body.addCapsule({-10.0F, 0.0F}, {-30.0F, 0.0F}, 4.0F);
-    const std::vector<haylen::math::Vec2> chain{{0.0F, 100.0F}, {50.0F, 100.0F}, {100.0F, 120.0F}, {150.0F, 100.0F}, {200.0F, 90.0F}, {250.0F, 100.0F}};
-    haylen::physics2d::Body ground = world.createBody({.type = haylen::physics2d::Body::Type::Static});
-    ground.addChain(chain, false);
-    haylen::physics2d::Body pit = world.createBody({.type = haylen::physics2d::Body::Type::Static});
-    pit.addChain(std::vector<haylen::math::Vec2>{{0.0F, 0.0F}, {0.0F, 50.0F}, {50.0F, 50.0F}, {50.0F, 0.0F}}, true);
-
-    const std::vector<Occluder> shapes = Occluder::fromBody(world, body);
-    ASSERT_EQ(shapes.size(), 4U);
-    EXPECT_EQ(std::count_if(shapes.begin(), shapes.end(), [](const Occluder& occluder) { return occluder.closed; }), 3);
-
-    for (const Occluder& occluder : shapes) {
-        EXPECT_NEAR(occluder.position.x, 50.0F, 1e-3F);
-        EXPECT_NEAR(occluder.rotation, 0.5F, 1e-3F);
-        EXPECT_NO_THROW(occluder.validate());
-    }
-
-    const std::vector<Occluder> outline = Occluder::fromBody(world, ground);
-    ASSERT_EQ(outline.size(), 1U);
-    EXPECT_FALSE(outline[0].closed);
-    EXPECT_EQ(outline[0].points.size(), chain.size());
-    const std::vector<Occluder> loop = Occluder::fromBody(world, pit);
-    ASSERT_EQ(loop.size(), 1U);
-    EXPECT_TRUE(loop[0].closed);
-    EXPECT_EQ(loop[0].points.size(), 4U);
 
     // A map gives one occluder per object with an outline, with polylines open and points left out.
     haylen::tiled::Map map;

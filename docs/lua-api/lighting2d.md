@@ -14,7 +14,6 @@ The module has these functions. Each one is described in the section of what it 
 | --- | --- | --- |
 | [`lighting2d.newLight(properties)`](#lighting2dnewlightproperties) | A light | [Light](#light) |
 | [`lighting2d.newOccluder(properties)`](#lighting2dnewoccluderproperties) | An occluder | [Occluder](#occluder) |
-| [`lighting2d.occludersFromBody(world, body)`](#lighting2doccludersfrombodyworld-body) | The occluders of the shapes of a body | [Occluder](#occluder) |
 | [`lighting2d.occludersFromMap(map, layer)`](#lighting2doccludersfrommapmap-layer) | The occluders of the objects of a map | [Occluder](#occluder) |
 | [`lighting2d.illuminate(ambient, lights, x, y, options)`](#lighting2dilluminateambient-lights-x-y-options) | The color of the light map at a point | [Light queries](#light-queries) |
 | [`lighting2d.falloff(distance)`](#lighting2dfalloffdistance) | The radial falloff of a light | [Light queries](#light-queries) |
@@ -144,7 +143,7 @@ print(lamp:shadowedAt(200, 0, {wall}), lamp:shadowedAt(50, 0, {wall}))
 
 ## Occluder
 
-An `Occluder` is an outline that blocks the lights with shadows. Its points are local to its position, rotation and scale. The function [`graphics2d.drawOccluder`](graphics2d.md) draws it in a lit canvas, and also takes a table with the same keys. Drawing an occluder with too few points raises `An occluder needs at least 2 points, and 3 when it is closed.`
+An `Occluder` is an outline that blocks the lights with shadows. Its points are local to its position, rotation and scale. The function [`graphics2d.drawOccluder`](graphics2d.md) draws it in a lit canvas, and also takes a table with the same keys. A body of [`haylen.physics2d`](physics2d.md) gives the occluders of its shapes with [`body:occluders()`](physics2d.md#bodyoccluders). Drawing an occluder with too few points raises `An occluder needs at least 2 points, and 3 when it is closed.`
 
 ### lighting2d.newOccluder(properties)
 
@@ -167,43 +166,6 @@ scene.push({
             pillar.x, pillar.y = index * 90, (index % 2) * 120 - 60
             graphics2d.drawRect({pillar.x - 15, pillar.y - 15, 30, 30}, '#FF303030', {layer = 1})
             graphics2d.drawOccluder(pillar)
-        end
-        graphics2d.drawLight(lamp)
-    end,
-})
-```
-
-### lighting2d.occludersFromBody(world, body)
-
-Returns a list of occluders, one for each shape of a body of a [`physics2d`](physics2d.md) world. The occluders sit in the space of the body at its current position and rotation. Polygons, boxes, circles and capsules make closed occluders, and segments open ones. The segments of a chain join into one outline, closed when the chain loops. To follow a moving body, give its occluders its position and rotation in every frame.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local lighting2d = require('haylen.lighting2d')
-local physics2d = require('haylen.physics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local crate = world:createBody({x = 0, y = -200})
-crate:addBox(40, 40)
-local floor = world:createBody({type = 'static', x = 0, y = 150})
-floor:addBox(600, 20)
-local shapes = lighting2d.occludersFromBody(world, crate)
-local camera = graphics2d.newCamera()
-local lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, shadows = true, shadowFilter = 'pcf5'})
-
-scene.push({
-    update = function(self, dt)
-        world:step(dt)
-        for _, shape in ipairs(shapes) do
-            shape.x, shape.y, shape.rotation = crate.x, crate.y, crate.rotation
-        end
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera, {ambientLight = '#FF181820'})
-        graphics2d.drawRect({-600, -400, 1200, 800}, '#FF6A6A62')
-        for _, shape in ipairs(shapes) do
-            graphics2d.drawOccluder(shape)
         end
         graphics2d.drawLight(lamp)
     end,

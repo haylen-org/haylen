@@ -16,7 +16,7 @@ local Occluders = haylen.class('Occluders', LightingTest)
 
 Occluders.code = [[
 local walls = lighting2d.occludersFromMap(map, 'walls')  -- One per object of the layer.
-local shapes = lighting2d.occludersFromBody(world, crate)
+local shapes = crate:occluders()  -- One per shape of the body.
 for _, shape in ipairs(shapes) do
     shape.x, shape.y, shape.rotation = crate.x, crate.y, crate.rotation  -- Follows the body.
 end
@@ -82,7 +82,7 @@ function Occluders:drop(x, y)
     end
     local body = self.world:createBody({x = x, y = y, rotation = #self.crates * 0.4})
     body:addBox(Occluders.crate, Occluders.crate, {friction = 0.7})
-    self.crates[#self.crates + 1] = {body = body, occluders = Occluders.shadeBehind(lighting2d.occludersFromBody(self.world, body))}
+    self.crates[#self.crates + 1] = {body = body, occluders = Occluders.shadeBehind(body:occluders())}
 end
 
 function Occluders:fixedUpdate(step)

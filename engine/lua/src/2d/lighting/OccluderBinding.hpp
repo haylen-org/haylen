@@ -31,11 +31,11 @@ class OccluderBinding final {
     // Reads an `Occluder`, or a table with its properties over the defaults, at index into `occluder`, whose points keep their storage, so an occluder read every frame allocates nothing once it has grown.
     static void read(lua_State* L, int index, haylen::lighting2d::Occluder& occluder);
 
+    // Pushes a list of occluders as `Occluder` values.
+    static void pushList(lua_State* L, std::vector<haylen::lighting2d::Occluder> occluders);
+
     // Creates an occluder with `newOccluder({points = {...}, closed = true, cull = 'disabled', mask = 1, x, y, rotation, scaleX, scaleY})`.
     static int newOccluder(lua_State* L);
-
-    // Returns a list of occluders built from the shapes of a physics body with `occludersFromBody(world, body)`.
-    static int fromBody(lua_State* L);
 
     // Returns a list of occluders built from the objects of a Tiled map with `occludersFromMap(map, layer)`.
     static int fromMap(lua_State* L);
@@ -45,7 +45,6 @@ class OccluderBinding final {
 
     // Points come as a list of vectors or as a flat list of numbers, two per point.
     static void readPoints(lua_State* L, int index, std::vector<haylen::math::Vec2>& points);
-    static void pushList(lua_State* L, std::vector<haylen::lighting2d::Occluder> occluders);
 
     static int getPoints(lua_State* L);
     static int setPoints(lua_State* L);

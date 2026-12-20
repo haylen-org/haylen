@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "haylen/2d/graphics/DebugDraw2D.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/RayBatch.hpp"
 #include "haylen/2d/physics/RayDebugDraw.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
@@ -199,9 +201,11 @@ TEST_F(RaycasterTest, DrawsRaysHitsAndNormalsForDebugging) {
     std::optional<RayDebugDraw::Hit> mark;
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&rays, &mark](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        rays.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
-        RayDebugDraw::drawRay(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {0.0F, 20.0F}, {100.0F, 20.0F}, mark);
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        renderer.beginWorld(haylen::graphics2d::Camera{});
+        graphics2d::DebugDraw2D drawing(renderer, {.layer = 10});
+        rays.draw(drawing);
+        RayDebugDraw::drawRay(drawing, {0.0F, 20.0F}, {100.0F, 20.0F}, mark);
     }));
     // clang-format on
 

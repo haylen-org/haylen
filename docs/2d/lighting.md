@@ -175,8 +175,8 @@ scene.push({
 
 Drawing the outline of every wall by hand is slow work. Two helpers build occluders from what the level already has:
 
-- `lighting2d.occludersFromBody(world, body)` returns one occluder for each shape of a body of [`haylen.physics2d`](physics.md). For a body that moves, copy its position and rotation to the occluders in every frame.
-- `lighting2d.occludersFromMap(map, layer)` returns one occluder for each object of an object layer of a map of [`haylen.tiled`](tiled.md). The tile collision of a map, which `map:buildCollision(world)` turns into bodies, gives occluders through `occludersFromBody` too.
+- `body:occluders()` of [`haylen.physics2d`](physics.md) returns one occluder for each shape of a body. For a body that moves, copy its position and rotation to the occluders in every frame.
+- `lighting2d.occludersFromMap(map, layer)` returns one occluder for each object of an object layer of a map of [`haylen.tiled`](tiled.md). The tile collision of a map, which `map:buildCollision(world)` turns into bodies, gives occluders through `body:occluders()` too.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -187,7 +187,7 @@ local scene = require('haylen.scene')
 local world = physics2d.newWorld()
 local crate = world:createBody({x = 0, y = -200})
 crate:addBox(40, 40)
-local shadows = lighting2d.occludersFromBody(world, crate)
+local shadows = crate:occluders()
 local camera = graphics2d.newCamera()
 local lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, shadows = true})
 

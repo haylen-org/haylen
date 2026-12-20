@@ -155,6 +155,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/particles/System.cpp
   src/2d/particles/Trail.cpp
   src/2d/physics/Body.cpp
+  src/2d/physics/BodyOccluders2D.cpp
   src/2d/physics/Box2DConverter.cpp
   src/2d/physics/DebugDraw.cpp
   src/2d/physics/Explosion.cpp

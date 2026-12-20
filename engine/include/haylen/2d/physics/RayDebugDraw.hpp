@@ -5,17 +5,14 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/debug/DebugDraw.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
-
-namespace haylen::graphics2d {
-class Renderer2D;
-}
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics2d {
 
-// Collects cast rays with their hits and draws them over the scene in world units: each ray up to its hit or its end, a dot on the hit and a short line along its normal. It holds the rays of one frame at most, because drawing clears the rays and the first ray of a later frame drops the rays no drawing showed.
+// Collects cast rays with their hits and draws them into a debug drawing in world units: each ray up to its hit or its end, a dot on the hit and a short line along its normal. It holds the rays of one frame at most, because drawing clears the rays and the first ray of a later frame drops the rays no drawing showed.
 class RayDebugDraw final {
   public:
     struct Hit {
@@ -30,10 +27,10 @@ class RayDebugDraw final {
     }
 
     // Draws the collected rays and clears them.
-    void draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order = {});
+    void draw(debug::DebugDraw& target);
 
     // Draws one ray with its optional hit right away.
-    static void drawRay(graphics2d::Renderer2D& renderer, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit, const graphics2d::DrawOrder& order = {});
+    static void drawRay(debug::DebugDraw& target, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit);
 
   private:
     struct Ray {
@@ -48,6 +45,8 @@ class RayDebugDraw final {
     static const math::Color kMissColor;
     static const math::Color kHitColor;
     static const math::Color kNormalColor;
+
+    [[nodiscard]] static math::Vec3 toPoint(math::Vec2 point) noexcept;
 
     std::vector<Ray> rays;
     std::uint64_t frame = 0;

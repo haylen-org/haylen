@@ -3,7 +3,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include "2d/physics/Physics2DBinding.hpp"
 #include "2d/tiled/TiledBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -89,13 +88,6 @@ int OccluderBinding::newOccluder(lua_State* L) {
     haylen::lighting2d::Occluder occluder;
     read(L, 1, occluder);
     lua::Userdata::emplace<haylen::lighting2d::Occluder>(L, std::move(occluder));
-    return 1;
-}
-
-int OccluderBinding::fromBody(lua_State* L) {
-    const haylen::physics2d::World& world = lua::Userdata::check<haylen::physics2d::World>(L, 1);
-    const haylen::physics2d::Body& body = lua::Userdata::check<lua::physics2d::ScriptedHandle<haylen::physics2d::Body>>(L, 2).handle;
-    pushList(L, haylen::lighting2d::Occluder::fromBody(world, body));
     return 1;
 }
 
