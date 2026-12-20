@@ -4,7 +4,9 @@
 #include <string>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/platform/Bridge.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 
@@ -75,18 +77,22 @@ TEST_F(YieldTest, PassesThroughDofile) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-TEST_F(YieldTest, PassesThroughTheAwaitOfPlatformCalls) {
+TEST_F(YieldTest, PassesThroughTheAwaitOfBridgeCalls) {
+    // clang-format off
+    const haylen::core::Connection two = fixture.engine().getPlatform().registerHandler("test.two", [](const haylen::platform::Bridge::Payload&, const haylen::platform::Bridge::Reply& reply) {
+        reply({.ok = true, .value = {.json = 2}});
+    });
+    // clang-format on
     // clang-format off
     fixture.runLua(R"(
         async = require('async')
-        platform = require('haylen.platform')
-        platform.registerHandler('test.two', function() return 2 end)
+        bridge = require('haylen.bridge')
         total, timeouts = 0, 0
         for round = 1, 200 do
             async.spawn(function()
-                local value = platform.call('test.two'):await()
+                local value = bridge.callAsync('test.two'):await()
                 total = total + value
-                local _, failure = platform.call('test.silent', nil, {timeout = 0.01}):await()
+                local _, _, failure = bridge.callAsync('test.silent', nil, {timeout = 0.01}):await()
                 timeouts = timeouts + (failure.code == 'timeout' and 1 or 0)
             end)
         end

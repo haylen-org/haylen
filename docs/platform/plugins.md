@@ -1,6 +1,6 @@
 # 🧩 Plugins
 
-This guide is for developers who make native plugins, and for app developers who add them to an app. A plugin gives Lua apps a capability that each platform implements natively, such as ads, analytics, sign-in or purchases. The guide follows the path of a plugin author. It starts with `haylen plugin new` and `plugin.json`. Then it covers the Lua API, the services of the engine, the requirements and the native part of each platform. It ends with publishing the plugin in a git repository. The [`haylen.platform` reference](../lua-api/platform.md) lists the Lua API that plugins build on, and the [platform bridge guide](platform-bridge.md) explains the calls and events underneath.
+This guide is for developers who make native plugins, and for app developers who add them to an app. A plugin gives Lua apps a capability that each platform implements natively, such as ads, analytics, sign-in or purchases. The guide follows the path of a plugin author. It starts with `haylen plugin new` and `plugin.json`. Then it covers the Lua API, the services of the engine, the requirements and the native part of each platform. It ends with publishing the plugin in a git repository. The [`haylen.bridge` reference](../lua-api/bridge.md) lists the Lua API that plugins build on, and the [platform bridge guide](platform-bridge.md) explains the calls and events underneath.
 
 ## What a plugin is
 
@@ -53,21 +53,20 @@ Each native part answers the method `<id>.echo` and sends the event `<id>.echoed
 -- plugins/my-plugin/source/init.lua, as plugin new writes it.
 local haylen = require('haylen')
 local native = require('haylen.native')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local handle = platform.plugin('my-plugin')
+local handle = bridge.plugin('my-plugin')
 local plugin = {}
 
 local kDesktops = {macos = true, windows = true, linux = true}
 
 -- Apple platforms, Android and the web load their native parts before any Lua runs. The desktops run the C++ library of native/, once per process.
--- Handlers that Lua registers with platform.registerHandler end with each app, so they never go behind this check.
 if not handle.native and kDesktops[haylen.platform] then
     native.load('my-plugin', {init = 'my_plugin_haylen_init'})
 end
 
 function plugin.echo(message)
-    return handle:call('echo', {message = message})
+    return handle:callAsync('echo', {message = message})
 end
 
 function plugin.onEchoed(listener)
@@ -277,7 +276,7 @@ A module of the app whose first name part is the id of a plugin could never load
 
 ### The plugin handle
 
-The function [`platform.plugin(id)`](../lua-api/platform.md#appplugin) returns the handle of a plugin, which its Lua modules use to reach its native part. The handle has the `id`, the `version`, the `config` with the parameter values that the native parts receive too, and `native`, which tells whether the native part runs on this platform. Its methods `call`, `send` and `on` reach the methods and events of the plugin. Its methods `videoStream`, `audioStream` and `openScreen` reach its [streams](#streams) and [screens](#plugin-screens). The function `platform.plugins()` lists the plugins of the app with their `id`, `version` and `native`.
+The function [`bridge.plugin(id)`](../lua-api/bridge.md#appplugin) returns the handle of a plugin, which its Lua modules use to reach its native part. The handle has the `id`, the `version`, the `config` with the parameter values that the native parts receive too, and `native`, which tells whether the native part runs on this platform. Its methods `call`, `send` and `on` reach the methods and events of the plugin. Its methods `videoStream`, `audioStream` and `openScreen` reach its [streams](#streams) and [screens](#plugin-screens). The function `bridge.plugins()` lists the plugins of the app with their `id`, `version` and `native`.
 
 ### Names and platforms
 
@@ -289,14 +288,14 @@ The function [`platform.plugin(id)`](../lua-api/platform.md#appplugin) returns t
 
 ```lua
 -- plugins/game-center/source/init.lua
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local handle = platform.plugin('game-center')
+local handle = bridge.plugin('game-center')
 local gameCenter = {}
 
 -- Signs the player in and returns a call whose await gives {playerId, displayName}.
 function gameCenter.signIn()
-    return handle:call('signIn', {showUi = handle.config.showSignInUi})
+    return handle:callAsync('signIn', {showUi = handle.parameters.showSignInUi})
 end
 
 function gameCenter.submitScore(board, score)
@@ -320,8 +319,8 @@ local gameCenter = require('game-center')
 
 gameCenter.onPlayerChanged(function(player) print('Playing as ' .. player.displayName .. '.') end)
 async.spawn(function()
-    local player, err = gameCenter.signIn():await()
-    print(player and player.playerId or err)
+    local player, message = gameCenter.signIn():await()
+    print(player and player.playerId or message)
 end)
 ```
 
@@ -391,9 +390,9 @@ A reporter that installed its handlers before the engine and later checks whethe
 A plugin sends an event retained when it may come before the app listens, such as the deep link or the notification that opened the app, or a purchase that finished while it was closed. It sends events batched when it reports something many times per frame, such as a sensor, the location or the progress of a download. The [platform bridge guide](platform-bridge.md#retained-events) explains both, and its table shows how each plugin context sends them.
 
 ```lua
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local sensor = platform.plugin('motion-kit')
+local sensor = bridge.plugin('motion-kit')
 
 -- The native part sends its readings batched, so the listener runs once per frame with the readings of the frame.
 sensor:on('reading', function(readings)
@@ -403,17 +402,17 @@ end)
 
 ### Bytes
 
-Calls, answers and events carry bytes next to their JSON, such as a photo, a recording or a file, which never turn into text. The Lua API of a plugin marks a string that goes to the native part with [`platform.bytes(data)`](../lua-api/platform.md#platformbytesdata). Every buffer that the native part sends arrives as a Lua string in its place. Each native part uses the byte type of its language, in its parameters and anywhere inside the values it answers and sends, as the [platform bridge guide](platform-bridge.md#byte-buffers) lists. The functions [`graphics.newTexture(bytes)`](../lua-api/graphics.md#graphicsnewtexturebytes-options) and [`audio.newSound(bytes)`](../lua-api/audio.md#audionewsoundbytes-options) turn the bytes of images and sounds into engine resources.
+Calls, answers and events carry bytes next to their JSON, such as a photo, a recording or a file, which never turn into text. The Lua API of a plugin marks a string that goes to the native part with [`bridge.bytes(data)`](../lua-api/bridge.md#bridgebytesdata). Every buffer that the native part sends arrives as a Lua string in its place. Each native part uses the byte type of its language, in its parameters and anywhere inside the values it answers and sends, as the [platform bridge guide](platform-bridge.md#byte-buffers) lists. The functions [`graphics.newTexture(bytes)`](../lua-api/graphics.md#graphicsnewtexturebytes-options) and [`audio.newSound(bytes)`](../lua-api/audio.md#audionewsoundbytes-options) turn the bytes of images and sounds into engine resources.
 
 ```lua
 local async = require('async')
 local graphics = require('haylen.graphics')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local camera = platform.plugin('camera-kit')
+local camera = bridge.plugin('camera-kit')
 
 async.spawn(function()
-    local photo = camera:call('takePhoto'):await()
+    local photo = camera:callAsync('takePhoto'):await()
     if photo then
         local texture = graphics.newTexture(photo.jpeg)
         print(texture.width, texture.height)
@@ -428,20 +427,20 @@ A plugin that hands the app large data that changes often, such as the frames of
 ```lua
 local async = require('async')
 local graphics = require('haylen.graphics')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local scanner = platform.plugin('depth-scanner')
+local scanner = bridge.plugin('depth-scanner')
 local texture = graphics.newTexture(256, 192, {dynamic = true})
 
 async.spawn(function()
-    local scan = scanner:call('scan'):await()
+    local scan = scanner:callAsync('scan'):await()
     texture:update(scan.depth)
 end)
 ```
 
 ### Streams
 
-A plugin that produces video or audio without pause, such as a camera, a video decoder, a microphone or a synthesized voice, feeds a stream instead of sending events. Streams belong to the process and have a name within their plugin. The Lua API of the plugin reaches them with [`handle:videoStream(name)`](../lua-api/platform.md#videostream) and [`handle:audioStream(name)`](../lua-api/platform.md#audiostream), which return `nil` until the native part opens them.
+A plugin that produces video or audio without pause, such as a camera, a video decoder, a microphone or a synthesized voice, feeds a stream instead of sending events. Streams belong to the process and have a name within their plugin. The Lua API of the plugin reaches them with [`handle:videoStream(name)`](../lua-api/bridge.md#videostream) and [`handle:audioStream(name)`](../lua-api/bridge.md#audiostream), which return `nil` until the native part opens them.
 
 - **Video.** Native code opens a `platform::VideoStream` with its pixel format, RGBA8 or BGRA8, and a size. It pushes frames from any thread, with a pointer, a stride, a size and a timestamp. The stream copies each frame on the thread that pushes it, turns BGRA into RGBA, drops the padding of the rows, and keeps only the newest frame. At the start of every frame the engine uploads the newest frame, if it is new, into the dynamic texture of the stream through `graphics::Device`. So the texture changes at most once per frame, and a frame of another size resizes the texture in place.
 - **Audio.** Native code opens a `platform::AudioStream` with its sample rate, its channels, its format, 32-bit float or 16-bit integer, and the frames its ring holds. It pushes interleaved samples from any thread, one thread at a time. The ring is lock-free, with one writer and one reader. The reader is the voice that plays the stream, which resamples it to the mixer, plays silence where samples are missing and counts each short read as an underrun. Samples that do not fit while the ring is full are dropped, and a push returns how many frames fit.
@@ -458,15 +457,15 @@ Opening a stream again returns the same stream, whose handle stays valid for goo
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
 
-local camera = platform.plugin('camera-kit')
+local camera = bridge.plugin('camera-kit')
 
 scene.push({
     enter = function(self)
         scene.spawn(self, function()
-            camera:call('start'):await()
+            camera:callAsync('start'):await()
             self.preview = camera:videoStream('preview')
         end)
     end,
@@ -481,37 +480,37 @@ scene.push({
 
 ### The native plugin list
 
-The field `handle.native` and the `native` field of `platform.plugins()` come from the platform, which reports the plugins whose native part it loaded:
+The field `handle.native` and the `native` field of `bridge.plugins()` come from the platform, which reports the plugins whose native part it loaded:
 
 - On the web, the plugins whose module received a context.
 - On Apple platforms, the plugins whose class the runtime created.
 - On Android, the plugins whose class the engine library created and loaded.
 - On the desktops, the plugins whose native library declared itself their native part with `registerPlugin(id)` of [`HaylenNativeApi`](../lua-api/native.md#the-c-interface-of-the-engine).
 
-The native part belongs to the process, so `handle.native` stays `true` for every app that the process runs after it. A handler that Lua registers with [`platform.registerHandler`](../lua-api/platform.md#platformregisterhandlermethod-handler-options) belongs to the app instead, and it ends when the app ends or restarts. So the Lua API of a plugin registers its Lua handlers again in every app, and never behind the check of `handle.native` that loads the library of a desktop once.
+The native part belongs to the process, so `handle.native` stays `true` for every app that the process runs after it. The listeners that the Lua API of a plugin connects with `handle:on` belong to the app instead, and they end when the app ends or restarts. So the Lua API connects them again in every app, and never behind the check of `handle.native` that loads the library of a desktop once.
 
 ## Plugin screens
 
-A screen is native UI of a plugin that takes over the app until it ends with one result. Examples are a paywall, a sign-in flow, a payment page, the activity of an SDK, a popup page on the web or a window on the desktops. The Lua API of the plugin opens it with [`handle:openScreen(name, params, options)`](../lua-api/platform.md#screens). The engine takes care of what every such flow needs, so the native part only shows its UI and reports how it ended.
+A screen is native UI of a plugin that takes over the app until it ends with one result. Examples are a paywall, a sign-in flow, a payment page, the activity of an SDK, a popup page on the web or a window on the desktops. The Lua API of the plugin opens it with [`handle:openScreenAsync(name, params, options)`](../lua-api/bridge.md#screens). The engine takes care of what every such flow needs, so the native part only shows its UI and reports how it ended.
 
 ### The model
 
 - **Cover first.** The engine covers the app at the start of the frame after the request, and only then hands the screen to the platform. So the app is `'inactive'`, halted and muted before the screen shows, as [covering the app](#covering-the-app) describes. While an opaque screen shows, which screens are by default, the engine draws nothing, and the last frame stays on screen. Under a screen that lets the app show through, it draws the halted app once and keeps that frame. The cover ends when the screen ends, however it ends.
 - **One at a time, in the foreground.** A screen opens at once while the app is `'active'`. Sometimes the app asks for a screen while it is `'inactive'` in the foreground, such as right in the answer of a dialog before its window has the focus again. That screen waits until the app is `'active'`, within its `timeout`, and then opens. In the background the call fails with the code `notActive`, also when the app goes there while the screen waits. While a screen shows or waits, another one fails with the code `busy`. The whole process shares this one screen.
-- **The result.** The end of the screen settles its call, with the result or with a failure, such as `cancelled` when the person closed the screen.
-- **Restored ends.** A screen outlives the app that opened it. The app may restart under it, after a hot reload or `haylen.requestRestart()`. The process may end while the screen shows, as Android ends apps in the background. A web page may leave for a redirect and load again. The end then reaches the next app as the retained event `<id>.screenRestored`, with `screen`, the name of the screen, `state`, the value that `options.state` gave, and `result`, or `error` with `message`, `code` and `data` for a failure. A restarted app starts covered by the screen that still shows, and `platform.screenShowing()` tells it why.
-- **Cancel.** The method `call:cancel()` and a `timeout` fail the call at once, and ask the platform to dismiss the screen. The cover lasts until the platform reports the screen gone, and that end reaches no app. A screen that waits ends at once and never reaches the platform.
+- **The result.** The end of the screen settles its promise, with the result or with a failure, such as `cancelled` when the person closed the screen.
+- **Restored ends.** A screen outlives the app that opened it. The app may restart under it, after a hot reload or `haylen.requestRestart()`. The process may end while the screen shows, as Android ends apps in the background. A web page may leave for a redirect and load again. The end then reaches the next app as the retained event `<id>.screenRestored`, with `screen`, the name of the screen, `state`, the value that `options.state` gave, and `result`, or `error` with `message`, `code` and `data` for a failure. A restarted app starts covered by the screen that still shows, and `bridge.screenShowing()` tells it why.
+- **Cancel.** The end of the owner of the screen, its [cancellation](../lua-api/haylen.md#cancellation) and a `timeout` fail the promise at once, and ask the platform to dismiss the screen. The cover lasts until the platform reports the screen gone, and that end reaches no app. A screen that waits ends at once and never reaches the platform.
 
 ```lua
 -- plugins/paywall/source/init.lua
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local handle = platform.plugin('paywall')
+local handle = bridge.plugin('paywall')
 local paywall = {}
 
 -- Shows the paywall of the offering, whose call answers with the purchase. The state comes back with a restored end.
 function paywall.show(offering, state)
-    return handle:openScreen('offer', {offering = offering}, {state = state})
+    return handle:openScreenAsync('offer', {offering = offering}, {state = state})
 end
 
 -- An end that arrived after the app started again, with the state that the earlier app gave.
@@ -534,8 +533,8 @@ paywall.onRestored(function(ending)
 end)
 
 async.spawn(function()
-    local purchase, err = paywall.show('gold', {level = 12}):await()
-    print(purchase and purchase.product or err.code)
+    local purchase, _, failure = paywall.show('gold', {level = 12}):await()
+    print(purchase and purchase.product or failure.code)
 end)
 ```
 
@@ -785,9 +784,9 @@ local async = require('async')
 local contacts = require('contacts')
 
 async.spawn(function()
-    local _, err = contacts.pick():await()
-    if err and err.code == 'unsupported' and err.data and err.data.missing then
-        for _, missing in ipairs(err.data.missing) do
+    local _, _, failure = contacts.pick():await()
+    if failure and failure.code == 'unsupported' and failure.data and failure.data.missing then
+        for _, missing in ipairs(failure.data.missing) do
             if missing.file ~= '' then
                 print(string.format('Add "%s" to "%s".', missing.snippet, missing.file))
             else
@@ -964,7 +963,7 @@ The Apple part of a plugin is Swift or Objective-C in the folder of its `appleSo
 
 ### The Apple plugin class
 
-The `name` of the `appleClass` contribution names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads the plugins that `haylen.json` of the bundled package lists, and the `plugin.json` of each, in [load order](#load-order). That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class of every plugin whose `implementations` give it a native part on the platform and whose `appleClass` contribution lists the platform, once, with `init`. It calls `loadWithContext:`, `load(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `platform.plugins()` show in Lua.
+The `name` of the `appleClass` contribution names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads the plugins that `haylen.json` of the bundled package lists, and the `plugin.json` of each, in [load order](#load-order). That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class of every plugin whose `implementations` give it a native part on the platform and whose `appleClass` contribution lists the platform, once, with `init`. It calls `loadWithContext:`, `load(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `bridge.plugins()` show in Lua.
 
 - A plugin without a class for the destination, such as a plugin whose `appleClass` lists `ios` alone on Mac Catalyst, is skipped without a message, and runs without a native class there.
 - A class that is missing on a platform that its contribution lists is logged as an error. The error names the class and the plugin, and says that the `appleSources` of the plugin do not define it, or that a Swift class of them names itself without `@objc`. A class that does not conform to `HaylenPlugin` is logged as an error too. The plugin then runs without its native part.
@@ -1045,7 +1044,7 @@ The same plugin in Objective-C:
 | Member | Meaning |
 | --- | --- |
 | `identifier` | The id of the plugin. |
-| `config` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as an `NSDictionary`. These are the same values as `handle.config` in Lua. |
+| `config` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as an `NSDictionary`. These are the same values as `handle.parameters` in Lua. |
 | `registerHandler:handler:`, `registerCancellableHandler:handler:` | Answer `<id>.<method>`, like the handlers of `HaylenBridge` in the [platform bridge guide](platform-bridge.md#apple-platforms). |
 | `registerScreen:handler:` | Opens the screen `<id>.<name>`, as [Apple screens](#apple-screens) describes. |
 | `openVideoStream:width:height:format:`, `openAudioStream:sampleRate:channels:format:capacity:` | Open the video or audio [stream](#streams) of a name, or return the one that is open. They return `nil` and log why for arguments that the stream cannot take. |
@@ -1289,7 +1288,7 @@ An app whose plugins bring no provider and no link activity has no exported comp
 
 A plugin class extends `dev.haylen.HaylenPlugin` and has a public constructor without parameters. `HaylenPluginProvider`, a content provider that the manifest of `dev.haylen:haylen-plugins` declares, starts with the app process, before `Application.onCreate`. Its `initOrder` is 50, so the providers that SDKs start with at 100 have run by then.
 
-The provider reads every `dev.haylen.plugin.<id>` entry of the merged manifest. It creates each class once and calls `onLoad` with the context of the plugin, in the [load order](#load-order) that `haylen-plugins.json` of the APK assets lists. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version and the parameter values of every plugin with an Android part. The runtime never reads `haylen.json` or a `plugin.json`, which a protected release keeps in its encrypted app domain. A plugin class that the file does not list loads after the listed ones, without parameter values. The engine receives the ids of the plugins that loaded, which `handle.native` and `platform.plugins()` show in Lua.
+The provider reads every `dev.haylen.plugin.<id>` entry of the merged manifest. It creates each class once and calls `onLoad` with the context of the plugin, in the [load order](#load-order) that `haylen-plugins.json` of the APK assets lists. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version and the parameter values of every plugin with an Android part. The runtime never reads `haylen.json` or a `plugin.json`, which a protected release keeps in its encrypted app domain. A plugin class that the file does not list loads after the listed ones, without parameter values. The engine receives the ids of the plugins that loaded, which `handle.native` and `bridge.plugins()` show in Lua.
 
 - Some classes cannot be found or created, such as a class that the module lacks or one without a public constructor without parameters. Such a class is logged as an error with the tag `haylen` that names the class and the plugin. So is a class that does not extend `HaylenPlugin`. The plugin then runs without its native part.
 - An `onLoad` that throws is logged the same way. The methods it registered go away, and the plugin runs without its native part.
@@ -1388,7 +1387,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 | `id()` | The id of the plugin. |
 | `application()` | The `Application` of the app. |
 | `activity()` | The running `HaylenActivity`, or `null` while there is none, as in `onLoad`. It is a `GameActivity`, and so an `AppCompatActivity`, a `FragmentActivity` and a `ComponentActivity`, which SDKs take as it is. |
-| `config()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.config` in Lua. |
+| `config()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.parameters` in Lua. |
 | `register(method, handler)`, `register(method, handler, threading)` | Answer `<id>.<method>` like `HaylenBridge.register` in the [platform bridge guide](platform-bridge.md#android). The handler runs on the main thread or, with `HaylenBridge.Threading.BACKGROUND`, on the shared background thread that [threads](#threads) describes. |
 | `registerScreen(name, contract, input, output)`, `registerScreen(name, opener)` | Open the screen `<id>.<name>` through an Activity Result contract or an opener, as [Android screens](#android-screens) describes. |
 | `restoredScreen()` | The `HaylenScreen` of the plugin that showed when the process ended, which the plugin ends once its answer arrives, or `null`. |
@@ -1698,7 +1697,7 @@ A plugin lives in a git repository, so many apps share it. The repository holds 
 1. **Keep the root files.** The repository keeps the `.gitignore`, `.editorconfig` and `.clang-format` that `plugin new` copies from `templates/plugin`.
 2. **Write the README.** The `README.md` documents the complete Lua API with examples, the setup on each platform and every parameter.
 3. **Declare what the SDK needs.** The `plugin.json` declares the SDK and what it needs from the project: its Swift package pinned to one exact version and its frameworks, its Gradle dependencies, the usage descriptions, entitlements, manifest entries and privacy declarations. Parameters carry the keys of the app, such as `iosAppId` and `androidAppId`. Every native handler checks its [requirements](#requirements) before it calls the SDK.
-4. **Raise the version.** The `version` of `plugin.json` tells apps which release they hold, and `handle.version` and `platform.plugins()` report it while the app runs.
+4. **Raise the version.** The `version` of `plugin.json` tells apps which release they hold, and `handle.version` and `bridge.plugins()` report it while the app runs.
 5. **Name a release.** Apps add the plugin with `haylen plugin add <repository> --ref <tag>`, with `--path <folder>` in a repository of several plugins, or reference the repository at the tag with `--reference`. The command copies the root of the repository at that tag, or the folder of the plugin that `--path` names in a repository of several plugins, without its git history and its build outputs. Running it again with a new tag replaces the copy and keeps the values that the app gives. An app that references the repository moves to a new tag by changing `ref` in `haylen.json` and running `haylen plugin update <id>`.
 
 ```sh
@@ -1853,12 +1852,12 @@ A plugin of a real SDK, such as a store, an ad network, a sign-in service or a m
 
 ### Testing without the native part
 
-The headless host of the engine tests loads no native parts. So `platform.plugins()` reports the plugin with `native` set to `false`, and the Plugins tests that need it show that the native part is missing. That is how a plugin with a Lua API of its own keeps an app running where its native part is missing.
+The headless host of the engine tests loads no native parts. So `bridge.plugins()` reports the plugin with `native` set to `false`, and the Plugins tests that need it show that the native part is missing. That is how a plugin with a Lua API of its own keeps an app running where its native part is missing.
 
 ```lua
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
-local demo = platform.plugin('native-demo')
+local demo = bridge.plugin('native-demo')
 if not demo.native then
     print('The native part of native-demo does not run here.')
 end

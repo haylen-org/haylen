@@ -14,6 +14,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/port/Contract.hpp"
 #include "runtime/ErrorReader.hpp"
@@ -120,8 +121,12 @@ int Environment::readInteger(lua_State* L, int index, const char* key) {
     return value;
 }
 
-// Receives the value that was raised, the traceback as text, the frames of where it was raised and the kind of the failure. A callback called from another thread, a closing variable of a cancelled task and a promise that native code rejected carry no frames.
+// Receives the value that was raised, the traceback as text, the frames of where it was raised and the kind of the failure. A callback called from another thread, a closing variable of a cancelled task and a promise that native code rejected carry no frames. A cancellation, a table whose `code` is `cancelled`, is a failure that the app asked for, so it never reaches the error screen, whoever raised it or rejected a promise with it.
 int Environment::reportFailure(lua_State* L) {
+    if (Cancellation::isFailure(L, 1)) {
+        return 0;
+    }
+
     std::vector<haylen::core::AppError::Frame> frames;
     if (lua_istable(L, 3)) {
         frames = readFrames(L, 3);

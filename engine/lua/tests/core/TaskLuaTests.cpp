@@ -1,0 +1,90 @@
+#include <gtest/gtest.h>
+
+#include <string>
+#include <string_view>
+
+#include "haylen/core/Engine.hpp"
+#include "support/LuaFixture.hpp"
+
+namespace haylen::lua::core {
+
+TEST(TaskLuaTest, RunsATaskUntilItFinishesAndSettlesItsPromise) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        haylen = require('haylen')
+        async = require('async')
+        task = haylen.spawn(function()
+            async.sleep(10):await()
+            finished = true
+        end)
+        async.spawn(function() settled = tostring(task.promise:await()) end)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return tostring(task.active)"), "true");
+
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return settled ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return tostring(finished) .. ' ' .. settled .. ' ' .. tostring(task.active)"), "true true false");
+    EXPECT_NE(fixture.lua("haylen.spawn(1)").find("function expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("haylen.spawn(function() end, {priority = 1})").find("Unknown option \"priority\"."), std::string::npos);
+}
+
+// A task ends with its owner or its own cancellation, and its promise rejects with the code `cancelled` without stopping the app.
+TEST(TaskLuaTest, CancelsATaskWithItsOwnerOrItsCancel) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        haylen = require('haylen')
+        async = require('async')
+        owned = {}
+        waiting = haylen.spawn(function() async.sleep(60000):await() reached = true end, {owner = owned})
+        stopped = haylen.spawn(function() async.sleep(60000):await() reached = true end)
+        async.spawn(function()
+            local _, message, failure = stopped.promise:await()
+            summary = message .. ' ' .. failure.code
+        end)
+    )");
+    // clang-format on
+    fixture.runLua("stopped:cancel() owned = nil collectgarbage()");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return summary ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return summary"), "The task was cancelled. cancelled");
+    EXPECT_EQ(fixture.lua("return tostring(waiting.active) .. ' ' .. tostring(stopped.active) .. ' ' .. tostring(reached)"), "false false nil");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A task that raises a cancellation, such as the failure of a call that was given up, stops as cancelled, while every other error reaches the error screen.
+TEST(TaskLuaTest, StopsATaskThatRaisesACancellationWithoutTheErrorScreen) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        haylen = require('haylen')
+        async = require('async')
+        cancellation = haylen.newCancellation()
+        task = haylen.spawn(function()
+            local promise = require('haylen.bridge').callAsync('store.buy', nil, {cancel = cancellation})
+            local answer, _, failure = promise:await()
+            if not answer then
+                error(failure)
+            end
+        end)
+        async.spawn(function() error({error = 'The purchase was given up.', code = 'cancelled'}) end)
+        cancellation:cancel()
+    )");
+    // clang-format on
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return tostring(task.active) .. ' ' .. tostring(task.promise:isDone())"), "false true");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    fixture.runLua("async.spawn(function() error({error = 'The purchase failed.', code = 'declined'}) end)");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
+}
+
+TEST(TaskLuaTest, ReportsTheErrorOfATaskAndRejectsItsPromise) {
+    test::LuaFixture fixture;
+    fixture.runLua("haylen = require('haylen') task = haylen.spawn(function() error('The task broke.') end)");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
+    EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("The task broke."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return tostring(task.active) .. ' ' .. tostring(task.promise:isDone())"), "false true");
+}
+
+} // namespace haylen::lua::core

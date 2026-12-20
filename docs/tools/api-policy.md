@@ -63,7 +63,8 @@ graphics2d.drawCircle(320, 180, 24, '#FFE0A040', {layer = 2, blend = 'additive'}
 ### Asynchronous calls
 
 - A call that finishes later returns a Varn promise, which a coroutine awaits. The asynchronous version of a synchronous function ends with `Async`, such as `assets.loadAsync`.
-- A rejection that the app asked for, such as a cancellation, never stops the app.
+- A call takes an `owner` and a `cancel` in its options, a [`Cancellation`](../lua-api/haylen.md#cancellation) of `haylen.newCancellation()`, and gives up when either ends it.
+- A rejection that the app asked for, such as a cancellation, never stops the app. Its failure has the `code` `cancelled`, and a task that raises such a failure ends without the error screen too.
 - A rejection that the app may act on carries a table next to its message, which `await` returns as its third value. The table holds the message in `error` and the same fields as the other failures of its module, such as the `code` and the IDs of the content failures.
 - A promise resolves with one value, which follows the rules of returns, so its result grows like any other.
 

@@ -8,8 +8,8 @@ local demo = require('native-demo')
 local Requirements = haylen.class('Requirements', DemoTest)
 
 Requirements.code = [[
-local _, err = demo.requirementCheck():await()
-for _, missing in ipairs(err.data.missing) do
+local _, _, failure = demo.requirementCheck():await()
+for _, missing in ipairs(failure.data.missing) do
   print(missing.file, missing.snippet)
 end]]
 
@@ -66,23 +66,23 @@ function Requirements:check()
         self.results:clear()
         local name = 'The call "requirementCheck"'
         self.results:set('call', 'waiting', name, 'The native part checks what the project of the app holds.')
-        local answer, err = demo.requirementCheck():await()
-        if not err then
+        local answer, _, failure = demo.requirementCheck():await()
+        if not failure then
             self.gui:replaceChildren('missing', {ui.alert{tone = 'success', title = 'Nothing is missing', message = 'The project has what the native part needs.'}})
             self.results:set('call', 'pass', name, string.format('The project has what the native part in %s needs, so the call answered.', answer.language))
             return
-        elseif err.code == 'noHandler' then
+        elseif failure.code == 'noHandler' then
             self.results:set('call', 'skip', name, 'The native part of this platform checks no requirements.')
             return
-        elseif err.code ~= 'unsupported' or not (err.data and err.data.missing) then
-            self.results:failure('call', name, err)
+        elseif failure.code ~= 'unsupported' or not (failure.data and failure.data.missing) then
+            self.results:failure('call', name, failure)
             return
         end
 
-        self.results:set('call', 'pass', name, 'The call failed with the code "unsupported": ' .. err.message)
+        self.results:set('call', 'pass', name, 'The call failed with the code "unsupported": ' .. failure.error)
         -- A requirement of the web page has no file of a project, and only a feature of the permissions policy has a snippet that allows it.
         local alerts = {}
-        for index, missing in ipairs(err.data.missing) do
+        for index, missing in ipairs(failure.data.missing) do
             local detail = 'The page lacks it, as the log explains.'
             if missing.file ~= '' then
                 detail = string.format('Add "%s" to "%s".', missing.snippet, missing.file)

@@ -89,9 +89,9 @@ end
 function Events:toggleTicks()
     self:act(function()
         local enabled = not self.ticking
-        local answer, err = demo.setTicking(enabled):await()
-        if err then
-            self.results:failure('ticks', Events.ticksName, err)
+        local answer, _, failure = demo.setTicking(enabled):await()
+        if failure then
+            self.results:failure('ticks', Events.ticksName, failure)
             return
         end
         self.ticking = answer.enabled

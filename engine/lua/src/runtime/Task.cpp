@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -15,14 +16,14 @@
 
 namespace haylen::lua {
 
-Task::Task(lua_State* L, Completion onFinish) : main(Runtime::getMainThread(L)), completion(std::move(onFinish)) {}
+Task::Task(lua_State* L, Completion onFinish, Cancelled onCancel) : main(Runtime::getMainThread(L)), completion(std::move(onFinish)), cancellation(std::move(onCancel)) {}
 
 // A task that still holds its coroutine when it is destroyed only goes away with the Lua state, which drops the coroutine itself.
 Task::~Task() = default;
 
-std::shared_ptr<Task> Task::start(lua_State* L, int function, int arguments, int owner, Completion onFinish) {
+std::shared_ptr<Task> Task::start(lua_State* L, int function, int arguments, int owner, Completion onFinish, Cancelled onCancel) {
     luaL_checktype(L, function, LUA_TFUNCTION);
-    auto task = std::make_shared<Task>(L, std::move(onFinish));
+    auto task = std::make_shared<Task>(L, std::move(onFinish), std::move(onCancel));
     if (owner != 0) {
         Owners::addTask(L, owner, task);
     }
@@ -80,19 +81,30 @@ int Task::body(lua_State* L) {
 int Task::continueBody(lua_State* L, int status, lua_KContext context) {
     Task& task = **static_cast<std::shared_ptr<Task>*>(lua_touserdata(L, lua_upvalueindex(1)));
     if (status != LUA_OK && status != LUA_YIELD) {
+        if (task.cancellation && Cancellation::isFailure(L, -1)) {
+            task.stopCancelled();
+            return 0;
+        }
+
         task.finish(Runtime::readError(L, -1));
         return 0;
     }
 
+    // The promise that the function returned answers its value, its message and its failure.
     if (context == kCalled && lua_gettop(L) >= 2 && Promise::isPromise(L, 2)) {
         lua_getfield(L, 2, "await");
         lua_pushvalue(L, 2);
-        lua_callk(L, 1, 2, kAwaited, &continueBody);
+        lua_callk(L, 1, 3, kAwaited, &continueBody);
         return continueBody(L, LUA_OK, kAwaited);
     }
 
-    if (context == kAwaited && !lua_isnil(L, -1)) {
-        task.finish(ErrorReader::read(Runtime::describeValue(L, -1)));
+    if (context == kAwaited && task.cancellation && Cancellation::isFailure(L, -1)) {
+        task.stopCancelled();
+        return 0;
+    }
+
+    if (context == kAwaited && !lua_isnil(L, -2)) {
+        task.finish(ErrorReader::read(Runtime::describeValue(L, -2)));
         return 0;
     }
 
@@ -133,6 +145,18 @@ void Task::cancel() {
     varn::async::Promise::cancelTask(main, -1);
     lua_pop(main, 1);
     release();
+
+    if (cancellation) {
+        cancellation();
+    }
+}
+
+// The code of the task gave itself up, so its coroutine already ended and only the task stops.
+void Task::stopCancelled() {
+    cancelled = true;
+    finished = true;
+    release();
+    cancellation();
 }
 
 void Task::release() noexcept {

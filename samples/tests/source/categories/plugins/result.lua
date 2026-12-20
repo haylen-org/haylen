@@ -8,7 +8,7 @@ local demo = require('native-demo')
 local Result = haylen.class('Result', DemoTest)
 
 Result.code = [[
-local picked, err = demo.pickFile():await()
+local picked, message = demo.pickFile():await()
 print(picked and picked.name or 'cancelled')]]
 
 Result.pickers = {
@@ -44,11 +44,11 @@ function Result:pick()
         local key = 'pick' .. self.picks
         local name = 'The call "pickFile", attempt ' .. self.picks
         self.results:set(key, 'waiting', name, 'The file picker shows.')
-        local picked, err = demo.pickFile():await()
-        if err and err.code == 'noUserGesture' then
-            self.results:set(key, 'info', name, err.message)
-        elseif err then
-            self.results:failure(key, name, err)
+        local picked, _, failure = demo.pickFile():await()
+        if failure and failure.code == 'noUserGesture' then
+            self.results:set(key, 'info', name, failure.error)
+        elseif failure then
+            self.results:failure(key, name, failure)
         elseif picked then
             self:set('fileName', {text = picked.name})
             self:set('fileIcon', {color = 'accentText'})

@@ -65,11 +65,11 @@ end
 
 function Banner:place(anchor, reserve)
     self:act(function()
-        local state, err = demo.showBanner(anchor, reserve):await()
-        if err then
+        local state, _, failure = demo.showBanner(anchor, reserve):await()
+        if failure then
             self:set('bannerState', {text = 'Not shown here', tone = 'danger'})
-            self.results:failure('banner', 'The banner shows', err)
-            if err.code == 'unsupported' then
+            self.results:failure('banner', 'The banner shows', failure)
+            if failure.code == 'unsupported' then
                 self.results:set('taps', 'skip', 'The native button reaches Lua', 'The platform shows no banner.')
             end
             return
@@ -82,9 +82,9 @@ end
 
 function Banner:toggleVisible()
     self:act(function()
-        local state, err = demo.setBannerVisible(not self.visible):await()
-        if err then
-            self.results:failure('banner', 'The banner shows', err)
+        local state, _, failure = demo.setBannerVisible(not self.visible):await()
+        if failure then
+            self.results:failure('banner', 'The banner shows', failure)
             return
         end
         self.visible = state.visible
@@ -94,9 +94,9 @@ end
 
 function Banner:remove()
     self:act(function()
-        local _, err = demo.removeBanner():await()
-        if err then
-            self.results:failure('banner', 'The banner shows', err)
+        local _, _, failure = demo.removeBanner():await()
+        if failure then
+            self.results:failure('banner', 'The banner shows', failure)
             return
         end
         self.shown = false

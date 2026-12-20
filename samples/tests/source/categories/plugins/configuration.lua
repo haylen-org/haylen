@@ -61,9 +61,9 @@ end
 function Configuration:compareNative(config)
     local name = 'The native part receives the same values'
     self.results:set('native', 'waiting', name, 'Asking the native part.')
-    local received, err = demo.nativeConfig():await()
-    if err then
-        self.results:failure('native', name, err)
+    local received, _, failure = demo.nativeConfig():await()
+    if failure then
+        self.results:failure('native', name, failure)
         return
     end
     local differs = nil

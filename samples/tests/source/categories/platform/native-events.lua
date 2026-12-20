@@ -1,7 +1,6 @@
--- The events the native code of the plugin `platform-sample` sends through the bridge: the test checks that a ticker that native code runs on request sends its ticks from the language of the platform, and that an event sent from Lua the way native code does arrives, next to the events the platform itself reports to the scene.
+-- The events the native code of the plugin `platform-sample` sends through the bridge: the test checks that a ticker that native code runs on request sends its ticks from the language of the platform, next to the events the platform itself reports to the scene.
 local async = require('async')
 local haylen = require('haylen')
-local platform = require('haylen.platform')
 local ui = require('haylen.ui')
 
 local SampleTest = require('categories.platform.sample-test')
@@ -28,7 +27,6 @@ function NativeEvents:enter()
     self.system = {}
     self.logged = 0
     self.ticks = {}
-    self.emitted = 0
     -- Bridge listeners stay connected until they are disconnected, so the scene keeps them and disconnects them on exit.
     for _, entry in ipairs(NativeEvents.platformEvents) do
         self:listen(entry[1], function() self:logEvent(entry[1], entry[2]) end)
@@ -55,7 +53,7 @@ function NativeEvents:enter()
                 ui.scroll{id = 'systemScroll', grow = 1, height = 0, focusable = false, visible = false, ui.list{id = 'systemEvents', items = {}}},
             },
         },
-        code = "local connection = platform.on('platform-sample.tick', function(payload)\n  print(payload.count)\nend)\nplatform.emit('platform-sample.tick', {count = 1})\nconnection:disconnect()",
+        code = "local connection = bridge.on('platform-sample.tick', function(payload)\n  print(payload.count, payload.source)\nend)\nplatformSample.ticker(3, 100):await()\nconnection:disconnect()",
     }
     self:run()
 end
@@ -70,32 +68,21 @@ end
 function NativeEvents:run()
     self.results:clear()
     self.ticks = {}
-    local native = self:checkNative()
+    if not self:checkNative() then
+        return
+    end
     self:spawn(function()
-        self:checkEmit()
-        if native then
-            self:checkTicker()
-            self.results:set('activity', 'info', 'Native code reports the activity of the app', 'Switch to another app or tab and come back.')
-        end
+        self:checkTicker()
+        self.results:set('activity', 'info', 'Native code reports the activity of the app', 'Switch to another app or tab and come back.')
     end)
-end
-
--- An event that Lua sends the way native code does reaches the listeners of the plugin on every platform.
-function NativeEvents:checkEmit()
-    local name = 'An event sent from Lua arrives'
-    self.emitted = self.emitted + 1
-    local count = self.emitted
-    platform.emit('platform-sample.tick', {count = count, source = 'Lua'})
-    local arrived = NativeEvents.waitFor(function() return self:findTick('Lua', count) end, 1)
-    self.results:set('emit', arrived and 'pass' or 'fail', name, arrived and 'The listener heard "platform-sample.tick" from Lua.' or 'The listener heard nothing within a second.')
 end
 
 function NativeEvents:checkTicker()
     local name = 'The native ticker sends its ticks'
     self.results:set('ticker', 'waiting', name, 'Waiting for the ticks.')
-    local result, err = platformSample.ticker(NativeEvents.ticks, NativeEvents.interval):await()
-    if err then
-        self.results:set('ticker', 'fail', name, string.format('%s (code "%s")', err.message, tostring(err.code)))
+    local result, _, failure = platformSample.ticker(NativeEvents.ticks, NativeEvents.interval):await()
+    if failure then
+        self.results:set('ticker', 'fail', name, string.format('%s (code "%s")', failure.error, tostring(failure.code)))
         return
     end
     local language = SampleTest.languages[haylen.platform]

@@ -322,14 +322,14 @@ TEST(SceneLuaTest, SpawnedTasksNeverResumeOnceTheirSceneUnloaded) {
         haylen = require('haylen')
         scene = require('haylen.scene')
         async = require('async')
-        platform = require('haylen.platform')
+        bridge = require('haylen.bridge')
         log = {}
         Level = haylen.class('Level', scene.Scene)
         function Level:enter()
             self:spawn(function()
                 local guard <close> = setmetatable({}, {__close = function() log[#log + 1] = 'closed' end})
                 log[#log + 1] = 'waiting'
-                platform.call('test.hold'):await()
+                bridge.callAsync('test.hold'):await()
                 log[#log + 1] = 'resumed'
             end)
             scene.spawn(self, function()

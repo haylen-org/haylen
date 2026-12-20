@@ -152,21 +152,21 @@ The bytes are the slot as it is stored, checksum and revision included. The revi
 ```lua
 local async = require('async')
 local events = require('haylen.events')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local storage = require('haylen.storage')
 
-local cloud = platform.plugin('cloud-saves')
+local cloud = bridge.plugin('cloud-saves')
 
 events.on('saveSlotWritten', function(info)
     async.spawn(function()
         local bytes = storage.exportSlot(info.slot)
-        cloud:call('upload', {slot = info.slot, data = platform.bytes(bytes)}):await()
+        cloud:callAsync('upload', {slot = info.slot, data = bridge.bytes(bytes)}):await()
     end)
 end)
 
 local function pull(slot)
     async.spawn(function()
-        local download = cloud:call('download', {slot = slot}):await()
+        local download = cloud:callAsync('download', {slot = slot}):await()
         if download and storage.importSlot(slot, download.data) then
             print('The slot ' .. slot .. ' came from another device.')
         end

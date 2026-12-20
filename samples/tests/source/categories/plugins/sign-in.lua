@@ -8,7 +8,7 @@ local demo = require('native-demo')
 local SignIn = haylen.class('SignIn', DemoTest)
 
 SignIn.code = [[
-local account, err = demo.signIn():await()
+local account, message = demo.signIn():await()
 demo.onUserChanged(function(user) print(user and user.name) end)
 local current = demo.currentUser():await()
 demo.signOut():await()]]
@@ -66,13 +66,13 @@ function SignIn:signIn()
     self:act(function()
         local name = 'The sign-in answers with an account'
         self.results:set('signIn', 'waiting', name, 'The sign-in sheet shows. Pick an account or cancel.')
-        local account, err = demo.signIn():await()
-        if err and err.code == 'cancelled' then
+        local account, _, failure = demo.signIn():await()
+        if failure and failure.code == 'cancelled' then
             self.results:set('signIn', 'pass', name, 'The person cancelled, and the call failed with the code "cancelled".')
             return
         end
-        if err then
-            self.results:failure('signIn', name, err)
+        if failure then
+            self.results:failure('signIn', name, failure)
             return
         end
         self:showAccount(account)
@@ -83,9 +83,9 @@ end
 function SignIn:current()
     self:act(function()
         local name = 'The device keeps the current user'
-        local account, err = demo.currentUser():await()
-        if err then
-            self.results:failure('current', name, err)
+        local account, _, failure = demo.currentUser():await()
+        if failure then
+            self.results:failure('current', name, failure)
             return
         end
         self:showAccount(account)
@@ -96,9 +96,9 @@ end
 function SignIn:signOut()
     self:act(function()
         local name = 'Signing out forgets the account'
-        local _, err = demo.signOut():await()
-        if err then
-            self.results:failure('signOut', name, err)
+        local _, _, failure = demo.signOut():await()
+        if failure then
+            self.results:failure('signOut', name, failure)
             return
         end
         local account = demo.currentUser():await()

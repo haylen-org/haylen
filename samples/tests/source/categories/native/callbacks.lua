@@ -2,7 +2,7 @@
 local ffi = require('ffi')
 local haylen = require('haylen')
 local native = require('haylen.native')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -110,7 +110,7 @@ function Callbacks:runPage()
     local checks = self.checks
     local report
     checks:run('A report from the page', function()
-        local connection = platform.on(nativeTest.name('report'), function(payload) report = payload end)
+        local connection = bridge.on(nativeTest.name('report'), function(payload) report = payload end)
         Checks.await(nativeTest.call('reportLater', {value = 42}))
         local arrived = Checks.waitFor(function() return report ~= nil end, 2)
         connection:disconnect()

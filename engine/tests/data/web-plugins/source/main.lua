@@ -2,19 +2,19 @@
 local async = require('async')
 local log = require('haylen.log')
 local plugin = require('page-plugin')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 
 local samples = {}
-platform.on('page-plugin.sample', function(batch) for _, payload in ipairs(batch) do samples[#samples + 1] = payload.index end end)
+bridge.on('page-plugin.sample', function(batch) for _, payload in ipairs(batch) do samples[#samples + 1] = payload.index end end)
 
 async.spawn(function()
     local answer = plugin.check({'camera', 'web-share'}):await()
     log.info('The plugin check found these features missing: ' .. table.concat(answer.missing, ', ') .. '.')
 
-    local _, failure = plugin.fail():await()
+    local _, _, failure = plugin.fail():await()
     log.info(string.format('The error of the page failed with the code "%s" and the type "%s".', tostring(failure.code), tostring(failure.data and failure.data.type)))
 
-    local _, unwritable = plugin.unwritable():await()
+    local _, _, unwritable = plugin.unwritable():await()
     log.info(string.format('The result that JSON cannot carry failed with the code "%s" and the type "%s".', tostring(unwritable.code), tostring(unwritable.data and unwritable.data.type)))
 
     local answer = plugin.dependency('Hello'):await()

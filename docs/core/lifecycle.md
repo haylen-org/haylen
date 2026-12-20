@@ -201,7 +201,7 @@ events.on('levelEnded', function() window.setKeepScreenOn(false) end)
 
 The event loop and the platform bridge run inside the frames of the app. So nothing arrives while the platform runs no frames at all. Each platform runs frames differently while the app is away.
 
-- **Android.** A dialog, a message or the notification shade only takes the focus of the window, and the frames keep running under it. The activity pauses in the background and under every activity over the app, such as a document picker, a permission prompt or a screen that is an activity of its own. The app is then in the background and draws nothing, but it keeps ticking ten times a second, for as long as the process lives. Each tick is a frame of the app in the background. So Varn's event loop runs, Varn timers fire, `call:cancel()` and timeouts take effect, and network callbacks, `async` results and the replies and events of the platform bridge arrive while the other activity shows. An app whose `pauseOnBackground` is `false` also updates at that rate.
+- **Android.** A dialog, a message or the notification shade only takes the focus of the window, and the frames keep running under it. The activity pauses in the background and under every activity over the app, such as a document picker, a permission prompt or a screen that is an activity of its own. The app is then in the background and draws nothing, but it keeps ticking ten times a second, for as long as the process lives. Each tick is a frame of the app in the background. So Varn's event loop runs, Varn timers fire, cancellations and timeouts of bridge calls take effect, and network callbacks, `async` results and the replies and events of the platform bridge arrive while the other activity shows. An app whose `pauseOnBackground` is `false` also updates at that rate.
 - **iOS, iPadOS, tvOS and Mac Catalyst.** The frames go on while the scene is inactive, such as under the app switcher or Control Center, and they stop while it is in the background, except in an app that [plays in the background](../audio/audio.md#playing-in-the-background), whose frames go on ten times a second while its sound plays.
 - **The web.** Browsers stop the frames of a hidden tab.
 
@@ -209,7 +209,7 @@ Where the frames stop, these things wait and arrive in the first frame after the
 
 Android also freezes the processes of cached apps. Freezing stops every thread of the app until it comes back, its ticks, the transfers of the network and the threads of native plugins included, so a connection may time out meanwhile. An app that the person left, such as with Home, stays the previous app for about a minute. Then it becomes cached, and Android freezes it some seconds later.
 
-The [screens](../lua-api/platform.md#screens) of plugins follow the same rules on Android:
+The [screens](../lua-api/bridge.md#screens) of plugins follow the same rules on Android:
 
 - A screen that is an activity of the app itself, such as the confirm screen of the demo plugin of the test project, keeps the process in the foreground, which Android never freezes.
 - A screen of another app that the app started, such as the document picker, a browser page or a purchase flow, makes the app the previous app, which freezes about a minute later. Until then the app keeps ticking under the screen, and the answers of its threads and of the network reach it as they come.
@@ -252,7 +252,7 @@ The engine takes the cover at the start of every frame and publishes the state c
 
 The cover belongs to the platform, so an app that restarts under native UI, such as after a hot reload, becomes covered on its first frame. The [plugin guide](../platform/plugins.md#engine-services) shows how native code covers the app.
 
-The [screens](../lua-api/platform.md#screens) of plugins, such as a paywall or a sign-in page, cover the app the same way:
+The [screens](../lua-api/bridge.md#screens) of plugins, such as a paywall or a sign-in page, cover the app the same way:
 
 - The engine covers the app at the start of the frame after it asked for a screen, and only then hands the screen to the platform. So the app is `'inactive'`, halted and muted before the screen shows, and the cover ends when the screen ends.
 - A screen that the app asks for while it is `'inactive'` in the foreground, such as right in the answer of a dialog before its window has the focus again, waits until the app is `'active'`. Then it covers the app the same way.

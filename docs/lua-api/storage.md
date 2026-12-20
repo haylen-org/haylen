@@ -504,16 +504,16 @@ Returns the file of the slot as a string of bytes, as it is stored, or `nil` whe
 ```lua
 local async = require('async')
 local events = require('haylen.events')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local storage = require('haylen.storage')
 
-local cloud = platform.plugin('cloud-saves')
+local cloud = bridge.plugin('cloud-saves')
 
 -- Every slot that the app writes goes up to the cloud.
 events.on('saveSlotWritten', function(info)
     async.spawn(function()
         local bytes = storage.exportSlot(info.slot)
-        local _, failure = cloud:call('upload', {slot = info.slot, data = platform.bytes(bytes)}):await()
+        local _, failure = cloud:callAsync('upload', {slot = info.slot, data = bridge.bytes(bytes)}):await()
         if failure then
             print('The upload failed with ' .. failure.code .. '.')
         end
@@ -533,13 +533,13 @@ Another policy raises `The policy of an imported save slot must be "replace" or 
 
 ```lua
 local async = require('async')
-local platform = require('haylen.platform')
+local bridge = require('haylen.bridge')
 local storage = require('haylen.storage')
 
-local cloud = platform.plugin('cloud-saves')
+local cloud = bridge.plugin('cloud-saves')
 
 async.spawn(function()
-    local download = cloud:call('download', {slot = 'slot-1'}):await()
+    local download = cloud:callAsync('download', {slot = 'slot-1'}):await()
     if download and storage.importSlot('slot-1', download.data, {policy = 'keepNewer'}) then
         print('The cloud held newer progress.')
     end

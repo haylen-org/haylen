@@ -47,7 +47,8 @@ class NativeLuaTest : public ::testing::Test {
         fixture.runLua(R"(
             ffi = require('ffi')
             native = require('haylen.native')
-            platform = require('haylen.platform')
+            bridge = require('haylen.bridge')
+            haylen = require('haylen')
             async = require('async')
             ffi.cdef[[
                 typedef struct NativeTestPoint { int32_t x; int32_t y; } NativeTestPoint;
@@ -272,24 +273,22 @@ TEST_F(NativeLuaTest, DropsCallsThatArriveAfterTheAppStopped) {
 TEST_F(NativeLuaTest, GivesLibrariesTheInterfaceOfTheEngine) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"native-test": {}}})"}, {"plugins/native-test/plugin.json", R"({"id": "native-test", "version": "1.0.0", "implementations": {"ios": "lua"}})"}});
     prepare(fixture);
-    fixture.runLua("testPlugin = platform.plugin('native-test') nativeBefore = testPlugin.native");
+    fixture.runLua("testPlugin = bridge.plugin('native-test') nativeBefore = testPlugin.native");
     // clang-format off
     fixture.runLua(R"(
         cancelled = {}
-        platform.on('native_test.cancelled', function(payload) cancelled[#cancelled + 1] = payload.call end)
+        bridge.on('native_test.cancelled', function(payload) cancelled[#cancelled + 1] = payload.call end)
         native.load('native-test', {init = 'native_test_haylen_init'})
         async.spawn(function()
-            echo = platform.call('native_test.echo', {word = 'hi'}):await()
-            local _, failure = platform.call('native_test.fail'):await()
+            echo = bridge.callAsync('native_test.echo', {word = 'hi'}):await()
+            local _, _, failure = bridge.callAsync('native_test.fail'):await()
             failed = failure
-            local timed = platform.call('native_test.wait', nil, {timeout = 0.05})
-            timedId = timed.id
-            local _, timeout = timed:await()
-            local given = platform.call('native_test.wait')
-            givenId = given.id
-            local stopped = given:cancel()
-            local _, cancel = given:await()
-            givenUp = table.concat({timeout.code, cancel.code, tostring(stopped), tostring(given:cancel()), tostring(given.done)}, ' ')
+            local _, _, timeout = bridge.callAsync('native_test.wait', nil, {timeout = 0.05}):await()
+            local cancellation = haylen.newCancellation()
+            local given = bridge.callAsync('native_test.wait', nil, {cancel = cancellation})
+            cancellation:cancel()
+            local _, _, cancel = given:await()
+            givenUp = table.concat({timeout.code, cancel.code, tostring(given:isDone())}, ' ')
         end)
     )");
     // clang-format on
@@ -298,18 +297,17 @@ TEST_F(NativeLuaTest, GivesLibrariesTheInterfaceOfTheEngine) {
     EXPECT_EQ(fixture.lua("return echo.echo.word .. ' ' .. tostring(echo.thread)"), "hi true");
 
     // The `init` function declared the library the native part of the plugin, which the handle made before sees too.
-    EXPECT_EQ(fixture.lua("return tostring(nativeBefore) .. ' ' .. tostring(testPlugin.native) .. ' ' .. tostring(platform.plugins()[1].native)"), "false true true");
+    EXPECT_EQ(fixture.lua("return tostring(nativeBefore) .. ' ' .. tostring(testPlugin.native) .. ' ' .. tostring(bridge.plugins()[1].native)"), "false true true");
 
     // The library announced itself with a retained event, which waits for a listener that connects late.
-    fixture.runLua("platform.on('native_test.ready', function(payload) ready = payload end)");
+    fixture.runLua("bridge.on('native_test.ready', function(payload) ready = payload end)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return ready ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return ready.version .. ' ' .. ready.origin"), "6 dynamic");
-    EXPECT_EQ(fixture.lua("return failed.message .. ' ' .. failed.code .. ' ' .. failed.data.reason"), "The native test failed on purpose. native_test_failure requested");
-    EXPECT_EQ(fixture.lua("return tostring(failed) .. ' | ' .. ('error: ' .. failed) .. ' | ' .. (failed .. '!')"), "The native test failed on purpose. | error: The native test failed on purpose. | The native test failed on purpose.!");
+    EXPECT_EQ(fixture.lua("return failed.error .. ' ' .. failed.code .. ' ' .. failed.data.reason"), "The native test failed on purpose. native_test_failure requested");
 
     // The cancel notices reached the handler of the library, which answered them with events.
-    EXPECT_EQ(fixture.lua("return givenUp"), "timeout cancelled true false true");
-    EXPECT_EQ(fixture.lua("return cancelled[1] == timedId and cancelled[2] == givenId"), "true");
+    EXPECT_EQ(fixture.lua("return givenUp"), "timeout cancelled true");
+    EXPECT_EQ(fixture.lua("return #cancelled .. ' ' .. tostring(cancelled[1] ~= cancelled[2])"), "2 true");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -340,13 +338,13 @@ TEST_F(NativeLuaTest, ExchangesBytesBatchesAndStreamsWithLibraries) {
         ]]
         collections = require('haylen.collections')
         native.load('native-test', {init = 'native_test_haylen_init'})
-        test = platform.plugin('native-test')
+        test = bridge.plugin('native-test')
         missing = test:videoStream('pattern') == nil and test:audioStream('tone') == nil
         bursts = {}
-        platform.on('native_test.burst', function(list) bursts[#bursts + 1] = list end)
+        bridge.on('native_test.burst', function(list) bursts[#bursts + 1] = list end)
         async.spawn(function()
-            bytes = platform.call('native_test.echoBytes', {data = platform.bytes('\0\1\2\255')}):await()
-            platform.call('native_test.burst', {count = 100}):await()
+            bytes = bridge.callAsync('native_test.echoBytes', {data = bridge.bytes('\0\1\2\255')}):await()
+            bridge.callAsync('native_test.burst', {count = 100}):await()
         end)
         lib.native_test_push_frame_later(4, 2, 10)
         lib.native_test_push_tone_later(800, 16384)
@@ -381,10 +379,10 @@ TEST_F(NativeLuaTest, OpensTheScreensOfLibrariesAndCoversTheApp) {
         ]]
         haylen = require('haylen')
         native.load('native-test', {init = 'native_test_haylen_init'})
-        test = platform.plugin('native-test')
+        test = bridge.plugin('native-test')
         opened = {}
-        platform.on('native_test.screenOpened', function(payload) opened[#opened + 1] = payload end)
-        panel = test:openScreen('panel', {title = 'Hello', image = platform.bytes('\1')})
+        bridge.on('native_test.screenOpened', function(payload) opened[#opened + 1] = payload end)
+        panel = test:openScreenAsync('panel', {title = 'Hello', image = bridge.bytes('\1')})
         async.spawn(function() closed = panel:await() end)
     )");
     // clang-format on
@@ -398,9 +396,9 @@ TEST_F(NativeLuaTest, OpensTheScreensOfLibrariesAndCoversTheApp) {
     EXPECT_EQ(fixture.lua("return tostring(closed.closed) .. ' ' .. tostring(closed.thread) .. ' ' .. tostring(haylen.appCovered())"), "true true false");
 
     // A screen that the app gives up hears it, closes and ends as `cancelled`.
-    fixture.runLua("again = test:openScreen('panel') async.spawn(function() _, againFailure = again:await() end)");
+    fixture.runLua("giveUp = haylen.newCancellation() again = test:openScreenAsync('panel', nil, {cancel = giveUp}) async.spawn(function() _, _, againFailure = again:await() end)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #opened") == "2"; }));
-    fixture.runLua("again:cancel()");
+    fixture.runLua("giveUp:cancel()");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return againFailure ~= nil and not haylen.appCovered()") == "true"; }));
     EXPECT_EQ(fixture.lua("return againFailure.code"), "cancelled");
 

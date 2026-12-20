@@ -8,7 +8,7 @@ local imgui = require('haylen.imgui')
 
 ## Frames and windows
 
-Every call must happen while a frame runs. That covers the `update`, `fixedUpdate`, `render` and `ui` callbacks of scenes, the callbacks of timers and tweens, and the handlers of [`haylen.ui`](ui.md). The `ui` callback of a scene is the usual place. A call anywhere else, such as at the top level of `source/main.lua` or in a callback of [`haylen.platform`](platform.md), raises `The module "haylen.imgui" can only be used while a frame is running.`.
+Every call must happen while a frame runs. That covers the `update`, `fixedUpdate`, `render` and `ui` callbacks of scenes, the callbacks of timers and tweens, and the handlers of [`haylen.ui`](ui.md). The `ui` callback of a scene is the usual place. A call anywhere else, such as at the top level of `source/main.lua` or in a callback of [`haylen.platform`](bridge.md), raises `The module "haylen.imgui" can only be used while a frame is running.`.
 
 Positions and sizes are design units, with the origin at the top left of the visible area. Windows draw over the app. They use the colors, metrics and body font of the active [`haylen.ui`](ui.md) theme. Their scroll bars keep the [gap](ui.md#scroll-bars) of the theme from their content and draw as the bars of the components do, with a thumb in a groove of the theme color `scrollbarTrack` that never gets shorter than the thumbs of the components. While the pointer is over a window, `ui.usingPointer()` returns `true`.
 

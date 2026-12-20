@@ -8,6 +8,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/platform/Bridge.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::core {
@@ -57,6 +58,18 @@ TEST_P(ErrorReportTest, ShowsTheErrorWithItsStackAndRecovers) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(fixture.lua("return recovered"), "1");
     EXPECT_NE(fixture.lua("return frames"), before);
+}
+
+// Native code emits the events of the bridge, so the listener that fails runs once native code sends its event.
+TEST_F(ErrorReportTest, ShowsTheErrorOfABridgeListenerWithItsLine) {
+    test::LuaFixture fixture({{"source/main.lua", "local bridge = require('haylen.bridge')\nbridge.on('fault.native', function()\n    error('The native event listener failed.')\nend)\n"}});
+    fixture.engine().getPlatform().emit("fault.native", "{}");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
+
+    const haylen::core::AppError& error = *fixture.engine().getError();
+    EXPECT_TRUE(error.getMessage().starts_with("The native event listener failed.")) << error.getMessage();
+    EXPECT_EQ(error.getFile(), "source/main.lua");
+    EXPECT_EQ(error.getLine(), 3);
 }
 
 // clang-format off
@@ -110,20 +123,13 @@ events.on('faultHappened', function()
 end)
 events.post('faultHappened')
 )", "The event listener failed.", 3},
-    FailingCode{"nativeEvent", R"(local platform = require('haylen.platform')
-platform.on('fault.native', function()
-    error('The native event listener failed.')
-end)
-platform.emit('fault.native', {})
-)", "The native event listener failed.", 3},
-    FailingCode{"platformAnswer", R"(local async = require('async')
-local platform = require('haylen.platform')
-platform.registerHandler('fault.answer', function() return {value = 7} end)
+    FailingCode{"bridgeAnswer", R"(local async = require('async')
+local bridge = require('haylen.bridge')
 async.spawn(function()
-    local answer = platform.call('fault.answer'):await()
-    error('The answer was ' .. answer.value .. '.')
+    local _, message = bridge.callAsync('fault.answer', nil, {timeout = 0.01}):await()
+    error('The call failed. ' .. message)
 end)
-)", "The answer was 7.", 6},
+)", "The call failed. The platform call \"fault.answer\" timed out.", 5},
     FailingCode{"assetLoad", R"(local assets = require('haylen.assets')
 local async = require('async')
 async.spawn(function()

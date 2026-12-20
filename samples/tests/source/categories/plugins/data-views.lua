@@ -65,9 +65,9 @@ function DataViews:stream()
     local started = haylen.elapsed()
     local count = 0
     while true do
-        local shot, err = demo.captureFrame(DataViews.width, DataViews.height):await()
-        if err then
-            self.results:failure('frames', DataViews.framesName, err)
+        local shot, _, failure = demo.captureFrame(DataViews.width, DataViews.height):await()
+        if failure then
+            self.results:failure('frames', DataViews.framesName, failure)
             return
         end
         if not dataview.is(shot.frame) or shot.frame.size ~= DataViews.width * DataViews.height * 4 then
@@ -109,9 +109,9 @@ function DataViews:share()
     view:write(0, table.concat(bytes))
     self:set('before', {text = DataViews.hex(view:read(0, #DataViews.mark))})
 
-    local answer, err = demo.checksumView(view):await()
-    if err then
-        self.results:failure('shared', DataViews.sharedName, err)
+    local answer, _, failure = demo.checksumView(view):await()
+    if failure then
+        self.results:failure('shared', DataViews.sharedName, failure)
         return
     end
     local marked = view:read(0, #DataViews.mark)

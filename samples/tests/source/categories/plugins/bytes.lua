@@ -44,7 +44,7 @@ function Bytes:enter()
         focus = 'run',
         controls = {
             ui.button{id = 'run', text = 'Run the checks again', variant = 'primary', onClick = function() self:run() end},
-            ui.label{text = 'The function "platform.bytes" marks a string that crosses as bytes, and every byte buffer of an answer arrives as a Lua string. Swift reads and answers "Data", Kotlin "ByteArray", JavaScript "Uint8Array" and C++ spans of "HaylenNativeBuffer".', color = 'textMuted', font = 'caption'},
+            ui.label{text = 'The function "bridge.bytes" marks a string that crosses as bytes, and every byte buffer of an answer arrives as a Lua string. Swift reads and answers "Data", Kotlin "ByteArray", JavaScript "Uint8Array" and C++ spans of "HaylenNativeBuffer".', color = 'textMuted', font = 'caption'},
         },
         showcase = {
             ui.card{grow = 1, align = 'stretch', gap = 12,
@@ -85,9 +85,9 @@ function Bytes:echo()
     local data = everyByte()
     self.results:set('echo', 'waiting', name, string.format('Sending %d bytes.', #data))
     self:set('sent', {text = strip(data)})
-    local echoed, err = demo.echoBytes(data):await()
-    if err then
-        self.results:failure('echo', name, err)
+    local echoed, _, failure = demo.echoBytes(data):await()
+    if failure then
+        self.results:failure('echo', name, failure)
         return
     end
     local same = echoed.data == data and echoed.size == #data
@@ -98,9 +98,9 @@ end
 function Bytes:image()
     local name = 'The call "generatedImage" returns a PNG painted natively'
     self.results:set('image', 'waiting', name, 'Painting the picture.')
-    local image, err = demo.generatedImage(Bytes.imageWidth, Bytes.imageHeight):await()
-    if err then
-        self.results:failure('image', name, err)
+    local image, _, failure = demo.generatedImage(Bytes.imageWidth, Bytes.imageHeight):await()
+    if failure then
+        self.results:failure('image', name, failure)
         return
     end
     local decoded, texture = pcall(graphics.newTexture, image.png, {filter = 'linear'})

@@ -8,7 +8,7 @@ local demo = require('native-demo')
 local Notifications = haylen.class('Notifications', DemoTest)
 
 Notifications.code = [[
-local scheduled, err = demo.notify(5)  -- The system asks the person first.
+local scheduled, message = demo.notify(5)  -- The system asks the person first.
 demo.onNotificationOpened(function(tap)
   print(tap.identifier, tap.action)
 end)]]
@@ -58,15 +58,15 @@ function Notifications:notify()
     self:act(function()
         local name = Notifications.scheduleName
         self.results:set('notify', 'waiting', name, 'The plugin asks for notifications and schedules the notification.')
-        local scheduled, err = demo.notify(Notifications.notifySeconds)
-        if err and err.code == 'noHandler' then
+        local scheduled, _, failure = demo.notify(Notifications.notifySeconds)
+        if failure and failure.code == 'noHandler' then
             self.results:set('notify', 'skip', name, 'The C++ library of the desktops shows no notifications.')
             return
-        elseif err and err.code == 'denied' then
-            self.results:set('notify', 'info', name, 'The plugin schedules nothing, since the person refused notifications: ' .. err.message)
+        elseif failure and failure.code == 'denied' then
+            self.results:set('notify', 'info', name, 'The plugin schedules nothing, since the person refused notifications: ' .. failure.error)
             return
-        elseif err then
-            self.results:failure('notify', name, err)
+        elseif failure then
+            self.results:failure('notify', name, failure)
             return
         end
         self:set('notification', {text = string.format('The notification shows in %d seconds. Tap it now, or close the app first to see the tap launch it, except on the web, where a closed page shows nothing.', Notifications.notifySeconds)})

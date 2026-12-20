@@ -14,7 +14,7 @@ namespace haylen::lua::platform {
 
 TEST(StreamsLuaTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"cam-kit": {}}})"}, {"plugins/cam-kit/plugin.json", R"({"id": "cam-kit", "version": "1.0.0", "implementations": {"ios": "lua"}})"}});
-    fixture.runLua("platform = require('haylen.platform') collections = require('haylen.collections') audio = require('haylen.audio') cam = platform.plugin('cam-kit')");
+    fixture.runLua("bridge = require('haylen.bridge') collections = require('haylen.collections') audio = require('haylen.audio') cam = bridge.plugin('cam-kit')");
     EXPECT_EQ(fixture.lua("return tostring(cam:videoStream('preview')) .. ' ' .. tostring(cam:audioStream('mic'))"), "nil nil");
 
     const std::shared_ptr<haylen::platform::VideoStream> video = haylen::platform::PluginStreams::openVideo("cam-kit", "preview", haylen::platform::VideoStream::Format::Rgba8, 2, 1);
