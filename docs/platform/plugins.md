@@ -247,7 +247,7 @@ The Android backend writes the parts of the plugins into the Gradle project that
 5. It copies the file or folder of every `projectFile` contribution, such as `services.json` for `app/`, to its path in the project.
 6. It writes `app/src/main/assets/haylen-plugins.json`, which lists the id, the version and the parameter values of every plugin with a native part on Android, in load order, with the plugin class that the `dev.haylen.plugin.<id>` meta-data of its module names in `class`.
 
-The manifest of every module merges into the app, with its permissions, its `dev.haylen.plugin.<id>` meta-data and its other entries, together with the manifests of the libraries that the module depends on. Every plugin module depends on `dev.haylen:haylen-plugins`. Its manifest declares the provider that loads the plugin classes that the meta-data names when the app process starts, as [the Android plugin class](#the-android-plugin-class) describes. So an app without plugins has no provider. A permission that `removedPermissions` of `platforms.android.manifest` in `haylen.json` removes stays out of the merged manifest. The verification of the built app warns about every plugin that needs it, and the plugin answers with `unsupported` at run time.
+The manifest of every module merges into the app, with its permissions and its other entries, together with the manifests of the libraries that the module depends on. Every plugin module depends on `dev.haylen:haylen-plugins`. Its manifest declares the provider that loads the plugin classes that `haylen-plugins.json` names when the app process starts, as [the Android plugin class](#the-android-plugin-class) describes. So an app without plugins has no provider. A permission that `removedPermissions` of `platforms.android.manifest` in `haylen.json` removes stays out of the merged manifest. The verification of the built app warns about every plugin that needs it, and the plugin answers with `unsupported` at run time.
 
 #### Web
 
@@ -1284,13 +1284,13 @@ The engine library declares only what every app needs. The parts that only some 
 | `dev.haylen:haylen-links` | The activity that receives links and notification taps, `HaylenLinkActivity`, exported so that plugins add their intent filters to it, as [links and notifications](#links-and-notifications) describes. | Plugins that receive links or post notifications. |
 | `dev.haylen:haylen-coroutines` | Handlers written as suspending functions, `HaylenCoroutines.register` for the app and for a plugin, with `kotlinx-coroutines-android` as an API. | Kotlin plugins and apps with suspending handlers. |
 
-An app whose plugins bring no provider and no link activity has no exported component besides its launcher activity. `HaylenActivity` logs an error with the tag `haylen` when the manifest names plugins in `dev.haylen.plugin.<id>` meta-data while the provider never ran. That happens when no plugin module depends on `dev.haylen:haylen-plugins`.
+An app whose plugins bring no provider and no link activity has no exported component besides its launcher activity. `HaylenActivity` logs an error with the tag `haylen` when `haylen-plugins.json` names plugin classes while the provider never ran. That happens when no plugin module depends on `dev.haylen:haylen-plugins`.
 
 ### The Android plugin class
 
 A plugin class extends `dev.haylen.HaylenPlugin` and has a public constructor without parameters. `HaylenPluginProvider`, a content provider that the manifest of `dev.haylen:haylen-plugins` declares, starts with the app process, before `Application.onCreate`. Its `initOrder` is 50, so the providers that SDKs start with at 100 have run by then.
 
-The provider reads every `dev.haylen.plugin.<id>` entry of the merged manifest. It creates each class once and calls `onLoad` with the context of the plugin, in the [load order](#load-order) that `haylen-plugins.json` of the APK assets lists. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version and the parameter values of every plugin with an Android part. The runtime never reads `haylen.json` or a `plugin.json`, which a protected release keeps in its encrypted app domain. A plugin class that the file does not list loads after the listed ones, without parameter values. The engine receives the ids of the plugins that loaded, which `handle.native` and `platform.plugins()` show in Lua.
+The provider reads `haylen-plugins.json` of the APK assets. It creates the class that each plugin names in `class` once and calls `onLoad` with the context of the plugin, in the [load order](#load-order) of the file. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version, the parameter values and the plugin class of every plugin with an Android part, the class that the `dev.haylen.plugin.<id>` meta-data of its module names. The runtime never reads `haylen.json` or a `plugin.json`, which a protected release keeps in its encrypted app domain. The engine receives the ids of the plugins that loaded, which `handle.native` and `platform.plugins()` show in Lua.
 
 - Some classes cannot be found or created, such as a class that the module lacks or one without a public constructor without parameters. Such a class is logged as an error with the tag `haylen` that names the class and the plugin. So is a class that does not extend `HaylenPlugin`. The plugin then runs without its native part.
 - An `onLoad` that throws is logged the same way. The methods it registered go away, and the plugin runs without its native part.
@@ -1389,7 +1389,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 | `id()` | The id of the plugin. |
 | `application()` | The `Application` of the app. |
 | `activity()` | The running `HaylenActivity`, or `null` while there is none, as in `onLoad`. It is a `GameActivity`, and so an `AppCompatActivity`, a `FragmentActivity` and a `ComponentActivity`, which SDKs take as it is. |
-| `config()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.config` in Lua. |
+| `parameters()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.config` in Lua. |
 | `register(method, handler)`, `register(method, handler, threading)` | Answer `<id>.<method>` like `HaylenBridge.register` in the [platform bridge guide](platform-bridge.md#android). The handler runs on the main thread or, with `HaylenBridge.Threading.BACKGROUND`, on the shared background thread that [threads](#threads) describes. |
 | `registerScreen(name, contract, input, output)`, `registerScreen(name, opener)` | Open the screen `<id>.<name>` through an Activity Result contract or an opener, as [Android screens](#android-screens) describes. |
 | `restoredScreen()` | The `HaylenScreen` of the plugin that showed when the process ended, which the plugin ends once its answer arrives, or `null`. |
@@ -1770,7 +1770,7 @@ The method `captureFrame` fills a frame of RGBA pixels the way a camera would, i
 
 ### Parameters
 
-The native parts read their parameters from the context, `context.config` on Apple platforms and the web, and `context.config()` on Android, with the defaults of `plugin.json` applied. The method `nativeConfig` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `config` with the code `unsupported`.
+The native parts read their parameters from the context, `context.config` on Apple platforms and the web, and `context.parameters()` on Android, with the defaults of `plugin.json` applied. The method `nativeConfig` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `config` with the code `unsupported`.
 
 ### Views over the app
 

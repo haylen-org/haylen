@@ -90,7 +90,7 @@ class NativeDemoPlugin : HaylenPlugin() {
             reply.onCancel { context.emit("waitCancelled", JSONObject().put("token", token).put("language", LANGUAGE)) }
         }
 
-        context.register("config") { _, reply -> reply.success(context.config()) }
+        context.register("config") { _, reply -> reply.success(context.parameters()) }
 
         // Every app that loads the Lua API sends `start`. The plugin ends what an earlier app of the process left running and hands the new app the error that stopped the earlier one.
         context.register("start") { _, reply ->
@@ -269,7 +269,7 @@ class NativeDemoPlugin : HaylenPlugin() {
             val activity = context.activity() ?: throw HaylenBridge.Failure("The app has no activity yet.", "noWindow", null)
             val current = banner
             if (current == null) {
-                banner = NativeDemoBanner(activity, context.config().getString("greeting"), bannerColor(), context.overlay(), placement) {
+                banner = NativeDemoBanner(activity, context.parameters().getString("greeting"), bannerColor(), context.overlay(), placement) {
                     bannerTaps += 1
                     context.emit("bannerTapped", JSONObject().put("count", bannerTaps).put("language", LANGUAGE))
                 }
@@ -411,7 +411,7 @@ class NativeDemoPlugin : HaylenPlugin() {
 
     private fun openUrl(intent: Intent?) {
         val url = intent?.data ?: return
-        if (intent.action == Intent.ACTION_VIEW && url.scheme == context.config().getString("urlScheme")) {
+        if (intent.action == Intent.ACTION_VIEW && url.scheme == context.parameters().getString("urlScheme")) {
             context.emitRetained("urlOpened", JSONObject().put("url", url.toString()))
         }
     }
@@ -429,7 +429,7 @@ class NativeDemoPlugin : HaylenPlugin() {
     }
 
     private fun bannerColor(): Int {
-        val text = context.config().getString("bannerColor")
+        val text = context.parameters().getString("bannerColor")
         if (!COLOR.matches(text)) {
             throw HaylenBridge.Failure("The parameter \"bannerColor\" must be a color as \"#RRGGBB\", not \"$text\".", "invalidColor", null)
         }

@@ -2,7 +2,6 @@ package dev.haylen;
 
 import android.app.Application;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
@@ -18,11 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
 import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -31,8 +27,7 @@ import org.json.JSONObject;
 // The native parts of the plugins of the app, in load order. The class `HaylenPluginProvider`, which the manifest of the `dev.haylen:haylen-plugins` library declares, loads them when the process starts, `HaylenActivity` forwards its creation, its destruction and its other events to them while the AndroidX lifecycle of the activity forwards its start, resume, pause and stop, and the engine reads their ids and hands them its errors.
 final class HaylenPlugins {
     private static final String TAG = "haylen";
-    private static final String META_DATA_PREFIX = "dev.haylen.plugin.";
-    // The file of the APK assets that the tooling writes when it prepares an app, with the plugins of `haylen.json` in load order, their versions and their parameter values.
+    // The file of the APK assets that the tooling writes when it prepares an app, with the plugins of `haylen.json` that run a native part on Android in load order, their versions, their parameter values and the class of each native part.
     private static final String PLUGINS_FILE = "haylen-plugins.json";
 
     private static final Handler mainThread = new Handler(Looper.getMainLooper());
@@ -42,20 +37,23 @@ final class HaylenPlugins {
 
     private HaylenPlugins() {}
 
-    // Creates every plugin class that the manifest names and calls `onLoad` in the load order of `haylen-plugins.json`, where every plugin follows the plugins it depends on. A class that cannot be created, or an `onLoad` that fails, is logged and leaves its plugin out, so the app runs without its native part.
+    // Creates the class of every plugin of `haylen-plugins.json` and calls `onLoad` in its load order, where every plugin follows the plugins it depends on. A class that cannot be created, or an `onLoad` that fails, is logged and leaves its plugin out, so the app runs without its native part.
     static void load(Application application) {
-        Map<String, String> classes = readClasses(application);
-        Map<String, JSONObject> declared = readDeclared(application);
-
         List<Loaded> all = new ArrayList<>();
-        for (String id : order(classes.keySet(), declared.keySet())) {
-            HaylenPlugin plugin = create(application, id, classes.get(id));
+        for (Map.Entry<String, JSONObject> declared : readDeclared(application).entrySet()) {
+            String id = declared.getKey();
+            JSONObject entry = declared.getValue();
+            String className = entry.optString("class");
+            if (className.isEmpty()) {
+                continue;
+            }
+
+            HaylenPlugin plugin = create(application, id, className);
             if (plugin == null) {
                 continue;
             }
 
-            JSONObject entry = declared.get(id);
-            JSONObject parameters = entry != null ? entry.optJSONObject("parameters") : null;
+            JSONObject parameters = entry.optJSONObject("parameters");
             HaylenPluginContext context = new HaylenPluginContext(id, application, parameters != null ? parameters : new JSONObject());
             try {
                 plugin.onLoad(context);
@@ -65,7 +63,7 @@ final class HaylenPlugins {
                 continue;
             }
 
-            Log.i(TAG, "Loaded the plugin \"" + id + "\" " + (entry != null ? entry.optString("version") : "that \"haylen.json\" does not list") + ".");
+            Log.i(TAG, "Loaded the plugin \"" + id + "\" " + entry.optString("version") + ".");
             all.add(new Loaded(plugin, context));
         }
 
@@ -73,16 +71,22 @@ final class HaylenPlugins {
         started = true;
     }
 
-    // Called on the main thread when an activity is created. A plugin module that lacks the dependency on `dev.haylen:haylen-plugins` leaves the app without the provider, so the plugins that the manifest names never load, which the log tells once.
+    // Called on the main thread when an activity is created. A plugin module that lacks the dependency on `dev.haylen:haylen-plugins` leaves the app without the provider, so the plugins of `haylen-plugins.json` never load, which the log tells once.
     static void checkLoaded(Application application) {
         if (started || checked) {
             return;
         }
 
         checked = true;
-        Set<String> ids = readClasses(application).keySet();
+        List<String> ids = new ArrayList<>();
+        for (Map.Entry<String, JSONObject> declared : readDeclared(application).entrySet()) {
+            if (!declared.getValue().optString("class").isEmpty()) {
+                ids.add(declared.getKey());
+            }
+        }
+
         if (!ids.isEmpty()) {
-            Log.e(TAG, "The manifest names the plugins \"" + String.join("\", \"", ids) + "\" in \"dev.haylen.plugin.<id>\" meta-data, but \"dev.haylen.HaylenPluginProvider\" never ran, so the app runs without their native parts. Make every plugin module depend on \"dev.haylen:haylen-plugins\", whose manifest declares the provider.");
+            Log.e(TAG, "The app has the plugins \"" + String.join("\", \"", ids) + "\" with native parts, but \"dev.haylen.HaylenPluginProvider\" never ran, so the app runs without their native parts. Make every plugin module depend on \"dev.haylen:haylen-plugins\", whose manifest declares the provider.");
         }
     }
 
@@ -154,29 +158,6 @@ final class HaylenPlugins {
         }
     }
 
-    // The manifest merges the `dev.haylen.plugin.<id>` entries of every plugin module, each naming the class of its plugin.
-    private static Map<String, String> readClasses(Application application) {
-        Bundle metaData;
-        try {
-            metaData = application.getPackageManager().getApplicationInfo(application.getPackageName(), PackageManager.GET_META_DATA).metaData;
-        } catch (PackageManager.NameNotFoundException error) {
-            throw new IllegalStateException("The package of the app is not installed.", error);
-        }
-
-        Map<String, String> classes = new TreeMap<>();
-        if (metaData == null) {
-            return classes;
-        }
-
-        for (String key : metaData.keySet()) {
-            if (key.startsWith(META_DATA_PREFIX)) {
-                classes.put(key.substring(META_DATA_PREFIX.length()), metaData.getString(key));
-            }
-        }
-
-        return classes;
-    }
-
     // The plugins of `haylen-plugins.json` by id, in load order.
     private static Map<String, JSONObject> readDeclared(Application application) {
         Map<String, JSONObject> declared = new LinkedHashMap<>();
@@ -197,14 +178,6 @@ final class HaylenPlugins {
         }
 
         return declared;
-    }
-
-    // The plugins keep the load order of `haylen-plugins.json`, and plugins that it does not list follow by id.
-    private static List<String> order(Set<String> ids, Set<String> declared) {
-        Set<String> ordered = new LinkedHashSet<>(declared);
-        ordered.addAll(ids);
-        ordered.retainAll(ids);
-        return new ArrayList<>(ordered);
     }
 
     private static HaylenPlugin create(Application application, String id, String className) {
