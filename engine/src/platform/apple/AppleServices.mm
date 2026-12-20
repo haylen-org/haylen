@@ -68,6 +68,9 @@
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WindowService.hpp"
 #if !TARGET_OS_OSX
+#include "haylen/core/Kernel.hpp"
+#include "platform/BackgroundHoldsService.hpp"
+#import "platform/apple/AppleBackgroundTime.hpp"
 #import "platform/apple/AppleGamepads.hpp"
 #endif
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
@@ -102,6 +105,8 @@ port::Services AppleServices::create() {
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
     registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AppleGamepads::poll, .motion = &AppleGamepads::setMotion, .rumble = &AppleGamepads::rumble})));
     registered.provisions.push_back(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
+    // UIKit suspends an app soon after it goes to the background, so what the app started there, such as the writes of its storage, holds the time that UIKit gives it to finish.
+    registered.provisions.push_back(port::Provision::of(std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{.lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); }, .begin = &AppleBackgroundTime::begin, .end = &AppleBackgroundTime::end})));
 #endif
 #if TARGET_OS_VISION
     registered.provisions.push_back(port::Provision::of(std::make_shared<AppleWindowSize>()));

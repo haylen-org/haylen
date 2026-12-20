@@ -29,7 +29,7 @@
 
 namespace haylen::platform {
 
-// The services of Apple platforms: the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `AppleDesktop` and the windows of its outputs, iPhones and iPads add the outputs of `AppleOutputs` on their external displays, UIKit adds the audio in the background of `AppleBackgroundAudio`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
+// The services of Apple platforms: the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `AppleDesktop` and the windows of its outputs, iPhones and iPads add the outputs of `AppleOutputs` on their external displays, UIKit adds the audio in the background of `AppleBackgroundAudio` and the time to finish in the background of `AppleBackgroundTime`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
 class AppleServices final : public port::PlatformService {
   public:
     [[nodiscard]] static port::Services create();
