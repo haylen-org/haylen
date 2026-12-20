@@ -291,10 +291,12 @@ TEST_F(VideoTest, OpensItsVideosAgainWhereTheyWereOnceTheFileChanges) {
 
     const haylen::assets::Manager::Reload reloaded = fixture.engine().getAssets().reload("videos/intro.mp4");
     EXPECT_EQ(reloaded.inPlace, 1U);
+    // clang-format off
     ASSERT_TRUE(fixture.frameUntil([this] {
         const std::scoped_lock lock(log->mutex);
         return log->opened == 4;
     }));
+    // clang-format on
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return intro.state .. ' ' .. paused.state") == "ready ready"; }));
     EXPECT_GE(std::stod(fixture.lua("return intro.time")), played);
     EXPECT_EQ(fixture.lua("return tostring(intro.playing) .. ' ' .. tostring(paused.playing) .. ' ' .. paused.time"), "true false 0.5");
