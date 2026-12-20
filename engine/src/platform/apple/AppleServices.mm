@@ -106,7 +106,7 @@ port::Services AppleServices::create() {
     registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AppleGamepads::poll, .motion = &AppleGamepads::setMotion, .rumble = &AppleGamepads::rumble})));
     registered.provisions.push_back(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
     // UIKit suspends an app soon after it goes to the background, so what the app started there, such as the writes of its storage, holds the time that UIKit gives it to finish.
-    registered.provisions.push_back(port::Provision::of(std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{.lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); }, .begin = &AppleBackgroundTime::begin, .end = &AppleBackgroundTime::end})));
+    registered.provisions.push_back(port::Provision::of(std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{.lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); }, .begin = &AppleBackgroundTime::begin, .end = &AppleBackgroundTime::end, .post = &AppleServices::postToFrameThread})));
 #endif
 #if TARGET_OS_VISION
     registered.provisions.push_back(port::Provision::of(std::make_shared<AppleWindowSize>()));
@@ -350,6 +350,10 @@ void AppleServices::showTree(std::span<const AccessibilityElement> elements, std
 
 void AppleServices::announce(std::string_view text, bool interrupt) {
     [HaylenAccessibilityView.shared announce:AppleStrings::toNSString(text) interrupt:interrupt];
+}
+
+void AppleServices::postToFrameThread(std::function<void()> task) {
+    dispatch_async(dispatch_get_main_queue(), ^{ BoundaryGuard::run("a task that the main queue runs", [&] { task(); }); });
 }
 
 std::unique_ptr<NativeVideoDecoder> AppleServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {

@@ -64,6 +64,8 @@ class AppleServices final : public port::PlatformService {
     [[nodiscard]] static bool isTreeWanted() noexcept;
     static void showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
     static void announce(std::string_view text, bool interrupt);
+    // Runs the task on the main thread, the frame thread of Apple platforms, in its next turn.
+    static void postToFrameThread(std::function<void()> task);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
     [[nodiscard]] static std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);
