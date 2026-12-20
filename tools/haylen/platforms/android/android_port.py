@@ -1,4 +1,3 @@
-import json
 import shutil
 from typing import ClassVar
 
@@ -16,7 +15,6 @@ from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
 from haylen.platforms.android.android_contributions import AndroidContributions
-from haylen.platforms.android.android_library_check import AndroidLibraryCheck
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.android_sdk import AndroidSdk
@@ -27,12 +25,11 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AndroidPort(EnginePort):
-    """The engine port of Android, which builds the engine for every ABI it is asked for with the pinned NDK and installs an SDK of one slice per ABI: the CMake package that the native code of apps links against and the player library `libhaylen.so` of each ABI, and the Android libraries of the engine in a local Maven repository, whose `haylen` library carries the player of every ABI of the SDK. The ABIs build one after the other with every job, so the configures never write into the shared sources of the dependencies together and the compilers stay within the jobs."""
+    """The engine port of Android, which builds the engine for every ABI it is asked for with the pinned NDK and installs an SDK of one slice per ABI: the CMake package that the native code of apps links against with the list of the system libraries that the engine links, and the Android libraries of the engine in a local Maven repository. The ABIs build one after the other with every job, so the configures never write into the shared sources of the dependencies together and the compilers stay within the jobs."""
 
     NAME = "android"
     VERSION = Repository.engine_version()
     ABIS_FOLDER = "abis"
-    PLAYERS_FOLDER = "jniLibs"
     MAVEN_FOLDER = "maven"
     # The system libraries that the engine lists for Android, which the engine tree writes from `HAYLEN_ANDROID_LIBRARIES` of `engine/cmake/haylen-app.cmake`.
     LIBRARIES_FILE = "haylen-android.json"
@@ -66,7 +63,7 @@ class AndroidPort(EnginePort):
         trees = [self.build_abi(request, abi) for abi in abis]
         slices = {entry.abi: entry for entry in kept} | {abi: AndroidPort.slice(abi) for abi in abis}
         ordered = tuple(slices[abi] for abi in AndroidNdk.ABIS if abi in slices)
-        self.publish_libraries(request, trees[0], ordered)
+        self.publish_libraries(request, trees[0])
 
         manifest = SdkManifest(
             folder=request.folder.resolve(),
@@ -87,7 +84,7 @@ class AndroidPort(EnginePort):
         existing = SdkManifest.usable(request.folder)
         if existing is not None and existing.port == AndroidPort.NAME and existing.revision == request.revision and existing.configuration is request.configuration:
             return existing.slices
-        for name in (AndroidPort.ABIS_FOLDER, AndroidPort.PLAYERS_FOLDER, AndroidPort.MAVEN_FOLDER, SdkManifest.FILE):
+        for name in (AndroidPort.ABIS_FOLDER, AndroidPort.MAVEN_FOLDER, SdkManifest.FILE):
             path = request.folder / name
             if path.is_file():
                 path.unlink()
@@ -98,14 +95,14 @@ class AndroidPort(EnginePort):
     def slice(abi: str) -> SdkSlice:
         files = {
             AndroidPlatform.CMAKE_FILE: f"{AndroidPort.ABIS_FOLDER}/{abi}/lib/cmake/haylen",
-            AndroidPlatform.PLAYER_FILE: f"{AndroidPort.PLAYERS_FOLDER}/{abi}/libhaylen.so",
+            AndroidPlatform.LIBRARIES_FILE: f"{AndroidPort.ABIS_FOLDER}/{abi}/{AndroidPort.LIBRARIES_FILE}",
             SdkSlice.SHADERS: f"{AndroidPort.ABIS_FOLDER}/{abi}/{SdkSlice.SHADERS_FOLDER.as_posix()}",
         }
         libraries = {name: f"{AndroidPort.ABIS_FOLDER}/{abi}/lib/{file}" for name, file in AndroidPort.SDK_LIBRARIES.items()}
         return SdkSlice.of(AndroidPlatform.ENGINE, (abi,), libraries, files)
 
     def build_abi(self, request: SdkRequest, abi: str) -> CMakeTree:
-        """Builds the player library and the SDK of one ABI in its tree under `build/engine` and installs both into the SDK folder."""
+        """Builds the SDK of one ABI in its tree under `build/engine` and installs it into the SDK folder with the list of the system libraries that the engine links."""
         configuration = request.configuration.value
         tree = CMakeTree(self.context, Repository.ENGINE_BUILDS / f"android-{abi}-{configuration.lower()}")
         compiler = ShaderCompiler.path(self.context)
@@ -118,40 +115,23 @@ class AndroidPort(EnginePort):
             tree.configure(command, env=self.context.environment)
 
         self.context.terminal.step(f'Building the engine for "{abi}" in the "{configuration}" configuration')
-        tree.build(["haylen", "haylen-sdk"], configuration)
-        self.check_libraries(tree, abi)
+        tree.build(["haylen-sdk"], configuration)
         prefix = request.folder / AndroidPort.ABIS_FOLDER / abi
         Folders.remove(prefix)
         tree.install("haylen-sdk", prefix, configuration)
-
-        player = request.folder / AndroidPort.PLAYERS_FOLDER / abi / "libhaylen.so"
-        player.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(tree.folder / "lib" / "libhaylen.so", player)
+        shutil.copy2(tree.folder / AndroidPort.LIBRARIES_FILE, prefix / AndroidPort.LIBRARIES_FILE)
         return tree
 
-    def check_libraries(self, tree: CMakeTree, abi: str) -> None:
-        """Checks that the player library of an ABI needs exactly the system libraries that the engine lists for Android, which the tree writes into `haylen-android.json`."""
-        listed = json.loads((tree.folder / AndroidPort.LIBRARIES_FILE).read_text(encoding="utf-8"))["libraries"]
-        self.context.terminal.step(f'Checking the system libraries of "{abi}"')
-        AndroidLibraryCheck.check(tree.folder / "lib" / "libhaylen.so", abi, listed)
-
-    def publish_libraries(self, request: SdkRequest, tree: CMakeTree, slices: tuple[SdkSlice, ...]) -> None:
-        """Publishes the Android libraries of the engine to the Maven repository of the SDK, the `haylen` library with the player of every ABI of the SDK and the Kotlin transport of Varn from where CPM placed it for the native build."""
+    def publish_libraries(self, request: SdkRequest, tree: CMakeTree) -> None:
+        """Publishes the Android libraries of the engine to the Maven repository of the SDK, with the Kotlin transport of Varn from where CPM placed it for the native build."""
         varn = tree.cache_value("varn_SOURCE_DIR")
         if varn is None:
             raise BuildError(f'The engine tree `{Repository.shown(tree.folder)}` names no "varn_SOURCE_DIR", so its configure did not finish. Build the SDK again.')
         maven = request.folder / AndroidPort.MAVEN_FOLDER
         Folders.remove(maven)
-        players = request.folder / AndroidPort.PLAYERS_FOLDER
-        abis = {entry.abi for entry in slices}
-        for folder in sorted(players.iterdir()):
-            if folder.name not in abis:
-                Folders.remove(folder)
-
-        names = ", ".join(f'"{entry.abi}"' for entry in slices)
-        self.context.terminal.step(f"Publishing the Android libraries of the engine with the players of {names}")
+        self.context.terminal.step("Publishing the Android libraries of the engine")
         builds = Repository.ENGINE_BUILDS / f"android-libraries-{request.configuration.value.lower()}"
         tasks = [f":{module}:publishReleasePublicationToArtifactsRepository" for module in AndroidPlatform.LIBRARIES]
         command: list[object] = [Gradle.path(self.context), "-p", Repository.ANDROID_LIBRARIES, *tasks, f"--max-workers={self.context.jobs}", "--project-cache-dir", builds / "gradle-cache"]
-        command += [f"-PhaylenNativeLibraries={players}", f"-PhaylenVarnSourceDir={varn}", f"-PhaylenMavenDir={maven}", f"-PhaylenBuildDirectory={builds}"]
+        command += [f"-PhaylenVarnSourceDir={varn}", f"-PhaylenMavenDir={maven}", f"-PhaylenBuildDirectory={builds}"]
         self.context.process.run(command, env=self.context.environment)

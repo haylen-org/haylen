@@ -25,7 +25,7 @@ class AndroidPlatform:
     RELEASE_PROFILE = "android"
     # The libraries that the Gradle project of the Android libraries publishes as `dev.haylen:<module>`.
     LIBRARIES = ("haylen", "haylen-plugins", "haylen-links", "haylen-coroutines")
-    # The names of the files of an Android SDK in its manifest: the CMake package of each ABI, the player library of each ABI and the local Maven repository of the Android libraries.
+    # The names of the files of an Android SDK in its manifest: the CMake package of each ABI, the list of the system libraries that the engine links on each ABI and the local Maven repository of the Android libraries.
     CMAKE_FILE = "cmake"
-    PLAYER_FILE = "player"
+    LIBRARIES_FILE = "libraries"
     MAVEN_FILE = "maven"
