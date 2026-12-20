@@ -750,6 +750,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/ContractWindow.cpp
   src/platform/ContractScreen.cpp
   src/platform/ContractTextInput.cpp
+  src/platform/BackgroundHoldsService.cpp
   src/platform/ClipboardService.cpp
   src/platform/DesktopService.cpp
   src/platform/DeviceScreenService.cpp
@@ -1349,6 +1350,7 @@ elseif(APPLE)
   set(HAYLEN_APPLE_SOURCES
     src/platform/apple/AppleAccessibility.mm
     src/platform/apple/AppleBackgroundAudio.mm
+    src/platform/apple/AppleBackgroundTime.mm
     src/platform/apple/AppleBattery.mm
     src/platform/apple/AppleBridge.mm
     src/platform/apple/AppleDesktop.mm

@@ -295,6 +295,7 @@ set(HAYLEN_TEST_SOURCES
   platform/LinuxVisualColorTests.cpp
   platform/NativeCallsTests.cpp
   platform/SystemDisplaysTests.cpp
+  platform/BackgroundHoldsServiceTests.cpp
   platform/ClipboardTests.cpp
   platform/DesktopTests.cpp
   platform/GamepadsServiceTests.cpp
