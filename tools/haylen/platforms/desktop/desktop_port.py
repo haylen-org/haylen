@@ -22,11 +22,12 @@ from haylen.toolchains.linux_toolchain import LinuxToolchain
 
 
 class DesktopPort(EnginePort):
-    """The engine port of the desktops, which compiles the engine of this machine in one build tree into the SDK of its system and architecture: the CMake package that `find_package(haylen)` imports, with the Lua player object that defines the app of Lua apps, the desktop player that runs any package in development and the content tool `haylen-content`, both host tools of this machine. It builds only for the machine it runs on, so the SDK of Windows builds on Windows and the SDK of Linux on Linux, and its slice serves the targets `windows`, `linux` and `player`, whatever their names, by their system, environment, binary interface and toolchain."""
+    """The engine port of the desktops, which compiles the engine of this machine in one build tree into the SDK of its system and architecture: the CMake package that `find_package(haylen)` imports, with the Lua player object that defines the app of Lua apps, the desktop player that runs any package in development, the headless player `haylen-headless` that runs a package without a window in automatic runs, and the content tool `haylen-content`, all host tools of this machine. It builds only for the machine it runs on, so the SDK of Windows builds on Windows and the SDK of Linux on Linux, and its slice serves the targets `windows`, `linux` and `player`, whatever their names, by their system, environment, binary interface and toolchain."""
 
     NAME = "desktop"
     VERSION = Repository.engine_version()
     PLAYER = "haylen"
+    HEADLESS = "haylen-headless"
     CONTENT_TOOL = "haylen-content"
     TOOLS = ("cmake", "ninja", "haylen-shaderc")
 
@@ -38,7 +39,7 @@ class DesktopPort(EnginePort):
             version=DesktopPort.VERSION,
             targets=targets,
             tools=DesktopPort.TOOLS,
-            host_tools=(DesktopPort.PLAYER, DesktopPort.CONTENT_TOOL),
+            host_tools=(DesktopPort.PLAYER, DesktopPort.HEADLESS, DesktopPort.CONTENT_TOOL),
             operations=frozenset(),
         )
 
@@ -75,22 +76,25 @@ class DesktopPort(EnginePort):
         configuration = request.configuration.value
         tree = EngineSdkTree(self.context, f"desktop-{configuration.lower()}")
         self.configure(tree, configuration)
-        tree.tree.build([DesktopPort.PLAYER, DesktopPort.CONTENT_TOOL, "haylen-sdk"], configuration)
+        tree.tree.build([DesktopPort.PLAYER, DesktopPort.HEADLESS, DesktopPort.CONTENT_TOOL, "haylen-sdk"], configuration)
 
         folder = SdkFolder(request.folder, DesktopPort.NAME, DesktopPort.VERSION, request.revision, request.configuration)
         folder.begin()
         name = f"{system.name}-{Host.architecture()}"
         installed = folder.slice_folder(name)
         tree.tree.install("haylen-sdk", installed, configuration)
-        player = installed / "bin" / Host.executable(DesktopPort.PLAYER)
-        content_tool = installed / "bin" / Host.executable(DesktopPort.CONTENT_TOOL)
-        player.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(tree.folder / "bin" / Host.executable(DesktopPort.PLAYER), player)
-        shutil.copy2(tree.folder / "bin" / Host.executable(DesktopPort.CONTENT_TOOL), content_tool)
+        programs = {name: installed / "bin" / Host.executable(name) for name in (DesktopPort.PLAYER, DesktopPort.HEADLESS, DesktopPort.CONTENT_TOOL)}
+        (installed / "bin").mkdir(parents=True, exist_ok=True)
+        for name, program in programs.items():
+            shutil.copy2(tree.folder / "bin" / Host.executable(name), program)
+        player = programs[DesktopPort.PLAYER]
+        headless = programs[DesktopPort.HEADLESS]
+        content_tool = programs[DesktopPort.CONTENT_TOOL]
 
         files = {
             "cmake": EngineSdkTree.package_folder(installed).relative_to(request.folder).as_posix(),
             "player": player.relative_to(request.folder).as_posix(),
+            "headless": headless.relative_to(request.folder).as_posix(),
             SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix(),
         }
         # The slice holds the graphics APIs that the engine tree built, which a machine without the SDK of one leaves out.
@@ -99,6 +103,7 @@ class DesktopPort(EnginePort):
         tools = (
             HostTool(name=DesktopPort.CONTENT_TOOL, system=system.name, architecture=Host.architecture(), path=content_tool.relative_to(request.folder).as_posix()),
             HostTool(name=DesktopPort.PLAYER, system=system.name, architecture=Host.architecture(), path=player.relative_to(request.folder).as_posix()),
+            HostTool(name=DesktopPort.HEADLESS, system=system.name, architecture=Host.architecture(), path=headless.relative_to(request.folder).as_posix()),
         )
         return folder.save(added, tools)
 
