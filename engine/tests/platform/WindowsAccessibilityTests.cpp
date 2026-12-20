@@ -2,11 +2,15 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/platform/AccessibilityClient.hpp"
+#include "platform/AccessibilityElements.hpp"
 #include "platform/windows/WindowsAccessibilityElement.hpp"
 #include "platform/windows/WindowsAccessibilityRoot.hpp"
 #include "platform/windows/WindowsAccessibilityTree.hpp"
@@ -20,7 +24,18 @@ class WindowsAccessibilityTest : public ::testing::Test {
     using Fragment = Microsoft::WRL::ComPtr<IRawElementProviderFragment>;
 
     WindowsAccessibilityTest() : tree(std::make_shared<WindowsAccessibilityTree>(nullptr, [this](const Accessibility::Request& request) { requests.push_back(request); })) {
-        tree->update(makeElements(true), 2, {800.0F, 600.0F});
+        show(makeElements(true), 2);
+    }
+
+    // Gives the tree the elements as an update that replaces the last one.
+    void show(const std::vector<AccessibilityElement>& shown, std::uint64_t focused) {
+        std::vector<HaylenPlatformAccessibilityElement> values;
+        for (const AccessibilityElement& element : shown) {
+            values.push_back(AccessibilityClient::Element::toC({.id = element.id, .parent = element.parent, .bounds = element.bounds, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions}));
+        }
+
+        const AccessibilityElements::Changes changes = elements->apply({.elements = values, .replaces = true, .focused = focused});
+        tree->update(elements, changes, {800.0F, 600.0F});
     }
 
     [[nodiscard]] static std::vector<AccessibilityElement> makeElements(bool withSlider) {
@@ -87,6 +102,7 @@ class WindowsAccessibilityTest : public ::testing::Test {
     }
 
     std::vector<Accessibility::Request> requests;
+    std::shared_ptr<AccessibilityElements> elements = std::make_shared<AccessibilityElements>();
     std::shared_ptr<WindowsAccessibilityTree> tree;
 };
 
@@ -176,12 +192,12 @@ TEST_F(WindowsAccessibilityTest, GivesASliderItsValueAsText) {
 // The UI checks the option that a radio group holds, which UI Automation reads as the selected item of the group.
 TEST_F(WindowsAccessibilityTest, SelectsTheRadioButtonThatIsChecked) {
     const auto bits = [](int value) { return static_cast<std::uint8_t>(value); };
-    const std::vector<AccessibilityElement> elements{
+    const std::vector<AccessibilityElement> options{
         {.id = 1, .role = Role::RadioGroup, .label = "Quality"},
         {.id = 2, .parent = 1, .role = Role::RadioButton, .label = "Low", .actions = bits(AccessibilityElement::Focus | AccessibilityElement::Activate)},
         {.id = 3, .parent = 1, .role = Role::RadioButton, .label = "High", .states = bits(AccessibilityElement::Checked), .actions = bits(AccessibilityElement::Focus | AccessibilityElement::Activate)},
     };
-    tree->update(elements, 2, {800.0F, 600.0F});
+    show(options, 2);
     const Microsoft::WRL::ComPtr<ISelectionItemProvider> lowOption = getPattern<ISelectionItemProvider>(2, UIA_SelectionItemPatternId);
     const Microsoft::WRL::ComPtr<ISelectionItemProvider> highOption = getPattern<ISelectionItemProvider>(3, UIA_SelectionItemPatternId);
     ASSERT_TRUE(lowOption);
@@ -196,8 +212,7 @@ TEST_F(WindowsAccessibilityTest, SelectsTheRadioButtonThatIsChecked) {
 
 // An item of a menu is a menu item of UI Automation that Narrator invokes.
 TEST_F(WindowsAccessibilityTest, InvokesAMenuItem) {
-    const std::vector<AccessibilityElement> elements{{.id = 1, .role = Role::MenuItem, .label = "Rename", .actions = static_cast<std::uint8_t>(AccessibilityElement::Focus | AccessibilityElement::Activate)}};
-    tree->update(elements, 1, {800.0F, 600.0F});
+    show({{.id = 1, .role = Role::MenuItem, .label = "Rename", .actions = static_cast<std::uint8_t>(AccessibilityElement::Focus | AccessibilityElement::Activate)}}, 1);
     VARIANT type{};
     ASSERT_HRESULT_SUCCEEDED(getElement(1)->GetPropertyValue(UIA_ControlTypePropertyId, &type));
     EXPECT_EQ(type.lVal, static_cast<LONG>(UIA_MenuItemControlTypeId));
@@ -212,12 +227,13 @@ TEST_F(WindowsAccessibilityTest, InvokesAMenuItem) {
 
 // A menu holds its items, an area that scrolls is a pane and a link is a hyperlink that Narrator invokes.
 TEST_F(WindowsAccessibilityTest, GivesMenusScrollAreasAndLinksTheirControlTypes) {
-    const std::vector<AccessibilityElement> elements{
-        {.id = 1, .role = Role::Menu, .label = "File"},
-        {.id = 2, .role = Role::ScrollArea, .label = "Messages"},
-        {.id = 3, .parent = 2, .role = Role::Link, .label = "Terms", .actions = static_cast<std::uint8_t>(AccessibilityElement::Focus | AccessibilityElement::Activate)},
-    };
-    tree->update(elements, 0, {800.0F, 600.0F});
+    show(
+        {
+            {.id = 1, .role = Role::Menu, .label = "File"},
+            {.id = 2, .role = Role::ScrollArea, .label = "Messages"},
+            {.id = 3, .parent = 2, .role = Role::Link, .label = "Terms", .actions = static_cast<std::uint8_t>(AccessibilityElement::Focus | AccessibilityElement::Activate)},
+        },
+        0);
 
     const std::vector<std::pair<std::uint64_t, CONTROLTYPEID>> expected{{1, UIA_MenuControlTypeId}, {2, UIA_PaneControlTypeId}, {3, UIA_HyperlinkControlTypeId}};
     for (const auto& [id, controlType] : expected) {
@@ -254,12 +270,27 @@ TEST_F(WindowsAccessibilityTest, TellsTheFocusAndTheElementUnderAPoint) {
 // A provider that a client still holds after its element left the tree answers that the element is gone, and acts on nothing.
 TEST_F(WindowsAccessibilityTest, AnswersThatAnElementThatLeftIsGone) {
     const Microsoft::WRL::ComPtr<WindowsAccessibilityElement> volume = getElement(4);
-    tree->update(makeElements(false), 2, {800.0F, 600.0F});
+    show(makeElements(false), 2);
     VARIANT name{};
     EXPECT_EQ(volume->GetPropertyValue(UIA_NamePropertyId, &name), static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     EXPECT_EQ(volume->SetValue(55.0), static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
     EXPECT_TRUE(requests.empty());
     EXPECT_FALSE(navigate(getElement(3).Get(), NavigateDirection_NextSibling));
+}
+
+// A group that moves takes its children with it, though the update gives the group alone.
+TEST_F(WindowsAccessibilityTest, MovesTheChildrenOfAGroupThatMoves) {
+    const HaylenPlatformAccessibilityElement group = AccessibilityClient::Element::toC({.id = 1, .bounds = {50.0F, 20.0F, 400.0F, 300.0F}, .role = AccessibilityClient::Role::Group, .label = "Settings"});
+    const AccessibilityElements::Changes changes = elements->apply({.elements = std::span(&group, 1), .focused = 2});
+    tree->update(elements, changes, {800.0F, 600.0F});
+
+    UiaRect bounds{};
+    ASSERT_HRESULT_SUCCEEDED(getElement(4)->get_BoundingRectangle(&bounds));
+    EXPECT_DOUBLE_EQ(bounds.left, 60.0);
+    EXPECT_DOUBLE_EQ(bounds.top, 130.0);
+    Fragment found;
+    ASSERT_HRESULT_SUCCEEDED(tree->getRoot()->ElementProviderFromPoint(70.0, 140.0, &found));
+    EXPECT_EQ(readName(found.Get()), L"Volume");
 }
 
 } // namespace haylen::platform

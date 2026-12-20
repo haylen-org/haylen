@@ -3,13 +3,11 @@
 #include <windows.h>
 
 #include <atomic>
-#include <cstdint>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string_view>
 
-#include "haylen/platform/AccessibilityElement.hpp"
+#include "platform/AccessibilityElements.hpp"
 
 namespace haylen::platform {
 
@@ -24,7 +22,7 @@ class WindowsAccessibility final {
     // Whether a screen reader runs or a client of UI Automation asked the window for its elements.
     [[nodiscard]] static bool isWanted() noexcept;
 
-    static void update(std::span<const AccessibilityElement> elements, std::uint64_t focused);
+    static void update(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
     static void announce(std::string_view text, bool interrupt);
 
     // Lets go of the providers when the process ends, so clients that hold one hear that the window is gone.

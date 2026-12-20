@@ -28,8 +28,8 @@ bool WindowsAccessibility::isWanted() noexcept {
     return asked || screenReader != FALSE;
 }
 
-void WindowsAccessibility::update(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
-    getTree(static_cast<HWND>(NativeWindow::getHandle())).update(elements, focused, {NativeWindow::getFramebufferSize().x, NativeWindow::getFramebufferSize().y});
+void WindowsAccessibility::update(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
+    getTree(static_cast<HWND>(NativeWindow::getHandle())).update(elements, changes, {NativeWindow::getFramebufferSize().x, NativeWindow::getFramebufferSize().y});
 }
 
 void WindowsAccessibility::announce(std::string_view text, bool interrupt) {

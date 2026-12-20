@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "haylen/core/EventBus.hpp"
-#include "platform/AccessibilityMirror.hpp"
+#include "platform/AccessibilityElements.hpp"
 #include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
@@ -79,7 +79,7 @@ void Accessibility::send() {
         const math::Rect origin = parent == indices.end() ? math::Rect{} : elements[parent->second].bounds;
         const math::Rect bounds{element.bounds.x - origin.x, element.bounds.y - origin.y, element.bounds.width, element.bounds.height};
         const std::uint32_t order = orders[element.parent]++;
-        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .role = AccessibilityMirror::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions};
+        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions};
         const auto [entry, added] = delivered.try_emplace(element.id);
         Delivered& last = entry->second;
         if (!replacing && !added && isSame(last, described)) {
@@ -116,7 +116,7 @@ void Accessibility::send() {
 
 bool Accessibility::isSame(const Delivered& last, const AccessibilityClient::Element& element) noexcept {
     const bool place = last.parent == element.parent && last.order == element.order && last.bounds == element.bounds;
-    const bool content = AccessibilityMirror::toContract(last.role) == element.role && last.label == element.label && last.value == element.value && last.hint == element.hint;
+    const bool content = AccessibilityElements::toContract(last.role) == element.role && last.label == element.label && last.value == element.value && last.hint == element.hint;
     return place && content && last.states == element.states && last.actions == element.actions;
 }
 

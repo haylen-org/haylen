@@ -1430,8 +1430,8 @@ class HaylenAccessibilityLink {
         this.link = link;
     }
 
-    update(tree) {
-        this.link.callPage("accessibility.update", [tree]);
+    update(changes) {
+        this.link.callPage("accessibility.update", [changes]);
     }
 
     announce(text, interrupt) {

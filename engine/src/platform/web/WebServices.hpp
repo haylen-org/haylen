@@ -17,7 +17,6 @@
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/Output.hpp"
@@ -25,6 +24,7 @@
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/Window.hpp"
+#include "platform/AccessibilityElements.hpp"
 #include "platform/NativeVideoDecoder.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "varn/dataview/DataView.h"
@@ -66,7 +66,7 @@ class WebServices final {
     [[nodiscard]] static std::string getUserDataRefusal();
     [[nodiscard]] static SystemInfo getSystemInfo();
     [[nodiscard]] static bool isTreeWanted() noexcept;
-    static void showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
+    static void showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
     static void announce(std::string_view text, bool interrupt);
     static void pollGamepads(std::span<input::GamepadState> states);
     static void rumbleGamepad(std::size_t slot, float low, float high, float seconds);

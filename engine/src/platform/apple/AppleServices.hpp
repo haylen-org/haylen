@@ -17,13 +17,13 @@
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
-#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
+#include "platform/AccessibilityElements.hpp"
 #include "platform/NativeVideoDecoder.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "varn/dataview/DataView.h"
@@ -66,7 +66,7 @@ class AppleServices final {
     [[nodiscard]] static math::Rect getWindowFrame();
     static void dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     [[nodiscard]] static bool isTreeWanted() noexcept;
-    static void showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused);
+    static void showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
     static void announce(std::string_view text, bool interrupt);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST

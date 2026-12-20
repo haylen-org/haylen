@@ -1,7 +1,6 @@
 #include "platform/android/AndroidServices.hpp"
 
 #include <cstdint>
-#include <span>
 #include <string>
 #include <utility>
 
@@ -180,8 +179,8 @@ bool AndroidServices::isTreeWanted() noexcept {
     return JavaBridge::isAccessibilityWanted();
 }
 
-void AndroidServices::showTree(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
-    JavaBridge::updateAccessibility(AccessibilityElement::writeTree(elements, focused));
+void AndroidServices::showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
+    JavaBridge::updateAccessibility(elements->write(changes));
 }
 
 void AndroidServices::announce(std::string_view text, bool interrupt) {

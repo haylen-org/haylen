@@ -11,8 +11,8 @@ bool AccessibilityService::isWanted() noexcept {
 }
 
 void AccessibilityService::update(const AccessibilityClient::Update& update) {
-    mirror.apply(update);
-    showTree(mirror.getElements(), mirror.getFocused());
+    const AccessibilityElements::Changes changes = elements->apply(update);
+    showTree(elements, changes);
 }
 
 // A text that the screen reader tells as a live region that is off is never said, as the description of the contract says.
