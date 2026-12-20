@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
@@ -43,6 +44,36 @@ void Promise::reject(std::string message) const {
 
 void Promise::rejectHandled(std::string message) const {
     promise->rejectReported(std::move(message));
+}
+
+void Promise::reject(Failure failure) const {
+    rejectDescribed(std::move(failure), false);
+}
+
+void Promise::rejectHandled(Failure failure) const {
+    rejectDescribed(std::move(failure), true);
+}
+
+// Native code may fail from any thread, so the table of the failure is made on the frame thread for each coroutine that awaits the promise.
+void Promise::rejectDescribed(Failure failure, bool handled) const {
+    JsonConverter::validate(failure.data);
+
+    std::string message = failure.message;
+    const auto described = std::make_shared<const Failure>(std::move(failure));
+    promise->rejectCustom(std::move(message), [described](lua_State* L) { pushFailure(L, *described); }, handled);
+}
+
+void Promise::pushFailure(lua_State* L, const Failure& failure) {
+    lua_createtable(L, 0, 3);
+    lua_pushlstring(L, failure.message.data(), failure.message.size());
+    lua_setfield(L, -2, "message");
+    lua_pushlstring(L, failure.code.data(), failure.code.size());
+    lua_setfield(L, -2, "code");
+
+    if (!failure.data.is_null()) {
+        JsonConverter::push(L, failure.data);
+        lua_setfield(L, -2, "data");
+    }
 }
 
 void Promise::rejectFailure(lua_State* L) const {

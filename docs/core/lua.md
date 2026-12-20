@@ -978,10 +978,10 @@ A binding that finishes later returns a `lua::Promise`. The binding creates it, 
 | --- | --- |
 | `resolve` | A JSON value, which arrives in Lua as plain tables. |
 | `resolveWith` | The one value that a function pushes on the frame thread. |
-| `reject` | A message, which `:await()` returns as its second value. It stops the app when nothing awaits or catches the promise. |
-| `rejectHandled` | The same, for a failure that reaches the app another way or that the app asked for, such as a cancellation. It never stops the app. |
+| `reject` | A `lua::Promise::Failure` with its `code`, its `message` and its JSON `data`, which `:await()` returns as `nil`, the message and the table `{code = code, message = message, data = data}`, or a message alone, which `:await()` returns as its second value. It stops the app when nothing awaits or catches the promise. |
+| `rejectHandled` | The same, for a failure that reaches the app another way or that the app asked for, such as a cancellation with the code `cancelled`. It never stops the app. |
 
-The promise may be settled from a worker thread. The waiting task resumes on the frame thread, in a later poll of the event loop of Varn. A JSON value that Lua cannot hold, which is binary JSON or JSON nested more than 128 levels deep, rejects the promise with the reason instead, so its tasks still resume.
+The promise may be settled from a worker thread. The table of a failure lives in the Lua state, so a rejection settles the promise once the frame thread built its table. The waiting task resumes on the frame thread, in a later poll of the event loop of Varn. A JSON value that Lua cannot hold, which is binary JSON or JSON nested more than 128 levels deep, rejects the promise with the reason instead, so its tasks still resume.
 
 ```cpp
 #include "haylen/core/Engine.hpp"

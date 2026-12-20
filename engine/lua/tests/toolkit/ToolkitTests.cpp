@@ -308,6 +308,44 @@ TEST(PromiseTest, SettlesFromNativeCodeOnAnyThread) {
     EXPECT_EQ(fixture.lua("return table.concat(results, ' ')"), "island 36 nil The map is missing. 7");
 }
 
+TEST(PromiseTest, RejectsWithTheOneFailureShapeFromAnyThread) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    const Promise missing(fixture.engine());
+    const Promise cancelled(fixture.engine());
+    const Promise unawaited(fixture.engine());
+    missing.push(L);
+    lua_setglobal(L, "missing");
+    cancelled.push(L);
+    lua_setglobal(L, "cancelled");
+
+    // clang-format off
+    fixture.runLua(R"(
+        results = {}
+        require('async').spawn(function()
+            local value, message, failure = missing:await()
+            results[1] = table.concat({tostring(value), message, failure.message, failure.code, failure.data.path}, ' | ')
+            local _, _, stopped = cancelled:await()
+            results[2] = stopped.code .. ' ' .. tostring(stopped.data)
+        end)
+    )");
+    // clang-format on
+
+    std::thread worker([&] { missing.reject({.code = "notFound", .message = "The map is missing.", .data = {{"path", "maps/island.json"}}}); });
+    worker.join();
+    cancelled.rejectHandled({.code = "cancelled", .message = "The load was cancelled."});
+    unawaited.rejectHandled({.code = "cancelled", .message = "Nothing awaits this load."});
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #results") == "2"; }));
+    EXPECT_EQ(fixture.lua("return results[1]"), "nil | The map is missing. | The map is missing. | notFound | maps/island.json");
+    EXPECT_EQ(fixture.lua("return results[2]"), "cancelled nil");
+
+    // A handled failure that nothing awaits never reaches the error screen.
+    fixture.frames(3);
+    EXPECT_TRUE(unawaited.isSettled());
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_THROW(missing.reject({.code = "deep", .message = "Deep.", .data = haylen::core::Json::parse(std::string(200, '[') + std::string(200, ']'))}), std::invalid_argument);
+}
+
 // Varn copies the function that pushes the value every time a coroutine awaits, so a large reply must never be copied with it.
 TEST(PromiseTest, SharesTheResolvedValueWithEveryAwait) {
     test::LuaFixture fixture;
