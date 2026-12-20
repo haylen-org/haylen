@@ -15,7 +15,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::navigation3d::SourceGeometry> {
-    static constexpr const char* name = "haylen.SourceGeometry";
+    static constexpr const char* kName = "haylen.SourceGeometry";
     using Storage = std::shared_ptr<haylen::navigation3d::SourceGeometry>;
 };
 

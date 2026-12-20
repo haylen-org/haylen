@@ -11,7 +11,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::math::Noise3D> {
-    static constexpr const char* name = "haylen.Noise3D";
+    static constexpr const char* kName = "haylen.Noise3D";
     using Storage = haylen::math::Noise3D;
 };
 

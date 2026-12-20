@@ -13,7 +13,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::Anchor3D> {
-    static constexpr const char* name = "haylen.Anchor3D";
+    static constexpr const char* kName = "haylen.Anchor3D";
     using Storage = std::shared_ptr<haylen::graphics3d::Anchor3D>;
 };
 

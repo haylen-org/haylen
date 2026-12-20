@@ -24,7 +24,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::text::RichText> {
-    static constexpr const char* name = "haylen.RichText";
+    static constexpr const char* kName = "haylen.RichText";
     using Storage = std::shared_ptr<haylen::text::RichText>;
 };
 

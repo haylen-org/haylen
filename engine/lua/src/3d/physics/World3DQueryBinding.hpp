@@ -20,7 +20,7 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::physics3d::RayBatch3D> {
-    static constexpr const char* name = "haylen.RayBatch3D";
+    static constexpr const char* kName = "haylen.RayBatch3D";
     using Storage = std::shared_ptr<haylen::physics3d::RayBatch3D>;
 };
 

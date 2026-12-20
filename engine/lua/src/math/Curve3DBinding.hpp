@@ -17,27 +17,27 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::math::Spline3D> {
-    static constexpr const char* name = "haylen.Spline3D";
+    static constexpr const char* kName = "haylen.Spline3D";
     using Storage = haylen::math::Spline3D;
 };
 
 template <> struct Type<haylen::math::CurvePath3D> {
-    static constexpr const char* name = "haylen.CurvePath3D";
+    static constexpr const char* kName = "haylen.CurvePath3D";
     using Storage = haylen::math::CurvePath3D;
 };
 
 template <> struct Type<haylen::math::ParametricCurve3D> {
-    static constexpr const char* name = "haylen.ParametricCurve3D";
+    static constexpr const char* kName = "haylen.ParametricCurve3D";
     using Storage = haylen::math::ParametricCurve3D;
 };
 
 template <> struct Type<haylen::math::NurbsSurface> {
-    static constexpr const char* name = "haylen.NurbsSurface";
+    static constexpr const char* kName = "haylen.NurbsSurface";
     using Storage = haylen::math::NurbsSurface;
 };
 
 template <> struct Type<haylen::math::NurbsVolume> {
-    static constexpr const char* name = "haylen.NurbsVolume";
+    static constexpr const char* kName = "haylen.NurbsVolume";
     using Storage = haylen::math::NurbsVolume;
 };
 

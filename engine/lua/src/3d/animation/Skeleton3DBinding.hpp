@@ -30,12 +30,12 @@ struct ScriptedPose3D {
 namespace haylen::lua {
 
 template <> struct Type<haylen::animation3d::Skeleton3D> {
-    static constexpr const char* name = "haylen.Skeleton3D";
+    static constexpr const char* kName = "haylen.Skeleton3D";
     using Storage = std::shared_ptr<haylen::animation3d::Skeleton3D>;
 };
 
 template <> struct Type<lua::animation3d::ScriptedPose3D> {
-    static constexpr const char* name = "haylen.Pose3D";
+    static constexpr const char* kName = "haylen.Pose3D";
     using Storage = std::shared_ptr<lua::animation3d::ScriptedPose3D>;
 };
 

@@ -13,7 +13,7 @@ struct Bytes {
 };
 
 template <> struct Type<Bytes> {
-    static constexpr const char* name = "haylen.Bytes";
+    static constexpr const char* kName = "haylen.Bytes";
     using Storage = Bytes;
 };
 

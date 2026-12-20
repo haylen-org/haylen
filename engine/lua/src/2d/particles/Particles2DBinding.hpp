@@ -25,12 +25,12 @@ class System;
 namespace haylen::lua {
 
 template <> struct Type<haylen::particles2d::Emitter> {
-    static constexpr const char* name = "haylen.ParticleEmitter";
+    static constexpr const char* kName = "haylen.ParticleEmitter";
     using Storage = std::shared_ptr<haylen::particles2d::Emitter>;
 };
 
 template <> struct Type<haylen::particles2d::System> {
-    static constexpr const char* name = "haylen.ParticleSystem";
+    static constexpr const char* kName = "haylen.ParticleSystem";
     using Storage = std::shared_ptr<haylen::particles2d::System>;
 };
 

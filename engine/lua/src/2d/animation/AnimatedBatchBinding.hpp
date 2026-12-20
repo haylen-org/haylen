@@ -15,7 +15,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::animation2d::AnimatedBatch> {
-    static constexpr const char* name = "haylen.AnimatedBatch";
+    static constexpr const char* kName = "haylen.AnimatedBatch";
     using Storage = std::shared_ptr<haylen::animation2d::AnimatedBatch>;
 };
 

@@ -11,7 +11,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::lua::graphics::ScriptedGizmoHandle::CallContext> {
-    static constexpr const char* name = "haylen.GizmoContext";
+    static constexpr const char* kName = "haylen.GizmoContext";
     using Storage = std::shared_ptr<haylen::lua::graphics::ScriptedGizmoHandle::CallContext>;
 };
 

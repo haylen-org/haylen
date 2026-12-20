@@ -38,7 +38,7 @@ class NodeBinding final {
 namespace haylen::lua {
 
 template <> struct Type<haylen::lua::ui::NodeBinding::Node> {
-    static constexpr const char* name = "haylen.UiNode";
+    static constexpr const char* kName = "haylen.UiNode";
     using Storage = haylen::lua::ui::NodeBinding::Node;
 };
 

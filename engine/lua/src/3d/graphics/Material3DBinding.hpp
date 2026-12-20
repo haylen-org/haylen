@@ -11,7 +11,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::Material3D> {
-    static constexpr const char* name = "haylen.Material3D";
+    static constexpr const char* kName = "haylen.Material3D";
     using Storage = haylen::graphics3d::Material3D;
 };
 

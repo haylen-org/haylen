@@ -62,7 +62,7 @@ class ObjectEvents final {
 };
 
 template <> struct Type<ObjectEvents> {
-    static constexpr const char* name = "haylen.ObjectEvents";
+    static constexpr const char* kName = "haylen.ObjectEvents";
     using Storage = ObjectEvents;
 };
 

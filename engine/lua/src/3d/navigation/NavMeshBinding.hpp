@@ -17,7 +17,7 @@ class Engine;
 namespace haylen::lua {
 
 template <> struct Type<haylen::navigation3d::NavMesh> {
-    static constexpr const char* name = "haylen.NavMesh3D";
+    static constexpr const char* kName = "haylen.NavMesh3D";
     using Storage = std::shared_ptr<haylen::navigation3d::NavMesh>;
 };
 

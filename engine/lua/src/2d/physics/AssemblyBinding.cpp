@@ -19,12 +19,12 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Rope>> {
-    static constexpr const char* name = "haylen.Rope";
+    static constexpr const char* kName = "haylen.Rope";
     using Storage = lua::physics2d::ScriptedHandle<haylen::physics2d::Rope>;
 };
 
 template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Ragdoll>> {
-    static constexpr const char* name = "haylen.Ragdoll";
+    static constexpr const char* kName = "haylen.Ragdoll";
     using Storage = lua::physics2d::ScriptedHandle<haylen::physics2d::Ragdoll>;
 };
 

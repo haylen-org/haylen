@@ -14,7 +14,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::MeshTools3D::SculptUndo> {
-    static constexpr const char* name = "haylen.SculptUndo3D";
+    static constexpr const char* kName = "haylen.SculptUndo3D";
     using Storage = haylen::graphics3d::MeshTools3D::SculptUndo;
 };
 

@@ -41,32 +41,32 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::ui::NavigationStack> {
-    static constexpr const char* name = "haylen.NavigationStack";
+    static constexpr const char* kName = "haylen.NavigationStack";
     using Storage = std::shared_ptr<haylen::ui::NavigationStack>;
 };
 
 template <> struct Type<haylen::ui::NavigationTabs> {
-    static constexpr const char* name = "haylen.NavigationTabs";
+    static constexpr const char* kName = "haylen.NavigationTabs";
     using Storage = std::shared_ptr<haylen::ui::NavigationTabs>;
 };
 
 template <> struct Type<haylen::ui::NavigationSplit> {
-    static constexpr const char* name = "haylen.NavigationSplit";
+    static constexpr const char* kName = "haylen.NavigationSplit";
     using Storage = std::shared_ptr<haylen::ui::NavigationSplit>;
 };
 
 template <> struct Type<haylen::ui::Presentation> {
-    static constexpr const char* name = "haylen.Presentation";
+    static constexpr const char* kName = "haylen.Presentation";
     using Storage = std::shared_ptr<haylen::ui::Presentation>;
 };
 
 template <> struct Type<haylen::ui::Message> {
-    static constexpr const char* name = "haylen.Message";
+    static constexpr const char* kName = "haylen.Message";
     using Storage = std::shared_ptr<haylen::ui::Message>;
 };
 
 template <> struct Type<haylen::ui::Router> {
-    static constexpr const char* name = "haylen.Router";
+    static constexpr const char* kName = "haylen.Router";
     using Storage = std::shared_ptr<haylen::ui::Router>;
 };
 

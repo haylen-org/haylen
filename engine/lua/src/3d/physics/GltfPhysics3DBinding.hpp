@@ -13,7 +13,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::physics3d::ScriptedHelper3D<haylen::physics3d::GltfPhysics3D>> {
-    static constexpr const char* name = "haylen.GltfPhysics3D";
+    static constexpr const char* kName = "haylen.GltfPhysics3D";
     using Storage = lua::physics3d::ScriptedHelper3D<haylen::physics3d::GltfPhysics3D>;
 };
 

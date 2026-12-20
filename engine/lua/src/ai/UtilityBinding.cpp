@@ -15,7 +15,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::ai::UtilityBinding::Scripted> {
-    static constexpr const char* name = "haylen.UtilitySelector";
+    static constexpr const char* kName = "haylen.UtilitySelector";
     using Storage = lua::ai::UtilityBinding::Scripted;
 };
 

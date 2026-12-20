@@ -122,12 +122,12 @@ class CollectionBinding final {
 namespace haylen::lua {
 
 template <> struct Type<lua::ui::CollectionBinding::Handle> {
-    static constexpr const char* name = "haylen.UiCollection";
+    static constexpr const char* kName = "haylen.UiCollection";
     using Storage = lua::ui::CollectionBinding::Handle;
 };
 
 template <> struct Type<lua::ui::CollectionBinding::CellHandle> {
-    static constexpr const char* name = "haylen.UiCell";
+    static constexpr const char* kName = "haylen.UiCell";
     using Storage = lua::ui::CollectionBinding::CellHandle;
 };
 

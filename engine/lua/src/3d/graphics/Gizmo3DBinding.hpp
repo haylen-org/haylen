@@ -17,7 +17,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::Gizmo3D> {
-    static constexpr const char* name = "haylen.Gizmo3D";
+    static constexpr const char* kName = "haylen.Gizmo3D";
     using Storage = std::shared_ptr<haylen::graphics3d::Gizmo3D>;
 };
 

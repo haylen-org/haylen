@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics::ExternalTexture> {
-    static constexpr const char* name = "haylen.ExternalTexture";
+    static constexpr const char* kName = "haylen.ExternalTexture";
     using Storage = std::shared_ptr<haylen::graphics::ExternalTexture>;
 };
 

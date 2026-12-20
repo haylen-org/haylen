@@ -14,12 +14,12 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::physics3d::ScriptedHelper3D<haylen::physics3d::Raycast3D>> {
-    static constexpr const char* name = "haylen.Raycast3D";
+    static constexpr const char* kName = "haylen.Raycast3D";
     using Storage = lua::physics3d::ScriptedHelper3D<haylen::physics3d::Raycast3D>;
 };
 
 template <> struct Type<lua::physics3d::ScriptedHelper3D<haylen::physics3d::ShapeCast3D>> {
-    static constexpr const char* name = "haylen.ShapeCast3D";
+    static constexpr const char* kName = "haylen.ShapeCast3D";
     using Storage = lua::physics3d::ScriptedHelper3D<haylen::physics3d::ShapeCast3D>;
 };
 

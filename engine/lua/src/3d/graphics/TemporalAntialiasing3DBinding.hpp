@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::TemporalAntialiasing3D> {
-    static constexpr const char* name = "haylen.TemporalAntialiasing3D";
+    static constexpr const char* kName = "haylen.TemporalAntialiasing3D";
     using Storage = std::shared_ptr<haylen::graphics3d::TemporalAntialiasing3D>;
 };
 

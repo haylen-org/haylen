@@ -13,12 +13,12 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::conversation::Conversation> {
-    static constexpr const char* name = "haylen.Conversation";
+    static constexpr const char* kName = "haylen.Conversation";
     using Storage = std::shared_ptr<haylen::conversation::Conversation>;
 };
 
 template <> struct Type<haylen::conversation::ConversationState> {
-    static constexpr const char* name = "haylen.ConversationState";
+    static constexpr const char* kName = "haylen.ConversationState";
     using Storage = std::shared_ptr<haylen::conversation::ConversationState>;
 };
 

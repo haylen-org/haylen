@@ -13,7 +13,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics3d::LensFlares3D> {
-    static constexpr const char* name = "haylen.LensFlares3D";
+    static constexpr const char* kName = "haylen.LensFlares3D";
     using Storage = std::shared_ptr<haylen::graphics3d::LensFlares3D>;
 };
 

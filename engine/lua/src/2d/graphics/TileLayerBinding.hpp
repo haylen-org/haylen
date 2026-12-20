@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::graphics2d::TileLayer> {
-    static constexpr const char* name = "haylen.TileLayer";
+    static constexpr const char* kName = "haylen.TileLayer";
     using Storage = std::shared_ptr<haylen::graphics2d::TileLayer>;
 };
 

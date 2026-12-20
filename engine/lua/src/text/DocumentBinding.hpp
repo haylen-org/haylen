@@ -14,7 +14,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::text::Document> {
-    static constexpr const char* name = "haylen.TextDocument";
+    static constexpr const char* kName = "haylen.TextDocument";
     using Storage = haylen::text::Document;
 };
 

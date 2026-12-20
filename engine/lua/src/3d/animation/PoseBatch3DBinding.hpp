@@ -13,7 +13,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::animation3d::PoseBatch3D> {
-    static constexpr const char* name = "haylen.PoseBatch3D";
+    static constexpr const char* kName = "haylen.PoseBatch3D";
     using Storage = std::shared_ptr<haylen::animation3d::PoseBatch3D>;
 };
 

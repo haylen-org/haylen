@@ -10,7 +10,7 @@ template <typename T> struct Type;
 
 template <typename T>
 concept Bound = requires {
-    { Type<T>::name } -> std::convertible_to<const char*>;
+    { Type<T>::kName } -> std::convertible_to<const char*>;
     typename Type<T>::Storage;
 };
 

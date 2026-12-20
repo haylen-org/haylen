@@ -28,22 +28,22 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::navigation2d::ScriptedGrid> {
-    static constexpr const char* name = "haylen.NavGrid";
+    static constexpr const char* kName = "haylen.NavGrid";
     using Storage = lua::navigation2d::ScriptedGrid;
 };
 
 template <> struct Type<haylen::navigation2d::DijkstraMap> {
-    static constexpr const char* name = "haylen.DijkstraMap";
+    static constexpr const char* kName = "haylen.DijkstraMap";
     using Storage = haylen::navigation2d::DijkstraMap;
 };
 
 template <> struct Type<haylen::navigation2d::FlowField> {
-    static constexpr const char* name = "haylen.FlowField";
+    static constexpr const char* kName = "haylen.FlowField";
     using Storage = haylen::navigation2d::FlowField;
 };
 
 template <> struct Type<haylen::navigation2d::HierarchicalPathfinder> {
-    static constexpr const char* name = "haylen.HierarchicalPathfinder";
+    static constexpr const char* kName = "haylen.HierarchicalPathfinder";
     using Storage = haylen::navigation2d::HierarchicalPathfinder;
 };
 

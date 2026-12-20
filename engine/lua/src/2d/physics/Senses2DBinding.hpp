@@ -37,17 +37,17 @@ template <typename Sense> struct ScriptedSense2D {
 namespace haylen::lua {
 
 template <> struct Type<lua::physics2d::ScriptedSenses2D> {
-    static constexpr const char* name = "haylen.Senses2D";
+    static constexpr const char* kName = "haylen.Senses2D";
     using Storage = std::shared_ptr<lua::physics2d::ScriptedSenses2D>;
 };
 
 template <> struct Type<lua::physics2d::ScriptedSense2D<haylen::physics2d::Sight2D>> {
-    static constexpr const char* name = "haylen.Sight2D";
+    static constexpr const char* kName = "haylen.Sight2D";
     using Storage = lua::physics2d::ScriptedSense2D<haylen::physics2d::Sight2D>;
 };
 
 template <> struct Type<lua::physics2d::ScriptedSense2D<haylen::physics2d::Hearing2D>> {
-    static constexpr const char* name = "haylen.Hearing2D";
+    static constexpr const char* kName = "haylen.Hearing2D";
     using Storage = lua::physics2d::ScriptedSense2D<haylen::physics2d::Hearing2D>;
 };
 

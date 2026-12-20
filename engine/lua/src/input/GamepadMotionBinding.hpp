@@ -77,7 +77,7 @@ class GamepadMotionBinding final {
 namespace haylen::lua {
 
 template <> struct Type<lua::input::GamepadMotionBinding::Request> {
-    static constexpr const char* name = "haylen.GamepadMotionRequest";
+    static constexpr const char* kName = "haylen.GamepadMotionRequest";
     using Storage = lua::input::GamepadMotionBinding::Request;
 };
 

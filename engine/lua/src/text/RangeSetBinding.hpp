@@ -13,7 +13,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::text::RangeSet> {
-    static constexpr const char* name = "haylen.RangeSet";
+    static constexpr const char* kName = "haylen.RangeSet";
     using Storage = std::shared_ptr<haylen::text::RangeSet>;
 };
 

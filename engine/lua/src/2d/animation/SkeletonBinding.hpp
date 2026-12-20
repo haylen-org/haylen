@@ -14,12 +14,12 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::animation2d::SkeletonData> {
-    static constexpr const char* name = "haylen.SkeletonData";
+    static constexpr const char* kName = "haylen.SkeletonData";
     using Storage = std::shared_ptr<haylen::animation2d::SkeletonData>;
 };
 
 template <> struct Type<haylen::animation2d::Skeleton> {
-    static constexpr const char* name = "haylen.Skeleton2D";
+    static constexpr const char* kName = "haylen.Skeleton2D";
     using Storage = std::shared_ptr<haylen::animation2d::Skeleton>;
 };
 

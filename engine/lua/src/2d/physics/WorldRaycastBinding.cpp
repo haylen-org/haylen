@@ -29,12 +29,12 @@
 namespace haylen::lua {
 
 template <> struct Type<haylen::physics2d::RayBatch> {
-    static constexpr const char* name = "haylen.RayBatch2D";
+    static constexpr const char* kName = "haylen.RayBatch2D";
     using Storage = haylen::physics2d::RayBatch;
 };
 
 template <> struct Type<haylen::physics2d::RayDebugDraw> {
-    static constexpr const char* name = "haylen.RayDebugDraw";
+    static constexpr const char* kName = "haylen.RayDebugDraw";
     using Storage = haylen::physics2d::RayDebugDraw;
 };
 

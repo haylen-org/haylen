@@ -14,12 +14,12 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::input::InputRecording> {
-    static constexpr const char* name = "haylen.InputRecording";
+    static constexpr const char* kName = "haylen.InputRecording";
     using Storage = std::shared_ptr<haylen::input::InputRecording>;
 };
 
 template <> struct Type<haylen::input::InputPlayback> {
-    static constexpr const char* name = "haylen.InputPlayback";
+    static constexpr const char* kName = "haylen.InputPlayback";
     using Storage = std::shared_ptr<haylen::input::InputPlayback>;
 };
 
