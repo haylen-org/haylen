@@ -156,23 +156,23 @@ storage::ResumeState& StoragePlugin::getNavigationState() {
 }
 
 // The expiry keeps only a weak reference, so the writes go once the hold ended, whenever the provider lets the expiry go.
-void StoragePlugin::AwayWrites::hold(platform::BackgroundHoldsClient holds, HaylenOwner owner, const std::shared_ptr<AwayWrites>& self) {
+void StoragePlugin::AwayWrites::hold(platform::BackgroundHoldsClient holds, HaylenOwner holder, const std::shared_ptr<AwayWrites>& self) {
     if (!holds.isPresent()) {
         return;
     }
 
     // clang-format off
     const HaylenCallback expired = core::ContractCallback::make<platform::BackgroundHoldsClient::Expired>([weak = std::weak_ptr<AwayWrites>(self)](const platform::BackgroundHoldsClient::Expired&) {
-        if (const std::shared_ptr<AwayWrites> writes = weak.lock()) {
-            writes->expire();
+        if (const std::shared_ptr<AwayWrites> pending = weak.lock()) {
+            pending->expire();
         }
     });
     // clang-format on
 
     try {
-        const platform::BackgroundHoldClient hold = holds.hold(expired, {.owner = owner, .reason = kHoldReason});
+        const platform::BackgroundHoldClient granted = holds.hold(expired, {.owner = holder, .reason = kHoldReason});
         const std::scoped_lock lock(mutex);
-        held = hold;
+        held = granted;
     } catch (const core::ContractError& error) {
         core::Log::warning("The system gave the app no time in the background, so the writes of the storage may halt with it until it comes back. {}", error.what());
     }

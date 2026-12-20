@@ -47,7 +47,7 @@ class StoragePlugin final : public core::Plugin {
     class AwayWrites final {
       public:
         // Takes the hold where the platform provides holds, and logs why the writes go on without one when the system refuses it.
-        void hold(platform::BackgroundHoldsClient holds, HaylenOwner owner, const std::shared_ptr<AwayWrites>& self);
+        void hold(platform::BackgroundHoldsClient holds, HaylenOwner holder, const std::shared_ptr<AwayWrites>& self);
         void add(std::string_view name, core::TaskHandle task);
 
         // Ends the hold once the writes finished, which the I/O pool calls after them.
