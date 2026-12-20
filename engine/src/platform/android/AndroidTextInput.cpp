@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/NativeWindow.hpp"
@@ -11,7 +12,7 @@
 
 namespace haylen::platform {
 
-bool AndroidTextInput::editing = false;
+std::uint64_t AndroidTextInput::edited = kKeyboardField;
 
 TextInput& AndroidTextInput::getShared() {
     static AndroidTextInput& input = *new AndroidTextInput();
@@ -20,12 +21,12 @@ TextInput& AndroidTextInput::getShared() {
 
 void AndroidTextInput::edit(const Field& value) {
     JavaBridge::editText(toJson(value).dump(-1, ' ', false, core::Json::error_handler_t::replace));
-    editing = value.id != kKeyboardField;
+    edited = value.id;
 }
 
 void AndroidTextInput::finish() {
     JavaBridge::finishText();
-    editing = false;
+    edited = kKeyboardField;
 }
 
 // Only the autofill service of the system reads the fields on the screen, since Android opens the keyboard outside a tap of the person as well.
@@ -43,7 +44,12 @@ void AndroidTextInput::submitForm(std::uint64_t) {
     JavaBridge::submitForm();
 }
 
+// The menu pastes through the hidden field that edits, so it shows only for the field that edits.
 void AndroidTextInput::showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) {
+    if (field == kKeyboardField || field != edited) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "Android shows the edit menu only for the field that edits, which the system pastes into, so the UI shows its own for this field.");
+    }
+
     const float scale = NativeWindow::getScale();
     core::Json numbers = core::Json::array();
     for (const EditCommand command : commands) {

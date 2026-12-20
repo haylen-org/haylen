@@ -79,6 +79,11 @@ final class HaylenEditText extends EditText {
         return editing && value.optLong("id") == field && getInputType() == inputType(value) && getImeOptions() == imeOptions(value);
     }
 
+    // Whether this editor edits the field with the id.
+    boolean editsField(long id) {
+        return editing && field == id;
+    }
+
     // Takes a field that starts editing while the input method serves another view, which ignores every change of this one. So the keyboard, the return key, the text and the selection are all in place when the editor takes the focus, and the input method starts once, on the field as it is.
     void start(JSONObject value) {
         field = value.optLong("id");
