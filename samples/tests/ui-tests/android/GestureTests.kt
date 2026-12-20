@@ -72,8 +72,7 @@ class GestureTests : TestProjectCase() {
         val slider = reveal { device.findObject(By.clazz("android.widget.SeekBar")) }.visibleBounds
         drag(Point(slider.centerX(), slider.centerY()), DRAG / 2, DRAG / 2)
         waitForStart("The slider moved to ")
-        waitFor(decision("claim of volume \\(claimed\\)"))
-        expectQuiet(decision("scrollVertical of list"))
+        expectNewestDecision("claim of volume \\(claimed\\)")
         val stayed = device.findObject(By.clazz("android.widget.SeekBar"))?.visibleBounds
         assertTrue("The list scrolls under the finger of the slider.", stayed != null && abs(stayed.top - slider.top) <= 1)
     }
@@ -83,8 +82,7 @@ class GestureTests : TestProjectCase() {
     fun theStickKeepsItsFingerPastItsCircle() {
         val caption = reveal { element(STICK_CAPTION) }.visibleBounds
         drag(stickOf(caption), DRAG, -DRAG)
-        waitFor(decision("claim of listStick \\(claimed\\)"))
-        expectQuiet(decision("scrollVertical of list"))
+        expectNewestDecision("claim of listStick \\(claimed\\)")
         val stayed = element(STICK_CAPTION)?.visibleBounds
         assertTrue("The list scrolls under the finger of the stick.", stayed != null && abs(stayed.top - caption.top) <= 1)
         saveScreenshot("gestures-stick-kept")
@@ -103,9 +101,27 @@ class GestureTests : TestProjectCase() {
         assertNull("The line \"$label\" came.", element(label))
     }
 
-    private fun expectQuiet(pattern: Pattern) {
+    // Waits until the newest decision of the readout, its top line, matches the pattern, and checks that no later decision, such as a scroll of the list, takes its place. The readout keeps the decisions of the drags that brought the node into view, so only its top line tells who took the finger.
+    private fun expectNewestDecision(pattern: String) {
+        val expected = decision(pattern)
+        waitUntil("The newest decision of the arena reads \"${newestDecision()}\" instead of \"$pattern\".") { expected.matcher(newestDecision()).matches() }
         Thread.sleep(QUIET)
-        assertNull("A line that matches \"$pattern\" came.", element(pattern))
+        val newest = newestDecision()
+        assertTrue("A later decision of the arena, \"$newest\", took the finger.", expected.matcher(newest).matches())
+    }
+
+    // The top line of the readout of the arena, which shows the newest decision first.
+    private fun newestDecision(): String {
+        val lines = decision(".*")
+        var newest: Pair<Int, String>? = null
+        for (node in device.findObjects(By.desc(lines)) + device.findObjects(By.text(lines))) {
+            val top = shownBounds(node)?.top ?: continue
+            val label = labelOf(node) ?: continue
+            if (newest == null || top < newest.first) {
+                newest = top to label
+            }
+        }
+        return newest?.second ?: ""
     }
 
     // The size of a unit of the UI in pixels of the screen, which the first tile of the shelves, 180 units wide, tells while it shows as the test opens.
