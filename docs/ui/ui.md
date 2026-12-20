@@ -1094,6 +1094,8 @@ Two kinds build on the collection and add a header of columns above the rows. Ev
 
 A [`dataGrid`](../lua-api/ui.md#uidatagridproperties) shows the list of the app, which it gives with `setItems` or `setPages` as it gives a collection its items. So it scales like a collection, and a change of the list crosses into the engine only for the items it touches. A press on a sortable title reports `sort` and orders nothing. The app keeps the order of its data, sorts its own list, sets it again and tells the header which column and direction it shows. A grid over a server that sorts on its side asks for the pages in the new order the same way.
 
+The person also filters, resizes and moves the columns and edits the cells of editable columns in place, and each change reports an event, so the app filters and changes its own list the same way. Pinned columns stay at the start of every row while the others scroll sideways.
+
 ```lua
 local ui = require('haylen.ui')
 

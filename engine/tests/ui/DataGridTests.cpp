@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -36,7 +38,7 @@ class DataGridTest : public ::testing::Test, public test::UiFixture {
         std::vector<CollectionItems::Item> rows(count);
         for (std::size_t index = 0; index < count; ++index) {
             const std::string number = std::to_string(index + 1);
-            rows[index] = {.id = "f" + number, .type = {}, .fields = {{"name", "File " + number}, {"size", index + 1}, {"kind", "Text"}}};
+            rows[index] = {.id = "f" + number, .type = {}, .fields = {{"name", "File " + number}, {"size", index + 1}, {"kind", "Text"}, {"a", "A" + number}, {"b", "B" + number}, {"done", false}}};
         }
 
         auto source = std::make_shared<CollectionItems>();
@@ -50,6 +52,24 @@ class DataGridTest : public ::testing::Test, public test::UiFixture {
     [[nodiscard]] math::Vec2 getTitle(const Gui& gui, float x) {
         const math::Rect grid = getBounds(gui, "grid");
         return {grid.x + x, grid.y + getMetric(Theme::Metric::ListRowHeight) * 0.375F};
+    }
+
+    // The middle of a column of a row, from the left of the grid.
+    [[nodiscard]] math::Vec2 getCell(const Gui& gui, Collection& grid, std::size_t index, float x) {
+        const CollectionCell* cell = grid.findCell(index);
+        EXPECT_NE(cell, nullptr);
+        return {getBounds(gui, "grid").x + x, cell == nullptr ? 0.0F : cell->getRoot().getBounds().getCenter().y};
+    }
+
+    [[nodiscard]] core::Json getProperty(const Gui& gui, const std::string& name) {
+        const std::optional<core::Json> properties = gui.getProperties("grid");
+        EXPECT_TRUE(properties.has_value());
+        return properties ? properties->at(name) : core::Json();
+    }
+
+    // Counts the events of a node by the id of the node and the name of the event, such as `grid:sort`.
+    [[nodiscard]] std::size_t countEvents(std::string_view name) const {
+        return static_cast<std::size_t>(std::ranges::count(getEventNames(), name));
     }
 
     [[nodiscard]] std::string problem(const std::string& grid) {
@@ -177,6 +197,151 @@ TEST_F(DataGridTest, ScrollsOneHundredThousandRowsWithoutAllocating) {
     EXPECT_GT(grid.getScrollOffset(), 4000.0);
 }
 
+TEST_F(DataGridTest, ScrollsTheColumnsOfTheBodySidewaysWhileThePinnedOnesStay) {
+    // clang-format off
+    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "prefetch": 0, "columns": [{"key": "name", "text": "Name", "width": 160, "pin": "start"},
+        {"key": "a", "text": "Alpha", "width": 200}, {"key": "b", "text": "Beta", "width": 200}, {"key": "kind", "text": "Kind", "width": 200}]})");
+    // clang-format on
+    Collection& grid = gui->getCollection("grid");
+    show(grid, 20);
+    const float pinned = findDrawnText(getUi(), "File 1").origin.x;
+    const float cell = findDrawnText(getUi(), "A1").origin.x;
+    const float title = findDrawnText(getUi(), "Alpha").origin.x;
+
+    wheel(getCell(*gui, grid, 2, 300.0F), 0.0F, -100.0F, true);
+    frames(30);
+    EXPECT_NEAR(findDrawnText(getUi(), "File 1").origin.x, pinned, 0.5F);
+    EXPECT_NEAR(cell - findDrawnText(getUi(), "A1").origin.x, 100.0F, 0.5F);
+    EXPECT_NEAR(title - findDrawnText(getUi(), "Alpha").origin.x, 100.0F, 0.5F);
+
+    // The body scrolls until its last column ends at the end of the grid, 600 units of columns in 240 units of body.
+    wheel(getCell(*gui, grid, 2, 300.0F), 0.0F, -5000.0F, true);
+    frames(60);
+    EXPECT_NEAR(cell - findDrawnText(getUi(), "B1").origin.x, 160.0F, 0.5F);
+}
+
+TEST_F(DataGridTest, ResizesAndMovesAColumnFromItsTitle) {
+    auto gui = mountGrid();
+    Collection& grid = gui->getCollection("grid");
+    show(grid, 20);
+
+    // The handle at the end of the title of "size" lies on the edge between "size" and "kind".
+    drag(getTitle(*gui, 250.0F), getTitle(*gui, 290.0F));
+    frames(3);
+    EXPECT_EQ(findLastEvent("resizeColumn").value, (core::Json{{"column", "size"}, {"width", 140}}));
+    EXPECT_EQ(getProperty(*gui, "columns").at(1).at("width"), 140);
+    EXPECT_NEAR(findDrawnText(getUi(), "Kind").origin.x - getBounds(*gui, "grid").x, 270.0F + getUi().getTheme().getLength(Theme::Length::SpaceMedium), 0.5F);
+
+    // A title dragged past the middle of the others lands after them, and a short press still sorts.
+    clearEvents();
+    drag(getTitle(*gui, 65.0F), getTitle(*gui, 390.0F));
+    frames(3);
+    EXPECT_EQ(findLastEvent("moveColumn").value, (core::Json{{"column", "name"}, {"index", 3}}));
+    EXPECT_EQ(countEvents("grid:sort"), 0U);
+    const core::Json columns = getProperty(*gui, "columns");
+    EXPECT_EQ(columns.at(0).at("key"), "size");
+    EXPECT_EQ(columns.at(2).at("key"), "name");
+    const float kind = findDrawnText(getUi(), "Text").origin.x - getBounds(*gui, "grid").x;
+    EXPECT_GT(kind, 140.0F);
+    EXPECT_LT(kind, 270.0F);
+}
+
+TEST_F(DataGridTest, ReportsTheTextOfTheFilterOfAColumn) {
+    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "columns": [{"key": "name", "text": "Name", "filterable": true}, {"key": "kind", "text": "Kind"}]})");
+    Collection& grid = gui->getCollection("grid");
+    show(grid, 20);
+    const float titles = getMetric(Theme::Metric::ListRowHeight) * 0.75F;
+    const float filters = getMetric(Theme::Metric::ControlHeight) + getUi().getTheme().getLength(Theme::Length::SpaceSmall);
+    const math::Rect area = getBounds(*gui, "grid");
+
+    // The filters take a band under the titles, so the rows start under it.
+    const CollectionCell* first = grid.findCell(0);
+    ASSERT_NE(first, nullptr);
+    EXPECT_NEAR(first->getRoot().getBounds().y, area.y + titles + filters, 0.5F);
+
+    click({area.x + 100.0F, area.y + titles + filters * 0.5F});
+    frames(2);
+    type(U"ab");
+    frames(2);
+    EXPECT_EQ(findLastEvent("filter").value, (core::Json{{"column", "name"}, {"text", "ab"}}));
+    EXPECT_EQ(getProperty(*gui, "filters"), (core::Json{{"name", "ab"}}));
+}
+
+TEST_F(DataGridTest, EditsTextNumberChoiceAndCheckCellsInPlace) {
+    // clang-format off
+    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "selection": "single", "columns": [{"key": "name", "text": "Name", "editable": true},
+        {"key": "size", "text": "Size", "type": "number", "editable": true, "width": 100}, {"key": "kind", "text": "Kind", "type": "choice", "options": ["Text", "Image"], "editable": true, "width": 100},
+        {"key": "done", "text": "Done", "type": "check", "editable": true, "width": 50}]})");
+    // clang-format on
+    Collection& grid = gui->getCollection("grid");
+    show(grid, 20);
+
+    // A press on a check cell turns it at once and selects nothing.
+    click(getCell(*gui, grid, 0, 375.0F));
+    frames();
+    const core::Json checked = findLastEvent("edit").value;
+    EXPECT_EQ(checked.at("item"), "f1");
+    EXPECT_EQ(checked.at("index"), 1);
+    EXPECT_EQ(checked.at("column"), "done");
+    EXPECT_EQ(checked.at("checked"), true);
+    EXPECT_EQ(countEvents("grid:select"), 0U);
+
+    // The first press selects the row and the second edits the cell with its text selected, and return reports the text.
+    click(getCell(*gui, grid, 1, 75.0F));
+    frames();
+    EXPECT_EQ(findLastEvent("select").value.at("index"), 2);
+    click(getCell(*gui, grid, 1, 75.0F));
+    frames(2);
+    type(U"Notes");
+    key(input::Key::Enter);
+    frames(2);
+    EXPECT_EQ(findLastEvent("edit").value.at("text"), "Notes");
+
+    // A number column reports a number, and one that does not read stays open until escape drops it.
+    click(getCell(*gui, grid, 1, 200.0F));
+    frames(2);
+    type(U"25");
+    key(input::Key::Enter);
+    frames(2);
+    EXPECT_EQ(findLastEvent("edit").value.at("number"), 25);
+
+    const std::size_t edits = countEvents("grid:edit");
+    click(getCell(*gui, grid, 1, 200.0F));
+    frames(2);
+    type(U"a");
+    key(input::Key::Enter);
+    key(input::Key::Escape);
+    frames(2);
+    EXPECT_EQ(countEvents("grid:edit"), edits);
+
+    // A choice column opens its options on the cell, and a press on one reports it.
+    click(getCell(*gui, grid, 1, 300.0F));
+    frames(3);
+    click(findDrawnText(getUi(), "Image").origin + math::Vec2{4.0F, 4.0F});
+    frames(2);
+    EXPECT_EQ(findLastEvent("edit").value.at("text"), "Image");
+}
+
+TEST_F(DataGridTest, SelectsSingleCellsAndMovesAlongThemWithTheArrows) {
+    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "selection": "single", "selectionUnit": "cell", "columns": [{"key": "name", "text": "Name"}, {"key": "size", "text": "Size", "width": 100}, {"key": "kind", "text": "Kind"}]})");
+    Collection& grid = gui->getCollection("grid");
+    show(grid, 20);
+
+    click(getCell(*gui, grid, 0, 200.0F));
+    frames();
+    EXPECT_EQ(findLastEvent("select").value.at("column"), "size");
+    EXPECT_EQ(findLastEvent("select").value.at("index"), 1);
+    EXPECT_EQ(getProperty(*gui, "selectedColumn"), "size");
+
+    // After a press the first arrow only shows the ring, and the next one moves it to the next cell.
+    key(input::Key::Right);
+    key(input::Key::Right);
+    key(input::Key::Enter);
+    frames();
+    EXPECT_EQ(findLastEvent("select").value.at("column"), "kind");
+    EXPECT_EQ(getProperty(*gui, "selectedColumn"), "kind");
+}
+
 TEST_F(DataGridTest, ReportsProblemsOfTheColumnsAndTheSort) {
     EXPECT_EQ(problem(R"({"kind": "dataGrid"})"), "The property \"columns\" of a \"dataGrid\" must hold at least one column.");
     EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"text": "Name"}]})"), "The property \"columns\" of a \"dataGrid\" must hold objects with a non-empty string key.");
@@ -186,6 +351,16 @@ TEST_F(DataGridTest, ReportsProblemsOfTheColumnsAndTheSort) {
     EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "align": "left"}]})"), "The property \"columns\" of a \"dataGrid\" has an \"align\" other than \"start\", \"center\" or \"end\".");
     EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a"}], "sortColumn": "b"})"), "The property \"sortColumn\" of a \"dataGrid\" names the column \"b\", which \"columns\" does not hold.");
     EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "size": 3}]})"), "Unknown key \"size\" in \"dataGrid.columns\".");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "pin": "start"}]})"), "The property \"columns\" of a \"dataGrid\" pins the column \"a\", which needs a width.");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "width": 9, "pin": "left"}]})"), "The property \"columns\" of a \"dataGrid\" has a \"pin\" other than \"start\" or \"none\".");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "type": "date"}]})"), "The property \"columns\" of a \"dataGrid\" has a \"type\" other than \"text\", \"number\", \"check\" or \"choice\".");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "type": "choice"}]})"), "The property \"columns\" of a \"dataGrid\" gives the choice column \"a\" no options.");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "options": ["x"]}]})"), "The property \"columns\" of a \"dataGrid\" gives options to the column \"a\", which is not a choice column.");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "editable": 1}]})"), "The property \"columns\" of a \"dataGrid\" gives \"editable\" a value that is not a boolean.");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "minWidth": -2}]})"), "The property \"columns\" of a \"dataGrid\" has a minimum width that is not a number from 0 to 10000.");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a"}], "filters": {"a": "x"}})"), "The property \"filters\" of a \"dataGrid\" names the column \"a\", which is not a filterable column.");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a", "filterable": true}], "filters": {"a": 3}})"), "The property \"filters\" of a \"dataGrid\" gives the column \"a\" a filter that is not a string.");
+    EXPECT_EQ(problem(R"({"kind": "dataGrid", "columns": [{"key": "a"}], "selectedColumn": "b"})"), "The property \"selectedColumn\" of a \"dataGrid\" names the column \"b\", which \"columns\" does not hold.");
 }
 
 } // namespace haylen::ui

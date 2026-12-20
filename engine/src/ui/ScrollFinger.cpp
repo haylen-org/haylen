@@ -9,7 +9,8 @@
 
 namespace haylen::ui {
 
-bool ScrollFinger::follow(Context& context, Scroller& scroller, ImGuiID id, const math::Rect& bounds, bool horizontal, bool underPointer) {
+bool ScrollFinger::follow(Context& context, Scroller& scroller, ImGuiID id, const math::Rect& bounds, bool horizontal, bool underPointer, bool rightToLeft) {
+    mirrored = rightToLeft && horizontal;
     ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
     const ScrollArbiter::Press& press = arbiter.getPress();
     bool held = false;
@@ -27,7 +28,7 @@ bool ScrollFinger::follow(Context& context, Scroller& scroller, ImGuiID id, cons
     }
 
     if (dragging && press.down) {
-        scroller.drag(-static_cast<double>(horizontal ? press.motion.x : press.motion.y), context.getDeltaSeconds());
+        scroller.drag(toOffset(horizontal ? press.motion.x : press.motion.y), context.getDeltaSeconds());
         return held;
     }
 
@@ -60,10 +61,14 @@ bool ScrollFinger::take(Context& context, Scroller& scroller, ImGuiID id, const 
     dragging = true;
 
     const ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
-    const double travelled = -static_cast<double>(arbiter.getDragTravel(horizontal));
-    const double moved = -static_cast<double>(horizontal ? arbiter.getPress().motion.x : arbiter.getPress().motion.y);
+    const double travelled = toOffset(arbiter.getDragTravel(horizontal));
+    const double moved = toOffset(horizontal ? arbiter.getPress().motion.x : arbiter.getPress().motion.y);
     scroller.grab(travelled, moved, context.getDeltaSeconds());
     return true;
+}
+
+double ScrollFinger::toOffset(float fingerMotion) const noexcept {
+    return mirrored ? static_cast<double>(fingerMotion) : -static_cast<double>(fingerMotion);
 }
 
 } // namespace haylen::ui
