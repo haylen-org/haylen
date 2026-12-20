@@ -949,6 +949,31 @@ C++ code sees the same lifecycle through the engine.
 
 An object that registers listeners in C++ keeps a `core::LifetimeSource` as a member and passes its `Lifetime` as the `owner` of each registration. The lifetime ends when the source ends or is destroyed, and from then on a signal, the event bus, the bridge, the timers and the tweens drop what the owner registered the next time it would run, and the UI plugin unmounts the GUIs that `UiPlugin::mount` mounted for it at its next update, so nothing runs for an owner that is gone. A `Scene::getLifetime()` ends when the scene unloads, and a scene that loads again gives a new one. A `Lifetime` made without a source belongs to no owner and never ends. Copying a lifetime allocates nothing, and any thread may read it. A Lua owner has a lifetime too, which ends when the owner is released or collected, so the native parts of a binding take it as their owner.
 
+Something that must act the moment an owner ends, rather than the next time it would run, hears the end with `Lifetime::onEnd`, such as an asset load that fails as soon as its cancellation ends. The action runs once, on the thread that ends the lifetime, after the actions added before it, and outside any lock, so it may add actions or end other owners. It returns a `core::Connection` that removes the action before the end and that skips it while it is blocked. An action added to a lifetime that already ended runs at once on the calling thread, and a lifetime without an owner never runs one. The list of actions is made only on the first `onEnd`, so a lifetime that nothing waits for allocates nothing. The owners of the plugin contract that the service `haylen.core.Lifetimes` makes end through the same actions. An action must not let an exception escape, since the end of a lifetime cannot fail, and an action that runs on another thread posts its work to the frame thread with `JobSystem::postToFrame`.
+
+```cpp
+#include <functional>
+#include <utility>
+
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+
+class Transfer final {
+  public:
+    Transfer(haylen::core::JobSystem& jobs, const haylen::core::Lifetime& cancellation, std::function<void()> stop) {
+        ending = cancellation.onEnd([&jobs, stop = std::move(stop)] { jobs.postToFrame(stop); });
+    }
+
+    ~Transfer() {
+        ending.disconnect();
+    }
+
+  private:
+    haylen::core::Connection ending;
+};
+```
+
 What finishes once takes an owner the same way and never calls back after it ended: the asynchronous loads and reads of `assets::Manager`, `loadAsync`, `textureAsync`, `bytesAsync` and `acquireAsync`, the reads and the captures of `graphics::Device`, and the tasks and completions of `JobSystem`. `Lifetime::guard` wraps any other callback so that it runs only while the lifetime lasts. The registries that return a `core::Connection` take an owner as well, and an entry whose owner ended reads as absent and leaves the next time its registry uses it: the sources of packs of `ContentManager::addPackSource`, the commands of `debug::Console::addCommand`, the handlers of `platform::Bridge::registerHandler`, the drawers and monitors of `DebugPlugin` and the text effects of `text::RichTextRegistry::registerEffect`.
 
 ```cpp

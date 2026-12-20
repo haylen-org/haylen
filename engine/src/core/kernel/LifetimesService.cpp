@@ -55,9 +55,9 @@ HaylenOwner LifetimesService::create(const LifetimesClient::Options& options) {
     return owner;
 }
 
-// The actions run once the lock is released, so an action that registers or ends another owner reaches the service again, and the owners made under the owner end after it.
+// The source ends once the lock is released, so an action that its lifetime runs may register or end another owner through the service, and the owners made under the owner end after it.
 void LifetimesService::end(HaylenOwner target) noexcept {
-    std::vector<std::function<void()>> actions;
+    std::unique_ptr<LifetimeSource> source;
     std::vector<HaylenOwner> children;
     {
         const std::scoped_lock lock(mutex);
@@ -67,18 +67,13 @@ void LifetimesService::end(HaylenOwner target) noexcept {
         }
 
         Slot& slot = slots[*index];
-        slot.source->end();
-        slot.source.reset();
+        source = std::move(slot.source);
         ++slot.generation;
-        actions = std::exchange(slot.actions, {});
         children = std::exchange(slot.children, {});
         vacant.push_back(*index);
     }
 
-    for (const std::function<void()>& action : actions) {
-        action();
-    }
-
+    source->end();
     for (const HaylenOwner child : children) {
         end(child);
     }
@@ -104,17 +99,8 @@ Lifetime LifetimesService::toLifetime(HaylenOwner owner) const {
 }
 
 void LifetimesService::onEnd(HaylenOwner owner, std::function<void()> action) {
-    if (owner == 0) {
-        return;
-    }
-
-    const std::scoped_lock lock(mutex);
-    const std::optional<std::size_t> index = locate(owner);
-    if (!index) {
-        throw stale();
-    }
-
-    slots[*index].actions.push_back(std::move(action));
+    const Lifetime lifetime = toLifetime(owner);
+    lifetime.onEnd(std::move(action));
 }
 
 // The callback is released right after it runs, or with the service when the process ends before its owner.

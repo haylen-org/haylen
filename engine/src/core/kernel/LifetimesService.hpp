@@ -44,7 +44,6 @@ class LifetimesService final : public LifetimesProvider {
         std::uint32_t generation = 0;
         std::unique_ptr<LifetimeSource> source;
         std::vector<HaylenOwner> children;
-        std::vector<std::function<void()>> actions;
     };
 
     [[nodiscard]] static HaylenOwner encode(std::size_t index, std::uint32_t generation) noexcept;
