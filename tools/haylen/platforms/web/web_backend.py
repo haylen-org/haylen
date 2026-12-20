@@ -56,15 +56,15 @@ class WebBackend(PlatformBackend):
         )
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.CHECK})
         return PlatformDescription(
-            WebBackend.NAME,
-            Contract.BACKEND,
-            WebBackend.VERSION,
-            (target,),
-            operations,
-            ("cmake", "ninja", "Emscripten"),
-            MappingProxyType({}),
-            WebContributions.parts(),
-            WebContributions.sections(),
+            name=WebBackend.NAME,
+            contract=Contract.BACKEND,
+            version=WebBackend.VERSION,
+            targets=(target,),
+            operations=operations,
+            tools=("cmake", "ninja", "Emscripten"),
+            contribution_types=MappingProxyType({}),
+            plugin_parts=WebContributions.parts(),
+            override_sections=WebContributions.sections(),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:
@@ -72,7 +72,7 @@ class WebBackend(PlatformBackend):
 
     def check_environment(self, target: Target) -> EnvironmentReport:
         """Needs CMake and Ninja to link a runtime. Emscripten installs on the first build that links one."""
-        return EnvironmentReport((BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), ())
+        return EnvironmentReport(tools=(BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), problems=())
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         """Generates the site project, after the staged package of a C++ app in Debug, or the protected release with its bootstrap in Release, which the content tool builds every time, since the keys of the app are no input of the preparation."""
@@ -111,11 +111,11 @@ class WebBackend(PlatformBackend):
         site.assemble(page_runtime, release, release_files)
         if release is not None:
             site.minify()
-        components = tuple(ProductComponent(project.target, folders.products / "haylen.wasm", "runtime") for project in resolved.projects)
+        components = tuple(ProductComponent(target=project.target, path=folders.products / "haylen.wasm", kind="runtime") for project in resolved.projects)
         auxiliary = ()
         if release is not None:
             auxiliary = (SymbolFiles.place(folders.symbols, runtime.symbol_files(folders)),)
-        return BuildProduct(prepared, folders.products, "site", components, auxiliary)
+        return BuildProduct(prepared=prepared, path=folders.products, kind="site", components=components, auxiliary=auxiliary)
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         return WebVerifier(self.context).verify(product)

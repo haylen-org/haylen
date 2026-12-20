@@ -40,6 +40,6 @@ class AndroidNdk:
         sdk = self.sdk.find()
         candidate = sdk / "ndk" / AndroidNdk.VERSION if sdk else None
         if candidate is not None and candidate.is_dir():
-            return ToolStatus("Android NDK", ToolStatus.Role.HOST, AndroidNdk.VERSION, candidate, None, AndroidNdk.PACKAGE)
+            return ToolStatus(name="Android NDK", role=ToolStatus.Role.HOST, version=AndroidNdk.VERSION, path=candidate, problem=None, package=AndroidNdk.PACKAGE)
         problem = f"The Android NDK {AndroidNdk.VERSION} is not installed. Install it with \"sdkmanager '{AndroidNdk.PACKAGE}'\"."
-        return ToolStatus("Android NDK", ToolStatus.Role.HOST, None, None, problem, AndroidNdk.PACKAGE)
+        return ToolStatus(name="Android NDK", role=ToolStatus.Role.HOST, version=None, path=None, problem=problem, package=AndroidNdk.PACKAGE)

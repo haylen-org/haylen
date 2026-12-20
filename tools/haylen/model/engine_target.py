@@ -6,7 +6,7 @@ from haylen.model.capability import Capability
 from haylen.model.target import Target
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class EngineTarget:
     """A target that an engine port compiles the engine for: the target itself, the C++ runtime it links, its graphics APIs, the shader languages of their devices and the capabilities of the system that the engine uses there."""
 

@@ -54,7 +54,7 @@ class WebVerifier:
                 for path in sorted(site.rglob("*.zip"))
             ]
             checks += WebVerifier.symbols(product, self.context.environment)
-        return VerificationReport(tuple(checks))
+        return VerificationReport(checks=tuple(checks))
 
     @staticmethod
     def symbols(product: BuildProduct, environment: Mapping[str, str]) -> list[VerificationCheck]:

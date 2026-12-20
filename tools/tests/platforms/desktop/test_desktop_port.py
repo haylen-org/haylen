@@ -64,7 +64,9 @@ class DesktopPortTest:
         folder.begin()
         folder.slice_folder("linux-x86_64")
         manifest = folder.save(DesktopPortTest.slice_of("x86_64", "gnu"), ())
-        target = Target("linux", "linux", TargetEnvironment.HOST, MappingProxyType({"x86_64": "x86_64-linux-gnu"}), "clang", "2.39")
+        target = Target(
+            name="linux", system="linux", environment=TargetEnvironment.HOST, architectures=MappingProxyType({"x86_64": "x86_64-linux-gnu"}), toolchain="clang", minimum_system_version="2.39"
+        )
         with pytest.raises(IncompatibleSdkError, match=re.escape('is built for the interface "x86_64-linux-gnu" with "gnu", and the target needs "x86_64-linux-gnu" with "clang".')):
             SdkSelector((manifest,), ToolingFixture.REVISION).select(target, Configuration.RELEASE, None, ())
 
@@ -93,10 +95,10 @@ class DesktopPortTest:
         folder = SdkFolder(tmp_path / "sdk", "desktop", "1.0.0", ToolingFixture.REVISION, Configuration.RELEASE)
         folder.begin()
         folder.slice_folder("linux-x86_64")
-        folder.save(DesktopPortTest.slice_of("x86_64"), (HostTool("haylen-content", "linux", "x86_64", "linux-x86_64/bin/haylen-content"),))
+        folder.save(DesktopPortTest.slice_of("x86_64"), (HostTool(name="haylen-content", system="linux", architecture="x86_64", path="linux-x86_64/bin/haylen-content"),))
         folder.begin()
         folder.slice_folder("linux-arm64")
-        manifest = folder.save(DesktopPortTest.slice_of("arm64"), (HostTool("haylen-content", "linux", "arm64", "linux-arm64/bin/haylen-content"),))
+        manifest = folder.save(DesktopPortTest.slice_of("arm64"), (HostTool(name="haylen-content", system="linux", architecture="arm64", path="linux-arm64/bin/haylen-content"),))
         assert [entry.architectures for entry in manifest.slices] == [("x86_64",), ("arm64",)]
         assert [tool.architecture for tool in manifest.host_tools] == ["x86_64", "arm64"]
 

@@ -28,11 +28,11 @@ class WebPort(EnginePort):
     TOOLS = ("cmake", "ninja", "Emscripten", "haylen-shaderc")
 
     def describe(self) -> PortDescription:
-        return PortDescription(WebPort.NAME, Contract.ENGINE_PORT, WebPort.VERSION, (WebPlatform.ENGINE,), WebPort.TOOLS, (), frozenset())
+        return PortDescription(name=WebPort.NAME, contract=Contract.ENGINE_PORT, version=WebPort.VERSION, targets=(WebPlatform.ENGINE,), tools=WebPort.TOOLS, host_tools=(), operations=frozenset())
 
     def check_environment(self, target: str) -> EnvironmentReport:
         """Needs CMake and Ninja on the path. Emscripten installs on the first build, so its absence is no problem here."""
-        return EnvironmentReport((BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), ())
+        return EnvironmentReport(tools=(BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), problems=())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         architectures = request.architectures or (WebPlatform.ARCHITECTURE,)

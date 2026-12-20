@@ -32,10 +32,10 @@ class PathTool:
         """Tells whether the tool is on the path and its version, which the first line of `--version` names, or why it does not answer."""
         found = self.find()
         if found is None:
-            return ToolStatus(self.name, ToolStatus.Role.HOST, None, None, f'The command "{self.name}" was not found. {self.install}')
+            return ToolStatus(name=self.name, role=ToolStatus.Role.HOST, version=None, path=None, problem=f'The command "{self.name}" was not found. {self.install}')
         try:
             answer = process.attempt([found, "--version"], seconds=PathTool.VERSION_SECONDS)
         except HaylenError as error:
-            return ToolStatus(self.name, ToolStatus.Role.HOST, None, found, error.message)
+            return ToolStatus(name=self.name, role=ToolStatus.Role.HOST, version=None, path=found, problem=error.message)
         lines = answer.text.strip().splitlines()
-        return ToolStatus(self.name, ToolStatus.Role.HOST, lines[0] if lines else None, found, None)
+        return ToolStatus(name=self.name, role=ToolStatus.Role.HOST, version=lines[0] if lines else None, path=found, problem=None)

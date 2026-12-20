@@ -20,12 +20,12 @@ class CoreContributions:
             "properties": {"version": {"type": "string", "pattern": "^\\d+(\\.\\d+){0,2}$"}},
         }
         return ContributionType(
-            CoreContributions.MINIMUM_SYSTEM_VERSION,
-            platforms,
-            MappingProxyType(schema),
-            (),
-            MergeMode.ACCUMULATE,
-            "The oldest version of the system that the plugin runs on.",
+            name=CoreContributions.MINIMUM_SYSTEM_VERSION,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=(),
+            merge=MergeMode.ACCUMULATE,
+            description="The oldest version of the system that the plugin runs on.",
         )
 
     @staticmethod
@@ -37,4 +37,11 @@ class CoreContributions:
             "required": ["scheme"],
             "properties": {"scheme": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*$", "description": 'A URL scheme as RFC 3986 spells one, such as "camera-scanner".'}},
         }
-        return ContributionType(CoreContributions.URL_SCHEME, platforms, MappingProxyType(schema), ("scheme",), MergeMode.UNIQUE, f"A URL scheme whose links open the app, which {registration}.")
+        return ContributionType(
+            name=CoreContributions.URL_SCHEME,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=("scheme",),
+            merge=MergeMode.UNIQUE,
+            description=f"A URL scheme whose links open the app, which {registration}.",
+        )

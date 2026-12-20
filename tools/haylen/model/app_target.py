@@ -5,7 +5,7 @@ from haylen.model.capability import Capability
 from haylen.model.target import Target
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AppTarget:
     """A target that a backend builds apps for: the target itself, the platform name that plugins and native libraries use for it, the architectures that a request without `--architecture` builds, the kinds of apps it builds, the systems of the machines that build it, the kinds of apps whose `app run` takes it by default on those machines, the capabilities of the system that it needs of the engine port, such as `dynamicLibraries`, the content profile that its protected releases are built for, which the targets of one store share, and the sentence that describes it."""
 

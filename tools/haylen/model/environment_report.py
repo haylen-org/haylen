@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from haylen.model.tool_status import ToolStatus
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class EnvironmentReport:
     """What a backend or an engine port found on this machine for a target: every tool it needs with its status, and the problems that are not about one tool, each with what to do."""
 

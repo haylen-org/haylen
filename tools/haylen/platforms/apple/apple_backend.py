@@ -55,23 +55,25 @@ class AppleBackend(PlatformBackend):
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.DEVICES, Operation.TEST, Operation.CHECK})
         targets = tuple(target.describe(host) for target in ApplePlatform.ALL)
         return PlatformDescription(
-            AppleBackend.NAME,
-            Contract.BACKEND,
-            AppleBackend.VERSION,
-            targets,
-            operations,
-            AppleBackend.TOOLS,
-            AppleContributions.types(),
-            AppleContributions.parts(),
-            AppleContributions.sections(),
-            AppleDevices.GROUPS,
+            name=AppleBackend.NAME,
+            contract=Contract.BACKEND,
+            version=AppleBackend.VERSION,
+            targets=targets,
+            operations=operations,
+            tools=AppleBackend.TOOLS,
+            contribution_types=AppleContributions.types(),
+            plugin_parts=AppleContributions.parts(),
+            override_sections=AppleContributions.sections(),
+            device_groups=AppleDevices.GROUPS,
         )
 
     def check_environment(self, target: Target) -> EnvironmentReport:
         if Host.system() != "macos":
-            return EnvironmentReport((), (f'Xcode builds the apps of Apple platforms only on macOS, and this machine runs "{Host.system()}".',))
+            return EnvironmentReport(tools=(), problems=(f'Xcode builds the apps of Apple platforms only on macOS, and this machine runs "{Host.system()}".',))
         apple = ApplePlatform.named(target.name)
-        return EnvironmentReport((XcodeTools.xcode(self.context.process), XcodeTools.sdk(self.context.process, apple.sdk, apple.xcode_platform), *XcodeTools.host_tools(self.context.process)), ())
+        return EnvironmentReport(
+            tools=(XcodeTools.xcode(self.context.process), XcodeTools.sdk(self.context.process, apple.sdk, apple.xcode_platform), *XcodeTools.host_tools(self.context.process)), problems=()
+        )
 
     def check_app(self, app: AppManifest, target: str) -> None:
         IosDevices.check(app, ApplePlatform.named(target))
@@ -121,7 +123,7 @@ class AppleBackend(PlatformBackend):
         if not path.is_dir():
             raise BuildError(f'Xcode built no app `{Repository.shown(path)}` for "{target.name}", although it succeeded. Prepare the app again with "haylen app prepare".')
         executable = AppBundle(self.context, path, target.runs_on_mac).executable
-        components = tuple(ProductComponent(project.target, executable, "code") for project in product.projects)
+        components = tuple(ProductComponent(target=project.target, path=executable, kind="code") for project in product.projects)
 
         auxiliary = []
         if product.configuration is Configuration.RELEASE:
@@ -131,7 +133,7 @@ class AppleBackend(PlatformBackend):
             auxiliary.append(SymbolFiles.place(prepared.folders.symbols, dsyms))
             release = ReleaseTool.last(product.app, XcodeTarget.RELEASE_PROFILE)
             auxiliary += BackgroundAssetPacks(self.context).package(product.primary, target, release, prepared.folders.products / "asset-packs")
-        return BuildProduct(prepared, path, "app", components, tuple(auxiliary))
+        return BuildProduct(prepared=prepared, path=path, kind="app", components=components, auxiliary=tuple(auxiliary))
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         return AppleVerifier(self.context).verify(product, ApplePlatform.named(product.prepared.product.target_name))

@@ -73,15 +73,15 @@ class DesktopBackend(PlatformBackend):
             targets.append(target)
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.PACKAGE, Operation.TEST})
         return PlatformDescription(
-            DesktopBackend.NAME,
-            Contract.BACKEND,
-            DesktopBackend.VERSION,
-            tuple(targets),
-            operations,
-            ("cmake", "ninja"),
-            DesktopContributions.types(),
-            DesktopContributions.parts(),
-            DesktopContributions.sections(),
+            name=DesktopBackend.NAME,
+            contract=Contract.BACKEND,
+            version=DesktopBackend.VERSION,
+            targets=tuple(targets),
+            operations=operations,
+            tools=("cmake", "ninja"),
+            contribution_types=DesktopContributions.types(),
+            plugin_parts=DesktopContributions.parts(),
+            override_sections=DesktopContributions.sections(),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:
@@ -101,7 +101,7 @@ class DesktopBackend(PlatformBackend):
             tools.append(BuildTools.NINJA.status(self.context.process))
         if target.system == "linux":
             tools.extend(LinuxToolchain.statuses(self.context.process))
-        return EnvironmentReport(tuple(tools), tuple(problems))
+        return EnvironmentReport(tools=tuple(tools), problems=tuple(problems))
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         """Generates the project, after the staged package of a Debug build, or the protected release with the bootstrap of a Release build, which the content tool builds every time, since the keys of the app are no input of the preparation, and the native libraries of this machine."""
@@ -156,12 +156,12 @@ class DesktopBackend(PlatformBackend):
 
         app = DesktopApp.of_product(prepared.product)
         layout = DesktopLayout.of(prepared.product.platform, app, folders.products)
-        components = tuple(ProductComponent(project.target, layout.executable, "executable") for project in prepared.product.projects)
+        components = tuple(ProductComponent(target=project.target, path=layout.executable, kind="executable") for project in prepared.product.projects)
         auxiliary = ()
         if prepared.product.configuration is Configuration.RELEASE:
             built = sorted(path for path in (tree.folder / "symbols").glob("*/*") if path.suffix in DesktopBackend.SYMBOL_SUFFIXES)
             auxiliary = (SymbolFiles.place(folders.symbols, {path.name: path for path in built}),)
-        return BuildProduct(prepared, folders.products, "app", components, auxiliary)
+        return BuildProduct(prepared=prepared, path=folders.products, kind="app", components=components, auxiliary=auxiliary)
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         return DesktopVerifier(self.context).verify(product)

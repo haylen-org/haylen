@@ -58,7 +58,7 @@ class AndroidLauncherTest:
         fixture = AndroidFixture(tmp_path)
         monkeypatch.setattr(fixture.context.process, "capture", AndroidLauncherTest.adb)
         prepared = fixture.prepare(fixture.resolve(fixture.app({}), architectures=("arm64-v8a",)))
-        product = BuildProduct(prepared, tmp_path / "app.apk", "apk", (), ())
+        product = BuildProduct(prepared=prepared, path=tmp_path / "app.apk", kind="apk", components=(), auxiliary=())
         launch = LaunchRequest("emulator-5554", True, "127.0.0.1", 8000, 4711, {})
 
         with pytest.raises(UnsupportedTargetError, match=re.escape('runs "x86_64", and the app was built for "arm64-v8a". Build it for the device with "--architecture x86_64"')):
@@ -69,7 +69,7 @@ class AndroidLauncherTest:
         app = fixture.app({"plugins": {"camera": {}}})
         fixture.plugin(app, "camera", {})
         prepared = fixture.prepare(fixture.resolve(app, architectures=("x86_64",)))
-        product = BuildProduct(prepared, tmp_path / "app.apk", "apk", (), ())
+        product = BuildProduct(prepared=prepared, path=tmp_path / "app.apk", kind="apk", components=(), auxiliary=())
         launch = LaunchRequest("emulator-5554", False, "127.0.0.1", 8000, 4711, {})
         ran: list[list[str]] = []
         followed: list[list[str]] = []

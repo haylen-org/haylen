@@ -87,16 +87,16 @@ class CommandsTest:
         """The fake backend with the devices of several platforms, in the order a backend reports them, and the groups it declares for them."""
 
         DEVICES = (
-            Device("SIM-OLD", "iPhone 17", "simulator", "iOS", "26.0", "shutdown", ("ios-simulator",)),
-            Device("SIM-NEW", "iPad (A16)", "simulator", "iPadOS", "27.2", "booted", ("ios-simulator",)),
-            Device("00008110-001428CC0CD0401E", "My iPhone", "device", "iOS", "27.2.1", "disconnected", ("ios",)),
-            Device("emulator-5554", "Pixel_10a", "emulator", "Android", "17", "ready", ("android",)),
-            Device("CONSOLE", "Dev kit", "device", "fakeos", "", "ready", ("fake",)),
+            Device(identifier="SIM-OLD", name="iPhone 17", kind="simulator", system="iOS", version="26.0", state="shutdown", targets=("ios-simulator",)),
+            Device(identifier="SIM-NEW", name="iPad (A16)", kind="simulator", system="iPadOS", version="27.2", state="booted", targets=("ios-simulator",)),
+            Device(identifier="00008110-001428CC0CD0401E", name="My iPhone", kind="device", system="iOS", version="27.2.1", state="disconnected", targets=("ios",)),
+            Device(identifier="emulator-5554", name="Pixel_10a", kind="emulator", system="Android", version="17", state="ready", targets=("android",)),
+            Device(identifier="CONSOLE", name="Dev kit", kind="device", system="fakeos", version="", state="ready", targets=("fake",)),
         )
 
         def describe(self) -> PlatformDescription:
             described = super().describe()
-            groups = (DeviceGroup("Android", ("Android",)), DeviceGroup("iOS and iPadOS", ("iOS", "iPadOS")))
+            groups = (DeviceGroup(title="Android", systems=("Android",)), DeviceGroup(title="iOS and iPadOS", systems=("iOS", "iPadOS")))
             return replace(described, operations=described.operations | {Operation.DEVICES}, device_groups=groups)
 
         def devices(self) -> tuple[Device, ...]:
@@ -133,9 +133,9 @@ class CommandsTest:
             self.requests = requests
 
         def describe(self) -> PortDescription:
-            target = Target("fake-host-port", Host.system(), TargetEnvironment.HOST, CommandsTest.host_abis(), "fakecc", "1.0")
-            engine = EngineTarget(target, "libfake", (), (), self.CAPABILITIES)
-            return PortDescription("fake-host", Contract.ENGINE_PORT, "1.0.0", (engine,), (), (ContentTool.NAME,), frozenset())
+            target = Target(name="fake-host-port", system=Host.system(), environment=TargetEnvironment.HOST, architectures=CommandsTest.host_abis(), toolchain="fakecc", minimum_system_version="1.0")
+            engine = EngineTarget(target=target, runtime="libfake", graphics_apis=(), shader_languages=(), capabilities=self.CAPABILITIES)
+            return PortDescription(name="fake-host", contract=Contract.ENGINE_PORT, version="1.0.0", targets=(engine,), tools=(), host_tools=(ContentTool.NAME,), operations=frozenset())
 
         def build_sdk(self, request: SdkRequest) -> SdkManifest:
             self.requests.append(request)
@@ -240,7 +240,7 @@ class CommandsTest:
         monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
         monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
         monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
-        monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(()))
+        monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(checks=()))
 
         tested = CommandsTest.run(session, ["app", "test", str(app), "--target", "fake", "--device", "phone", "--ui-test", "MenuTests"])
         assert (tested["device"], tested["classes"], tested["built"].request.architectures) == ("phone", ["MenuTests"], ("x86_64",))
@@ -258,7 +258,7 @@ class CommandsTest:
         monkeypatch.setattr(AppPipeline, "require", lambda pipeline, resolved, operation: None)
         monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
         monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
-        monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(()))
+        monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(checks=()))
         CommandsTest.RunningBackend.launched.clear()
 
         for words in (["--device", "phone"], ["--device", "tablet"], ["--device", "phone", "--architecture", "arm64"]):

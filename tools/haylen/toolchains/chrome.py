@@ -41,4 +41,4 @@ class Chrome:
     def status(environment: Mapping[str, str]) -> ToolStatus:
         found = Chrome.find(environment)
         problem = None if found else f'No Chrome or Chromium was found for the checks of the web. Install one, or name it with "{Chrome.VARIABLE}".'
-        return ToolStatus("Chrome", ToolStatus.Role.HOST, None, found, problem)
+        return ToolStatus(name="Chrome", role=ToolStatus.Role.HOST, version=None, path=found, problem=problem)

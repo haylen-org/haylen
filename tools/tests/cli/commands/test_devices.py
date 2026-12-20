@@ -8,10 +8,10 @@ class DevicesCommandTest:
 
     @staticmethod
     def device(name: str, system: str) -> Device:
-        return Device(name, name, "simulator", system, "1.0", "shutdown", ("target",))
+        return Device(identifier=name, name=name, kind="simulator", system=system, version="1.0", state="shutdown", targets=("target",))
 
     def test_groups_follow_the_order_the_backends_declare_and_join_by_title(self):
-        declared = (DeviceGroup("Phones", ("Phone OS",)), DeviceGroup("Watches", ("Watch OS",)), DeviceGroup("Phones", ("Tablet OS",)))
+        declared = (DeviceGroup(title="Phones", systems=("Phone OS",)), DeviceGroup(title="Watches", systems=("Watch OS",)), DeviceGroup(title="Phones", systems=("Tablet OS",)))
         devices = [DevicesCommandTest.device("tablet", "Tablet OS"), DevicesCommandTest.device("phone", "Phone OS")]
         groups = DevicesCommand.groups(devices, declared)
         assert [(title, [device.name for device in members]) for title, members in groups] == [("Phones", ["tablet", "phone"])]

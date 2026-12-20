@@ -20,8 +20,8 @@ class AndroidPlatform:
     GRAPHICS_APIS = ("vulkan", "openGlEs")
     SHADER_LANGUAGES = ("spirv", "glsl300es", "glsl310es")
     CAPABILITIES = frozenset(Capability)
-    TARGET = Target("android", SYSTEM, TargetEnvironment.DEVICE, ABIS, TOOLCHAIN, str(MINIMUM_API))
-    ENGINE = EngineTarget(TARGET, RUNTIME, GRAPHICS_APIS, SHADER_LANGUAGES, CAPABILITIES)
+    TARGET = Target(name="android", system=SYSTEM, environment=TargetEnvironment.DEVICE, architectures=ABIS, toolchain=TOOLCHAIN, minimum_system_version=str(MINIMUM_API))
+    ENGINE = EngineTarget(target=TARGET, runtime=RUNTIME, graphics_apis=GRAPHICS_APIS, shader_languages=SHADER_LANGUAGES, capabilities=CAPABILITIES)
     RELEASE_PROFILE = "android"
     # The libraries that the Gradle project of the Android libraries publishes as `dev.haylen:<module>`.
     LIBRARIES = ("haylen", "haylen-plugins", "haylen-links", "haylen-coroutines")

@@ -31,6 +31,10 @@ class WebContributions:
     @staticmethod
     def sections() -> MappingProxyType[str, OverrideSection]:
         section = OverrideSection(
-            WebPlatform.PLATFORM, WebContributions.PLATFORMS, MappingProxyType(WebContributions.SECTION), MappingProxyType({}), "The page scripts and the files of the site of the app."
+            name=WebPlatform.PLATFORM,
+            platforms=WebContributions.PLATFORMS,
+            schema=MappingProxyType(WebContributions.SECTION),
+            contribution_keys=MappingProxyType({}),
+            description="The page scripts and the files of the site of the app.",
         )
         return MappingProxyType({WebPlatform.PLATFORM: section})

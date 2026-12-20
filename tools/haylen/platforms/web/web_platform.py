@@ -21,7 +21,7 @@ class WebPlatform:
     MINIMUM = "0"
     GRAPHICS_APIS = GraphicsApi.WEB
     SHADER_LANGUAGES = ("wgsl", "glsl300es")
-    TARGET = Target("web", SYSTEM, TargetEnvironment.DEVICE, ABIS, TOOLCHAIN, MINIMUM)
-    ENGINE = EngineTarget(TARGET, RUNTIME, GRAPHICS_APIS, SHADER_LANGUAGES, frozenset())
+    TARGET = Target(name="web", system=SYSTEM, environment=TargetEnvironment.DEVICE, architectures=ABIS, toolchain=TOOLCHAIN, minimum_system_version=MINIMUM)
+    ENGINE = EngineTarget(target=TARGET, runtime=RUNTIME, graphics_apis=GRAPHICS_APIS, shader_languages=SHADER_LANGUAGES, capabilities=frozenset())
     # The runtime of a page loads the processor of its audio output and the worker of its content store from next to its script, a page of the Worker mode loads the page side of the runtime and the worker that runs it from there too, and every page shows the splash of the engine.
     PLAYER_FILES = ("haylen.js", "haylen.wasm", "haylen-audio-worklet.js", "haylen-content-store.js", "haylen-page.js", "haylen-worker.js", "haylen-splash.css", "haylen-splash.js")

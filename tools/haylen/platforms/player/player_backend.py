@@ -61,15 +61,15 @@ class PlayerBackend(PlatformBackend):
         )
         operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN})
         return PlatformDescription(
-            PlayerBackend.NAME,
-            Contract.BACKEND,
-            PlayerBackend.VERSION,
-            (target,),
-            operations,
-            ("cmake",),
-            MappingProxyType({}),
-            MappingProxyType({PluginPart.ENGINE: frozenset({system.name})}),
-            MappingProxyType({}),
+            name=PlayerBackend.NAME,
+            contract=Contract.BACKEND,
+            version=PlayerBackend.VERSION,
+            targets=(target,),
+            operations=operations,
+            tools=("cmake",),
+            contribution_types=MappingProxyType({}),
+            plugin_parts=MappingProxyType({PluginPart.ENGINE: frozenset({system.name})}),
+            override_sections=MappingProxyType({}),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:
@@ -77,8 +77,8 @@ class PlayerBackend(PlatformBackend):
 
     def check_environment(self, target: Target) -> EnvironmentReport:
         if Host.system() in DesktopSystem.names():
-            return EnvironmentReport((), ())
-        return EnvironmentReport((), (f'The player runs on macOS, Windows and Linux, and this machine runs "{Host.system()}".',))
+            return EnvironmentReport(tools=(), problems=())
+        return EnvironmentReport(tools=(), problems=(f'The player runs on macOS, Windows and Linux, and this machine runs "{Host.system()}".',))
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         if product.configuration is Configuration.RELEASE:
@@ -103,8 +103,8 @@ class PlayerBackend(PlatformBackend):
                 f'The SDK `{Repository.shown(project.sdk.manifest.folder)}` lists the player `{Repository.shown(player)}`, which does not exist. Build it again with "haylen sdk build --target {PlayerBackend.TARGET}".'
             )
         package = prepared.folders.package
-        components = tuple(ProductComponent(entry.target, package, "package") for entry in prepared.product.projects)
-        return BuildProduct(prepared, package, "package", components, (player, HostNativeLibraries.folder(prepared.folders)))
+        components = tuple(ProductComponent(target=entry.target, path=package, kind="package") for entry in prepared.product.projects)
+        return BuildProduct(prepared=prepared, path=package, kind="package", components=components, auxiliary=(player, HostNativeLibraries.folder(prepared.folders)))
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         """Checks the staged package: its manifest, its entry point and every plugin at `plugins/<id>/` with its manifest and Lua modules."""
@@ -119,7 +119,7 @@ class PlayerBackend(PlatformBackend):
                 checks.append(VerificationCheck.failed("plugins", f'The staged package lacks the plugin "{plugin.id}" at "plugins/{plugin.id}". Prepare the app again.', PlayerBackend.SOURCE))
         if not checks:
             checks.append(VerificationCheck.passed("package", f"The staged package holds the app and its {len(resolved.plugins)} plugins.", PlayerBackend.SOURCE))
-        return VerificationReport(tuple(checks))
+        return VerificationReport(checks=tuple(checks))
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         """Runs the staged package in the player in development, which connects to the development server of the run through the loopback address of this machine."""

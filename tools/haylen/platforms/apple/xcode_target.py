@@ -80,10 +80,10 @@ class XcodeTarget:
     def engine_target(self) -> EngineTarget:
         """The target of the engine port that builds the slice of this target, named after the slice, which matches this target by what it describes."""
         target = replace(self.target, name=self.slice)
-        return EngineTarget(target, XcodeTarget.RUNTIME, XcodeTarget.GRAPHICS_APIS, self.shader_languages, self.capabilities)
+        return EngineTarget(target=target, runtime=XcodeTarget.RUNTIME, graphics_apis=XcodeTarget.GRAPHICS_APIS, shader_languages=self.shader_languages, capabilities=self.capabilities)
 
     @staticmethod
     def target_of(name: str, system: str, environment: TargetEnvironment, slice_name: str, architectures: tuple[str, ...], minimum_system_version: str) -> Target:
         """The target of an Apple platform, whose architectures share the binary interface of its slice: the system and environment of the slice with the C++ library of the system."""
         abis = MappingProxyType(dict.fromkeys(architectures, f"apple-{slice_name}"))
-        return Target(name, system, environment, abis, XcodeTarget.TOOLCHAIN, minimum_system_version)
+        return Target(name=name, system=system, environment=environment, architectures=abis, toolchain=XcodeTarget.TOOLCHAIN, minimum_system_version=minimum_system_version)

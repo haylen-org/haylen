@@ -8,7 +8,7 @@ from haylen.model.operation import Operation
 from haylen.model.override_section import OverrideSection
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PlatformDescription:
     """What a backend declares about itself before it does anything: its name, the version of the backend contract it implements, its own version, its targets, its operations, the host tools it needs, the contribution types of plugins, the native parts of plugins that it reads with the platforms of each, the sections of `haylen.json` it reads and the groups that `haylen devices` shows its devices in, in the order that developers look for them. The core picks a backend by the targets it declares and checks a request against the operations before it calls the backend."""
 

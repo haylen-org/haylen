@@ -32,4 +32,4 @@ class Gradle:
     def status() -> ToolStatus:
         """Tells whether the pinned Gradle is in `.tools` without downloading it. A missing Gradle is no problem, since the first build downloads it."""
         executable = Gradle.executable()
-        return ToolStatus("Gradle", ToolStatus.Role.HOST, Gradle.VERSION, executable if executable.exists() else None, None)
+        return ToolStatus(name="Gradle", role=ToolStatus.Role.HOST, version=Gradle.VERSION, path=executable if executable.exists() else None, problem=None)

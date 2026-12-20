@@ -64,12 +64,12 @@ class AndroidSdk:
         found = self.find()
         if found is None:
             problem = 'The Android SDK was not found. Install it with Android Studio and set "ANDROID_HOME" to its folder.'
-            return (ToolStatus("Android SDK", ToolStatus.Role.HOST, None, None, problem),)
+            return (ToolStatus(name="Android SDK", role=ToolStatus.Role.HOST, version=None, path=None, problem=problem),)
         adb = found / AndroidSdk.PLATFORM_TOOLS / Host.executable("adb")
         adb_problem = None if adb.is_file() else f'The Android SDK has no platform tools. Install them with the SDK Manager of Android Studio or with "sdkmanager {AndroidSdk.PLATFORM_TOOLS}".'
         return (
-            ToolStatus("Android SDK", ToolStatus.Role.HOST, None, found, None),
-            ToolStatus("adb", ToolStatus.Role.HOST, None, adb if adb.is_file() else None, adb_problem, AndroidSdk.PLATFORM_TOOLS),
+            ToolStatus(name="Android SDK", role=ToolStatus.Role.HOST, version=None, path=found, problem=None),
+            ToolStatus(name="adb", role=ToolStatus.Role.HOST, version=None, path=adb if adb.is_file() else None, problem=adb_problem, package=AndroidSdk.PLATFORM_TOOLS),
         )
 
     def platform_status(self, level: int, minor: int) -> ToolStatus:
@@ -79,6 +79,6 @@ class AndroidSdk:
         found = self.find()
         folder = found / "platforms" / name if found is not None else None
         if folder is not None and (folder / "android.jar").is_file():
-            return ToolStatus("Android platform", ToolStatus.Role.HOST, f"{level}.{minor}", folder, None, package)
+            return ToolStatus(name="Android platform", role=ToolStatus.Role.HOST, version=f"{level}.{minor}", path=folder, problem=None, package=package)
         problem = f"The Android platform {level}.{minor} is not installed. Install it with the SDK Manager of Android Studio or with \"sdkmanager '{package}'\"."
-        return ToolStatus("Android platform", ToolStatus.Role.HOST, None, None, problem, package)
+        return ToolStatus(name="Android platform", role=ToolStatus.Role.HOST, version=None, path=None, problem=problem, package=package)

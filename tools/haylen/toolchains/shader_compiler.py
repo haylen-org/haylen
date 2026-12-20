@@ -62,4 +62,4 @@ class ShaderCompiler:
         found = sorted(Repository.TOOLS.glob("haylen-shaderc*/**/haylen-shaderc*"))
         executable = next((path for path in found if path.is_file()), None)
         problem = None if executable else 'The Haylen shader compiler is not in ".tools" yet. The first build that compiles shaders downloads the pinned release.'
-        return ToolStatus("haylen-shaderc", ToolStatus.Role.HOST, None, executable, problem)
+        return ToolStatus(name="haylen-shaderc", role=ToolStatus.Role.HOST, version=None, path=executable, problem=problem)

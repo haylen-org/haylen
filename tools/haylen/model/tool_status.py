@@ -3,7 +3,7 @@ from enum import StrEnum
 from pathlib import Path
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ToolStatus:
     """What a check of the environment found of one tool: whether it runs on the host or is part of the target, its version and path, the problem with what to do when the tool is missing or unsuitable, and the package that installs it with the installer of its SDK, such as a package of the SDK Manager of Android, which a machine of CI installs from this list."""
 

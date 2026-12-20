@@ -23,7 +23,7 @@ class AppleDevices:
     SYSTEMS: ClassVar[dict[str, str]] = {"iOS": "iOS", "tvOS": "tvOS", "xrOS": "visionOS", "visionOS": "visionOS"}
     IPAD = "iPadOS"
     # The groups of "haylen devices" that the devices of Apple platforms show in.
-    GROUPS = (DeviceGroup("iOS and iPadOS", ("iOS", IPAD)), DeviceGroup("tvOS", ("tvOS",)), DeviceGroup("visionOS", ("visionOS",)))
+    GROUPS = (DeviceGroup(title="iOS and iPadOS", systems=("iOS", IPAD)), DeviceGroup(title="tvOS", systems=("tvOS",)), DeviceGroup(title="visionOS", systems=("visionOS",)))
     # The bound of the uninstall of an app and of the copy of a folder of an app from a device.
     UNINSTALL_SECONDS = 120
     COPY_SECONDS = 300
@@ -47,7 +47,7 @@ class AppleDevices:
             version = match[2].replace("-", ".")
             for entry in entries:
                 system = AppleDevices.system(match[1], AppleSimulators.device_kind(entry) == AppleSimulators.IPAD)
-                found.append(Device(entry["udid"], entry["name"], "simulator", system, version, entry["state"].lower(), (target,)))
+                found.append(Device(identifier=entry["udid"], name=entry["name"], kind="simulator", system=system, version=version, state=entry["state"].lower(), targets=(target,)))
         return found
 
     @staticmethod
@@ -69,7 +69,17 @@ class AppleDevices:
             state = properties.get("connection", {}).get("state", "unavailable")
             system = AppleDevices.system(hardware["platform"], hardware.get("deviceType") == "iPad")
             version = properties.get("software", {}).get("osVersionNumber", {}).get("stringValue", "")
-            found.append(Device(hardware["udid"], properties["state"]["name"], "device", system, version, state, (AppleDevices.DEVICE_TARGETS[hardware["platform"]],)))
+            found.append(
+                Device(
+                    identifier=hardware["udid"],
+                    name=properties["state"]["name"],
+                    kind="device",
+                    system=system,
+                    version=version,
+                    state=state,
+                    targets=(AppleDevices.DEVICE_TARGETS[hardware["platform"]],),
+                )
+            )
         return found
 
     def tunnel_address(self, device: Device) -> str:

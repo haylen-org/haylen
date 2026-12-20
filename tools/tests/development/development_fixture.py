@@ -68,7 +68,7 @@ class DevelopmentFixture:
         state = PreparationState("", "fake", "", "", "", "", "", MappingProxyType({}))
         folders = ProductFolders(self.scratch / "product")
         prepared = PreparedProject(resolved, folders, folders.project, "fake", state, False)
-        return BuildProduct(prepared, folders.products / "app", "app", (), ())
+        return BuildProduct(prepared=prepared, path=folders.products / "app", kind="app", components=(), auxiliary=())
 
     @staticmethod
     def launch(development: bool, port: int = 0) -> LaunchRequest:

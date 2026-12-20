@@ -59,5 +59,5 @@ class Llvm:
         try:
             _, clangxx = Llvm.fuzzing_compilers(None, environment)
         except MissingToolchainError as error:
-            return ToolStatus("Clang with libFuzzer", ToolStatus.Role.HOST, None, None, error.message)
-        return ToolStatus("Clang with libFuzzer", ToolStatus.Role.HOST, None, clangxx, None)
+            return ToolStatus(name="Clang with libFuzzer", role=ToolStatus.Role.HOST, version=None, path=None, problem=error.message)
+        return ToolStatus(name="Clang with libFuzzer", role=ToolStatus.Role.HOST, version=None, path=clangxx, problem=None)

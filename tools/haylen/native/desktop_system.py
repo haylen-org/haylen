@@ -93,8 +93,10 @@ class DesktopSystem:
 
     def target(self, name: str) -> Target:
         """The target of this system under the name that a backend or the engine port gives it."""
-        return Target(name, self.name, TargetEnvironment.HOST, self.architectures, self.toolchain, self.minimum_system_version)
+        return Target(name=name, system=self.name, environment=TargetEnvironment.HOST, architectures=self.architectures, toolchain=self.toolchain, minimum_system_version=self.minimum_system_version)
 
     def engine_target(self) -> EngineTarget:
         """The target that the desktop port compiles the engine of this system for, named `desktop-<system>`."""
-        return EngineTarget(self.target(f"desktop-{self.name}"), self.runtime, self.graphics_apis, self.shader_languages, DesktopSystem.CAPABILITIES)
+        return EngineTarget(
+            target=self.target(f"desktop-{self.name}"), runtime=self.runtime, graphics_apis=self.graphics_apis, shader_languages=self.shader_languages, capabilities=DesktopSystem.CAPABILITIES
+        )

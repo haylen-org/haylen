@@ -146,7 +146,7 @@ class DesktopProjectTest:
         (folders.project / "resources").mkdir(parents=True)
         (folders.project / LinuxEntries.ENTRY).write_text("[Desktop Entry]\nType=Application\nName=Notes\n", encoding="utf-8")
         state = PreparationState("", DesktopBackend.NAME, "", "", "", "", "", MappingProxyType({}))
-        built = BuildProduct(PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), folders.products, "app", (), ())
+        built = BuildProduct(prepared=PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), path=folders.products, kind="app", components=(), auxiliary=())
         request = PackageRequest(DesktopInstaller.FORMAT, fixture.folder / "packages", {})
 
         with pytest.raises(InvalidManifestError) as raised:
@@ -166,14 +166,14 @@ class DesktopProjectTest:
         ):
             product = fixture.resolve(fixture.app(document, "shapes"), "linux", Configuration.RELEASE)
             folders = DesktopFixture.folders(product)
-            built = BuildProduct(PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), folders.products, "app", (), ())
+            built = BuildProduct(prepared=PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), path=folders.products, kind="app", components=(), auxiliary=())
             assert GenericVerifier.shaders(built).outcome is expected, document
 
         shaders = folders.shaders / "haylen-shaders"
         shaders.mkdir(parents=True)
         (shaders / "mesh3d.shader").write_bytes(b"package")
         product = fixture.resolve(fixture.app({}, "shapes"), "linux", Configuration.RELEASE)
-        built = BuildProduct(PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), folders.products, "app", (), ())
+        built = BuildProduct(prepared=PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), path=folders.products, kind="app", components=(), auxiliary=())
         assert GenericVerifier.shaders(built).outcome is VerificationCheck.Outcome.PASSED
 
     # CMake 3.28, the oldest that the engine builds with, has no AppImage generator, and its CPack would fail after the .deb with a sentence that names no fix.

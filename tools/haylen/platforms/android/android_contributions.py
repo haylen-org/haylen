@@ -78,7 +78,14 @@ class AndroidContributions:
             ),
         )
         types = {
-            name: ContributionType(name, AndroidContributions.PLATFORMS, MappingProxyType(AndroidContributions.object_schema(fields, required)), identity, merge, description)
+            name: ContributionType(
+                name=name,
+                platforms=AndroidContributions.PLATFORMS,
+                schema=MappingProxyType(AndroidContributions.object_schema(fields, required)),
+                identity=identity,
+                merge=merge,
+                description=description,
+            )
             for name, fields, required, identity, merge, description in entries
         }
         types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(AndroidContributions.PLATFORMS, "joins the intent filters of the link activity of the app")
@@ -141,9 +148,9 @@ class AndroidContributions:
             },
         }
         return OverrideSection(
-            AndroidContributions.SECTION,
-            AndroidContributions.PLATFORMS,
-            MappingProxyType(AndroidContributions.object_schema(properties, ())),
-            MappingProxyType({}),
-            "The Android app: the Kotlin and Java folders of the app module, the class of the application, the manifest and the oldest API level.",
+            name=AndroidContributions.SECTION,
+            platforms=AndroidContributions.PLATFORMS,
+            schema=MappingProxyType(AndroidContributions.object_schema(properties, ())),
+            contribution_keys=MappingProxyType({}),
+            description="The Android app: the Kotlin and Java folders of the app module, the class of the application, the manifest and the oldest API level.",
         )

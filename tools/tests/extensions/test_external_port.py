@@ -64,6 +64,13 @@ class ExternalPortTest:
         command = ("app", action, ExternalPortTest.APP, "--target", ExternalPortTest.TARGET, "--engine-config", ExternalPortTest.CONFIGURATION, *arguments)
         return installed.haylen(*command, environment=environment, timeout=ExternalPortTest.BUILD_TIMEOUT, build=action != "verify")
 
+    def test_the_backend_and_the_engine_port_load_through_their_entry_points(self, installed: ExtensionEnvironment):
+        """Runs first, before anything builds, so a backend or an engine port that the tooling cannot load fails here with the problems of the registry."""
+        doctor = ExtensionEnvironment.result(installed.haylen("doctor", "--target", ExternalPortTest.TARGET, "--json"))
+
+        assert doctor["problems"] == []
+        assert [target["backend"] for target in doctor["targets"]] == ["test-port"]
+
     def test_an_external_port_builds_verifies_and_runs_an_app_without_a_change_of_the_tooling(self, tooling: str, installed: ExtensionEnvironment, sdk: dict):
         doctor = ExtensionEnvironment.result(installed.haylen("doctor", "--target", ExternalPortTest.TARGET, "--json"))
         target = doctor["targets"][0]
