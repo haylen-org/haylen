@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Instrumentation;
 import android.graphics.Rect;
@@ -75,8 +76,24 @@ public class HaylenAccessibilityTreeTest {
         assertNull(node(camera));
     }
 
+    // A menu reads as the list of a popup menu of Android, an area that scrolls as a scroll view and a link as a text that activates.
+    @Test
+    public void describesMenusScrollAreasAndLinksWithTheClassesOfAndroid() {
+        update(element(1, "menu", "File", 0, 0), element(2, "scrollArea", "Messages", 60, 0), element(3, "link", "Terms", 120, 0));
+
+        assertEquals("android.widget.ListView", node(virtualViewOf("File")).getClassName().toString());
+        assertEquals("android.widget.ScrollView", node(virtualViewOf("Messages")).getClassName().toString());
+        AccessibilityNodeInfoCompat terms = node(virtualViewOf("Terms"));
+        assertEquals("android.widget.TextView", terms.getClassName().toString());
+        assertTrue(terms.isClickable());
+    }
+
     private static String element(long id, String label, int top, int states) {
-        return String.format("{\"id\": %d, \"role\": \"button\", \"label\": \"%s\", \"value\": \"\", \"hint\": \"\", \"bounds\": [0, %d, 200, 40], \"states\": %d, \"actions\": 2}", id, label, top, states);
+        return element(id, "button", label, top, states);
+    }
+
+    private static String element(long id, String role, String label, int top, int states) {
+        return String.format("{\"id\": %d, \"role\": \"%s\", \"label\": \"%s\", \"value\": \"\", \"hint\": \"\", \"bounds\": [0, %d, 200, 40], \"states\": %d, \"actions\": 2}", id, role, label, top, states);
     }
 
     private void update(String... elements) {

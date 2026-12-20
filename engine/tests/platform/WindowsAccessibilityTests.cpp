@@ -4,6 +4,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "platform/windows/WindowsAccessibilityElement.hpp"
@@ -206,6 +207,30 @@ TEST_F(WindowsAccessibilityTest, InvokesAMenuItem) {
     EXPECT_HRESULT_SUCCEEDED(rename->Invoke());
     ASSERT_EQ(requests.size(), 1U);
     EXPECT_EQ(requests[0].element, 1U);
+    EXPECT_EQ(requests[0].action, AccessibilityElement::Activate);
+}
+
+// A menu holds its items, an area that scrolls is a pane and a link is a hyperlink that Narrator invokes.
+TEST_F(WindowsAccessibilityTest, GivesMenusScrollAreasAndLinksTheirControlTypes) {
+    const std::vector<AccessibilityElement> elements{
+        {.id = 1, .role = Role::Menu, .label = "File"},
+        {.id = 2, .role = Role::ScrollArea, .label = "Messages"},
+        {.id = 3, .parent = 2, .role = Role::Link, .label = "Terms", .actions = static_cast<std::uint8_t>(AccessibilityElement::Focus | AccessibilityElement::Activate)},
+    };
+    tree->update(elements, 0, {800.0F, 600.0F});
+
+    const std::vector<std::pair<std::uint64_t, CONTROLTYPEID>> expected{{1, UIA_MenuControlTypeId}, {2, UIA_PaneControlTypeId}, {3, UIA_HyperlinkControlTypeId}};
+    for (const auto& [id, controlType] : expected) {
+        VARIANT type{};
+        ASSERT_HRESULT_SUCCEEDED(getElement(id)->GetPropertyValue(UIA_ControlTypePropertyId, &type));
+        EXPECT_EQ(type.lVal, static_cast<LONG>(controlType));
+    }
+
+    const Microsoft::WRL::ComPtr<IInvokeProvider> terms = getPattern<IInvokeProvider>(3, UIA_InvokePatternId);
+    ASSERT_TRUE(terms);
+    EXPECT_HRESULT_SUCCEEDED(terms->Invoke());
+    ASSERT_EQ(requests.size(), 1U);
+    EXPECT_EQ(requests[0].element, 3U);
     EXPECT_EQ(requests[0].action, AccessibilityElement::Activate);
 }
 

@@ -104,11 +104,16 @@ TEST_F(AccessibilityServiceTest, AppliesTheElementsThatChangedAndRemovesWholeBra
     EXPECT_EQ(getLabels(), (std::vector<std::string>{"Paused"}));
 }
 
-TEST_F(AccessibilityServiceTest, RefusesAnElementWithoutAnIdOrAPlaceInTheTree) {
+TEST_F(AccessibilityServiceTest, RefusesAnElementWithoutAnIdARoleOrAPlaceInTheTree) {
     const std::vector<AccessibilityClient::Element> tree{{.id = 1, .label = "Menu"}};
     update(tree, {}, true);
 
     EXPECT_EQ(refuse({.id = 0, .label = "Lost"}), HAYLEN_RESULT_INVALID);
+    update({}, {}, false);
+    EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu"}));
+
+    const auto unknownRole = static_cast<AccessibilityClient::Role>(core::EnumNames<AccessibilityClient::Role>::kNames.size());
+    EXPECT_EQ(refuse({.id = 2, .role = unknownRole, .label = "Unknown"}), HAYLEN_RESULT_INVALID);
     update({}, {}, false);
     EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu"}));
 
@@ -118,7 +123,6 @@ TEST_F(AccessibilityServiceTest, RefusesAnElementWithoutAnIdOrAPlaceInTheTree) {
 }
 
 TEST_F(AccessibilityServiceTest, RefusesWhatTheScreenReadersOfThePlatformsDoNotTake) {
-    EXPECT_EQ(refuse({.id = 1, .role = AccessibilityClient::Role::Link}), HAYLEN_RESULT_UNSUPPORTED);
     EXPECT_EQ(refuse({.id = 1, .states = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::Modal)}), HAYLEN_RESULT_UNSUPPORTED);
     EXPECT_EQ(refuse({.id = 1, .actions = 1U << static_cast<std::uint32_t>(AccessibilityClient::Action::Dismiss)}), HAYLEN_RESULT_UNSUPPORTED);
     EXPECT_EQ(refuse({.id = 1, .live = AccessibilityClient::Live::Polite}), HAYLEN_RESULT_UNSUPPORTED);
@@ -140,7 +144,7 @@ TEST_F(AccessibilityServiceTest, TakesEveryRoleOfTheContractThatAnElementHas) {
         EXPECT_EQ(AccessibilityElement::roleName(shown[0].role), name);
     }
 
-    EXPECT_EQ(refused, (std::vector<std::string_view>{"menu", "scrollArea", "link"}));
+    EXPECT_TRUE(refused.empty());
     for (const auto& [name, role] : AccessibilityElement::kRoleNames) {
         EXPECT_EQ(core::EnumNames<AccessibilityClient::Role>::name(AccessibilityMirror::toContract(role)), name);
     }
