@@ -28,3 +28,8 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.roughness = 1.0;
 }
 @end
+
+@variants surface3d [normal] [uv] [mask]
+@variants surface3d (lit) [normal] [uv] [mask] [shadows] [occlusion]
+@variants surface3d (gbuffer) [normal] [uv] [mask] [motion]
+@variants surface3d (caster) [uv] [mask]
