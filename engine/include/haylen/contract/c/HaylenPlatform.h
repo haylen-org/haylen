@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c2f28e70a70e88b81bc26f73e69b5b34dd57bc9930a247208c237c5a325f596d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `331a02616e709e1d48083ecdb9876b1a4d133feed6a10b7816e21dfb74a6b6a5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -77,6 +77,9 @@ typedef struct HaylenPlatformGpuSurface {
 
 // The id of the type of `HaylenPlatformGpuSurface`, the hash of `haylen.platform.GpuSurface`.
 static const uint64_t HAYLEN_PLATFORM_GPU_SURFACE_TYPE = 0xA61928966D150EECULL;
+
+// The kind of a message.
+enum HaylenPlatformWebSocketConnectionMessageKind { HAYLEN_PLATFORM_WEB_SOCKET_CONNECTION_MESSAGE_KIND_TEXT = 0, HAYLEN_PLATFORM_WEB_SOCKET_CONNECTION_MESSAGE_KIND_BINARY = 1 };
 
 // What a read of a frame found.
 enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
@@ -184,6 +187,22 @@ typedef struct HaylenPlatformAccessibilityUpdate {
 
 // The id of the type of `HaylenPlatformAccessibilityUpdate`, the hash of `haylen.platform.Accessibility.Update`.
 static const uint64_t HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE = 0x76284821FFEB12C2ULL;
+
+// What happened to a connection.
+enum HaylenPlatformWebSocketsEventKind { HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_KIND_OPENED = 0, HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_KIND_RECEIVED = 1, HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_KIND_FAILED = 2, HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_KIND_CLOSED = 3 };
+
+// What happened to a connection, with what it carries.
+typedef struct HaylenPlatformWebSocketsEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenBytes data;
+    uint32_t message;
+    int32_t code;
+    HaylenString text;
+} HaylenPlatformWebSocketsEvent;
+
+// The id of the type of `HaylenPlatformWebSocketsEvent`, the hash of `haylen.platform.WebSockets.Event`.
+static const uint64_t HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_TYPE = 0x40287905C39CE36FULL;
 
 // The orientation that the person turns the device to.
 enum HaylenPlatformTurnScreenOrientation { HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_PORTRAIT = 1 };
@@ -776,6 +795,18 @@ typedef struct HaylenPlatformWindowFullscreenTarget {
 // The id of the type of `HaylenPlatformWindowFullscreenTarget`, the hash of `haylen.platform.Window.FullscreenTarget`.
 static const uint64_t HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE = 0x3793C76D56B39B7DULL;
 
+// One connection of `haylen.platform.WebSockets`, which sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.
+typedef struct HaylenPlatformWebSocketConnectionTable {
+    // Sends a message on the open connection.
+    HaylenResult (*send)(void* self, HaylenBytes data, uint32_t kind, HaylenError* error);
+    // Starts the closing handshake, or ends a connection that has not opened yet, which then reports its closed event.
+    void (*close)(void* self, int32_t code, HaylenString reason);
+    // Returns the bytes of the messages sent that still wait to be written to the network.
+    uint64_t (*getBufferedAmount)(void* self);
+    // Ends the connection without reporting anything more and lets the object go.
+    void (*release)(void* self);
+} HaylenPlatformWebSocketConnectionTable;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -850,6 +881,15 @@ typedef struct HaylenPlatformNetworkTable {
     // Answers the sentence that the network failures of the engine end with while the project of the app lacks what network access needs, or an empty text.
     HaylenString (*getRequirement)(void* self);
 } HaylenPlatformNetworkTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWebSocketsTable`.
+static const char HAYLEN_PLATFORM_WEB_SOCKETS_SERVICE[] = "haylen.platform.WebSockets";
+
+// The WebSocket client of a platform whose apps open no connection of their own on the event loop of the engine, such as the page of a browser, which the WebSockets of the engine connect through instead. The runtime of the platform provides it, and a port brings its own.
+typedef struct HaylenPlatformWebSocketsTable {
+    // Opens a connection to a `ws://` or `wss://` address that offers the subprotocols, and reports what happens to it through the callback on the frame thread until the connection closes or the one who opened it releases it.
+    HaylenResult (*open)(void* self, HaylenString url, const HaylenString* protocols, size_t protocolsCount, HaylenCallback events, HaylenObject* result, HaylenError* error);
+} HaylenPlatformWebSocketsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformTurnScreenTable`.
 static const char HAYLEN_PLATFORM_TURN_SCREEN_SERVICE[] = "haylen.platform.TurnScreen";

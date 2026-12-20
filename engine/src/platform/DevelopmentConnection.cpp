@@ -19,7 +19,7 @@
 namespace haylen::platform {
 
 // The job system keeps one worker in each pool, which starts only for work that needs it, such as the lookup of the host of the server that a connect runs on the I/O pool.
-DevelopmentConnection::DevelopmentConnection(std::string url, DevelopmentSession& owner) : session(owner), address(std::move(url)), jobs(std::make_unique<core::JobSystem>(&DevelopmentConnection::reportFailure, core::JobSystem::Workers::One)) {}
+DevelopmentConnection::DevelopmentConnection(std::string url, DevelopmentSession& owner, WebSocketsClient platformWebSockets) : session(owner), address(std::move(url)), webSockets(platformWebSockets), jobs(std::make_unique<core::JobSystem>(&DevelopmentConnection::reportFailure, core::JobSystem::Workers::One)) {}
 
 void DevelopmentConnection::reportFailure(const std::string& message) {
     core::Log::error("The connection to the development server failed: {}", message);
@@ -48,7 +48,7 @@ void DevelopmentConnection::pump() {
 }
 
 void DevelopmentConnection::open() {
-    socket = std::make_unique<net::WebSocket>(*jobs, address, net::WebSocket::Options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}});
+    socket = std::make_unique<net::WebSocket>(*jobs, address, net::WebSocket::Options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}, .platformWebSockets = webSockets});
     socket->opened.connect([this] { sendHello(); });
     socket->received.connect([this](std::string_view data, bool binary) { receive(data, binary); });
     socket->failed.connect([](std::string_view message) { core::Log::warning("The development server is out of reach: {}", message); });

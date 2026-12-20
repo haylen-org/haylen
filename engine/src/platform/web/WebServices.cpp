@@ -33,6 +33,7 @@
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WindowService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
+#include "platform/web/BrowserWebSockets.hpp"
 #include "platform/web/WebDisplays.hpp"
 #include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
@@ -162,7 +163,7 @@ port::Services WebServices::create(port::Provision window) {
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &WebServices::pollGamepads, .motion = &WebServices::setGamepadMotion, .rumble = &WebServices::rumbleGamepad});
     const auto textInput = std::make_shared<TextInputService>(&WebTextInput::getShared);
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &WebServices::openOutput, .close = &WebOutputs::close, .report = &WebOutputs::getReport});
-    return {.platform = services, .provisions = {std::move(window), port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
+    return {.platform = services, .provisions = {std::move(window), port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<net::BrowserWebSockets>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
 }
 
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.

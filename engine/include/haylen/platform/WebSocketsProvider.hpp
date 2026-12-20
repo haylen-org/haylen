@@ -1,0 +1,55 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e8e10182810400746b1748ff2a6533b702b06643a365de143286e6bfa8118de7`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/platform/WebSocketConnectionClient.hpp"
+#include "haylen/platform/WebSocketsClient.hpp"
+
+namespace haylen::platform {
+
+// The base of an implementation of `haylen.platform.WebSockets`, whose object fills the table of the contract with the functions of the class.
+class WebSocketsProvider {
+  public:
+    virtual ~WebSocketsProvider() = default;
+
+    WebSocketsProvider(const WebSocketsProvider&) = delete;
+    WebSocketsProvider& operator=(const WebSocketsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] WebSocketsClient getClient() noexcept {
+        return WebSocketsClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual WebSocketConnectionClient open(std::string_view url, std::span<const HaylenString> protocols, HaylenCallback events) = 0;
+
+  protected:
+    WebSocketsProvider() = default;
+
+  private:
+    static HaylenResult openEntry(void* self, HaylenString url, const HaylenString* protocols, size_t protocolsCount, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WebSocketsClient::kName, "open", {}}, [&] { *result = static_cast<WebSocketsProvider*>(self)->open(core::ContractValues::fromC(url), protocolsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(protocols, protocolsCount), events).getObject(); });
+    }
+
+    [[nodiscard]] static const HaylenPlatformWebSocketsTable& getTable() noexcept {
+        static constexpr HaylenPlatformWebSocketsTable table{.open = &WebSocketsProvider::openEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::platform

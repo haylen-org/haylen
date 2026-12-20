@@ -13,6 +13,7 @@
 #include "haylen/net/Socket.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/platform/NetworkClient.hpp"
+#include "haylen/platform/WebSocketsClient.hpp"
 
 namespace haylen::core {
 class EventBus;
@@ -21,7 +22,7 @@ class EventBus;
 namespace haylen::plugins {
 
 // Opens WebSockets and TCP sockets and delivers their events at the start of every frame. The plugin keeps each socket alive until it closes, so an app can hold on to its listeners alone, and it closes whatever is still open when the app stops. Every socket publishes `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` on the event bus with its address.
-// The plugin reads `haylen.platform.Network` where the platform provides it: the failures of every socket end with the sentence that the platform reports while the project of the app lacks what network access needs, and a socket that the platform blocked, such as one that Local Network Protection of Android drops, fails with the reason the platform gives.
+// The plugin reads `haylen.platform.Network` where the platform provides it: the failures of every socket end with the sentence that the platform reports while the project of the app lacks what network access needs, and a socket that the platform blocked, such as one that Local Network Protection of Android drops, fails with the reason the platform gives. Its WebSockets connect through `haylen.platform.WebSockets` where the platform provides it, such as the page of a browser.
 // A plugin that replaces the network of the engine derives from it and provides its service under an id of its own.
 class NetPlugin : public core::Plugin {
   public:
@@ -81,6 +82,8 @@ class NetPlugin : public core::Plugin {
 
     HaylenObject networkObject{};
     platform::NetworkClient network;
+    HaylenObject webSocketsObject{};
+    platform::WebSocketsClient webSockets;
     core::EventBus* events = nullptr;
     core::JobSystem* jobs = nullptr;
     std::vector<std::shared_ptr<net::WebSocket>> sockets;

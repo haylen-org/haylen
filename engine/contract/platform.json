@@ -96,6 +96,57 @@
   ],
   "interfaces": [
     {
+      "name": "WebSocketConnection",
+      "documentation": "One connection of `haylen.platform.WebSockets`, which sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.",
+      "enums": [
+        {
+          "name": "MessageKind",
+          "documentation": "The kind of a message.",
+          "values": [
+            {"name": "text", "documentation": "A message of text in UTF-8."},
+            {"name": "binary", "documentation": "A message of bytes."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "send",
+          "documentation": "Sends a message on the open connection.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "data", "type": "bytes", "documentation": "The bytes of the message."},
+            {"name": "kind", "type": "enum<MessageKind>", "documentation": "Whether the message is text or binary."}
+          ]
+        },
+        {
+          "name": "close",
+          "documentation": "Starts the closing handshake, or ends a connection that has not opened yet, which then reports its closed event.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "code", "type": "i32", "documentation": "The status, 1000 or between 3000 and 4999."},
+            {"name": "reason", "type": "string", "documentation": "The reason, which fits in 123 bytes."}
+          ]
+        },
+        {
+          "name": "getBufferedAmount",
+          "documentation": "Returns the bytes of the messages sent that still wait to be written to the network.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The bytes that wait."}
+        },
+        {
+          "name": "release",
+          "documentation": "Ends the connection without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "VideoDecoder",
       "documentation": "A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.",
       "enums": [
@@ -470,6 +521,51 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "string", "documentation": "The sentence, which stays valid until the next call, or an empty text."}
+        }
+      ]
+    },
+    {
+      "name": "WebSockets",
+      "kind": "singleton",
+      "documentation": "The WebSocket client of a platform whose apps open no connection of their own on the event loop of the engine, such as the page of a browser, which the WebSockets of the engine connect through instead. The runtime of the platform provides it, and a port brings its own.",
+      "absent": "This platform runs the WebSockets of the engine on the sockets of the event loop of the engine.",
+      "enums": [
+        {
+          "name": "EventKind",
+          "documentation": "What happened to a connection.",
+          "values": [
+            {"name": "opened", "documentation": "The connection opened with the subprotocol that the server chose."},
+            {"name": "received", "documentation": "A message of the server arrived whole."},
+            {"name": "failed", "documentation": "The connection failed, which a closed event follows."},
+            {"name": "closed", "documentation": "The connection ended, after which it reports nothing more."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What happened to a connection, with what it carries.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes of a message that arrived, which stay valid while the callback runs."},
+            {"name": "message", "type": "enum<WebSocketConnection.MessageKind>", "documentation": "Whether a message that arrived is text or binary."},
+            {"name": "code", "type": "i32", "documentation": "The status that a closed connection ended with."},
+            {"name": "text", "type": "string", "documentation": "The subprotocol of an opened connection, the reason of a closed one or the sentence of a failure, which stays valid while the callback runs."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens a connection to a `ws://` or `wss://` address that offers the subprotocols, and reports what happens to it through the callback on the frame thread until the connection closes or the one who opened it releases it.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "url", "type": "string", "documentation": "The address of the server."},
+            {"name": "protocols", "type": "list<string>", "documentation": "The subprotocols that the connection offers, in the order of preference."},
+            {"name": "events", "type": "callback<Event>", "documentation": "The callback that receives what happens to the connection, which the connection releases with itself."}
+          ],
+          "returns": {"type": "object<WebSocketConnection>", "documentation": "The connection, which the caller releases."}
         }
       ]
     },

@@ -10,10 +10,6 @@
 
 namespace haylen::net {
 
-std::unique_ptr<WebSocketTransport> WebSocketTransport::open(varn::runtime::Scheduler& scheduler, const std::string& url, const std::vector<std::string>& protocols, std::size_t maxMessageSize, float connectTimeout, Sink sink) {
-    return std::make_unique<NativeWebSocket>(scheduler, url, protocols, maxMessageSize, connectTimeout, std::move(sink));
-}
-
 NativeWebSocket::NativeWebSocket(varn::runtime::Scheduler& scheduler, const std::string& url, std::vector<std::string> protocols, std::size_t maxMessageSize, float connectTimeout, Sink sink) : connection(std::make_shared<Connection>(Connection{.scheduler = scheduler, .url = url, .protocols = std::move(protocols), .maxMessageSize = maxMessageSize, .sink = std::move(sink)})) {
     start(connection, connectTimeout);
 }

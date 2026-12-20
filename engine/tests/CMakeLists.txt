@@ -249,6 +249,7 @@ set(HAYLEN_TEST_SOURCES
   math/UtilityTests.cpp
   math/Vec3Tests.cpp
   math/VectorTests.cpp
+  net/ContractWebSocketTests.cpp
   net/HttpClientTests.cpp
   net/NetRedrawTests.cpp
   net/SocketTests.cpp
