@@ -16,7 +16,7 @@ A hit test walks the display list from the last node painted to the first and st
 
 A node with `pointer = 'none'` lets the pointer through, with every node inside it, wherever it covers. Use it for a decoration that lies over a play area, such as a vignette or a glow, so the game still hears the fingers under it.
 
-The nodes with a higher `zIndex` paint later and so take the pointer first where siblings overlap. A node cut by its parent with `overflow = 'clip'`, or by a scroll area, takes the pointer only inside the clip. A scroll area keeps its offset itself and draws its content into the display list of its GUI, moved by that offset inside its clip, so the hit test finds a row of a scrolled list where it shows.
+The nodes with a higher `zIndex` paint later and so take the pointer first where siblings overlap. A node cut by its parent with `overflow = 'clip'`, or by a scroll area, takes the pointer only inside the clip. A clip cuts only the window it was drawn in, so the menu of a combo box or a context menu inside a list, which shows in a window of its own above every GUI, takes the pointer on every row it shows, even where it hangs past the edge of the list. A scroll area keeps its offset itself and draws its content into the display list of its GUI, moved by that offset inside its clip, so the hit test finds a row of a scrolled list where it shows.
 
 ```lua
 local input = require('haylen.input')

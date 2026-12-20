@@ -571,8 +571,8 @@ class Context final {
     // Returns the clip of the current window in the units of the nodes being drawn, which is the part of the screen where they show, or nothing while the transforms drawn in the window scale them to nothing.
     [[nodiscard]] std::optional<math::Rect> getClip() const;
 
-    // Clips what the node draws next to a rectangle in its units until `popClip`, which the display list of the GUI being drawn records too.
-    void pushClip(const math::Rect& bounds) const;
+    // Clips what the node draws next to a rectangle in its units until `popClip`, which the display list of the GUI being drawn records too, for the window it draws in.
+    void pushClip(const math::Rect& bounds);
     void popClip() const;
 
     // The direction and language of the whole UI, which nodes change for themselves and their children by pushing their own around their measuring and drawing. The direction is left to right or right to left, and the language is a BCP 47 tag or empty.

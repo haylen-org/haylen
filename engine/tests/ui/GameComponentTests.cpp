@@ -291,6 +291,30 @@ TEST_F(GameComponentTest, OpensContextMenusWithEveryDevice) {
     EXPECT_EQ(count("click"), 0U);
 }
 
+// The menu that a long press opens hangs past the bottom of the area that scrolls around its control, and its rows there still take a tap, since the clip of the area cuts only the window of the GUI.
+TEST_F(GameComponentTest, TapsTheRowsOfAMenuThatHangPastItsScrollArea) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "scroll", "id": "area", "width": 500, "height": 200, "children": [{"kind": "column", "children": [
+        {"kind": "spacer", "height": 140},
+        {"kind": "contextMenu", "id": "menu", "items": [{"id": "rename", "text": "Rename"}, {"id": "delete", "text": "Delete"}], "children": [{"kind": "button", "id": "file", "text": "Save file", "width": 400}]}
+    ]}]}]})");
+    // clang-format on
+    const math::Vec2 file = getBounds(*gui, "file").getCenter();
+    const float padding = getMetric(Theme::Metric::PanelPadding);
+    const float row = getMetric(Theme::Metric::ListRowHeight) * 0.75F;
+    const math::Vec2 deleteRow{file.x + padding + 20.0F, file.y + padding + row * 1.5F};
+    ASSERT_GT(deleteRow.y, getBounds(*gui, "area").getBottom());
+
+    touch(platform::Event::Type::TouchBegan, 1, file);
+    frames(40);
+    touch(platform::Event::Type::TouchEnded, 1, file);
+    frames(2);
+    touch(platform::Event::Type::TouchBegan, 1, deleteRow);
+    touch(platform::Event::Type::TouchEnded, 1, deleteRow);
+    frames(2);
+    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "delete"}}));
+}
+
 TEST_F(GameComponentTest, OpensAccordionSections) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "accordion", "id": "faq", "width": 600, "items": [{"id": "a", "text": "First"}, {"id": "b", "text": "Second"}], "children": [{"kind": "label", "id": "one", "text": "Answer one"}, {"kind": "label", "id": "two", "text": "Answer two"}]}]})");
     const float header = getMetric(Theme::Metric::ControlHeight);

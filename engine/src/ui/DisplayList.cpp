@@ -8,7 +8,7 @@ void DisplayList::begin() noexcept {
 
 void DisplayList::enter(const Node& node) {
     const std::int32_t parent = openEntries.empty() ? kNone : openEntries.back();
-    const std::int32_t clip = openClips.empty() ? kNone : openClips.back();
+    const std::int32_t clip = findOpenClip(node.window);
     bool ignoresPointer = node.ignoresPointer;
     bool enabled = node.enabled;
     if (parent != kNone) {
@@ -27,16 +27,25 @@ void DisplayList::leave() noexcept {
     }
 }
 
-// A clip keeps only what it shares with the clips around it, so a hit test checks one rectangle for every node.
-void DisplayList::pushClip(const math::Rect& rect) {
+// A clip keeps only what it shares with the clips around it in its window, so a hit test checks one rectangle for every node.
+void DisplayList::pushClip(const math::Rect& rect, std::uint32_t window) {
     math::Rect shown = rect;
-    if (!openClips.empty()) {
-        const math::Rect& outer = clips[static_cast<std::size_t>(openClips.back())];
-        shown = outer.intersection(rect);
+    if (const std::int32_t outer = findOpenClip(window); outer != kNone) {
+        shown = clips[static_cast<std::size_t>(outer)].rect.intersection(rect);
     }
 
     openClips.push_back(static_cast<std::int32_t>(clips.size()));
-    clips.push_back(shown);
+    clips.push_back({.rect = shown, .window = window});
+}
+
+std::int32_t DisplayList::findOpenClip(std::uint32_t window) const noexcept {
+    for (auto open = openClips.rbegin(); open != openClips.rend(); ++open) {
+        if (clips[static_cast<std::size_t>(*open)].window == window) {
+            return *open;
+        }
+    }
+
+    return kNone;
 }
 
 void DisplayList::popClip() noexcept {
@@ -53,7 +62,7 @@ void DisplayList::clear() noexcept {
 }
 
 bool DisplayList::isInsideClip(const Entry& entry, math::Vec2 point) const noexcept {
-    return entry.clip == kNone || clips[static_cast<std::size_t>(entry.clip)].contains(point);
+    return entry.clip == kNone || clips[static_cast<std::size_t>(entry.clip)].rect.contains(point);
 }
 
 // The list lies in paint order, so the last entry that takes the point is the one the person saw on top.
