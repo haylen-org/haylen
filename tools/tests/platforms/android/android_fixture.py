@@ -30,6 +30,8 @@ class AndroidFixture:
     ENGINE_VERSION = Repository.engine_version()
     # The JNI names that a library of an app defines for the Android libraries of the fixture.
     NATIVES = ("JNI_OnLoad", "Java_dev_haylen_HaylenActivity_nativeTelevision")
+    # The system libraries that the engine of the SDK lists for Android, which the library of every app of the tests needs.
+    SYSTEM_LIBRARIES = ("android", "log")
 
     def __init__(self, folder: Path) -> None:
         self.tooling = ToolingFixture(folder)
@@ -54,7 +56,7 @@ class AndroidFixture:
                 "graphicsApis": ["vulkan", "openGlEs"],
                 "capabilities": ["dynamicLibraries", "executableMemory", "processes"],
                 "libraries": {name: f"abis/{abi}/lib/{file}" for name, file in AndroidPort.SDK_LIBRARIES.items()},
-                "files": {"cmake": f"abis/{abi}/lib/cmake/haylen", "player": f"jniLibs/{abi}/libhaylen.so"},
+                "files": {"cmake": f"abis/{abi}/lib/cmake/haylen", "libraries": f"abis/{abi}/haylen-android.json"},
             }
             for abi in AndroidNdk.ABIS
         ]
@@ -70,6 +72,9 @@ class AndroidFixture:
         }
         folder.mkdir(parents=True)
         (folder / SdkManifest.FILE).write_text(json.dumps(document), encoding="utf-8")
+        for abi in AndroidNdk.ABIS:
+            (folder / "abis" / abi).mkdir(parents=True, exist_ok=True)
+            (folder / "abis" / abi / "haylen-android.json").write_text(json.dumps({"libraries": list(AndroidFixture.SYSTEM_LIBRARIES)}), encoding="utf-8")
         activity = NativeBinaries.class_file("dev/haylen/HaylenActivity", [("nativeTelevision", "(Z)V", True), ("onCreate", "(Landroid/os/Bundle;)V", False)])
         view = NativeBinaries.class_file("com/varn/VarnDataView", [("nativeAllocate", "(J)J", True)])
         for library in AndroidPlatform.LIBRARIES:

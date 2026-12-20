@@ -210,7 +210,6 @@ class AndroidProject:
             "SOURCE_SETS": self.source_sets(),
             "NATIVE_BUILD": self.native_build(),
             "ASSET_PACKS": AndroidProject.asset_packs(packs),
-            "PACKAGING": self.packaging(),
             "DEPENDENCIES": self.dependencies(),
             "APPLIED_PLUGINS": "".join(f"\napply(plugin = {kotlin(identifier)})" for identifier, _ in self.plugins.gradle_plugins),
         }
@@ -261,18 +260,6 @@ class AndroidProject:
             "        cmake {",
             f'            path = file("../{AndroidNativeBuild.CMAKE_LISTS}")',
             f"            buildStagingDirectory = file({staging})",
-            "        }",
-            "    }",
-        ]
-        return "\n".join(lines)
-
-    def packaging(self) -> str:
-        lines = [
-            "",
-            "    // The library of the app brings the engine itself, so the Lua player of the `haylen` library stays out of the APK.",
-            "    packaging {",
-            "        jniLibs {",
-            '            excludes += "lib/*/libhaylen.so"',
             "        }",
             "    }",
         ]
