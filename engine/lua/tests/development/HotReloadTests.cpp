@@ -24,6 +24,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -87,7 +88,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     fixture.runLua("require('haylen.ui').addFont('title', 'fonts/title.ttf') beep = require('haylen.assets').load('sounds/beep.wav')");
     fixture.frames(1);
     haylen::core::Engine& engine = fixture.engine();
-    const std::shared_ptr<haylen::text::Font> font = engine.getAssets().font("fonts/title.ttf");
+    const std::shared_ptr<haylen::text::Font> font = engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf");
     const haylen::math::Vec2 before = font->measure("Hello", {.size = 32.0F});
     const int uiFontSize = engine.getService<haylen::plugins::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize;
     haylen::core::Json report;
@@ -106,7 +107,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     }
 
     EXPECT_EQ(font->getRevision(), 1U);
-    EXPECT_EQ(engine.getAssets().font("fonts/title.ttf"), font);
+    EXPECT_EQ(engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf"), font);
     EXPECT_NE(font->measure("Hello", {.size = 32.0F}).x, before.x);
     EXPECT_NE(engine.getService<haylen::plugins::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize, uiFontSize);
     EXPECT_EQ(fixture.lua("return string.format('%.1f', beep.duration)"), "1.0");
@@ -134,7 +135,7 @@ TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     WatchedEngine watched(directory.getPath() / "hot");
     haylen::core::Engine& engine = watched.get();
     EXPECT_TRUE(engine.getService<haylen::plugins::HotReloadPlugin>().isActive());
-    const haylen::graphics::Texture tile = engine.getAssets().texture("tile.png");
+    const haylen::graphics::Texture tile = engine.getAssets().load<haylen::graphics::Texture>("texture", "tile.png");
     directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(6, 6, 0xFFFFFFFFU)));
     touch(directory.getPath() / "hot/content/tile.png", 5);
     EXPECT_TRUE(watched.runUntil([&] { return tile.getWidth() == 6; }));
@@ -192,7 +193,7 @@ TEST_F(HotReloadPluginTest, IgnoresTheFilesOfEditors) {
     directory.write("hot/source/main.lua", "");
     directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(2, 2, 0xFFFFFFFFU)));
     WatchedEngine watched(directory.getPath() / "hot");
-    const haylen::graphics::Texture tile = watched.get().getAssets().texture("tile.png");
+    const haylen::graphics::Texture tile = watched.get().getAssets().load<haylen::graphics::Texture>("texture", "tile.png");
 
     // The tile that reloads shows that a scan saw the files the editor wrote before it.
     directory.write("hot/source/.main.lua.swp", "swap");
@@ -211,7 +212,7 @@ TEST_F(HotReloadPluginTest, ScansWhileTheAppIsHalted) {
     directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(2, 2, 0xFFFFFFFFU)));
     WatchedEngine watched(directory.getPath() / "hot");
     haylen::core::Engine& engine = watched.get();
-    const haylen::graphics::Texture tile = engine.getAssets().texture("tile.png");
+    const haylen::graphics::Texture tile = engine.getAssets().load<haylen::graphics::Texture>("texture", "tile.png");
 
     // The editor takes the focus, which halts an app that pauses on focus loss, and the files it saves still reach the app.
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});

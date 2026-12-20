@@ -1,28 +1,17 @@
 #include "haylen/assets/Manager.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
-#include <cmath>
-#include <limits>
 #include <mutex>
 #include <new>
 #include <optional>
 #include <stdexcept>
 #include <utility>
 
-#include "graphics/ShaderResource.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/debug/TraceSpan.hpp"
-#include "haylen/graphics/ColorLut.hpp"
-#include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/Image.hpp"
-#include "haylen/graphics/TextureImage.hpp"
-#include "haylen/graphics/TextureResource.hpp"
-#include "haylen/graphics/VectorImage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -42,316 +31,7 @@ struct Manager::Publisher {
     core::EventBus* events;
 };
 
-std::string Manager::lowercase(std::string_view text) {
-    std::string result(text);
-    std::transform(result.begin(), result.end(), result.begin(), [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
-    return result;
-}
-
-std::string Manager::describe(const core::Json& value) {
-    return value.dump(-1, ' ', false, core::Json::error_handler_t::replace);
-}
-
-// The values convert only once they fit their types, since a number past the range of its type has no conversion.
-text::TrueTypeFont::Options Manager::fontOptionsFromJson(const core::Json& options) {
-    core::JsonValidator::requireKnownOptions(options, {"bakeSize", "spread", "atlasSize", "face"}, "font options");
-    text::TrueTypeFont::Options result;
-    result.bakeSize = readFontSize(options, "bakeSize", result.bakeSize);
-    result.spread = readFontInteger(options, "spread", result.spread);
-    result.atlasSize = readFontInteger(options, "atlasSize", result.atlasSize);
-    result.face = readFontInteger(options, "face", result.face);
-    return result;
-}
-
-float Manager::readFontSize(const core::Json& options, const char* key, float fallback) {
-    if (!options.contains(key)) {
-        return fallback;
-    }
-
-    const core::Json& value = options.at(key);
-    if (!value.is_number()) {
-        throw std::invalid_argument(std::string("The font option \"") + key + "\" must be a number, not " + describe(value) + ".");
-    }
-
-    const double number = value.get<double>();
-    if (!std::isfinite(number) || std::fabs(number) > static_cast<double>(std::numeric_limits<float>::max())) {
-        throw std::invalid_argument(std::string("The font option \"") + key + "\" must be a finite number that a float holds, not " + describe(value) + ".");
-    }
-
-    return static_cast<float>(number);
-}
-
-int Manager::readFontInteger(const core::Json& options, const char* key, int fallback) {
-    if (!options.contains(key)) {
-        return fallback;
-    }
-
-    const core::Json& value = options.at(key);
-    if (!value.is_number()) {
-        throw std::invalid_argument(std::string("The font option \"") + key + "\" must be a number, not " + describe(value) + ".");
-    }
-
-    const double number = value.get<double>();
-    const bool whole = std::trunc(number) == number;
-    if (!whole || number < static_cast<double>(std::numeric_limits<int>::min()) || number > static_cast<double>(std::numeric_limits<int>::max())) {
-        throw std::invalid_argument(std::string("The font option \"") + key + "\" must be a whole number from -2147483648 to 2147483647, not " + describe(value) + ".");
-    }
-
-    return static_cast<int>(number);
-}
-
-core::Json Manager::fontOptionsToJson(const text::TrueTypeFont::Options& options) {
-    return {{"bakeSize", core::JsonNumber::fromFloat(options.bakeSize)}, {"spread", options.spread}, {"atlasSize", options.atlasSize}, {"face", options.face}};
-}
-
-// The option "wrap" sets every axis, and the wraps of single axes replace it on their axes.
-graphics::Texture::Options Manager::textureOptionsFromJson(const core::Json& options) {
-    if (!options.is_object()) {
-        throw std::invalid_argument("Expected texture options to be a JSON object.");
-    }
-
-    for (const auto& [key, value] : options.items()) {
-        if (std::ranges::find(kTextureOptionKeys, key) == kTextureOptionKeys.end()) {
-            throw std::invalid_argument("Unknown option \"" + key + "\".");
-        }
-    }
-
-    graphics::Texture::Options result;
-    if (options.contains("filter")) {
-        const core::Json& value = options.at("filter");
-        const std::optional<graphics::Texture::Filter> filter = value.is_string() ? core::EnumNames<graphics::Texture::Filter>::fromName(value.get<std::string>()) : std::nullopt;
-        if (!filter) {
-            throw std::invalid_argument("The texture filter must be \"nearest\" or \"linear\", not " + describe(value) + ".");
-        }
-
-        result.filter = *filter;
-    }
-
-    if (options.contains("wrap")) {
-        result.setWrap(readWrap(options.at("wrap"), "wrap"));
-    }
-
-    if (options.contains("wrapU")) {
-        result.wrapU = readWrap(options.at("wrapU"), "wrapU");
-    }
-
-    if (options.contains("wrapV")) {
-        result.wrapV = readWrap(options.at("wrapV"), "wrapV");
-    }
-
-    if (options.contains("wrapW")) {
-        result.wrapW = readWrap(options.at("wrapW"), "wrapW");
-    }
-
-    if (options.contains("mipmaps")) {
-        const core::Json& value = options.at("mipmaps");
-        if (!value.is_boolean()) {
-            throw std::invalid_argument("The texture option \"mipmaps\" must be true or false, not " + describe(value) + ".");
-        }
-
-        result.mipmaps = value.get<bool>();
-    }
-
-    if (options.contains("anisotropy")) {
-        const core::Json& value = options.at("anisotropy");
-        if (!value.is_number_integer()) {
-            throw std::invalid_argument("The texture option \"anisotropy\" must be a whole number, not " + describe(value) + ".");
-        }
-
-        result.anisotropy = value.get<int>();
-    }
-
-    result.lodBias = readLevel(options, "lodBias", result.lodBias);
-    result.minLod = readLevel(options, "minLod", result.minLod);
-    result.maxLod = readLevel(options, "maxLod", result.maxLod);
-
-    if (options.contains("borderColor")) {
-        const core::Json& value = options.at("borderColor");
-        const std::optional<graphics::Texture::BorderColor> color = value.is_string() ? core::EnumNames<graphics::Texture::BorderColor>::fromName(value.get<std::string>()) : std::nullopt;
-        if (!color) {
-            throw std::invalid_argument("The texture option \"borderColor\" must be \"transparentBlack\", \"opaqueBlack\" or \"opaqueWhite\", not " + describe(value) + ".");
-        }
-
-        result.borderColor = *color;
-    }
-
-    if (options.contains("colorSpace")) {
-        const core::Json& value = options.at("colorSpace");
-        const std::optional<graphics::Texture::ColorSpace> space = value.is_string() ? core::EnumNames<graphics::Texture::ColorSpace>::fromName(value.get<std::string>()) : std::nullopt;
-        if (!space) {
-            throw std::invalid_argument("The texture option \"colorSpace\" must be \"srgb\", \"displayP3\" or \"linear\", not " + describe(value) + ".");
-        }
-
-        result.colorSpace = *space;
-    }
-
-    return result;
-}
-
-core::Json Manager::pickTextureOptions(const core::Json& options) {
-    core::Json picked = core::Json::object();
-    for (const std::string_view key : kTextureOptionKeys) {
-        if (const auto found = options.find(key); found != options.end()) {
-            picked[std::string(key)] = *found;
-        }
-    }
-
-    return picked;
-}
-
-graphics::Texture::Wrap Manager::readWrap(const core::Json& value, const char* key) {
-    const std::optional<graphics::Texture::Wrap> wrap = value.is_string() ? core::EnumNames<graphics::Texture::Wrap>::fromName(value.get<std::string>()) : std::nullopt;
-    if (!wrap) {
-        throw std::invalid_argument(std::string("The texture option \"") + key + "\" must be \"clamp\", \"repeat\", \"mirror\" or \"border\", not " + describe(value) + ".");
-    }
-
-    return *wrap;
-}
-
-float Manager::readLevel(const core::Json& options, const char* key, float fallback) {
-    if (!options.contains(key)) {
-        return fallback;
-    }
-
-    const core::Json& value = options.at(key);
-    if (!value.is_number()) {
-        throw std::invalid_argument(std::string("The texture option \"") + key + "\" must be a number, not " + describe(value) + ".");
-    }
-
-    return value.get<float>();
-}
-
-core::Json Manager::textureOptionsToJson(graphics::Texture::Options options) {
-    core::Json json = {
-        {"filter", core::EnumNames<graphics::Texture::Filter>::name(options.filter)}, {"wrapU", core::EnumNames<graphics::Texture::Wrap>::name(options.wrapU)}, {"wrapV", core::EnumNames<graphics::Texture::Wrap>::name(options.wrapV)}, {"wrapW", core::EnumNames<graphics::Texture::Wrap>::name(options.wrapW)}, {"mipmaps", options.hasMipmaps()}, {"lodBias", core::JsonNumber::fromFloat(options.lodBias)}, {"minLod", core::JsonNumber::fromFloat(options.minLod)}, {"maxLod", core::JsonNumber::fromFloat(options.maxLod)}, {"borderColor", core::EnumNames<graphics::Texture::BorderColor>::name(options.borderColor)},
-    };
-    if (options.anisotropy) {
-        json["anisotropy"] = *options.anisotropy;
-    }
-
-    if (options.colorSpace) {
-        json["colorSpace"] = core::EnumNames<graphics::Texture::ColorSpace>::name(*options.colorSpace);
-    }
-
-    return json;
-}
-
-Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphics::Device& graphicsDevice, core::EventBus& eventBus) : package(contentPackage), jobs(jobSystem), device(graphicsDevice), publisher(std::make_shared<Publisher>(eventBus)) {
-    // clang-format off
-    registerType({
-        .name = "texture",
-        .extensions = {".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif"},
-        .normalize = [](const core::Json& options) { return textureOptionsToJson(textureOptionsFromJson(options)); },
-        .decode = [](Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<graphics::TextureImage>(graphics::TextureImage::decode(request.bytes, textureOptionsFromJson(request.options), request.path));
-        },
-        .finalize = [this](std::shared_ptr<void> decoded, const Request& request) -> std::shared_ptr<void> {
-            const graphics::TextureImage& image = *std::static_pointer_cast<graphics::TextureImage>(decoded);
-            const graphics::Texture texture = device.createTexture(image, textureOptionsFromJson(request.options));
-            device.setTextureLabel(texture, request.path);
-            return texture.getResource();
-        },
-        .reload = [this](const std::shared_ptr<void>& asset, Request& request) {
-            device.replaceTexture(graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(asset)), graphics::TextureImage::decode(request.bytes, textureOptionsFromJson(request.options), request.path));
-        },
-    });
-    // An image file read into pixels on the CPU, decoded on the worker pool, which the app composes and packs before it becomes a texture.
-    registerType({
-        .name = "image",
-        .extensions = {},
-        .normalize = [](const core::Json& options) {
-            core::JsonValidator::requireKnownOptions(options, {}, "image options");
-            return core::Json::object();
-        },
-        .decode = [](Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<graphics::Image>(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path));
-        },
-        .finalize = [](std::shared_ptr<void> decoded, const Request&) { return decoded; },
-    });
-    // A table of colors that grades the colors of a screen, from a `.cube` or `.3dl` file or a strip of tiles in an image, which becomes a volume texture of half floats that blends between its steps.
-    registerType({
-        .name = "colorLut",
-        .extensions = {".cube", ".3dl"},
-        .normalize = [](const core::Json& options) {
-            core::JsonValidator::requireKnownOptions(options, {}, "color table options");
-            return core::Json::object();
-        },
-        .decode = [](Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<graphics::ColorLut>(decodeColorLut(request));
-        },
-        .finalize = [this](std::shared_ptr<void> decoded, const Request& request) -> std::shared_ptr<void> {
-            const graphics::Texture texture = makeColorLutTexture(*std::static_pointer_cast<graphics::ColorLut>(decoded));
-            device.setTextureLabel(texture, request.path);
-            return texture.getResource();
-        },
-    });
-    registerType({
-        .name = "font",
-        .extensions = {".ttf", ".otf", ".ttc"},
-        .normalize = [](const core::Json& options) { return fontOptionsToJson(fontOptionsFromJson(options)); },
-        .decode = [](Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<std::vector<std::uint8_t>>(std::move(request.bytes));
-        },
-        .finalize = [this](std::shared_ptr<void> decoded, const Request& request) -> std::shared_ptr<void> {
-            auto& data = *std::static_pointer_cast<std::vector<std::uint8_t>>(decoded);
-            const std::shared_ptr<text::Font> font = std::make_shared<text::TrueTypeFont>(device, std::move(data), fontOptionsFromJson(request.options));
-            return font;
-        },
-        .reload = [](const std::shared_ptr<void>& asset, Request& request) {
-            const std::shared_ptr<text::Font> font = std::static_pointer_cast<text::Font>(asset);
-            static_cast<text::TrueTypeFont&>(*font).replace(std::move(request.bytes));
-        },
-    });
-    registerType({
-        .name = "shader",
-        .extensions = {".shader"},
-        .normalize = [](const core::Json& options) {
-            core::JsonValidator::requireKnownOptions(options, {}, "shader asset options");
-            return core::Json::object();
-        },
-        .decode = [](Request& request) -> std::shared_ptr<void> {
-            return graphics::Shader::parse(std::move(request.bytes), request.path).getResource();
-        },
-        .finalize = [this](std::shared_ptr<void> decoded, const Request&) -> std::shared_ptr<void> {
-            const graphics::Shader shader(std::static_pointer_cast<graphics::ShaderResource>(decoded));
-            shader.prepare(device);
-            return decoded;
-        },
-        .reload = [this](const std::shared_ptr<void>& asset, Request& request) {
-            graphics::Shader live(std::static_pointer_cast<graphics::ShaderResource>(asset));
-            live.replace(graphics::Shader::parse(std::move(request.bytes), request.path));
-            live.prepare(device);
-        },
-    });
-    registerType({
-        .name = "vectorImage",
-        .extensions = {".svg"},
-        .normalize = [](const core::Json& options) {
-            core::JsonValidator::requireKnownOptions(options, {}, "vector image asset options");
-            return core::Json::object();
-        },
-        .decode = [](Request& request) -> std::shared_ptr<void> {
-            return graphics::VectorImage::parse(request.bytes).getResource();
-        },
-        .finalize = [](std::shared_ptr<void> decoded, const Request&) { return decoded; },
-    });
-    registerType({
-        .name = "json",
-        .extensions = {".json"},
-        .normalize = [](const core::Json& options) {
-            core::JsonValidator::requireKnownOptions(options, {}, "JSON asset options");
-            return core::Json::object();
-        },
-        .decode = [](Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<core::Json>(core::Json::parse(request.bytes.begin(), request.bytes.end()));
-        },
-        .finalize = [](std::shared_ptr<void> decoded, const Request&) { return decoded; },
-        .reload = [](const std::shared_ptr<void>& asset, Request& request) {
-            *std::static_pointer_cast<core::Json>(asset) = core::Json::parse(request.bytes.begin(), request.bytes.end());
-        },
-    });
-    // clang-format on
-}
+Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, core::EventBus& eventBus) : package(contentPackage), jobs(jobSystem), publisher(std::make_shared<Publisher>(eventBus)) {}
 
 void Manager::registerEvents(core::TypeRegistry& types) {
     types.add<AssetLoaded>();
@@ -365,62 +45,83 @@ Manager::~Manager() {
     publisher->events = nullptr;
 }
 
-graphics::ColorLut Manager::decodeColorLut(const Request& request) {
-    const std::string extension = lowercase(io::Path::extension(request.path));
-    if (extension == ".cube") {
-        return graphics::ColorLut::parseCube(request.bytes, request.path);
-    }
-
-    if (extension == ".3dl") {
-        return graphics::ColorLut::parse3dl(request.bytes, request.path);
-    }
-
-    return graphics::ColorLut::fromStrip(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), request.path);
-}
-
-graphics::Texture Manager::makeColorLutTexture(const graphics::ColorLut& lut) const {
-    const std::vector<std::byte> texels = lut.toHalfTexels();
-    const std::array<std::span<const std::byte>, 1> levels{std::span<const std::byte>(texels)};
-    const int side = lut.getSize();
-    const graphics::Device::TextureData data{.type = gpu::Device::TextureType::Volume, .width = side, .height = side, .depth = side, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels};
-    return device.createTexture(data, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-}
-
-void Manager::registerType(Type type) {
+core::Connection Manager::addEntry(Type type, std::type_index held, std::shared_ptr<const void> view, core::Lifetime owner, bool replacing) {
     if (type.name.empty() || !type.normalize || !type.decode || !type.finalize) {
         throw std::invalid_argument("An asset type needs a name, an option normalizer, a decoder and a finalizer.");
     }
 
-    for (std::string& extension : type.extensions) {
-        extension = lowercase(extension);
+    const std::shared_ptr<const TypeEntry> current = findType(type.name);
+    if (!replacing && current) {
+        throw std::invalid_argument("The asset type \"" + type.name + "\" exists already. A plugin that changes how it loads replaces it by its name.");
     }
 
-    std::string name = type.name;
-    types.insert_or_assign(std::move(name), std::move(type));
+    if (replacing && !current) {
+        throw std::invalid_argument("No asset type is named \"" + type.name + "\", so there is none to replace.");
+    }
+
+    if (replacing && current->held != held) {
+        throw std::invalid_argument("The asset type \"" + type.name + "\" makes another kind of object, so a type that replaces it must make the same kind.");
+    }
+
+    for (std::string& extension : type.extensions) {
+        extension = io::Path::lowercaseExtension(extension);
+    }
+
+    auto entry = std::make_shared<TypeEntry>();
+    entry->held = held;
+    entry->view = std::move(view);
+    entry->owner = std::move(owner);
+    std::vector<std::shared_ptr<TypeEntry>>& stack = types[type.name];
+    entry->type = std::move(type);
+    std::erase_if(stack, [](const std::shared_ptr<TypeEntry>& added) { return !added->isConnected(); });
+    stack.push_back(entry);
+    return core::Connection(entry);
+}
+
+std::shared_ptr<const Manager::TypeEntry> Manager::findType(std::string_view name) const {
+    const auto found = types.find(std::string(name));
+    if (found == types.end()) {
+        return nullptr;
+    }
+
+    for (auto entry = found->second.rbegin(); entry != found->second.rend(); ++entry) {
+        if ((*entry)->isConnected() && !(*entry)->isBlocked()) {
+            return *entry;
+        }
+    }
+
+    return nullptr;
+}
+
+std::shared_ptr<const Manager::TypeEntry> Manager::getType(std::string_view name) const {
+    std::shared_ptr<const TypeEntry> entry = findType(name);
+    if (!entry) {
+        throw std::invalid_argument("The asset type \"" + std::string(name) + "\" does not exist.");
+    }
+
+    return entry;
+}
+
+void Manager::requireHeld(const TypeEntry& entry, std::type_index held) {
+    if (entry.held != held) {
+        throw std::invalid_argument("The asset type \"" + entry.type.name + "\" makes another kind of object than the one asked for.");
+    }
 }
 
 bool Manager::hasType(std::string_view name) const noexcept {
-    return types.contains(std::string(name));
+    return findType(name) != nullptr;
 }
 
 std::string Manager::getTypeForPath(std::string_view path) const {
-    const std::string extension = lowercase(io::Path::extension(path));
-    for (const auto& [name, type] : types) {
-        if (std::find(type.extensions.begin(), type.extensions.end(), extension) != type.extensions.end()) {
+    const std::string extension = io::Path::lowercaseExtension(path);
+    for (const auto& [name, stack] : types) {
+        const std::shared_ptr<const TypeEntry> entry = findType(name);
+        if (entry && std::ranges::find(entry->type.extensions, extension) != entry->type.extensions.end()) {
             return name;
         }
     }
 
     throw std::invalid_argument("No asset type handles the file \"" + std::string(path) + "\". Pass its type or use an extension that an asset type handles.");
-}
-
-const Manager::Type& Manager::getType(std::string_view name) const {
-    const auto found = types.find(std::string(name));
-    if (found == types.end()) {
-        throw std::invalid_argument("The asset type \"" + std::string(name) + "\" does not exist.");
-    }
-
-    return found->second;
 }
 
 Manager::Reload Manager::reload(std::string_view path) {
@@ -442,8 +143,8 @@ Manager::Reload Manager::reload(std::string_view path) {
             continue;
         }
 
-        const Type& kind = getType(entry.type);
-        if (!kind.reload) {
+        const std::shared_ptr<const TypeEntry> source = findType(entry.type);
+        if (!source || !source->type.reload) {
             ++reloaded.stale;
             publisher->publish<AssetChanged>(entry.type, changed);
             cache.erase(key);
@@ -451,8 +152,8 @@ Manager::Reload Manager::reload(std::string_view path) {
         }
 
         Request fresh{.type = entry.type, .path = changed, .options = entry.options, .package = &package};
-        readFile(fresh, isStreamed(fresh, kind));
-        kind.reload(asset, fresh);
+        readFile(fresh, isStreamed(fresh, source->type));
+        source->type.reload(asset, fresh);
         ++reloaded.inPlace;
         publisher->publish<AssetReloaded>(entry.type, changed);
     }
@@ -474,11 +175,12 @@ std::shared_ptr<void> Manager::findCached(const std::string& key) const {
 }
 
 core::Json Manager::normalizeOptions(std::string_view typeName, const core::Json& options) const {
-    return getType(typeName).normalize(options);
+    return getType(typeName)->type.normalize(options);
 }
 
 std::shared_ptr<void> Manager::load(std::string_view typeName, std::string_view path, const core::Json& options) {
-    const Type& assetType = getType(typeName);
+    const std::shared_ptr<const TypeEntry> source = getType(typeName);
+    const Type& assetType = source->type;
     // clang-format off
     return share(typeName, path, options, [this, &assetType](const Request& shared) {
         requireLocal(shared.path);
@@ -546,49 +248,49 @@ void Manager::startLoad(Request request, Callback callback) {
         return;
     }
 
-    const Type& assetType = getType(request.type);
+    const std::shared_ptr<const TypeEntry> source = getType(request.type);
     auto loading = std::make_shared<Request>(std::move(request));
     if (isLocal(loading->path)) {
-        readAndDecode(loading, key, assetType);
+        readAndDecode(loading, key, source);
         return;
     }
 
     // An asset whose bytes are not on the device comes down first, and then loads like any other.
     // clang-format off
-    availability.acquire({loading->path}, {}, [this, owner = lifetime.getLifetime(), loading, key, &assetType](const std::string& error) {
+    availability.acquire({loading->path}, {}, [this, owner = lifetime.getLifetime(), loading, key, source](const std::string& error) {
         if (owner.isEnded()) {
             return;
         }
 
         if (error.empty()) {
-            readAndDecode(loading, key, assetType);
+            readAndDecode(loading, key, source);
             return;
         }
 
-        jobs.postToFrame([this, owner, key, loading, finalize = assetType.finalize, error] {
+        jobs.postToFrame([this, owner, key, loading, source, error] {
             if (!owner.isEnded()) {
-                uploads.push_back({.key = key, .request = loading, .finalize = finalize, .error = error});
+                uploads.push_back({.key = key, .request = loading, .source = source, .error = error});
             }
         });
     });
     // clang-format on
 }
 
-void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const Type& assetType) {
+void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source) {
     // The file is read on the I/O pool, where waiting on the disk blocks no decoding, then decoded on the task pool and queued on the frame thread, where `finalizePending` creates its GPU resources within the upload budget. An asset that streams decodes on the I/O pool as well, since its decoder reads the file.
     // clang-format off
-    const auto deliver = [this, owner = lifetime.getLifetime(), key, loading, &assetType](std::shared_ptr<void> decoded, std::string error) {
-        jobs.postToFrame([this, owner, key, loading, &assetType, decoded = std::move(decoded), error = std::move(error)]() mutable {
+    const auto deliver = [this, owner = lifetime.getLifetime(), key, loading, source](std::shared_ptr<void> decoded, std::string error) {
+        jobs.postToFrame([this, owner, key, loading, source, decoded = std::move(decoded), error = std::move(error)]() mutable {
             if (!owner.isEnded()) {
-                queueUpload({.key = key, .request = loading, .finalize = assetType.finalize, .decoded = std::move(decoded), .error = std::move(error)}, assetType);
+                queueUpload({.key = key, .request = loading, .source = source, .decoded = std::move(decoded), .error = std::move(error)});
             }
         });
     };
-    const auto decodeFile = [loading, &assetType, deliver] {
+    const auto decodeFile = [loading, source, deliver] {
         std::shared_ptr<void> decoded;
         std::string error;
         try {
-            decoded = decode(*loading, assetType.decode);
+            decoded = decode(*loading, source->type.decode);
         } catch (const std::exception& exception) {
             error = exception.what();
         }
@@ -596,7 +298,7 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
         deliver(std::move(decoded), std::move(error));
     };
 
-    jobs.schedule([this, loading, decodeFile, deliver, streamed = isStreamed(*loading, assetType)] {
+    jobs.schedule([this, loading, decodeFile, deliver, streamed = isStreamed(*loading, source->type)] {
         try {
             readFile(*loading, streamed);
         } catch (const std::exception& exception) {
@@ -615,7 +317,8 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
 }
 
 // The dependencies load like direct loads, whose callbacks run later on the frame thread, and the asset waits for the last of them, failing with the error of the first one that fails.
-void Manager::queueUpload(Upload upload, const Type& assetType) {
+void Manager::queueUpload(Upload upload) {
+    const Type& assetType = upload.source->type;
     std::vector<Dependency> needed;
     if (assetType.dependencies && upload.decoded) {
         try {
@@ -746,34 +449,6 @@ void Manager::finish(const std::string& key, const std::shared_ptr<void>& asset,
     }
 }
 
-graphics::Texture Manager::texture(std::string_view path, graphics::Texture::Options options) {
-    return graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(load("texture", path, textureOptionsToJson(options))));
-}
-
-void Manager::textureAsync(std::string_view path, std::function<void(graphics::Texture, std::string)> callback, graphics::Texture::Options options, core::Lifetime owner) {
-    // clang-format off
-    loadAsync("texture", path, [callback = std::move(callback)](std::shared_ptr<void> asset, std::string error) {
-        callback(graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(asset)), std::move(error));
-    }, textureOptionsToJson(options), std::move(owner));
-    // clang-format on
-}
-
-graphics::Shader Manager::shader(std::string_view path) {
-    return graphics::Shader(std::static_pointer_cast<graphics::ShaderResource>(load("shader", path)));
-}
-
-graphics::VectorImage Manager::vectorImage(std::string_view path) {
-    return graphics::VectorImage(std::static_pointer_cast<graphics::VectorImageResource>(load("vectorImage", path)));
-}
-
-std::shared_ptr<text::Font> Manager::font(std::string_view path, text::TrueTypeFont::Options options) {
-    return std::static_pointer_cast<text::Font>(load("font", path, fontOptionsToJson(options)));
-}
-
-core::Json Manager::json(std::string_view path) {
-    return *std::static_pointer_cast<core::Json>(load("json", path));
-}
-
 std::string Manager::text(std::string_view path) const {
     requireLocal(io::Path::normalize(path));
     return package.readAssetText(path);
@@ -861,10 +536,11 @@ std::vector<GroupManifest::Entry> Manager::expand(const std::vector<GroupManifes
 
         // Folder entries include every file that a registered asset type understands.
         for (const std::string& file : package.listAssets(entry.path)) {
-            const std::string extension = lowercase(io::Path::extension(file));
+            const std::string extension = io::Path::lowercaseExtension(file);
             // clang-format off
-            const bool known = std::any_of(types.begin(), types.end(), [&extension](const auto& item) {
-                return std::find(item.second.extensions.begin(), item.second.extensions.end(), extension) != item.second.extensions.end();
+            const bool known = std::ranges::any_of(types, [this, &extension](const auto& item) {
+                const std::shared_ptr<const TypeEntry> source = findType(item.first);
+                return source && std::ranges::find(source->type.extensions, extension) != source->type.extensions.end();
             });
             // clang-format on
             if (known) {
@@ -1144,7 +820,11 @@ bool Manager::finalizePending() {
         } else if (upload.error.empty()) {
             try {
                 const Request& request = *upload.request;
-                asset = track(finalize(std::move(upload.decoded), request, upload.finalize), request);
+                if (!upload.source->isConnected()) {
+                    throw std::invalid_argument("The asset type \"" + request.type + "\" was removed before the asset \"" + request.path + "\" finished loading.");
+                }
+
+                asset = track(finalize(std::move(upload.decoded), request, upload.source->type.finalize), request);
                 cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options});
             } catch (const std::exception& exception) {
                 upload.error = exception.what();

@@ -23,7 +23,7 @@
 namespace haylen::lua::animation2d {
 
 int StateGraphBinding::create(lua_State* L) {
-    const haylen::core::Json description = lua_type(L, 1) == LUA_TSTRING ? lua::Runtime::getEngine(L).getAssets().json(lua::Stack::read<std::string_view>(L, 1)) : lua::JsonConverter::read(L, 1);
+    const haylen::core::Json description = lua_type(L, 1) == LUA_TSTRING ? *lua::Runtime::getEngine(L).getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", lua::Stack::read<std::string_view>(L, 1)) : lua::JsonConverter::read(L, 1);
     lua::Userdata::emplace<haylen::animation2d::StateGraph>(L, std::make_shared<haylen::animation2d::StateGraph>(haylen::animation2d::StateGraph::parse(description)));
     return 1;
 }

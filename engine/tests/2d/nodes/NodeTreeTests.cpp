@@ -15,8 +15,11 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/text/Font.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/TestFiles.hpp"
@@ -278,8 +281,8 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtrees) {
     haylen::core::Engine& engine = fixture.engine();
     // clang-format off
     const NodeSerializer::Assets assets{
-        .texture = [&engine](const std::string& path, haylen::graphics::Texture::Options options) { return engine.getAssets().texture(path, options); },
-        .font = [&engine](const std::string& path) { return path.empty() ? engine.getDefaultFont() : engine.getAssets().font(path); },
+        .texture = [&engine](const std::string& path, haylen::graphics::Texture::Options options) { return engine.getAssets().load<graphics::Texture>("texture", path, graphics::TextureAssetOptions::write(options)); },
+        .font = [&engine](const std::string& path) { return path.empty() ? engine.getDefaultFont() : engine.getAssets().load<std::shared_ptr<text::Font>>("font", path); },
         .particles = {},
     };
     // clang-format on

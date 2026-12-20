@@ -18,9 +18,12 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/modules/AssetsModule.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/text/Font.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -28,6 +31,17 @@ namespace haylen::lua::assets {
 
 class AssetsManagerTest : public ::testing::Test {
   protected:
+    // The message of what a call throws, or nothing when it throws nothing.
+    [[nodiscard]] static std::string messageOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const std::exception& failure) {
+            return failure.what();
+        }
+
+        return {};
+    }
+
     [[nodiscard]] static std::string getFontFile() {
         const std::span<const std::uint8_t> data = haylen::core::EmbeddedFiles::getDefaultFont();
         return {data.begin(), data.end()};
@@ -46,26 +60,26 @@ TEST_F(AssetsManagerTest, LoadsAndCachesSynchronously) {
     test::LuaFixture fixture(getAssetFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
 
-    const haylen::graphics::Texture red = assets.texture("images/red.png");
-    const haylen::graphics::Texture smooth = assets.texture("images/red.png", {.filter = haylen::graphics::Texture::Filter::Linear});
-    const std::shared_ptr<haylen::text::Font> font = assets.font("fonts/ui.ttf");
+    const haylen::graphics::Texture red = assets.load<haylen::graphics::Texture>("texture", "images/red.png");
+    const haylen::graphics::Texture smooth = assets.load<haylen::graphics::Texture>("texture", "images/red.png", haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear}));
+    const std::shared_ptr<haylen::text::Font> font = assets.load<std::shared_ptr<haylen::text::Font>>("font", "fonts/ui.ttf");
     EXPECT_EQ(red.getSize(), haylen::math::Vec2(4.0F, 4.0F));
-    EXPECT_EQ(assets.texture("images/red.png"), red);
+    EXPECT_EQ(assets.load<haylen::graphics::Texture>("texture", "images/red.png"), red);
     EXPECT_NE(smooth, red);
     EXPECT_EQ(smooth.getOptions().filter, haylen::graphics::Texture::Filter::Linear);
-    EXPECT_EQ(assets.font("fonts/ui.ttf"), font);
+    EXPECT_EQ(assets.load<std::shared_ptr<haylen::text::Font>>("font", "fonts/ui.ttf"), font);
     EXPECT_EQ(assets.getCachedCount(), 3U);
 
-    EXPECT_EQ(assets.json("data/config.json").at("speed"), 3);
+    EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/config.json")->at("speed"), 3);
     EXPECT_EQ(assets.text("data/config.json"), R"({"speed": 3})");
     EXPECT_EQ(assets.bytes("images/readme.txt").size(), 17U);
     EXPECT_TRUE(assets.exists("images/red.png"));
     EXPECT_FALSE(assets.exists("images/missing.png"));
     EXPECT_EQ(assets.list("images").size(), 3U);
 
-    EXPECT_THROW((void)assets.texture("images/missing.png"), std::runtime_error);
+    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("texture", "images/missing.png"), std::runtime_error);
     try {
-        (void)assets.json("data/broken.json");
+        (void)*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/broken.json");
         ADD_FAILURE() << "A JSON asset that is not valid JSON loads.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The asset \"data/broken.json\" is not valid JSON, since it ends before its last value is complete.");
@@ -76,7 +90,7 @@ TEST_F(AssetsManagerTest, LoadsAndCachesSynchronously) {
     EXPECT_THROW((void)assets.getTypeForPath("images/readme.txt"), std::invalid_argument);
     EXPECT_THROW((void)assets.load("texture", "images/red.png", {{"filter", "linear"}, {"sharpness", 4}}), std::invalid_argument);
     EXPECT_THROW((void)assets.load("texture", "images/red.png", {{"mipmaps", "yes"}}), std::invalid_argument);
-    EXPECT_TRUE(assets.texture("images/red.png", {.filter = haylen::graphics::Texture::Filter::Linear, .mipmaps = true}).getOptions().hasMipmaps());
+    EXPECT_TRUE(assets.load<haylen::graphics::Texture>("texture", "images/red.png", haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear, .mipmaps = true})).getOptions().hasMipmaps());
     EXPECT_THROW((void)assets.load("json", "data/config.json", {{"strict", true}}), std::invalid_argument);
     EXPECT_THROW((void)assets.load("json", "data/config.json", 3), std::invalid_argument);
 }
@@ -99,8 +113,8 @@ TEST_F(AssetsManagerTest, PublishesLoadedUnloadedAndReloadedEvents) {
     const haylen::core::Connection reloaded = events.on<haylen::assets::Manager::AssetReloaded>(record("reloaded"));
 
     {
-        const haylen::graphics::Texture red = assets.texture("./images/red.png");
-        const haylen::graphics::Texture again = assets.texture("images/red.png");
+        const haylen::graphics::Texture red = assets.load<haylen::graphics::Texture>("texture", "./images/red.png");
+        const haylen::graphics::Texture again = assets.load<haylen::graphics::Texture>("texture", "images/red.png");
         EXPECT_TRUE(log.empty()) << "Asset events wait for the end of the frame.";
         fixture.frames(1);
         EXPECT_EQ(log, (std::vector<std::string>{"loaded texture images/red.png"}));
@@ -151,10 +165,10 @@ TEST_F(AssetsManagerTest, EqualOptionsShareOneCachedAsset) {
     haylen::assets::Manager& assets = fixture.engine().getAssets();
 
     const haylen::graphics::Texture preloaded(std::static_pointer_cast<haylen::graphics::TextureResource>(assets.load("texture", "images/red.png")));
-    EXPECT_EQ(assets.texture("images/red.png"), preloaded);
-    EXPECT_EQ(assets.texture("images/red.png", {.filter = haylen::graphics::Texture::Filter::Nearest}), preloaded);
+    EXPECT_EQ(assets.load<haylen::graphics::Texture>("texture", "images/red.png"), preloaded);
+    EXPECT_EQ(assets.load<haylen::graphics::Texture>("texture", "images/red.png", haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Nearest})), preloaded);
     EXPECT_EQ(haylen::graphics::Texture(std::static_pointer_cast<haylen::graphics::TextureResource>(assets.load("texture", "./images/red.png", {{"wrap", "clamp"}}))), preloaded);
-    const std::shared_ptr<haylen::text::Font> font = assets.font("fonts/ui.ttf");
+    const std::shared_ptr<haylen::text::Font> font = assets.load<std::shared_ptr<haylen::text::Font>>("font", "fonts/ui.ttf");
     EXPECT_EQ(std::static_pointer_cast<haylen::text::Font>(assets.load("font", "fonts/ui.ttf", haylen::core::Json::object())), font);
     EXPECT_EQ(assets.getCachedCount(), 2U);
 }
@@ -163,7 +177,7 @@ TEST_F(AssetsManagerTest, ReleasesUnusedEntries) {
     test::LuaFixture fixture(getAssetFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     {
-        const haylen::graphics::Texture temporary = assets.texture("images/blue.png");
+        const haylen::graphics::Texture temporary = assets.load<haylen::graphics::Texture>("texture", "images/blue.png");
         EXPECT_TRUE(temporary.isValid());
     }
     EXPECT_GE(assets.releaseUnused(), 1U);
@@ -179,15 +193,15 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     std::string missingError;
     int callbacks = 0;
     // clang-format off
-    assets.textureAsync("images/red.png", [&](haylen::graphics::Texture texture, std::string) {
+    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&](haylen::graphics::Texture texture, std::string) {
         first = texture;
         ++callbacks;
     });
-    assets.textureAsync("images/red.png", [&](haylen::graphics::Texture texture, std::string) {
+    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&](haylen::graphics::Texture texture, std::string) {
         second = texture;
         ++callbacks;
     });
-    assets.textureAsync("images/missing.png", [&](haylen::graphics::Texture, std::string message) {
+    assets.loadAsync<haylen::graphics::Texture>("texture", "images/missing.png", [&](haylen::graphics::Texture, std::string message) {
         missingError = message;
         ++callbacks;
     });
@@ -200,7 +214,7 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     EXPECT_NE(missingError.find("missing.png"), std::string::npos);
 
     bool cached = false;
-    assets.textureAsync("images/red.png", [&](haylen::graphics::Texture texture, std::string) { cached = texture == first; });
+    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&](haylen::graphics::Texture texture, std::string) { cached = texture == first; });
     EXPECT_FALSE(cached);
     ASSERT_TRUE(fixture.frameUntil([&] { return cached; }));
 
@@ -212,14 +226,14 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     // An image that does not decode names its file, whether it loads at once or in the background.
     const std::string brokenImage = "The image \"pictures/broken.png\" is damaged, or it is not a PNG, JPEG, WebP, TGA, BMP or GIF file.";
     try {
-        (void)assets.texture("pictures/broken.png");
+        (void)assets.load<haylen::graphics::Texture>("texture", "pictures/broken.png");
         ADD_FAILURE() << "An image that does not decode loads.";
     } catch (const std::runtime_error& error) {
         EXPECT_EQ(error.what(), brokenImage);
     }
 
     std::string imageError;
-    assets.textureAsync("pictures/broken.png", [&](haylen::graphics::Texture, std::string message) { imageError = message; });
+    assets.loadAsync<haylen::graphics::Texture>("texture", "pictures/broken.png", [&](haylen::graphics::Texture, std::string message) { imageError = message; });
     ASSERT_TRUE(fixture.frameUntil([&] { return !imageError.empty(); }));
     EXPECT_EQ(imageError, brokenImage);
 
@@ -242,11 +256,11 @@ TEST_F(AssetsManagerTest, SharesOneAssetBetweenBackgroundAndDirectLoads) {
 
     // A direct load while the same asset decodes in the background caches it first, and the background load hands out that one.
     haylen::graphics::Texture background;
-    assets.textureAsync("images/red.png", [&background](haylen::graphics::Texture texture, std::string) { background = texture; });
-    const haylen::graphics::Texture direct = assets.texture("images/red.png");
+    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&background](haylen::graphics::Texture texture, std::string) { background = texture; });
+    const haylen::graphics::Texture direct = assets.load<haylen::graphics::Texture>("texture", "images/red.png");
     ASSERT_TRUE(fixture.frameUntil([&] { return background.isValid(); }));
     EXPECT_EQ(background, direct);
-    EXPECT_EQ(assets.texture("images/red.png"), direct);
+    EXPECT_EQ(assets.load<haylen::graphics::Texture>("texture", "images/red.png"), direct);
     EXPECT_EQ(assets.getCachedCount(), 1U);
 }
 
@@ -278,7 +292,7 @@ TEST_F(AssetsManagerTest, SpreadsUploadsOverFramesWithinTheBudget) {
     assets.setUploadBudget(1.0);
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
     bool uploaded = false;
-    assets.textureAsync("images/red.png", [&uploaded](haylen::graphics::Texture texture, std::string) { uploaded = texture.isValid(); }, {.filter = haylen::graphics::Texture::Filter::Linear});
+    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&uploaded](haylen::graphics::Texture texture, std::string) { uploaded = texture.isValid(); }, haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear}));
     ASSERT_TRUE(fixture.frameUntil([&] { return assets.getUploadCount() == 1; }));
     fixture.frames(3);
     EXPECT_FALSE(uploaded);
@@ -290,7 +304,7 @@ TEST_F(AssetsManagerTest, SpreadsUploadsOverFramesWithinTheBudget) {
 TEST_F(AssetsManagerTest, PreloadsAndUnloadsGroups) {
     test::LuaFixture fixture(getAssetFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
-    assets.defineGroups(assets.json("preload.json"));
+    assets.defineGroups(*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "preload.json"));
     EXPECT_EQ(assets.getGroups(), (std::vector<std::string>{"broken", "empty", "menu"}));
 
     std::vector<float> progress;
@@ -346,7 +360,7 @@ TEST_F(AssetsManagerTest, PreloadsAndUnloadsGroups) {
 TEST_F(AssetsManagerTest, ReportsOneProgressForAGroupWhoseAssetsDownloadFirst) {
     test::LuaFixture fixture(getAssetFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
-    assets.defineGroups(assets.json("preload.json"));
+    assets.defineGroups(*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "preload.json"));
     haylen::assets::Manager::GroupProgress downloading;
     std::function<void(std::string)> downloaded;
     bool delivered = false;
@@ -465,7 +479,7 @@ TEST_F(AssetsManagerTest, UnloadingDuringALoadDropsItsResults) {
     EXPECT_EQ(assets.getPendingCount(), 0U);
 
     bool reloaded = false;
-    assets.textureAsync("images/red.png", [&](haylen::graphics::Texture texture, std::string) { reloaded = texture.isValid(); });
+    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&](haylen::graphics::Texture texture, std::string) { reloaded = texture.isValid(); });
     ASSERT_TRUE(fixture.frameUntil([&] { return reloaded; }));
     EXPECT_FALSE(completed);
     EXPECT_FALSE(assets.isGroupLoaded("menu"));
@@ -478,39 +492,42 @@ TEST_F(AssetsManagerTest, ReloadsFilesWhosePathsHoldAnyCharacter) {
     const std::shared_ptr<void> held = assets.load("json", "data/a|b.json");
     fixture.package().setFile("content/data/a|b.json", test::TestFiles::bytes(R"({"level": 2})"));
     EXPECT_EQ(assets.reload("data/a|b.json"), (haylen::assets::Manager::Reload{.inPlace = 1}));
-    EXPECT_EQ(assets.json("data/a|b.json").at("level"), 2);
+    EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/a|b.json")->at("level"), 2);
 }
 
-TEST_F(AssetsManagerTest, RegistersCustomTypes) {
+TEST_F(AssetsManagerTest, AddsTypesWhoseLoadsHandOutTheirValues) {
     test::LuaFixture fixture({{"content/levels/one.level", "3"}, {"content/levels/one.fragile", "3"}});
     haylen::assets::Manager& assets = fixture.engine().getAssets();
+    const haylen::assets::Manager::View<std::shared_ptr<int>> number = [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<int>(asset); };
+    haylen::core::LifetimeSource plugin;
     // clang-format off
-    assets.registerType({
+    assets.addType<std::shared_ptr<int>>({
         .name = "level",
         .extensions = {".LEVEL"},
         .normalize = [](const haylen::core::Json& options) { return options; },
         .decode = [](haylen::assets::Manager::Request& request) -> std::shared_ptr<void> { return std::make_shared<int>(std::stoi(std::string(request.bytes.begin(), request.bytes.end()))); },
         .finalize = [](std::shared_ptr<void> decoded, const haylen::assets::Manager::Request&) { return decoded; },
-    });
+    }, number, plugin.getLifetime());
     // clang-format on
 
     EXPECT_TRUE(assets.hasType("level"));
     EXPECT_EQ(assets.getTypeForPath("levels/one.level"), "level");
-    EXPECT_EQ(*std::static_pointer_cast<int>(assets.load("level", "levels/one.level")), 3);
-    EXPECT_THROW(assets.registerType({.name = "broken"}), std::invalid_argument);
+    EXPECT_EQ(*assets.load<std::shared_ptr<int>>("level", "levels/one.level"), 3);
+    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("level", "levels/one.level"), std::invalid_argument);
+    EXPECT_THROW(assets.addType<std::shared_ptr<int>>({.name = "broken"}, number, plugin.getLifetime()), std::invalid_argument);
 
     // A type whose resources fail to build on the frame thread hands the failure to the load that waits for it, which then no longer counts as pending.
     // clang-format off
-    assets.registerType({
+    assets.addType<std::shared_ptr<int>>({
         .name = "fragile",
         .extensions = {".fragile"},
         .normalize = [](const haylen::core::Json& options) { return options; },
         .decode = [](haylen::assets::Manager::Request&) -> std::shared_ptr<void> { return std::make_shared<int>(0); },
         .finalize = [](std::shared_ptr<void>, const haylen::assets::Manager::Request&) -> std::shared_ptr<void> { throw std::runtime_error("The fragile asset could not be built."); },
-    });
+    }, number, plugin.getLifetime());
     // clang-format on
     std::string failure;
-    assets.loadAsync("fragile", "levels/one.fragile", [&failure](std::shared_ptr<void> asset, std::string error) { failure = asset ? "loaded" : error; });
+    assets.loadAsync<std::shared_ptr<int>>("fragile", "levels/one.fragile", [&failure](std::shared_ptr<int> asset, std::string error) { failure = asset ? "loaded" : error; });
     ASSERT_TRUE(fixture.frameUntil([&] { return !failure.empty(); }));
     EXPECT_EQ(failure, "The fragile asset could not be built.");
     EXPECT_EQ(assets.getPendingCount(), 0U);
@@ -520,6 +537,44 @@ TEST_F(AssetsManagerTest, RegistersCustomTypes) {
     EXPECT_NE(fixture.lua("assets.load('levels/one.level')").find("The asset type \"level\" loads, but no Lua module of the app gives it a form in Lua. Add a module that gives assets of this type a form in Lua."), std::string::npos);
     fixture.engine().getService<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>().registerPusher("level", [](lua_State* L, const std::shared_ptr<void>& asset) { lua_pushinteger(L, *std::static_pointer_cast<int>(asset)); });
     EXPECT_EQ(fixture.lua("return assets.load('levels/one.level')"), "3");
+
+    // The types go with the plugin that added them.
+    plugin.end();
+    EXPECT_FALSE(assets.hasType("level"));
+    EXPECT_NE(fixture.lua("assets.load('levels/one.level', 'level')").find("The asset type \"level\" does not exist."), std::string::npos);
+}
+
+TEST_F(AssetsManagerTest, ReplacesATypeByItsNameUntilItsOwnerEnds) {
+    test::LuaFixture fixture({{"content/data/config.json", R"({"speed": 3})"}});
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+    const haylen::assets::Manager::View<std::shared_ptr<const haylen::core::Json>> document = [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<const haylen::core::Json>(asset); };
+    haylen::core::LifetimeSource plugin;
+    // clang-format off
+    const haylen::assets::Manager::Type doubled{
+        .name = "json",
+        .extensions = {".json"},
+        .normalize = [](const haylen::core::Json&) { return haylen::core::Json::object(); },
+        .decode = [](haylen::assets::Manager::Request& request) -> std::shared_ptr<void> {
+            haylen::core::Json parsed = haylen::core::Json::parse(request.bytes.begin(), request.bytes.end());
+            parsed["speed"] = parsed.at("speed").get<int>() * 2;
+            return std::make_shared<haylen::core::Json>(std::move(parsed));
+        },
+        .finalize = [](std::shared_ptr<void> decoded, const haylen::assets::Manager::Request&) { return decoded; },
+    };
+    // clang-format on
+
+    haylen::assets::Manager::Type unknown = doubled;
+    unknown.name = "level";
+    EXPECT_NE(messageOf([&] { (void)assets.addType(doubled, document, plugin.getLifetime()); }).find("The asset type \"json\" exists already."), std::string::npos);
+    EXPECT_NE(messageOf([&] { (void)assets.replaceType<std::shared_ptr<int>>(doubled, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<int>(asset); }, plugin.getLifetime()); }).find("makes another kind of object"), std::string::npos);
+    EXPECT_NE(messageOf([&] { (void)assets.replaceType(unknown, document, plugin.getLifetime()); }).find("No asset type is named \"level\""), std::string::npos);
+
+    const haylen::core::Connection replaced = assets.replaceType(doubled, document, plugin.getLifetime());
+    EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/config.json")->at("speed"), 6);
+
+    plugin.end();
+    EXPECT_FALSE(replaced.isConnected());
+    EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/config.json")->at("speed"), 3);
 }
 
 // Assets that name the same file load it once through the cache before they are finalized, however many of them load at the same time.
@@ -527,8 +582,10 @@ TEST_F(AssetsManagerTest, LoadsTheDependenciesOfAnAssetOnceThroughTheCache) {
     test::LuaFixture fixture({{"content/tiles/grass.tile", "7"}, {"content/maps/one.map", "tiles/grass.tile"}, {"content/maps/two.map", "tiles/grass.tile"}, {"content/maps/three.map", "tiles/grass.tile"}, {"content/maps/lost.map", "tiles/missing.tile"}});
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     auto decodedTiles = std::make_shared<std::atomic<int>>(0);
+    const haylen::assets::Manager::View<std::shared_ptr<int>> number = [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<int>(asset); };
+    haylen::core::LifetimeSource plugin;
     // clang-format off
-    assets.registerType({
+    assets.addType<std::shared_ptr<int>>({
         .name = "tile",
         .extensions = {".tile"},
         .normalize = [](const haylen::core::Json& options) { return options; },
@@ -537,8 +594,8 @@ TEST_F(AssetsManagerTest, LoadsTheDependenciesOfAnAssetOnceThroughTheCache) {
             return std::make_shared<int>(std::stoi(std::string(request.bytes.begin(), request.bytes.end())));
         },
         .finalize = [](std::shared_ptr<void> decoded, const haylen::assets::Manager::Request&) { return decoded; },
-    });
-    assets.registerType({
+    }, number, plugin.getLifetime());
+    assets.addType<std::shared_ptr<int>>({
         .name = "map",
         .extensions = {".map"},
         .normalize = [](const haylen::core::Json& options) { return options; },
@@ -549,7 +606,7 @@ TEST_F(AssetsManagerTest, LoadsTheDependenciesOfAnAssetOnceThroughTheCache) {
         .dependencies = [](const std::shared_ptr<void>& decoded, const haylen::assets::Manager::Request&) {
             return std::vector<haylen::assets::Manager::Dependency>{{.type = "tile", .path = *std::static_pointer_cast<std::string>(decoded), .options = haylen::core::Json::object()}};
         },
-    });
+    }, number, plugin.getLifetime());
     // clang-format on
 
     std::vector<std::shared_ptr<void>> maps;

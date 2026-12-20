@@ -1,0 +1,145 @@
+#include "haylen/graphics/TextureAssetOptions.hpp"
+
+#include <algorithm>
+#include <optional>
+#include <stdexcept>
+#include <string>
+
+#include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/JsonValidator.hpp"
+
+namespace haylen::graphics {
+
+// The option "wrap" sets every axis, and the wraps of single axes replace it on their axes.
+Texture::Options TextureAssetOptions::read(const core::Json& options) {
+    if (!options.is_object()) {
+        throw std::invalid_argument("Expected texture options to be a JSON object.");
+    }
+
+    for (const auto& [key, value] : options.items()) {
+        if (std::ranges::find(kKeys, key) == kKeys.end()) {
+            throw std::invalid_argument("Unknown option \"" + key + "\".");
+        }
+    }
+
+    Texture::Options result;
+    if (options.contains("filter")) {
+        const core::Json& value = options.at("filter");
+        const std::optional<Texture::Filter> filter = value.is_string() ? core::EnumNames<Texture::Filter>::fromName(value.get<std::string>()) : std::nullopt;
+        if (!filter) {
+            throw std::invalid_argument("The texture filter must be \"nearest\" or \"linear\", not " + core::JsonValidator::quote(value) + ".");
+        }
+
+        result.filter = *filter;
+    }
+
+    if (options.contains("wrap")) {
+        result.setWrap(readWrap(options.at("wrap"), "wrap"));
+    }
+
+    if (options.contains("wrapU")) {
+        result.wrapU = readWrap(options.at("wrapU"), "wrapU");
+    }
+
+    if (options.contains("wrapV")) {
+        result.wrapV = readWrap(options.at("wrapV"), "wrapV");
+    }
+
+    if (options.contains("wrapW")) {
+        result.wrapW = readWrap(options.at("wrapW"), "wrapW");
+    }
+
+    if (options.contains("mipmaps")) {
+        const core::Json& value = options.at("mipmaps");
+        if (!value.is_boolean()) {
+            throw std::invalid_argument("The texture option \"mipmaps\" must be true or false, not " + core::JsonValidator::quote(value) + ".");
+        }
+
+        result.mipmaps = value.get<bool>();
+    }
+
+    if (options.contains("anisotropy")) {
+        const core::Json& value = options.at("anisotropy");
+        if (!value.is_number_integer()) {
+            throw std::invalid_argument("The texture option \"anisotropy\" must be a whole number, not " + core::JsonValidator::quote(value) + ".");
+        }
+
+        result.anisotropy = value.get<int>();
+    }
+
+    result.lodBias = readLevel(options, "lodBias", result.lodBias);
+    result.minLod = readLevel(options, "minLod", result.minLod);
+    result.maxLod = readLevel(options, "maxLod", result.maxLod);
+
+    if (options.contains("borderColor")) {
+        const core::Json& value = options.at("borderColor");
+        const std::optional<Texture::BorderColor> color = value.is_string() ? core::EnumNames<Texture::BorderColor>::fromName(value.get<std::string>()) : std::nullopt;
+        if (!color) {
+            throw std::invalid_argument("The texture option \"borderColor\" must be \"transparentBlack\", \"opaqueBlack\" or \"opaqueWhite\", not " + core::JsonValidator::quote(value) + ".");
+        }
+
+        result.borderColor = *color;
+    }
+
+    if (options.contains("colorSpace")) {
+        const core::Json& value = options.at("colorSpace");
+        const std::optional<Texture::ColorSpace> space = value.is_string() ? core::EnumNames<Texture::ColorSpace>::fromName(value.get<std::string>()) : std::nullopt;
+        if (!space) {
+            throw std::invalid_argument("The texture option \"colorSpace\" must be \"srgb\", \"displayP3\" or \"linear\", not " + core::JsonValidator::quote(value) + ".");
+        }
+
+        result.colorSpace = *space;
+    }
+
+    return result;
+}
+
+core::Json TextureAssetOptions::write(Texture::Options options) {
+    core::Json json = {
+        {"filter", core::EnumNames<Texture::Filter>::name(options.filter)}, {"wrapU", core::EnumNames<Texture::Wrap>::name(options.wrapU)}, {"wrapV", core::EnumNames<Texture::Wrap>::name(options.wrapV)}, {"wrapW", core::EnumNames<Texture::Wrap>::name(options.wrapW)}, {"mipmaps", options.hasMipmaps()}, {"lodBias", core::JsonNumber::fromFloat(options.lodBias)}, {"minLod", core::JsonNumber::fromFloat(options.minLod)}, {"maxLod", core::JsonNumber::fromFloat(options.maxLod)}, {"borderColor", core::EnumNames<Texture::BorderColor>::name(options.borderColor)},
+    };
+    if (options.anisotropy) {
+        json["anisotropy"] = *options.anisotropy;
+    }
+
+    if (options.colorSpace) {
+        json["colorSpace"] = core::EnumNames<Texture::ColorSpace>::name(*options.colorSpace);
+    }
+
+    return json;
+}
+
+core::Json TextureAssetOptions::pick(const core::Json& options) {
+    core::Json picked = core::Json::object();
+    for (const std::string_view key : kKeys) {
+        if (const auto found = options.find(key); found != options.end()) {
+            picked[std::string(key)] = *found;
+        }
+    }
+
+    return picked;
+}
+
+Texture::Wrap TextureAssetOptions::readWrap(const core::Json& value, const char* key) {
+    const std::optional<Texture::Wrap> wrap = value.is_string() ? core::EnumNames<Texture::Wrap>::fromName(value.get<std::string>()) : std::nullopt;
+    if (!wrap) {
+        throw std::invalid_argument(std::string("The texture option \"") + key + "\" must be \"clamp\", \"repeat\", \"mirror\" or \"border\", not " + core::JsonValidator::quote(value) + ".");
+    }
+
+    return *wrap;
+}
+
+float TextureAssetOptions::readLevel(const core::Json& options, const char* key, float fallback) {
+    if (!options.contains(key)) {
+        return fallback;
+    }
+
+    const core::Json& value = options.at(key);
+    if (!value.is_number()) {
+        throw std::invalid_argument(std::string("The texture option \"") + key + "\" must be a number, not " + core::JsonValidator::quote(value) + ".");
+    }
+
+    return value.get<float>();
+}
+
+} // namespace haylen::graphics

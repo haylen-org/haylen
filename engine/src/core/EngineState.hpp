@@ -39,6 +39,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "haylen/text/Font.hpp"
 #include "platform/DisplaysService.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/Host.hpp"

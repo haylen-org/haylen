@@ -17,6 +17,8 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -28,6 +30,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
+#include "haylen/text/Font.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::nodes2d {
@@ -36,8 +39,8 @@ haylen::nodes2d::NodeSerializer::Assets Nodes2DBinding::getAssets(lua_State* L) 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     // clang-format off
     return {
-        .texture = [&engine](const std::string& path, haylen::graphics::Texture::Options options) { return engine.getAssets().texture(path, options); },
-        .font = [&engine](const std::string& path) { return path.empty() ? engine.getDefaultFont() : engine.getAssets().font(path); },
+        .texture = [&engine](const std::string& path, haylen::graphics::Texture::Options options) { return engine.getAssets().load<haylen::graphics::Texture>("texture", path, haylen::graphics::TextureAssetOptions::write(options)); },
+        .font = [&engine](const std::string& path) { return path.empty() ? engine.getDefaultFont() : engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", path); },
         .particles = [&engine](const std::string& path) {
             const auto effect = std::static_pointer_cast<haylen::particles2d::Effect>(engine.getAssets().load("particles", path));
             return std::make_shared<haylen::particles2d::System>(*effect);

@@ -12,6 +12,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -32,7 +33,7 @@ class TileLayerTest : public ::testing::Test {
 
     [[nodiscard]] haylen::graphics2d::TileLayer makeLayer(int chunkSize) {
         haylen::assets::Manager& assets = fixture.engine().getAssets();
-        haylen::graphics2d::TileLayer layer({assets.texture("tiles.png"), assets.texture("props.png")}, {.cellSize = {16.0F, 16.0F}, .chunkSize = chunkSize});
+        haylen::graphics2d::TileLayer layer({assets.load<haylen::graphics::Texture>("texture", "tiles.png"), assets.load<haylen::graphics::Texture>("texture", "props.png")}, {.cellSize = {16.0F, 16.0F}, .chunkSize = chunkSize});
         layer.defineFrame(1, {.texture = 0, .source = {0.0F, 0.0F, 16.0F, 16.0F}});
         layer.defineFrame(2, {.texture = 0, .source = {16.0F, 0.0F, 16.0F, 16.0F}});
         layer.defineFrame(3, {.texture = 1, .source = {0.0F, 0.0F, 32.0F, 32.0F}, .offset = {0.0F, -16.0F}});
@@ -178,8 +179,8 @@ TEST_F(TileLayerTest, KeepsTheCellsAtTheEndsOfTheIntegerRangeAndTheIdsOfARectang
 TEST_F(TileLayerTest, RejectsBrokenFramesAndOptions) {
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     EXPECT_THROW(haylen::graphics2d::TileLayer({}, {}), std::invalid_argument);
-    EXPECT_THROW(haylen::graphics2d::TileLayer({assets.texture("tiles.png")}, {.chunkSize = 0}), std::invalid_argument);
-    EXPECT_THROW(haylen::graphics2d::TileLayer({assets.texture("tiles.png")}, {.cellSize = {0.0F, 16.0F}}), std::invalid_argument);
+    EXPECT_THROW(haylen::graphics2d::TileLayer({assets.load<haylen::graphics::Texture>("texture", "tiles.png")}, {.chunkSize = 0}), std::invalid_argument);
+    EXPECT_THROW(haylen::graphics2d::TileLayer({assets.load<haylen::graphics::Texture>("texture", "tiles.png")}, {.cellSize = {0.0F, 16.0F}}), std::invalid_argument);
 
     haylen::graphics2d::TileLayer layer = makeLayer(8);
     EXPECT_THROW(layer.defineFrame(0, {}), std::invalid_argument);

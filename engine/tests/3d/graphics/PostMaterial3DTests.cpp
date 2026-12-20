@@ -46,12 +46,12 @@ class PostMaterial3DTest : public ::testing::Test {
     // The post material of `test::MaterialShaders::postScanlines`.
     [[nodiscard]] graphics::Shader getScanlines() {
         fixture.package().setFile("content/shaders/scanlines.shader", test::MaterialShaders::postScanlines());
-        return fixture.engine().getAssets().shader("shaders/scanlines.shader");
+        return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/scanlines.shader");
     }
 
     [[nodiscard]] graphics::Shader getTint() {
         fixture.package().setFile("content/shaders/tint.shader", test::MaterialShaders::tint());
-        return fixture.engine().getAssets().shader("shaders/tint.shader");
+        return fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/tint.shader");
     }
 
     [[nodiscard]] std::shared_ptr<PostMaterial3D> makeMaterial(PostEffect3D::Stage stage) {
@@ -87,7 +87,7 @@ TEST_F(PostMaterial3DTest, RefusesAShaderThatItCannotRun) {
     EXPECT_THROW(PostMaterial3D(graphics, {}), std::invalid_argument);
 
     fixture.package().setFile("content/shaders/samples.shader", test::MaterialShaders::compile("samples", test::MaterialShaders::kSamplesSource));
-    const graphics::Shader samples = fixture.engine().getAssets().shader("shaders/samples.shader");
+    const graphics::Shader samples = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/samples.shader");
     try {
         PostMaterial3D refused(graphics, {.shader = samples});
         FAIL() << "A shader with a multisampled texture made a post material.";

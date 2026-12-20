@@ -20,7 +20,7 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
 
 void Navigation3DPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().registerType({
+    engine.getAssets().addType<std::shared_ptr<navigation3d::NavMesh>>({
         .name = "navmesh",
         .extensions = {".navmesh"},
         .normalize = [](const core::Json& options) {
@@ -34,7 +34,7 @@ void Navigation3DPlugin::start(core::Engine& engine) {
             track(std::static_pointer_cast<navigation3d::NavMesh>(decoded));
             return decoded;
         },
-    });
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<navigation3d::NavMesh>(asset); }, getLifetime());
     // clang-format on
 }
 
