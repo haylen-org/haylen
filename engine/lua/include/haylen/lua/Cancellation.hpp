@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <string_view>
@@ -20,12 +21,12 @@ class Cancellation final {
       public:
         explicit Call(std::function<void()> onGiveUp);
 
-        // Marks the call as settled, so a later end of its owner or its cancellation gives up nothing.
+        // Marks the call as settled from any thread, so a later end of its owner or its cancellation gives up nothing.
         void finish() noexcept;
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {
-            return pending;
+            return pending.load();
         }
         void setBlocked(bool) override {}
         [[nodiscard]] bool isBlocked() const noexcept override {
@@ -34,7 +35,7 @@ class Cancellation final {
 
       private:
         std::function<void()> giveUp;
-        bool pending = true;
+        std::atomic<bool> pending = true;
     };
 
     // Disconnects the link once the cancellation is cancelled, or at once when it already is.

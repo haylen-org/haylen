@@ -13,15 +13,15 @@ namespace haylen::lua {
 Cancellation::Call::Call(std::function<void()> onGiveUp) : giveUp(std::move(onGiveUp)) {}
 
 void Cancellation::Call::finish() noexcept {
-    pending = false;
+    pending.store(false);
 }
 
+// A call that settles on another thread at the same time either finishes first or is given up, never both.
 void Cancellation::Call::disconnect() {
-    if (!pending) {
+    if (!pending.exchange(false)) {
         return;
     }
 
-    pending = false;
     giveUp();
 }
 

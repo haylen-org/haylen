@@ -346,6 +346,56 @@ TEST(PromiseTest, RejectsWithTheOneFailureShapeFromAnyThread) {
     EXPECT_THROW(missing.reject({.code = "deep", .message = "Deep.", .data = haylen::core::Json::parse(std::string(200, '[') + std::string(200, ']'))}), std::invalid_argument);
 }
 
+// A promise that its owner or its cancellation ends first rejects as cancelled and stops its work, while one that settled first ignores them.
+TEST(PromiseTest, GivesUpWhenItsOwnerOrItsCancellationEndsItFirst) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    fixture.runLua("owned = {} cancellation = require('haylen').newCancellation()");
+    const Promise byOwner(fixture.engine());
+    const Promise byCancellation(fixture.engine());
+    const Promise settled(fixture.engine());
+    int stopped = 0;
+
+    lua_getglobal(L, "owned");
+    lua_createtable(L, 0, 1);
+    lua_pushvalue(L, -2);
+    lua_setfield(L, -2, "owner");
+    byOwner.tie(L, -1, "test.byOwner", [&stopped] { ++stopped; });
+    lua_pop(L, 2);
+    lua_createtable(L, 0, 1);
+    lua_getglobal(L, "cancellation");
+    lua_setfield(L, -2, "cancel");
+    byCancellation.tie(L, -1, "test.byCancellation");
+    settled.tie(L, -1, "test.settled", [&stopped] { ++stopped; });
+    lua_pop(L, 1);
+    byOwner.push(L);
+    lua_setglobal(L, "byOwner");
+    byCancellation.push(L);
+    lua_setglobal(L, "byCancellation");
+    settled.push(L);
+    lua_setglobal(L, "settled");
+
+    settled.resolve(7);
+    // clang-format off
+    fixture.runLua(R"(
+        results = {}
+        require('async').spawn(function()
+            for _, promise in ipairs({byOwner, byCancellation, settled}) do
+                local value, message, failure = promise:await()
+                results[#results + 1] = value and tostring(value) or (message .. ' ' .. failure.code)
+            end
+        end)
+        owned = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #results") == "3"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(results, ' | ')"), "The call \"test.byOwner\" was cancelled. cancelled | The call \"test.byCancellation\" was cancelled. cancelled | 7");
+    EXPECT_EQ(stopped, 1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // Varn copies the function that pushes the value every time a coroutine awaits, so a large reply must never be copied with it.
 TEST(PromiseTest, SharesTheResolvedValueWithEveryAwait) {
     test::LuaFixture fixture;
