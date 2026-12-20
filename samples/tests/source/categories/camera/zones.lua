@@ -16,7 +16,8 @@ local rig = graphics2d.newCameraRig('zones', camera, {limits = {-1800, -1000, 36
 rig:addZone({name = 'pond', area = {200, -1000, 900, 1000}, zoom = 1.4})
 rig:addZone({name = 'shrine', area = {600, 300, 400, 300}, limits = {500, 160, 640, 560}, zoom = 1.3, priority = 1})
 local railRig = graphics2d.newCameraRig('rail', camera, {rail = {-1600, 330, -400, 230, 800, 640, 1700, 420}})
-rig:update(walker.x, walker.y, dt)]]
+local active = railed and railRig or rig
+active:update(walker.x, walker.y, dt)]]
 
 Zones.zones = {
     {name = 'meadow', title = 'Meadow', area = {-1800, -1000, 2000, 2000}, color = '#FF7CB342'},
@@ -63,7 +64,7 @@ end
 function Zones:enter()
     self:loadActions(actions)
     self:frame{
-        hint = 'Walk through the island with WASD, the arrows, the left stick or by holding the mouse button or a finger. Each colored area is a zone with limits, zoom and offset of its own, and the shrine wins where it overlaps the fields.',
+        hint = 'Walk through the island with WASD, the arrows, the left stick or by holding the mouse button or a finger. Each colored area is a zone with limits, zoom and offset of its own, and the shrine wins where it overlaps the fields. The toggle picks the rig that moves the camera, the zones rig or the rail rig.',
         code = Zones.code,
         play = true,
         controls = {

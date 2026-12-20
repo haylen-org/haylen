@@ -18,7 +18,7 @@ return {
         {code = 'CAM-012', dimension = '2d', title = 'Pixel snap', description = 'Pixel art with and without snapping the view to whole pixels.', module = 'pixel-snap'},
         {code = 'CAM-013', dimension = '2d', title = 'Screen to world', description = 'Picking the props of a clearing under the pointer in a zoomed and rotated view.', module = 'picking'},
         {code = 'CAM-014', dimension = '2d', title = 'Debug drawing', description = 'The view, the limits and the drag box drawn from a zoomed-out camera.', module = 'debug'},
-        {code = 'CAM-015', dimension = '2d', title = 'Zones and rails', description = 'A camera rig that takes the limits, zoom and offset of the zone the walker is in, and follows along a rail.', module = 'zones'},
+        {code = 'CAM-015', dimension = '2d', title = 'Zones and rails', description = 'A camera rig that takes the limits, zoom and offset of the zone the walker is in, and a toggle that picks a rig that follows along a rail instead.', module = 'zones'},
         {code = 'CAM-016', dimension = '2d', title = 'Pixel canvas', description = 'A low-resolution canvas scaled up that scrolls in whole pixels or smoothly by the part of a pixel.', module = 'pixel-canvas'},
     },
 }
