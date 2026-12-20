@@ -5,7 +5,7 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import org.json.JSONObject;
 
-// The native part of a plugin on Android. The `haylen` library creates one instance of every class that a `dev.haylen.plugin.<id>` meta-data entry of the manifest names when the process starts, calls `onLoad` with the context of the plugin, and then forwards the events of the activity to it on the main thread, to every plugin in load order.
+// The native part of a plugin on Android. The `haylen` library creates one instance of the class of every plugin that `haylen-plugins.json` of the APK assets lists when the process starts, calls `onLoad` with the context of the plugin, and then forwards the events of the activity to it on the main thread, to every plugin in load order.
 public abstract class HaylenPlugin {
     // Called once per process, before `Application.onCreate` finishes. Plugins register their methods here and set up their SDKs. A plugin whose `onLoad` throws is logged and left out, so the app runs without its native part.
     public void onLoad(HaylenPluginContext context) throws Exception {}

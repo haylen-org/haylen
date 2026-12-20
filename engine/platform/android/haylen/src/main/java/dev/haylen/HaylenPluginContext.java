@@ -16,16 +16,16 @@ public final class HaylenPluginContext {
 
     private final String id;
     private final Application application;
-    private final JSONObject config;
+    private final JSONObject parameters;
     private final HaylenOverlay overlay;
     private final HaylenRequirements requirements;
     private final List<String> methods = new ArrayList<>();
     private int covers;
 
-    HaylenPluginContext(String id, Application application, JSONObject config) {
+    HaylenPluginContext(String id, Application application, JSONObject parameters) {
         this.id = id;
         this.application = application;
-        this.config = config;
+        this.parameters = parameters;
         overlay = new HaylenOverlay(id);
         requirements = new HaylenRequirements(application, "The plugin \"" + id + "\"");
     }
@@ -44,8 +44,8 @@ public final class HaylenPluginContext {
     }
 
     // The parameter values that `haylen.json` gives the plugin, over the defaults of its `plugin.json`.
-    public JSONObject config() {
-        return config;
+    public JSONObject parameters() {
+        return parameters;
     }
 
     // Answers `<id>.<method>` on the main thread.

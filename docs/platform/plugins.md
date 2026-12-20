@@ -1296,7 +1296,7 @@ An app whose plugins bring no provider and no link activity has no exported comp
 
 A plugin class extends `dev.haylen.HaylenPlugin` and has a public constructor without parameters. `HaylenPluginProvider`, a content provider that the manifest of `dev.haylen:haylen-plugins` declares, starts with the app process, before `Application.onCreate`. Its `initOrder` is 50, so the providers that SDKs start with at 100 have run by then.
 
-The provider reads `haylen-plugins.json` of the APK assets. It creates the class of each plugin that the file names once and calls `onLoad` with the context of the plugin, in the [load order](#load-order) of the file. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version, the parameter values and the class of every plugin with an Android part. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps in its encrypted app domain. The engine receives the ids of the plugins that loaded, which `handle.native` and `bridge.plugins()` show in Lua.
+The provider reads `haylen-plugins.json` of the APK assets. It creates the class that each plugin names in `class` once and calls `onLoad` with the context of the plugin, in the [load order](#load-order) of the file. So SDKs set up before any app code runs. The Android backend writes that file into the generated project when it prepares it, with the id, the version, the parameter values and the plugin class of every plugin with an Android part, the class that the `dev.haylen.plugin.<id>` meta-data of its module names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps in its encrypted app domain. The engine receives the ids of the plugins that loaded, which `handle.native` and `bridge.plugins()` show in Lua.
 
 - Some classes cannot be found or created, such as a class that the module lacks or one without a public constructor without parameters. Such a class is logged as an error with the tag `haylen` that names the class and the plugin. So is a class that does not extend `HaylenPlugin`. The plugin then runs without its native part.
 - An `onLoad` that throws is logged the same way. The methods it registered go away, and the plugin runs without its native part.
@@ -1395,7 +1395,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 | `id()` | The id of the plugin. |
 | `application()` | The `Application` of the app. |
 | `activity()` | The running `HaylenActivity`, or `null` while there is none, as in `onLoad`. It is a `GameActivity`, and so an `AppCompatActivity`, a `FragmentActivity` and a `ComponentActivity`, which SDKs take as it is. |
-| `config()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.parameters` in Lua. |
+| `parameters()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.parameters` in Lua. |
 | `register(method, handler)`, `register(method, handler, threading)` | Answer `<id>.<method>` like `HaylenBridge.register` in the [platform bridge guide](platform-bridge.md#android). The handler runs on the main thread or, with `HaylenBridge.Threading.BACKGROUND`, on the shared background thread that [threads](#threads) describes. |
 | `registerScreen(name, contract, input, output)`, `registerScreen(name, opener)` | Open the screen `<id>.<name>` through an Activity Result contract or an opener, as [Android screens](#android-screens) describes. |
 | `restoredScreen()` | The `HaylenScreen` of the plugin that showed when the process ended, which the plugin ends once its answer arrives, or `null`. |
@@ -1787,7 +1787,7 @@ The method `captureFrame` fills a frame of RGBA pixels the way a camera would, i
 
 ### Parameters
 
-The native parts read their parameters from the context, `context.parameters` on Apple platforms and the web, and `context.config()` on Android, with the defaults of `plugin.json` applied. The method `nativeParameters` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `parameters` with the code `unsupported`.
+The native parts read their parameters from the context, `context.parameters` on Apple platforms and the web, and `context.parameters()` on Android, with the defaults of `plugin.json` applied. The function `nativeParametersAsync` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `parameters` with the code `unsupported`.
 
 ### Views over the app
 
