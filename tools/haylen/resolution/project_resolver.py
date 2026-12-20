@@ -15,6 +15,7 @@ from haylen.model.configuration import Configuration
 from haylen.model.contribution import Contribution
 from haylen.model.contribution_type import ContributionType
 from haylen.model.core_contributions import CoreContributions
+from haylen.model.engine_part import EnginePart
 from haylen.model.native_library import NativeLibrary
 from haylen.model.override_section import OverrideSection
 from haylen.model.package_layout import PackageLayout
@@ -74,6 +75,7 @@ class ProjectResolver:
         minimum = ProjectResolver.minimum_system_version(app, sections, resolved.contributions, description.platform)
         graphics = tuple(app.section("window").get("graphicsApis", ()))
         native = ProjectResolver.native_libraries(app, resolved.plugins, description.platform)
+        engine_parts = ProjectResolver.engine_parts(resolved.plugins)
         architectures = ProjectResolver.architectures(description, request, app)
         identity = f"{description.name}-{request.configuration.value.lower()}"
         if tuple(architectures) != description.default_architectures:
@@ -106,6 +108,7 @@ class ProjectResolver:
                     settings=settings,
                     defaulted_settings=defaulted,
                     native_libraries=native,
+                    engine_parts=engine_parts,
                     permissions=permissions,
                     minimum_system_version=effective,
                 )
@@ -279,14 +282,25 @@ class ProjectResolver:
 
     @staticmethod
     def native_libraries(app: AppManifest, plugins: tuple[ResolvedPlugin, ...], platform: str) -> tuple[NativeLibrary, ...]:
-        """Returns the native libraries of the app that ship to a platform and the library of the engine part of every plugin that applies there, which takes the id of the plugin as its name and its entry as the symbol that Lua reaches."""
+        """Returns the native libraries of the app and of its plugins that ship to a platform, which Lua loads by their names, so no two of them share a name."""
         libraries = [library for library in app.native if library.ships_to(platform)]
         for plugin in plugins:
-            part = plugin.part(PluginPart.ENGINE)
-            if part is None:
-                continue
-            if any(library.name == plugin.id for library in libraries):
-                raise InvalidManifestError(f'The plugin "{plugin.id}" adds the native library "{plugin.id}", which `{app.origin}` already names. Rename the library of the app.')
-            entry = {"cmake": part.field("cmake"), "symbols": [part.field("entry")], "platforms": [platform]}
-            libraries.append(NativeLibrary.parse(plugin.id, entry, plugin.folder, plugin.id, plugin.manifest.origin))
+            for library in plugin.manifest.native:
+                if not library.ships_to(platform):
+                    continue
+                if any(known.name == library.name for known in libraries):
+                    raise InvalidManifestError(
+                        f'The plugin "{plugin.id}" adds the native library "{library.name}", which the app or another plugin adds too. Rename one of them.', origin=plugin.manifest.origin
+                    )
+                libraries.append(library)
         return tuple(libraries)
+
+    @staticmethod
+    def engine_parts(plugins: tuple[ResolvedPlugin, ...]) -> tuple[EnginePart, ...]:
+        """Returns the engine parts of the plugins that apply to the target, in load order, which the app links and hands the engine."""
+        parts = []
+        for plugin in plugins:
+            part = plugin.part(PluginPart.ENGINE)
+            if part is not None:
+                parts.append(EnginePart(plugin.id, plugin.folder / str(part.field("cmake")), plugin.manifest.entry))
+        return tuple(parts)

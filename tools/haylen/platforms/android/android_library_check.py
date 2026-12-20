@@ -4,7 +4,7 @@ from haylen.native.elf_file import ElfFile
 
 
 class AndroidLibraryCheck:
-    """Checks the system libraries that the library of an app, `haylen-app`, needs against the ones that the engine lists for Android, from the entries `DT_NEEDED` of its dynamic section. The engine links them with `--as-needed`, so the library records only the libraries whose symbols it uses, and a listed library that it does not need is one the engine links without using. A library that holds only the engine, the one of a Lua app without native code of its own, also needs no library that the list lacks."""
+    """Checks the system libraries that the library of an app, `haylen-app`, needs against the ones that the engine lists for Android, from the entries `DT_NEEDED` of its dynamic section. The engine links them with `--as-needed`, so the library records only the libraries whose symbols it uses, and a listed library that it does not need is one the engine links without using. A library that holds only the engine, the one of a Lua app whose plugins link no engine part, also needs no library that the list lacks."""
 
     # The libraries that the clang driver of the NDK adds to the link of every shared library: the C library, the math library and the dynamic loader, which the engine needs without listing them.
     TOOLCHAIN = ("libc.so", "libm.so", "libdl.so")

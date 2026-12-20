@@ -291,6 +291,23 @@ class AndroidProjectTest:
 
         assert 'targets += listOf("haylen-app", "physics")' in (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
         assert 'haylen_add_app(haylen-app LUA CONTENT "${CMAKE_CURRENT_LIST_DIR}/../app/src/main/assets/app")' in (project / "native" / "CMakeLists.txt").read_text(encoding="utf-8")
+        assert "    return {};" in (project / "native" / "HaylenAppPlugins.cpp").read_text(encoding="utf-8")
+
+    def test_the_library_of_the_app_links_the_engine_parts_of_the_plugins_and_lists_them(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        app = fixture.app({"plugins": {"camera-kit": {}}})
+        camera = fixture.tooling.plugin(app, "camera-kit", {"platforms": ["android"], "parts": {"lua": {}, "engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}})
+        (camera / "engine").mkdir()
+        (camera / "engine" / "CMakeLists.txt").write_text("", encoding="utf-8")
+
+        project = fixture.prepare(fixture.resolve(app)).project
+        cmake = (project / "native" / "CMakeLists.txt").read_text(encoding="utf-8")
+        listed = (project / "native" / "HaylenAppPlugins.cpp").read_text(encoding="utf-8")
+
+        assert 'target_sources(haylen-app PRIVATE "${CMAKE_CURRENT_LIST_DIR}/HaylenAppPlugins.cpp")' in cmake
+        assert f"  add_subdirectory([[{(camera.resolve() / 'engine').as_posix()}]] [[haylen-plugins/camera-kit]])" in cmake
+        assert "target_link_libraries(haylen-app PRIVATE haylen-plugin-camera-kit)" in cmake
+        assert '{"camera-kit", &haylen_plugin_camera_kit}' in listed
 
     def test_the_package_ships_in_the_assets_with_its_index(self, tmp_path):
         fixture = AndroidFixture(tmp_path)

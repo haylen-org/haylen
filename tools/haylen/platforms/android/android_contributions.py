@@ -10,7 +10,7 @@ from haylen.platforms.android.android_platform import AndroidPlatform
 
 
 class AndroidContributions:
-    """The contribution types that plugins give the Android project, the part of plugins that the Android backend reads and the section `platforms.android` of `haylen.json`, with their JSON Schemas."""
+    """The contribution types that plugins give the Android project, the parts of plugins that the Android backend reads and the section `platforms.android` of `haylen.json`, with their JSON Schemas."""
 
     MAVEN_REPOSITORY = "android.mavenRepository"
     GRADLE_PLUGIN = "android.gradlePlugin"
@@ -93,8 +93,8 @@ class AndroidContributions:
 
     @staticmethod
     def parts() -> MappingProxyType[str, frozenset[str]]:
-        """The part of plugins that the Android backend reads, the Android part, whose library module joins the project and whose plugin class the runtime creates when the process starts."""
-        return MappingProxyType({PluginPart.ANDROID: AndroidContributions.PLATFORMS})
+        """The parts of plugins that the Android backend reads: the Android part, whose library module joins the project and whose plugin class the runtime creates when the process starts, and the engine part, which the library of the app links in."""
+        return MappingProxyType({PluginPart.ANDROID: AndroidContributions.PLATFORMS, PluginPart.ENGINE: AndroidContributions.PLATFORMS})
 
     @staticmethod
     def section() -> OverrideSection:
