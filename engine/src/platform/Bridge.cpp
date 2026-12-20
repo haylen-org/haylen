@@ -101,10 +101,7 @@ std::uint64_t Bridge::call(std::string_view method, const Payload& params, Callb
                 result = {.error = std::move(*error)};
             }
 
-            if (const std::shared_ptr<Inbox> alive = shared.lock()) {
-                const std::scoped_lock lock(alive->mutex);
-                alive->arrivals.emplace_back(Completion{id, std::move(result)});
-            }
+            post(shared, id, std::move(result));
         });
     } catch (...) {
         pending.erase(id);
@@ -120,7 +117,30 @@ void Bridge::send(std::string_view method, const Payload& params) {
     }
 
     core::JsonBytes::validate(params.json, params.buffers.size());
-    start(nextCallId.fetch_add(1), method, params, varn::dataview::DataViewJson::acquire(params.json), [](const Result&) {});
+    const std::vector<varn::dataview::DataView> views = varn::dataview::DataViewJson::acquire(params.json);
+    const std::uint64_t id = nextCallId.fetch_add(1);
+    sent.emplace(id, std::string(method));
+
+    // clang-format off
+    try {
+        start(id, method, params, views, [shared = std::weak_ptr<Inbox>(inbox), id](Result result) {
+            post(shared, id, std::move(result));
+        });
+    } catch (...) {
+        sent.erase(id);
+        throw;
+    }
+    // clang-format on
+}
+
+void Bridge::post(const std::weak_ptr<Inbox>& target, std::uint64_t id, Result result) {
+    const std::shared_ptr<Inbox> alive = target.lock();
+    if (!alive) {
+        return;
+    }
+
+    const std::scoped_lock lock(alive->mutex);
+    alive->arrivals.emplace_back(Completion{id, std::move(result)});
 }
 
 void Bridge::start(std::uint64_t id, std::string_view method, const Payload& params, std::span<const varn::dataview::DataView> views, Reply reply) {
@@ -238,10 +258,20 @@ bool Bridge::pump() {
     return expireCalls() || delivered;
 }
 
-// A reply for a call this bridge never made, or already settled, belongs to nobody and is dropped.
+// The answer to a send has nobody to reach, so only its failure reaches the log, and a reply for a call this bridge never made, or already settled, belongs to nobody and is dropped.
 void Bridge::complete(Completion& completion) {
     const auto found = pending.find(completion.id);
     if (found == pending.end()) {
+        const auto sentCall = sent.find(completion.id);
+        if (sentCall == sent.end()) {
+            return;
+        }
+
+        if (!completion.result.ok) {
+            core::Log::error("The platform call \"{}\" failed. {}", sentCall->second, completion.result.error.message);
+        }
+
+        sent.erase(sentCall);
         return;
     }
 

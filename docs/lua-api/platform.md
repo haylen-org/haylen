@@ -56,7 +56,7 @@ end)
 
 ### platform.send(method, params)
 
-Calls the method named `method` when nothing needs its answer, such as an analytics event. The table `params` defaults to an empty object. The call goes to the same handler as `platform.call`. It creates no call object, never counts in `platform.pendingCallCount()` and drops the answer, a failure included. An empty method name raises `A platform call needs a method name.`.
+Calls the method named `method` when nothing needs its answer, such as an analytics event. The table `params` defaults to an empty object. The call goes to the same handler as `platform.call`. It creates no call object, never counts in `platform.pendingCallCount()` and drops the answer, while a failure reaches the log as an error with the method and the message of the failure, such as `The platform call "analytics.logEvent" failed. The tracker is offline.`. An empty method name raises `A platform call needs a method name.`.
 
 ```lua
 local platform = require('haylen.platform')

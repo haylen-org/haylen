@@ -95,7 +95,7 @@ class Bridge final {
     // A call with a timeout fails with the code `timeout` when no answer arrived in time, and native code hears that it was given up. The caller keeps the views of the parameters alive until the call returns. Throws `std::invalid_argument` for an empty method name, parameters that refer to a buffer they lack, or a token that names no live view.
     std::uint64_t call(std::string_view method, const Payload& params, Callback callback, std::optional<std::chrono::steady_clock::duration> timeout = std::nullopt);
 
-    // Calls a method whose answer nobody needs. Nothing waits for it, it never counts as pending, and its answer is dropped.
+    // Calls a method whose answer nobody needs. Nothing waits for it and it never counts as pending, so its answer is dropped, while a failure reaches the log as an error with the method and the message of the failure.
     void send(std::string_view method, const Payload& params);
 
     // Fails a pending call with the code `cancelled` at the next pump and tells native code, and returns `false` when the call already settled.
@@ -177,6 +177,9 @@ class Bridge final {
     // Gathers the batched events of each name into one event at the place of the first of them, whose JSON lists theirs in order.
     [[nodiscard]] static std::vector<Arrival> gather(std::vector<Arrival> arrivals);
 
+    // Hands an answer to the pump of the bridge, if the bridge still lives, from any thread.
+    static void post(const std::weak_ptr<Inbox>& target, std::uint64_t id, Result result);
+
     void complete(Completion& completion);
     void deliver(NativeEvent& event);
 
@@ -193,6 +196,7 @@ class Bridge final {
     Canceller canceller;
     std::unordered_map<std::string, std::shared_ptr<HandlerEntry>> handlers;
     std::unordered_map<std::uint64_t, Pending> pending;
+    std::unordered_map<std::uint64_t, std::string> sent;
     std::vector<std::pair<Callback, Result>> cancelled;
     std::unordered_map<std::string, std::unique_ptr<core::Signal<const Payload&>>> signals;
     std::unordered_map<std::string, std::deque<Payload>> retained;

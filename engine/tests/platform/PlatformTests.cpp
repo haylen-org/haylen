@@ -26,6 +26,7 @@
 #include "platform/MemoryWarning.hpp"
 #include "platform/ReportedState.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/LogListener.hpp"
 #include "varn/dataview/DataViewJson.h"
 
 namespace haylen::platform {
@@ -464,19 +465,39 @@ TEST(BridgeTest, SendsCallsWhoseAnswerNobodyNeeds) {
         counted += params.json.at("by").get<int>();
         reply({.ok = true});
     });
+    bridge.registerHandler("engine.store", [](const Bridge::Payload&, Bridge::Reply reply) {
+        reply({.error = {.message = "The disk is full."}});
+    });
+    // clang-format on
+    std::vector<std::string> errors;
+    // clang-format off
+    test::LogListener listener([&errors](core::Log::Level level, std::string_view line) {
+        if (level == core::Log::Level::Error) {
+            errors.emplace_back(line);
+        }
+    });
     // clang-format on
 
     bridge.send("native.track", {.json = {{"event", "start"}}});
+    bridge.send("native.flush", {});
     bridge.send("engine.count", {.json = {{"by", 2}}});
+    bridge.send("engine.store", {});
     EXPECT_EQ(bridge.getPendingCallCount(), 0U);
-    ASSERT_EQ(dispatched.size(), 1U);
+    ASSERT_EQ(dispatched.size(), 2U);
     EXPECT_EQ(dispatched.front().second, R"(native.track {"event":"start"})");
     EXPECT_EQ(counted, 2);
 
-    // The native answer finds no call waiting for it and is dropped.
-    bridge.resolve(dispatched.front().first, false, R"("failed")");
+    // Nobody waits for the answers, so a success is dropped and a failure reaches the log once, from native code and from a handler alike.
+    bridge.resolve(dispatched.front().first, false, R"("The tracker is offline.")");
+    bridge.resolve(dispatched.back().first, true, "{}");
     bridge.pump();
+    bridge.resolve(dispatched.front().first, false, R"("The tracker is offline.")");
+    bridge.pump();
+    listener.stop();
     EXPECT_EQ(bridge.getPendingCallCount(), 0U);
+    ASSERT_EQ(errors.size(), 2U);
+    EXPECT_NE(errors[0].find(R"(The platform call "engine.store" failed. The disk is full.)"), std::string::npos);
+    EXPECT_NE(errors[1].find(R"(The platform call "native.track" failed. The tracker is offline.)"), std::string::npos);
     EXPECT_THROW(bridge.send("", {}), std::invalid_argument);
 }
 
