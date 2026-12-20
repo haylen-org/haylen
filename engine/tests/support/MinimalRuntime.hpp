@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -24,10 +25,18 @@ namespace haylen::test {
 // A platform with nothing but what every port must give: what it is, the folders of the user data of its apps and one screen.
 class MinimalRuntime final {
   public:
-    // The runtime of the platform, which leaves out the service that the name gives, if any, and runs the work of the phases that it names.
-    [[nodiscard]] static platform::Process::Runtime get(std::string_view missing = {}, platform::RuntimePlugin::Phases phases = {}) {
+    // Adds what the test gives the plugin of the runtime besides the services, such as its observers of the system.
+    using Configure = std::function<void(platform::RuntimePlugin& runtime)>;
+
+    // The runtime of the platform, which leaves out the service that the name gives, if any, runs the work of the phases that it names and lets the test configure its plugin.
+    [[nodiscard]] static platform::Process::Runtime get(std::string_view missing = {}, platform::RuntimePlugin::Phases phases = {}, Configure configure = {}) {
         // clang-format off
-        return {.name = "tests", .provide = [missing, phases](platform::RuntimePlugin& runtime) { provide(runtime, missing, phases); }, .openBundledPackage = &MinimalRuntime::openBundledPackage};
+        return {.name = "tests", .provide = [missing, phases, configure](platform::RuntimePlugin& runtime) {
+            provide(runtime, missing, phases);
+            if (configure) {
+                configure(runtime);
+            }
+        }, .openBundledPackage = &MinimalRuntime::openBundledPackage};
         // clang-format on
     }
 

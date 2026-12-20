@@ -1270,7 +1270,10 @@ add_library(haylen-platform STATIC
   src/platform/android/AndroidHandledMessages.cpp
   src/platform/android/AndroidKeyClaims.cpp
   src/platform/android/AndroidYuvImage.cpp
+  src/platform/linux/LinuxBatteryReader.cpp
+  src/platform/linux/LinuxLanguagesReader.cpp
   src/platform/linux/LinuxSystemReader.cpp
+  src/platform/linux/LinuxTimeZoneReader.cpp
   src/platform/linux/LinuxVisualColor.cpp
   src/platform/linux/WaylandInputRegion.cpp
   src/platform/MemoryWarning.cpp
@@ -1390,7 +1393,7 @@ elseif(EMSCRIPTEN)
   # The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::WebMain` picks as the page asks.
   list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/web/WebDisplays.cpp src/platform/web/WebGlContextLoss.cpp src/platform/web/WebMain.cpp src/platform/web/WebOutputs.cpp src/platform/web/WebPage.cpp src/platform/web/WebServices.cpp src/platform/web/WebStoreFiles.cpp src/platform/web/WebTextInput.cpp src/platform/web/WebVideoDecoder.cpp src/platform/worker/GlContext.cpp src/platform/worker/Host.cpp src/platform/worker/Runtime.cpp src/platform/worker/Window.cpp src/platform/worker/WindowService.cpp)
 else()
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/linux/LinuxAccessibility.cpp src/platform/linux/LinuxBattery.cpp src/platform/linux/X11Desktop.cpp src/platform/linux/LinuxFonts.cpp src/platform/linux/LinuxGlib.cpp src/platform/linux/LinuxLinks.cpp src/platform/linux/LinuxMain.cpp src/platform/linux/LinuxMonitors.cpp src/platform/linux/LinuxServices.cpp src/platform/linux/LinuxSystem.cpp src/platform/linux/LinuxSettings.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/linux/LinuxAccessibility.cpp src/platform/linux/LinuxAccessibilitySettings.cpp src/platform/linux/LinuxBattery.cpp src/platform/linux/X11Desktop.cpp src/platform/linux/LinuxFonts.cpp src/platform/linux/LinuxGlib.cpp src/platform/linux/LinuxLanguages.cpp src/platform/linux/LinuxLinks.cpp src/platform/linux/LinuxMain.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxNetwork.cpp src/platform/linux/LinuxPowerSaving.cpp src/platform/linux/LinuxServices.cpp src/platform/linux/LinuxSessionBus.cpp src/platform/linux/LinuxSignal.cpp src/platform/linux/LinuxSystem.cpp src/platform/linux/LinuxTheme.cpp src/platform/linux/LinuxTimeZone.cpp)
 endif()
 
 # Every platform but Android runs apps through the platform layer of SDL, which the web replaces with the worker layer in a dedicated worker. The application delegate of macOS is the runtime's own, so SDL leaves the menus, the quit requests and the events of plugins to it, the scene delegate of UIKit derives from the one of SDL, which runs the app in its scene, and the view controller of the window answers UIKit with the status bar of the app.
