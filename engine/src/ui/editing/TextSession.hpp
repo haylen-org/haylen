@@ -27,6 +27,12 @@ class TextSession final {
 
     void receiveEdit(platform::TextInput::Edit edit);
 
+    // Keeps a value that the system filled into a field of a form. The field being edited takes it as an edit of its native field, and another field takes it when it draws next.
+    void receiveAutofill(platform::TextInput::Edit edit);
+
+    // Replaces the text of a field that does not edit with the value that the system filled into it, and returns whether it did.
+    [[nodiscard]] bool takeAutofill(ImGuiID id, std::string& value);
+
     // Keeps a submit, cancel or dismiss of the platform for the focused field until its editor applies it.
     void receiveAction(platform::TextInput::Action value) noexcept {
         action = value;
@@ -166,6 +172,7 @@ class TextSession final {
     float sentTapSlop = 0.0F;
     std::optional<platform::TextInput::Field> published;
     std::optional<platform::TextInput::Edit> pending;
+    std::vector<platform::TextInput::Edit> autofills;
     std::optional<platform::TextInput::Action> action;
     ImGuiID active = 0;
     bool activeThisFrame = false;

@@ -78,7 +78,7 @@ The platform has one native text input, and the engine shares it between its edi
 
 A field names what it holds with `contentType`, such as `username`, `password`, `newPassword`, `oneTimeCode` or the parts of an address, and the UI hands that type to the native field of the platform with the options of the field. So the password and autofill services of the system know which field takes a saved password, a code that arrived in a message or the address of the person.
 
-A `form` groups the fields that draw inside it. Each field of a form reaches the platform with the id of its form, so the system fills the fields of one form together. When the person submits a field of a form, the UI sends the form to the platform with `TextInput::submitForm`, so the system offers to keep what the fields hold, and the form reports `submit` to the app.
+A `form` groups the fields that draw inside it. Each field of a form reaches the platform with the id of its form, so the system fills the fields of one form together. When the person submits a field of a form, the UI sends the form to the platform with `TextInput::submitForm`, so the system offers to keep what the fields hold, and the form reports `submit` to the app. Each value that the system fills in replaces the text of its field, which reports `change` as a field that the person edited does, and the field that edits keeps editing with the caret at the end of the new text.
 
 ```lua
 local ui = require('haylen.ui')
