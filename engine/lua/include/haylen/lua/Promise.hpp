@@ -5,10 +5,12 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/lua/Cancellation.hpp"
 
 namespace varn::async {
 class Promise;
@@ -36,6 +38,9 @@ class Promise final {
     [[nodiscard]] static bool isPromise(lua_State* L, int index);
 
     void push(lua_State* L) const;
+
+    // Ties the promise to the `owner` and the `cancel` of the options table at index, or to the default owner when the table names none, before the work starts. When either ends it first, `stop` stops the work, if the work can stop, and the promise rejects with the code `cancelled` and a message that names the function, which never stops the app. The index may hold `nil`, and the binding checks the other keys of the table.
+    void tie(lua_State* L, int options, std::string_view function, std::function<void()> stop = {}) const;
 
     // Rejects the promise instead when Lua cannot hold the value, which JSON nested more than 128 levels deep cannot.
     void resolve(haylen::core::Json value) const;
@@ -73,11 +78,18 @@ class Promise final {
     // The metatable name of the promises of Varn.
     static constexpr const char* kVarnType = "varn.Promise";
 
-    static void pushFailure(lua_State* L, const Failure& failure);
+    // The link of a promise that `tie` gave an owner or a cancellation, which every settlement finishes.
+    struct Tie {
+        std::shared_ptr<Cancellation::Call> call;
+    };
 
-    void rejectDescribed(Failure failure, bool handled) const;
+    static void pushFailure(lua_State* L, const Failure& failure);
+    static void rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, Failure failure, bool handled);
+
+    void finishTie() const noexcept;
 
     std::shared_ptr<varn::async::Promise> promise;
+    std::shared_ptr<Tie> tied;
 };
 
 } // namespace haylen::lua

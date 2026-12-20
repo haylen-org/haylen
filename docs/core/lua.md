@@ -1004,6 +1004,8 @@ A binding that finishes later returns a `lua::Promise`. The binding creates it, 
 
 The promise may be settled from a worker thread. The table of a failure lives in the Lua state, so a rejection settles the promise once the frame thread built its table. The waiting task resumes on the frame thread, in a later poll of the event loop of Varn. A JSON value that Lua cannot hold, which is binary JSON or JSON nested more than 128 levels deep, rejects the promise with the reason instead, so its tasks still resume.
 
+A function whose name ends in `Async` takes an `owner` and a `cancel` in its options, and its binding calls `promise.tie(L, optionsIndex, "module.functionAsync", stop)` before the work starts. When the owner ends or the cancellation is cancelled first, the function `stop` stops the work, if the work can stop, and the promise rejects with the code `cancelled` and the message `The call "module.functionAsync" was cancelled.`, which never stops the app. A promise that settled first ignores them.
+
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
