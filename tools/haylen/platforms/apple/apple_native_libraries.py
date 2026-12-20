@@ -19,7 +19,7 @@ from haylen.toolchains.apple_sdk import AppleSdk
 
 
 class AppleNativeLibraries:
-    """Brings the native libraries of an app and its plugins to an Apple target: a prebuilt file, or the slice of a prebuilt xcframework, or a CMake project that it builds for every architecture of the product against the CMake package of the Apple SDK, with the folders of the machine mapped in its compiles, and joins with `lipo`. The app embeds a dynamic library, as a framework bundle on iOS, iPadOS, tvOS and visionOS, and links a static one, whose symbols that Lua reaches the registry of `HaylenNativeSymbols.mm` keeps and registers for `haylen.native` and `ffi.C`. Which libraries link statically follows the rule of `StaticLinking`, which the resolution already checked."""
+    """Brings the native libraries of an app and its plugins to an Apple target: a prebuilt file, or the slice of a prebuilt xcframework, or a CMake project that it builds for every architecture of the product against the CMake package of the Apple SDK, with the folders of the machine mapped in its compiles, and joins with `lipo`. The app embeds a dynamic library, as a framework bundle on iOS, iPadOS, tvOS and visionOS, and links a static one, whose symbols that Lua reaches the registry of `HaylenNativeSymbols.mm` keeps and registers for `haylen.native` and `ffi.C`. Which libraries link statically follows the rule of `StaticLinking`, which the resolution already checked. The engine parts of the plugins build the same way as static libraries that the app links, since the list of `HaylenAppPlugins.cpp` names their entries."""
 
     REGISTRY = "HaylenNativeSymbols.mm"
     # The platform that the bundle of a framework names for each SDK of the systems that load frameworks.
@@ -34,7 +34,7 @@ class AppleNativeLibraries:
 
     @dataclass(frozen=True)
     class Placement:
-        """The libraries that the app embeds and the ones it links, and the source of the registry of the static symbols when it links any."""
+        """The libraries that the app embeds and the ones it links, the engine parts among them, and the source of the registry of the static symbols when it links any native library statically."""
 
         embedded: tuple[Path, ...]
         linked: tuple[Path, ...]
@@ -60,6 +60,8 @@ class AppleNativeLibraries:
                 statics.append(library)
             else:
                 embedded.append(built)
+        for part in self.product.primary.engine_parts:
+            linked.append(self.joined(part.cmake, part.target, f'the engine part of the plugin "{part.id}"', True, self.build / "engine-parts" / part.id))
         registry = AppleNativeLibraries.registry(statics) if statics else None
         return AppleNativeLibraries.Placement(tuple(embedded), tuple(linked), registry)
 
@@ -78,22 +80,27 @@ class AppleNativeLibraries:
     def cmake(self, library: NativeLibrary, static: bool) -> Path:
         """Builds the target named after a library for every architecture of the product and joins them, wrapping a dynamic library of iOS, iPadOS, tvOS or visionOS into the framework bundle those systems load."""
         folder = self.build / "native" / library.name
-        extension = "a" if static else "dylib"
-        architectures = [project.target.architecture for project in self.product.projects]
-        built = [self.compile(library, static, architecture, folder / architecture) / f"lib{library.name}.{extension}" for architecture in architectures]
-        joined = folder / f"lib{library.name}.{extension}"
-        self.context.process.run(["lipo", "-create", *built, "-output", joined])
+        joined = self.joined(library.cmake, library.name, f'the native library "{library.name}"', static, folder)
         if static or self.target.runs_on_mac:
             return joined
         return self.framework(library, joined, folder / f"{library.name}.framework")
 
-    def compile(self, library: NativeLibrary, static: bool, architecture: str, folder: Path) -> Path:
+    def joined(self, source: Path, target: str, title: str, static: bool, folder: Path) -> Path:
+        """Builds a CMake target for every architecture of the product into `folder` and joins the libraries into one with `lipo`."""
+        extension = "a" if static else "dylib"
+        architectures = [project.target.architecture for project in self.product.projects]
+        built = [self.compile(source, target, title, static, architecture, folder / architecture) / f"lib{target}.{extension}" for architecture in architectures]
+        joined = folder / f"lib{target}.{extension}"
+        self.context.process.run(["lipo", "-create", *built, "-output", joined])
+        return joined
+
+    def compile(self, source: Path, target: str, title: str, static: bool, architecture: str, folder: Path) -> Path:
         output = folder / "out"
         tree = CMakeTree(self.context, folder / "build")
         command: list[object] = [
             "cmake",
             "-S",
-            library.cmake,
+            source,
             "-B",
             tree.folder,
             *CMakeTree.generator(),
@@ -105,10 +112,10 @@ class AppleNativeLibraries:
             self.maps.project_include(folder),
         ]
         command += [f"-DCMAKE_{kind}_OUTPUT_DIRECTORY{suffix}={output}" for kind in ("LIBRARY", "ARCHIVE", "RUNTIME") for suffix in ("", "_RELEASE")]
-        self.context.terminal.step(f'Building the native library "{library.name}" for "{self.target.name}" on "{architecture}"')
+        self.context.terminal.step(f'Building {title} for "{self.target.name}" on "{architecture}"')
         tree.clear_for(None)
         tree.configure(command)
-        tree.build([library.name], "Release")
+        tree.build([target], "Release")
         return output
 
     def framework(self, library: NativeLibrary, binary: Path, framework: Path) -> Path:

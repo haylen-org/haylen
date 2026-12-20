@@ -15,6 +15,7 @@ from haylen.model.plugin_list import PluginList
 from haylen.model.plugin_part import PluginPart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.web_site_files import WebSiteFiles
+from haylen.native.engine_part_list import EnginePartList
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.project_files import ProjectFiles
 from haylen.platforms.web.web_splash import WebSplash
@@ -22,7 +23,7 @@ from haylen.platforms.web.web_splash import WebSplash
 
 @dataclass(frozen=True)
 class WebProject:
-    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the page scripts of the app under `scripts/`, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order, the splash logo and `config.json` without the sizes of the downloads, which the build adds. Every build links a runtime of the app in the CMake project of `runtime/` with `haylen_add_app`, which a Debug build hands the zipped package in `app.zip` and a release its protected release and its bootstrap."""
+    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the page scripts of the app under `scripts/`, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order, the splash logo and `config.json` without the sizes of the downloads, which the build adds. Every build links a runtime of the app in the CMake project of `runtime/` with `haylen_add_app`, with the engine parts of the plugins and their list in `HaylenAppPlugins.cpp`, which a Debug build hands the zipped package in `app.zip` and a release its protected release and its bootstrap."""
 
     TEMPLATE = Path(__file__).parent / "template"
     RUNTIME = "runtime"
@@ -82,6 +83,7 @@ class WebProject:
         files[WebSiteFiles.CONFIG] = ((json.dumps(config, indent=4) + "\n").encode(), None)
 
         files[f"{WebProject.RUNTIME}/CMakeLists.txt"] = (self.cmake().encode(), None)
+        files[f"{WebProject.RUNTIME}/{EnginePartList.FILE}"] = (EnginePartList.source(self.product.primary.engine_parts).encode(), None)
         if self.product.configuration is Configuration.DEBUG:
             files[WebSiteFiles.ARCHIVE] = (WebProject.archive(self.product), None)
         if self.bootstrap is not None:
@@ -112,9 +114,10 @@ class WebProject:
         return parts, files
 
     def cmake(self) -> str:
-        """Writes the CMake project of the runtime of the page, the target `haylen` that `haylen_add_app` builds against the web SDK."""
+        """Writes the CMake project of the runtime of the page, the target `haylen` that `haylen_add_app` builds against the web SDK with the engine parts of the plugins."""
         sdk = self.product.primary.sdk.file("cmake")
         bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
+        plugins = f'"${{CMAKE_CURRENT_LIST_DIR}}/{EnginePartList.FILE}"'
         lines = [
             "# The runtime of the page of the app, which the tooling generates from haylen.json and builds against the web SDK with Emscripten.",
             "cmake_minimum_required(VERSION 3.28...4.4)",
@@ -122,7 +125,7 @@ class WebProject:
             "",
             f"set(haylen_DIR {CMakeApp.text(sdk.as_posix())})",
             "find_package(haylen CONFIG REQUIRED)",
-            *CMakeApp.lines(self.product.app, "haylen", CMakeApp.text(self.content.as_posix()), bootstrap),
+            *CMakeApp.lines(self.product.app, "haylen", CMakeApp.text(self.content.as_posix()), bootstrap, plugins, self.product.primary.engine_parts),
         ]
         return "\n".join([*lines, ""])
 

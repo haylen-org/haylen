@@ -9,6 +9,7 @@ from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.model.configuration import Configuration
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.native.engine_part_list import EnginePartList
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.project_files import ProjectFiles
 from haylen.platforms.desktop.desktop_app import DesktopApp
@@ -20,7 +21,7 @@ from haylen.platforms.desktop.windows_resources import WindowsResources
 
 @dataclass(frozen=True)
 class DesktopProject:
-    """The CMake project of a Windows or Linux app, which the backend generates whole from the template of its platform: the files of the template, the files that the section of the platform in `haylen.json` puts in their place, and the generated `app.cmake` with the values of the app, which finds the installed desktop SDK and builds the executable with `haylen_add_app`. Windows adds the values of its version resource and the script that registers the URL schemes in the installer, and Linux completes its desktop entry and AppStream metainfo. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
+    """The CMake project of a Windows or Linux app, which the backend generates whole from the template of its platform: the files of the template, the files that the section of the platform in `haylen.json` puts in their place, and the generated `app.cmake` with the values of the app, which finds the installed desktop SDK and builds the executable with `haylen_add_app` and the engine parts of the plugins, whose list `HaylenAppPlugins.cpp` holds. Windows adds the values of its version resource and the script that registers the URL schemes in the installer, and Linux completes its desktop entry and AppStream metainfo. Lua and C++ apps share the project, and only the call of `haylen_add_app` differs."""
 
     TEMPLATE = Path(__file__).parent / "template"
     VALUES = "app.cmake"
@@ -65,6 +66,7 @@ class DesktopProject:
             warnings += entries.warnings
 
         files[DesktopProject.VALUES] = (self.values(app, platform, platform == "windows" and bool(schemes)).encode(), None)
+        files[EnginePartList.FILE] = (EnginePartList.source(self.product.primary.engine_parts).encode(), None)
         if self.bootstrap is not None:
             files[ReleaseTool.BOOTSTRAP_FILE] = (self.bootstrap, ReleaseTool.BOOTSTRAP_MODE)
         for relative, (content, mode) in sorted(files.items()):
@@ -113,7 +115,7 @@ class DesktopProject:
         return files[relative][0].decode("utf-8")
 
     def values(self, app: DesktopApp, platform: str, installer_links: bool) -> str:
-        """Writes `app.cmake`: the values of `haylen.json`, the content and the native libraries that the app ships, the installed SDK and the executable of the app."""
+        """Writes `app.cmake`: the values of `haylen.json`, the content and the native libraries that the app ships, the installed SDK and the executable of the app with the engine parts of the plugins."""
         product = self.product
         values = {
             "HAYLEN_APP_NAME": app.name,
@@ -142,5 +144,6 @@ class DesktopProject:
         if installer_links:
             lines.append(f'set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${{CMAKE_CURRENT_LIST_DIR}}/{DesktopLinks.SCRIPT}")')
         bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
-        lines += CMakeApp.lines(product.app, "main", '"${HAYLEN_APP_CONTENT}"', bootstrap, console=app.console)
+        plugins = f'"${{CMAKE_CURRENT_LIST_DIR}}/{EnginePartList.FILE}"'
+        lines += CMakeApp.lines(product.app, "main", '"${HAYLEN_APP_CONTENT}"', bootstrap, plugins, product.primary.engine_parts, console=app.console)
         return "\n".join([*lines, ""])

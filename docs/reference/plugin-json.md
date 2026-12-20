@@ -12,7 +12,8 @@ This page lists every key of `plugin.json`, the manifest of a native plugin, wit
 | `version` | Yes | The release version of the plugin, one to three numbers separated by dots, such as `1.2.0`. |
 | `description` | Yes | What the plugin does, in one sentence. |
 | `platforms` | Yes | The platforms that the plugin supports, by the names `ios`, `catalyst`, `tvos`, `visionos`, `macos`, `android`, `web`, `windows` and `linux`. A platform that is missing does not support the plugin, and the build of the app for it fails. |
-| `parts` | No | The [parts](#parts) of the plugin: its Lua API and the native part of each platform. |
+| `parts` | No | The [parts](#parts) of the plugin: its Lua API, its engine part and the native part of each platform. |
+| `native` | No | The [native libraries](#native-libraries) of the plugin, by the name that `native.load` takes. |
 | `dependencies` | No | The plugins that the app must list as well, by id, with the oldest version of the same major version that this plugin works with, such as `{"cloud": "1.2"}` for `cloud-analytics`. |
 | `permissions` | No | The names of the [permissions](../platform/plugins.md#permissions) that the plugin owns, in camelCase, such as `camera`, and no two plugins of an app declare the same name. |
 | `parameters` | No | The values that an app gives the plugin in `haylen.json`, by name in camelCase. |
@@ -25,7 +26,7 @@ Each part is an object under its name in `parts`. A native part applies to every
 | Part | Read on | Keys | Value |
 | --- | --- | --- | --- |
 | `lua` | Every platform | None | The Lua API of the plugin in its folder `source/`, whose `init.lua` is the module that `require('<id>')` loads. A plugin with `source/init.lua` declares it, and a plugin that declares it holds that file. |
-| `engine` | `macos`, `windows` and `linux` | `cmake`, `entry`, `platforms` | The C++ library of the plugin: the folder of its CMake project, such as `engine`, which the backend builds against the SDK as a dynamic library named after the plugin, and the function of C linkage that starts it, such as `camera_scanner_haylen_init`, as [native libraries](../platform/plugins.md#native-libraries) describes. |
+| `engine` | Every platform | `cmake`, `entry`, `platforms` | The engine part: a plugin of the [plugin contract](../core/plugins.md) in the folder of its CMake project, such as `engine`, whose target `haylen-plugin-<id>` the backend builds against the SDK, and its entry of C linkage, `haylen_plugin_` followed by the id with underscores, such as `haylen_plugin_camera_scanner`. Every app links it in, and the desktop player loads it as a library, as [engine parts](../tools/distribution.md#engine-parts) describe. |
 | `apple` | `ios`, `catalyst`, `tvos`, `visionos` and `macos` | `class`, `sources`, `platforms` | The Apple part: the folder or file of the Swift, Objective-C, C and C++ sources that the app compiles, and the Objective-C runtime name of the plugin class, which Swift classes declare with `@objc(Name)` and which the runtime creates while the app launches, as [the Apple plugin class](../platform/plugins.md#the-apple-plugin-class) describes. It names at least one of them. |
 | `android` | `android` | `module`, `class`, `platforms` | The Android part: the folder of the Android library module, with `build.gradle.kts` and `src/main/AndroidManifest.xml`, and the plugin class, which extends `dev.haylen.HaylenPlugin` and which the runtime creates when the process starts. The module applies `com.android.library`, depends on the engine with `implementation("dev.haylen:haylen-plugins:$haylenEngineVersion")` and on the [other engine libraries](../platform/plugins.md#engine-libraries) it uses, and reads the engine version that the Android project gives every module with `val haylenEngineVersion = extra["haylenEngineVersion"] as String`. |
 | `web` | `web` | `module`, `platforms` | The ES module that the page imports before the app starts, such as `web/ads.js`. Its default export is `load(context)`, and it may import the other modules of its folder with relative paths. |
@@ -33,10 +34,20 @@ Each part is an object under its name in `parts`. A native part applies to every
 ```json
 "parts": {
     "lua": {},
-    "engine": {"cmake": "engine", "entry": "camera_scanner_haylen_init"},
+    "engine": {"cmake": "engine", "entry": "haylen_plugin_camera_scanner"},
     "apple": {"class": "CameraScannerPlugin", "sources": "apple"},
     "android": {"module": "android", "class": "com.haylen.plugins.camerascanner.CameraScannerPlugin"},
     "web": {"module": "web/camera-scanner.js"}
+}
+```
+
+## Native libraries
+
+Each native library is an object under its name in `native`, with the keys of an entry of the [`native` section](haylen-json.md#content-native-libraries-the-engine-and-plugins) of `haylen.json`: prebuilt `files` for each platform, or the folder of a `cmake` project with its `platforms`, which `platforms` of the plugin must list. The backends build and place it like a library of the app, and the Lua API of the plugin loads it with `native.load`. No two libraries of an app and its plugins share a name.
+
+```json
+"native": {
+    "camera-scanner": {"cmake": "native", "platforms": ["macos", "windows", "linux"]}
 }
 ```
 
