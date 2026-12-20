@@ -38,7 +38,7 @@ function demo.available()
 end
 
 -- The parameters of the plugin: the values of `haylen.json` over the defaults of `plugin.json`.
-function demo.config()
+function demo.parameters()
     return handle.config
 end
 
@@ -157,8 +157,8 @@ function demo.onLoaded(listener)
 end
 
 -- Answers with the parameters as the native part received them from the platform.
-function demo.nativeConfig()
-    return handle:call('config')
+function demo.nativeParameters()
+    return handle:call('parameters')
 end
 
 -- Shows the native banner, or places it again, at the anchor `'top'` or `'bottom'`, reserving its edge of the screen when `reserve` is `true`. Answers with `{anchor, reserve, visible}`.

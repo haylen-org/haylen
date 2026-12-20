@@ -5,29 +5,29 @@ local ui = require('haylen.ui')
 local DemoTest = require('categories.plugins.demo-test')
 local demo = require('native-demo')
 
-local Configuration = haylen.class('Configuration', DemoTest)
+local Parameters = haylen.class('Parameters', DemoTest)
 
-Configuration.code = [[
-local config = demo.config()
-print(config.greeting, config.tickInterval)
-local received = demo.nativeConfig():await()
+Parameters.code = [[
+local parameters = demo.parameters()
+print(parameters.greeting, parameters.tickInterval)
+local received = demo.nativeParameters():await()
 print(received.bannerColor)]]
 
-Configuration.parameters = {'greeting', 'bannerColor', 'tickInterval', 'urlScheme'}
-Configuration.leftOut = 'tickInterval'
-Configuration.default = 1
+Parameters.names = {'greeting', 'bannerColor', 'tickInterval', 'urlScheme'}
+Parameters.leftOut = 'tickInterval'
+Parameters.default = 1
 
-function Configuration:enter()
-    local config = demo.config()
+function Parameters:enter()
+    local parameters = demo.parameters()
     local entry = haylen.config.plugins[demo.id] or {}
     local given = entry.parameters or {}
     local cards = {}
-    for index, name in ipairs(Configuration.parameters) do
+    for index, name in ipairs(Parameters.names) do
         cards[index] = ui.card{align = 'stretch', padding = {14, 20},
             ui.row{gap = 16,
                 ui.column{grow = 1, gap = 4,
                     ui.label{text = name, font = 'monospace', color = 'textMuted'},
-                    ui.label{text = tostring(config[name]), font = 'heading'},
+                    ui.label{text = tostring(parameters[name]), font = 'heading'},
                 },
                 ui.column{gap = 8, alignItems = 'end',
                     ui.badge{text = given[name] ~= nil and 'From "haylen.json"' or 'Default of "plugin.json"', tone = given[name] ~= nil and 'accent' or 'information'},
@@ -41,7 +41,7 @@ function Configuration:enter()
         focus = 'ask',
         controls = {
             ui.button{id = 'ask', text = 'Ask the native part again', variant = 'primary', enabled = demo.available(), onClick = function()
-                self:act(function() self:compareNative(config) end)
+                self:act(function() self:compareNative(parameters) end)
             end},
             ui.label{text = 'The file "haylen.json" gives "greeting", "bannerColor" and "urlScheme" and leaves "tickInterval" out, which then takes the default of "plugin.json". The tooling checks the values against the types of "plugin.json" before it builds, and the platforms hand the same values to the native part.', color = 'textMuted', font = 'caption'},
         },
@@ -53,28 +53,28 @@ function Configuration:enter()
         },
     }
 
-    local defaulted = given[Configuration.leftOut] == nil and config[Configuration.leftOut] == Configuration.default
-    self.results:set('default', defaulted and 'pass' or 'fail', 'A parameter that "haylen.json" leaves out takes its default', string.format('The file "haylen.json" gives no "%s", and the plugin reads %s, the default of "plugin.json".', Configuration.leftOut, DemoTest.json(config[Configuration.leftOut])))
-    self:act(function() self:compareNative(config) end)
+    local defaulted = given[Parameters.leftOut] == nil and parameters[Parameters.leftOut] == Parameters.default
+    self.results:set('default', defaulted and 'pass' or 'fail', 'A parameter that "haylen.json" leaves out takes its default', string.format('The file "haylen.json" gives no "%s", and the plugin reads %s, the default of "plugin.json".', Parameters.leftOut, DemoTest.json(parameters[Parameters.leftOut])))
+    self:act(function() self:compareNative(parameters) end)
 end
 
-function Configuration:compareNative(config)
+function Parameters:compareNative(parameters)
     local name = 'The native part receives the same values'
     self.results:set('native', 'waiting', name, 'Asking the native part.')
-    local received, err = demo.nativeConfig():await()
+    local received, err = demo.nativeParameters():await()
     if err then
         self.results:failure('native', name, err)
         return
     end
     local differs = nil
-    for _, parameter in ipairs(Configuration.parameters) do
-        local same = received[parameter] == config[parameter]
+    for _, parameter in ipairs(Parameters.names) do
+        local same = received[parameter] == parameters[parameter]
         self:set('native-' .. parameter, {text = same and 'The same in the native part' or 'Another value in the native part', tone = same and 'success' or 'danger'})
         if not same and not differs then
-            differs = string.format('The native part received %s for "%s" instead of %s.', DemoTest.json(received[parameter]), parameter, DemoTest.json(config[parameter]))
+            differs = string.format('The native part received %s for "%s" instead of %s.', DemoTest.json(received[parameter]), parameter, DemoTest.json(parameters[parameter]))
         end
     end
-    self.results:set('native', differs and 'fail' or 'pass', name, differs or string.format('The native part read the %d parameters with the same values from its platform.', #Configuration.parameters))
+    self.results:set('native', differs and 'fail' or 'pass', name, differs or string.format('The native part read the %d parameters with the same values from its platform.', #Parameters.names))
 end
 
-return Configuration
+return Parameters

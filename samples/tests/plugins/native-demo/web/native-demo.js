@@ -232,20 +232,20 @@ export class NativeDemo {
         });
     }
 
-    static bannerColor(config) {
-        if (!/^#[0-9A-Fa-f]{6}$/.test(config.bannerColor)) {
-            throw NativeDemoShared.failure('The parameter "bannerColor" must be a color as "#RRGGBB", not "' + config.bannerColor + '".', "invalidColor");
+    static bannerColor(parameters) {
+        if (!/^#[0-9A-Fa-f]{6}$/.test(parameters.bannerColor)) {
+            throw NativeDemoShared.failure('The parameter "bannerColor" must be a color as "#RRGGBB", not "' + parameters.bannerColor + '".', "invalidColor");
         }
 
-        return config.bannerColor;
+        return parameters.bannerColor;
     }
 
     // The colored bar with the greeting and a Tap button, which the overlay places over the canvas. Clicks outside the bar reach the app.
-    static createBanner(config, tapped) {
+    static createBanner(parameters, tapped) {
         const bar = document.createElement("div");
-        bar.style.cssText = "display:flex;align-items:center;gap:12px;padding:0 8px 0 16px;border-radius:10px;color:#fff;font:600 16px system-ui,sans-serif;background:" + NativeDemo.bannerColor(config);
+        bar.style.cssText = "display:flex;align-items:center;gap:12px;padding:0 8px 0 16px;border-radius:10px;color:#fff;font:600 16px system-ui,sans-serif;background:" + NativeDemo.bannerColor(parameters);
         const label = document.createElement("span");
-        label.textContent = config.greeting;
+        label.textContent = parameters.greeting;
         label.style.cssText = "flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
         const button = document.createElement("button");
         button.textContent = "Tap";
@@ -375,7 +375,7 @@ export class NativeDemo {
             throw NativeDemoShared.failure("The native demo failed on purpose.", "demoFailure", { reason: "requested", language });
         });
         context.register("wait", (params, { signal }) => this.wait(params, signal));
-        context.register("config", () => context.parameters);
+        context.register("parameters", () => context.parameters);
         context.register("start", () => this.start());
         context.register("ticks", (params) => this.setTicks(params));
         context.register("showBanner", (params) => this.showBanner(params));

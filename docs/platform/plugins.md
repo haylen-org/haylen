@@ -1046,7 +1046,7 @@ The same plugin in Objective-C:
 | Member | Meaning |
 | --- | --- |
 | `identifier` | The id of the plugin. |
-| `parameters` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as an `NSDictionary`. These are the same values as `handle.config` in Lua. |
+| `parameters` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as an `NSDictionary`. These are the same values as `handle.parameters` in Lua. |
 | `registerHandler:handler:`, `registerCancellableHandler:handler:` | Answer `<id>.<method>`, like the handlers of `HaylenBridge` in the [platform bridge guide](platform-bridge.md#apple-platforms). |
 | `registerScreen:handler:` | Opens the screen `<id>.<name>`, as [Apple screens](#apple-screens) describes. |
 | `openVideoStream:width:height:format:`, `openAudioStream:sampleRate:channels:format:capacity:` | Open the video or audio [stream](#streams) of a name, or return the one that is open. They return `nil` and log why for arguments that the stream cannot take. |
@@ -1389,7 +1389,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 | `id()` | The id of the plugin. |
 | `application()` | The `Application` of the app. |
 | `activity()` | The running `HaylenActivity`, or `null` while there is none, as in `onLoad`. It is a `GameActivity`, and so an `AppCompatActivity`, a `FragmentActivity` and a `ComponentActivity`, which SDKs take as it is. |
-| `config()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.config` in Lua. |
+| `config()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.parameters` in Lua. |
 | `register(method, handler)`, `register(method, handler, threading)` | Answer `<id>.<method>` like `HaylenBridge.register` in the [platform bridge guide](platform-bridge.md#android). The handler runs on the main thread or, with `HaylenBridge.Threading.BACKGROUND`, on the shared background thread that [threads](#threads) describes. |
 | `registerScreen(name, contract, input, output)`, `registerScreen(name, opener)` | Open the screen `<id>.<name>` through an Activity Result contract or an opener, as [Android screens](#android-screens) describes. |
 | `restoredScreen()` | The `HaylenScreen` of the plugin that showed when the process ended, which the plugin ends once its answer arrives, or `null`. |
@@ -1770,7 +1770,7 @@ The method `captureFrame` fills a frame of RGBA pixels the way a camera would, i
 
 ### Parameters
 
-The native parts read their parameters from the context, `context.parameters` on Apple platforms and the web, and `context.config()` on Android, with the defaults of `plugin.json` applied. The method `nativeConfig` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `config` with the code `unsupported`.
+The native parts read their parameters from the context, `context.parameters` on Apple platforms and the web, and `context.config()` on Android, with the defaults of `plugin.json` applied. The method `nativeParameters` answers with them. Native libraries receive no parameters, so the Lua API passes what the C++ library needs in its calls, such as the interval of `ticks`. The C++ part fails `parameters` with the code `unsupported`.
 
 ### Views over the app
 

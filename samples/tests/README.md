@@ -1128,7 +1128,7 @@ The tests from `PLG-026` to `PLG-029` are tests of 3D and every other test of th
 | `PLG-003` | Binary payloads | Bytes that cross to the native part and back as buffers, and an image that the native part draws and returns as PNG bytes. | headless |
 | `PLG-004` | Streams | A video stream that the native part draws 30 times per second, and an audio stream of a tone that the app plays. | headless |
 | `PLG-005` | Batched events | 100 events per frame from the native part, which arrive as one list per frame. | headless |
-| `PLG-006` | Configuration | The parameters of the plugin from "haylen.json" and the defaults of "plugin.json", in Lua and in the native part. |  |
+| `PLG-006` | Parameters | The parameters of the plugin from "haylen.json" and the defaults of "plugin.json", in Lua and in the native part. |  |
 | `PLG-007` | Native banner | A native view over the app at the top or bottom that may reserve its edge, with a native button, while other taps reach the app. | windows, linux, headless |
 | `PLG-008` | Covering native UI | A native screen over the whole app, which halts the app until it closes. | windows, linux, headless |
 | `PLG-009` | Native screen | A screen of the plugin whose answer reaches the call, and after a restart the next app as "screenRestored". | headless |

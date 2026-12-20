@@ -16,7 +16,7 @@ return {
             platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web'}, unsupported = {headless = headless}},
         {code = 'PLG-005', dimension = '2d', title = 'Batched events', description = '100 events per frame from the native part, which arrive as one list per frame.', module = 'batches',
             platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web'}, unsupported = {headless = headless}},
-        {code = 'PLG-006', dimension = '2d', title = 'Configuration', description = 'The parameters of the plugin from "haylen.json" and the defaults of "plugin.json", in Lua and in the native part.', module = 'configuration'},
+        {code = 'PLG-006', dimension = '2d', title = 'Parameters', description = 'The parameters of the plugin from "haylen.json" and the defaults of "plugin.json", in Lua and in the native part.', module = 'parameters'},
         {code = 'PLG-007', dimension = '2d', title = 'Native banner', description = 'A native view over the app at the top or bottom that may reserve its edge, with a native button, while other taps reach the app.', module = 'banner',
             platforms = {'macos', 'ios', 'tvos', 'android', 'web'}, unsupported = {
                 windows = 'The C++ library of the plugin places no views over the app on Windows.',
