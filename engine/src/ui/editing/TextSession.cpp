@@ -284,7 +284,7 @@ void TextSession::runCommand(ImGuiInputTextCallbackData& data) {
     const int first = std::min(data.SelectionStart, data.SelectionEnd);
     const int last = std::max(data.SelectionStart, data.SelectionEnd);
     const bool secret = options.keyboard == platform::TextInput::Keyboard::Password;
-    if (secret || first == last || picked == platform::TextInput::EditCommand::Paste) {
+    if (secret || first == last) {
         return;
     }
 
