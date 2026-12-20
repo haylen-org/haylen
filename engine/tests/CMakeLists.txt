@@ -402,6 +402,8 @@ set(HAYLEN_TEST_SOURCES
   ui/style/StyleKeyTests.cpp
   ui/style/ThemeTokenTests.cpp
   ui/ThemeTests.cpp
+  ui/tools/FuzzyMatchTests.cpp
+  ui/tools/UndoStackTests.cpp
   ui/UiRedrawTests.cpp
   ui/WheelTests.cpp
   viewport/ViewportTests.cpp
