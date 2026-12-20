@@ -1,5 +1,6 @@
--- Loading and errors: every scene loads before it enters. A fade holds its covered frame while the next scene loads, a loading view shows the progress the load reports, `scene.preloadAsync` loads a scene in the background, and `onError` receives a load that failed.
+-- Loading and errors: every scene loads before it enters. A fade holds its covered frame while the next scene loads, a loading view shows the progress the load reports, `scene.preloadAsync` loads a scene in the background, and a listener of `sceneLoadFailed` takes a load that failed.
 local assets = require('haylen.assets')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local scene = require('haylen.scene')
@@ -16,7 +17,11 @@ scene.push(card, {effect = 'iris', duration = 0.8, loading = LoadingView(), load
 scene.spawn(self, function()
     if scene.preloadAsync(card, 'preloaded'):await() then scene.push(card, {effect = 'crossFade', duration = 0.5}) end
 end)
-scene.push(broken, {effect = 'fade', duration = 0.6, onError = function(message) scene.push(ErrorCard(message)) end})]]
+events.on('sceneLoadFailed', function(failure)
+    scene.push(ErrorCard(failure.error))
+    return true
+end, {owner = self, once = true})
+scene.push(broken, {effect = 'fade', duration = 0.6})]]
 
 -- The custom loading view: a plaque that slides up from the bottom with the title of the island, a bar with round ends in its groove, the percentage and the message of the load.
 local LoadingView = haylen.class('LoadingView')
@@ -116,14 +121,16 @@ function Loading:preloadAsync()
     end)
 end
 
--- The load fails halfway, the test stays on top, and `onError` receives the message and routes to a card that shows it.
+-- The load fails halfway, the test stays on top, and a listener of `sceneLoadFailed` takes the message and routes to a card that shows it.
 function Loading:failing()
     if not scene.transitioning() then
         local broken = self:card('Broken', {fail = 'The save file is corrupt.'})
-        scene.push(broken, {effect = 'fade', duration = 0.6, loading = LoadingView(), onError = function(message)
-            self:report('The handler "onError" received "' .. message .. '"')
-            scene.push(self:card('Load failed', {caption = message, work = 0}), {effect = 'fade', duration = 0.4})
-        end})
+        events.on('sceneLoadFailed', function(failure)
+            self:report('The listener of "sceneLoadFailed" took "' .. failure.error .. '"')
+            scene.push(self:card('Load failed', {caption = failure.error, work = 0}), {effect = 'fade', duration = 0.4})
+            return true
+        end, {owner = self, once = true})
+        scene.push(broken, {effect = 'fade', duration = 0.6, loading = LoadingView()})
     end
 end
 

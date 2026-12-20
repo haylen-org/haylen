@@ -678,14 +678,20 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     auto view = std::make_shared<RecordingView>(log);
     auto shop = std::make_shared<test::RecordingScene>("shop", log);
     shop->loading = test::RecordingScene::Load::Deferred;
-    scenes.push(shop, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = view, .minimumLoadingTime = 5.0F, .onError = [&](const core::AppError& error) { log.push_back(std::string("error ") + error.what()); }});
+    // clang-format off
+    const ScopedConnection taking(fixture.engine().getEvents().on<SceneManager::SceneLoadFailed>([&log](const SceneManager::SceneLoadFailed& failed, EventBus::Event& event) {
+        log.push_back(std::string("error ") + failed.error->what());
+        event.consume();
+    }));
+    // clang-format on
+    scenes.push(shop, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = view, .minimumLoadingTime = 5.0F});
     fixture.frames(3, 0.125);
     EXPECT_EQ(menu->getState(), Scene::State::Covered);
     EXPECT_TRUE(scenes.isLoadingViewShown());
     log.clear();
     shop->failLoad(core::AppError("closed"));
     fixture.frames(3, 0.125);
-    EXPECT_EQ(log, (std::vector<std::string>{"shop:unload", "view:exit", "menu:resume", "error closed", "menu:enterTransitionFinished"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"error closed", "shop:unload", "view:exit", "menu:resume", "menu:enterTransitionFinished"}));
     EXPECT_EQ(menu->getState(), Scene::State::Active);
 
     // A replace that fails after the menu unloaded uncovers the scene below it, while the failure reaches the error screen.
@@ -702,10 +708,10 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     EXPECT_STREQ(fixture.engine().getError()->what(), "flooded");
 }
 
-TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler) {
+TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToAListenerThatTakesThem) {
     std::vector<std::string> log;
     {
-        // Without a handler, a failure after the menu unloaded leaves nothing to show but the error screen.
+        // Without a listener that takes it, a failure after the menu unloaded leaves nothing to show but the error screen.
         test::EngineFixture fixture;
         SceneManager& scenes = fixture.engine().getService<SceneManager>();
         scenes.push(std::make_shared<test::RecordingScene>("menu", log));
@@ -730,7 +736,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
         EXPECT_STREQ(fixture.engine().getError()->what(), "broken cannot load");
     }
 
-    // An error handler takes the failure instead and routes the app to another scene, which comes after the reveal.
+    // A listener that consumes the event of the failed load takes the failure instead and routes the app to another scene, which comes after the reveal.
     std::vector<scenes::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
@@ -741,11 +747,13 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
     auto fallback = std::make_shared<test::RecordingScene>("fallback", log);
     std::vector<std::string> errors;
     // clang-format off
-    scenes.replace(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .onError = [&](const core::AppError& error) {
-        errors.emplace_back(error.what());
+    const ScopedConnection taking(fixture.engine().getEvents().on<SceneManager::SceneLoadFailed>([&](const SceneManager::SceneLoadFailed& failed, EventBus::Event& event) {
+        errors.emplace_back(failed.error->what());
+        event.consume();
         scenes.replace(fallback);
-    }});
+    }));
     // clang-format on
+    scenes.replace(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
 
     fixture.frames(2, 0.125);
     broken->failLoad(core::AppError("no map"));
@@ -758,13 +766,19 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// A load whose failure the app handles is no failure of the app, so an error later in the frame resumes once a fix reloads, like any error of frame code.
+// A load whose failure a listener of its event takes is no failure of the app, so an error later in the frame resumes once a fix reloads, like any error of frame code.
 TEST_F(SceneManagerTest, LeavesLaterErrorsResumableWhenTheAppHandlesAFailedLoad) {
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getService<SceneManager>();
     std::vector<std::string> errors;
+    // clang-format off
+    const ScopedConnection taking(fixture.engine().getEvents().on<SceneManager::SceneLoadFailed>([&errors](const SceneManager::SceneLoadFailed& failed, EventBus::Event& event) {
+        errors.emplace_back(failed.error->what());
+        event.consume();
+    }));
+    // clang-format on
     auto broken = std::make_shared<LoadScene>([](SceneLoad&) { throw core::AppError("no map"); });
-    scenes.push(broken, {.onError = [&errors](const core::AppError& error) { errors.emplace_back(error.what()); }});
+    scenes.push(broken);
     fixture.frames(1);
     EXPECT_EQ(errors, std::vector<std::string>{"no map"});
     ASSERT_EQ(fixture.engine().getError(), nullptr);
@@ -1345,7 +1359,7 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
         {.trigger = "transitionInFinished"},
         {.trigger = "sceneLoadFailed", .failing = true},
         {.trigger = "menu:resume", .push = true, .failing = true},
-        {.trigger = "onError", .push = true, .failing = true},
+        {.trigger = "sceneLoadFailed", .push = true, .failing = true},
         {.trigger = "menu:exitTransitionStarted", .covering = false},
         {.trigger = "sceneExitTransitionStarted", .covering = false},
     };
@@ -1380,7 +1394,7 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
             listener = ScopedConnection(fixture.engine().getEvents().on(*type, [&clearOn, &entry](EventBus::Event&) { clearOn(entry.trigger); }));
         }
 
-        const SceneManager::Options options{.transition = entry.covering ? graphics2d::SceneTransition::fade(0.5F) : SceneManager::Transition{}, .unloadBeforeLoad = !entry.keepCurrent, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .onError = [&clearOn](const core::AppError&) { clearOn("onError"); }};
+        const SceneManager::Options options{.transition = entry.covering ? graphics2d::SceneTransition::fade(0.5F) : SceneManager::Transition{}, .unloadBeforeLoad = !entry.keepCurrent, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }};
         if (entry.push) {
             scenes.push(game, options);
         } else {

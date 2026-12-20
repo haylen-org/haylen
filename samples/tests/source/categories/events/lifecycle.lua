@@ -212,7 +212,12 @@ end
 
 function Lifecycle:pushBroken()
     if not scene.transitioning() then
-        scene.push(Broken(), {duration = 0.6, onError = function(message) self.journal:add('The handler "onError" of the change received "' .. message .. '".', Test.ink) end})
+        -- The listener runs after the one of the log and consumes the event, so it takes the failure and the error screen never shows it.
+        events.on('sceneLoadFailed', function(failure)
+            self.journal:add('The listener that took the failure received "' .. failure.error .. '".', Test.ink)
+            return true
+        end, {owner = self, once = true, priority = -1})
+        scene.push(Broken(), {duration = 0.6})
     end
 end
 

@@ -21,8 +21,8 @@ class SceneBinding final {
   private:
     // The effect of a transition that names none.
     static constexpr std::string_view kDefaultEffect = "fade";
-    static constexpr std::array<std::string_view, 8> kTransitionFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "onComplete"};
-    static constexpr std::array<std::string_view, 15> kChangeFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "onComplete", "onError", "parameters", "loading", "loadingDelay", "minimumLoadingTime", "loadingFadeOut", "unloadBeforeLoad"};
+    static constexpr std::array<std::string_view, 7> kTransitionFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion"};
+    static constexpr std::array<std::string_view, 13> kChangeFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "parameters", "loading", "loadingDelay", "minimumLoadingTime", "loadingFadeOut", "unloadBeforeLoad"};
 
     [[nodiscard]] static haylen::core::SceneManager::Transition readTransition(lua_State* L, int index);
     [[nodiscard]] static haylen::core::SceneManager::Options readOptions(lua_State* L, int index);
@@ -30,7 +30,6 @@ class SceneBinding final {
     [[nodiscard]] static haylen::core::SceneManager::Options readChange(lua_State* L);
 
     // Returns the completion of a change or a preload, which calls the `onComplete` of the options at index, when there are some, and settles the promise it pushes onto the stack.
-    [[nodiscard]] static haylen::core::SceneManager::Completion pushCompletion(lua_State* L, int options);
 
     static void pushScene(lua_State* L, const haylen::core::Scene& scene);
     static void pushLoadFailure(lua_State* L, const haylen::core::SceneManager::SceneLoadFailed& failure);
@@ -40,8 +39,7 @@ class SceneBinding final {
     static int pop(lua_State* L);
     static int popTo(lua_State* L);
     static int popToRoot(lua_State* L);
-    static int preload(lua_State* L);
-    static int cancelPreload(lua_State* L);
+    static int preloadAsync(lua_State* L);
     static int clear(lua_State* L);
     static int size(lua_State* L);
     static int top(lua_State* L);

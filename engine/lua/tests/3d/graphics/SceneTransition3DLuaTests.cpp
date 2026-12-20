@@ -34,7 +34,7 @@ class SceneTransition3DLuaTest : public ::testing::Test {
 // Each transition of 3D plays a change between two scenes of 3D to its end with the color of its edge.
 TEST_F(SceneTransition3DLuaTest, PlaysEveryTransitionOf3DBetweenScenesOf3D) {
     for (const char* effect : {"depthBlend", "depthWipe", "depthDissolve"}) {
-        fixture.runLua(std::string("done = nil scene.replace(make(), {effect = '") + effect + "', duration = 0.5, color = '#FFB040', onComplete = function(completed) done = completed end})");
+        fixture.runLua(std::string("done = nil require('haylen.events').on('sceneEnterTransitionFinished', function() done = true end, {once = true}) scene.replace(make(), {effect = '") + effect + "', duration = 0.5, color = '#FFB040'})");
         fixture.frames(8, 0.1);
         EXPECT_EQ(fixture.lua("return tostring(done) .. ' ' .. tostring(scene.transitioning())"), "true false") << effect;
     }

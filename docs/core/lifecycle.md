@@ -682,16 +682,16 @@ The `load` hook runs as a task that the scene owns. So it can wait on promises w
 
 The asset manager decodes on the worker pools and creates GPU resources within the upload budget of each frame. So the frame never stalls, and the in phase stays smooth right after the load.
 
-The function `scene.preloadAsync(scene, parameters)` starts a load in the background without changing the stack. A later change that takes the scene is then instant, or waits only for the rest of its load. Preloaded groups whose assets download later bring them first, as the [loading guide](../content/loading.md#scenes) describes.
+The function `scene.preloadAsync(scene, parameters, options)` starts a load in the background without changing the stack. A later change that takes the scene is then instant, or waits only for the rest of its load. Preloaded groups whose assets download later bring them first, as the [loading guide](../content/loading.md#scenes) describes.
 
-A load fails when `load` raises, when the promise it returned rejects, or when an asset of a group it preloads fails. A failed load unloads the scene, publishes `sceneLoadFailed`, and ends the change without the scene: its promise rejects and `onComplete` receives `false`. Then:
+A load fails when `load` raises, when the promise it returned rejects, or when an asset of a group it preloads fails. A failed load unloads the scene, publishes `sceneLoadFailed`, and ends the change without the scene. A listener that consumes `sceneLoadFailed` takes the failure, so nothing else reports it, and it may send the app to another scene. Otherwise:
 
-- When the scene that was on top is still alive, the change keeps it. An effect that covers the screen shows it again, and the scene receives `enterTransitionFinished`. The failure goes to the `onError` of the change, or to the log.
-- When that scene already unloaded, the failure goes to `onError`, which may send the app to another scene, and to the error screen when there is no `onError`.
+- When the scene that was on top is still alive, the change keeps it. An effect that covers the screen shows it again, and the scene receives `enterTransitionFinished`. The failure goes to the log.
+- When that scene already unloaded, the failure goes to the error screen.
 
 ### Queues, the pause and the background
 
-- **The queue.** Changes requested during a change wait for it, in the order they were requested. That includes changes that its hooks and its `onError` request. The function `scene.clear` drops them all and resolves their promises with `false`.
+- **The queue.** Changes requested during a change wait for it, in the order they were requested. That includes changes that its hooks and the listeners of its events request. The function `scene.clear` drops them all, and the promises of the preloads reject with the code `cancelled`.
 - **The game pause.** Transitions, loads and loading views run on real time. So they go on at full speed while the game is paused or the time scale is zero. The top scene still updates only when its process mode runs, and a covered scene never updates.
 - **Input.** By default a change holds input back from its start to its end, the load included, so neither the scenes, the action map nor the focus navigation of the UI see a key, a button or a touch. A key or a button that is still held when the change ends counts as pressed again only after it is released. So the press that opened a menu never closes it. The option `blockInput = false` lets input through.
 - **The background and focus loss.** A halted app lets no time pass, so a change stands still in its phase, and its loading delay and minimum time wait too. Its load goes on while the platform runs frames, since Varn's event loop still runs, promises still settle and the worker pools still decode. But an app in the background creates no GPU resources, so decoded assets wait for it to come back. Once the app runs again, the finished load settles in the next update, and the change goes on.
@@ -700,7 +700,6 @@ A load fails when `load` raises, when the promise it returned rejects, or when a
 Everything that a scene creates with itself as the owner belongs to it and ends when it unloads. So no timer, tween, listener, GUI or task of a scene ever runs once the scene is gone, as [subscription scopes](#subscription-scopes) explains.
 
 ```lua
-local async = require('async')
 local events = require('haylen.events')
 local scene = require('haylen.scene')
 local timer = require('haylen.timer')
@@ -723,12 +722,8 @@ for _, name in ipairs({'transitionOutStarted', 'transitionOutFinished', 'transit
 end
 
 scene.push(tracked('map'))
-async.spawn(function()
-    local shown = scene.push(tracked('inventory'), {duration = 0.4, color = '#FF000000'}):await()
-    print('The inventory shows: ' .. tostring(shown) .. '.')
-    scene.pop({duration = 0.2}):await()
-    print('Back on the map.')
-end)
+scene.push(tracked('inventory'), {duration = 0.4, color = '#FF000000'})
+scene.pop({duration = 0.2})
 ```
 
 ## Pause and process modes
@@ -1003,7 +998,7 @@ Its `load(engine, context)` receives a `core::SceneLoad`:
 - A deferral destroyed before it completed fails the load with `The scene load was dropped before it finished.`. So a load never waits for work that was dropped. A hook that throws while it holds a deferral fails the load with its own error instead.
 - `context.preload(group)` holds the load until an asset group loaded.
 
-`SceneManager::push` and `replace` take `SceneManager::Options` with the transition, the `parameters` as a `core::Variant`, a `core::LoadingView`, the loading delay, minimum time and fade-out, `unloadBeforeLoad`, the completion, which receives a `Result` with the outcome and the error, and `onError`. `SceneManager::preload` and `cancelPreload` preload scenes, and the events of the transition phases carry a `SceneManager::Transfer`.
+`SceneManager::push` and `replace` take `SceneManager::Options` with the transition, the `parameters` as a `core::Variant`, a `core::LoadingView`, the loading delay, minimum time and fade-out, `unloadBeforeLoad` and the completion, which receives a `Result` with the outcome and the error. A listener that consumes `SceneManager::SceneLoadFailed` takes the failure of the change. `SceneManager::preload`, `isPreloaded` and `cancelPreload` preload scenes, and the events of the transition phases carry a `SceneManager::Transfer`.
 
 ```cpp
 #include <cstdint>

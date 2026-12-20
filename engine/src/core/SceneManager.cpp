@@ -126,6 +126,10 @@ void SceneManager::cancelPreload(const Scene& scene) {
     unloadNotifying(cancelled, {.outcome = scenes::Outcome::Dropped});
 }
 
+bool SceneManager::isPreloaded(const Scene& scene) const {
+    return std::ranges::any_of(preloaded, [&scene](const std::shared_ptr<Scene>& candidate) { return candidate.get() == &scene; });
+}
+
 // The views of the last frame still hold their scenes, which must go while the plugins that made them still run.
 void SceneManager::close() {
     closed = true;
@@ -314,7 +318,7 @@ void SceneManager::settle(const std::shared_ptr<Scene>& scene) {
 
     // A listener may clear the stack or cancel the preload, which already unloaded the scene.
     const core::AppError error = *load->getError();
-    (void)engine->getEvents().emit(SceneLoadFailed{.scene = scene.get(), .error = &error});
+    const bool taken = engine->getEvents().emit(SceneLoadFailed{.scene = scene.get(), .error = &error});
 
     if (scene->loading != load) {
         return;
@@ -324,6 +328,7 @@ void SceneManager::settle(const std::shared_ptr<Scene>& scene) {
 
     if (pending && pending->scene == scene && pending->phase != Phase::Start) {
         pending->failure = error;
+        pending->failureTaken = taken;
     }
 
     unloadNotifying(scene, {.outcome = scenes::Outcome::Failed, .error = error});
@@ -951,13 +956,13 @@ void SceneManager::takeNext() noexcept {
     }
 }
 
-// An error handler of the change takes the failure. Otherwise the log reports it while a scene the change kept stays on screen, and the error screen shows it when no such scene is left.
+// A listener that consumed the event of the failed load takes the failure. Otherwise the log reports it while a scene the change kept stays on screen, and the error screen shows it when no such scene is left.
 void SceneManager::reportFailure(const Change& change, bool currentKept) {
-    const core::AppError& error = *change.failure;
-    if (change.options.onError) {
-        change.options.onError(error);
+    if (change.failureTaken) {
         return;
     }
+
+    const core::AppError& error = *change.failure;
 
     if (currentKept) {
         Log::error("A scene could not load: {}", error.what());

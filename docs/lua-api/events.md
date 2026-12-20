@@ -231,7 +231,7 @@ The [scene lifecycle](../core/lifecycle.md#scene-lifecycle) explains the order o
 | Event | When | Value |
 | --- | --- | --- |
 | `sceneLoading`, `sceneLoaded` | A scene started loading, or its load finished. | `{scene}` |
-| `sceneLoadFailed` | The load of a scene failed, right before the scene unloads. | `{scene, error}`, where `error` is the message of the error. |
+| `sceneLoadFailed` | The load of a scene failed, right before the scene unloads. A listener that consumes it takes the failure of the change, as [`haylen.scene`](scene.md#errors) describes. | `{scene, error}`, where `error` is the message of the error. |
 | `sceneEntered`, `sceneExited` | A scene entered or left the stack. | `{scene}` |
 | `sceneUnloaded` | A scene unloaded: after it exited, after its load failed or when its preload was cancelled. | `{scene}` |
 | `scenePaused`, `sceneResumed` | A pushed scene covered the scene, or the scene is on top again. | `{scene}` |
