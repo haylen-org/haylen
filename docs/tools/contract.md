@@ -191,7 +191,7 @@ paintedType = haylen::test::PaintersClient::Painted::addType(haylen::core::Types
 
 ## Registries
 
-A registry is a service whose many entries come from many plugins, each entry an object of an interface that a plugin implements, such as a painter, a backend or a kind of asset. Every provider of the C++ layer hands its object to a registry as a client through `getClient`, and the header-only `core::ContractRegistry` of `haylen/core/ContractRegistry.hpp` keeps the entries of a registry: `add` answers a handle and takes an owner, whose end removes the entry through `onEnd` of `haylen.core.Lifetimes`, `remove` takes the handle back, `get` and `forEach` reach the entries, and a handle of an entry that left fails with `stale`.
+A registry is a service whose many entries come from many plugins, each entry an object of an interface that a plugin implements, such as a painter, a backend or a kind of asset. Every provider of the C++ layer hands its object to a registry as a client through `getClient`, and the header-only `core::ContractRegistry` of `haylen/core/ContractRegistry.hpp` keeps the entries of a registry: `add` answers a handle and takes an owner, whose end removes the entry through `addEndAction` of `haylen.core.Lifetimes`, `remove` takes the handle back and the end action with it through `removeEndAction`, so an owner that lives long keeps nothing of the entries that left, `get` and `forEach` reach the entries, and a handle of an entry that left fails with `stale`.
 
 ```cpp
 class Painters final : public haylen::core::Plugin, public haylen::test::PaintersProvider {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 47 of the contract.
+The engine follows version 48 of the contract.
 
 ## The context core
 
@@ -160,7 +160,8 @@ A singleton service. The owners of what plugins register, each one a lifetime of
 | `create(options: struct<Options>)` | `owner` | `frame` | `stale`, `unsupported` | Makes an owner, which lasts until it is ended or its parent ends. |
 | `end(target: owner)` | Nothing | `frame` | None | Ends an owner with the owners made under it, which releases the callbacks of everything registered under them. Ending an owner that ended already does nothing. |
 | `isEnded(target: owner)` | `bool` | `any` | None | Tells whether an owner ended. |
-| `onEnd(target: owner, callback: callback<Ended>)` | Nothing | `frame` | `invalid`, `stale` | Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it. |
+| `addEndAction(target: owner, callback: callback<Ended>)` | `handle<EndAction>` | `frame` | `invalid`, `stale` | Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it. |
+| `removeEndAction(action: handle<EndAction>)` | Nothing | `frame` | None | Removes an action before its owner ends and releases its callback at once, so an owner that lives long keeps nothing of a registration that left before it. Removing an action that ran or left does nothing. |
 
 #### The struct `Lifetimes.Options` of core
 
@@ -172,7 +173,7 @@ How an owner is made.
 
 #### The struct `Lifetimes.Ended` of core
 
-An owner that ended, which a callback of `onEnd` receives.
+An owner that ended, which a callback of `addEndAction` receives.
 
 | Field | Type | Description |
 | --- | --- | --- |
