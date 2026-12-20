@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/ResumeState.hpp"
 #include "haylen/storage/SaveSlots.hpp"
@@ -29,7 +30,8 @@ namespace haylen::storage {
 TEST(UserStorageTest, WritesReadsListsAndRemoves) {
     test::TemporaryDirectory directory;
     int persisted = 0;
-    UserStorage storage(directory.getPath() / "saves", [&] { ++persisted; });
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath() / "saves", [&] { ++persisted; });
 
     storage.writeText("slots/one.json", "{\"day\": 3}");
     storage.write("raw.bin", std::vector<std::uint8_t>{1, 2, 3});
@@ -51,7 +53,7 @@ TEST(UserStorageTest, WritesReadsListsAndRemoves) {
     EXPECT_EQ(persisted, 1);
     EXPECT_EQ(storage.getRoot(), directory.getPath() / "saves");
 
-    UserStorage desktop(directory.getPath() / "desktop");
+    UserStorage desktop(jobs, directory.getPath() / "desktop");
     desktop.flush();
     EXPECT_EQ(persisted, 1);
 }
@@ -60,7 +62,8 @@ TEST(UserStorageTest, RefusesEveryCallWhileThePlatformKeepsTheUserData) {
     const test::TemporaryDirectory directory;
     const std::string refusal = "Another tab of this site uses its user data, so this page keeps none.";
     int persisted = 0;
-    UserStorage storage(directory.getPath() / "saves", [&] { ++persisted; }, refusal);
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath() / "saves", [&] { ++persisted; }, refusal);
     EXPECT_FALSE(storage.isAvailable());
 
     std::vector<std::string> failures;
@@ -87,19 +90,21 @@ TEST(UserStorageTest, RefusesEveryCallWhileThePlatformKeepsTheUserData) {
 
 TEST(UserStorageTest, RemovesStaleTemporaryFilesWhenItOpens) {
     const test::TemporaryDirectory directory;
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
     {
-        UserStorage storage(directory.getPath());
+        UserStorage storage(jobs, directory.getPath());
         storage.writeText("saves/kept.json", "kept", UserStorage::Durability::Durable);
     }
     test::TestFiles::write(directory.getPath() / "saves" / "kept.json.7.tmp", "interrupted");
-    const UserStorage reopened(directory.getPath());
+    const UserStorage reopened(jobs, directory.getPath());
     EXPECT_FALSE(std::filesystem::exists(directory.getPath() / "saves" / "kept.json.7.tmp"));
     EXPECT_EQ(reopened.readText("saves/kept.json"), "kept");
 }
 
 TEST(UserStorageTest, FailedWriteKeepsThePreviousFile) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     storage.writeText("save.json", "good");
 
     // A folder where the temporary file of the second write goes makes that write fail before anything replaces the file, and the cleanup that cannot remove the folder keeps the original error.
@@ -117,7 +122,8 @@ TEST(UserStorageTest, FailedWriteKeepsThePreviousFile) {
 
 TEST(UserStorageTest, FailedWritesLeaveNoTemporaryFileAndNameTheRelativePath) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     storage.writeText("slot/inside.txt", "kept");
     storage.writeText("notes.txt", "kept");
 
@@ -140,7 +146,8 @@ TEST(UserStorageTest, FailedWritesLeaveNoTemporaryFileAndNameTheRelativePath) {
 #if !defined(_WIN32)
 TEST(UserStorageTest, RefusesToListAFolderPartly) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     storage.writeText("saves/slot1.json", "{}");
     storage.writeText("saves/locked/slot2.json", "{}");
     const std::filesystem::path locked = directory.getPath() / "saves" / "locked";
@@ -169,7 +176,8 @@ TEST(UserStorageTest, RefusesToListAFolderPartly) {
 
 TEST(SaveSlotsTest, WritesReadsListsAndRemovesSlots) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     std::int64_t now = 100;
     SaveSlots saves(storage, "saves", [&now] { return now; });
 
@@ -206,7 +214,8 @@ TEST(SaveSlotsTest, WritesReadsListsAndRemovesSlots) {
 
 TEST(SaveSlotsTest, RejectsBadNamesAndDamagedFiles) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     SaveSlots saves(storage);
 
     for (const std::string& name : {std::string(""), std::string("../escape"), std::string("a b"), std::string(65, 'x')}) {
@@ -232,7 +241,8 @@ TEST(SaveSlotsTest, RejectsBadNamesAndDamagedFiles) {
 
 TEST(SaveSlotsTest, MigratesOldSavesOnRead) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     SaveSlots saves(storage);
     saves.write("slot-1", {{"items", haylen::core::Json::array({"axe"})}});
     const std::optional<SaveSlots::Info> written = saves.getInfo("slot-1");
@@ -291,7 +301,8 @@ TEST(SaveSlotsTest, MigratesOldSavesOnRead) {
 
 TEST(SaveSlotsTest, FallsBackToTheBackupWhenDamaged) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     SaveSlots saves(storage);
     saves.write("slot-1", {{"day", 1}});
     saves.write("slot-1", {{"day", 2}});
@@ -327,8 +338,9 @@ TEST(SaveSlotsTest, FallsBackToTheBackupWhenDamaged) {
 TEST(SaveSlotsTest, ImportsOnlyNewerRevisionsUnlessAskedToReplace) {
     const test::TemporaryDirectory phoneFolder;
     const test::TemporaryDirectory tabletFolder;
-    UserStorage phoneStorage(phoneFolder.getPath());
-    UserStorage tabletStorage(tabletFolder.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage phoneStorage(jobs, phoneFolder.getPath());
+    UserStorage tabletStorage(jobs, tabletFolder.getPath());
     std::int64_t now = 100;
     SaveSlots phone(phoneStorage, "saves", [&now] { return now; });
     SaveSlots tablet(tabletStorage, "saves", [&now] { return now; });
@@ -372,7 +384,8 @@ class SaveSlotsForgeryTest : public ::testing::Test {
 
 TEST_F(SaveSlotsForgeryTest, RefusesRevisionsAndVersionsThatNoWriteStores) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     SaveSlots saves(storage);
     const haylen::core::Json sound{{"data", 1}, {"summary", haylen::core::Json::object()}, {"savedAt", 5}, {"version", 1}, {"revision", 1}};
     EXPECT_TRUE(saves.importSlot("sound", sign(sound), SaveSlots::ImportPolicy::Replace));
@@ -394,7 +407,8 @@ TEST_F(SaveSlotsForgeryTest, RefusesRevisionsAndVersionsThatNoWriteStores) {
 // Each write reads the revision that the write before it stored, so writes of one slot on two threads lose none.
 TEST(SaveSlotsTest, CountsEveryWriteOfOneSlotFromTwoThreads) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     SaveSlots saves(storage);
     constexpr int kWrites = 25;
     std::string failure;
@@ -423,7 +437,8 @@ TEST(SaveSlotsTest, CountsEveryWriteOfOneSlotFromTwoThreads) {
 // A slot that is there but cannot be read fails, instead of reading as a slot that was never saved.
 TEST(SaveSlotsTest, FailsForSlotsThatCannotBeRead) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     SaveSlots saves(storage);
     saves.write("locked", {{"day", 1}});
 
@@ -443,7 +458,8 @@ TEST(SaveSlotsTest, FailsForSlotsThatCannotBeRead) {
 
 TEST(PreferencesTest, StoresDottedKeysAndPersists) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     Preferences preferences(storage);
     preferences.load();
     EXPECT_FALSE(preferences.isDirty());
@@ -487,7 +503,8 @@ TEST(PreferencesTest, StoresDottedKeysAndPersists) {
 
 TEST(PreferencesTest, RefusesValuesThatJsonCannotHold) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     Preferences preferences(storage);
     EXPECT_THROW(preferences.set("name", std::string("\xFF")), std::invalid_argument);
     EXPECT_THROW(preferences.set("\xFF", 1), std::invalid_argument);
@@ -502,7 +519,8 @@ TEST(PreferencesTest, RefusesValuesThatJsonCannotHold) {
 
 TEST(PreferencesTest, KeepsUnsavedChangesWhenTheFileCannotBeRead) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     storage.writeText("preferences.json", "{}");
     Preferences preferences(storage);
     preferences.set("volume", 0.5);
@@ -524,7 +542,8 @@ TEST(PreferencesTest, KeepsUnsavedChangesWhenTheFileCannotBeRead) {
 
 TEST(ResumeStateTest, ReachesOnlyTheLaunchAfterTheBackground) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     ResumeState state(storage);
     state.load();
     EXPECT_FALSE(state.getRestored());
@@ -557,7 +576,8 @@ TEST(ResumeStateTest, ReachesOnlyTheLaunchAfterTheBackground) {
 
 TEST(UserStorageTest, ReadsAndWritesOfTheSameFileOnTwoThreadsNeverMix) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     const std::string first(1U << 20U, 'a');
     const std::string second(1U << 20U, 'b');
     std::string failure;
@@ -586,7 +606,8 @@ TEST(UserStorageTest, ReadsAndWritesOfTheSameFileOnTwoThreadsNeverMix) {
 // Windows refuses to replace a file that another program holds open, as a virus scanner does for a moment after a file changes, so a write waits for the program to let go.
 TEST(UserStorageTest, ReplacesAFileThatAnotherProgramHoldsForAMoment) {
     const test::TemporaryDirectory directory;
-    UserStorage storage(directory.getPath());
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
     storage.writeText("save.json", "{}");
     std::atomic<bool> holding = false;
     std::atomic<bool> held = false;

@@ -132,12 +132,12 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
 
     // An app without an identifier, such as the screen of an app that did not load, keeps no files, so it never reaches the storage of another app.
     if (current.config.identifier.empty()) {
-        current.storage = std::make_unique<storage::UserStorage>(std::filesystem::path{}, std::function<void()>{}, std::string(kNoIdentityRefusal));
+        current.storage = std::make_unique<storage::UserStorage>(*current.jobs, std::filesystem::path{}, std::function<void()>{}, std::string(kNoIdentityRefusal));
     } else {
         const platform::UserDataClient userData = platform::RuntimeServices::require<platform::UserDataClient>(host.getKernel());
         const std::string_view directory = userData.getDirectory(current.config.identifier);
         const std::filesystem::path folder(std::u8string(directory.begin(), directory.end()));
-        current.storage = std::make_unique<storage::UserStorage>(folder, [userData] { userData.persist(); }, std::string(userData.getRefusal()));
+        current.storage = std::make_unique<storage::UserStorage>(*current.jobs, folder, [userData] { userData.persist(); }, std::string(userData.getRefusal()));
     }
 
     current.platform = std::make_unique<platform::EnginePlatform>(*this, current);
@@ -210,13 +210,17 @@ Engine::~Engine() {
     const EntryScope entry(*this, "stop");
     stop();
 
-    // Everything that holds values of the scripts of the app lets go before the plugin that runs them closes their runtime, including work still queued on the pools, and the worker pools stop before the plugins, assets and GPU resources that their work still references. The job system drops what is posted from then on, so what the closing runtime and the services after it post is dropped at once, and it outlives every service that holds it.
+    // Everything that holds values of the scripts of the app lets go before the plugin that runs them closes their runtime, including work still queued on the pools, the operations of the user storage finish, and the worker pools stop before the plugins, assets and GPU resources that their work still references. The job system drops what is posted from then on, so what the closing runtime and the services after it post is dropped at once, and it outlives every service that holds it.
     EngineState& current = *state;
     current.frameQueue.clear();
     current.events.clear();
     current.assets->cancelAll();
     current.content.reset();
     current.platform->shutdown();
+    if (const std::exception_ptr failure = current.storage->drain()) {
+        Log::error("{}", JobSystem::describe(failure));
+    }
+
     current.jobs->stop();
 
     // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, audio and assets outlive it, since its owners still end their requests while it closes.

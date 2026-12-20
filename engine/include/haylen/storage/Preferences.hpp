@@ -1,14 +1,18 @@
 #pragma once
 
+#include <atomic>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TaskHandle.hpp"
+#include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::storage {
-
-class UserStorage;
 
 // App preferences kept as one JSON object in user storage. Keys are dotted paths into nested objects, such as `audio.volume.music`, and changes reach the disk on save. Setting a key to `null` removes it.
 class Preferences final {
@@ -19,6 +23,9 @@ class Preferences final {
     void load();
     void save();
 
+    // Writes a copy of the values with the other operations of the user storage on the I/O pool and answers on the frame thread. The values count as saved from the call until the write fails, which makes them unsaved again.
+    core::TaskHandle saveAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner = {});
+
     [[nodiscard]] bool has(std::string_view key) const;
     [[nodiscard]] core::Json get(std::string_view key, const core::Json& defaultValue = nullptr) const;
     // Throws `std::invalid_argument` for a key or a string that is not valid UTF-8 and for a number that is not finite, which JSON cannot hold.
@@ -27,7 +34,7 @@ class Preferences final {
     void clear();
 
     [[nodiscard]] bool isDirty() const noexcept {
-        return dirty;
+        return dirty || unsaved->load();
     }
     [[nodiscard]] const core::Json& getValues() const noexcept {
         return values;
@@ -41,6 +48,9 @@ class Preferences final {
     std::string path;
     core::Json values = core::Json::object();
     bool dirty = false;
+
+    // Whether the last write of the values failed, which the I/O pool sets.
+    std::shared_ptr<std::atomic<bool>> unsaved = std::make_shared<std::atomic<bool>>(false);
 };
 
 } // namespace haylen::storage

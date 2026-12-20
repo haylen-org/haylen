@@ -2,17 +2,18 @@
 
 #include <exception>
 #include <stdexcept>
+#include <string>
+#include <tuple>
 #include <utility>
+#include <variant>
+#include <vector>
 
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/input/ActionMap.hpp"
-#include "haylen/input/ActionMaps.hpp"
-#include "haylen/platform/Window.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::plugins {
@@ -21,46 +22,11 @@ void StoragePlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.storage");
     definition.setName("Storage");
     definition.provide(*this);
-}
-
-void StoragePlugin::saveQuietly(storage::Preferences& target) noexcept {
-    try {
-        if (target.isDirty()) {
-            target.save();
-        }
-    } catch (const std::exception& error) {
-        core::Log::error("The preferences could not be saved: {}", error.what());
-    }
-}
-
-bool StoragePlugin::hasStoredType(const core::Json& value, core::Json::value_t type) noexcept {
-    return value.is_null() || value.type() == type || (type == core::Json::value_t::number_float && value.is_number());
-}
-
-core::Json StoragePlugin::getStoredPreference(const storage::Preferences& source, const std::string& key, core::Json::value_t type) {
-    core::Json value = source.get(key);
-    if (!hasStoredType(value, type)) {
-        throw std::invalid_argument("The preference \"" + key + "\" has a value of the wrong type.");
-    }
-
-    return value;
-}
-
-core::Json StoragePlugin::getStoredBusPreference(const core::Json& group, const std::string& key, const std::string& bus, core::Json::value_t type) {
-    const auto found = group.find(bus);
-    if (found == group.end()) {
-        return nullptr;
-    }
-
-    if (!hasStoredType(*found, type)) {
-        throw std::invalid_argument("The preference \"" + key + "\" has a value of the wrong type for the bus \"" + bus + "\".");
-    }
-
-    return *found;
+    definition.provide(settings);
+    definition.require(platform::BackgroundHoldsClient::kName, holdsObject, core::PluginDefinition::Need::Optional);
 }
 
 void StoragePlugin::start(core::Engine& engine) {
-    operations = std::make_unique<core::SerialQueue>(engine.getJobs(), core::JobSystem::Pool::Io);
     saveSlots = std::make_unique<storage::SaveSlots>(engine.getStorage());
     preferences = std::make_unique<storage::Preferences>(engine.getStorage());
     resumeState = std::make_unique<storage::ResumeState>(engine.getStorage());
@@ -84,68 +50,72 @@ void StoragePlugin::start(core::Engine& engine) {
         }
     }
 
-    // The plugin hears the app going to the background after the listeners of the app, so what they changed is saved with the rest before the engine makes the files durable, and it hears the app coming back after them too.
+    // The plugin hears the app going to the background after the listeners of the app, so what they changed is saved with the rest, and it hears the app coming back after them too.
     core::EventBus& events = engine.getEvents();
     const core::EventBus::Options last{.priority = core::EventBus::kAfterApp};
-    listeners.add(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { keepAway(); }, last));
+    listeners.add(events.on<core::Engine::AppBackground>([this, &engine](const core::Engine::AppBackground&, core::EventBus::Event&) { keepAway(engine); }, last));
     listeners.add(events.on<core::Engine::AppActive>([this](const core::Engine::AppActive&, core::EventBus::Event&) { comeBack(); }, last));
     listeners.add(events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { comeBack(); }, last));
 }
 
-void StoragePlugin::keepAway() noexcept {
+storage::UserStorage::Done<std::monostate> StoragePlugin::reporting(std::string_view name) {
+    // clang-format off
+    return [name](const core::JobSystem::Result<std::monostate>& result) {
+        if (!result.isOk()) {
+            core::Log::error("The storage could not write {}: {}", name, result.error);
+        }
+    };
+    // clang-format on
+}
+
+// The writes join the other operations of the user storage, so each one follows what the app queued before it, and the hold ends in a task of the I/O pool after them, since the system may halt the frames of an app in the background before it answers.
+std::shared_ptr<StoragePlugin::AwayWrites> StoragePlugin::writeAway(core::Engine& engine, bool keepResume, bool keepNavigation) {
+    auto writes = std::make_shared<AwayWrites>();
+    writes->hold(platform::BackgroundHoldsClient(holdsObject), writes);
+    if (preferences->isDirty()) {
+        writes->add(kPreferences, preferences->saveAsync(reporting(kPreferences)));
+    }
+
+    writes->add(kResumeState, keepResume ? resumeState->saveAsync(reporting(kResumeState)) : resumeState->discardAsync(reporting(kResumeState)));
+    writes->add(kNavigationState, keepNavigation ? navigationState->saveAsync(reporting(kNavigationState)) : navigationState->discardAsync(reporting(kNavigationState)));
+
+    const std::vector<core::TaskHandle> tasks = writes->getTasks();
+    std::ignore = engine.getJobs().schedule([writes] { writes->finish(); }, {.after = tasks, .pool = core::JobSystem::Pool::Io});
+    return writes;
+}
+
+void StoragePlugin::keepAway(core::Engine& engine) {
     away = true;
-    saveQuietly(*preferences);
-    writeResumeState(*resumeState, true);
-    writeResumeState(*navigationState, true);
+    std::ignore = writeAway(engine, true, true);
 }
 
 // An app that loses the focus in the foreground never went away, so only a return from the background removes the resume state.
-void StoragePlugin::comeBack() noexcept {
+void StoragePlugin::comeBack() {
     if (!away) {
         return;
     }
 
     away = false;
-    writeResumeState(*resumeState, false);
-    writeResumeState(*navigationState, false);
+    std::ignore = resumeState->discardAsync(reporting(kResumeState));
+    std::ignore = navigationState->discardAsync(reporting(kNavigationState));
 }
 
-// The app goes on whether a resume state reached the disk or not, as it would without one.
-void StoragePlugin::writeResumeState(storage::ResumeState& state, bool kept) noexcept {
-    try {
-        if (kept) {
-            state.save();
-        } else {
-            state.discard();
-        }
-    } catch (const std::exception& error) {
-        core::Log::error("The resume state could not be written: {}", error.what());
-    }
-}
-
-// The preferences are saved even when a waiting operation failed, whose error reaches the engine afterwards. The state of the navigation outlives a restart, such as one after a change of the code, and a normal stop drops it.
+// The user storage ends with the engine, so the stop waits for every operation that the app queued and for the last writes, and then ends their hold, since the job system may drop the task that would end it. The state of the navigation outlives a restart, such as one after a change of the code, and a normal stop drops it.
 void StoragePlugin::stop(core::Engine& engine) {
     listeners.clear();
-    const std::exception_ptr failure = operations ? operations->drain() : nullptr;
-    operations.reset();
-
+    std::shared_ptr<AwayWrites> writes;
     if (preferences && available) {
-        saveQuietly(*preferences);
-        writeResumeState(*resumeState, false);
-        writeResumeState(*navigationState, engine.isRestartRequested());
+        writes = writeAway(engine, false, engine.isRestartRequested());
+    }
+
+    const std::exception_ptr failure = engine.getStorage().drain();
+    if (writes) {
+        writes->finish();
     }
 
     if (failure) {
         std::rethrow_exception(failure);
     }
-}
-
-void StoragePlugin::queueOperation(std::function<void()> operation) {
-    if (!operations) {
-        throw std::logic_error("The storage plugin has not started.");
-    }
-
-    operations->post(std::move(operation));
 }
 
 storage::SaveSlots& StoragePlugin::getSaveSlots() {
@@ -180,54 +150,68 @@ storage::ResumeState& StoragePlugin::getNavigationState() {
     return *navigationState;
 }
 
-// Bus names may hold dots, so every bus is a key of one group instead of a part of a dotted path, and buses the app has not created keep what the group stored for them.
-void StoragePlugin::captureEnginePreferences(core::Engine& engine) {
-    storage::Preferences& values = getPreferences();
-    audio::Mixer& mixer = engine.getAudio();
-    core::Json volumes = getStoredPreference(values, "audio.volume", core::Json::value_t::object);
-    core::Json muted = getStoredPreference(values, "audio.muted", core::Json::value_t::object);
-    for (const std::string& bus : mixer.getBuses()) {
-        volumes[bus] = core::JsonNumber::fromFloat(mixer.getBusVolume(bus));
-        muted[bus] = mixer.isBusMuted(bus);
+// The expiry keeps only a weak reference, so the writes go once the hold ended, whenever the provider lets the expiry go.
+void StoragePlugin::AwayWrites::hold(platform::BackgroundHoldsClient holds, const std::shared_ptr<AwayWrites>& self) {
+    if (!holds.isPresent()) {
+        return;
     }
 
-    values.set("audio.volume", std::move(volumes));
-    values.set("audio.muted", std::move(muted));
-    values.set("window.fullscreen", engine.getWindow().isFullscreen());
-    values.set("input.actions", engine.getService<input::ActionMaps>().getDefault()->save());
+    // clang-format off
+    const HaylenCallback expired = core::ContractCallback::make<platform::BackgroundHoldsClient::Expired>([weak = std::weak_ptr<AwayWrites>(self)](const platform::BackgroundHoldsClient::Expired&) {
+        if (const std::shared_ptr<AwayWrites> writes = weak.lock()) {
+            writes->expire();
+        }
+    });
+    // clang-format on
+
+    try {
+        const platform::BackgroundHoldClient hold = holds.hold(kHoldReason, expired);
+        const std::scoped_lock lock(mutex);
+        held = hold;
+    } catch (const core::ContractError& error) {
+        core::Log::warning("The system gave the app no time in the background, so the writes of the storage may halt with it until it comes back. {}", error.what());
+    }
 }
 
-void StoragePlugin::applyEnginePreferences(core::Engine& engine) {
-    const storage::Preferences& values = getPreferences();
-    audio::Mixer& mixer = engine.getAudio();
-    const core::Json volumes = getStoredPreference(values, "audio.volume", core::Json::value_t::object);
-    const core::Json muted = getStoredPreference(values, "audio.muted", core::Json::value_t::object);
-    for (const std::string& bus : mixer.getBuses()) {
-        const core::Json volume = getStoredBusPreference(volumes, "audio.volume", bus, core::Json::value_t::number_float);
-        if (!volume.is_null()) {
-            mixer.setBusVolume(bus, core::JsonNumber::toFloat(volume));
-        }
+void StoragePlugin::AwayWrites::add(std::string_view name, core::TaskHandle task) {
+    const std::scoped_lock lock(mutex);
+    writes.emplace_back(name, std::move(task));
+}
 
-        const core::Json mute = getStoredBusPreference(muted, "audio.muted", bus, core::Json::value_t::boolean);
-        if (!mute.is_null()) {
-            mixer.setBusMuted(bus, mute.get<bool>());
+std::vector<core::TaskHandle> StoragePlugin::AwayWrites::getTasks() const {
+    const std::scoped_lock lock(mutex);
+    std::vector<core::TaskHandle> tasks;
+    tasks.reserve(writes.size());
+    for (const auto& [name, task] : writes) {
+        tasks.push_back(task);
+    }
+
+    return tasks;
+}
+
+void StoragePlugin::AwayWrites::finish() noexcept {
+    const std::scoped_lock lock(mutex);
+    if (held.isPresent()) {
+        std::exchange(held, {}).release();
+    }
+}
+
+void StoragePlugin::AwayWrites::expire() noexcept {
+    const std::scoped_lock lock(mutex);
+    if (!held.isPresent()) {
+        return;
+    }
+
+    std::exchange(held, {}).release();
+    std::string pending;
+    for (const auto& [name, task] : writes) {
+        if (!task.isDone()) {
+            pending += pending.empty() ? std::string(name) : ", " + std::string(name);
         }
     }
 
-    const core::Json fullscreen = getStoredPreference(values, "window.fullscreen", core::Json::value_t::boolean);
-    if (!fullscreen.is_null()) {
-        // clang-format off
-        engine.getWindow().setFullscreen(fullscreen.get<bool>(), [](const platform::SystemAnswer& answer) {
-            if (answer.state != platform::SystemAnswer::State::Granted) {
-                core::Log::warning("The window stays as it is instead of the \"window.fullscreen\" of the preferences. {}", answer.message);
-            }
-        });
-        // clang-format on
-    }
-
-    const core::Json actions = getStoredPreference(values, "input.actions", core::Json::value_t::object);
-    if (!actions.is_null()) {
-        engine.getService<input::ActionMaps>().getDefault()->load(actions);
+    if (!pending.empty()) {
+        core::Log::warning("The system ended the time of the app in the background before the storage wrote {}, which finish when the app runs again.", pending);
     }
 }
 

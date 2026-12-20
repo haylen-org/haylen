@@ -1,6 +1,7 @@
 #include "plugins/AudioPlugin.hpp"
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "audio/SoundData.hpp"
@@ -9,8 +10,10 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/storage/SettingsStore.hpp"
 
 namespace haylen::plugins {
 
@@ -64,6 +67,48 @@ void AudioPlugin::start(core::Engine& engine) {
     listeners.add(events.on<core::Engine::InterruptionBegan>([this, &engine](const core::Engine::InterruptionBegan&, core::EventBus::Event&) { handleDeviceEvent(engine, audio::Mixer::DeviceEvent::InterruptionBegan); }, first));
     listeners.add(events.on<core::Engine::InterruptionEnded>([this, &engine](const core::Engine::InterruptionEnded&, core::EventBus::Event&) { handleDeviceEvent(engine, audio::Mixer::DeviceEvent::InterruptionEnded); }, first));
     listeners.add(events.on<core::Engine::AudioServicesReset>([&output](const core::Engine::AudioServicesReset&, core::EventBus::Event&) { output.restartOutput(); }, first));
+
+    if (storage::SettingsStore* settings = engine.findService<storage::SettingsStore>()) {
+        storage::SettingsStore::Section section{.capture = [&output](core::Json stored) { return captureBuses(output, std::move(stored)); }, .apply = [&output](const core::Json& stored) { applyBuses(output, stored); }};
+        listeners.add(settings->add("audio", std::move(section), getLifetime()));
+    }
+}
+
+core::Json AudioPlugin::captureBuses(const audio::Mixer& source, core::Json stored) {
+    core::Json volumes = storage::SettingsStore::readField(stored, "audio", "volume", core::Json::value_t::object);
+    core::Json muted = storage::SettingsStore::readField(stored, "audio", "muted", core::Json::value_t::object);
+    if (volumes.is_null()) {
+        volumes = core::Json::object();
+    }
+
+    if (muted.is_null()) {
+        muted = core::Json::object();
+    }
+
+    for (const std::string& bus : source.getBuses()) {
+        volumes[bus] = core::JsonNumber::fromFloat(source.getBusVolume(bus));
+        muted[bus] = source.isBusMuted(bus);
+    }
+
+    stored["volume"] = std::move(volumes);
+    stored["muted"] = std::move(muted);
+    return stored;
+}
+
+void AudioPlugin::applyBuses(audio::Mixer& target, const core::Json& stored) {
+    const core::Json volumes = storage::SettingsStore::readField(stored, "audio", "volume", core::Json::value_t::object);
+    const core::Json muted = storage::SettingsStore::readField(stored, "audio", "muted", core::Json::value_t::object);
+    for (const std::string& bus : target.getBuses()) {
+        const core::Json volume = volumes.is_null() ? core::Json() : storage::SettingsStore::readField(volumes, "audio.volume", bus, core::Json::value_t::number_float);
+        if (!volume.is_null()) {
+            target.setBusVolume(bus, core::JsonNumber::toFloat(volume));
+        }
+
+        const core::Json mute = muted.is_null() ? core::Json() : storage::SettingsStore::readField(muted, "audio.muted", bus, core::Json::value_t::boolean);
+        if (!mute.is_null()) {
+            target.setBusMuted(bus, mute.get<bool>());
+        }
+    }
 }
 
 // Browsers keep the output locked until the user interacts with the page, so an app can show a sound hint until it plays.

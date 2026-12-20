@@ -4,7 +4,7 @@ from tests.support.engine_sources import EngineSources
 
 
 class LayerIsolationTest:
-    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics."""
+    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store."""
 
     BACKEND = re.compile(r"engine/(src|tests)/3d/physics/jolt/")
     JOLT = re.compile(r"#\s*include\s*<Jolt/")
@@ -125,3 +125,25 @@ class LayerIsolationTest:
         framework = re.compile(r'#\s*(?:include|import)\s*[<"](?:SwiftUI/|ARKit/|RealityKit/|CompositorServices/|jni\.h|openxr/)')
         including = sorted(name for name, text in EngineSources.read().items() if name.startswith("engine/include/haylen/xr/") and framework.search(text))
         assert including == [], f"These public headers of XR include a framework of a platform: {including}."
+
+    # Each subsystem adds the section of its settings to the settings store, so the storage reaches only the core, the paths of files and the store files of the content that its files live in.
+    STORAGE = re.compile(r"engine/(?:include/haylen|src)/storage/")
+    STORAGE_HEADER = re.compile(r'#\s*include\s*"((?:haylen/)?[\w/]+\.hpp)"')
+    STORAGE_REACH = re.compile(r"(?:haylen/)?(?:core|io|storage|content)/")
+
+    @staticmethod
+    def reaches_another_subsystem(name: str, text: str) -> list[str]:
+        """The headers of other subsystems that a file of the storage includes."""
+        if not LayerIsolationTest.STORAGE.match(name):
+            return []
+        return [header for header in LayerIsolationTest.STORAGE_HEADER.findall(text) if not LayerIsolationTest.STORAGE_REACH.match(header)]
+
+    def test_the_storage_includes_no_other_subsystem(self):
+        reaching = sorted(f"{name} includes {header}" for name, text in EngineSources.read().items() for header in LayerIsolationTest.reaches_another_subsystem(name, text))
+        assert reaching == [], f"These files of the storage include a header of another subsystem, which should add a section to the settings store instead: {reaching}."
+
+    def test_the_scan_finds_a_file_of_the_storage_that_reaches_another_subsystem(self):
+        assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/SettingsStore.cpp", '#include "haylen/audio/Mixer.hpp"') == ["haylen/audio/Mixer.hpp"]
+        assert LayerIsolationTest.reaches_another_subsystem("engine/include/haylen/storage/Preferences.hpp", '#include "haylen/platform/Window.hpp"') == ["haylen/platform/Window.hpp"]
+        assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/UserStorage.cpp", '#include "content/StoreFile.hpp"\n#include "haylen/core/Json.hpp"') == []
+        assert LayerIsolationTest.reaches_another_subsystem("engine/src/plugins/AudioPlugin.cpp", '#include "haylen/audio/Mixer.hpp"') == []

@@ -134,6 +134,9 @@ class JobSystem final {
         return workerCount;
     }
 
+    // Returns the sentence of a failure that a job threw, such as one that `SerialQueue::drain` hands back.
+    [[nodiscard]] static std::string describe(const std::exception_ptr& error);
+
     // Records every task that a worker runs from now on into the recorder as a span named `job` or `ioJob` on the lane of its thread, with the trace spans of the task inside it, until it is set to null.
     void setTraceRecorder(std::shared_ptr<debug::TraceRecorder> value);
 
@@ -151,7 +154,6 @@ class JobSystem final {
     // The most helpers one `parallelFor` schedules, whose handles it keeps on its stack.
     static constexpr std::size_t kMaxHelpers = 63;
 
-    [[nodiscard]] static std::string describe(const std::exception_ptr& error);
     [[nodiscard]] TaskHandle scheduleTask(InplaceFunction<void()> work, const Options& options);
 
     // Hands a task whose dependencies finished, with the reference that the ready queue of its pool holds, to that queue, or to the store to cancel once the job system stopped.
