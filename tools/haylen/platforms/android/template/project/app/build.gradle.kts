@@ -47,7 +47,6 @@ android {
     androidResources {
         noCompress += "hpak"
     }
-{{PACKAGING}}
 
     // A key of the app replaces the debug key of the Android SDK in debug builds, and the upload key signs release builds.
     signingConfigs {

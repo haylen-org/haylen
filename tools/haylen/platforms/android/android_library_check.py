@@ -1,12 +1,10 @@
 from collections.abc import Iterable
-from pathlib import Path
 
-from haylen.core.errors.build_error import BuildError
 from haylen.native.elf_file import ElfFile
 
 
 class AndroidLibraryCheck:
-    """Checks that the player library of an ABI of the Android SDK needs exactly the system libraries that the engine lists for Android, from the entries `DT_NEEDED` of its dynamic section. The library links with `--as-needed`, so it records only the libraries whose symbols it uses, and a listed library that it does not need is one the engine links without using."""
+    """Checks the system libraries that the library of an app, `haylen-app`, needs against the ones that the engine lists for Android, from the entries `DT_NEEDED` of its dynamic section. The engine links them with `--as-needed`, so the library records only the libraries whose symbols it uses, and a listed library that it does not need is one the engine links without using. A library that holds only the engine, the one of a Lua app without native code of its own, also needs no library that the list lacks."""
 
     # The libraries that the clang driver of the NDK adds to the link of every shared library: the C library, the math library and the dynamic loader, which the engine needs without listing them.
     TOOLCHAIN = ("libc.so", "libm.so", "libdl.so")
@@ -14,19 +12,21 @@ class AndroidLibraryCheck:
     LIST_FILE = "engine/cmake/haylen-app.cmake"
 
     @staticmethod
-    def check(library: Path, abi: str, listed: Iterable[str]) -> None:
-        """Fails with the listed libraries that the library does not need and the libraries that it needs without a place in the list, named by their files, such as `libmediandk.so`."""
-        needed = ElfFile.read(library).needed_libraries()
+    def problems(library: ElfFile, abi: str, listed: Iterable[str], engine_only: bool) -> list[str]:
+        """The listed libraries that the library does not need and, for a library that holds only the engine, the libraries that it needs without a place in the list, named by their files, such as `libmediandk.so`."""
+        needed = library.needed_libraries()
         files = [f"lib{name}.so" for name in listed]
+        problems = []
         unused = [name for name in files if name not in needed]
-        unlisted = [name for name in sorted(needed) if name not in files and name not in AndroidLibraryCheck.TOOLCHAIN]
         if unused:
             names = ", ".join(f'"{name}"' for name in unused)
-            raise BuildError(
-                f'The engine links {names} on Android, while `{library}` of "{abi}" uses none of their symbols. Remove them from "{AndroidLibraryCheck.LIST}" in `{AndroidLibraryCheck.LIST_FILE}` and from `docs/tools/distribution.md`.'
+            problems.append(
+                f'The engine links {names} on Android, while {library.origin} of "{abi}" uses none of their symbols. Remove them from "{AndroidLibraryCheck.LIST}" in `{AndroidLibraryCheck.LIST_FILE}` and from `docs/tools/build.md`.'
             )
-        if unlisted:
+        unlisted = [name for name in sorted(needed) if name not in files and name not in AndroidLibraryCheck.TOOLCHAIN]
+        if engine_only and unlisted:
             names = ", ".join(f'"{name}"' for name in unlisted)
-            raise BuildError(
-                f'The library `{library}` of "{abi}" needs {names}, which "{AndroidLibraryCheck.LIST}" in `{AndroidLibraryCheck.LIST_FILE}` does not list. List them there with the reason in `docs/tools/distribution.md`, or remove the code that uses them.'
+            problems.append(
+                f'The engine in {library.origin} of "{abi}" needs {names}, which "{AndroidLibraryCheck.LIST}" in `{AndroidLibraryCheck.LIST_FILE}` does not list. List them there with the reason in `docs/tools/build.md`, or remove the code that uses them.'
             )
+        return problems

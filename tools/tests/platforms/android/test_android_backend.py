@@ -39,7 +39,7 @@ class AndroidBackendTest:
         fixture = AndroidFixture(tmp_path)
         port = AndroidPort(fixture.context)
         request = SdkRequest(("android",), Configuration.RELEASE, ("x86_64",), ToolingFixture.REVISION, fixture.sdk.folder)
-        (fixture.sdk.folder / "abis" / "arm64-v8a").mkdir(parents=True)
+        (fixture.sdk.folder / "abis" / "arm64-v8a").mkdir(parents=True, exist_ok=True)
 
         assert [entry.abi for entry in port.kept_slices(request)] == ["arm64-v8a", "armeabi-v7a", "x86_64"]
         assert (fixture.sdk.folder / "abis" / "arm64-v8a").is_dir()
