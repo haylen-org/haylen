@@ -1,6 +1,7 @@
 #include "haylen/core/Lifetime.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace haylen::core {
 
@@ -17,6 +18,7 @@ class Lifetime::Ending final : public Connection::Link {
         connected.store(false, std::memory_order_release);
     }
 
+    // The action leaves the list under the lock and is destroyed after it, since what it holds, such as a callback of a plugin, may reach the lifetime again as it goes.
     void disconnect() override {
         connected.store(false, std::memory_order_release);
         const std::shared_ptr<State> owner = state.lock();
@@ -24,14 +26,20 @@ class Lifetime::Ending final : public Connection::Link {
             return;
         }
 
-        const std::scoped_lock lock(owner->mutex);
-        if (owner->actions == nullptr) {
-            return;
-        }
+        std::shared_ptr<Ending> removed;
+        {
+            const std::scoped_lock lock(owner->mutex);
+            if (owner->actions == nullptr) {
+                return;
+            }
 
-        std::vector<std::shared_ptr<Ending>>& actions = *owner->actions;
-        const auto found = std::ranges::find_if(actions, [this](const std::shared_ptr<Ending>& action) { return action.get() == this; });
-        if (found != actions.end()) {
+            std::vector<std::shared_ptr<Ending>>& actions = *owner->actions;
+            const auto found = std::ranges::find_if(actions, [this](const std::shared_ptr<Ending>& action) { return action.get() == this; });
+            if (found == actions.end()) {
+                return;
+            }
+
+            removed = std::move(*found);
             actions.erase(found);
         }
     }

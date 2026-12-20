@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `12825ce39a8e747cc4dc6c218a5e20e64ae593f5f09c06809aaa03f7ac182d57`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `10fecef300b39d64df55196c0786deba5d5a5b85e9073ba24cc1c2483b71070a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -112,7 +112,7 @@ typedef struct HaylenCoreLifetimesOptions {
 // The id of the type of `HaylenCoreLifetimesOptions`, the hash of `haylen.core.Lifetimes.Options`.
 static const uint64_t HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE = 0x3E4F661C9143748BULL;
 
-// An owner that ended, which a callback of `onEnd` receives.
+// An owner that ended, which a callback of `addEndAction` receives.
 typedef struct HaylenCoreLifetimesEnded {
     HaylenStruct header;
     HaylenOwner target;
@@ -403,7 +403,9 @@ typedef struct HaylenCoreLifetimesTable {
     // Tells whether an owner ended.
     bool (*isEnded)(void* self, HaylenOwner target);
     // Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it.
-    HaylenResult (*onEnd)(void* self, HaylenOwner target, HaylenCallback callback, HaylenError* error);
+    HaylenResult (*addEndAction)(void* self, HaylenOwner target, HaylenCallback callback, HaylenHandle* result, HaylenError* error);
+    // Removes an action before its owner ends and releases its callback at once, so an owner that lives long keeps nothing of a registration that left before it. Removing an action that ran or left does nothing.
+    void (*removeEndAction)(void* self, HaylenHandle action);
 } HaylenCoreLifetimesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreTypesTable`.

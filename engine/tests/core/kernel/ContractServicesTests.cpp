@@ -297,21 +297,33 @@ TEST_F(ContractServicesTest, CallsTheEndOfAnOwnerOnceAndReleasesItsCallback) {
         return ContractCallback::make<LifetimesClient::Ended>([witness, &ended](const LifetimesClient::Ended& end) { ended.push_back(end.target); });
     };
     // clang-format on
-    lifetimes.onEnd(child, watcher());
+    const HaylenHandle action = lifetimes.addEndAction(child, watcher());
 
     lifetimes.end(owner);
     EXPECT_EQ(ended, std::vector<HaylenOwner>{child});
     EXPECT_EQ(releases, 1);
+    lifetimes.removeEndAction(action);
+    EXPECT_EQ(releases, 1);
 
     // The owner 0 never ends and an owner that ended ends no more, so both refuse the callback and release it.
-    EXPECT_EQ(resultOf([&] { lifetimes.onEnd(0, watcher()); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { lifetimes.onEnd(child, watcher()); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { (void)lifetimes.addEndAction(0, watcher()); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)lifetimes.addEndAction(child, watcher()); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(releases, 3);
+    EXPECT_EQ(ended.size(), 1U);
+
+    // An action that leaves before its owner releases its callback at once and never runs.
+    const HaylenOwner lasting = lifetimes.create({.parent = 0, .next = nullptr});
+    const HaylenHandle removed = lifetimes.addEndAction(lasting, watcher());
+    lifetimes.removeEndAction(removed);
+    EXPECT_EQ(releases, 4);
+    lifetimes.removeEndAction(removed);
+    lifetimes.end(lasting);
+    EXPECT_EQ(releases, 4);
     EXPECT_EQ(ended.size(), 1U);
 
     // A callback that fails inside the end of its owner reaches the frame as an error of the engine.
     const HaylenOwner failing = lifetimes.create({.parent = 0, .next = nullptr});
-    lifetimes.onEnd(failing, ContractCallback::make<LifetimesClient::Ended>([](const LifetimesClient::Ended&) { throw std::runtime_error("The end of the owner failed."); }));
+    (void)lifetimes.addEndAction(failing, ContractCallback::make<LifetimesClient::Ended>([](const LifetimesClient::Ended&) { throw std::runtime_error("The end of the owner failed."); }));
     lifetimes.end(failing);
     fixture.frames(1);
     ASSERT_NE(engine.getError(), nullptr);
