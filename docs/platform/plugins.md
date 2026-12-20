@@ -18,7 +18,7 @@ A plugin is a folder with three kinds of content:
   apple/              Swift and Objective-C sources, compiled into the app targets of the platforms of the plugin.
   android/            Gradle Android library module with build.gradle.kts, src/main/AndroidManifest.xml and its Java or Kotlin sources.
   web/                ES modules, among them the module that plugin.json names.
-  engine/             CMake project of the C or C++ library of the desktops.
+  native/             CMake project of the C or C++ library of the desktops.
 ```
 
 A plugin needs only the folders of the platforms it supports. The paths in `plugin.json` are relative to the plugin folder and stay inside it, and the tooling checks that each one exists.
@@ -44,10 +44,10 @@ The command `plugin new` copies `templates/plugin/` into a folder named after th
 - `apple/<Name>Plugin.swift`, the Apple part.
 - The Android module with `<Name>Plugin.kt`, which the Android part names.
 - `web/<id>.js`, the web module.
-- The CMake project of `engine/` with the class `<Name>Plugin` in C++20 and `<Name>.cpp`, its init function. This is the C++ library that the desktop player and the Windows and Linux apps load. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)`, compiles against `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json, and reads and writes its JSON with nlohmann/json, while the C interface of `HaylenNativeApi` stays in the init function and the handlers it registers, which forward to the class. The library takes the id as its name, and its init function takes the id with underscores for its dashes.
-- The files that the repository of a plugin keeps at its root. The file `.gitignore` keeps out the build folders of the Android module and of the CMake project in `engine/`, the caches of Gradle and Kotlin, and the files of Finder and the editors. The file `.editorconfig` sets the style of text files, and `.clang-format` sets the C, C++ and Objective-C style of the engine.
+- The CMake project of `native/` with the class `<Name>Plugin` in C++20 and `<Name>.cpp`, its init function. This is the C++ library that the desktop player and the Windows and Linux apps load, which the `native` of `plugin.json` declares. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)`, compiles against `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json, and reads and writes its JSON with nlohmann/json, while the C interface of `HaylenNativeApi` stays in the init function and the handlers it registers, which forward to the class. The library takes the id as its name, and its init function takes the id with underscores for its dashes.
+- The files that the repository of a plugin keeps at its root. The file `.gitignore` keeps out the build folders of the Android module and of the CMake project in `native/`, the caches of Gradle and Kotlin, and the files of Finder and the editors. The file `.editorconfig` sets the style of text files, and `.clang-format` sets the C, C++ and Objective-C style of the engine.
 
-Each native part answers the method `<id>.echo` and sends the event `<id>.echoed`, so a new plugin works on every platform from its first build. The Lua API wraps both with the plugin handle, and it loads the library of `engine/` on the desktops:
+Each native part answers the method `<id>.echo` and sends the event `<id>.echoed`, so a new plugin works on every platform from its first build. The Lua API wraps both with the plugin handle, and it loads the library of `native/` on the desktops:
 
 ```lua
 -- plugins/my-plugin/source/init.lua, as plugin new writes it.
@@ -260,7 +260,11 @@ The loader names the list as `Module.haylen.pluginList`, and the page side of th
 
 #### Native libraries
 
-The [`engine` part](../reference/plugin-json.md#parts) of a plugin joins the native libraries of the app as a dynamic library named after the plugin, whose init function is its `entry`, so the backend builds and places it like an entry of the `native` section of `haylen.json`, as the [native code guide](native.md#packaging-libraries-with-an-app) describes. The desktop player, the Windows and Linux apps and the macOS app receive it, on the platforms of the part.
+The [`native`](../reference/plugin-json.md#native-libraries) of `plugin.json` joins the native libraries of the plugin to those of the app, so the backend builds and places each one like an entry of the `native` section of `haylen.json`, as the [native code guide](native.md#packaging-libraries-with-an-app) describes, on the platforms of the library.
+
+#### Engine parts
+
+The [`engine` part](../reference/plugin-json.md#parts) of a plugin is a plugin of the [plugin contract](../core/plugins.md), which every app of the plugin links in on every platform and lists in `HaylenAppPlugins.cpp`, and which the desktop player loads as a library, as [engine parts](../tools/distribution.md#engine-parts) describe.
 
 #### C++ apps
 
@@ -1610,7 +1614,7 @@ The overlay places the element again whenever the canvas, the page or the elemen
 
 ## The desktop part
 
-The desktop part of a plugin is a C++ library in `engine/`, which its [engine part](../reference/plugin-json.md#parts) names with the folder of its CMake project and its init function. The desktop player and the Windows and Linux apps load it. They have no registry of plugin classes, so the library is the native part there. The Lua API loads it with `native.load(id, {init = '<id with underscores>_haylen_init'})`, which hands the init function the [C interface of the engine](../lua-api/native.md#the-c-interface-of-the-engine). Through that interface the library:
+The desktop part of a plugin is a C++ library in `native/`, which the [`native`](../reference/plugin-json.md#native-libraries) of its `plugin.json` declares under the id of the plugin with the folder of its CMake project. The desktop player and the Windows and Linux apps load it. They have no registry of plugin classes, so the library is the native part there. The Lua API loads it with `native.load(id, {init = '<id with underscores>_haylen_init'})`, which hands the init function the [C interface of the engine](../lua-api/native.md#the-c-interface-of-the-engine). Through that interface the library:
 
 - Registers the methods of the plugin with `registerHandler`, whose handlers run on the frame thread, and answers them from any thread with `resolve`, among them the check and the request of the [permissions](#permissions) that the plugin owns.
 - Sends events with `emit`.
@@ -1623,7 +1627,7 @@ Native libraries receive no parameters, since they have no context. So the Lua A
 The library is a CMake project that finds the installed SDK of the engine with `find_package(haylen CONFIG REQUIRED)` and links `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json. The backend builds the target named after the id of the plugin as a shared library against the SDK of the machine. The code is C++20: a class holds the plugin, and the init function, the only `extern "C"` symbol, forwards to it. Handlers read and write their JSON with nlohmann/json, and no exception crosses the C interface of the engine.
 
 ```cmake
-# plugins/my-plugin/engine/CMakeLists.txt
+# plugins/my-plugin/native/CMakeLists.txt
 cmake_minimum_required(VERSION 3.28...4.4)
 project(my-plugin LANGUAGES CXX)
 
@@ -1636,7 +1640,7 @@ set_target_properties(my-plugin PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRE
 ```
 
 ```cpp
-// plugins/my-plugin/engine/MyPlugin.cpp
+// plugins/my-plugin/native/MyPlugin.cpp
 #include "MyPluginPlugin.hpp"
 
 #if defined(_WIN32)
@@ -1651,7 +1655,7 @@ extern "C" MY_PLUGIN_EXPORT int my_plugin_haylen_init(const HaylenNativeApi* api
 ```
 
 ```cpp
-// plugins/my-plugin/engine/MyPluginPlugin.cpp
+// plugins/my-plugin/native/MyPluginPlugin.cpp
 #include "MyPluginPlugin.hpp"
 
 int MyPluginPlugin::initialize(const HaylenNativeApi* api) {
@@ -1730,12 +1734,13 @@ It also simulates the SDKs that real plugins bring, with the same APIs alone: a 
 
 | File | What it shows |
 | --- | --- |
-| [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, eight parameters with defaults, and the frameworks `UserNotifications.framework`, `AVFoundation.framework`, `CoreLocation.framework` and `MapKit.framework` of the Apple part. It declares `${urlScheme}` in a `urlScheme` contribution, and puts `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `engine` part builds the library of `engine/` for the desktops. |
+| [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, eight parameters with defaults, and the frameworks `UserNotifications.framework`, `AVFoundation.framework`, `CoreLocation.framework` and `MapKit.framework` of the Apple part. It declares `${urlScheme}` in a `urlScheme` contribution, and puts `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `native` declares the library of `native/` for the desktops, and its `engine` part is the plugin of the engine contract in `engine/`. |
 | [`source/init.lua`](../../samples/tests/plugins/native-demo/source/init.lua) | The Lua API on the plugin handle, the load of the C++ library where no other native part loaded, and the `start` call that tells the native part of every new app. |
 | [`apple/`](../../samples/tests/plugins/native-demo/apple) | `NativeDemoPlugin.swift`, the plugin class and the delegate of the notification center, which also draws its image, asks the system for the camera, the microphone, the location and notifications before it uses them, schedules notifications and checks its requirements. `NativeDemoScene.swift` draws the picture of the plugin with CoreGraphics, an island with a palm under the sun in a sea with waves, for the image and the video. `NativeDemoBanner.swift`, `NativeDemoScreen.swift`, `NativeDemoPicker.swift` and `NativeDemoConfirm.swift` serve both UIKit and AppKit. `NativeDemoConfirmView.swift` is the SwiftUI screen. `NativeDemoVideo.swift` and `NativeDemoTone.swift` feed the streams from dispatch queues. The simulations of SDKs are `NativeDemoDevice.swift`, for the camera, the microphone, the location, the map, sharing and other apps, `NativeDemoStore.swift`, for the store, the ads and the sign-in, and `NativeDemoSheet.swift`, the alert and the sheet of their screens. |
 | [`android/`](../../samples/tests/plugins/native-demo/android) | The library module with its manifest and its dependencies on `dev.haylen:haylen-plugins` and `dev.haylen:haylen-links`. `NativeDemoPlugin.kt` is the plugin class, which also draws its image and schedules notifications, and `NativeDemoAccess.kt` asks Android for the camera, the microphone, the location and notifications through screens of the plugin. `NativeDemoScene.kt` draws the same picture with a `Canvas`. `NativeDemoBanner.kt`, `NativeDemoScreen.kt`, `NativeDemoConfirm.kt` and `NativeDemoConfirmActivity.kt` hold the views, the contract and the AndroidX activity of the confirm screen. `NativeDemoNotifier.kt` posts the notifications. `NativeDemoVideo.kt` and `NativeDemoTone.kt` feed the streams from threads of their own. The simulations of SDKs are `NativeDemoDevice.kt`, for the camera, the microphone, the location, sharing and other apps, `NativeDemoMap.kt`, the drawn map, and `NativeDemoStore.kt`, for the store, the ads and the sign-in. |
 | [`web/`](../../samples/tests/plugins/native-demo/web) | `native-demo.js`, the web module, `simulations.js`, the simulations of SDKs, `demo-shared.js`, what both share, and `screen.html`, the confirm page of its popup and redirect screens. |
-| [`engine/`](../../samples/tests/plugins/native-demo/engine) | `CMakeLists.txt`, `NativeDemo.cpp`, the init function, and the class `NativeDemoPlugin`, the library of the desktops, with the picture of `NativeDemoPicture`, the PNG encoder of `NativeDemoPng` and the threads that feed its streams. `NativeDemoScreen.cpp` and `NativeDemoScreen.mm` hold the windows of its confirm screen, and `NativeDemoStore` holds the store, the ads and the sign-in. |
+| [`engine/`](../../samples/tests/plugins/native-demo/engine) | `CMakeLists.txt` and the class `NativeDemoEngine`, the engine part with its entry `haylen_plugin_native_demo`, which registers the type `native-demo.Engine` as the engine starts it. |
+| [`native/`](../../samples/tests/plugins/native-demo/native) | `CMakeLists.txt`, `NativeDemo.cpp`, the init function, and the class `NativeDemoPlugin`, the library of the desktops, with the picture of `NativeDemoPicture`, the PNG encoder of `NativeDemoPng` and the threads that feed its streams. `NativeDemoScreen.cpp` and `NativeDemoScreen.mm` hold the windows of its confirm screen, and `NativeDemoStore` holds the store, the ads and the sign-in. |
 
 ### Its Lua API
 

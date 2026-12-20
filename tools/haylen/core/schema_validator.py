@@ -4,6 +4,7 @@ from importlib import resources
 from typing import ClassVar
 
 from jsonschema import Draft202012Validator, ValidationError
+from referencing import Registry, Resource
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
@@ -25,21 +26,30 @@ class SchemaValidator:
     # The schemas ship with the tooling like its code, so a process reads each one once and keeps validating with it while the files change on disk.
     LOADED: ClassVar[dict[str, SchemaValidator]] = {}
 
-    def __init__(self, schema: Mapping[str, object]) -> None:
+    def __init__(self, schema: Mapping[str, object], registry: Registry | None = None) -> None:
         plain = Frozen.thaw(schema)
         Draft202012Validator.check_schema(plain)
         self.schema = plain
-        self.validator = Draft202012Validator(plain)
+        self.validator = Draft202012Validator(plain, registry=registry or Registry())
 
     @staticmethod
     def of(name: str) -> SchemaValidator:
         """Returns the validator of a schema of the tooling, such as `haylen.schema.json`, which the process reads the first time it is asked for."""
         loaded = SchemaValidator.LOADED.get(name)
         if loaded is None:
-            text = resources.files("haylen.schemas").joinpath(name).read_text(encoding="utf-8")
-            loaded = SchemaValidator(json.loads(text))
+            loaded = SchemaValidator(SchemaValidator.read(name), SchemaValidator.registry())
             SchemaValidator.LOADED[name] = loaded
         return loaded
+
+    @staticmethod
+    def read(name: str) -> dict[str, object]:
+        return json.loads(resources.files("haylen.schemas").joinpath(name).read_text(encoding="utf-8"))
+
+    @staticmethod
+    def registry() -> Registry:
+        """The schemas of the tooling by their file names, so a schema names the definitions of another one, such as `haylen.schema.json#/$defs/nativeLibrary`."""
+        names = sorted(entry.name for entry in resources.files("haylen.schemas").iterdir() if entry.name.endswith(".schema.json"))
+        return Registry().with_resources((name, Resource.from_contents(SchemaValidator.read(name))) for name in names)
 
     def problems(self, document: object) -> list[str]:
         errors = sorted(self.validator.iter_errors(document), key=lambda error: [str(part) for part in error.absolute_path])

@@ -7,7 +7,7 @@ from haylen.platforms.web.web_platform import WebPlatform
 
 
 class WebContributions:
-    """The part of plugins that the web backend reads, the ES module that the page imports, and the section `platforms.web` of `haylen.json`, with their JSON Schemas."""
+    """The parts of plugins that the web backend reads, the ES module that the page imports and the engine part that the runtime links in, and the section `platforms.web` of `haylen.json`, with their JSON Schemas."""
 
     PLATFORMS = frozenset({WebPlatform.PLATFORM})
     SECTION: ClassVar[dict[str, object]] = {
@@ -25,8 +25,8 @@ class WebContributions:
 
     @staticmethod
     def parts() -> MappingProxyType[str, frozenset[str]]:
-        """The part of plugins that the web backend reads, the web part, whose ES module the page imports before the app starts."""
-        return MappingProxyType({PluginPart.WEB: WebContributions.PLATFORMS})
+        """The parts of plugins that the web backend reads: the web part, whose ES module the page imports before the app starts, and the engine part, which the runtime of the app links in."""
+        return MappingProxyType({PluginPart.WEB: WebContributions.PLATFORMS, PluginPart.ENGINE: WebContributions.PLATFORMS})
 
     @staticmethod
     def sections() -> MappingProxyType[str, OverrideSection]:

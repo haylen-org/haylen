@@ -150,6 +150,25 @@ class AppleBuildTest:
         assert {"path": str(prepared.folders.project / AppleNativeLibraries.REGISTRY)} in target["sources"]
         assert "vendor_open" in (prepared.folders.project / AppleNativeLibraries.REGISTRY).read_text(encoding="utf-8")
 
+    def test_the_engine_parts_of_the_plugins_link_into_the_app_with_their_list(self, apple):
+        app = apple.app({"plugins": {"camera-kit": {}}})
+        camera = apple.plugin(app, "camera-kit", {"platforms": ["ios"], "parts": {"lua": {}, "engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}})
+        (camera / "engine").mkdir()
+        (camera / "engine" / "CMakeLists.txt").write_text("", encoding="utf-8")
+
+        prepared = apple.prepare(app)
+        target = AppleFixture.spec(prepared)["targets"]["App"]
+        commands = [[str(part) for part in command] for command in apple.recorded.commands]
+
+        configures = [command for command in commands if command[:3] == ["cmake", "-S", str(camera.resolve() / "engine")]]
+        assert configures and all("-DBUILD_SHARED_LIBS=OFF" in command for command in configures)
+        assert any(command[:2] == ["cmake", "--build"] and "haylen-plugin-camera-kit" in command for command in commands)
+        joined = prepared.folders.build / "engine-parts" / "camera-kit" / "libhaylen-plugin-camera-kit.a"
+        assert any(command[0] == "lipo" and command[-1] == str(joined) for command in commands)
+        assert f'"{joined}"' in target["settings"]["base"]["OTHER_LDFLAGS"]
+        assert {"path": str(prepared.folders.project / "HaylenAppPlugins.cpp")} in target["sources"]
+        assert '{"camera-kit", &haylen_plugin_camera_kit}' in (prepared.folders.project / "HaylenAppPlugins.cpp").read_text(encoding="utf-8")
+
     def test_dynamic_libraries_embed_without_linking(self, apple):
         app = apple.app({"native": {"vendor": {"files": {"macos": "native/libvendor.dylib"}}}})
         (app / "native").mkdir()

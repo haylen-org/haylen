@@ -16,6 +16,7 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.native.engine_part_list import EnginePartList
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.product_inputs import ProductInputs
@@ -92,6 +93,7 @@ class AndroidProject:
         files[AndroidProject.LOCAL_PROPERTIES] = self.local_properties().encode()
         files |= AndroidSplash.files(self.product.app)
         files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
+        files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts).encode()
         files |= self.native.prebuilt_files()
         for destination, source in self.plugins.files().items():
             if destination in files:

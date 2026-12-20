@@ -1,3 +1,4 @@
+import json
 import shutil
 from pathlib import Path
 from typing import ClassVar
@@ -10,6 +11,7 @@ from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.preparation_state import PreparationState
 from haylen.model.verification_check import VerificationCheck
+from haylen.native.host_engine_parts import HostEngineParts
 from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.platforms.player import player_backend
 from haylen.platforms.player.player_backend import PlayerBackend
@@ -40,6 +42,17 @@ class PlayerBackendTest:
         def follow(self, command: list, *, environment: dict | None = None) -> None:
             PlayerBackendTest.RecordedRun.commands.append(([str(part) for part in command], environment))
 
+    built: ClassVar[list[tuple[str, str]]] = []
+
+    @staticmethod
+    def build_library(libraries: HostNativeLibraries, source: Path, target: str, title: str, platform: str, package: Path, folder: Path, maps: object) -> Path:
+        """Stands in for the build of a shared library and records which target it built."""
+        PlayerBackendTest.built.append((target, title))
+        library = folder / "out" / HostNativeLibraries.SHARED_LIBRARIES[platform].format(name=target)
+        library.parent.mkdir(parents=True)
+        library.write_bytes(b"library")
+        return library
+
     @pytest.fixture
     def fixture(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DesktopFixture:
         return DesktopFixture(tmp_path, monkeypatch)
@@ -59,6 +72,27 @@ class PlayerBackendTest:
         assert [path.name for path in folders.project.iterdir()] == [PreparationState.FILE]
         assert prepared.project == folders.project
         assert not PlayerBackend(fixture.context).prepare(fixture.resolve(product.app.folder, "player"), folders).changed
+
+    def test_the_player_loads_the_engine_parts_of_the_plugins_from_their_list(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
+        PlayerBackendTest.built = []
+        monkeypatch.setattr(HostNativeLibraries, "build", PlayerBackendTest.build_library)
+        monkeypatch.setattr(player_backend, "RunningApp", PlayerBackendTest.RecordedRun)
+        PlayerBackendTest.RecordedRun.commands = []
+        app = fixture.app({"plugins": {"camera-kit": {}}}, "camera")
+        engine = {"engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}
+        fixture.plugin(app, "camera-kit", ["macos", "windows", "linux"], [], {"engine/CMakeLists.txt": ""}, None, engine)
+        backend = PlayerBackend(fixture.context)
+        product = fixture.resolve(app, "player")
+
+        prepared = backend.prepare(product, DesktopFixture.folders(product))
+        listed = HostEngineParts.file(prepared.folders)
+        library = HostNativeLibraries.SHARED_LIBRARIES[product.primary.platform].format(name="haylen-plugin-camera-kit")
+
+        assert PlayerBackendTest.built == [("haylen-plugin-camera-kit", 'the engine part of the plugin "camera-kit"')]
+        assert json.loads(listed.read_text(encoding="utf-8")) == {"plugins": [{"id": "camera-kit", "library": library, "entry": "haylen_plugin_camera_kit"}]}
+        assert (listed.parent / library).is_file()
+        backend.run(backend.build(prepared), LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}))
+        assert PlayerBackendTest.RecordedRun.commands[0][0][3:5] == ["--plugins", str(listed)]
 
     def test_the_player_has_no_release(self, fixture: DesktopFixture):
         product = fixture.resolve(self.app(fixture), "player", Configuration.RELEASE)
@@ -85,7 +119,10 @@ class PlayerBackendTest:
         backend.run(built, LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}))
 
         command, environment = PlayerBackendTest.RecordedRun.commands[0]
-        assert command == [str(product.primary.sdk.file("player")), "--dev-server", "ws://127.0.0.1:8000/development", str(built.path)]
+        plugins = str(HostEngineParts.file(built.prepared.folders))
+        assert command == [str(product.primary.sdk.file("player")), "--dev-server", "ws://127.0.0.1:8000/development", "--plugins", plugins, str(built.path)]
+        assert built.auxiliary == (product.primary.sdk.file("player"), HostNativeLibraries.folder(built.prepared.folders), HostEngineParts.file(built.prepared.folders))
+        assert json.loads(HostEngineParts.file(built.prepared.folders).read_text(encoding="utf-8")) == {"plugins": []}
         assert environment == ({"MTL_CAPTURE_ENABLED": "1"} if Host.system() == "macos" else None)
 
         (HostNativeLibraries.folder(built.prepared.folders) / "libglue.so").write_bytes(b"glue")

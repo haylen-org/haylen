@@ -68,6 +68,21 @@ class DesktopProjectTest:
         assert "set(HAYLEN_MSVC_RUNTIME [[MultiThreadedDLL]])" in values
         assert 'haylen_add_app(main LUA CONTENT "${HAYLEN_APP_CONTENT}")' in values
 
+    @pytest.mark.parametrize("target", ["windows", "linux"])
+    def test_the_executable_links_the_engine_parts_of_the_plugins_and_lists_them(self, fixture: DesktopFixture, target: str):
+        app = fixture.app({"plugins": {"camera-kit": {}}}, "camera")
+        engine = {"engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}
+        camera = fixture.plugin(app, "camera-kit", ["windows", "linux"], [], {"engine/CMakeLists.txt": ""}, None, engine)
+
+        project = self.prepare(fixture, app, target)
+        values = (project / "app.cmake").read_text(encoding="utf-8")
+
+        assert 'target_sources(main PRIVATE "${CMAKE_CURRENT_LIST_DIR}/HaylenAppPlugins.cpp")' in values
+        assert "  set(BUILD_SHARED_LIBS OFF)" in values
+        assert f"  add_subdirectory([[{(camera.resolve() / 'engine').as_posix()}]] [[haylen-plugins/camera-kit]])" in values
+        assert "target_link_libraries(main PRIVATE haylen-plugin-camera-kit)" in values
+        assert '{"camera-kit", &haylen_plugin_camera_kit}' in (project / "HaylenAppPlugins.cpp").read_text(encoding="utf-8")
+
     def test_the_version_resource_takes_the_values_of_haylen_json(self, fixture: DesktopFixture):
         app = DesktopApp.of(AppManifest.load(fixture.app({"name": "Sky Garden", "version": "1.2"}, "sky-garden")))
         header = WindowsResources.header(app, "haylen.json")

@@ -4,13 +4,14 @@ from pathlib import Path
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.native.engine_part_list import EnginePartList
 from haylen.pipeline.generated_tree import GeneratedTree
 from testport.linked_parts import LinkedParts
 
 
 @dataclass(frozen=True)
 class PortAppProject:
-    """The CMake project of a Lua app of the test port: it finds the SDK of the engine port of the platform, builds the executable with `haylen_add_app`, which calls the app function of the port, and compiles in the parts of the plugins with their registration. The executable takes the name of the setting `executable` of the section `test-port`, or the last word of the identifier of the app."""
+    """The CMake project of a Lua app of the test port: it finds the SDK of the engine port of the platform, builds the executable with `haylen_add_app`, which calls the app function of the port, and compiles in the parts of the plugins with their registration and the list of the engine parts that the app links, which is empty, since the port reads no engine part. The executable takes the name of the setting `executable` of the section `test-port`, or the last word of the identifier of the app."""
 
     SECTION = "test-port"
     PARTS = "parts"
@@ -44,6 +45,8 @@ class PortAppProject:
         if parts.parts:
             tree.write_bytes(LinkedParts.REGISTRATION, parts.registration().encode())
             sources.append(LinkedParts.REGISTRATION)
+        tree.write_bytes(EnginePartList.FILE, EnginePartList.source(()).encode())
+        sources.append(EnginePartList.FILE)
         tree.write_bytes("CMakeLists.txt", self.cmake(sources).encode())
 
     def cmake(self, sources: list[str]) -> str:
@@ -57,9 +60,8 @@ class PortAppProject:
             f'find_package(haylen CONFIG REQUIRED PATHS "{package.as_posix()}" NO_DEFAULT_PATH)',
             f'haylen_add_app({name} LUA CONTENT "{self.content.as_posix()}")',
         ]
-        if sources:
-            lines.append(f"target_sources({name} PRIVATE")
-            lines += [f'  "{source}"' for source in sources]
-            lines.append(")")
+        lines.append(f"target_sources({name} PRIVATE")
+        lines += [f'  "{source}"' for source in sources]
+        lines.append(")")
         lines.append("")
         return "\n".join(lines)
