@@ -5,9 +5,8 @@
 #include <stdexcept>
 
 #include "haylen/2d/tiled/Object.hpp"
-#include "haylen/math/Geometry2D.hpp"
+#include "haylen/math/Circle.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/math/Polygon.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::procedural2d {
@@ -39,28 +38,12 @@ Region Region::ring(math::Vec2 middle, float inner, float outer) {
     return region;
 }
 
-// Sampling picks a triangle by its share of the area, so the polygon is split into triangles once.
 Region Region::polygon(std::span<const std::vector<math::Vec2>> outlines) {
     Region region;
     region.kind = Kind::Polygon;
-    region.shape = math::Polygon::unite(outlines);
-    for (const std::vector<math::Vec2>& triangle : math::Polygon::decompose(region.shape, 3)) {
-        const float triangleArea = std::fabs(math::Geometry2D::signedArea(triangle));
-        region.area += triangleArea;
-        region.triangles.push_back({triangle[0], triangle[1], triangle[2]});
-        region.cumulativeAreas.push_back(region.area);
-    }
-
-    if (region.triangles.empty()) {
-        throw std::invalid_argument("A polygon region needs an outline with an area.");
-    }
-
-    std::vector<math::Vec2> corners;
-    for (const std::vector<math::Vec2>& outline : region.shape) {
-        corners.insert(corners.end(), outline.begin(), outline.end());
-    }
-
-    region.bounds = math::Geometry2D::bounds(corners);
+    region.polygonSampler.emplace(outlines);
+    region.area = region.polygonSampler->getArea();
+    region.bounds = region.polygonSampler->getBounds();
     return region;
 }
 
@@ -117,15 +100,7 @@ bool Region::contains(math::Vec2 point) const noexcept {
         break;
     }
 
-    // Normalized outlines never cross, so a point inside an odd number of them is inside the area.
-    bool inside = false;
-    for (const std::vector<math::Vec2>& outline : shape) {
-        if (math::Geometry2D::contains(outline, point)) {
-            inside = !inside;
-        }
-    }
-
-    return inside;
+    return polygonSampler->contains(point);
 }
 
 math::Vec2 Region::getRandomPoint(math::Random& random) const noexcept {
@@ -143,18 +118,7 @@ math::Vec2 Region::getRandomPoint(math::Random& random) const noexcept {
         break;
     }
 
-    return getRandomPolygonPoint(random);
-}
-
-math::Vec2 Region::getRandomPolygonPoint(math::Random& random) const noexcept {
-    const float target = random.range(0.0F, area);
-    const auto found = std::upper_bound(cumulativeAreas.begin(), cumulativeAreas.end(), target);
-    const auto index = std::min(static_cast<std::size_t>(found - cumulativeAreas.begin()), triangles.size() - 1);
-    const std::array<math::Vec2, 3>& triangle = triangles[index];
-
-    const float spread = std::sqrt(random.nextFloat());
-    const float along = random.nextFloat();
-    return triangle[0] * (1.0F - spread) + triangle[1] * (spread * (1.0F - along)) + triangle[2] * (spread * along);
+    return polygonSampler->getRandomPoint(random);
 }
 
 } // namespace haylen::procedural2d

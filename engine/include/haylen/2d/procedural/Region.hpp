@@ -1,10 +1,11 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
+#include "haylen/math/PolygonSampler2D.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -55,17 +56,13 @@ class Region final {
 
     Region() = default;
 
-    [[nodiscard]] math::Vec2 getRandomPolygonPoint(math::Random& random) const noexcept;
-
     Kind kind = Kind::Rect;
     math::Rect bounds{};
     float area = 0.0F;
     math::Vec2 center{};
     float innerRadius = 0.0F;
     float outerRadius = 0.0F;
-    std::vector<std::vector<math::Vec2>> shape;
-    std::vector<std::array<math::Vec2, 3>> triangles;
-    std::vector<float> cumulativeAreas;
+    std::optional<math::PolygonSampler2D> polygonSampler;
 };
 
 } // namespace haylen::procedural2d

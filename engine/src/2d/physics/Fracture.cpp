@@ -10,12 +10,12 @@
 
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/World.hpp"
-#include "haylen/2d/procedural/Region.hpp"
-#include "haylen/2d/procedural/Voronoi.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Polygon.hpp"
+#include "haylen/math/PolygonSampler2D.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/math/Voronoi2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -30,24 +30,24 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture::split(std::span<cons
     }
 
     // Sites near the impact point come from a distance that shrinks quadratically, and sites that miss the shape fall back to a uniform point inside it.
-    const procedural2d::Region region = procedural2d::Region::polygon(outlines);
-    const math::Rect bounds = region.getBounds();
+    const math::PolygonSampler2D sampler(outlines);
+    const math::Rect bounds = sampler.getBounds();
     const float reach = std::max(bounds.width, bounds.height) * 0.5F;
     math::Random random(options.seed);
     std::vector<math::Vec2> sites;
     for (int piece = 0; piece < options.pieces; ++piece) {
-        math::Vec2 site = region.getRandomPoint(random);
+        math::Vec2 site = sampler.getRandomPoint(random);
         if (options.impact) {
             const float distance = reach * random.nextFloat() * random.nextFloat();
             const math::Vec2 near = *options.impact + math::Vec2::fromAngle(random.range(0.0F, math::Math::kTau), distance);
-            site = region.contains(near) ? near : site;
+            site = sampler.contains(near) ? near : site;
         }
 
         sites.push_back(site);
     }
 
     // A cell can cut a concave shape into separate islands, and every island becomes a piece with the holes inside it.
-    const procedural2d::Voronoi voronoi(sites, bounds.expanded(1.0F));
+    const math::Voronoi2D voronoi(sites, bounds.expanded(1.0F));
     std::vector<std::vector<std::vector<math::Vec2>>> pieces;
     for (const std::vector<math::Vec2>& cell : voronoi.getCells()) {
         if (cell.empty()) {

@@ -1,127 +1,17 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
-#include <cmath>
-#include <limits>
 #include <set>
 #include <stdexcept>
 #include <vector>
 
 #include "haylen/2d/procedural/Autotile.hpp"
-#include "haylen/2d/procedural/Delaunay.hpp"
-#include "haylen/2d/procedural/Voronoi.hpp"
 #include "haylen/2d/procedural/WaveFunctionCollapse.hpp"
 #include "haylen/2d/tiled/WangSet.hpp"
-#include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::procedural2d {
 
-class TilingTest : public ::testing::Test {
-  protected:
-    static std::vector<math::Vec2> randomPoints(std::size_t count, std::uint64_t seed) {
-        math::Random random(seed);
-        std::vector<math::Vec2> points;
-        for (std::size_t index = 0; index < count; ++index) {
-            points.push_back({random.range(0.0F, 1000.0F), random.range(0.0F, 1000.0F)});
-        }
-
-        return points;
-    }
-
-    static float closestPair(const std::vector<math::Vec2>& sites) {
-        float best = 1e9F;
-        for (std::size_t first = 0; first < sites.size(); ++first) {
-            for (std::size_t second = first + 1; second < sites.size(); ++second) {
-                best = std::min(best, math::Vec2::distance(sites[first], sites[second]));
-            }
-        }
-
-        return best;
-    }
-};
-
-TEST_F(TilingTest, DelaunayTrianglesHaveEmptyCircumcircles) {
-    std::vector<math::Vec2> points = randomPoints(300, 2);
-    points.push_back(points[10]);
-    const Delaunay delaunay(points);
-
-    // A planar triangulation of n points with h on the hull has 2n - 2 - h triangles.
-    EXPECT_EQ(delaunay.getTriangleCount(), 2 * 300 - 2 - delaunay.getHull().size());
-    const std::vector<std::uint32_t>& triangles = delaunay.getTriangles();
-    for (std::size_t triangle = 0; triangle < delaunay.getTriangleCount(); ++triangle) {
-        const std::vector<math::Vec2> corners{points[triangles[triangle * 3]], points[triangles[triangle * 3 + 1]], points[triangles[triangle * 3 + 2]]};
-        EXPECT_GT(math::Geometry2D::signedArea(corners), 0.0F);
-
-        const math::Vec2 center = delaunay.getCircumcenter(triangle);
-        const float radius = math::Vec2::distance(center, corners[0]);
-        for (const math::Vec2 point : points) {
-            EXPECT_GE(math::Vec2::distance(center, point), radius * (1.0F - 1e-4F));
-        }
-    }
-
-    // Every inner edge pairs with the same edge running the other way in its neighbor.
-    const std::vector<std::int32_t>& halfedges = delaunay.getHalfedges();
-    for (std::size_t edge = 0; edge < halfedges.size(); ++edge) {
-        if (halfedges[edge] < 0) {
-            continue;
-        }
-
-        const auto twin = static_cast<std::size_t>(halfedges[edge]);
-        EXPECT_EQ(static_cast<std::size_t>(halfedges[twin]), edge);
-        EXPECT_EQ(triangles[edge], triangles[twin - twin % 3 + (twin + 1) % 3]);
-    }
-
-    // The duplicate point stays out, and walking the edges finds the nearest point.
-    EXPECT_TRUE(delaunay.getNeighbors().back().empty());
-    const math::Vec2 probe{500.0F, 500.0F};
-    const auto nearest = std::min_element(points.begin(), points.end() - 1, [probe](math::Vec2 lhs, math::Vec2 rhs) { return math::Vec2::distanceSquared(lhs, probe) < math::Vec2::distanceSquared(rhs, probe); });
-    EXPECT_EQ(delaunay.findNearest(probe), static_cast<std::uint32_t>(nearest - points.begin()));
-}
-
-TEST_F(TilingTest, DelaunayHandlesCollinearAndTinyInputs) {
-    const Delaunay line({{0.0F, 0.0F}, {2.0F, 0.0F}, {1.0F, 0.0F}, {3.0F, 0.0F}});
-    EXPECT_EQ(line.getTriangleCount(), 0U);
-    EXPECT_EQ(line.getHull(), (std::vector<std::uint32_t>{0, 2, 1, 3}));
-    EXPECT_EQ(line.getNeighbors()[2], (std::vector<std::uint32_t>{0, 1}));
-
-    EXPECT_EQ(Delaunay({{1.0F, 1.0F}}).getHull().size(), 1U);
-    EXPECT_EQ(Delaunay({}).getTriangleCount(), 0U);
-    EXPECT_EQ(Delaunay({{0.0F, 0.0F}, {1.0F, 0.0F}, {0.0F, 1.0F}}).getTriangleCount(), 1U);
-
-    // Points that are not finite have no place in the sweep order, so they raise.
-    EXPECT_THROW(Delaunay({{0.0F, 0.0F}, {std::nanf(""), 1.0F}, {1.0F, 0.0F}}), std::invalid_argument);
-    EXPECT_THROW(Delaunay({{0.0F, 0.0F}, {std::numeric_limits<float>::infinity(), 1.0F}}), std::invalid_argument);
-}
-
-TEST_F(TilingTest, VoronoiCellsTileTheBoundsAroundTheirSites) {
-    const std::vector<math::Vec2> points = randomPoints(120, 5);
-    const math::Rect bounds{0.0F, 0.0F, 1000.0F, 1000.0F};
-    const Voronoi voronoi(points, bounds);
-
-    float total = 0.0F;
-    for (std::size_t index = 0; index < points.size(); ++index) {
-        const std::vector<math::Vec2>& cell = voronoi.getCells()[index];
-        ASSERT_GE(cell.size(), 3U);
-        EXPECT_TRUE(math::Geometry2D::isConvex(cell));
-        EXPECT_GT(math::Geometry2D::signedArea(cell), 0.0F);
-        EXPECT_TRUE(math::Geometry2D::contains(cell, points[index]));
-        total += math::Geometry2D::signedArea(cell);
-    }
-
-    EXPECT_NEAR(total, bounds.getArea(), 10.0F);
-
-    // Lloyd relaxation spreads the points out, so the closest pair moves apart.
-    EXPECT_GT(closestPair(Voronoi::relax(points, bounds, 5)), closestPair(points) * 2.0F);
-
-    const Voronoi single({{10.0F, 10.0F}, {10.0F, 10.0F}}, bounds);
-    EXPECT_NEAR(math::Geometry2D::signedArea(single.getCells()[0]), bounds.getArea(), 1e-3F);
-    EXPECT_TRUE(single.getCells()[1].empty());
-    EXPECT_THROW(Voronoi(points, {0.0F, 0.0F, std::numeric_limits<float>::infinity(), 10.0F}), std::invalid_argument);
-    EXPECT_THROW(Voronoi({{std::nanf(""), 0.0F}}, bounds), std::invalid_argument);
-}
-
-TEST_F(TilingTest, WaveFunctionCollapseFollowsTheRules) {
+TEST(TilingTest, WaveFunctionCollapseFollowsTheRules) {
     // Land (0), coast (1) and sea (2): land never touches sea.
     WaveFunctionCollapse::Rules rules(3);
     for (const auto direction : {WaveFunctionCollapse::Direction::Right, WaveFunctionCollapse::Direction::Down}) {
@@ -163,7 +53,7 @@ TEST_F(TilingTest, WaveFunctionCollapseFollowsTheRules) {
     EXPECT_THROW(rules.allow(0, 3, WaveFunctionCollapse::Direction::Right), std::out_of_range);
 }
 
-TEST_F(TilingTest, WaveFunctionCollapseLearnsFromASample) {
+TEST(TilingTest, WaveFunctionCollapseLearnsFromASample) {
     // Stripes of 0 1 2 across, repeating down: 0 only sits left of 1, 1 left of 2, 2 left of 0 in a periodic sample.
     spatial2d::CellGrid sample(6, 4);
     for (int y = 0; y < 4; ++y) {
@@ -193,7 +83,7 @@ TEST_F(TilingTest, WaveFunctionCollapseLearnsFromASample) {
     EXPECT_THROW((void)WaveFunctionCollapse::Rules::fromSample(negative), std::invalid_argument);
 }
 
-TEST_F(TilingTest, AutotileMasksFollowTheNeighbors) {
+TEST(TilingTest, AutotileMasksFollowTheNeighbors) {
     // A plus sign of 1 in a field of 0.
     spatial2d::CellGrid terrain(3, 3, 0);
     for (const spatial2d::Cell cell : {spatial2d::Cell{1, 0}, spatial2d::Cell{0, 1}, spatial2d::Cell{1, 1}, spatial2d::Cell{2, 1}, spatial2d::Cell{1, 2}}) {
@@ -227,7 +117,7 @@ TEST_F(TilingTest, AutotileMasksFollowTheNeighbors) {
     EXPECT_EQ((Autotile::apply8(terrain, 1)[{1, 1}]), Autotile::getBlobIndex(1 | 4 | 16 | 64));
 }
 
-TEST_F(TilingTest, WangSetsPickTilesByCornersAndEdges) {
+TEST(TilingTest, WangSetsPickTilesByCornersAndEdges) {
     // A corner set with grass (1) and water (2): tile 0 is all grass, tile 1 all water and tile 2 has water in the bottom right corner.
     tiled::WangSet corners{.kind = "corner"};
     corners.tiles = {{0, {0, 1, 0, 1, 0, 1, 0, 1}}, {1, {0, 2, 0, 2, 0, 2, 0, 2}}, {2, {0, 1, 0, 2, 0, 1, 0, 1}}, {7, {0, 1, 0, 2, 0, 1, 0, 1}}};

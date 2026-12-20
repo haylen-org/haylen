@@ -48,7 +48,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural2d.waveFunctionCollapse(options)`](#procedural2dwavefunctioncollapseoptions) | A map of tile numbers, or `nil` | [Wave Function Collapse](#wave-function-collapse) |
 | [`procedural2d.waveFunctionCollapseAsync(options)`](#procedural2dwavefunctioncollapseasyncoptions) | A promise of a map of tile numbers, or of `nil` | [Wave Function Collapse](#wave-function-collapse) |
 | [`procedural2d.waveFunctionCollapseRules(options)`](#procedural2dwavefunctioncollapserulesoptions) | The rules of a set of tiles | [WaveFunctionCollapseRules](#wavefunctioncollapserules) |
-| [`procedural2d.delaunay(points)`](#procedural2ddelaunaypoints) | A triangulation of points | [Delaunay](#delaunay) |
+| [`procedural2d.delaunay(points)`](#procedural2ddelaunaypoints) | A triangulation of points | [Delaunay2D](#delaunay2d) |
 | [`procedural2d.voronoi(points, bounds)`](#procedural2dvoronoipoints-bounds) | The Voronoi cells of points | [Triangulation and Voronoi](#triangulation-and-voronoi) |
 | [`procedural2d.voronoiAsync(points, bounds, options)`](#procedural2dvoronoiasyncpoints-bounds-options) | A promise of Voronoi cells | [Triangulation and Voronoi](#triangulation-and-voronoi) |
 | [`procedural2d.relax(points, bounds, iterations)`](#procedural2drelaxpoints-bounds-iterations) | The relaxed points | [Triangulation and Voronoi](#triangulation-and-voronoi) |
@@ -802,9 +802,9 @@ async.spawn(function()
 end)
 ```
 
-## Delaunay
+## Delaunay2D
 
-A `Delaunay` is a triangulation that [`procedural2d.delaunay`](#procedural2ddelaunaypoints) returns. Its lists count points, triangles and edges from 1. Each list is built the first time it is read, and later reads return the same table, so a loop may read them freely. Do not change these tables.
+A `Delaunay2D` is a triangulation that [`procedural2d.delaunay`](#procedural2ddelaunaypoints) returns. Its lists count points, triangles and edges from 1. Each list is built the first time it is read, and later reads return the same table, so a loop may read them freely. Do not change these tables.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -828,7 +828,7 @@ print(#mesh.points, #mesh.halfedges, #mesh.neighbors[5])
 
 ### procedural2d.delaunay(points)
 
-Returns the Delaunay triangulation of a list of points as a [`Delaunay`](#delaunay). In a Delaunay triangulation, no point lies inside the circle through the corners of any triangle, so the triangles are as wide as they can be. It is built with a sweep hull in O(n log n) time. Duplicate points stay out of the triangles, and points that all lie on one line give no triangles. A point that is not finite raises `A Delaunay triangulation needs finite points.`
+Returns the Delaunay triangulation of a list of points as a [`Delaunay2D`](#delaunay2d). In a Delaunay triangulation, no point lies inside the circle through the corners of any triangle, so the triangles are as wide as they can be. It is built with a sweep hull in O(n log n) time. Duplicate points stay out of the triangles, and points that all lie on one line give no triangles. A point that is not finite raises `A Delaunay triangulation needs finite points.`
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -964,7 +964,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `The option "<option>" of "<function>" is invalid: <reason>.` | An option has the wrong type or an unknown name, such as `The option "method" of "dungeon" is invalid: unknown value 'cave'.` or `The option "kinds" of "place" is invalid: table expected, got nil.`. |
 | `The item <n> of "<list>" of "<function>" is invalid: <reason>.` | An item of a list option, such as a layer of `layers` or a pair of `allow`, is not a table. |
 | `A ring needs an inner radius between zero and its outer radius.` | The `innerRadius` of a region is below 0 or above its `radius`. |
-| `A polygon region needs an outline with an area.` | The `polygon` of a region covers no area. |
+| `A polygon needs an outline with an area.` | The `polygon` of a region covers no area. |
 | `Only rectangle, ellipse and polygon objects have an area.` | A Tiled object of another shape was given as a region. |
 | `Unknown Tiled object shape "<shape>".` | The `shape` of an object table is not a shape of Tiled. |
 | `The "densityMap" option takes a function or a noise table.` | A map of a scatter is another type. The same message names `biome`. |
