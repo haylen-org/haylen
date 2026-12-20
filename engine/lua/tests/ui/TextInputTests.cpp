@@ -1004,6 +1004,32 @@ TEST_F(TextInputTest, BlinksTheCaretWithoutRecordingTheText) {
     EXPECT_EQ(field.getPaintRecords(), records);
 }
 
+// A selection that grows and shrinks records its own layer alone, so the text of the field never records again while the selection changes.
+TEST_F(TextInputTest, ChangesTheSelectionWithoutRecordingTheText) {
+    fixture.device().setNativeTextInput(false);
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Harbor"}]})");
+    focus(*gui, "name");
+    press(haylen::input::Key::End, 0);
+    fixture.frames(2);
+    const haylen::ui::Component& field = test::LuaUiFixture::getComponent(*gui, "name");
+    const std::uint64_t records = field.getPaintRecords();
+    ASSERT_EQ(field.getLayer(haylen::ui::PaintLayer::Selection).count<haylen::ui::DrawList::Shape>(), 0U);
+
+    press(haylen::input::Key::Left, 0, {.shift = true});
+    press(haylen::input::Key::Left, 0, {.shift = true});
+    fixture.frames(2);
+    ASSERT_EQ(getPublished().selectionStart, 4);
+    const haylen::ui::DrawList& selection = field.getLayer(haylen::ui::PaintLayer::Selection);
+    EXPECT_GT(selection.count<haylen::ui::DrawList::Shape>(), 0U);
+    EXPECT_EQ(selection.count<haylen::ui::DrawList::Text>(), 0U);
+
+    press(haylen::input::Key::Right, 0, {.shift = true});
+    fixture.frames(2);
+    EXPECT_EQ(getPublished().selectionStart, 5);
+    EXPECT_GT(field.getLayer(haylen::ui::PaintLayer::Selection).count<haylen::ui::DrawList::Shape>(), 0U);
+    EXPECT_EQ(field.getPaintRecords(), records);
+}
+
 // An anchored bar moves up with every other GUI, so its field rises above the keyboard and the lift settles there instead of growing every frame.
 TEST_F(TextInputTest, LiftsAnchoredFieldsWithTheRestOfTheInterface) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "row", "anchor": "stretchBottom", "height": 80, "children": [{"kind": "textField", "id": "message", "grow": 1}]}]})");
