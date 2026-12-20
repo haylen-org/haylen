@@ -43,6 +43,8 @@ class TreeTable final : public GridCollection {
         return direction == FocusDirection::Left || direction == FocusDirection::Right;
     }
 
+    [[nodiscard]] std::uint8_t describeCellAccessibility(const CollectionCell& cell) const override;
+
   protected:
     [[nodiscard]] bool makesItems() const noexcept override {
         return true;

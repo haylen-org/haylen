@@ -249,6 +249,11 @@ class Collection : public Component {
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
+    // Returns the states that a kind adds to the element of an interactive cell besides its selection, such as the open rows of a tree table.
+    [[nodiscard]] virtual std::uint8_t describeCellAccessibility(const CollectionCell&) const {
+        return 0;
+    }
+
     // The list keeps the pointer from what lies under it, and a finger drags its items along its axis while they are longer than the list.
     [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {
         return PointerCoverage::Block;
@@ -337,6 +342,9 @@ class Collection : public Component {
 
   private:
     friend class Context;
+
+    // The ImGui label of the focus target of an interactive cell, which the element of the cell reaches too.
+    static constexpr std::string_view kCellTarget = "##cell";
 
     // A part of the content kept in place while the items or their sizes change: an item and how far its start lies from the start of the view, or the end of the content.
     struct Hold {

@@ -21,6 +21,7 @@
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -1732,11 +1733,22 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
         const Context::EventRedirect redirect(context, *this, cell);
         focus.enterCell(*this, cell.item);
 
-        if (cell.type.isInteractive() && !cell.item.empty()) {
+        // An interactive cell is one element for screen readers, which reads the texts of its parts as its label and reaches the target of the cell.
+        const bool interactive = cell.type.isInteractive() && !cell.item.empty();
+        AccessibilityTree& accessibility = context.getAccessibility();
+        if (interactive) {
             clicked = drawInteractive(context, cell, rect);
+            const bool chosen = selection != Selection::None && selected[index] != 0;
+            const auto states = static_cast<std::uint8_t>((chosen ? platform::AccessibilityElement::Selected : 0) | describeCellAccessibility(cell));
+            const ImGuiID target = ImGui::GetID(kCellTarget.data(), kCellTarget.data() + kCellTarget.size());
+            accessibility.beginMerged(context, target, rect, platform::AccessibilityElement::Role::Button, states);
         }
 
         drawFaded(context, cell, rect);
+        if (interactive) {
+            accessibility.endMerged();
+        }
+
         focus.leaveCell();
     }
 
@@ -1790,7 +1802,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
 // The cell paints the surface of its state and what its kind paints behind its parts, and returns whether it was clicked, which a press that picks up or drops a carried item or that its kind takes is not.
 bool Collection::drawInteractive(Context& context, CollectionCell& cell, const math::Rect& rect) {
     const float radius = context.getMetric(Theme::Metric::CellRadius);
-    const Widgets::Interaction state = Widgets::interact(context, rect, radius, "##cell");
+    const Widgets::Interaction state = Widgets::interact(context, rect, radius, kCellTarget);
     const ImGuiID item = state.id;
     const bool chosen = selection != Selection::None && selected[cell.index] != 0;
 

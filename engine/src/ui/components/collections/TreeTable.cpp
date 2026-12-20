@@ -6,6 +6,7 @@
 
 #include <imgui.h>
 
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/PropertyReader.hpp"
@@ -214,6 +215,13 @@ void TreeTable::addRows(const std::vector<Item>& branch, std::uint16_t depth, st
 // The arrow of a row lies in the last level of the room before its first column.
 math::Rect TreeTable::getArrow(Context& context, const math::Rect& rect, std::uint16_t depth) const {
     return context.mirror({rect.x + indent * static_cast<float>(depth), rect.y, indent, rect.height}, rect);
+}
+
+// A screen reader reads the row of an open item as expanded.
+std::uint8_t TreeTable::describeCellAccessibility(const CollectionCell& cell) const {
+    const std::size_t index = cell.getIndex();
+    const bool open = index < rows.size() && rows[index].parent && rows[index].open;
+    return open ? platform::AccessibilityElement::Expanded : 0;
 }
 
 bool TreeTable::takePress(Context& context, std::size_t index, const math::Rect& rect, std::optional<math::Vec2> point) {
