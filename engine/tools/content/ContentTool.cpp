@@ -136,7 +136,7 @@ ContentTool::ContentTool(std::ostream& standardOutput, std::ostream& errorOutput
 int ContentTool::run(std::span<const std::string> arguments) {
     try {
         if (arguments.empty()) {
-            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\" or \"shaders\".");
+            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\", \"shaders\" or \"features\".");
         }
 
         const std::string& command = arguments.front();
@@ -165,8 +165,10 @@ int ContentTool::run(std::span<const std::string> arguments) {
             runFracture(rest);
         } else if (command == "shaders") {
             runShaders(rest);
+        } else if (command == "features") {
+            runFeatures(rest);
         } else {
-            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\" and \"shaders\".");
+            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\", \"shaders\" and \"features\".");
         }
 
         return 0;
@@ -450,6 +452,14 @@ void ContentTool::runFracture(Arguments& arguments) {
     output << std::format("Wrote the pieces into \"{}\".\n", target);
 }
 
+// The folder is the source of the app, which holds no plugin that comes from a path or a repository, so only its `haylen.json` is read.
+graphics3d::Features3D ContentTool::readFeatures(const std::filesystem::path& app) {
+    const std::unique_ptr<io::Package> source = io::Package::openDirectory(app);
+    const core::Json document = core::JsonValidator::parse(source->readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const core::AppConfig config = core::AppConfig::fromJson(document, lua::Application::kSections);
+    return graphics3d::Features3D::readSection(config.graphics3d);
+}
+
 // Writes the shader packages of 3D of an app from those of the SDK by the features of 3D that its `haylen.json` declares, or only measures them without "--output", and prints each package with the variants and the bytes it keeps, as JSON with "--json".
 void ContentTool::runShaders(Arguments& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
@@ -458,11 +468,7 @@ void ContentTool::runShaders(Arguments& arguments) {
     const bool json = arguments.takeFlag("json");
     arguments.finish();
 
-    // The folder is the source of the app, which holds no plugin that comes from a path or a repository, so only its `haylen.json` is read.
-    const std::unique_ptr<io::Package> source = io::Package::openDirectory(app);
-    const core::Json document = core::JsonValidator::parse(source->readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
-    const core::AppConfig config = core::AppConfig::fromJson(document, lua::Application::kSections);
-    const graphics3d::Features3D features = graphics3d::Features3D::readSection(config.graphics3d);
+    const graphics3d::Features3D features = readFeatures(app);
     const std::vector<ShaderStripper::Package> packages = ShaderStripper::strip(sdk, features, target);
     core::Json report = core::Json::array();
     std::uint64_t bytes = 0;
@@ -483,6 +489,32 @@ void ContentTool::runShaders(Arguments& arguments) {
     }
 
     output << std::format("The shaders of 3D of the app take {} of {} bytes.\n", bytes, fullBytes);
+}
+
+// Prints whether an app draws in 3D and the features of the shaders of 3D that the features of its `haylen.json` leave out, which the compiler of its surface and raw shaders takes, as JSON with "--json".
+void ContentTool::runFeatures(Arguments& arguments) {
+    const std::filesystem::path app = arguments.takeOption("app");
+    const bool json = arguments.takeFlag("json");
+    arguments.finish();
+
+    const graphics3d::Features3D features = readFeatures(app);
+    const std::vector<std::string_view> leftOut = features.getLeftOutShaderFeatures();
+    if (json) {
+        core::Json names = core::Json::array();
+        for (const std::string_view feature : leftOut) {
+            names.push_back(std::string(feature));
+        }
+
+        output << core::Json{{"declared", features.isDeclared()}, {"draws3d", features.hasAny()}, {"leftOut", names}}.dump() << '\n';
+        return;
+    }
+
+    if (!features.hasAny()) {
+        output << "The app draws nothing in 3D.\n";
+        return;
+    }
+
+    output << std::format("The app leaves out {} of the {} features of the shaders of 3D.\n", leftOut.size(), graphics3d::Features3D::kShaderFeatures.size());
 }
 
 void ContentTool::runBootstrap(Arguments& arguments) {

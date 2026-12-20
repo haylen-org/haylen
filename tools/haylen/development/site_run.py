@@ -1,6 +1,7 @@
 import webbrowser
 from pathlib import Path
 
+from haylen.content.content_tool import ContentTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -41,7 +42,8 @@ class SiteRun:
             return self
 
         manifest = DevelopmentServer.archive_manifest(self.site / SiteRun.ARCHIVE)
-        development = DevelopmentServer(self.context, self.product.prepared.product.package, manifest, self.product.prepared.product.primary.sdk)
+        resolved = self.product.prepared.product
+        development = DevelopmentServer(self.context, resolved.package, manifest, ContentTool(self.context, resolved.content_tool), resolved.primary.sdk)
         server = SiteServer(self.site, self.launch.host, self.launch.port, coep, coop, development)
         try:
             # Only an app that runs Lua has a debugger, of its Lua.

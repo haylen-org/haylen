@@ -204,6 +204,29 @@ TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput
     EXPECT_EQ(written, measured.at("bytes").get<std::uint64_t>());
 }
 
+// The features of the shaders of 3D that an app leaves out are those that no feature of its `haylen.json` keeps, none for an app without the key, and an app with an empty list draws nothing in 3D.
+TEST_F(ContentToolTest, TellsTheFeaturesOfTheShadersOf3DThatAnAppLeavesOut) {
+    // clang-format off
+    const auto features = [&](const std::string& section) {
+        app.write("haylen.json", R"({"name": "Tool Test")" + section + "}");
+        EXPECT_EQ(run({"features", "--app", app.getPath().generic_string(), "--json"}), 0) << errors.str();
+        return haylen::core::Json::parse(output.str());
+    };
+    // clang-format on
+
+    const haylen::core::Json undeclared = features("");
+    EXPECT_FALSE(undeclared.at("declared").get<bool>());
+    EXPECT_TRUE(undeclared.at("draws3d").get<bool>());
+    EXPECT_TRUE(undeclared.at("leftOut").empty());
+
+    const haylen::core::Json shadows = features(R"(, "graphics3d": {"features": ["shadows", "screenEffects"]})");
+    EXPECT_TRUE(shadows.at("draws3d").get<bool>());
+    const std::vector<std::string> leftOut = shadows.at("leftOut").get<std::vector<std::string>>();
+    EXPECT_EQ(leftOut, (std::vector<std::string>{"additive", "color", "logdepth", "maps", "mask", "moments", "morph", "outline", "pcss", "reveal", "skin", "tangent", "transmission"}));
+
+    EXPECT_FALSE(features(R"(, "graphics3d": {"features": []})").at("draws3d").get<bool>());
+}
+
 // The source folder of an app lacks the plugins that come from a path or a repository, which only the staged package holds, and the shaders of 3D need only its `haylen.json`.
 TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppWhosePluginsComeFromElsewhere) {
     app.write("haylen.json", R"({"name": "Tool Test", "graphics3d": {"features": []}, "plugins": {"near": {"path": "../near"}, "far": {"git": "https://example.com/far.git", "ref": "main"}}})");

@@ -10,6 +10,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import BinaryIO
 
+from haylen.content.content_tool import ContentTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.repository import Repository
@@ -43,8 +44,10 @@ class DevelopmentServer:
     WATCH_SECONDS = 0.5
     BACKUP_SUFFIXES = (".swp", ".swo", ".swx", ".tmp", ".bak", ".orig")
 
-    def __init__(self, context: ToolingContext, layout: PackageLayout, manifest: Mapping[str, str], sdk: SelectedSdk | None = None) -> None:
+    def __init__(self, context: ToolingContext, layout: PackageLayout, manifest: Mapping[str, str], content_tool: ContentTool, sdk: SelectedSdk | None = None) -> None:
         self.context = context
+        # The content tool of this machine, which reads the features of 3D of the app that its shaders of 3D follow.
+        self.content_tool = content_tool
         # The SDK of the target of the app, whose shader tool of a port the shaders that the server compiles take, or none for a player that downloads the package.
         self.sdk = sdk
         self.terminal = context.terminal
@@ -252,7 +255,7 @@ class DevelopmentServer:
 
     def compile_shaders(self) -> None:
         try:
-            AppShaders(self.context, self.sdk).update(self.folder)
+            AppShaders(self.context, self.content_tool.shader_features(self.folder), self.sdk).update(self.folder)
         except HaylenError as error:
             self.terminal.error(error.message, error.details)
             message = {"type": "shaderError", "path": "content/shaders", "message": f"{error.message} {error.details}".strip()}

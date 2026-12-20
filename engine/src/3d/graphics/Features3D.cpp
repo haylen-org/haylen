@@ -69,6 +69,17 @@ bool Features3D::keeps(const ShaderFeature& feature) const noexcept {
     return false;
 }
 
+std::vector<std::string_view> Features3D::getLeftOutShaderFeatures() const {
+    std::vector<std::string_view> leftOut;
+    for (const ShaderFeature& feature : kShaderFeatures) {
+        if (!keeps(feature)) {
+            leftOut.push_back(feature.name);
+        }
+    }
+
+    return leftOut;
+}
+
 std::optional<std::string_view> Features3D::findMissing(std::span<const std::string_view> shaderFeatures) const noexcept {
     if (!hasAny()) {
         return std::string_view();

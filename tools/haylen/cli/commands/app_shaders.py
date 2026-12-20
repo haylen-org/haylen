@@ -19,7 +19,8 @@ class AppShadersCommand(Command):
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)
         sources = AppShaders.sources(folder)
-        compiled = AppShaders(session.context).update(folder, arguments.force)
+        features = session.pipeline.content_tool().shader_features(folder)
+        compiled = AppShaders(session.context, features).update(folder, arguments.force)
         if not sources:
             session.terminal.info(f"The app `{Repository.shown(folder)}` has no shaders under `{Repository.shown(folder / 'content' / 'shaders')}`.")
         elif not compiled:

@@ -16,11 +16,12 @@
 #include "content/KeyStore.hpp"
 #include "content/ReleaseInspector.hpp"
 #include "content/format/Manifest.hpp"
+#include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 
 namespace haylen::content {
 
-// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, inspect, compare, publish and compact their protected releases with the format library of the engine, and to bake the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
+// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, inspect, compare, publish and compact their protected releases with the format library of the engine, to tell the features of the shaders of 3D that an app leaves out, and to bake the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
 class ContentTool final {
   public:
     ContentTool(std::ostream& output, std::ostream& errors);
@@ -68,6 +69,7 @@ class ContentTool final {
     void runCollision(Arguments& arguments);
     void runFracture(Arguments& arguments);
     void runShaders(Arguments& arguments);
+    void runFeatures(Arguments& arguments);
 
     void printKeys(const KeyStore& store);
     void printDomain(const ReleaseInspector::Domain& domain, bool chunks);
@@ -77,6 +79,7 @@ class ContentTool final {
 
     // The delivery rules of the app folder, with the rules that name preload groups replaced by the entries of the groups.
     [[nodiscard]] static core::AppConfig::Content readDeliveryRules(const std::filesystem::path& app);
+    [[nodiscard]] static graphics3d::Features3D readFeatures(const std::filesystem::path& app);
     // A failure of the file system in plain words, with the path it concerns and the reason of the system, without the name of the operation of the standard library.
     [[nodiscard]] static std::string describeFileSystem(const std::filesystem::filesystem_error& error);
     [[nodiscard]] static std::string_view getKindName(Catalog::Kind kind) noexcept;

@@ -2,6 +2,7 @@ import contextlib
 import functools
 from pathlib import Path
 
+from haylen.content.content_tool import ContentTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -20,11 +21,12 @@ from haylen.shaders.app_shaders import AppShaders
 class PackageServer:
     """Serves the zip of the package of a Lua app and its development server on one port of the local network, both behind the token of the run, for a player on another device that downloads the package and plays it in development with the option `developmentServer` of `haylen.launch`. The manifest of the development server holds the files of the zip, so a player that downloaded it catches up on what changed since."""
 
-    def __init__(self, context: ToolingContext, folder: Path, host: str, port: int) -> None:
+    def __init__(self, context: ToolingContext, folder: Path, host: str, port: int, content_tool: ContentTool) -> None:
         self.context = context
         self.folder = folder
         self.host = host
         self.port = port
+        self.content_tool = content_tool
 
     def serve(self) -> dict[str, str]:
         """Packages the app, prints the address of its zip with the keys of the run, and serves until the key "q" or Ctrl+C stops it. It returns the address of the zip."""
@@ -33,11 +35,11 @@ class PackageServer:
             shown = Repository.shown(self.folder)
             raise DevelopmentError(f'The app `{shown}` is a C++ app, which has no package to serve. Run it with "haylen app run {shown}".')
 
-        AppShaders(self.context).update(app.folder)
+        AppShaders(self.context, self.content_tool.shader_features(app.folder)).update(app.folder)
         layout = DevelopmentServer.read_layout(self.context, app.folder)
         archive = ProductFolders.app_folder(app.folder) / "served" / "app.zip"
         layout.zip(archive)
-        development = DevelopmentServer(self.context, layout, DevelopmentServer.archive_manifest(archive))
+        development = DevelopmentServer(self.context, layout, DevelopmentServer.archive_manifest(archive), self.content_tool)
 
         address = DevelopmentAddress.of(DevelopmentReach.NETWORK, self.host)
         handler = functools.partial(PackageHandler, development=development, archive=archive, development_address=address.websocket(self.port, development.token))

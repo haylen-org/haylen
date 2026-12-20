@@ -7,7 +7,7 @@ from haylen.core.tooling_context import ToolingContext
 
 
 class RecordingContentTool(ContentTool):
-    """A content tool of the tests that records every command and writes what the real tool leaves behind: the keys of `keys create`, a release with its manifests and a shard for `build`, the shipped part and the folder of each pack of `packs` for `stage`, and the bootstrap source for `bootstrap`."""
+    """A content tool of the tests that records every command and writes what the real tool leaves behind: the keys of `keys create`, a release with its manifests and a shard for `build`, the shipped part and the folder of each pack of `packs` for `stage`, and the bootstrap source for `bootstrap`, and that answers `features` as for an app without the key of the features of 3D."""
 
     BOOTSTRAP = b"// The bootstrap of the tests.\n"
 
@@ -46,5 +46,8 @@ class RecordingContentTool(ContentTool):
             output.write_bytes(RecordingContentTool.BOOTSTRAP)
 
     def capture(self, arguments: Sequence[object]) -> str:
-        self.commands.append([str(argument) for argument in arguments])
+        command = [str(argument) for argument in arguments]
+        self.commands.append(command)
+        if command[0] == "features":
+            return json.dumps({"declared": False, "draws3d": True, "leftOut": []})
         return "The report of the tool.\n"
