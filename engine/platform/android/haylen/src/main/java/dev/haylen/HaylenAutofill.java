@@ -43,24 +43,25 @@ final class HaylenAutofill extends View {
     private static final int CONTENT_NEW_PASSWORD = 3;
     private static final int CONTENT_CREDIT_CARD_SECURITY_CODE = 16;
 
-    // A field on the screen, with its place in pixels of the window.
+    // A field on the screen, with its place in pixels of the window and its current text.
     private static final class Field {
         final long id;
         final int virtualId;
         final int contentType;
         final Rect bounds;
+        String text;
 
-        Field(long id, int virtualId, int contentType, Rect bounds) {
+        Field(long id, int virtualId, int contentType, Rect bounds, String text) {
             this.id = id;
             this.virtualId = virtualId;
             this.contentType = contentType;
             this.bounds = bounds;
+            this.text = text;
         }
     }
 
     private final AutofillManager manager;
     private final Map<Long, Integer> virtualIds = new HashMap<>();
-    private final Map<Long, String> texts = new HashMap<>();
     private final List<Field> fields = new ArrayList<>();
     private Field editing;
 
@@ -116,22 +117,24 @@ final class HaylenAutofill extends View {
         fields.add(field);
         if (editing == null) {
             editing = field;
-            texts.put(id, value.optString("text"));
             manager.notifyViewEntered(this, field.virtualId, toScreen(field.bounds));
             return;
         }
 
+        String previous = editing.text;
         editing = field;
-        changed(id, value.optString("text"));
+        if (!field.text.equals(previous)) {
+            manager.notifyValueChanged(this, field.virtualId, AutofillValue.forText(field.text));
+        }
     }
 
     // Takes what the person typed into the field that edits, so the service keeps it once the form is sent.
     void changed(long id, String text) {
-        if (editing == null || editing.id != id || text.equals(texts.get(id))) {
+        if (editing == null || editing.id != id || text.equals(editing.text)) {
             return;
         }
 
-        texts.put(id, text);
+        editing.text = text;
         manager.notifyValueChanged(this, editing.virtualId, AutofillValue.forText(text));
     }
 
@@ -160,7 +163,7 @@ final class HaylenAutofill extends View {
             child.setAutofillId(structure.getAutofillId(), field.virtualId);
             child.setClassName("android.widget.EditText");
             child.setAutofillType(AUTOFILL_TYPE_TEXT);
-            child.setAutofillValue(AutofillValue.forText(texts.getOrDefault(field.id, "")));
+            child.setAutofillValue(AutofillValue.forText(field.text));
             child.setDataIsSensitive(secret);
             child.setInputType(secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_CLASS_TEXT);
             child.setDimens(field.bounds.left, field.bounds.top, 0, 0, field.bounds.width(), field.bounds.height());
@@ -185,7 +188,7 @@ final class HaylenAutofill extends View {
             }
 
             String text = value.getTextValue().toString();
-            texts.put(field.id, text);
+            field.text = text;
             nativeTextAutofilled(field.id, text.getBytes(StandardCharsets.UTF_8));
         }
     }
@@ -210,7 +213,7 @@ final class HaylenAutofill extends View {
         int contentType = Math.max(0, Math.min(value.optInt("contentType"), HINTS.length - 1));
         int x = value.optInt("x");
         int y = value.optInt("y");
-        return new Field(id, virtualId, contentType, new Rect(x, y, x + value.optInt("width"), y + value.optInt("height")));
+        return new Field(id, virtualId, contentType, new Rect(x, y, x + value.optInt("width"), y + value.optInt("height")), value.optString("text"));
     }
 
     private static Field find(List<Field> list, long id) {
