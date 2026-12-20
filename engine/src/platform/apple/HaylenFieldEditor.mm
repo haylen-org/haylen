@@ -145,17 +145,24 @@ using haylen::platform::TextInput;
     return nil;
 }
 
-// The items take the titles of the commands from the main menu of the app, and the menu opens once the frame that asked for it ended, since AppKit tracks a menu in a loop of its own, in which the app goes on playing its frames.
+// The items take the titles of the commands from the main menu of the app, and the menu opens once the frame that asked for it ended, since AppKit tracks a menu in a loop of its own, in which the app goes on playing its frames. Paste stays the action of AppKit on this view, which pastes into the field that edits, since AppKit reads the pasteboard without asking the person only for a paste that the person started, so the menu shows only for that field.
 - (BOOL)showMenu:(std::uint64_t)edited target:(const haylen::math::Rect&)target commands:(std::span<const TextInput::EditCommand>)commands {
+    NSWindow* window = (__bridge NSWindow*)haylen::platform::NativeWindow::getHandle();
+    if (edited != field || window.firstResponder != self) {
+        return NO;
+    }
+
     NSMenu* shown = [[NSMenu alloc] initWithTitle:@""];
     shown.autoenablesItems = NO;
     for (const TextInput::EditCommand command : commands) {
-        NSMenuItem* main = [HaylenFieldEditor findItem:AppleTextInput::getSelector(command) in:NSApp.mainMenu];
+        const SEL action = AppleTextInput::getSelector(command);
+        NSMenuItem* main = [HaylenFieldEditor findItem:action in:NSApp.mainMenu];
         if (main == nil) {
             return NO;
         }
 
-        NSMenuItem* item = [[NSMenuItem alloc] initWithTitle:main.title action:@selector(pickCommand:) keyEquivalent:@""];
+        const bool pastes = command == TextInput::EditCommand::Paste;
+        NSMenuItem* item = [[NSMenuItem alloc] initWithTitle:main.title action:pastes ? action : @selector(pickCommand:) keyEquivalent:@""];
         item.target = self;
         item.tag = static_cast<NSInteger>(command);
         [shown addItem:item];
@@ -166,7 +173,6 @@ using haylen::platform::TextInput;
     menuField = edited;
 
     // The view of the app counts from the bottom left, and the menu opens under the target.
-    NSWindow* window = (__bridge NSWindow*)haylen::platform::NativeWindow::getHandle();
     NSView* host = window.contentView;
     const CGRect bounds = AppleTextInput::toPoints(target);
     const NSPoint location = NSMakePoint(bounds.origin.x, host.bounds.size.height - bounds.origin.y - bounds.size.height);

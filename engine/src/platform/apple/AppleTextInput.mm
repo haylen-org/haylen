@@ -54,7 +54,7 @@ void AppleTextInput::submitForm(std::uint64_t form) {
 #if TARGET_OS_OSX
 void AppleTextInput::showEditMenu(std::uint64_t field, const math::Rect& target, std::span<const EditCommand> commands) {
     if (![editor showMenu:field target:target commands:commands]) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The main menu of the app has no item of a command of the edit menu, whose title the menu takes, so the UI shows its own.");
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "AppKit shows the edit menu only for the field that edits, with the titles of the items of the main menu of the app, so the UI shows its own for this field or for a command that the main menu lacks.");
     }
 }
 
