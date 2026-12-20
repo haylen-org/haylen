@@ -17,14 +17,14 @@ void TiledModule::install(haylen::core::Engine& engine, lua_State* L) {
 
     // clang-format off
     AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
-    assets.registerPusher("tiled", [](lua_State* state, const std::shared_ptr<void>& asset) {
-        lua::tiled::TiledBinding::pushMap(state, std::static_pointer_cast<haylen::tiled::Map>(asset));
+    assets.addPusher<std::shared_ptr<haylen::tiled::Map>>("tiled", [](lua_State* state, const std::shared_ptr<haylen::tiled::Map>& asset) {
+        lua::tiled::TiledBinding::pushMap(state, asset);
     });
-    assets.registerPusher("tiledRules", [](lua_State* state, const std::shared_ptr<void>& asset) {
-        lua::tiled::TiledBinding::pushAutoMapper(state, std::static_pointer_cast<haylen::tiled::AutoMapper>(asset));
+    assets.addPusher<std::shared_ptr<haylen::tiled::AutoMapper>>("tiledRules", [](lua_State* state, const std::shared_ptr<haylen::tiled::AutoMapper>& asset) {
+        lua::tiled::TiledBinding::pushAutoMapper(state, asset);
     });
-    assets.registerPusher("tiledWorld", [](lua_State* state, const std::shared_ptr<void>& asset) {
-        lua::tiled::TiledBinding::pushWorld(state, *std::static_pointer_cast<haylen::tiled::World>(asset));
+    assets.addPusher<std::shared_ptr<haylen::tiled::World>>("tiledWorld", [](lua_State* state, const std::shared_ptr<haylen::tiled::World>& asset) {
+        lua::tiled::TiledBinding::pushWorld(state, *asset);
     });
     // clang-format on
 }

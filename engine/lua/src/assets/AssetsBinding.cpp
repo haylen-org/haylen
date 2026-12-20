@@ -33,6 +33,10 @@ haylen::assets::Manager& AssetsBinding::getAssets(lua_State* L) {
     return lua::Runtime::getEngine(L).getAssets();
 }
 
+const lua::modules::AssetsModule& AssetsBinding::getForms(lua_State* L) {
+    return lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>();
+}
+
 haylen::core::Json AssetsBinding::readOptions(lua_State* L, int index) {
     if (lua_isnoneornil(L, index)) {
         return haylen::core::Json::object();
@@ -144,30 +148,15 @@ int AssetsBinding::list(lua_State* L) {
 int AssetsBinding::load(lua_State* L) {
     const std::string path = lua::Stack::read<std::string>(L, 1);
     const std::string type = readType(L, 2, path);
-    const std::shared_ptr<void> asset = getAssets(L).load(type, path, readOptions(L, 3));
-    lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>().pushAsset(L, type, asset);
+    getForms(L).load(L, type, path, readOptions(L, 3));
     return 1;
 }
 
 // Returns a promise that resolves with the asset, for use with `:await()` inside `async.run` or `async.spawn`.
 int AssetsBinding::loadAsync(lua_State* L) {
-    haylen::core::Engine& owner = lua::Runtime::getEngine(L);
     const std::string path = lua::Stack::read<std::string>(L, 1);
     const std::string type = readType(L, 2, path);
-    auto promise = std::make_shared<varn::async::Promise>(owner.getService<lua::ScriptPlugin>().getRuntime());
-
-    // clang-format off
-    owner.getAssets().loadAsync(type, path, [promise, type, plugin = &owner.getService<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>()](std::shared_ptr<void> asset, std::string error) {
-        if (!asset) {
-            promise->reject(error);
-            return;
-        }
-
-        promise->resolveCustom([plugin, type, asset](lua_State* state) { plugin->pushAsset(state, type, asset); });
-    }, readOptions(L, 3));
-    // clang-format on
-
-    varn::async::Promise::push(L, promise);
+    getForms(L).loadAsync(L, type, path, readOptions(L, 3));
     return 1;
 }
 
