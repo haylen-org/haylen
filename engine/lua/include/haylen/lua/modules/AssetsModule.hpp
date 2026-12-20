@@ -46,10 +46,10 @@ class AssetsModule final : public Module {
                 const std::uint64_t id = ++lastLoad;
                 const haylen::assets::Handle<T> handle = assets.loadAsync<T>(name, path, {.options = options});
                 loading.insert_or_assign(id, std::make_shared<const haylen::assets::Handle<T>>(handle));
-                handle.onDone([this, id, push, promise](const haylen::assets::Handle<T>& done) {
+                handle.onDone([this, id, push, promise, loaded = std::string(path)](const haylen::assets::Handle<T>& done) {
                     loading.erase(id);
                     if (const haylen::assets::LoadError* error = done.getError()) {
-                        promise.reject(error->what());
+                        reject(promise, *error, loaded);
                         return;
                     }
 
@@ -65,6 +65,9 @@ class AssetsModule final : public Module {
     void loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options) const;
 
   private:
+    // Rejects with the one failure shape, whose code is the name of the problem and whose data holds the path of the asset, and a cancellation that the app asked for never stops the app.
+    static void reject(const Promise& promise, const haylen::assets::LoadError& error, const std::string& path);
+
     // How the assets of one type reach Lua, through the typed loads of the value that the type hands out.
     struct Form {
         std::function<void(lua_State*, haylen::assets::Manager&, std::string_view, std::string_view, const haylen::core::Json&)> load;

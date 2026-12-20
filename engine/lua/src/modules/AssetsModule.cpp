@@ -1,11 +1,13 @@
 #include "haylen/lua/modules/AssetsModule.hpp"
 
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "assets/AssetsBinding.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -37,6 +39,21 @@ AssetsModule::AssetsModule() {
 
 void AssetsModule::install(haylen::core::Engine&, lua_State* L) {
     lua::assets::AssetsBinding::install(L);
+}
+
+void AssetsModule::reject(const Promise& promise, const haylen::assets::LoadError& error, const std::string& path) {
+    const haylen::assets::LoadError::Problem problem = error.getProblem();
+    Promise::Failure failure{
+        .code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(problem)),
+        .message = error.what(),
+        .data = {{"path", path}},
+    };
+    if (problem == haylen::assets::LoadError::Problem::Cancelled) {
+        promise.rejectHandled(std::move(failure));
+        return;
+    }
+
+    promise.reject(std::move(failure));
 }
 
 void AssetsModule::addForm(std::string type, Form form) {
