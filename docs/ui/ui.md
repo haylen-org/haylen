@@ -1377,7 +1377,7 @@ The engine ships 68 component kinds, and `ui.kinds()` lists them. This table gro
 | [Buttons](../lua-api/ui.md#buttons) | `button` (variants `default`, `primary`, `destructive`, `toolbar`, `icon` and `link`), `imageButton`, `chip`, `menuButton` |
 | [Choices](../lua-api/ui.md#choices) | `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl` |
 | [Inputs](../lua-api/ui.md#inputs) | `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `colorField`, `keyCapture` |
-| [Indicators](../lua-api/ui.md#indicators) | `badge`, `statusIndicator`, `busyIndicator`, `progress`, `circularProgress`, `chart` (lines and bars of series of numbers), `icon`, `image`, `avatar` |
+| [Indicators](../lua-api/ui.md#indicators) | `badge`, `statusIndicator`, `busyIndicator`, `progress`, `circularProgress`, `chart` (lines, areas, bars, points and histograms of series of numbers), `icon`, `image`, `avatar` |
 | [Lists and grids](../lua-api/ui.md#lists-and-grids) | `list` (with draggable rows), `tree`, `table`, `slotGrid`, `collection` (any number of items of several types, as [long lists](#long-lists) explains), `dataGrid` and `treeTable` (rows of values under a header of columns, as [data grids and tree tables](#data-grids-and-tree-tables) explains) |
 | [Tools](../lua-api/ui.md#tools) | `timeline` (clips and keys along tracks of time under a playhead, as the [tools guide](tools.md#timelines) explains), `commandPalette` (a field that finds commands by a few of their letters and runs them, as the [tools guide](tools.md#command-palettes) explains) |
 | [Settings](../lua-api/ui.md#settings) | `settingsForm`, `settingsRow`, `settingsActions` |
