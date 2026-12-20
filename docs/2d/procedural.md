@@ -454,4 +454,4 @@ As a rule, run a generation on the frame when it is small and happens once, such
 
 ## C++
 
-The C++ types live in `haylen/2d/procedural/` in the namespace `haylen::procedural2d`: `Region`, `Scatter`, `Placement`, `CellularAutomaton`, `DrunkardWalk`, `Dungeon`, `Maze`, `WaveFunctionCollapse`, `Delaunay`, `Voronoi` and `Autotile`.
+The C++ types live in `haylen/2d/procedural/` in the namespace `haylen::procedural2d`: `Region`, `Scatter`, `Placement`, `CellularAutomaton`, `DrunkardWalk`, `Dungeon`, `Maze`, `WaveFunctionCollapse` and `Autotile`. The Delaunay triangulation, the Voronoi diagram and the even sampling of a polygon that a region uses are math of their own, `Delaunay2D`, `Voronoi2D` and `PolygonSampler2D` of `haylen/math/` in the namespace `haylen::math`, which the fracture of 2D physics uses too.

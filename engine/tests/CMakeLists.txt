@@ -237,6 +237,7 @@ set(HAYLEN_TEST_SOURCES
   math/MathTests.cpp
   math/MatrixTests.cpp
   math/Noise3DTests.cpp
+  math/PolygonSampler2DTests.cpp
   math/PolygonTests.cpp
   math/ProceduralTests.cpp
   math/QuatTests.cpp
@@ -250,6 +251,7 @@ set(HAYLEN_TEST_SOURCES
   math/TriangulatorTests.cpp
   math/UtilityTests.cpp
   math/Vec3Tests.cpp
+  math/Voronoi2DTests.cpp
   math/VectorTests.cpp
   net/NetRedrawTests.cpp
   net/WebSocketTests.cpp

@@ -64,27 +64,6 @@ TEST_F(Procedural2DTest, ScatterCountsMatchTheAreaTimesTheDensity) {
     EXPECT_NEAR(regions[3].getArea(), 240000.0F, 1.0F);
 }
 
-TEST_F(Procedural2DTest, RandomPolygonPointsAreUniform) {
-    // A square with a square hole in its right half: points must avoid the hole and fill both halves evenly.
-    const std::vector<std::vector<math::Vec2>> shape{
-        {{0.0F, 0.0F}, {200.0F, 0.0F}, {200.0F, 100.0F}, {0.0F, 100.0F}},
-        {{120.0F, 20.0F}, {120.0F, 80.0F}, {180.0F, 80.0F}, {180.0F, 20.0F}},
-    };
-    const Region region = Region::polygon(shape);
-    EXPECT_NEAR(region.getArea(), 20000.0F - 3600.0F, 1.0F);
-
-    math::Random random(8);
-    int left = 0;
-    for (int sample = 0; sample < 20000; ++sample) {
-        const math::Vec2 point = region.getRandomPoint(random);
-        ASSERT_TRUE(region.contains(point));
-        left += point.x < 100.0F ? 1 : 0;
-    }
-
-    EXPECT_NEAR(static_cast<float>(left) / 20000.0F, 10000.0F / 16400.0F, 0.02F);
-    EXPECT_THROW((void)Region::polygon(std::vector<std::vector<math::Vec2>>{{{0.0F, 0.0F}, {1.0F, 1.0F}, {2.0F, 2.0F}}}), std::invalid_argument);
-}
-
 TEST_F(Procedural2DTest, ScatterMethodsExclusionsAndWeights) {
     const Region area = Region::rect({0.0F, 0.0F, 400.0F, 400.0F});
     math::Random random(12);

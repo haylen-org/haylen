@@ -183,14 +183,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/World.cpp
   src/2d/procedural/Autotile.cpp
   src/2d/procedural/CellularAutomaton.cpp
-  src/2d/procedural/Delaunay.cpp
   src/2d/procedural/DrunkardWalk.cpp
   src/2d/procedural/Dungeon.cpp
   src/2d/procedural/Maze.cpp
   src/2d/procedural/Placement.cpp
   src/2d/procedural/Region.cpp
   src/2d/procedural/Scatter.cpp
-  src/2d/procedural/Voronoi.cpp
   src/2d/procedural/WaveFunctionCollapse.cpp
   src/2d/spatial/AabbTree.cpp
   src/2d/spatial/Bresenham.cpp
@@ -672,6 +670,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/ColorSpace.cpp
   src/math/DualQuat.cpp
   src/math/Cylindrical.cpp
+  src/math/Delaunay2D.cpp
   src/math/Easing.cpp
   src/math/EasingCurve.cpp
   src/math/Frustum.cpp
@@ -702,6 +701,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/PoissonDisk2D.cpp
   src/math/PoissonDisk3D.cpp
   src/math/Polygon.cpp
+  src/math/PolygonSampler2D.cpp
   src/math/Quat.cpp
   src/math/Random.cpp
   src/math/Ray3D.cpp
@@ -717,6 +717,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Transform3D.cpp
   src/math/Triangle.cpp
   src/math/Triangulator.cpp
+  src/math/Voronoi2D.cpp
   src/math/WeightedChoice.cpp
   src/net/SocketLink.cpp
   src/net/WebSocket.cpp

@@ -5,10 +5,10 @@
 
 #include "haylen/2d/physics/Terrain.hpp"
 #include "haylen/2d/physics/World.hpp"
-#include "haylen/2d/procedural/Delaunay.hpp"
 #include "haylen/2d/procedural/Region.hpp"
 #include "haylen/2d/procedural/Scatter.hpp"
 #include "haylen/2d/procedural/WaveFunctionCollapse.hpp"
+#include "haylen/math/Delaunay2D.hpp"
 #include "haylen/math/MarchingSquares.hpp"
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/PoissonDisk2D.hpp"
@@ -48,7 +48,7 @@ class ProceduralBenchmark final {
         measure("Marching squares 1024x1024 noise field", 10, [&field] { (void)math::MarchingSquares::trace(field, 1024, 1024, {.threshold = 0.0F}); });
 
         const std::vector<math::Vec2> points = randomPoints(100000);
-        measure("Delaunay 100000 points", 5, [&points] { (void)procedural2d::Delaunay(points); });
+        measure("Delaunay 100000 points", 5, [&points] { (void)math::Delaunay2D(points); });
 
         measureTerrain();
         return 0;

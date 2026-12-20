@@ -10,7 +10,6 @@
 
 #include "2d/procedural/MapGeneratorsBinding.hpp"
 #include "2d/procedural/PlacementBinding.hpp"
-#include "haylen/2d/procedural/Voronoi.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -18,14 +17,16 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/math/Delaunay2D.hpp"
 #include "haylen/math/Noise2D.hpp"
+#include "haylen/math/Voronoi2D.hpp"
 #include "math/PolygonBinding.hpp"
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::procedural2d::Delaunay> {
-    static constexpr const char* name = "haylen.Delaunay";
-    using Storage = haylen::procedural2d::Delaunay;
+template <> struct Type<haylen::math::Delaunay2D> {
+    static constexpr const char* name = "haylen.Delaunay2D";
+    using Storage = haylen::math::Delaunay2D;
 };
 
 } // namespace haylen::lua
@@ -281,40 +282,40 @@ int Procedural2DBinding::scatterAsync(lua_State* L) {
     // clang-format on
 }
 
-// Triangulates a list of points with `delaunay(points)` into a `Delaunay` object, whose lists count points and edges from 1.
+// Triangulates a list of points with `delaunay(points)` into a `Delaunay2D` object, whose lists count points and edges from 1.
 int Procedural2DBinding::delaunay(lua_State* L) {
     auto points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
-    lua::Userdata::emplace<haylen::procedural2d::Delaunay>(L, std::move(points));
+    lua::Userdata::emplace<haylen::math::Delaunay2D>(L, std::move(points));
     return 1;
 }
 
 int Procedural2DBinding::delaunayPoints(lua_State* L) {
-    const haylen::procedural2d::Delaunay& triangulation = lua::Userdata::check<haylen::procedural2d::Delaunay>(L, 1);
+    const haylen::math::Delaunay2D& triangulation = lua::Userdata::check<haylen::math::Delaunay2D>(L, 1);
     pushCached(L, "points", [L, &triangulation] { lua::Stack::push(L, triangulation.getPoints()); });
     return 1;
 }
 
 int Procedural2DBinding::delaunayTriangles(lua_State* L) {
-    const haylen::procedural2d::Delaunay& triangulation = lua::Userdata::check<haylen::procedural2d::Delaunay>(L, 1);
+    const haylen::math::Delaunay2D& triangulation = lua::Userdata::check<haylen::math::Delaunay2D>(L, 1);
     pushCached(L, "triangles", [L, &triangulation] { pushIndices(L, triangulation.getTriangles()); });
     return 1;
 }
 
 // Edges on the hull have no twin, so their halfedge is 0.
 int Procedural2DBinding::delaunayHalfedges(lua_State* L) {
-    const haylen::procedural2d::Delaunay& triangulation = lua::Userdata::check<haylen::procedural2d::Delaunay>(L, 1);
+    const haylen::math::Delaunay2D& triangulation = lua::Userdata::check<haylen::math::Delaunay2D>(L, 1);
     pushCached(L, "halfedges", [L, &triangulation] { pushIndices(L, triangulation.getHalfedges()); });
     return 1;
 }
 
 int Procedural2DBinding::delaunayHull(lua_State* L) {
-    const haylen::procedural2d::Delaunay& triangulation = lua::Userdata::check<haylen::procedural2d::Delaunay>(L, 1);
+    const haylen::math::Delaunay2D& triangulation = lua::Userdata::check<haylen::math::Delaunay2D>(L, 1);
     pushCached(L, "hull", [L, &triangulation] { pushIndices(L, triangulation.getHull()); });
     return 1;
 }
 
 int Procedural2DBinding::delaunayNeighbors(lua_State* L) {
-    const haylen::procedural2d::Delaunay& triangulation = lua::Userdata::check<haylen::procedural2d::Delaunay>(L, 1);
+    const haylen::math::Delaunay2D& triangulation = lua::Userdata::check<haylen::math::Delaunay2D>(L, 1);
     // clang-format off
     pushCached(L, "neighbors", [L, &triangulation] {
         const auto& neighbors = triangulation.getNeighbors();
@@ -329,12 +330,12 @@ int Procedural2DBinding::delaunayNeighbors(lua_State* L) {
 }
 
 int Procedural2DBinding::delaunayTriangleCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::procedural2d::Delaunay>(L, 1).getTriangleCount());
+    lua::Stack::push(L, lua::Userdata::check<haylen::math::Delaunay2D>(L, 1).getTriangleCount());
     return 1;
 }
 
 int Procedural2DBinding::delaunayCircumcenter(lua_State* L) {
-    const haylen::procedural2d::Delaunay& triangulation = lua::Userdata::check<haylen::procedural2d::Delaunay>(L, 1);
+    const haylen::math::Delaunay2D& triangulation = lua::Userdata::check<haylen::math::Delaunay2D>(L, 1);
     const auto triangle = lua::Stack::read<lua_Integer>(L, 2);
     luaL_argcheck(L, triangle >= 1 && static_cast<std::size_t>(triangle) <= triangulation.getTriangleCount(), 2, "the triangle is outside the triangulation");
     lua::Stack::push(L, triangulation.getCircumcenter(static_cast<std::size_t>(triangle - 1)));
@@ -343,7 +344,7 @@ int Procedural2DBinding::delaunayCircumcenter(lua_State* L) {
 
 // Finds the point nearest to a position with `findNearest(position[, start])`, walking from the point `start`, or returns `nil` without points.
 int Procedural2DBinding::delaunayFindNearest(lua_State* L) {
-    const haylen::procedural2d::Delaunay& triangulation = lua::Userdata::check<haylen::procedural2d::Delaunay>(L, 1);
+    const haylen::math::Delaunay2D& triangulation = lua::Userdata::check<haylen::math::Delaunay2D>(L, 1);
     const auto position = lua::Stack::read<haylen::math::Vec2>(L, 2);
     const std::size_t count = triangulation.getPoints().size();
     if (count == 0) {
@@ -363,7 +364,7 @@ int Procedural2DBinding::delaunayFindNearest(lua_State* L) {
 }
 
 int Procedural2DBinding::voronoi(lua_State* L) {
-    const haylen::procedural2d::Voronoi diagram(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1), lua::Stack::read<haylen::math::Rect>(L, 2));
+    const haylen::math::Voronoi2D diagram(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1), lua::Stack::read<haylen::math::Rect>(L, 2));
     lua::Stack::push(L, diagram.getCells());
     return 1;
 }
@@ -373,7 +374,7 @@ int Procedural2DBinding::voronoiAsync(lua_State* L) {
     const auto bounds = lua::Stack::read<haylen::math::Rect>(L, 2);
     // clang-format off
     return spawn(L, [points = std::move(points), bounds]() mutable {
-        return haylen::procedural2d::Voronoi(std::move(points), bounds).getCells();
+        return haylen::math::Voronoi2D(std::move(points), bounds).getCells();
     }, [](lua_State* state, const std::vector<std::vector<haylen::math::Vec2>>& cells) { lua::Stack::push(state, cells); });
     // clang-format on
 }
@@ -385,7 +386,7 @@ int Procedural2DBinding::readIterations(lua_State* L, int index) {
 }
 
 int Procedural2DBinding::relax(lua_State* L) {
-    lua::Stack::push(L, haylen::procedural2d::Voronoi::relax(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1), lua::Stack::read<haylen::math::Rect>(L, 2), readIterations(L, 3)));
+    lua::Stack::push(L, haylen::math::Voronoi2D::relax(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1), lua::Stack::read<haylen::math::Rect>(L, 2), readIterations(L, 3)));
     return 1;
 }
 
@@ -393,10 +394,10 @@ int Procedural2DBinding::relaxAsync(lua_State* L) {
     auto points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
     const auto bounds = lua::Stack::read<haylen::math::Rect>(L, 2);
     const int iterations = readIterations(L, 3);
-    haylen::procedural2d::Voronoi::requireIterations(iterations);
+    haylen::math::Voronoi2D::requireIterations(iterations);
     // clang-format off
     return spawn(L, [points = std::move(points), bounds, iterations]() mutable {
-        return haylen::procedural2d::Voronoi::relax(std::move(points), bounds, iterations);
+        return haylen::math::Voronoi2D::relax(std::move(points), bounds, iterations);
     }, [](lua_State* state, const std::vector<haylen::math::Vec2>& sites) { lua::Stack::push(state, sites); });
     // clang-format on
 }
@@ -413,7 +414,7 @@ int Procedural2DBinding::open(lua_State* L) {
 
 void Procedural2DBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::procedural2d::Region>(L).function("contains", &lua::Binding::native<&regionContains>).function("randomPoint", &lua::Binding::native<&regionRandomPoint>).property("area", &regionArea).property("bounds", &regionBounds).property("kind", &regionKind).install();
-    lua::ClassBuilder<haylen::procedural2d::Delaunay>(L).function("circumcenter", &lua::Binding::native<&delaunayCircumcenter>).function("findNearest", &lua::Binding::native<&delaunayFindNearest>).property("points", &delaunayPoints).property("triangles", &delaunayTriangles).property("halfedges", &delaunayHalfedges).property("hull", &delaunayHull).property("neighbors", &delaunayNeighbors).property("triangleCount", &delaunayTriangleCount).install();
+    lua::ClassBuilder<haylen::math::Delaunay2D>(L).function("circumcenter", &lua::Binding::native<&delaunayCircumcenter>).function("findNearest", &lua::Binding::native<&delaunayFindNearest>).property("points", &delaunayPoints).property("triangles", &delaunayTriangles).property("halfedges", &delaunayHalfedges).property("hull", &delaunayHull).property("neighbors", &delaunayNeighbors).property("triangleCount", &delaunayTriangleCount).install();
     MapGeneratorsBinding::install(L);
     lua::Binding::preload(L, "haylen.procedural2d", &open);
 }

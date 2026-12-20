@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/procedural/Delaunay.hpp"
 #include "haylen/2d/procedural/Region.hpp"
 #include "haylen/2d/procedural/Scatter.hpp"
 #include "haylen/core/Engine.hpp"
@@ -32,7 +31,7 @@ template <> struct Type<haylen::procedural2d::Region> {
 
 namespace haylen::lua::procedural2d {
 
-// Installs `haylen.procedural2d` with regions, scattering, the `Delaunay` class and Voronoi diagrams, the map generators of `MapGeneratorsBinding` and the placement of `PlacementBinding`. Functions that take options read the generator from a `random` field or seed a new one from a `seed` field.
+// Installs `haylen.procedural2d` with regions, scattering, the `Delaunay2D` class and Voronoi diagrams, the map generators of `MapGeneratorsBinding` and the placement of `PlacementBinding`. Functions that take options read the generator from a `random` field or seed a new one from a `seed` field.
 class Procedural2DBinding final {
   public:
     static void install(lua_State* L);

@@ -1,4 +1,4 @@
-#include "haylen/2d/procedural/Delaunay.hpp"
+#include "haylen/math/Delaunay2D.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,12 +7,12 @@
 #include <stdexcept>
 #include <utility>
 
-namespace haylen::procedural2d {
+namespace haylen::math {
 
 // Runs the sweep hull on the points mirrored vertically. The sweep winds its triangles clockwise in the coordinates it sees, so the mirror makes them counter-clockwise, with a positive signed area, in the coordinates of the engine.
-class Delaunay::Builder final {
+class Delaunay2D::Builder final {
   public:
-    explicit Builder(const std::vector<math::Vec2>& sites) : count(sites.size()), xs(count), ys(count), hullPrev(count), hullNext(count), hullTri(count), ids(count), distances(count) {
+    explicit Builder(const std::vector<Vec2>& sites) : count(sites.size()), xs(count), ys(count), hullPrev(count), hullNext(count), hullTri(count), ids(count), distances(count) {
         for (std::size_t index = 0; index < count; ++index) {
             xs[index] = static_cast<double>(sites[index].x);
             ys[index] = -static_cast<double>(sites[index].y);
@@ -385,8 +385,8 @@ class Delaunay::Builder final {
     double centerY = 0.0;
 };
 
-Delaunay::Delaunay(std::vector<math::Vec2> sites) : points(std::move(sites)) {
-    if (!std::ranges::all_of(points, [](math::Vec2 point) { return std::isfinite(point.x) && std::isfinite(point.y); })) {
+Delaunay2D::Delaunay2D(std::vector<Vec2> sites) : points(std::move(sites)) {
+    if (!std::ranges::all_of(points, [](Vec2 point) { return std::isfinite(point.x) && std::isfinite(point.y); })) {
         throw std::invalid_argument("A Delaunay triangulation needs finite points.");
     }
 
@@ -398,7 +398,7 @@ Delaunay::Delaunay(std::vector<math::Vec2> sites) : points(std::move(sites)) {
     collectNeighbors();
 }
 
-void Delaunay::collectNeighbors() {
+void Delaunay2D::collectNeighbors() {
     neighbors.assign(points.size(), {});
     for (std::size_t edge = 0; edge < triangles.size(); ++edge) {
         const std::uint32_t from = triangles[edge];
@@ -420,10 +420,10 @@ void Delaunay::collectNeighbors() {
     }
 }
 
-math::Vec2 Delaunay::getCircumcenter(std::size_t triangle) const noexcept {
-    const math::Vec2 a = points[triangles[triangle * 3]];
-    const math::Vec2 b = points[triangles[triangle * 3 + 1]];
-    const math::Vec2 c = points[triangles[triangle * 3 + 2]];
+Vec2 Delaunay2D::getCircumcenter(std::size_t triangle) const noexcept {
+    const Vec2 a = points[triangles[triangle * 3]];
+    const Vec2 b = points[triangles[triangle * 3 + 1]];
+    const Vec2 c = points[triangles[triangle * 3 + 2]];
     const double dx = static_cast<double>(b.x - a.x);
     const double dy = static_cast<double>(b.y - a.y);
     const double ex = static_cast<double>(c.x - a.x);
@@ -435,13 +435,13 @@ math::Vec2 Delaunay::getCircumcenter(std::size_t triangle) const noexcept {
 }
 
 // Greedy steps along Delaunay edges always reach the nearest point, because the triangulation contains the nearest neighbor graph.
-std::uint32_t Delaunay::findNearest(math::Vec2 position, std::uint32_t start) const noexcept {
+std::uint32_t Delaunay2D::findNearest(Vec2 position, std::uint32_t start) const noexcept {
     std::uint32_t current = start;
-    float best = math::Vec2::distanceSquared(points[current], position);
+    float best = Vec2::distanceSquared(points[current], position);
     while (true) {
         std::uint32_t next = current;
         for (const std::uint32_t neighbor : neighbors[current]) {
-            const float distance = math::Vec2::distanceSquared(points[neighbor], position);
+            const float distance = Vec2::distanceSquared(points[neighbor], position);
             if (distance < best) {
                 best = distance;
                 next = neighbor;
@@ -456,8 +456,8 @@ std::uint32_t Delaunay::findNearest(math::Vec2 position, std::uint32_t start) co
     }
 }
 
-std::uint32_t Delaunay::findNearest(math::Vec2 position) const noexcept {
+std::uint32_t Delaunay2D::findNearest(Vec2 position) const noexcept {
     return findNearest(position, hull.empty() ? 0U : hull.front());
 }
 
-} // namespace haylen::procedural2d
+} // namespace haylen::math
