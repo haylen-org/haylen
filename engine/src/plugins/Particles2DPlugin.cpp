@@ -61,7 +61,7 @@ particles2d::ImageShape::Options Particles2DPlugin::shapeOptionsFromJson(const c
 void Particles2DPlugin::start(core::Engine& engine) {
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<particles2d::Effect>, std::shared_ptr<particles2d::Effect>, particles2d::Effect>({
-        .name = "particles",
+        .name = "particles2d",
         .extensions = {".particles"},
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
         .normalize = [](const core::Json& options) { return normalizeEffectOptions(options); },
@@ -87,7 +87,7 @@ void Particles2DPlugin::start(core::Engine& engine) {
         },
     }, getLifetime());
     engine.getAssets().addType<std::shared_ptr<particles2d::ImageShape>, std::shared_ptr<particles2d::ImageShape>, particles2d::ImageShape>({
-        .name = "imageShape",
+        .name = "imageShape2d",
         .options = {"source", "alphaThreshold"},
         .normalize = [](const core::Json& options) {
             (void)shapeOptionsFromJson(options);

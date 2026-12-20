@@ -207,6 +207,26 @@ TEST(StatsTest, CapturesFramesCountersAndMemory) {
     EXPECT_FALSE(stats.objects.empty());
 }
 
+// The statistics count the bodies of each dimension apart, so the bodies of a 2D world and of a 3D world never add up in one number.
+TEST(StatsTest, CountsTheBodiesOfEachDimensionApart) {
+    test::LuaFixture fixture;
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local debugging = require('haylen.debug')
+        local physics2d = require('haylen.physics2d')
+        local physics3d = require('haylen.physics3d')
+        local before = debugging.stats().counts
+        world2d = physics2d.newWorld({gravity = {0, 0}})
+        world2d:createBody({x = 0, y = 0}):addBox(10, 10)
+        world3d = physics3d.newWorld()
+        world3d:addBody({shape = physics3d.newSphere(0.5)})
+        world3d:addBody({type = 'static', shape = physics3d.newBox({10, 1, 10})})
+        local after = debugging.stats().counts
+        return (after.bodies2d - before.bodies2d) .. ' ' .. (after.bodies3d - before.bodies3d)
+    )"), "1 2");
+    // clang-format on
+}
+
 // Static batches report the bytes of their instance buffers, and the renderer the bytes of the buffers it streams batches through.
 TEST(StatsTest, ReportsTheGpuMemoryOfBatches) {
     test::LuaFixture fixture;
@@ -460,12 +480,12 @@ TEST(StatsTest, StartsWithTheModeOfHaylenJson) {
 
 // The items of the compact display come from the list of the app, which also writes back.
 TEST(StatsTest, StartsWithTheItemsOfHaylenJson) {
-    test::LuaFixture picked({{"haylen.json", R"({"name": "Stats", "debug": {"statsItems": ["physics", "frameRate"]}})"}});
+    test::LuaFixture picked({{"haylen.json", R"({"name": "Stats", "debug": {"statsItems": ["physics3d", "frameRate"]}})"}});
     haylen::debug::StatsDisplay& display = picked.engine().getService<haylen::plugins::DebugPlugin>().getStatsDisplay();
-    EXPECT_EQ(display.getItems(), (std::vector{haylen::debug::StatsDisplay::Item::FrameRate, haylen::debug::StatsDisplay::Item::Physics}));
-    EXPECT_EQ(picked.engine().getConfig().toJson()["debug"]["statsItems"], haylen::core::Json::parse(R"(["physics", "frameRate"])"));
+    EXPECT_EQ(display.getItems(), (std::vector{haylen::debug::StatsDisplay::Item::FrameRate, haylen::debug::StatsDisplay::Item::Physics3D}));
+    EXPECT_EQ(picked.engine().getConfig().toJson()["debug"]["statsItems"], haylen::core::Json::parse(R"(["physics3d", "frameRate"])"));
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"statsItems": ["fps"]}})")), std::invalid_argument);
-    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::fromName("particles"), haylen::debug::StatsDisplay::Item::Particles);
+    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::fromName("particles2d"), haylen::debug::StatsDisplay::Item::Particles2D);
     EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::name(haylen::debug::StatsDisplay::Item::DrawCalls), "drawCalls");
 }
 
@@ -493,7 +513,7 @@ TEST(StatsTest, DrawsALineForEveryItemItShows) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     fixture.runLua("debugging = require('haylen.debug')");
-    EXPECT_EQ(fixture.lua("debugging.setStatsItem('physics', true) debugging.setStatsItem('audio', true) return table.concat(debugging.statsItems(), ' ') .. ' ' .. tostring(debugging.statsItem('memory'))"), "physics audio false");
+    EXPECT_EQ(fixture.lua("debugging.setStatsItem('physics2d', true) debugging.setStatsItem('audio', true) return table.concat(debugging.statsItems(), ' ') .. ' ' .. tostring(debugging.statsItem('memory'))"), "physics2d audio false");
     EXPECT_NE(fixture.lua("debugging.setStatsItem('fps', true)").find("unknown value 'fps'"), std::string::npos);
 }
 

@@ -4,7 +4,7 @@ local assets = require('haylen.assets')
 local art = {}
 
 function art.load()
-    local atlas = assets.load('images/quest.json', 'atlas', {filter = 'linear'})
+    local atlas = assets.load('images/quest.json', 'spriteAtlas2d', {filter = 'linear'})
     local texture = atlas.texture
     return {
         texture = texture,

@@ -24,7 +24,7 @@ ParticleTest.actions = {actions = {
 -- Fills the emitter options `options` with the texture and the frames of a piece of the particle atlases of the library in `content/particles/library/textures` and returns them: the frame `name`, or the frames `name-1`, `name-2` and on of a sheet. The pixel art pieces, whose names start with `pixel-`, come from the atlas with the nearest filter, and the others from the atlas with the linear filter.
 function ParticleTest.look(name, options)
     local pixel = name:find('^pixel%-') ~= nil
-    local atlas = assets.load(pixel and ParticleTest.atlases.pixel or ParticleTest.atlases.effects, 'atlas', {filter = pixel and 'nearest' or 'linear'})
+    local atlas = assets.load(pixel and ParticleTest.atlases.pixel or ParticleTest.atlases.effects, 'spriteAtlas2d', {filter = pixel and 'nearest' or 'linear'})
     local frames = {}
     if atlas:hasFrame(name) then
         frames[1] = atlas:source(name)
@@ -91,9 +91,9 @@ end
 -- Draws a painted prop of the particle scenes, such as the confetti cannon, the fountain, the spaceship, the grinder or the campfire, or of the lighting scenery, such as a cottage, with its pivot at `x`, `y`.
 function ParticleTest.prop(name, x, y, scale, options)
     options = options or {}
-    local atlas = assets.load(ParticleTest.atlases.props, 'atlas', {filter = 'linear'})
+    local atlas = assets.load(ParticleTest.atlases.props, 'spriteAtlas2d', {filter = 'linear'})
     if not atlas:hasFrame(name) then
-        atlas = assets.load(ParticleTest.atlases.scenery, 'atlas', {filter = 'linear'})
+        atlas = assets.load(ParticleTest.atlases.scenery, 'spriteAtlas2d', {filter = 'linear'})
     end
     local source = atlas:source(name)
     options.source = source

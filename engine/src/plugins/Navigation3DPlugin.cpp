@@ -20,7 +20,7 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
 void Navigation3DPlugin::start(core::Engine& engine) {
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<navigation3d::NavMesh>, std::shared_ptr<navigation3d::NavMesh>, navigation3d::NavMesh>({
-        .name = "navmesh",
+        .name = "navMesh3d",
         .extensions = {".navmesh"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return std::make_shared<navigation3d::NavMesh>(navigation3d::NavMesh::decode(request.bytes, request.path)); },

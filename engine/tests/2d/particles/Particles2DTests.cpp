@@ -980,7 +980,7 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
         {"content/images/line.png", std::string(png.begin(), png.end())},
     });
     assets::Manager& assets = loaded.engine().getAssets();
-    const auto effect = assets.load<std::shared_ptr<Effect>>("particles", "effects/sparks.particles");
+    const auto effect = assets.load<std::shared_ptr<Effect>>("particles2d", "effects/sparks.particles");
     EXPECT_EQ(effect->files.texture, "images/spark.png");
     EXPECT_EQ(effect->config.texture, assets.load<graphics::Texture>("texture", "images/spark.png"));
     EXPECT_EQ(effect->config.bursts.front().count.max, 12U);
@@ -990,10 +990,10 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
     EXPECT_EQ(effect->config.colors.back(), math::Color::parse("#00FF4000"));
     EXPECT_EQ(effect->config.order.blend, graphics::BlendMode::Type::Additive);
     EXPECT_EQ(effect->config.order.layer, 4);
-    EXPECT_EQ(assets.getTypeForPath("effects/sparks.particles"), "particles");
+    EXPECT_EQ(assets.getTypeForPath("effects/sparks.particles"), "particles2d");
 
     // Every key of the format reads into the configuration, and the file filter applies unless the caller names another one.
-    const auto everything = assets.load<std::shared_ptr<Effect>>("particles", "effects/everything.particles");
+    const auto everything = assets.load<std::shared_ptr<Effect>>("particles2d", "effects/everything.particles");
     const EmitterConfig& config = everything->config;
     EXPECT_EQ(config.texture, assets.load<graphics::Texture>("texture", "images/spark.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat})));
     EXPECT_EQ(config.frameGrid.count, 3);
@@ -1031,14 +1031,14 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
     EXPECT_FALSE(config.subEmitters.front().config->localSpace);
     EXPECT_EQ(config.subEmitters.front().config->texture, assets.load<graphics::Texture>("texture", "images/line.png"));
     EXPECT_NO_THROW(Emitter(config, 1).update(0.5F));
-    const auto nearest = assets.load<std::shared_ptr<Effect>>("particles", "effects/everything.particles", {{"filter", "nearest"}});
+    const auto nearest = assets.load<std::shared_ptr<Effect>>("particles2d", "effects/everything.particles", {{"filter", "nearest"}});
     EXPECT_EQ(nearest->config.texture, assets.load<graphics::Texture>("texture", "images/spark.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Nearest, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat})));
 
-    const auto outline = assets.load<std::shared_ptr<Effect>>("particles", "effects/outline.particles");
+    const auto outline = assets.load<std::shared_ptr<Effect>>("particles2d", "effects/outline.particles");
     EXPECT_EQ(outline->config.shapeImage->getPoints().size(), 16U);
 
     // A composite effect lists its emitters, each another file with overrides or the options themselves.
-    const auto explosion = assets.load<std::shared_ptr<Effect>>("particles", "effects/explosion.particles");
+    const auto explosion = assets.load<std::shared_ptr<Effect>>("particles2d", "effects/explosion.particles");
     ASSERT_TRUE(explosion->isComposite());
     ASSERT_EQ(explosion->parts.size(), 2U);
     EXPECT_EQ(explosion->parts[0].name, "flash");
@@ -1053,7 +1053,7 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
     // clang-format off
     const auto failure = [&assets](const std::string& path) {
         try {
-            (void)assets.load<std::shared_ptr<haylen::particles2d::Effect>>("particles", path);
+            (void)assets.load<std::shared_ptr<haylen::particles2d::Effect>>("particles2d", path);
         } catch (const std::exception& error) {
             return std::string(error.what());
         }

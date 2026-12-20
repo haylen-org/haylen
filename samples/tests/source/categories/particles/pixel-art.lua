@@ -10,7 +10,7 @@ local ParticleTest = require('categories.particles.particle-test')
 local PixelArt = haylen.class('PixelArt', ParticleTest)
 
 PixelArt.code = [[
-local atlas = assets.load('particles/library/textures/pixel.json', 'atlas', {filter = 'nearest'})
+local atlas = assets.load('particles/library/textures/pixel.json', 'spriteAtlas2d', {filter = 'nearest'})
 local frames = {atlas:source('pixel-flame-1'), atlas:source('pixel-flame-2')}
 local flame = particles2d.newEmitter({texture = atlas.texture, frames = frames, frameRate = 8})
 flame:configure({colors = {'#FFFFF8C0', '#FFFFC040', '#FFF06020', '#00402018'}})

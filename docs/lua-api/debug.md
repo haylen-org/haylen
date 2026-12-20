@@ -58,11 +58,12 @@ The compact mode shows one line for each item that is on, in this order:
 | `'geometry'` | The vertices and GPU instances. |
 | `'memory'` | The memory of Lua and of textures. |
 | `'counters'` | The scenes on the stack, the tweens and the timers. |
-| `'physics'` | The physics bodies and contacts. |
-| `'particles'` | The live particles. |
+| `'physics2d'` | The bodies and contacts of the 2D physics worlds. |
+| `'physics3d'` | The bodies of the 3D physics worlds. |
+| `'particles2d'` | The live 2D particles. |
 | `'audio'` | The voices that play. |
 
-The first three are on, unless the list `"debug": {"statsItems": ["frameRate", "physics"]}` of `haylen.json` picks others. The functions below change them while the app runs.
+The first three are on, unless the list `"debug": {"statsItems": ["frameRate", "physics2d"]}` of `haylen.json` picks others. The functions below change them while the app runs.
 
 ### debug.setStatsMode(mode)
 
@@ -100,7 +101,7 @@ Shows or hides a [compact item](#compact-items). The argument `enabled` is a boo
 local debug = require('haylen.debug')
 
 debug.setStatsMode('compact')
-debug.setStatsItem('physics', true)
+debug.setStatsItem('physics2d', true)
 debug.setStatsItem('geometry', false)
 ```
 
@@ -121,9 +122,9 @@ Returns the names of the compact items that show, in the order they draw.
 ```lua
 local debug = require('haylen.debug')
 
-debug.setStatsItem('physics', true)
+debug.setStatsItem('physics2d', true)
 debug.setStatsItem('geometry', false)
-print(table.concat(debug.statsItems(), ', ')) -- frameRate, drawCalls, physics
+print(table.concat(debug.statsItems(), ', ')) -- frameRate, drawCalls, physics2d
 ```
 
 ### debug.setToggleKey(key)
@@ -163,7 +164,7 @@ Returns a snapshot of the statistics of the engine as a table. The numbers of re
 | `rendering` | The counters of the frame composer and of every renderer by name, where the counters of one name add up, so `drawCalls`, `passes` and `uploadedBytes` count the whole frame. The 2D renderer adds `canvases`, `sprites`, `instances`, `vertices`, `indices`, `lights`, `occluders`, `shadows` and `textureSwitches`, and the 3D renderer adds `views3D`, `stillViews3D`, the views that held still since the frame before, `settledViews3D`, the views that hold still and finished gathering the frames of their effects and their antialiasing, so the next frames draw the same image while nothing changes, as the [antialiasing of 3D](../3d/rendering.md#antialiasing) describes, `instances3D`, `culled3D`, `distanceCulled3D`, the instances past their draw distances, `occlusionCulled3D`, the instances that occluders hid, `lodDraws3D`, the instances drawn at a coarser level of detail, `lights3D`, `lightsCut3D`, `shadowTiles3D`, the tiles of the shadow atlas that the frame drew, `shadowTilesCached3D`, the tiles of spot and point lights that the atlas kept without a draw, `pipelineChanges3D` and `effects3D`, the effects that the views ran. |
 | `memory` | Bytes of `lua`, the Lua heap. Estimated bytes of `textures`, of `targets` for render targets, of `batches` for the GPU instance buffers of static sprite batches, of `buffers` for the vertex, index and instance buffers through which the renderer streams sprites, shapes, text and batches every frame, and of `sounds`. And `gpuSpare`, the bytes of memory that the GPU device holds for later beyond what its objects take, such as empty memory blocks and the parts of its upload memory that the last frames left empty, which [`graphics.trim`](graphics.md#graphicstrim) gives back. |
 | `layout` | What the [layout](../ui/ui.md#how-the-layout-works) of the UI did in the last frame. `measures` counts the measures that worked out the size of a node, and `cacheHits` the measures that the cache of a node answered without work. `arranges` counts the nodes that placed their content, which skips a node that keeps its place and holds nothing that changed. `roots` holds the subtrees that laid out again by their reason: `area`, a GUI that got another area or display, `environment`, a change that every node reads, such as the theme, the fonts, the text scale or the language, and `change`, a node that changed, such as a property or its text. In a frame where nothing changed, `measures`, `arranges` and `roots` stay at `0`, while the nodes that lay out what they show as they draw, such as the cells of a collection and the content of a dialog, add only `cacheHits`. |
-| `counts` | `scenes` on the stack, root `tweens`, `timers`, playing `voices`, `assetsCached`, `assetsPending`, open `sockets`, physics `bodies` and `contacts`, and live `particles`. |
+| `counts` | `scenes` on the stack, root `tweens`, `timers`, playing `voices`, `assetsCached`, `assetsPending`, open `sockets`, the `bodies2d` and `contacts2d` of 2D physics, the `bodies3d` of 3D physics, and live `particles2d`. |
 | `buses` | The audio buses by name, such as `music` and `sfx`. Each holds the `voices` that play through it, how many of them are `playing` and `paused`, and `processing`, whether its process mode runs in the current pause state. |
 | `pools` | The pools of the GPU device by name, `images`, `buffers`, `samplers`, `programs` and `pipelines`, each with `used` and `size`. A full pool makes the next GPU object fail. |
 | `objects` | Every counted type by name, each with `kind` (`'userdata'` or `'native'`), `created`, `alive`, `destroyed` and `bytes`, as [object counts](#object-counts-and-events) describe. |
@@ -198,11 +199,11 @@ Drawings show what the app draws and simulates. They draw over every canvas that
 
 | Drawing | What shows |
 | --- | --- |
-| `'physics'` | The bodies, shapes, joints and contact points of every live physics world that [`physics2d.newWorld`](physics2d.md) made, in world and render target canvases. A world whose `owner` ended, such as the world of a scene that unloaded, never draws again, even before the collector frees it. The lines keep the same width on the screen at any zoom. Bodies take the colors of their state: awake, sleeping, static or kinematic. |
-| `'bounds'` | An outline around every sprite, sprite of a batch, nine-slice piece and baked batch, named after the path of the texture that the assets loaded it from, and a fainter outline around every text block, in every canvas. |
+| `'physics2d'` | The bodies, shapes, joints and contact points of every live physics world that [`physics2d.newWorld`](physics2d.md) made, in world and render target canvases. A world whose `owner` ended, such as the world of a scene that unloaded, never draws again, even before the collector frees it. The lines keep the same width on the screen at any zoom. Bodies take the colors of their state: awake, sleeping, static or kinematic. |
+| `'bounds2d'` | An outline around every sprite, sprite of a batch, nine-slice piece and baked batch, named after the path of the texture that the assets loaded it from, and a fainter outline around every text block, in every canvas. |
 | Any other name | The drawers that the app or a plugin adds with [`debug.addDrawer`](#debugadddrawername-fn-options). |
 
-The key F4 turns every drawing off while any is on, and otherwise turns on every drawing that the engine and the app know, and so does the key `p` in the terminal of `haylen app run`. The function `debug.setDrawKey` picks another key, and `debug.setDrawing` switches one drawing from Lua. The setting `"debug": {"drawings": ["physics", "bounds"]}` in `haylen.json` starts the app with drawings on, as the [Lua guide](../core/lua.md#haylenjson) lists. When an app gives both shortcuts the same key, the key of the statistics wins.
+The key F4 turns every drawing off while any is on, and otherwise turns on every drawing that the engine and the app know, and so does the key `p` in the terminal of `haylen app run`. The function `debug.setDrawKey` picks another key, and `debug.setDrawing` switches one drawing from Lua. The setting `"debug": {"drawings": ["physics2d", "bounds2d"]}` in `haylen.json` starts the app with drawings on, as the [Lua guide](../core/lua.md#haylenjson) lists. When an app gives both shortcuts the same key, the key of the statistics wins.
 
 ### debug.setDrawing(name, enabled)
 
@@ -211,7 +212,7 @@ Turns the drawing named `name` on or off. A name that no drawer has yet stays on
 ```lua
 local debug = require('haylen.debug')
 
-debug.setDrawing('bounds', true)
+debug.setDrawing('bounds2d', true)
 ```
 
 ### debug.drawing(name)
@@ -221,7 +222,7 @@ Returns `true` while the drawing named `name` is on.
 ```lua
 local debug = require('haylen.debug')
 
-print(debug.drawing('physics'))
+print(debug.drawing('physics2d'))
 ```
 
 ### debug.drawings()
@@ -236,7 +237,7 @@ print(table.concat(debug.drawings(), ', '))
 
 ### debug.drawingNames()
 
-Returns the names of every drawing that the engine and the app know, `bounds`, `physics` and the names of the drawers added with `debug.addDrawer`, in the order of their names.
+Returns the names of every drawing that the engine and the app know, `bounds2d`, `physics2d` and the names of the drawers added with `debug.addDrawer`, in the order of their names.
 
 ```lua
 local debug = require('haylen.debug')
@@ -718,7 +719,7 @@ The engine registers these commands:
 | --- | --- |
 | `help [word]` | Lists the commands with how to type them and what they do, or shows the one it names. |
 | `stats [word]` | Shows the [statistics](#statistics) in the mode `off`, `compact` or `full`, or in the next mode when the line names none, as F3 does. |
-| `draw [word] [boolean]` | Turns the [debug drawing](#drawings) it names on or off, such as `draw physics`, or switches it when the line leaves the state out. Without a name, it switches every drawing, as F4 does. A name that no drawing has fails with `There is no drawing "<name>". The drawings are "bounds" and "physics".`, which lists the drawings of the app. |
+| `draw [word] [boolean]` | Turns the [debug drawing](#drawings) it names on or off, such as `draw physics2d`, or switches it when the line leaves the state out. Without a name, it switches every drawing, as F4 does. A name that no drawing has fails with `There is no drawing "<name>". The drawings are "bounds" and "physics".`, which lists the drawings of the app. |
 | `timeScale [number]` | Sets the time scale of the app, such as `timeScale 0.25` for slow motion, or shows it when the line leaves it out. |
 | `pause [boolean]` | Pauses or resumes the app, or switches between the two when the line leaves the state out. |
 | `restart` | Restarts the app. |

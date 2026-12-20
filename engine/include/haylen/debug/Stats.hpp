@@ -62,9 +62,10 @@ class Stats final {
         std::size_t assetsCached = 0;
         std::size_t assetsPending = 0;
         std::size_t sockets = 0;
-        std::uint64_t bodies = 0;
-        std::uint64_t contacts = 0;
-        std::uint64_t particles = 0;
+        std::uint64_t bodies2d = 0;
+        std::uint64_t bodies3d = 0;
+        std::uint64_t contacts2d = 0;
+        std::uint64_t particles2d = 0;
     };
 
     // Takes the snapshot with the counters of the rendering of the last frame the frame composer finished.

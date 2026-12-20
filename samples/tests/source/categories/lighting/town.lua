@@ -27,7 +27,7 @@ Town.groundHeight = 370
 Town.soil = '#FF81401F'
 
 function Town:init()
-    self.scenery = assets.load(Town.atlas, 'atlas', {filter = 'linear'})
+    self.scenery = assets.load(Town.atlas, 'spriteAtlas2d', {filter = 'linear'})
     self.lamps = assets.texture(Town.lampTiles, {filter = 'linear'})
     self.hills = assets.texture('camera/hills.png', {filter = 'linear', wrap = 'repeat'})
     self.ground = assets.texture('camera/ground.png', {filter = 'linear', wrap = 'repeat'})

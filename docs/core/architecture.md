@@ -157,13 +157,13 @@ The class `plugins::BuiltInPlugins` in `engine/src/plugins/BuiltInPlugins.cpp` a
 | `graphics3d` | Owns the 3D renderer, `graphics3d::Renderer3D`, which `Graphics3DPlugin::getRenderer` returns, and adds it to the frame composer as a source of every frame, so the views of 3D take their places among the canvases of 2D. |
 | `content` | Adds the asset type `json`, whose typed loads hand out a `std::shared_ptr<const core::Json>`, and starts the content manager, which holds the start of the app while its required content downloads, drives its downloads every frame, and draws the update screen while the app waits. |
 | `text` | Owns the registry of the effects and icons that rich text markup names, and adds the asset types `font`, `bitmapFont` and `gridFont`, whose typed loads hand out a `std::shared_ptr<text::Font>`. |
-| `animation2d` | Adds the asset types `atlas` and `skeleton`. |
-| `particles2d` | Adds the asset types `particles` and `imageShape`. |
+| `animation2d` | Adds the asset types `spriteAtlas2d` and `skeleton2d`. |
+| `particles2d` | Adds the asset types `particles2d` and `imageShape2d`. |
 | `audio` | Adds the asset type `sound`. |
 | `video` | Opens the videos of the app with the decoder of the platform, and keeps each one current at the start of every frame until it is released. |
-| `tiled`, `nodes2d` | Add the asset types `tiled`, `tiledWorld` and `tiledRules`, and `prefab`. |
+| `tiled`, `nodes2d` | Add the asset types `tiled`, `tiledWorld` and `tiledRules`, and `prefab2d`. |
 | `nodes3d` | Holds the registry of the component types of 3D nodes, where the types of plugins register, and runs the components of the trees it made in the fixed steps, before the scenes update and in the late update, by the process mode of each tree, and then updates each tree on the job system. |
-| `navigation3d` | Adds the asset type `navmesh`, and starts the rebuilds of the tiles of the navigation meshes that the app holds at the start of every frame. |
+| `navigation3d` | Adds the asset type `navMesh3d`, and starts the rebuilds of the tiles of the navigation meshes that the app holds at the start of every frame. |
 | `localization` | Loads the languages of `haylen.json` on start, follows the languages of the system at the start of every frame and publishes `languageChanged`, and rebuilds the texts of a changed folder in development. |
 | `conversation` | Adds the asset type `conversation`. |
 | `storage` | Loads the preferences on start, and writes them on suspend and stop. |

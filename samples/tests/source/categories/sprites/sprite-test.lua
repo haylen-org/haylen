@@ -14,8 +14,8 @@ SpriteTest.textureOptions = {filter = 'linear'}
 assets.defineGroups({groups = {sprites = {
     {path = 'sprites/images/', options = SpriteTest.textureOptions},
     {path = 'sprites/sheets/', options = SpriteTest.textureOptions},
-    {path = 'sprites/atlases/gems.json', type = 'atlas', options = SpriteTest.textureOptions},
-    {path = 'sprites/atlases/slime.json', type = 'atlas', options = SpriteTest.textureOptions},
+    {path = 'sprites/atlases/gems.json', type = 'spriteAtlas2d', options = SpriteTest.textureOptions},
+    {path = 'sprites/atlases/slime.json', type = 'spriteAtlas2d', options = SpriteTest.textureOptions},
 }}})
 
 function SpriteTest:load(context)
@@ -31,7 +31,7 @@ function SpriteTest.texture(path)
 end
 
 function SpriteTest.atlas(path)
-    return assets.load('sprites/' .. path, 'atlas', SpriteTest.textureOptions)
+    return assets.load('sprites/' .. path, 'spriteAtlas2d', SpriteTest.textureOptions)
 end
 
 -- Returns the pointer in stage coordinates, whether it went down on the stage this frame and whether it is held there, from the first finger or the mouse, leaving out the interface.

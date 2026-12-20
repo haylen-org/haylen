@@ -40,7 +40,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
 
     // clang-format off
     manager.addType<std::shared_ptr<animation2d::SpriteAtlas>, DecodedAtlas, animation2d::SpriteAtlas>({
-        .name = "atlas",
+        .name = "spriteAtlas2d",
         .options = textureOptions,
         .normalize = [&manager](const core::Json& options) { return manager.normalizeOptions("texture", options); },
         .decode = [](assets::Manager::Request& request) {
@@ -58,7 +58,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
     }, getLifetime());
 
     manager.addType<std::shared_ptr<animation2d::SkeletonData>, DecodedSkeleton, animation2d::SkeletonData>({
-        .name = "skeleton",
+        .name = "skeleton2d",
         .extensions = {".skeleton"},
         .options = textureOptions,
         .normalize = [&manager](const core::Json& options) { return manager.normalizeOptions("texture", options); },
@@ -68,11 +68,11 @@ void Animation2DPlugin::start(core::Engine& engine) {
             return decoded;
         },
         .finalize = [&manager](DecodedSkeleton decoded, const assets::Manager::Request& request) {
-            const auto atlas = manager.load<std::shared_ptr<animation2d::SpriteAtlas>>("atlas", decoded.atlasPath, request.options);
+            const auto atlas = manager.load<std::shared_ptr<animation2d::SpriteAtlas>>("spriteAtlas2d", decoded.atlasPath, request.options);
             return std::make_shared<animation2d::SkeletonData>(animation2d::SkeletonData::parse(decoded.document, atlas));
         },
         .dependencies = [](const DecodedSkeleton& decoded, const assets::Manager::Request& request) {
-            return std::vector<assets::Manager::Dependency>{{.type = "atlas", .path = decoded.atlasPath, .options = request.options}};
+            return std::vector<assets::Manager::Dependency>{{.type = "spriteAtlas2d", .path = decoded.atlasPath, .options = request.options}};
         },
     }, getLifetime());
     // clang-format on

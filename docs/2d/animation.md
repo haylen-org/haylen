@@ -37,7 +37,7 @@ print(idle.frameCount, slash.duration, flame.cycleDuration)
 
 ## Sprite atlases
 
-A sprite atlas is one image that packs many frames of different sizes, with a JSON file that names each frame. Art tools export atlases, and an atlas keeps the art of a whole character, or a whole game, in one texture. Load one with the `atlas` asset type of [`haylen.assets`](../lua-api/assets.md), which returns a `SpriteAtlas`.
+A sprite atlas is one image that packs many frames of different sizes, with a JSON file that names each frame. Art tools export atlases, and an atlas keeps the art of a whole character, or a whole game, in one texture. Load one with the `spriteAtlas2d` asset type of [`haylen.assets`](../lua-api/assets.md), which returns a `SpriteAtlas`.
 
 The JSON of an atlas carries more than the frames:
 
@@ -54,7 +54,7 @@ local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 
-local atlas = assets.load('units/hero.json', 'atlas', {filter = 'linear'})
+local atlas = assets.load('units/hero.json', 'spriteAtlas2d', {filter = 'linear'})
 local animator = animation2d.newAnimator()
 for _, name in ipairs(atlas:animationNames()) do
     animator:add(name, atlas:animation(name))
@@ -82,7 +82,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local atlas = assets.load('fighters/brawler.json', 'atlas')
+local atlas = assets.load('fighters/brawler.json', 'spriteAtlas2d')
 local fighter = graphics2d.newSprite(atlas.texture, {x = 400, y = 500, flipHorizontal = true})
 local animator = animation2d.newAnimator()
 animator:add('punch', atlas:animation('punch'))
@@ -182,7 +182,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local atlas = assets.load('units/villager.json', 'atlas')
+local atlas = assets.load('units/villager.json', 'spriteAtlas2d')
 local crowd = animation2d.newAnimatedBatch(atlas.texture, {walk = atlas:animation('walk'), idle = atlas:animation('idle')})
 for index = 1, 2000 do
     crowd:add({x = math.random(0, 4000), y = math.random(0, 3000), animation = index % 3 == 0 and 'idle' or 'walk', speed = 0.8 + math.random() * 0.4})
@@ -238,7 +238,7 @@ local graph = animation2d.newStateGraph({
         {from = 'slash', to = 'idle', atEnd = true},
     },
 })
-local atlas = assets.load('units/hero.json', 'atlas')
+local atlas = assets.load('units/hero.json', 'spriteAtlas2d')
 local animator = animation2d.newAnimator()
 for _, name in ipairs(atlas:animationNames()) do
     animator:add(name, atlas:animation(name))
@@ -372,7 +372,7 @@ local async = require('async')
 async.spawn(function()
     local builder = animation2d.newAtlasBuilder()
     for _, name in ipairs({'knight', 'archer'}) do
-        local atlas = assets.loadAsync('units/' .. name .. '.json', 'atlas', {filter = 'linear'}):await()
+        local atlas = assets.loadAsync('units/' .. name .. '.json', 'spriteAtlas2d', {filter = 'linear'}):await()
         builder:addAtlas(name .. '/', atlas, assets.loadAsync('units/' .. name .. '.png', 'image'):await())
     end
     local packed = builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}):await()

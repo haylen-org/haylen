@@ -111,7 +111,7 @@
             "additionalProperties": false,
             "properties": {
                 "stats": {"enum": ["off", "compact", "full"]},
-                "statsItems": {"type": "array", "items": {"enum": ["frameRate", "drawCalls", "geometry", "memory", "counters", "physics", "particles", "audio"]}},
+                "statsItems": {"type": "array", "items": {"enum": ["frameRate", "drawCalls", "geometry", "memory", "counters", "physics2d", "physics3d", "particles2d", "audio"]}},
                 "drawings": {"type": "array", "items": {"type": "string", "minLength": 1}},
                 "objectEvents": {"type": "boolean"},
                 "console": {"type": "boolean"},

@@ -11,7 +11,7 @@ local Files = haylen.class('Files', ParticleTest)
 
 Files.code = [[
 for _, path in ipairs(assets.list('particles/effects')) do
-    if assets.typeForPath(path) == 'particles' then paths[#paths + 1] = path end
+    if assets.typeForPath(path) == 'particles2d' then paths[#paths + 1] = path end
 end
 local effect = assets.load('%s')  -- A ParticleEffect.
 local emitter = particles2d.newEmitter(effect)
@@ -31,7 +31,7 @@ function Files:init(entry)
     Files.super.init(self, entry)
     self.paths = {}
     for _, path in ipairs(assets.list('particles/effects')) do
-        if assets.typeForPath(path) == 'particles' then
+        if assets.typeForPath(path) == 'particles2d' then
             self.paths[#self.paths + 1] = path
         end
     end

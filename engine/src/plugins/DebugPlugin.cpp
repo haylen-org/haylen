@@ -673,7 +673,7 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         statsMode = *mode;
         return std::format("The statistics are \"{}\".", name);
     }}));
-    builtInCommands.push_back(console.addCommand({.name = "draw", .help = "Turns the debug drawing it names on or off, such as \"physics\" or \"bounds\", or switches it when the line leaves the state out. Without a name it switches every drawing.", .parameters = {{.kind = Kind::String, .optional = true}, {.kind = Kind::Boolean, .optional = true}}, .handler = [this](const core::Json& arguments) {
+    builtInCommands.push_back(console.addCommand({.name = "draw", .help = "Turns the debug drawing it names on or off, such as \"physics2d\" or \"bounds2d\", or switches it when the line leaves the state out. Without a name it switches every drawing.", .parameters = {{.kind = Kind::String, .optional = true}, {.kind = Kind::Boolean, .optional = true}}, .handler = [this](const core::Json& arguments) {
         if (arguments.empty()) {
             toggleDrawings();
             return std::string(drawings.empty() ? "The drawings are off." : "The drawings are on.");
@@ -734,7 +734,7 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
     // clang-format on
 }
 
-// Names a list of names as a sentence does, such as `"bounds" and "physics"`.
+// Names a list of names as a sentence does, such as `"bounds2d" and "physics2d"`.
 std::string DebugPlugin::describeNames(const std::vector<std::string>& names) {
     std::string text;
     for (std::size_t index = 0; index < names.size(); ++index) {

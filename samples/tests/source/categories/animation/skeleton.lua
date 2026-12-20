@@ -33,7 +33,7 @@ puppet.skin = 'royal'
 puppet:on('event', function(event) self:record(event) end, {owner = self})]]
 
 function Skeletons:enter()
-    self.data = assets.load('animation/puppet.skeleton', 'skeleton', AnimationTest.linear)
+    self.data = assets.load('animation/puppet.skeleton', 'skeleton2d', AnimationTest.linear)
     self.backdrop = Backdrop()
     self.puppet = animation2d.newSkeleton(self.data, {x = -170, y = Skeletons.ground, scaleX = Skeletons.scale, scaleY = Skeletons.scale})
     self.puppet:play('idle', {track = 1})

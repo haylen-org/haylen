@@ -10,8 +10,8 @@ AnimationTest.linear = {filter = 'linear'}
 AnimationTest.mipmapped = {filter = 'linear', mipmaps = true}
 
 assets.defineGroups({groups = {animation = {
-    {path = 'animation/fighter.json', type = 'atlas', options = AnimationTest.linear},
-    {path = 'animation/fighter.json', type = 'atlas', options = AnimationTest.mipmapped},
+    {path = 'animation/fighter.json', type = 'spriteAtlas2d', options = AnimationTest.linear},
+    {path = 'animation/fighter.json', type = 'spriteAtlas2d', options = AnimationTest.mipmapped},
     {path = 'animation/dummy.png', options = AnimationTest.linear},
     {path = 'animation/puppet.skeleton', options = AnimationTest.linear},
     {path = 'sprites/sheets/walker.png', options = AnimationTest.linear},
@@ -30,7 +30,7 @@ function AnimationTest:unload()
 end
 
 function AnimationTest.atlas()
-    return assets.load('animation/fighter.json', 'atlas', AnimationTest.linear)
+    return assets.load('animation/fighter.json', 'spriteAtlas2d', AnimationTest.linear)
 end
 
 return AnimationTest
