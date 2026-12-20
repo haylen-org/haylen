@@ -1352,6 +1352,7 @@ elseif(APPLE)
     src/platform/apple/HaylenDisplayView.mm
     src/platform/apple/HaylenEngineHold.mm
     src/platform/apple/HaylenFieldEditor.mm
+    src/platform/apple/HaylenFormFields.mm
     src/platform/apple/HaylenOverlay.mm
     src/platform/apple/HaylenOverlayItem.mm
     src/platform/apple/HaylenOutputView.mm

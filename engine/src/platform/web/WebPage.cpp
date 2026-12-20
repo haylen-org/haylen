@@ -899,6 +899,10 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_text_action(double field, int action) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebTextInput::receiveAction(field, action); });
 }
 
+EMSCRIPTEN_KEEPALIVE void haylen_web_text_autofilled(double field, const char* text) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebTextInput::receiveAutofill(field, text); });
+}
+
 EMSCRIPTEN_KEEPALIVE void haylen_web_keyboard(float x, float y, float width, float height) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebTextInput::receiveKeyboard(x, y, width, height); });
 }

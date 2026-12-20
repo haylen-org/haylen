@@ -13,6 +13,7 @@
 #else
 #import "platform/apple/HaylenTextEditor.h"
 #endif
+#import "platform/apple/HaylenFormFields.h"
 
 namespace haylen::platform {
 
@@ -22,17 +23,32 @@ TextInput& AppleTextInput::getShared() {
 }
 
 #if TARGET_OS_OSX
-AppleTextInput::AppleTextInput() : editor([HaylenFieldEditor new]) {}
+AppleTextInput::AppleTextInput() : editor([HaylenFieldEditor new]), formFields([HaylenFormFields new]) {}
 #else
-AppleTextInput::AppleTextInput() : editor([HaylenTextEditor new]) {}
+AppleTextInput::AppleTextInput() : editor([HaylenTextEditor new]), formFields([HaylenFormFields new]) {}
 #endif
 
 void AppleTextInput::edit(const Field& field) {
     [editor edit:field];
+    if (field.id != edited) {
+        edited = field.id;
+        [formFields show:visible editing:edited];
+    }
 }
 
 void AppleTextInput::finish() {
     [editor finish];
+    edited = kKeyboardField;
+    [formFields show:visible editing:edited];
+}
+
+void AppleTextInput::setVisibleFields(std::span<const Field> fields, float) {
+    visible.assign(fields.begin(), fields.end());
+    [formFields show:visible editing:edited];
+}
+
+void AppleTextInput::submitForm(std::uint64_t form) {
+    [formFields submit:form fields:visible];
 }
 
 #if TARGET_OS_OSX
@@ -93,6 +109,10 @@ void AppleTextInput::act(std::uint64_t field, Action action) {
 
 void AppleTextInput::command(std::uint64_t field, EditCommand command) {
     Player::postEvent({.type = Event::Type::TextCommand, .textEdit = {.field = field}, .textCommand = command});
+}
+
+void AppleTextInput::autofill(std::uint64_t field, std::string text) {
+    Player::postEvent({.type = Event::Type::TextAutofilled, .textEdit = {.field = field, .text = std::move(text)}});
 }
 
 SEL AppleTextInput::getSelector(EditCommand command) noexcept {
