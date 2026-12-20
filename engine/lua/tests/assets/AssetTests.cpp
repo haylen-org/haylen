@@ -261,6 +261,38 @@ TEST_F(AssetsManagerTest, CancelsALoadWhoseCancellationEndsWhileItDecodes) {
     EXPECT_EQ(assets.getCachedCount(), 0U);
 }
 
+// The owner of a load of Lua cancels it when it ends, and the promise rejects with the code "cancelled" without stopping the app.
+TEST_F(AssetsManagerTest, CancelsALoadOfLuaWhenItsOwnerEnds) {
+    test::LuaFixture fixture({{"content/levels/one.slow", "3"}});
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+    const haylen::core::LifetimeSource plugin;
+    const SlowLoad slow = addSlowType(assets, plugin);
+    lua::modules::AssetsModule& forms = fixture.engine().getService<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>();
+    forms.addPusher<std::shared_ptr<int>>("slow", [](lua_State* L, const std::shared_ptr<int>& asset) { lua_pushinteger(L, *asset); });
+
+    fixture.runLua("owner = {} pending = require('haylen.assets').loadAsync('levels/one.slow', 'slow', {owner = owner})");
+    ASSERT_TRUE(fixture.frameUntil([&] { return slow.stage->load() == SlowLoad::Stage::Decoding; }));
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+
+    // clang-format off
+    fixture.runLua(R"(
+        require('async').spawn(function()
+            local value, message, failure = pending:await()
+            result = table.concat({tostring(value), failure.code, failure.data.path, tostring(message == failure.message)}, ' ')
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return result ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return result"), "nil cancelled levels/one.slow true");
+    EXPECT_EQ(slow.stage->load(), SlowLoad::Stage::Decoding);
+
+    slow.stage->store(SlowLoad::Stage::Released);
+    ASSERT_TRUE(fixture.frameUntil([&] { return assets.getPendingCount() == 0; }));
+    fixture.frames(2);
+    EXPECT_FALSE(slow.built->load());
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The manager learns when the last holder of an asset lets go, so a preloaded asset stays loaded until every group that holds it unloads.
 TEST_F(AssetsManagerTest, PublishesLoadedUnloadedAndReloadedEvents) {
     test::LuaFixture fixture(getAssetFiles());

@@ -12,6 +12,7 @@
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/Module.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -42,14 +43,14 @@ class AssetsModule final : public Module {
             .load = [push](lua_State* L, haylen::assets::Manager& assets, std::string_view name, std::string_view path, const haylen::core::Json& options) {
                 (*push)(L, assets.load<T>(name, path, options));
             },
-            .loadAsync = [this, push](haylen::assets::Manager& assets, std::string_view name, std::string_view path, const haylen::core::Json& options, Promise promise) {
+            .loadAsync = [this, push](haylen::assets::Manager& assets, std::string_view name, std::string_view path, const haylen::core::Json& options, haylen::core::Lifetime cancellation, Promise promise) {
                 const std::uint64_t id = ++lastLoad;
-                const haylen::assets::Handle<T> handle = assets.loadAsync<T>(name, path, {.options = options});
+                const haylen::assets::Handle<T> handle = assets.loadAsync<T>(name, path, {.options = options, .cancellation = std::move(cancellation)});
                 loading.insert_or_assign(id, std::make_shared<const haylen::assets::Handle<T>>(handle));
-                handle.onDone([this, id, push, promise](const haylen::assets::Handle<T>& done) {
+                handle.onDone([this, id, push, promise, loaded = std::string(path)](const haylen::assets::Handle<T>& done) {
                     loading.erase(id);
                     if (const haylen::assets::LoadError* error = done.getError()) {
-                        promise.reject(error->what());
+                        reject(promise, *error, loaded);
                         return;
                     }
 
@@ -62,13 +63,17 @@ class AssetsModule final : public Module {
 
     // Load an asset and push it, or push a promise that resolves with it. Throw `std::logic_error` when no module added how the assets of the type reach Lua.
     void load(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options) const;
-    void loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options) const;
+    // Pushes the promise of a load in the background, which the end of the cancellation settles with the code `cancelled`.
+    void loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options, haylen::core::Lifetime cancellation) const;
 
   private:
+    // Rejects with the one failure shape, whose code is the name of the problem and whose data holds the path of the asset, and a cancellation that the app asked for never stops the app.
+    static void reject(const Promise& promise, const haylen::assets::LoadError& error, const std::string& path);
+
     // How the assets of one type reach Lua, through the typed loads of the value that the type hands out.
     struct Form {
         std::function<void(lua_State*, haylen::assets::Manager&, std::string_view, std::string_view, const haylen::core::Json&)> load;
-        std::function<void(haylen::assets::Manager&, std::string_view, std::string_view, const haylen::core::Json&, Promise)> loadAsync;
+        std::function<void(haylen::assets::Manager&, std::string_view, std::string_view, const haylen::core::Json&, haylen::core::Lifetime, Promise)> loadAsync;
     };
 
     void addForm(std::string type, Form form);

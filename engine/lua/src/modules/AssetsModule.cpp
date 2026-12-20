@@ -1,11 +1,13 @@
 #include "haylen/lua/modules/AssetsModule.hpp"
 
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "assets/AssetsBinding.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -39,6 +41,21 @@ void AssetsModule::install(haylen::core::Engine&, lua_State* L) {
     lua::assets::AssetsBinding::install(L);
 }
 
+void AssetsModule::reject(const Promise& promise, const haylen::assets::LoadError& error, const std::string& path) {
+    const haylen::assets::LoadError::Problem problem = error.getProblem();
+    Promise::Failure failure{
+        .code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(problem)),
+        .message = error.what(),
+        .data = {{"path", path}},
+    };
+    if (problem == haylen::assets::LoadError::Problem::Cancelled) {
+        promise.rejectHandled(std::move(failure));
+        return;
+    }
+
+    promise.reject(std::move(failure));
+}
+
 void AssetsModule::addForm(std::string type, Form form) {
     if (forms.contains(type)) {
         throw std::invalid_argument("The asset type \"" + type + "\" has a form in Lua already, so a module adds it once.");
@@ -61,11 +78,11 @@ void AssetsModule::load(lua_State* L, std::string_view type, std::string_view pa
     form.load(L, Runtime::getEngine(L).getAssets(), type, path, options);
 }
 
-void AssetsModule::loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options) const {
+void AssetsModule::loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options, haylen::core::Lifetime cancellation) const {
     const Form& form = getForm(type);
     haylen::core::Engine& engine = Runtime::getEngine(L);
     const Promise promise(engine);
-    form.loadAsync(engine.getAssets(), type, path, options, promise);
+    form.loadAsync(engine.getAssets(), type, path, options, std::move(cancellation), promise);
     promise.push(L);
 }
 
