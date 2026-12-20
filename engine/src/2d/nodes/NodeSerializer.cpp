@@ -228,7 +228,7 @@ NodeContent NodeSerializer::readContent(const core::Json& description, const std
             return {};
         }
 
-        sprite.texture = assets.texture(texture, options);
+        sprite.texture = assets.load<graphics::Texture>("texture", texture, graphics::TextureAssetOptions::write(options));
         return {.value = std::move(sprite)};
     }
 
@@ -279,7 +279,7 @@ NodeContent NodeSerializer::readContent(const core::Json& description, const std
             return {};
         }
 
-        block.font = assets.font(font);
+        block.font = assets.load<std::shared_ptr<text::Font>>("font", font);
         return {.value = std::move(block), .path = font};
     }
 
@@ -315,7 +315,7 @@ NodeContent NodeSerializer::readContent(const core::Json& description, const std
             return {};
         }
 
-        frame.slice = graphics2d::NineSlice::fromBorders(assets.texture(texture, options), source, {.left = borders.x, .top = borders.y, .right = borders.width, .bottom = borders.height});
+        frame.slice = graphics2d::NineSlice::fromBorders(assets.load<graphics::Texture>("texture", texture, graphics::TextureAssetOptions::write(options)), source, {.left = borders.x, .top = borders.y, .right = borders.width, .bottom = borders.height});
         frame.slice.fill = fill;
         return {.value = std::move(frame)};
     }

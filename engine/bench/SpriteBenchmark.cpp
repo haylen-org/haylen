@@ -24,6 +24,7 @@
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::bench {
@@ -47,7 +48,7 @@ class SpriteBenchmark final : public core::Application {
     static void registerNoise(core::Engine& engine) {
         graphics::Device& device = engine.getGraphics();
         // clang-format off
-        engine.getAssets().registerType({
+        engine.getAssets().addType<std::shared_ptr<graphics::Texture>>({
             .name = "noise",
             .normalize = [](const core::Json& options) { return core::Json{{"seed", options.at("seed").get<std::uint64_t>()}}; },
             .decode = [](assets::Manager::Request& request) {
@@ -64,7 +65,7 @@ class SpriteBenchmark final : public core::Application {
             .finalize = [&device](std::shared_ptr<void> decoded, const assets::Manager::Request&) {
                 return std::make_shared<graphics::Texture>(device.createTexture(*std::static_pointer_cast<graphics::Image>(decoded)));
             },
-        });
+        }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<graphics::Texture>(asset); }, {});
         // clang-format on
     }
 

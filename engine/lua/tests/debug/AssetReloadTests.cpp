@@ -8,6 +8,7 @@
 #include "debug/PackageEditTest.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -18,8 +19,8 @@ class AssetReloadTest : public PackageEditTest {};
 TEST_F(AssetReloadTest, UpdatesTexturesInPlaceAndDropsOtherAssets) {
     test::LuaFixture fixture({{"content/hero.png", toText(test::TestFiles::pngImage(4, 4, 0xFF0000FFU))}, {"content/data.json", R"({"level": 1})"}});
     haylen::assets::Manager& assets = fixture.engine().getAssets();
-    const haylen::graphics::Texture hero = assets.texture("hero.png");
-    EXPECT_EQ(assets.json("data.json").at("level"), 1);
+    const haylen::graphics::Texture hero = assets.load<haylen::graphics::Texture>("texture", "hero.png");
+    EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data.json")->at("level"), 1);
     EXPECT_EQ(hero.getWidth(), 4);
 
     fixture.package().setFile("content/hero.png", test::TestFiles::pngImage(8, 2, 0x00FF00FFU));
@@ -28,7 +29,7 @@ TEST_F(AssetReloadTest, UpdatesTexturesInPlaceAndDropsOtherAssets) {
     EXPECT_EQ(hero.getWidth(), 8);
     EXPECT_EQ(hero.getHeight(), 2);
     EXPECT_EQ(assets.reload("data.json"), haylen::assets::Manager::Reload{});
-    EXPECT_EQ(assets.json("data.json").at("level"), 2);
+    EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data.json")->at("level"), 2);
     EXPECT_EQ(assets.reload("missing.png"), haylen::assets::Manager::Reload{});
 
     fixture.package().setFile("content/hero.png", test::TestFiles::bytes("broken"));
@@ -53,7 +54,7 @@ TEST_F(AssetReloadTest, UpdatesJsonInPlaceAndAnnouncesStaleAssets) {
     fixture.package().setFile("content/icon.svg", test::TestFiles::bytes(R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 12"><path d="M0 0h48v12z"/></svg>)"));
     EXPECT_EQ(assets.reload("data.json"), (haylen::assets::Manager::Reload{.inPlace = 1}));
     EXPECT_EQ(assets.reload("icon.svg"), (haylen::assets::Manager::Reload{.stale = 1}));
-    EXPECT_EQ(assets.json("data.json").at("level"), 2);
+    EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data.json")->at("level"), 2);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "reloaded json data.json, changed vectorImage icon.svg");
 }

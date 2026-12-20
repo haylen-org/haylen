@@ -85,6 +85,10 @@ std::pair<std::size_t, std::size_t> JsonValidator::locate(std::size_t offset, st
     return {line, column};
 }
 
+std::string JsonValidator::quote(const Json& value) {
+    return value.dump(-1, ' ', false, Json::error_handler_t::replace);
+}
+
 std::string JsonValidator::describe(const Json::exception& failure, std::string_view text, std::string_view subject) {
     if (const auto* syntax = dynamic_cast<const Json::parse_error*>(&failure)) {
         return describeSyntax(syntax->byte, text, subject);

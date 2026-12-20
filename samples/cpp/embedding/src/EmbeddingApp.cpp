@@ -33,7 +33,7 @@ class EmbeddingApp final : public haylen::core::Application {
         static constexpr float kOrbit = 250.0F;
 
         void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
-            symbol = engine.getAssets().vectorImage("symbol.svg");
+            symbol = engine.getAssets().load<haylen::graphics::VectorImage>("vectorImage", "symbol.svg");
         }
 
         void update(haylen::core::Engine&, float deltaSeconds) override {

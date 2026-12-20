@@ -21,6 +21,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
@@ -413,9 +414,9 @@ TEST(MapRendererTest, LoadsDrawsAndAnimatesMaps) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     const auto data = std::static_pointer_cast<Map>(assets.load("tiled", "maps/island.tmj"));
-    EXPECT_EQ(data->tilesets[0].tileset->texture, assets.texture("maps/images/terrain.png"));
+    EXPECT_EQ(data->tilesets[0].tileset->texture, assets.load<graphics::Texture>("texture", "maps/images/terrain.png"));
     EXPECT_TRUE(test::TiledHelper::layer(*data, "sky").texture.isValid());
-    EXPECT_NE(test::TiledHelper::layer(*data, "sky").texture, assets.texture("maps/backgrounds/sky.png")) << "Keyed images stay private.";
+    EXPECT_NE(test::TiledHelper::layer(*data, "sky").texture, assets.load<graphics::Texture>("texture", "maps/backgrounds/sky.png")) << "Keyed images stay private.";
 
     MapRenderer map(*data, fixture.engine().getDefaultFont());
     // clang-format off

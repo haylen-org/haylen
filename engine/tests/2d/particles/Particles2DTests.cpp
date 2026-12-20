@@ -24,6 +24,8 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -980,7 +982,7 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
     assets::Manager& assets = loaded.engine().getAssets();
     const auto effect = std::static_pointer_cast<Effect>(assets.load("particles", "effects/sparks.particles"));
     EXPECT_EQ(effect->files.texture, "images/spark.png");
-    EXPECT_EQ(effect->config.texture, assets.texture("images/spark.png"));
+    EXPECT_EQ(effect->config.texture, assets.load<graphics::Texture>("texture", "images/spark.png"));
     EXPECT_EQ(effect->config.bursts.front().count.max, 12U);
     EXPECT_TRUE(effect->config.loop);
     EXPECT_EQ(effect->config.shape, EmitterConfig::Shape::Cone);
@@ -993,7 +995,7 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
     // Every key of the format reads into the configuration, and the file filter applies unless the caller names another one.
     const auto everything = std::static_pointer_cast<Effect>(assets.load("particles", "effects/everything.particles"));
     const EmitterConfig& config = everything->config;
-    EXPECT_EQ(config.texture, assets.texture("images/spark.png", {.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat}));
+    EXPECT_EQ(config.texture, assets.load<graphics::Texture>("texture", "images/spark.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat})));
     EXPECT_EQ(config.frameGrid.count, 3);
     EXPECT_EQ(config.frameMode, EmitterConfig::FrameMode::LoopRandomStart);
     EXPECT_EQ(config.bursts.front().cycles, 3);
@@ -1016,7 +1018,7 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
     EXPECT_EQ(config.shape, EmitterConfig::Shape::Arc);
     EXPECT_FLOAT_EQ(config.shapeArc.max, 3.14F);
     EXPECT_EQ(config.particleOrder, EmitterConfig::ParticleOrder::NewestFirst);
-    EXPECT_EQ(config.trail.texture, assets.texture("images/line.png", {.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat}));
+    EXPECT_EQ(config.trail.texture, assets.load<graphics::Texture>("texture", "images/line.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat})));
     ASSERT_TRUE(config.light.has_value());
     EXPECT_FLOAT_EQ(config.light->flicker.amount, 0.2F);
     EXPECT_EQ(config.light->fade, EmitterConfig::Light::Fade::Cycle);
@@ -1027,10 +1029,10 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
     ASSERT_EQ(config.subEmitters.size(), 1U);
     EXPECT_EQ(config.subEmitters.front().trigger, EmitterConfig::SubEmitter::Trigger::Collision);
     EXPECT_FALSE(config.subEmitters.front().config->localSpace);
-    EXPECT_EQ(config.subEmitters.front().config->texture, assets.texture("images/line.png"));
+    EXPECT_EQ(config.subEmitters.front().config->texture, assets.load<graphics::Texture>("texture", "images/line.png"));
     EXPECT_NO_THROW(Emitter(config, 1).update(0.5F));
     const auto nearest = std::static_pointer_cast<Effect>(assets.load("particles", "effects/everything.particles", {{"filter", "nearest"}}));
-    EXPECT_EQ(nearest->config.texture, assets.texture("images/spark.png", {.filter = graphics::Texture::Filter::Nearest, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat}));
+    EXPECT_EQ(nearest->config.texture, assets.load<graphics::Texture>("texture", "images/spark.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Nearest, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat})));
 
     const auto outline = std::static_pointer_cast<Effect>(assets.load("particles", "effects/outline.particles"));
     EXPECT_EQ(outline->config.shapeImage->getPoints().size(), 16U);
@@ -1045,7 +1047,7 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
     EXPECT_FLOAT_EQ(explosion->parts[0].config.rate, 5.0F);
     EXPECT_FLOAT_EQ(explosion->parts[0].config.delay, 0.1F);
     EXPECT_EQ(explosion->parts[0].config.order.layer, 6);
-    EXPECT_EQ(explosion->parts[1].config.texture, assets.texture("images/spark.png"));
+    EXPECT_EQ(explosion->parts[1].config.texture, assets.load<graphics::Texture>("texture", "images/spark.png"));
     EXPECT_EQ(System(*explosion).getEmitterCount(), 2U);
 
     // clang-format off

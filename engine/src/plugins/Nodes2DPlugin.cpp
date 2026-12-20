@@ -20,7 +20,7 @@ void Nodes2DPlugin::define(core::PluginDefinition& definition) {
 
 void Nodes2DPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().registerType({
+    engine.getAssets().addType<std::shared_ptr<nodes2d::Prefab>>({
         .name = "prefab",
         .extensions = {".prefab"},
         .normalize = [](const core::Json& options) {
@@ -31,7 +31,7 @@ void Nodes2DPlugin::start(core::Engine& engine) {
             return std::make_shared<nodes2d::Prefab>(nodes2d::Prefab::parse(core::Json::parse(request.bytes.begin(), request.bytes.end())));
         },
         .finalize = [](std::shared_ptr<void> decoded, const assets::Manager::Request&) { return decoded; },
-    });
+    }, [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<nodes2d::Prefab>(asset); }, getLifetime());
     // clang-format on
 }
 

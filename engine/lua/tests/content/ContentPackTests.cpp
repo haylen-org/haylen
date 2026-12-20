@@ -67,7 +67,7 @@ TEST_F(ContentPackTest, AsksItsSourcesForAPackThatAnAssetNeeds) {
     EXPECT_EQ(other->getRequests(), 1);
     EXPECT_EQ(store->getRequests(), 1);
     EXPECT_TRUE(engine->getContent().isLocal("expansion/island.json"));
-    EXPECT_EQ(engine->getAssets().json("expansion/island.json")["palms"], 7);
+    EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "expansion/island.json")->at("palms"), 7);
 }
 
 TEST_F(ContentPackTest, FailsALoadWhoseSourceFailsOrGoesAway) {
@@ -178,14 +178,14 @@ TEST_F(ContentPackTest, StartsWithoutAPackThatIsNotInstalledAndReadsOneThatArriv
     EXPECT_THROW(engine->getContent().addPackFolder(shipped.getPath() / "missing"), std::runtime_error);
     engine->getContent().addPackFolder(shipped.getPath() / "packs" / "expansion");
     EXPECT_TRUE(engine->getContent().isLocal("expansion/island.json"));
-    EXPECT_EQ(engine->getAssets().json("expansion/island.json")["palms"], 7);
+    EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "expansion/island.json")->at("palms"), 7);
 
     // The store installs the pack into the folder of packs next to the app, which the runtime reads with the release.
     auto files = std::make_shared<haylen::io::CompositePackage>("app", std::vector<std::shared_ptr<const haylen::io::Package>>{haylen::io::Package::openDirectory(shipped.getPath() / "app"), haylen::io::Package::openDirectory(shipped.getPath() / "packs" / "expansion")});
     run(files);
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
     EXPECT_TRUE(engine->getContent().isLocal("expansion/island.json"));
-    EXPECT_EQ(engine->getAssets().json("expansion/island.json")["palms"], 7);
+    EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "expansion/island.json")->at("palms"), 7);
 }
 
 } // namespace haylen::lua::content
