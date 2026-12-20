@@ -31,6 +31,8 @@ class LoadError final : public std::runtime_error {
         Creation,
         // The type was removed before the asset finished loading.
         TypeRemoved,
+        // The cancellation of the load ended before the asset finished loading.
+        Cancelled,
     };
 
     LoadError(Problem reason, const std::string& message);
@@ -48,7 +50,7 @@ class LoadError final : public std::runtime_error {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::assets::LoadError::Problem> : EnumTable<haylen::assets::LoadError::Problem> {
-    static constexpr std::array<Entry, 9> kNames{{{"unknownType", Value::UnknownType}, {"otherKind", Value::OtherKind}, {"options", Value::Options}, {"missing", Value::Missing}, {"notLocal", Value::NotLocal}, {"download", Value::Download}, {"unreadable", Value::Unreadable}, {"creation", Value::Creation}, {"typeRemoved", Value::TypeRemoved}}};
+    static constexpr std::array<Entry, 10> kNames{{{"unknownType", Value::UnknownType}, {"otherKind", Value::OtherKind}, {"options", Value::Options}, {"missing", Value::Missing}, {"notLocal", Value::NotLocal}, {"download", Value::Download}, {"unreadable", Value::Unreadable}, {"creation", Value::Creation}, {"typeRemoved", Value::TypeRemoved}, {"cancelled", Value::Cancelled}}};
 };
 
 } // namespace haylen::core
