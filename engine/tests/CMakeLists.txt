@@ -522,9 +522,9 @@ haylen_enable_warnings(haylen-native-test)
 add_dependencies(haylen-tests haylen-native-test)
 list(APPEND haylen_test_paths nativeTestLibrary "$<TARGET_FILE:haylen-native-test>" nativeSearchFolder "${CMAKE_CURRENT_BINARY_DIR}/native-search")
 
-# The counter of C as the library of a plugin of an app, which the players load through its entry from the list of "--plugins".
+# The counter of C as the library of a plugin of an app, which the players load through its entry from the list of "--plugins". The library exports its symbols, since the players find the entry by its name and the engine hides the symbols of its own targets on Apple platforms.
 add_library(haylen-plugin-test SHARED data/contract/c-plugin/CounterPlugin.c)
-set_target_properties(haylen-plugin-test PROPERTIES OUTPUT_NAME plugin-test C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF WINDOWS_EXPORT_ALL_SYMBOLS ON LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+set_target_properties(haylen-plugin-test PROPERTIES OUTPUT_NAME plugin-test C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF C_VISIBILITY_PRESET default WINDOWS_EXPORT_ALL_SYMBOLS ON LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 target_include_directories(haylen-plugin-test PRIVATE "${HAYLEN_ENGINE_DIR}/include")
 haylen_enable_warnings(haylen-plugin-test)
 list(APPEND haylen_test_paths pluginTestLibrary "$<TARGET_FILE:haylen-plugin-test>")
