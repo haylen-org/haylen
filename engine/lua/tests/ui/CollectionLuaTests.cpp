@@ -612,4 +612,31 @@ TEST_F(CollectionLuaTest, ShowsTheRowsOfATreeTableFromItsProperties) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A grid that selects cells moves along them with the arrows, reports the cell it selects and turns an editable check cell, so the app writes the value into its list.
+TEST_F(CollectionLuaTest, SelectsAndEditsTheCellsOfADataGrid) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        files = {{id = 'f1', name = 'File 1', done = false}, {id = 'f2', name = 'File 2', done = true}}
+        gui = ui.mount(ui.column{ui.dataGrid{id = 'list', width = 400, height = 600, selection = 'single', selectionUnit = 'cell',
+            onSelect = function(event) selected = event.item .. ' ' .. event.column end,
+            onEdit = function(event) edited = event.item .. ' ' .. event.column .. ' ' .. tostring(event.checked) end,
+            columns = {{key = 'name', text = 'Name', pin = 'start', width = 200}, {key = 'done', text = 'Done', type = 'check', editable = true, width = 80}}}}, {placement = 'screen'})
+        list = gui:collection('list')
+        list:setItems(files)
+    )");
+    // clang-format on
+    fixture.frames(3);
+
+    fixture.runLua("list:focus(2)");
+    fixture.frames(2);
+    key(haylen::input::Key::Enter);
+    EXPECT_EQ(fixture.lua("return selected .. ', ' .. gui:get('list').selectedColumn"), "f2 name, name");
+
+    key(haylen::input::Key::Right);
+    key(haylen::input::Key::Enter);
+    EXPECT_EQ(fixture.lua("return edited"), "f2 done false");
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::ui

@@ -1231,9 +1231,14 @@ void Collection::drawContent(Context& context, const math::Rect& bounds) {
     const double shown = std::clamp(scroller->getOffset(), 0.0, scroller->getMaximum());
     const double rest = scroller->getMaximum() - shown;
     const bool faded = ScrollFade::begin(context, cellArea, !isVertical(), mirrored ? rest : shown, mirrored ? shown : rest);
+    const bool crossFaded = ScrollFade::begin(context, cellArea, isVertical(), rightToLeft ? crossAfter : crossBefore, rightToLeft ? crossBefore : crossAfter);
     drawCells(context, *window, sticky);
     drawLeaving(context);
     drawRefresh(context);
+
+    if (crossFaded) {
+        ScrollFade::end(context);
+    }
 
     if (faded) {
         ScrollFade::end(context);
@@ -1829,10 +1834,9 @@ bool Collection::drawInteractive(Context& context, CollectionCell& cell, const m
     return clicked;
 }
 
-// A press selects the item as the selection mode says and reports it, again when the item already was selected.
-void Collection::press(Context& context, std::size_t index) {
+void Collection::press(Context& context, std::size_t index, std::optional<std::string_view> column) {
     lastPressed = source->getId(index);
-    Selected event{.item = std::string(source->getId(index)), .index = index + 1, .selected = std::nullopt};
+    Selected event{.item = std::string(source->getId(index)), .index = index + 1, .selected = std::nullopt, .column = column ? std::optional<std::string>(*column) : std::nullopt};
     if (selection == Selection::Single) {
         for (std::size_t other = 0; other < selected.size(); ++other) {
             select(other, other == index);
@@ -1888,6 +1892,7 @@ void Collection::drawFaded(Context& context, CollectionCell& cell, const math::R
     cell.placed = rect;
     LayoutContext cellLayout(context);
     cell.root->arrange(cellLayout, rect.translated(math::Vec2{} - context.getTranslation()));
+    prepareCell(context, cell);
     if (cell.opacity >= 1.0F) {
         cell.root->draw(context);
         return;

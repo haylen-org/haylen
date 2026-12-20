@@ -85,16 +85,17 @@ class Collection : public Component {
         std::string focused;
     };
 
-    // The item that the person pressed and its index from one, with whether it is selected now when the collection selects items.
+    // The item that the person pressed and its index from one, with whether it is selected now when the collection selects items, and the part of the item that a kind reports, such as the column of a cell of a data grid.
     struct Selected {
         static constexpr std::string_view kName = "select";
 
         std::string item;
         std::size_t index = 0;
         std::optional<bool> selected;
+        std::optional<std::string> column;
 
         static void describe(core::TypeBuilder<Selected>& type) {
-            type.name("CollectionSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item").field<&Selected::index>("index").field<&Selected::selected>("selected");
+            type.name("CollectionSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item").field<&Selected::index>("index").field<&Selected::selected>("selected").field<&Selected::column>("column");
         }
     };
 
@@ -331,6 +332,26 @@ class Collection : public Component {
 
     // Lets a kind paint over the surface of an interactive cell and under its parts, every frame the cell draws, such as the arrow of a row of a tree table.
     virtual void paintCell(Painter&, Context&, const CollectionCell&, const math::Rect&) {}
+
+    // Lets a kind move the parts of a cell once the cell is placed and before it draws, every frame, such as the columns of a data grid that scroll sideways.
+    virtual void prepareCell(Context&, CollectionCell&) {}
+
+    // Selects an item as the selection mode says and reports it, again when the item already was selected, with the column of a kind whose cells the person selects one by one.
+    void press(Context& context, std::size_t index, std::optional<std::string_view> column = std::nullopt);
+
+    // Whether the collection selects the items that the person presses, and whether it holds an item selected.
+    [[nodiscard]] bool selectsItems() const noexcept {
+        return selection != Selection::None;
+    }
+    [[nodiscard]] bool isSelected(std::size_t index) const noexcept {
+        return index < selected.size() && selected[index] != 0;
+    }
+
+    // Fades the cells along the edges across the axis where their content continues past them, such as the columns of a data grid that scroll sideways, by how far it continues past the start and the end.
+    void setCrossScroll(double before, double after) noexcept {
+        crossBefore = before;
+        crossAfter = after;
+    }
     void compile(const ComponentRegistry& components) override;
     void checkReplacement(const Component& replacement) const override;
     void prepare(Context& context) override;
@@ -492,7 +513,6 @@ class Collection : public Component {
     bool drawSticky(Context& context, std::size_t index, ImGuiID reveal);
     bool drawCell(Context& context, CollectionCell& cell, const math::Rect& layoutRect, ImGuiID reveal);
     [[nodiscard]] bool drawInteractive(Context& context, CollectionCell& cell, const math::Rect& rect);
-    void press(Context& context, std::size_t index);
     void select(std::size_t index, bool value);
     void drawProxy(Context& context, bool focusDrawn, ImGuiID reveal);
     void drawFaded(Context& context, CollectionCell& cell, const math::Rect& rect);
@@ -571,6 +591,8 @@ class Collection : public Component {
     math::Rect viewport;
     float keyboardCover = 0.0F;
     float crossLength = -1.0F;
+    double crossBefore = 0.0;
+    double crossAfter = 0.0;
     float gapLength = 0.0F;
     std::size_t laneCount = 1;
     float tallest = 0.0F;

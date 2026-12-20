@@ -50,7 +50,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`column`](#uicolumnproperties) | [Containers](#containers) | Children from top to bottom. |
 | [`combo`](#uicomboproperties) | [Choices](#choices) | A field that opens a list of choices. |
 | [`contextMenu`](#uicontextmenuproperties) | [Overlays](#overlays) | A menu that opens over its child on a right click or a long press. |
-| [`dataGrid`](#uidatagridproperties) | [Lists and grids](#lists-and-grids) | Rows of the list of the app under a header of sortable columns, with recycled cells. |
+| [`dataGrid`](#uidatagridproperties) | [Lists and grids](#lists-and-grids) | Rows of the list of the app under a header of columns that the person filters, sorts, resizes, moves, pins and edits, with recycled cells. |
 | [`dialog`](#uidialogproperties) | [Overlays](#overlays) | The card of a dialog with a message and answer buttons. |
 | [`divider`](#uidividerproperties) | [Containers](#containers) | A thin line between parts of a layout. |
 | [`emptyState`](#uiemptystateproperties) | [Text](#text) | A placeholder for a view with nothing to show yet. |
@@ -1539,19 +1539,38 @@ gui:collection('quests'):setItems({{id = 'q1', name = 'Find the lighthouse'}, {i
 
 ### ui.dataGrid(properties)
 
-A data grid shows the rows of a list of the app under a header of columns. It is a [`collection`](#uicollectionproperties) whose one type of rows its columns make, so it binds only the rows in view, and a grid of a hundred thousand rows costs about what a grid of a hundred does. The app gives it its rows through the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns, with `setItems` or `setPages`, and each column shows the field of each item that its `key` names, as text or a number. The one child of the node, such as an `emptyState`, shows under the header while the grid has no rows.
+A data grid shows the rows of a list of the app under a header of columns. It is a [`collection`](#uicollectionproperties) whose one type of rows its columns make, so it binds only the rows in view, and a grid of a hundred thousand rows costs about what a grid of a hundred does. The app gives it its rows through the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns, with `setItems` or `setPages`, and each column shows the field of each item that its `key` names. The one child of the node, such as an `emptyState`, shows under the header while the grid has no rows.
 
-The header is a band above the rows, not an item, so index 1 is the first row in every event and method of the grid. Columns with a `width` keep it, and the other columns share the rest. The titles stand over the cells of their columns, beside the lane of the scroll bar while it shows.
+The header is a band above the rows, not an item, so index 1 is the first row in every event and method of the grid. Columns with a `width` keep it, and the other columns share the rest, each one no narrower than its `minWidth`. The titles stand over the cells of their columns, beside the lane of the scroll bar while it shows. Pinned columns stay at the start of every row, and the others scroll sideways while they are wider than the grid.
 
 A press on the title of a sortable column reports `sort`, with the `key` of the column as `column` and whether the rows go from the highest value down as `descending`. A press on the title of the column that the rows go by from the lowest value asks for the highest first, and any other press asks for the lowest first. The grid never orders its rows itself. The app orders its list, sets it again and sets `sortColumn` and `sortDescending`, which the header shows with an arrow. A new order keeps the row at the top of the view in place, as every change of the list does, and [`scrollTo(1)`](#collectionscrolltotarget-options) brings the view back to the first row. The title of every sortable column takes the focus, and screen readers read it as a button that is selected while the rows go by its column.
 
+A drag of the end of a title resizes its column, and a drag of a title moves its column among the other columns of its group, the pinned columns or the others, so the drag sorts nothing. A filterable column shows a field under its title, which takes the title as its placeholder, and typing into it reports `filter`. The grid filters nothing itself, so the app filters its list and sets it again.
+
+A column with `editable = true` changes in place. A press on the mark of a check cell turns it. A press on another editable cell that is already selected, or on any editable cell of a grid that selects nothing, opens a field over the cell, or the list of the options of a choice column, as accept does on the focused cell. Enter, a pick from the list or leaving the field reports `edit` with the new value, unless it equals the value the cell started from. A number column keeps its field open while its text does not read as a number. The grid shows the values of the list, so the app writes the new value into its item and replaces it.
+
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `columns` | list of columns | required | The columns, at least one. |
+| `columns` | list of columns | required | The columns, at least one. The person resizes and moves them afterwards, and setting them again replaces them. |
+| `filters` | table | empty | The texts of the filters by the keys of their columns, each a filterable column. The person types into them afterwards. |
 | `sortColumn` | string | none | The `key` of the column whose title shows the arrow of the order. |
 | `sortDescending` | boolean | `false` | Points the arrow down, for rows that go from the highest value down. |
+| `selectionUnit` | string | `'row'` | The value `'row'` selects whole rows, and `'cell'` selects one cell of a row. |
+| `selectedColumn` | string | none | The `key` of the column of the selected cell, in a grid that selects cells. The person changes it afterwards. |
 
-It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollbar`, `prefetch`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. It reports every event of a collection besides `sort`, and its part `header` styles the band of the titles.
+It takes the properties of a collection that choose how it scrolls, selects, takes the focus, refreshes and shows changes: `padding`, `stickToEnd`, `snap`, `scrollbar`, `prefetch`, `poolSize`, `selection`, `selected`, `selectionFollowsFocus`, `focusAlign`, `rememberFocus`, `refreshable`, `refreshing`, `endThreshold`, `animateChanges` and `reorderable`. Its part `header` styles the band of the titles, `cell` the field that edits a cell, and `box` and `mark` the check marks of check columns.
+
+In a grid that selects cells, a press selects its cell and `select` reports the `key` of its column as `column` next to `item`. Left and right move the focus along the cells of the focused row in the order the columns show and scroll the column of the focused cell into view, while in a grid of rows they scroll the columns sideways.
+
+It reports every event of a collection besides these.
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `sort` | `column`, `descending` | The person pressed the title of a sortable column. |
+| `filter` | `column`, `text` | The person changed the text of the filter of a column. |
+| `resizeColumn` | `column`, `width` | The person resized a column. |
+| `moveColumn` | `column`, `index` | The person moved a column to the place `index` among the columns, from 1. |
+| `edit` | `item`, `index`, `column`, `text`, `number`, `checked` | The person changed a cell: `text` for a text or choice column, `number` for a number column and `checked` for a check column. |
 
 A column is a table with these keys.
 
@@ -1560,8 +1579,16 @@ A column is a table with these keys.
 | `key` | string | required | The field of each item that the column shows, unique in the grid. Keys that start with `#` belong to the engine. |
 | `text` | text | none | The title. |
 | `width` | number from 0 to 10000 | shared | A fixed width for the column. |
-| `align` | string | `'start'` | The value `'start'`, `'center'` or `'end'` for the title and the cells. |
+| `minWidth` | number from 0 to 10000 | `0` | The narrowest that sharing the rest makes the column. |
+| `align` | string | `'start'`, or `'end'` for a number column | The value `'start'`, `'center'` or `'end'` for the title and the cells. |
+| `pin` | string | `'none'` | The value `'start'` keeps the column at the start of every row while the others scroll sideways. A pinned column needs a `width`. |
+| `resizable` | boolean | `true` | Lets a drag of the end of the title resize the column. |
+| `movable` | boolean | `true` | Lets a drag of the title move the column. |
+| `filterable` | boolean | `false` | Shows a field for a filter under the title. |
 | `sortable` | boolean | `true` | Lets a press on the title report `sort`. |
+| `type` | string | `'text'` | The value `'text'`, `'number'`, `'check'` for a check mark of a boolean or `'choice'` for one of the `options`. |
+| `options` | list of strings | none | The values a choice column takes, which it needs. |
+| `editable` | boolean | `false` | Lets the person change the cells in place. |
 
 The grid checks its columns:
 
@@ -1569,19 +1596,24 @@ The grid checks its columns:
 - A column without a key raises `The property "columns" of a "dataGrid" must hold objects with a non-empty string key.`.
 - A repeated key raises `The property "columns" of a "dataGrid" uses the key "<key>" more than once.`.
 - A key that starts with `#` raises `The property "columns" of a "dataGrid" uses the key "<key>", but keys that start with "#" belong to the engine.`.
-- A width out of range raises `The property "columns" of a "dataGrid" has a width that is not a number from 0 to 10000.`.
+- A width out of range raises `The property "columns" of a "dataGrid" has a width that is not a number from 0 to 10000.`, and a minimum width out of range raises `The property "columns" of a "dataGrid" has a minimum width that is not a number from 0 to 10000.`.
 - An unknown alignment raises `The property "columns" of a "dataGrid" has an "align" other than "start", "center" or "end".`.
-- A `sortable` that is not a boolean raises `The property "columns" of a "dataGrid" has a "sortable" that is not a boolean.`.
+- An unknown pin raises `The property "columns" of a "dataGrid" has a "pin" other than "start" or "none".`, and a pinned column without a width raises `The property "columns" of a "dataGrid" pins the column "<key>", which needs a width.`.
+- A flag that is not a boolean raises `The property "columns" of a "dataGrid" gives "<flag>" a value that is not a boolean.`.
+- An unknown type raises `The property "columns" of a "dataGrid" has a "type" other than "text", "number", "check" or "choice".`.
+- Options of a column that is not a choice column raise `The property "columns" of a "dataGrid" gives options to the column "<key>", which is not a choice column.`, options that are not strings raise `The property "columns" of a "dataGrid" gives the column "<key>" options that are not a list of strings.`, and a choice column without options raises `The property "columns" of a "dataGrid" gives the choice column "<key>" no options.`.
 - An unknown key raises `Unknown key "<key>" in "dataGrid.columns".`.
-- A `sortColumn` that no column has raises `The property "sortColumn" of a "dataGrid" names the column "<key>", which "columns" does not hold.`, or names `columns` when only the columns change.
+- Filters that are not a table raise `The property "filters" of a "dataGrid" must be a table of the texts of the filters by the keys of their columns.`, a filter that is not a string raises `The property "filters" of a "dataGrid" gives the column "<key>" a filter that is not a string.`, and a filter of a column that is not filterable raises `The property "filters" of a "dataGrid" names the column "<key>", which is not a filterable column.`.
+- An unknown unit raises `The property "selectionUnit" of a "dataGrid" must be "row" or "cell".`.
+- A `sortColumn` or a `selectedColumn` that no column has raises `The property "sortColumn" of a "dataGrid" names the column "<key>", which "columns" does not hold.`, with the name of the property, or names `columns` when only the columns change.
 
 ```lua
 local ui = require('haylen.ui')
 
 local files = {
-    {id = 'notes', name = 'Notes', size = 12},
-    {id = 'photo', name = 'Photo', size = 2048},
-    {id = 'song', name = 'Song', size = 512},
+    {id = 'notes', name = 'Notes', size = 12, kind = 'Text', shared = false},
+    {id = 'photo', name = 'Photo', size = 2048, kind = 'Image', shared = true},
+    {id = 'song', name = 'Song', size = 512, kind = 'Sound', shared = false},
 }
 
 local function sortFiles(event)
@@ -1595,9 +1627,21 @@ local function sortFiles(event)
     event.gui:set('files', {sortColumn = event.column, sortDescending = event.descending})
 end
 
-local gui = ui.mount(ui.dataGrid{id = 'files', height = 480, selection = 'single', onSort = sortFiles, columns = {
-    {key = 'name', text = 'Name'},
-    {key = 'size', text = 'Size', width = 120, align = 'end'},
+local function editFile(event)
+    local file = files[event.index]
+    if event.checked ~= nil then
+        file[event.column] = event.checked
+    else
+        file[event.column] = event.number or event.text
+    end
+    event.gui:collection('files'):replace(event.index, file)
+end
+
+local gui = ui.mount(ui.dataGrid{id = 'files', height = 480, selection = 'single', selectionUnit = 'cell', onSort = sortFiles, onEdit = editFile, columns = {
+    {key = 'name', text = 'Name', width = 200, pin = 'start', editable = true, filterable = true},
+    {key = 'size', text = 'Size', type = 'number', width = 120},
+    {key = 'kind', text = 'Kind', type = 'choice', options = {'Text', 'Image', 'Sound'}, editable = true, width = 160},
+    {key = 'shared', text = 'Shared', type = 'check', editable = true, width = 100},
 }, ui.emptyState{title = 'No files yet'}})
 
 gui:collection('files'):setItems(files)
@@ -1607,17 +1651,22 @@ gui:collection('files'):setItems(files)
 
 A tree table shows nested items that open and close, in rows of values under a header of columns. It is a [`collection`](#uicollectionproperties) of the rows that show, so it binds only the rows in view. Like `tree`, it takes its items from its property `items`, which it compares by id with the items it had, so the rows that stay keep their place, selection and focus.
 
-Each item is a table with a unique `id` string, an optional `children` list of items, and the fields that the columns show, named by the `key` of each column. The first column leaves the room of the depth of each row, the theme `iconSize` for each level, with the arrow of an item that holds others in the last level. Pressing the arrow opens or closes the item and reports `toggle`, with the item id as `item` and the new state as `expanded`. Right opens and left closes the focused row, from the side where the UI starts. Pressing the rest of a row reports `select`, as in a collection.
+Each item is a table with a unique `id` string, an optional `children` list of items, and the fields that the columns show, named by the `key` of each column. The first column leaves the room of the depth of each row, the theme `iconSize` for each level, with the arrow of an item that holds others in the last level. Pressing the arrow opens or closes the item and reports `toggle`, with the item id as `item` and the new state as `expanded`. Right opens and left closes the focused row, from the side where the UI starts. Pressing the rest of a row reports `select`, as in a collection. Its columns resize, move, pin and filter as those of a [`dataGrid`](#uidatagridproperties) do.
 
 The indices of its events and of the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns count the rows that show, from the top. That `UiCollection` scrolls, moves the focus, reads and changes the selection and reads the view. Its `setItems` and `setPages` raise `The "treeTable" "<id>" shows the items of its property "items", so it takes no list or pages of items.`, and the methods that change a list raise `The collection "<id>" has no list of items. Give it one with "setItems".`, since the items come from the property.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `columns` | list of columns | required | The columns, at least one, with the keys of the columns of a [`dataGrid`](#uidatagridproperties) besides `sortable`. |
+| `columns` | list of columns | required | The columns, at least one, with the keys of the columns of a [`dataGrid`](#uidatagridproperties) besides `sortable`, `type`, `options` and `editable`. |
+| `filters` | table | empty | The texts of the filters of the filterable columns, as in a `dataGrid`. |
 | `items` | list of items | empty | The items. |
 | `expanded` | list of strings | none | The ids of the open items. The player opens and closes items afterwards, and setting it again replaces the open items. |
 
-It takes the same properties of a collection as a `dataGrid`, reports every event of a collection besides `toggle`, and its part `header` styles the band of the titles. A GUI that builds the node again keeps the items that the player opened, unless the new node names `expanded`.
+It takes the same properties of a collection as a `dataGrid`, and its part `header` styles the band of the titles. A GUI that builds the node again keeps the items that the player opened, unless the new node names `expanded`. It reports every event of a collection and the events `filter`, `resizeColumn` and `moveColumn` of a `dataGrid` besides these.
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `toggle` | `item`, `expanded` | The player opened or closed an item. |
 
 The table checks its items:
 

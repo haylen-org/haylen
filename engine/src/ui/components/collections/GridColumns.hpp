@@ -1,13 +1,17 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Invalidation.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
@@ -19,25 +23,53 @@ class InteractionState;
 class Painter;
 class PropertyReader;
 
-// The columns of a data grid or a tree table: the value of an item that each one shows, its title and its width, the type of the rows that they generate for the collection and the header that names them above the rows. Columns with a width keep it and the others share the rest, in the header and in the rows alike.
+// The columns of a data grid or a tree table: the value of an item that each one shows, its title and its width, the type of the rows that they generate for the collection and the header that names them above the rows. Pinned columns come first and stay in place, and the others lie in the body of the rows, which scrolls sideways while they are wider than it. Columns with a width keep it, and the others share the rest of the body from their minimum widths, in the header and in the rows alike.
 class GridColumns final {
   public:
+    // What a column shows in its cells: text, a number, a check mark of a boolean or one of the options of the column.
+    enum class Type : std::uint8_t {
+        Text,
+        Number,
+        Check,
+        Choice,
+    };
+
+    static constexpr std::array<std::pair<std::string_view, Type>, 4> kTypes{{{"text", Type::Text}, {"number", Type::Number}, {"check", Type::Check}, {"choice", Type::Choice}}};
+
     struct Column {
         std::string key;
         TextValue text;
         std::optional<float> width;
+        float minWidth = 0.0F;
         Alignment align = Alignment::Start;
-        bool sortable = true;
+        bool sortable = false;
+        bool resizable = true;
+        bool movable = true;
+        bool pinned = false;
+        bool filterable = false;
+        Type type = Type::Text;
+        bool editable = false;
+        std::vector<std::string> options;
     };
 
     // The field of an item of a tree table that holds the room before its first column, which no item of the app names, since the names that start with `#` belong to the engine.
     static constexpr std::string_view kIndentField = "#indent";
 
-    // Reads the property `columns` of the kind, whose columns take the key `sortable` when the kind sorts its rows.
-    void read(PropertyReader& reader, std::string_view name, Invalidation what, bool sorts);
-    [[nodiscard]] core::Json write(bool sorts) const;
+    // The parts of a row that hold its columns that scroll: the body, which clips them, and the part inside it that moves by the scroll.
+    static constexpr std::string_view kBodyPart = "#body";
+    static constexpr std::string_view kScrolledPart = "#scrolled";
 
-    // Returns the types of the collection: the one type `row`, an interactive row whose cells are labels that show the values of the columns, with the room of `kIndentField` before the first column when the rows are indented.
+    // The narrowest a person resizes a column to, below a minimum width of its own.
+    static constexpr float kMinResize = 24.0F;
+    static constexpr float kMaxWidth = 10000.0F;
+
+    // A grid whose rows the person sorts and edits, such as a data grid, takes the keys `sortable`, `type`, `editable` and `options` in its columns besides those of every grid.
+    explicit GridColumns(bool sortsAndEdits) noexcept : editing(sortsAndEdits) {}
+
+    void read(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json write() const;
+
+    // Returns the types of the collection: the one type `row`, an interactive row whose cells show the values of the columns, with the room of `kIndentField` before the first column when the rows are indented.
     [[nodiscard]] core::Json buildTypes(bool indented) const;
 
     [[nodiscard]] std::size_t size() const noexcept {
@@ -47,25 +79,67 @@ class GridColumns final {
         return columns[column];
     }
     [[nodiscard]] std::optional<std::size_t> find(std::string_view key) const noexcept;
+    [[nodiscard]] bool hasFilters() const noexcept;
 
-    [[nodiscard]] static float getHeaderHeight(Context& context);
+    // Gives a column the width that the person dragged it to, within its least width and the most a column takes.
+    void resize(std::size_t column, float width);
+    [[nodiscard]] float getLeastWidth(std::size_t column) const noexcept;
 
-    // Returns where a column lies across an area as wide as the rows, from the side the UI starts.
-    [[nodiscard]] math::Rect getColumn(Context& context, std::size_t column, const math::Rect& area) const;
+    // Moves a column to a place in the order the columns show, among the columns of its own group, pinned or not.
+    void move(std::size_t column, std::size_t place);
 
-    // Paints the titles of the columns over a line along the bottom of the header, with the arrow of the column the rows are sorted by.
-    void paintHeader(Painter& painter, Context& context, const math::Rect& header, std::optional<std::size_t> sorted, bool descending) const;
+    // The columns in the order they show, the pinned ones first.
+    [[nodiscard]] const std::vector<std::size_t>& getOrder() const noexcept {
+        return order;
+    }
+    [[nodiscard]] std::size_t getPlace(std::size_t column) const noexcept;
 
-    // Paints the surface of the state of each column of the header under its title.
-    void paintHeaderHighlight(Painter& painter, Context& context, const math::Rect& header, const std::vector<InteractionState>& states) const;
+    [[nodiscard]] std::size_t getPinnedCount() const noexcept {
+        return pinnedCount;
+    }
+    [[nodiscard]] float getPinnedWidth() const noexcept {
+        return pinnedWidth;
+    }
+
+    // Returns how far the body of rows as wide as the area scrolls sideways, which is 0 while its columns fit it.
+    [[nodiscard]] float getScrollRange(float width) const noexcept;
+
+    [[nodiscard]] static float getTitleHeight(Context& context);
+    [[nodiscard]] static float getFilterHeight(Context& context);
+    [[nodiscard]] float getHeaderHeight(Context& context) const;
+
+    // Returns where a column lies across an area as wide as the rows, from the side the UI starts, with the columns of the body moved back by the scroll.
+    [[nodiscard]] math::Rect getColumn(Context& context, std::size_t column, const math::Rect& area, float scroll) const;
+
+    // Returns the part of an area as wide as the rows where the columns of the body show, beside the pinned columns.
+    [[nodiscard]] math::Rect getBody(Context& context, const math::Rect& area) const;
+
+    // Returns the column that a point of an area as wide as the rows lies in, or nothing past the columns.
+    [[nodiscard]] std::optional<std::size_t> findAt(Context& context, const math::Rect& area, float scroll, math::Vec2 point) const;
+
+    // Paints the titles of the columns over a line along the bottom of their band, with the arrow of the column the rows are sorted by. The titles of the body are clipped to it and fade where they continue past it.
+    void paintTitles(Painter& painter, Context& context, const math::Rect& titles, float scroll, std::optional<std::size_t> sorted, bool descending) const;
+
+    // Paints the surface of the state of each title under it.
+    void paintTitleHighlight(Painter& painter, Context& context, const math::Rect& titles, float scroll, const std::vector<InteractionState>& states) const;
 
   private:
-    static constexpr float kMaxWidth = 10000.0F;
-
-    [[nodiscard]] float getSharedWidth(float total) const noexcept;
+    // Orders the columns that show, the pinned ones first, and sums the widths that the layout of the body starts from.
+    void arrange();
+    [[nodiscard]] float getSharedExtra(float width) const noexcept;
+    [[nodiscard]] float getWidth(const Column& column, float extra) const noexcept;
     [[nodiscard]] core::Json buildCell(const Column& column, bool indented) const;
+    [[nodiscard]] static Column readColumn(const PropertyReader& reader, std::string_view name, const core::Json& entry, bool editing);
 
+    bool editing;
     std::vector<Column> columns;
+    std::vector<std::size_t> order;
+    std::size_t pinnedCount = 0;
+    float pinnedWidth = 0.0F;
+
+    // The least width of the columns of the body, their fixed widths and the minimum widths of the columns that share, and how many share.
+    float bodyMinimum = 0.0F;
+    std::size_t shared = 0;
 };
 
 } // namespace haylen::ui
