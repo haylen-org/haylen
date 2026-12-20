@@ -444,7 +444,7 @@ return ads
 
 ### handle:videoStream(name)
 
-Returns the [`VideoStream`](#videostream) `name` that the native part of the plugin opened, or `nil` until the native part opens it. From the first call that returns it, the engine keeps its texture current until the app stops.
+Returns the [`ExternalTexture`](graphics.md#externaltexture) of the video stream `name` that the native part of the plugin opened, or `nil` until the native part opens it. From the first call that returns it, the engine keeps its texture current until the app stops. A stream belongs to the process, like the native code that pushes into it. So a stream outlives an app that restarts, and the next app receives the newest frame again. The [plugin guide](../platform/plugins.md#streams) shows how native code pushes frames on each platform.
 
 ### handle:audioStream(name)
 
@@ -514,52 +514,6 @@ end)
 ```
 
 A screen may open right in the answer of other native UI, such as a message box that a plugin shows. That answer arrives while the app is still `'inactive'` on some platforms, so the screen then waits until the app is `'active'`.
-
-## VideoStream
-
-A `VideoStream`, named `haylen.VideoStream` in messages, shows the frames that the native part of a plugin pushes, such as a camera or a video decoder. Get one with [`handle:videoStream(name)`](#handlevideostreamname). The native part pushes frames from any thread. The engine keeps only the newest frame and uploads it into the texture of the stream at the start of a frame when it is new. So the texture changes at most once per frame, however fast the frames come. A frame of another size resizes the texture in place, so a sprite or a material that holds the texture keeps showing the current frame. The texture samples linearly.
-
-A stream belongs to the process, like the native code that pushes into it. So a stream outlives an app that restarts, and the next app receives the newest frame again. Two values of the same stream are equal with `==`. The [plugin guide](../platform/plugins.md#streams) shows how native code pushes frames on each platform.
-
-### Properties
-
-| Property | Type | Meaning |
-| --- | --- | --- |
-| `texture` | `Texture` | The texture of the stream. Until the first frame arrives it holds transparent pixels of the size the native part opened the stream with, or a single pixel. |
-| `width`, `height` | integer | The size of the frame that the texture shows, or the size the stream opened with before the first frame. |
-| `frameCount` | integer | How many frames the texture received. Frames that newer ones replaced before a frame of the app do not count. |
-| `timestamp` | number | The timestamp of the frame that the texture shows, in the seconds of the native part. |
-
-The properties are read-only.
-
-### stream:on(event, listener, options)
-
-Calls `listener(timestamp)` whenever the texture receives a frame, and returns a connection. The only event is `'frame'`, and any other name raises `Unknown video stream event "<name>". Video streams report "frame".`. The table `options` may hold an `owner`, like the listeners of [`haylen.events`](events.md#owners). A listener without one belongs to the module that adds it at its top level.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local platform = require('haylen.platform')
-local scene = require('haylen.scene')
-
-local camera = platform.plugin('camera-kit')
-
-scene.push({
-    enter = function(self)
-        scene.spawn(self, function()
-            camera:call('start', {facing = 'back'}):await()
-            self.preview = camera:videoStream('preview')
-            self.preview:on('frame', function(timestamp) self.lastFrame = timestamp end, {owner = self})
-        end)
-    end,
-    render = function(self)
-        if self.preview then
-            graphics2d.beginScreen()
-            graphics2d.draw(self.preview.texture, 40, 40, {width = 640, height = 640 * self.preview.height / math.max(self.preview.width, 1), pivotX = 0, pivotY = 0})
-            print(self.preview.frameCount, self.preview.timestamp)
-        end
-    end,
-})
-```
 
 ## AudioStream
 
@@ -657,4 +611,3 @@ These messages are raised by the functions and methods of the module.
 | `A screen of the plugin "<id>" needs a name.` | The name of `handle:openScreen` is empty. |
 | `The timeout of a screen is a positive number of seconds.` | The option `timeout` of a screen is not a positive number. |
 | `The state of a screen is JSON without bytes.` | The option `state` of a screen holds bytes. |
-| `Unknown video stream event "<name>". Video streams report "frame".` | The method `stream:on` of a video stream names another event. |

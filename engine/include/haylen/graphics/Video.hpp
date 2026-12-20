@@ -9,7 +9,9 @@
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/platform/VideoDecoderClient.hpp"
 
@@ -20,6 +22,7 @@ class JobSystem;
 namespace haylen::graphics {
 
 class Device;
+class ExternalTextures;
 
 // A video file that plays into a texture, which sprites, UI images and materials draw like any other, with its sound through the mixer and a bus. The decoder of the platform opens on the I/O pool and decodes ahead of the playback on the task pool, and the frame thread only presents the frame of the current time, so neither decoding nor opening ever holds a frame up. The texture changes once per frame at most. Every method runs on the frame thread, and so does every signal.
 class Video final {
@@ -54,7 +57,7 @@ class Video final {
     static constexpr std::size_t kFramesAhead = 4;
 
     // Throws `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate` or a volume that is negative. The video loads once `load` hands it the opener of its decoder.
-    Video(core::JobSystem& jobs, Device& device, audio::Mixer& mixer, const Options& options);
+    Video(core::JobSystem& jobs, Device& device, ExternalTextures& externalTextures, audio::Mixer& mixer, const Options& options);
 
     // Stops the sound. Decoding that still runs finishes on its worker and lets go of the decoder there.
     ~Video();
@@ -135,8 +138,8 @@ class Video final {
     }
 
     // The texture of the picture, transparent until the first frame shows, which keeps its handle when the video loops or seeks.
-    [[nodiscard]] const Texture& getTexture() const noexcept {
-        return texture;
+    [[nodiscard]] const Texture& getTexture() {
+        return picture->getTexture(device);
     }
 
     // Advances the playback by the real seconds of a frame while `running`, which is whether its process mode runs this frame, presents the frame of the current time and keeps the decoding ahead. The video plugin calls it at the start of every frame.
@@ -148,7 +151,6 @@ class Video final {
 
   private:
     struct Shared;
-    struct Frame;
 
     // How far ahead of the next frame the sound is decoded.
     static constexpr double kSoundAhead = 0.3;
@@ -157,7 +159,7 @@ class Video final {
     static void decode(const std::shared_ptr<Shared>& shared);
 
     // Reads the next frame of the decoder into the frame, reusing its storage.
-    static platform::VideoDecoderClient::Read readFrame(const platform::VideoDecoderClient& decoder, Frame& frame);
+    static platform::VideoDecoderClient::Read readFrame(const platform::VideoDecoderClient& decoder, ExternalTexture::Frame& frame);
 
     // Appends the samples of the audio up to the time, and returns `false` once the audio ended.
     static bool readAudio(const platform::VideoDecoderClient& decoder, std::vector<float>& samples, double until);
@@ -166,7 +168,7 @@ class Video final {
     void checkOpen() const;
     void finishOpening(std::string failure);
     void fail();
-    void present(Frame& frame);
+    void present(ExternalTexture::Frame& frame);
     void updateClocked();
     void restartSound();
     void stopSound();
@@ -177,7 +179,8 @@ class Video final {
     Device& device;
     audio::Mixer& mixer;
     std::shared_ptr<Shared> shared;
-    Texture texture;
+    std::shared_ptr<ExternalTexture> picture;
+    core::ScopedConnection pictureEntry;
     std::string bus;
     std::string error;
     State state = State::Loading;

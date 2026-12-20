@@ -28,7 +28,7 @@ TEST(StreamsLuaTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
         mic = cam:audioStream('mic')
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return table.concat({preview.width, preview.height, preview.frameCount, texture.width, getmetatable(preview), getmetatable(mic), tostring(preview == cam:videoStream('preview'))}, ' ')"), "2 1 0 2 haylen.VideoStream haylen.AudioStream true");
+    EXPECT_EQ(fixture.lua("return table.concat({preview.width, preview.height, preview.frameCount, texture.width, getmetatable(preview), getmetatable(mic), tostring(preview == cam:videoStream('preview'))}, ' ')"), "2 1 0 2 haylen.ExternalTexture haylen.AudioStream true");
 
     // clang-format off
     std::thread producer([&video] {
@@ -48,11 +48,11 @@ TEST(StreamsLuaTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
 
     // A stream sounds from a place in the world of a 3D scene like any voice, here to the right of the listener.
     EXPECT_EQ(fixture.lua("local placed = mic:play({position = {2, 0, 0}, cone = {outerGain = 0.5}}) return string.format('%.2f %s', audio.spatialMix(placed).pan, audio.emitter(placed).space)"), "1.00 world");
-    EXPECT_NE(fixture.lua("preview:on('ended', print)").find("Unknown video stream event \"ended\". Video streams report \"frame\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("preview:on('ended', print)").find("Unknown external texture event \"ended\". External textures report \"frame\"."), std::string::npos);
 
     // An app that stops lets go of the texture and the listeners of the streams it drew.
     fixture.restart();
-    EXPECT_EQ(video->frameReceived.size(), 0U);
+    EXPECT_EQ(video->getExternalTexture()->frameReceived.size(), 0U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

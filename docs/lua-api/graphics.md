@@ -375,6 +375,50 @@ if graphics.capabilities().imageViews then
 end
 ```
 
+## ExternalTexture
+
+An `ExternalTexture`, named `haylen.ExternalTexture` in messages, shows the frames that something outside the app produces, such as the camera or the video decoder of a plugin, whose native part pushes them from any thread. The function [`handle:videoStream(name)`](platform.md#handlevideostreamname) returns the external texture of a video stream of a plugin. The engine keeps only the newest frame, and the graphics plugin uploads it into the texture at the start of a frame when it is new. So the texture changes at most once per frame, however fast the frames come. A frame of another size resizes the texture in place, so a sprite or a material that holds the texture keeps showing the current frame. The texture samples linearly. Two values of the same external texture are equal with `==`.
+
+### Properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `texture` | `Texture` | The texture that shows the frames. Until the first frame arrives it holds transparent pixels of the size that the producer opened it with, or a single pixel. |
+| `width`, `height` | integer | The size of the frame that the texture shows, or the size that the producer opened it with before the first frame. |
+| `frameCount` | integer | How many frames the texture received. Frames that newer ones replaced before a frame of the app do not count. |
+| `timestamp` | number | The timestamp of the frame that the texture shows, in the seconds of the producer. |
+
+The properties are read-only.
+
+### external:on(event, listener, options)
+
+Calls `listener(timestamp)` whenever the texture receives a frame, and returns a connection. The only event is `'frame'`, and any other name raises `Unknown external texture event "<name>". External textures report "frame".`. The table `options` may hold an `owner`, like the listeners of [`haylen.events`](events.md#owners). A listener without one belongs to the module that adds it at its top level.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local platform = require('haylen.platform')
+local scene = require('haylen.scene')
+
+local camera = platform.plugin('camera-kit')
+
+scene.push({
+    enter = function(self)
+        scene.spawn(self, function()
+            camera:call('start', {facing = 'back'}):await()
+            self.preview = camera:videoStream('preview')
+            self.preview:on('frame', function(timestamp) self.lastFrame = timestamp end, {owner = self})
+        end)
+    end,
+    render = function(self)
+        if self.preview then
+            graphics2d.beginScreen()
+            graphics2d.draw(self.preview.texture, 40, 40, {width = 640, height = 640 * self.preview.height / math.max(self.preview.width, 1), pivotX = 0, pivotY = 0})
+            print(self.preview.frameCount, self.preview.timestamp)
+        end
+    end,
+})
+```
+
 ## Buffer
 
 A `Buffer` holds bytes on the GPU with the usages they serve, such as the vertices, the indices or the uniform blocks that a renderer of a plugin draws with, and an update that says how they change. The [RHI guide](../graphics/rhi.md#buffers) explains the usages and the updates. Two buffer values compare equal with `==` when they refer to the same buffer, and the GPU buffer goes once no value refers to it.
@@ -1628,6 +1672,7 @@ These messages come from the functions and methods of the module.
 | `Texture dimensions exceed the device limit.` | A texture or render target is larger than `graphics.maxTextureSize()`. |
 | `Image dimensions cannot be negative.` | The size of `graphics.newTexture` with `pixels` is negative. |
 | `Image pixel data does not match its dimensions.` | The `pixels` of `graphics.newTexture` have another length than `width * height * 4`. |
+| `Unknown external texture event "<name>". External textures report "frame".` | The method `external:on` of an external texture names another event. |
 | `A texture that changes in place has no mipmaps.` | A dynamic texture asked for mipmaps. |
 | `A render target has no mipmaps.` | A render target asked for mipmaps. |
 | `A render target has from 1 to 4 colors, not <count>.` | The list `colors` of a render target is empty or holds more than four formats. |

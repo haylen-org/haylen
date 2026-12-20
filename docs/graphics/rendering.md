@@ -1,6 +1,6 @@
 # 🖌️ Rendering
 
-This guide covers what every renderer of Haylen draws through: the GPU device of each graphics API, the composition of each frame from the entries of every renderer with its captures, the canvas of the screen that the parts of the engine without a dimension draw on, the pixel density of the window, textures with their filters, mipmaps and compressed formats, render targets, reading pixels back and the pools of GPU objects. The renderer of 2D, with its canvases, cameras, batching and effects, has the [2D graphics guide](../2d/graphics.md), and the [`haylen.graphics` reference](../lua-api/graphics.md) lists every function of textures and render targets.
+This guide covers what every renderer of Haylen draws through: the GPU device of each graphics API, the composition of each frame from the entries of every renderer with its captures, the canvas of the screen that the parts of the engine without a dimension draw on, the pixel density of the window, textures with their filters, mipmaps and compressed formats, the external textures that producers fill from any thread, render targets, reading pixels back and the pools of GPU objects. The renderer of 2D, with its canvases, cameras, batching and effects, has the [2D graphics guide](../2d/graphics.md), and the [`haylen.graphics` reference](../lua-api/graphics.md) lists every function of textures and render targets.
 
 ## The GPU device
 
@@ -195,6 +195,18 @@ async.spawn(function()
     local atlas = builder:buildAsync({filter = 'linear'}):await()
     print(atlas.texture.width, atlas.texture.height)
 end)
+```
+
+## External textures
+
+An external texture, `graphics::ExternalTexture`, shows the frames that a producer outside the renderer makes while the app runs, such as a video, the video stream of a plugin or a camera. The producer pushes each frame from any thread as RGBA8 rows with a timestamp. The texture keeps only the newest frame and hands the producer back the storage of an older one, so a producer that fills the frame it got back allocates nothing once the sizes settle. The graphics plugin provides `graphics::ExternalTextures`, where the owner of a texture adds it with a `core::Lifetime`. At the start of every frame the plugin uploads the newest frame of every texture that holds a new one, once however many owners hold it, and asks for the frame while a texture waits. A frame of another size replaces the image under the same texture, so a sprite or a material that holds it keeps showing the current frame. In Lua, [`handle:videoStream(name)`](../lua-api/platform.md#handlevideostreamname) returns the [`ExternalTexture`](../lua-api/graphics.md#externaltexture) of a video stream.
+
+```cpp
+auto preview = std::make_shared<graphics::ExternalTexture>(0, 0);
+core::Connection entry = engine.getService<graphics::ExternalTextures>().add(preview, getLifetime());
+
+graphics::ExternalTexture::Frame frame{.pixels = std::vector<std::uint8_t>(640 * 480 * 4), .width = 640, .height = 480, .timestamp = 0.5};
+preview->push(frame);
 ```
 
 ## Compressed textures

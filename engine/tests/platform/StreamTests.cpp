@@ -11,6 +11,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
@@ -55,10 +56,11 @@ TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
     fixture.device().getGpu().setRecordingWrites(true);
     haylen::graphics::Device& device = fixture.engine().getGraphics();
     VideoStream stream(VideoStream::Format::Bgra8, 2, 1);
-    const haylen::graphics::Texture texture = stream.getTexture(device);
+    haylen::graphics::ExternalTexture& picture = *stream.getExternalTexture();
+    const haylen::graphics::Texture texture = picture.getTexture(device);
     EXPECT_EQ(texture.getSize(), haylen::math::Vec2(2.0F, 1.0F));
-    EXPECT_EQ(stream.getWidth(), 2);
-    EXPECT_FALSE(stream.update(device)) << "No frame arrived yet.";
+    EXPECT_EQ(picture.getWidth(), 2);
+    EXPECT_FALSE(picture.update(device)) << "No frame arrived yet.";
 
     // Three frames arrive from another thread before the engine looks, and only the newest one reaches the texture, turned from BGRA into RGBA without its padding.
     // clang-format off
@@ -71,10 +73,10 @@ TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
     // clang-format on
     producer.join();
     std::vector<double> heard;
-    haylen::core::Connection connection = stream.frameReceived.connect([&heard](double timestamp) { heard.push_back(timestamp); });
-    EXPECT_TRUE(stream.update(device));
-    EXPECT_FALSE(stream.update(device));
-    EXPECT_EQ(stream.getFrameCount(), 1U);
+    haylen::core::Connection connection = picture.frameReceived.connect([&heard](double timestamp) { heard.push_back(timestamp); });
+    EXPECT_TRUE(picture.update(device));
+    EXPECT_FALSE(picture.update(device));
+    EXPECT_EQ(picture.getFrameCount(), 1U);
     EXPECT_EQ(heard, std::vector<double>{3.0});
     const std::vector<std::uint8_t> newest{5, 4, 3, 255, 5, 4, 3, 255};
     fixture.frames(1);
@@ -85,16 +87,16 @@ TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
     // A frame of another size resizes the texture that every handle shares.
     const std::vector<std::byte> larger = makeFrame(3, 2, 9);
     stream.push(larger.data(), 3, 2, getStride(3), 4.0);
-    EXPECT_TRUE(stream.update(device));
+    EXPECT_TRUE(picture.update(device));
     EXPECT_EQ(texture.getSize(), haylen::math::Vec2(3.0F, 2.0F));
-    EXPECT_EQ(stream.getWidth(), 3);
-    EXPECT_EQ(stream.getHeight(), 2);
-    EXPECT_EQ(stream.getTimestamp(), 4.0);
+    EXPECT_EQ(picture.getWidth(), 3);
+    EXPECT_EQ(picture.getHeight(), 2);
+    EXPECT_EQ(picture.getTimestamp(), 4.0);
 
     // An engine that stops lets go of the texture and the listeners, and the next one starts from the newest frame.
-    stream.detach();
-    EXPECT_EQ(stream.frameReceived.size(), 0U);
-    const haylen::graphics::Texture again = stream.getTexture(device);
+    picture.detach();
+    EXPECT_EQ(picture.frameReceived.size(), 0U);
+    const haylen::graphics::Texture again = picture.getTexture(device);
     EXPECT_NE(again, texture);
     EXPECT_EQ(again.getSize(), haylen::math::Vec2(3.0F, 2.0F));
     fixture.frames(1);
@@ -110,8 +112,9 @@ TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
 TEST_F(VideoStreamTest, ReachesTheTextureAtTheStartOfTheNextFrame) {
     test::EngineFixture fixture;
     const std::shared_ptr<VideoStream> stream = PluginStreams::openVideo("stream-tests", "camera", VideoStream::Format::Rgba8, 0, 0);
-    fixture.engine().getService<haylen::plugins::PlatformPlugin>().watch(stream);
-    const haylen::graphics::Texture texture = stream->getTexture(fixture.engine().getGraphics());
+    fixture.engine().getService<haylen::plugins::PlatformPlugin>().watch(fixture.engine(), stream);
+    const haylen::graphics::ExternalTexture& picture = *stream->getExternalTexture();
+    const haylen::graphics::Texture texture = stream->getExternalTexture()->getTexture(fixture.engine().getGraphics());
     EXPECT_EQ(texture.getSize(), haylen::math::Vec2(1.0F, 1.0F)) << "A stream without a size shows one transparent pixel.";
     fixture.frames(1);
 
@@ -124,9 +127,9 @@ TEST_F(VideoStreamTest, ReachesTheTextureAtTheStartOfTheNextFrame) {
     });
     // clang-format on
     producer.join();
-    EXPECT_EQ(stream->getFrameCount(), 0U);
+    EXPECT_EQ(picture.getFrameCount(), 0U);
     fixture.frames(1);
-    EXPECT_EQ(stream->getFrameCount(), 1U);
+    EXPECT_EQ(picture.getFrameCount(), 1U);
     EXPECT_EQ(texture.getSize(), haylen::math::Vec2(2.0F, 2.0F));
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 1);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, 16U);
@@ -137,7 +140,7 @@ TEST_F(VideoStreamTest, ReachesTheTextureAtTheStartOfTheNextFrame) {
 
 TEST_F(VideoStreamTest, KeepsWatchedStreamsCurrentWithoutAllocating) {
     test::EngineFixture fixture;
-    fixture.engine().getService<haylen::plugins::PlatformPlugin>().watch(PluginStreams::openVideo("stream-tests", "allocations", VideoStream::Format::Rgba8, 0, 0));
+    fixture.engine().getService<haylen::plugins::PlatformPlugin>().watch(fixture.engine(), PluginStreams::openVideo("stream-tests", "allocations", VideoStream::Format::Rgba8, 0, 0));
     fixture.frames(3);
     const test::AllocationTracker tracker;
     fixture.frames(5);
@@ -148,7 +151,7 @@ TEST(PluginStreamsTest, OpensEachStreamOnceByPluginAndName) {
     const std::shared_ptr<VideoStream> video = PluginStreams::openVideo("stream-tests", "registry", VideoStream::Format::Rgba8, 4, 4);
     EXPECT_EQ(PluginStreams::openVideo("stream-tests", "registry", VideoStream::Format::Rgba8, 8, 8), video);
     EXPECT_EQ(PluginStreams::findVideo("stream-tests", "registry"), video);
-    EXPECT_EQ(video->getWidth(), 4);
+    EXPECT_EQ(video->getExternalTexture()->getWidth(), 4);
     EXPECT_EQ(PluginStreams::findVideo("stream-tests", "elsewhere"), nullptr);
     EXPECT_THROW((void)PluginStreams::openVideo("stream-tests", "registry", VideoStream::Format::Bgra8, 4, 4), std::invalid_argument);
     EXPECT_THROW((void)PluginStreams::openVideo("", "registry", VideoStream::Format::Rgba8, 4, 4), std::invalid_argument);
