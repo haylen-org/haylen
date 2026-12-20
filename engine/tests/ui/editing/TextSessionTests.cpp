@@ -103,6 +103,29 @@ TEST_F(TextSessionTest, SendsTheFormOfASubmittedField) {
     EXPECT_EQ(ui.findLastEvent("submit").id, "signIn");
 }
 
+// The platform hears the text that every field on screen holds, the secret of a password field included, and hears it again once the person edits it, so the system keeps what a sent form holds.
+TEST_F(TextSessionTest, HandsThePlatformTheTextOfEveryVisibleField) {
+    ui.getFixture().device().setNativeTextInput(true);
+    // clang-format off
+    auto gui = ui.mount(R"({"kind": "form", "children": [
+        {"kind": "textField", "id": "user", "value": "ana@island.dev"}, {"kind": "secretField", "id": "password", "value": "tide-42"}
+    ]})");
+    // clang-format on
+    ui.frames(2);
+
+    const std::vector<platform::TextInput::Field>& visible = getInput().getVisibleFields();
+    ASSERT_EQ(visible.size(), 2U);
+    EXPECT_EQ(visible[0].text, "ana@island.dev");
+    EXPECT_EQ(visible[1].text, "tide-42");
+
+    const platform::TextInput::Field password = focus(*gui, "password");
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = password.id, .revision = password.revision, .text = "tide-421", .selectionStart = 8, .selectionEnd = 8}});
+    ui.getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = password.id}, .textAction = platform::TextInput::Action::Submit});
+    ui.frames(2);
+    EXPECT_EQ(getInput().getVisibleFields()[1].text, "tide-421");
+    EXPECT_EQ(getInput().getSubmittedForms(), std::vector<std::uint64_t>{password.form});
+}
+
 // A value that the system fills into a field of a form replaces the text of that field, the one being edited as an edit of its native field and the others as they draw, and each reports the change.
 TEST_F(TextSessionTest, FillsTheFieldsOfAFormWithTheValuesOfTheSystem) {
     ui.getFixture().device().setNativeTextInput(true);

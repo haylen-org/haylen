@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -60,6 +61,9 @@ class TextSession final {
     // Declares a text field drawn this frame before its `InputText` call, whose callback synchronizes it, with the keyboard lift that moved it up from where its GUI laid it out.
     void addField(ImGuiID id, const math::Rect& bounds, float lift, const platform::TextInput::Options& options);
 
+    // Keeps the text that a field declared in this frame holds once it drew, which the platform hears with the fields on screen.
+    void setFieldText(ImGuiID id, std::string_view value);
+
     // Groups the fields drawn until `leaveForm` in a form, so the platform fills them together and keeps what they hold when the form is sent. Returns the form that held the fields before, which `leaveForm` brings back.
     [[nodiscard]] std::uint64_t enterForm(std::uint64_t id) noexcept {
         return std::exchange(currentForm, id);
@@ -68,17 +72,12 @@ class TextSession final {
         currentForm = previous;
     }
 
-    // Sends the form of a field that the person submitted, which the platform hears so it offers to keep what the fields of the form hold.
+    // Records the form of a field that the person submitted, which the platform hears at the end of the frame, after the fields on screen with the text they hold, so it offers to keep what the fields of the form hold.
     void submit(ImGuiID id);
 
-    // Returns whether a field of a form was submitted in this frame, once.
-    [[nodiscard]] bool takeSubmit(std::uint64_t id) noexcept {
-        if (id == 0 || id != submittedForm) {
-            return false;
-        }
-
-        submittedForm = 0;
-        return true;
+    // Returns whether a field of the form was submitted in this frame.
+    [[nodiscard]] bool isSubmitted(std::uint64_t id) const noexcept {
+        return id != 0 && id == submittedForm;
     }
 
     // Applies an edit of the native field and publishes what ImGui changed, called from the ImGui callback of the focused field.
@@ -167,6 +166,7 @@ class TextSession final {
     float scale = 1.0F;
     float slop = 0.0F;
     std::vector<Entry> fields;
+    std::vector<std::string> fieldTexts;
     std::vector<platform::TextInput::Field> visibleFields;
     std::vector<platform::TextInput::Field> sentFields;
     float sentTapSlop = 0.0F;

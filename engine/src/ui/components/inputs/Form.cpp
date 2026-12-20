@@ -18,7 +18,7 @@ void Form::render(Context& context, const math::Rect& bounds) {
     Linear::render(context, bounds);
     session.leaveForm(outer);
 
-    if (session.takeSubmit(id)) {
+    if (session.isSubmitted(id)) {
         context.emit(*this, Submitted{});
     }
 }
