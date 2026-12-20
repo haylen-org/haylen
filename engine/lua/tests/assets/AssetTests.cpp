@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -12,10 +14,13 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
+#include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -136,6 +141,117 @@ TEST_F(AssetsManagerTest, NamesTheReasonOfEveryLoadThatFails) {
     EXPECT_EQ(haylen::core::EnumNames<Problem>::name(Problem::NotLocal), "notLocal");
 }
 
+// A load whose last handle went away is given up, so no callback runs and nothing stays in the cache, and a listener whose owner ended before the load ends hears nothing.
+TEST_F(AssetsManagerTest, GivesUpALoadWhoseHandlesWentAway) {
+    test::LuaFixture fixture(getAssetFiles());
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+    using TextureHandle = haylen::assets::Handle<haylen::graphics::Texture>;
+
+    int heard = 0;
+    {
+        const TextureHandle dropped = assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png");
+        dropped.onDone([&heard](const TextureHandle&) { ++heard; }, {});
+    }
+    haylen::core::LifetimeSource listener;
+    const TextureHandle kept = assets.loadAsync<haylen::graphics::Texture>("texture", "images/blue.png");
+    kept.onDone([&heard](const TextureHandle&) { ++heard; }, listener.getLifetime());
+    listener.end();
+
+    ASSERT_TRUE(fixture.frameUntil([&] { return kept.getState() != haylen::assets::LoadState::Loading && assets.getPendingCount() == 0; }));
+    fixture.frames(2);
+    EXPECT_EQ(heard, 0);
+    EXPECT_EQ(kept.getState(), haylen::assets::LoadState::Ready);
+    EXPECT_EQ(kept.get().getSize(), haylen::math::Vec2(2.0F, 2.0F));
+    EXPECT_EQ(assets.getCachedCount(), 1U);
+}
+
+// A load whose cancellation ends fails its handle with the reason that it was cancelled, and the asset never reaches the cache.
+TEST_F(AssetsManagerTest, CancelsALoadWhenItsCancellationEnds) {
+    test::LuaFixture fixture(getAssetFiles());
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+    using TextureHandle = haylen::assets::Handle<haylen::graphics::Texture>;
+
+    haylen::core::LifetimeSource cancellation;
+    const TextureHandle load = assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", {.cancellation = cancellation.getLifetime()});
+    std::optional<haylen::assets::LoadError::Problem> problem;
+    // clang-format off
+    load.onDone([&problem](const TextureHandle& done) {
+        ASSERT_NE(done.getError(), nullptr);
+        problem = done.getError()->getProblem();
+    }, {});
+    // clang-format on
+    cancellation.end();
+
+    ASSERT_TRUE(fixture.frameUntil([&] { return problem.has_value() && assets.getPendingCount() == 0; }));
+    EXPECT_EQ(problem, haylen::assets::LoadError::Problem::Cancelled);
+    EXPECT_EQ(load.getState(), haylen::assets::LoadState::Failed);
+    EXPECT_EQ(assets.getCachedCount(), 0U);
+    EXPECT_THROW((void)load.get(), haylen::assets::LoadError);
+}
+
+// A cancellation that ends while the asset decodes on the pool fails the handle on the frame thread at once, and the decoded asset is given up instead of built.
+TEST_F(AssetsManagerTest, CancelsALoadWhoseCancellationEndsWhileItDecodes) {
+    test::LuaFixture fixture({{"content/levels/one.slow", "3"}});
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+    using NumberHandle = haylen::assets::Handle<std::shared_ptr<int>>;
+    const haylen::assets::Manager::View<std::shared_ptr<int>> number = [](const std::shared_ptr<void>& asset) { return std::static_pointer_cast<int>(asset); };
+
+    // The decode waits on the pool until the test lets it go, within a bound, and the stage tells the test where it is.
+    enum class Stage : std::uint8_t {
+        Waiting,
+        Decoding,
+        Released,
+        Decoded,
+    };
+    auto stage = std::make_shared<std::atomic<Stage>>(Stage::Waiting);
+    auto built = std::make_shared<std::atomic<bool>>(false);
+    haylen::core::LifetimeSource plugin;
+    // clang-format off
+    assets.addType<std::shared_ptr<int>>({
+        .name = "slow",
+        .extensions = {".slow"},
+        .normalize = [](const haylen::core::Json& options) { return options; },
+        .decode = [stage](haylen::assets::Manager::Request&) -> std::shared_ptr<void> {
+            stage->store(Stage::Decoding);
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+            while (stage->load() != Stage::Released && std::chrono::steady_clock::now() < deadline) {
+                std::this_thread::yield();
+            }
+
+            stage->store(Stage::Decoded);
+            return std::make_shared<int>(3);
+        },
+        .finalize = [built](std::shared_ptr<void> decoded, const haylen::assets::Manager::Request&) {
+            built->store(true);
+            return decoded;
+        },
+    }, number, plugin.getLifetime());
+    // clang-format on
+
+    haylen::core::LifetimeSource cancellation;
+    const NumberHandle load = assets.loadAsync<std::shared_ptr<int>>("slow", "levels/one.slow", {.cancellation = cancellation.getLifetime()});
+    std::optional<haylen::assets::LoadError::Problem> problem;
+    // clang-format off
+    load.onDone([&problem](const NumberHandle& done) {
+        ASSERT_NE(done.getError(), nullptr);
+        problem = done.getError()->getProblem();
+    }, {});
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return stage->load() == Stage::Decoding; }));
+
+    cancellation.end();
+    ASSERT_TRUE(fixture.frameUntil([&] { return problem.has_value(); }));
+    EXPECT_EQ(problem, haylen::assets::LoadError::Problem::Cancelled);
+    EXPECT_EQ(stage->load(), Stage::Decoding);
+
+    stage->store(Stage::Released);
+    ASSERT_TRUE(fixture.frameUntil([&] { return stage->load() == Stage::Decoded && assets.getPendingCount() == 0; }));
+    fixture.frames(2);
+    EXPECT_FALSE(built->load());
+    EXPECT_EQ(load.getState(), haylen::assets::LoadState::Failed);
+    EXPECT_EQ(assets.getCachedCount(), 0U);
+}
+
 // The manager learns when the last holder of an asset lets go, so a preloaded asset stays loaded until every group that holds it unloads.
 TEST_F(AssetsManagerTest, PublishesLoadedUnloadedAndReloadedEvents) {
     test::LuaFixture fixture(getAssetFiles());
@@ -233,19 +349,25 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     haylen::graphics::Texture second;
     std::string missingError;
     int callbacks = 0;
+    const haylen::assets::Handle<haylen::graphics::Texture> firstLoad = assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png");
+    const haylen::assets::Handle<haylen::graphics::Texture> secondLoad = assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png");
+    const haylen::assets::Handle<haylen::graphics::Texture> missingLoad = assets.loadAsync<haylen::graphics::Texture>("texture", "images/missing.png");
+    EXPECT_EQ(firstLoad.getState(), haylen::assets::LoadState::Loading);
     // clang-format off
-    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&](haylen::graphics::Texture texture, std::string) {
-        first = texture;
+    firstLoad.onDone([&](const haylen::assets::Handle<haylen::graphics::Texture>& done) {
+        first = done.get();
         ++callbacks;
-    });
-    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&](haylen::graphics::Texture texture, std::string) {
-        second = texture;
+    }, {});
+    secondLoad.onDone([&](const haylen::assets::Handle<haylen::graphics::Texture>& done) {
+        second = done.get();
         ++callbacks;
-    });
-    assets.loadAsync<haylen::graphics::Texture>("texture", "images/missing.png", [&](haylen::graphics::Texture, std::string message) {
-        missingError = message;
+    }, {});
+    missingLoad.onDone([&](const haylen::assets::Handle<haylen::graphics::Texture>& done) {
+        ASSERT_NE(done.getError(), nullptr);
+        missingError = done.getError()->what();
+        EXPECT_EQ(done.getError()->getProblem(), haylen::assets::LoadError::Problem::Missing);
         ++callbacks;
-    });
+    }, {});
     // clang-format on
     EXPECT_GE(assets.getPendingCount(), 1U);
 
@@ -255,7 +377,8 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     EXPECT_NE(missingError.find("missing.png"), std::string::npos);
 
     bool cached = false;
-    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&](haylen::graphics::Texture texture, std::string) { cached = texture == first; });
+    const haylen::assets::Handle<haylen::graphics::Texture> cachedLoad = assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png");
+    cachedLoad.onDone([&](const haylen::assets::Handle<haylen::graphics::Texture>& done) { cached = done.get() == first; }, {});
     EXPECT_FALSE(cached);
     ASSERT_TRUE(fixture.frameUntil([&] { return cached; }));
 
@@ -274,7 +397,13 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     }
 
     std::string imageError;
-    assets.loadAsync<haylen::graphics::Texture>("texture", "pictures/broken.png", [&](haylen::graphics::Texture, std::string message) { imageError = message; });
+    const haylen::assets::Handle<haylen::graphics::Texture> brokenLoad = assets.loadAsync<haylen::graphics::Texture>("texture", "pictures/broken.png");
+    // clang-format off
+    brokenLoad.onDone([&](const haylen::assets::Handle<haylen::graphics::Texture>& done) {
+        ASSERT_NE(done.getError(), nullptr);
+        imageError = done.getError()->what();
+    }, {});
+    // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return !imageError.empty(); }));
     EXPECT_EQ(imageError, brokenImage);
 
@@ -297,7 +426,8 @@ TEST_F(AssetsManagerTest, SharesOneAssetBetweenBackgroundAndDirectLoads) {
 
     // A direct load while the same asset decodes in the background caches it first, and the background load hands out that one.
     haylen::graphics::Texture background;
-    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&background](haylen::graphics::Texture texture, std::string) { background = texture; });
+    const haylen::assets::Handle<haylen::graphics::Texture> backgroundLoad = assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png");
+    backgroundLoad.onDone([&background](const haylen::assets::Handle<haylen::graphics::Texture>& done) { background = done.get(); }, {});
     const haylen::graphics::Texture direct = assets.load<haylen::graphics::Texture>("texture", "images/red.png");
     ASSERT_TRUE(fixture.frameUntil([&] { return background.isValid(); }));
     EXPECT_EQ(background, direct);
@@ -333,7 +463,8 @@ TEST_F(AssetsManagerTest, SpreadsUploadsOverFramesWithinTheBudget) {
     assets.setUploadBudget(1.0);
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
     bool uploaded = false;
-    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&uploaded](haylen::graphics::Texture texture, std::string) { uploaded = texture.isValid(); }, haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear}));
+    const haylen::assets::Handle<haylen::graphics::Texture> smoothLoad = assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", {.options = haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear})});
+    smoothLoad.onDone([&uploaded](const haylen::assets::Handle<haylen::graphics::Texture>& done) { uploaded = done.get().isValid(); }, {});
     ASSERT_TRUE(fixture.frameUntil([&] { return assets.getUploadCount() == 1; }));
     fixture.frames(3);
     EXPECT_FALSE(uploaded);
@@ -520,7 +651,8 @@ TEST_F(AssetsManagerTest, UnloadingDuringALoadDropsItsResults) {
     EXPECT_EQ(assets.getPendingCount(), 0U);
 
     bool reloaded = false;
-    assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png", [&](haylen::graphics::Texture texture, std::string) { reloaded = texture.isValid(); });
+    const haylen::assets::Handle<haylen::graphics::Texture> reloadedLoad = assets.loadAsync<haylen::graphics::Texture>("texture", "images/red.png");
+    reloadedLoad.onDone([&](const haylen::assets::Handle<haylen::graphics::Texture>& done) { reloaded = done.get().isValid(); }, {});
     ASSERT_TRUE(fixture.frameUntil([&] { return reloaded; }));
     EXPECT_FALSE(completed);
     EXPECT_FALSE(assets.isGroupLoaded("menu"));
@@ -568,9 +700,12 @@ TEST_F(AssetsManagerTest, AddsTypesWhoseLoadsHandOutTheirValues) {
     }, number, plugin.getLifetime());
     // clang-format on
     std::string failure;
-    assets.loadAsync<std::shared_ptr<int>>("fragile", "levels/one.fragile", [&failure](std::shared_ptr<int> asset, std::string error) { failure = asset ? "loaded" : error; });
+    const haylen::assets::Handle<std::shared_ptr<int>> fragile = assets.loadAsync<std::shared_ptr<int>>("fragile", "levels/one.fragile");
+    fragile.onDone([&failure](const haylen::assets::Handle<std::shared_ptr<int>>& done) { failure = done.getError() != nullptr ? done.getError()->what() : "loaded"; }, {});
     ASSERT_TRUE(fixture.frameUntil([&] { return !failure.empty(); }));
     EXPECT_EQ(failure, "The fragile asset could not be built.");
+    ASSERT_NE(fragile.getError(), nullptr);
+    EXPECT_EQ(fragile.getError()->getProblem(), haylen::assets::LoadError::Problem::Creation);
     EXPECT_EQ(assets.getPendingCount(), 0U);
 
     // Lua loads an asset of a new type once the plugin of the type tells how Lua sees it.
