@@ -9,7 +9,7 @@ from haylen.toolchains.emscripten import Emscripten
 
 
 class WebRuntime:
-    """The runtime of the page that a Release build and a C++ app link with Emscripten from the CMake project of the site against the web SDK, in place of the prebuilt web player, with the symbol map and the source map that `haylen_add_app` keeps beside it."""
+    """The runtime of the page that every build of an app links with Emscripten from the CMake project of the site against the web SDK, with the symbol map and the source map that `haylen_add_app` keeps beside it."""
 
     # The symbol map and the source map of the runtime of a release, named after the page and the module that it links.
     SYMBOL_FILES = ("haylen.html.symbols", "haylen.wasm.map")

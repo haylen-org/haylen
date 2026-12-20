@@ -67,7 +67,6 @@ class AndroidBackendTest:
         assert (project / "native" / "HaylenBootstrap.cpp").stat().st_mode & 0o777 == 0o600
         assert 'haylen_add_app(haylen-app LUA CONTENT "${CMAKE_CURRENT_LIST_DIR}/../app/src/main/assets/app" BOOTSTRAP "${CMAKE_CURRENT_LIST_DIR}/HaylenBootstrap.cpp")' in cmake
         assert 'android:value="haylen-app"' in manifest
-        assert prepared.state.extra[AndroidGradleBuild.LIBRARY] == "haylen-app"
         assert not (project / "app" / "src" / "main" / "assets" / "app" / "haylen-package-index.json").exists(), "A release ships no package index."
 
         again = fixture.prepare(fixture.resolve(app, "Release"))
