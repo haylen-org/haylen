@@ -28,7 +28,7 @@ class AndroidTextInput final : public TextInput {
 
     // Whether the hidden field edits a text field of the UI, which then takes the keys of hardware keyboards itself.
     [[nodiscard]] static bool isEditing() noexcept {
-        return editing;
+        return edited != kKeyboardField;
     }
 
     // Entries of the Java side, which reach the running app on its next frame. Positions arrive in window pixels.
@@ -42,7 +42,8 @@ class AndroidTextInput final : public TextInput {
     // A field in the pixels of the window, with what the system reads of it, and its content type and form as the numbers of their enums.
     [[nodiscard]] static core::Json toJson(const Field& value);
 
-    static bool editing;
+    // The text field of the UI that the hidden field edits, or the field of the plain keyboard while none does.
+    static std::uint64_t edited;
 };
 
 } // namespace haylen::platform

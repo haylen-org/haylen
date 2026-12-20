@@ -33,7 +33,7 @@ final class HaylenTextInput {
             content.addView(editor, new FrameLayout.LayoutParams(1, 1));
         }
 
-        editMenu = new HaylenEditMenu(content);
+        editMenu = new HaylenEditMenu(content, this::editorOf);
     }
 
     static void attach(HaylenTextInput input) {
@@ -128,6 +128,11 @@ final class HaylenTextInput {
             return;
         }
 
+        // The menu of a field belongs to its editing, so it closes once another field edits.
+        if (active == null || !active.editsField(field.optLong("id"))) {
+            editMenu.hide();
+        }
+
         HaylenEditText next = active == editors[0] ? editors[1] : editors[0];
         next.start(field);
 
@@ -142,6 +147,8 @@ final class HaylenTextInput {
         if (autofill != null) {
             autofill.exit();
         }
+
+        editMenu.hide();
 
         if (active == null) {
             return;
@@ -161,6 +168,11 @@ final class HaylenTextInput {
         if (autofill != null) {
             autofill.commit();
         }
+    }
+
+    // The engine shows the edit menu only for the field that edits, and the menu closes once that field stops editing, so a field of the menu always has its editor.
+    private HaylenEditText editorOf(long field) {
+        return active != null && active.editsField(field) ? active : null;
     }
 
     private void typed(long field, String text) {
