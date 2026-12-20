@@ -317,6 +317,9 @@ jobs:
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
       - name: Engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
+      - name: Dependencies of cached objects
+        if: env.SCCACHE_ENDPOINT != '' && runner.os != 'Windows'
+        run: uv run --locked pytest -m compiler_cache tools/tests/repository/test_compiler_cache_trees.py tools/tests/repository/test_contract_header_dependencies.py --verbose
       - name: GPU tests on Vulkan
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux'
         run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api vulkan

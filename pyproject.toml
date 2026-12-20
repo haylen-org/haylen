@@ -43,9 +43,12 @@ select = ["E1", "E4", "E7", "E9", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "
 
 [tool.pytest.ini_options]
 testpaths = ["tools/tests"]
-# The proof of an external port builds the engine, so it runs only when "-m port" asks for it.
-addopts = "-p no:cacheprovider -m 'not port'"
-markers = ["port: the proof of an external port, which builds the engine and runs only with \"-m port\""]
+# The proof of an external port builds the engine and the test of the compiler cache runs sccache, so they run only when "-m port" or "-m compiler_cache" asks for them.
+addopts = "-p no:cacheprovider -m 'not port and not compiler_cache'"
+markers = [
+    "port: the proof of an external port, which builds the engine and runs only with \"-m port\"",
+    "compiler_cache: the test of the compiler cache between build trees, which runs sccache and runs only with \"-m compiler_cache\"",
+]
 python_classes = ["*Test"]
 python_files = ["test_*.py"]
 pythonpath = ["tools"]
