@@ -37,9 +37,9 @@ class RawShaders3DTest : public ::testing::Test {
         return fixture.host().getGpu();
     }
 
-    // The raw shader of a source, which the app compiles as it compiles its other shaders.
-    [[nodiscard]] graphics::Shader compile(const std::string& name, const char* source) {
-        fixture.package().setFile("content/shaders/" + name + ".shader", test::MaterialShaders::compile(name, source));
+    // The raw shader of the source `shaders/<name>.glsl` of the test data, which the app reads as it reads its other shaders.
+    [[nodiscard]] graphics::Shader getShader(const std::string& name) {
+        fixture.package().setFile("content/shaders/" + name + ".shader", test::MaterialShaders::read(name));
         return fixture.engine().getAssets().shader("shaders/" + name + ".shader");
     }
 
@@ -79,39 +79,6 @@ class RawShaders3DTest : public ::testing::Test {
 
         return draws;
     }
-
-    // A raw shader that reads only the positions of its mesh and draws white with the normal of each face, on the variants of the views alone.
-    // clang-format off
-    static constexpr const char* kFlatSource = R"(@include haylen/raw3d.glsl
-
-@vs flat_vs
-@include_block haylen_raw3d_vertex
-
-in vec3 position;
-
-out vec3 flat_world_position;
-
-void main() {
-    flat_world_position = (haylen_raw_model() * vec4(position, 1.0)).xyz;
-    gl_Position = haylen_raw_clip(flat_world_position, flat_world_position);
-}
-@end
-
-@fs flat_fs
-@include_block haylen_raw3d_fragment
-
-in vec3 flat_world_position;
-
-void main() {
-    haylen_raw_write(vec4(1.0), flat_world_position, flat_world_position);
-}
-@end
-
-@program raw3d flat_vs flat_fs
-
-@variants raw3d [mask]
-)";
-    // clang-format on
 
     test::EngineFixture fixture;
     Camera3D camera;
@@ -192,7 +159,7 @@ TEST_F(RawShaders3DTest, RefusesAMeshWithoutAnAttributeThatTheShaderReads) {
 
 // A raw shader that declares its own variants draws only in the passes they hold, and a pass that it lacks names the lines of its own program to change.
 TEST_F(RawShaders3DTest, NamesTheVariantsOfTheRawProgramThatADrawLacks) {
-    const Material3D material = Material3D::create({.model = Material3D::Model::Unlit, .shader = compile("flat", kFlatSource)});
+    const Material3D material = Material3D::create({.model = Material3D::Model::Unlit, .shader = getShader("raw-flat")});
     static_cast<void>(world->add({.mesh = makeQuad(false), .materials = {material}}));
     renderWorldEachFrame();
     fixture.frames(2);

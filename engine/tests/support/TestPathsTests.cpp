@@ -28,15 +28,14 @@ class TestPathsTest : public ::testing::Test {
 
 TEST_F(TestPathsTest, NamesTheFilesOfTheTreeThatBuiltTheProgram) {
     EXPECT_TRUE(std::filesystem::is_directory(TestPaths::getData() / "fonts"));
-    EXPECT_TRUE(std::filesystem::is_regular_file(TestPaths::getToolingRoot() / "pyproject.toml"));
+    EXPECT_TRUE(std::filesystem::is_regular_file(TestPaths::getTestShaders() / "tint.shader"));
     EXPECT_TRUE(std::filesystem::is_directory(TestPaths::getDocs() / "lua-api"));
     EXPECT_TRUE(std::filesystem::is_regular_file(TestPaths::getNativeTestLibrary()));
-    EXPECT_TRUE(std::filesystem::is_regular_file(TestPaths::getUv()));
 }
 
 // Every path of the file joins its folders with one separator and ends without one, so paths that a test builds from it and the messages that name them read as the system writes them.
 TEST_F(TestPathsTest, NamesEveryPathInItsPlainForm) {
-    const std::array paths{TestPaths::getData(), TestPaths::getUv(), TestPaths::getToolingRoot(), TestPaths::getShaderCompiler(), TestPaths::getDocs(), TestPaths::getNativeTestLibrary(), TestPaths::getNativeSearchFolder()};
+    const std::array paths{TestPaths::getData(), TestPaths::getTestShaders(), TestPaths::getDocs(), TestPaths::getNativeTestLibrary(), TestPaths::getNativeSearchFolder()};
     for (const std::filesystem::path& path : paths) {
         const std::string written = path.generic_string();
         // A path of a network share starts with two separators, which the search leaves out.

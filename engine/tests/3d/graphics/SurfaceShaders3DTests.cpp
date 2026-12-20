@@ -107,67 +107,6 @@ class SurfaceShaders3DTest : public ::testing::Test {
         // clang-format on
     }
 
-    // A surface shader of an app as a person writes it and then edits it while the app runs, where the edit puts a new uniform before the color, so its block lays the color out at another place.
-    // clang-format off
-    static constexpr const char* kGlowSource = R"(@include haylen/surface3d.glsl
-
-@block surface_vertex
-void haylen_vertex(inout HaylenVertex v) {
-}
-@end
-
-@block surface_fragment
-layout(binding=6) uniform glow3d_material {
-    vec4 glow_color;
-};
-
-void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
-    s.base_color = glow_color.rgb;
-}
-@end
-
-@variants surface3d [uv] [color]
-)";
-    static constexpr const char* kEditedGlowSource = R"(@include haylen/surface3d.glsl
-
-@block surface_vertex
-void haylen_vertex(inout HaylenVertex v) {
-}
-@end
-
-@block surface_fragment
-layout(binding=6) uniform glow3d_material {
-    vec4 glow_strength;
-    vec4 glow_color;
-};
-
-void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
-    s.base_color = glow_color.rgb;
-    s.emission = glow_color.rgb * glow_strength.x;
-}
-@end
-
-@variants surface3d [uv] [color]
-)";
-    // A surface shader that moves the points it shows toward the eye of each pass and writes their depth, which declares `fragdepth` in every variant.
-    static constexpr const char* kMovedSource = R"(@include haylen/surface3d.glsl
-
-@block surface_vertex
-void haylen_vertex(inout HaylenVertex v) {
-}
-@end
-
-@block surface_fragment
-void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
-    s.position = f.world_position - f.ray_direction * 0.1;
-}
-@end
-
-@variants surface3d [normal] [uv] [color] (fragdepth)
-@variants surface3d (caster) [normal] (fragdepth)
-)";
-    // clang-format on
-
     // The floats of each draw block that the draws of the last frame fed their programs.
     [[nodiscard]] std::vector<std::vector<float>> getLastDrawBlocks() {
         std::vector<std::vector<float>> blocks;
@@ -265,7 +204,7 @@ TEST_F(SurfaceShaders3DTest, DrawsTheShadowTilesOfHookedCastersInEveryFrame) {
 // Every variant of a surface shader that an app compiles with the shader library of the engine shares the library of the standard surface.
 TEST_F(SurfaceShaders3DTest, AnAppSurfaceSharesTheLibraryOfTheStandardSurfaceInEveryVariant) {
     const std::array<graphics::Shader, 1> standard{getShaders().get("mesh3d")};
-    const graphics::Shader glow = graphics::Shader::parse(test::MaterialShaders::compile("glow", kGlowSource));
+    const graphics::Shader glow = graphics::Shader::parse(test::MaterialShaders::read("surface-glow"));
     using Features = std::vector<std::string_view>;
     for (const Features& features : {Features{}, Features{"uv"}, Features{"color"}, Features{"uv", "color"}}) {
         const std::optional<std::string> variant = glow.findVariant("surface3d", features);
@@ -276,7 +215,7 @@ TEST_F(SurfaceShaders3DTest, AnAppSurfaceSharesTheLibraryOfTheStandardSurfaceInE
 
 // A surface shader compiled with another version of the shader library, here one whose draw block the library has since made smaller, fails at its first draw with the sentence that names it and says to compile it again, where a draw that reached the device would have broken the contract of the device on the size of the block first.
 TEST_F(SurfaceShaders3DTest, RefusesASurfaceShaderCompiledWithAnotherVersionOfTheLibrary) {
-    const std::vector<std::uint8_t> compiled = test::MaterialShaders::compile("stale", kGlowSource);
+    const std::vector<std::uint8_t> compiled = test::MaterialShaders::read("surface-glow");
     fixture.package().setFile("content/shaders/stale.shader", test::MaterialShaders::withGrownLibraryBlock(compiled, "haylen_surface_draw", 16));
     const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/stale.shader");
 
@@ -415,8 +354,8 @@ TEST_F(SurfaceShaders3DTest, TheQuadOfAnImpostorStandsOnItsRoot) {
 
 // A surface shader that a person edits while the app runs reloads in place: its materials keep the values that still fit its uniforms, lay them out as its new blocks do and draw with its new programs from the next frame, and a reload that fails keeps the last good shader drawing.
 TEST_F(SurfaceShaders3DTest, ReloadsTheSurfaceShaderOfAMaterialInPlace) {
-    const std::vector<std::uint8_t> written = test::MaterialShaders::compile("glow", kGlowSource);
-    const std::vector<std::uint8_t> edited = test::MaterialShaders::compile("glow", kEditedGlowSource);
+    const std::vector<std::uint8_t> written = test::MaterialShaders::read("surface-glow");
+    const std::vector<std::uint8_t> edited = test::MaterialShaders::read("surface-glow-edited");
     fixture.package().setFile("content/shaders/glow.shader", written);
     assets::Manager& assets = fixture.engine().getAssets();
     const graphics::Shader shader = assets.shader("shaders/glow.shader");
@@ -445,7 +384,7 @@ TEST_F(SurfaceShaders3DTest, ReloadsTheSurfaceShaderOfAMaterialInPlace) {
 
 // A surface shader that writes the depth of the points it moves draws with the variants of `fragdepth` in every pass, and its draws take the rows of the matrix of the pass that give the w and the depth of a point and the eye of the pass: the camera of the view, and the direction of the sun along the parallel rays of its shadow map.
 TEST_F(SurfaceShaders3DTest, GivesASurfaceThatWritesItsDepthTheDepthAndTheEyeOfEachPass) {
-    fixture.package().setFile("content/shaders/moved.shader", test::MaterialShaders::compile("moved", kMovedSource));
+    fixture.package().setFile("content/shaders/moved.shader", test::MaterialShaders::read("surface-moved"));
     const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/moved.shader");
     const std::vector<std::string_view> features = shader.getFeatures();
     EXPECT_NE(std::ranges::find(features, "fragdepth"), features.end());

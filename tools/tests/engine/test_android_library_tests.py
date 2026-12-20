@@ -22,7 +22,6 @@ class AndroidLibraryTestsTest:
 
     def test_the_tree_builds_the_player_alone_into_the_folder_of_its_abi(self, tmp_path, monkeypatch):
         monkeypatch.setattr(ShaderCompiler, "found", {"compiler": tmp_path / "haylen-shaderc"})
-        monkeypatch.setattr(EngineTree, "uv", lambda self: tmp_path / "uv")
         recorded = AndroidLibraryTestsTest.recorded(tmp_path)
         tree = EngineTree(recorded.context, "android-library-tests")
         command = [str(part) for part in AndroidLibraryTests(recorded.context).configure_command(tree, "x86_64", "Debug")]
