@@ -19,10 +19,14 @@ class Cancellation final {
     // The link of one asynchronous call, which gives the call up when its owner ends or its cancellation is cancelled while the call is still pending.
     class Call final : public haylen::core::Connection::Link {
       public:
+        Call() = default;
         explicit Call(std::function<void()> onGiveUp);
 
-        // Marks the call as settled from any thread, so a later end of its owner or its cancellation gives up nothing.
-        void finish() noexcept;
+        // Sets what giving the call up does, on the frame thread before anything can give it up.
+        void setGiveUp(std::function<void()> value);
+
+        // Marks the call as settled from any thread, so a later end of its owner or its cancellation gives up nothing, and returns whether the call was still pending, which is false once it was given up or settled before.
+        bool finish() noexcept;
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {

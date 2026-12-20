@@ -23,7 +23,7 @@ class Engine;
 
 namespace haylen::lua {
 
-// A result that Lua waits for with `promise:await()` inside a coroutine. Native code creates it, returns it to Lua with `push` and settles it once. It may be settled from any thread while the engine runs, and the waiting coroutine resumes on the frame thread.
+// A result that Lua waits for with `promise:await()` inside a coroutine. Native code creates it, returns it to Lua with `push` and settles it once. It may be settled from any thread while the engine runs, and the waiting coroutine resumes on the frame thread. The first of its settlement and the end of what `tie` tied it to wins, so a result that arrives after the call was given up does nothing.
 class Promise final {
   public:
     // The one shape of the failures of the Lua API, which Lua receives as the table `{code = code, message = message, data = data}`, the third result of `await` after the message, without `data` while it is null.
@@ -82,18 +82,15 @@ class Promise final {
     // The metatable name of the promises of Varn.
     static constexpr const char* kVarnType = "varn.Promise";
 
-    // The link of a promise that `tie` gave an owner or a cancellation, which every settlement finishes.
-    struct Tie {
-        std::shared_ptr<Cancellation::Call> call;
-    };
-
     static void pushFailure(lua_State* L, const Failure& failure);
     static void rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, Failure failure, bool handled);
 
-    void finishTie() const noexcept;
+    // Claims the settlement for the result, and returns false once the call was given up or settled before, so the result goes nowhere.
+    [[nodiscard]] bool claim() const noexcept;
 
     std::shared_ptr<varn::async::Promise> promise;
-    std::shared_ptr<Tie> tied;
+    // Every promise has its call from the start, so a settlement on another thread never races `tie` for it.
+    std::shared_ptr<Cancellation::Call> call;
 };
 
 } // namespace haylen::lua
