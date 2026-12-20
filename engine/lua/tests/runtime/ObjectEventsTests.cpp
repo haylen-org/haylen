@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <string_view>
-#include <utility>
+#include <type_traits>
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -17,45 +17,68 @@ namespace haylen::lua {
 
 // Binds an object of the tests with two events, which Lua connects to with `listen(events, name, listener, options)` and reports with `report(events, name, value)`.
 class ObjectEventsTest : public ::testing::Test {
-  protected:
+  public:
     enum class Event : std::uint8_t {
         Begin,
         End,
     };
 
-    void SetUp() override {
-        lua_State* L = fixture.lua();
-        lua_register(L, "listen", &listen);
-        lua_register(L, "report", &report);
-        lua_register(L, "heard", &heard);
-        Userdata::emplace<ObjectEvents>(L, "test object", haylen::core::EnumNames<Event>::kNames);
-        lua_setglobal(L, "events");
-    }
+  protected:
+    void SetUp() override;
 
-    static Event readEvent(lua_State* L, int index) {
-        return Stack::read<std::string_view>(L, index) == "begin" ? Event::Begin : Event::End;
-    }
-
-    static int listen(lua_State* L) {
-        Userdata::check<ObjectEvents>(L, 1).connect(L, 2);
-        return 1;
-    }
-
-    static int report(lua_State* L) {
-        ObjectEvents& events = Userdata::check<ObjectEvents>(L, 1);
-        const Event event = readEvent(L, 2);
-        lua_pushvalue(L, 3);
-        events.dispatch(L, event, 1);
-        return 0;
-    }
-
-    static int heard(lua_State* L) {
-        Stack::push(L, Userdata::check<ObjectEvents>(L, 1).isHeard(readEvent(L, 2)));
-        return 1;
-    }
+    static Event readEvent(lua_State* L, int index);
+    static int listen(lua_State* L);
+    static int report(lua_State* L);
+    static int heard(lua_State* L);
 
     test::LuaFixture fixture;
 };
+
+} // namespace haylen::lua
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::ObjectEventsTest::Event> : EnumTable<haylen::lua::ObjectEventsTest::Event> {
+    static constexpr std::array<Entry, 2> kNames{{
+        {"begin", Value::Begin},
+        {"end", Value::End},
+    }};
+};
+
+} // namespace haylen::core
+
+namespace haylen::lua {
+
+void ObjectEventsTest::SetUp() {
+    lua_State* L = fixture.lua();
+    lua_register(L, "listen", &listen);
+    lua_register(L, "report", &report);
+    lua_register(L, "heard", &heard);
+    Userdata::emplace<ObjectEvents>(L, "test object", std::type_identity<Event>{});
+    lua_setglobal(L, "events");
+}
+
+ObjectEventsTest::Event ObjectEventsTest::readEvent(lua_State* L, int index) {
+    return Stack::read<std::string_view>(L, index) == "begin" ? Event::Begin : Event::End;
+}
+
+int ObjectEventsTest::listen(lua_State* L) {
+    Userdata::check<ObjectEvents>(L, 1).connect(L, 2);
+    return 1;
+}
+
+int ObjectEventsTest::report(lua_State* L) {
+    ObjectEvents& events = Userdata::check<ObjectEvents>(L, 1);
+    const Event event = readEvent(L, 2);
+    lua_pushvalue(L, 3);
+    events.dispatch(L, event, 1);
+    return 0;
+}
+
+int ObjectEventsTest::heard(lua_State* L) {
+    Stack::push(L, Userdata::check<ObjectEvents>(L, 1).isHeard(readEvent(L, 2)));
+    return 1;
+}
 
 TEST_F(ObjectEventsTest, CallsTheListenersOfAnEventInTheOrderTheyConnectedUntilTheyDisconnect) {
     // clang-format off
@@ -124,14 +147,3 @@ TEST_F(ObjectEventsTest, PassesTheErrorOfAListenerToTheCaller) {
 }
 
 } // namespace haylen::lua
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::lua::ObjectEventsTest::Event> : EnumTable<haylen::lua::ObjectEventsTest::Event> {
-    static constexpr std::array<Entry, 2> kNames{{
-        {"begin", Value::Begin},
-        {"end", Value::End},
-    }};
-};
-
-} // namespace haylen::core

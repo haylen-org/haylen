@@ -8,10 +8,10 @@ namespace haylen::test {
 class EnumNamesCheck final {
   public:
     // Whether every value up to the last one has a name that reads back as the same value.
-    template <core::NamedEnum Enum> [[nodiscard]] static bool namesEveryValue(Enum last) {
+    template <haylen::core::NamedEnum Enum> [[nodiscard]] static bool namesEveryValue(Enum last) {
         for (int value = 0; value <= static_cast<int>(last); ++value) {
             const auto original = static_cast<Enum>(value);
-            if (core::EnumNames<Enum>::name(original).empty() || core::EnumNames<Enum>::fromName(core::EnumNames<Enum>::name(original)) != original) {
+            if (haylen::core::EnumNames<Enum>::name(original).empty() || haylen::core::EnumNames<Enum>::fromName(haylen::core::EnumNames<Enum>::name(original)) != original) {
                 return false;
             }
         }
