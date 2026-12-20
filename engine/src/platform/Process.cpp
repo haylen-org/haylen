@@ -18,6 +18,11 @@ Process* Process::current = nullptr;
 
 // The runtime provides the services of its capabilities before the plugin joins the process, and the services that every platform provides are checked whole before the process starts.
 Process::Process(const Runtime& value) : bundledPackage(value.openBundledPackage), applications(value.createApplication), processPlugins(value.configureProcess) {
+    if (value.appPlugins) {
+        const std::span<const core::AppPlugins::Entry> linked = value.appPlugins();
+        appPlugins.assign(linked.begin(), linked.end());
+    }
+
     if (current != nullptr) {
         throw std::logic_error("A process of the player runs already. Start one process at a time.");
     }
@@ -35,6 +40,12 @@ Process::Process(const Runtime& value) : bundledPackage(value.openBundledPackage
     runtimePlugin = std::move(plugin);
     kernel.getServices().set(core::EmbeddingClient::kName, embedding.getObject());
     current = this;
+}
+
+void Process::loadPluginLibraries(const std::filesystem::path& list) {
+    pluginLibraries.load(list);
+    const std::span<const core::AppPlugins::Entry> loaded = pluginLibraries.getEntries();
+    appPlugins.insert(appPlugins.end(), loaded.begin(), loaded.end());
 }
 
 void Process::checkRequired(const RuntimePlugin& runtime) {

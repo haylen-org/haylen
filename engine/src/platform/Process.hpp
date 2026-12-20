@@ -1,12 +1,15 @@
 #pragma once
 
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -17,6 +20,7 @@
 #include "platform/NativeViews.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "platform/SystemStateService.hpp"
+#include "platform/native/PluginLibraries.hpp"
 
 namespace haylen::io {
 class Package;
@@ -29,7 +33,7 @@ class Player;
 // The process that plays apps, which holds what outlives every app of the process: what the system reported, the events that other threads post, the native views of plugins, the kernel with the plugin of the runtime and the player. The entry file of each platform folder and every port start it first, and one process lives at a time, so its parts reach it through `getCurrent`. The process of an executable lives until the process exits, since other threads may still use it then.
 class Process final {
   public:
-    // What the entry file tells of its runtime: the name of its plugin `haylen.platform.<name>`, the function that provides the services of its capabilities on that plugin, with the system, the folders of user data and the displays that every platform provides, and hands it how the runtime follows the system, and the function that opens the package that ships with the app. The application of every app and the plugins of the process come from the functions that the executable defines, unless the runtime names others, such as a test that plays an application of its own.
+    // What the entry file tells of its runtime: the name of its plugin `haylen.platform.<name>`, the function that provides the services of its capabilities on that plugin, with the system, the folders of user data and the displays that every platform provides, and hands it how the runtime follows the system, and the function that opens the package that ships with the app. The application of every app, the plugins of the contract that the app links in and the plugins of the process come from the functions that the executable defines, unless the runtime names others, such as a test that plays an application of its own.
     struct Runtime {
         std::string_view name;
         std::function<void(RuntimePlugin& runtime)> provide;
@@ -39,6 +43,7 @@ class Process final {
 
         std::function<std::unique_ptr<core::Application>()> createApplication = &core::Application::create;
         std::function<void(core::PluginSet& set)> configureProcess = &core::Application::configureProcess;
+        std::function<std::span<const core::AppPlugins::Entry>()> appPlugins = &core::AppPlugins::getEntries;
     };
 
     // Starts the process with the plugin of the runtime and the services of its capabilities, which the first launch phase starts, and provides the player as `haylen.core.Embedding`. Throws `std::logic_error` while another process lives, and `std::invalid_argument` when the runtime provides no system, folders of user data or displays, or opens no bundled package.
@@ -72,6 +77,14 @@ class Process final {
     [[nodiscard]] std::unique_ptr<core::Application> createApplication() const {
         return applications();
     }
+
+    // The plugins of the contract that every engine of the process adds after the built-ins: those that the executable links in, then those of the libraries that the player loaded.
+    [[nodiscard]] std::span<const core::AppPlugins::Entry> getAppPlugins() const noexcept {
+        return appPlugins;
+    }
+
+    // Loads the libraries of the plugins of the app that the list names, which every engine of the process adds after the plugins that the executable links in. Throws `std::runtime_error` as `PluginLibraries::load` does.
+    void loadPluginLibraries(const std::filesystem::path& list);
 
     // Adds the plugins of the process after the plugin of the runtime.
     void configureProcess(core::PluginSet& set) const {
@@ -161,6 +174,8 @@ class Process final {
     std::function<std::shared_ptr<io::Package>()> bundledPackage;
     std::function<std::unique_ptr<core::Application>()> applications;
     std::function<void(core::PluginSet& set)> processPlugins;
+    PluginLibraries pluginLibraries;
+    std::vector<core::AppPlugins::Entry> appPlugins;
     std::unique_ptr<Player> player;
     std::mutex postedMutex;
     std::vector<Event> posted;

@@ -17,8 +17,10 @@
 #include <utility>
 #include <vector>
 
+#include "CounterPlugin.h"
 #include "gpu/Devices.hpp"
 #include "gpu/NullDevice.hpp"
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -107,6 +109,7 @@ class PlayerTest : public ::testing::Test {
         DeviceNotReplaced = 14,
         HeldTimeLost = 15,
         SurfaceNotFollowed = 16,
+        AppPluginsMissed = 17,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -345,6 +348,60 @@ class PlayerTest : public ::testing::Test {
         const bool waited = device.getPresentedWaits() == static_cast<std::uint64_t>(kPlayedFrames);
         Player::cleanup();
         return waited ? Outcome::Clean : Outcome::DisplayNotWaited;
+    }
+
+    // Plays an app whose "haylen.json" is the text, and tells whether the counter of C, the plugin that the program links in, started with its engine.
+    [[nodiscard]] static std::optional<bool> startsTheLinkedPlugin(const std::filesystem::path& userData, const std::string& manifest) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return std::nullopt;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", manifest);
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        bool started = false;
+        // clang-format off
+        test::LogListener listener([&started](core::Log::Level, std::string_view line) {
+            if (line.find("The counter of C started.") != std::string_view::npos) {
+                started = true;
+            }
+        });
+        // clang-format on
+
+        create(arguments, [] { return std::make_unique<gpu::NullDevice>(); });
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        const bool failed = startedEngines.size() != 1 || startedEngines.back()->getError() != nullptr;
+        Player::cleanup();
+        listener.stop();
+        if (failed) {
+            return std::nullopt;
+        }
+
+        return started;
+    }
+
+    // Plays an app, whose engine adds the plugin that the program links in after the built-ins.
+    [[nodiscard]] static Outcome addAppPlugins(const std::filesystem::path& userData) {
+        const std::optional<bool> started = startsTheLinkedPlugin(userData, R"({"name": "App Plugins"})");
+        if (!started) {
+            return Outcome::TestFailed;
+        }
+
+        return *started ? Outcome::Clean : Outcome::AppPluginsMissed;
+    }
+
+    // Plays an app whose "haylen.json" removes the plugin that the program links in, as it removes any plugin of its engine.
+    [[nodiscard]] static Outcome removeAppPlugins(const std::filesystem::path& userData) {
+        const std::optional<bool> started = startsTheLinkedPlugin(userData, R"({"name": "App Plugins", "engine": {"remove": ["c-counter"]}})");
+        if (!started) {
+            return Outcome::TestFailed;
+        }
+
+        return *started ? Outcome::AppPluginsMissed : Outcome::Clean;
     }
 
     // Runs the early phase of a process whose plugin ends it, as the entry point of the desktops does, and tells whether the process ends with the status of the plugin and its reason in the log.
@@ -694,6 +751,13 @@ TEST_F(PlayerTest, HandsTheAppTheEventsThatARuntimePostsThroughTheContract) {
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(postEvents))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
+// Every engine adds the plugins of the contract that the program links in after the built-ins, which the section "engine" of "haylen.json" removes like any plugin.
+TEST_F(PlayerTest, AddsThePluginsThatTheProgramLinksIn) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(addAppPlugins))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(removeAppPlugins))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
 // A player whose creation fails lets go of everything it made, its host with the window among them, so the process ends without a player to clean up.
 TEST_F(PlayerTest, LeavesNothingOfAPlayerWhoseCreationFailed) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
@@ -763,4 +827,10 @@ std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
 
 void haylen::core::Application::configureProcess(haylen::core::PluginSet& set) {
     haylen::platform::PlayerTest::addProcessPlugins(set);
+}
+
+// The program links in the counter of C as the plugin of its apps, as the generated project of an app links in the plugins of its native libraries.
+std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
+    static constexpr std::array<Entry, 1> kEntries{Entry{.id = "c-counter", .entry = &haylen_plugin_c_counter}};
+    return kEntries;
 }
