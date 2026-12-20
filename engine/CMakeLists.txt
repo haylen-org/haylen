@@ -546,6 +546,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/kernel/StageRunner.cpp
   src/core/kernel/StartHoldsService.cpp
   src/core/kernel/TypesService.cpp
+  src/core/Lifetime.cpp
   src/core/LifetimeSource.cpp
   src/core/LoadingView.cpp
   src/core/Log.cpp

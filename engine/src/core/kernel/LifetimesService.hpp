@@ -10,11 +10,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesProvider.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 
 namespace haylen::core {
 
@@ -33,18 +35,23 @@ class LifetimesService final : public LifetimesProvider {
     // Returns the lifetime of an owner, which never ends for 0. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended or that the kernel never made.
     [[nodiscard]] Lifetime toLifetime(HaylenOwner owner) const;
 
-    // Runs the action once the owner ends, such as the release of a callback that a registration keeps. Nothing runs for the owner 0, which never ends. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended or that the kernel never made.
-    void onEnd(HaylenOwner owner, std::function<void()> action);
+    // Runs the action once the owner ends, unless the connection disconnects before, which leaves nothing behind in the owner. Nothing runs for the owner 0, which never ends. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended or that the kernel never made.
+    Connection onEnd(HaylenOwner owner, std::function<void()> action);
 
-    // Releases the callback once the owner ends, unless its holder let it go before.
-    void releaseOnEnd(HaylenOwner owner, const std::shared_ptr<ContractCallback>& callback);
+    // Holds the callback for a registration, which releases it once the owner ends. When the last copy of the holder goes first, the callback is released and the owner keeps nothing of it. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended or that the kernel never made.
+    [[nodiscard]] std::shared_ptr<ContractCallback> releaseOnEnd(HaylenOwner owner, ContractCallback callback);
 
   private:
+    // The callback of `releaseOnEnd` with the connection to the end of its owner, which disconnects before the callback is released.
+    struct Held {
+        ContractCallback callback;
+        ScopedConnection ending{};
+    };
+
     struct Slot {
         std::uint32_t generation = 0;
         std::unique_ptr<LifetimeSource> source;
         std::vector<HaylenOwner> children;
-        std::vector<std::function<void()>> actions;
     };
 
     [[nodiscard]] static HaylenOwner encode(std::size_t index, std::uint32_t generation) noexcept;

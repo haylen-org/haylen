@@ -3,7 +3,11 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <utility>
+#include <vector>
+
+#include "haylen/core/Connection.hpp"
 
 namespace haylen::core {
 
@@ -38,6 +42,9 @@ class Lifetime final {
         // clang-format on
     }
 
+    // Runs the action once the lifetime ends, on the thread that ends it, after the actions added before it, and returns the connection that removes it before the end. The action runs at once on the calling thread when the lifetime already ended, and never for a lifetime without an owner. An action must not let an exception escape, since the end of a lifetime cannot fail.
+    Connection onEnd(std::function<void()> action) const;
+
     // Two lifetimes are equal when they come from the same lifetime of the same source, so a lifetime also names the object that owns it.
     friend bool operator==(const Lifetime& left, const Lifetime& right) noexcept {
         return left.state == right.state;
@@ -46,13 +53,20 @@ class Lifetime final {
   private:
     friend class LifetimeSource;
 
+    class Ending;
+
+    // The actions are made on the first `onEnd`, so a lifetime that nothing waits for allocates no list.
     struct State {
         std::atomic<bool> ended = false;
+        std::mutex mutex;
+        std::unique_ptr<std::vector<std::shared_ptr<Ending>>> actions;
     };
 
-    explicit Lifetime(std::shared_ptr<const State> value) noexcept : state(std::move(value)) {}
+    explicit Lifetime(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
-    std::shared_ptr<const State> state;
+    static void end(State& ending) noexcept;
+
+    std::shared_ptr<State> state;
 };
 
 } // namespace haylen::core
