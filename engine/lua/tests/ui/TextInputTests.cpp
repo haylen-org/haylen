@@ -1095,7 +1095,9 @@ TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiAtARightClickWhereTheSystemHasNone)
     click(end, haylen::input::MouseButton::Right);
     ASSERT_TRUE(session.getEditMenu().has_value());
     EXPECT_EQ(session.getEditMenu()->commands, (std::vector{Command::Cut, Command::Copy, Command::Paste}));
+    // The field cuts in the frame after the pick, and the GUI hears the change in the update of the frame after that.
     click(findElement("Cut").bounds.getCenter());
+    fixture.frames(1);
     EXPECT_EQ(getPublished().text, "");
     EXPECT_EQ(fixture.device().getClipboard(), "Red fox");
     EXPECT_EQ(getLastEvent(), R"(name:change {"value":""})");
