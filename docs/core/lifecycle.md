@@ -703,10 +703,11 @@ Everything that a scene creates with itself as the owner belongs to it and ends 
 local async = require('async')
 local events = require('haylen.events')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 
 local function tracked(name)
     return {
-        load = function(self) print('The ' .. name .. ' loads.') async.sleep(100):await() end,
+        load = function(self) print('The ' .. name .. ' loads.') timer.waitAsync(0.1):await() end,
         enter = function() print('The ' .. name .. ' enters.') end,
         exit = function() print('The ' .. name .. ' exits.') end,
         unload = function() print('The ' .. name .. ' unloads.') end,

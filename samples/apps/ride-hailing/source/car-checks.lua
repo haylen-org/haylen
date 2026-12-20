@@ -1,9 +1,9 @@
 -- The checks of the car displays that the automatic run of the headless platform makes, where no car connects: the trips and the guidance that the plugin `rides-car` receives, the camera of the car map, the names of the streets that stay where they are while the car turns, the zoom of the buttons and of a pinch, the images of the buttons and the maps that draw on the outputs of the displays of the car.
-local async = require('async')
 local graphics = require('haylen.graphics')
 local haylen = require('haylen')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 
 local CarButtons = require('car-buttons')
 local CarDisplay = require('car-display')
@@ -240,7 +240,7 @@ function CarChecks.waitFor(check, message)
         if result then
             return result
         end
-        async.sleep(16):await()
+        timer.waitAsync(0.016):await()
     until haylen.elapsed() >= deadline
     error(message)
 end

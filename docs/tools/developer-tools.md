@@ -99,11 +99,12 @@ A scope tells the average story of a frame. A hitch that comes once every few se
 ```lua
 local async = require('async')
 local debug = require('haylen.debug')
+local timer = require('haylen.timer')
 
 debug.addCommand('trace', function(frames)
     debug.startTrace({frames = frames})
     async.spawn(function()
-        async.sleep(frames * 20):await()
+        timer.waitAsync(frames / 50):await()
         local trace = debug.stopTraceAsync('traces/hitch.json'):await()
         print('The trace holds ' .. trace.spans .. ' spans in ' .. trace.path .. '.')
     end)

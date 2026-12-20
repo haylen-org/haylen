@@ -529,11 +529,11 @@ A `Task`, named `haylen.Task` in messages, is a coroutine that [`haylen.spawn`](
 | `task.promise` | promise | The promise of the task, which resolves with `true` once `fn` returns, and rejects with the error of `fn` or with the failure of its cancellation. It is read-only. |
 
 ```lua
-local async = require('async')
 local haylen = require('haylen')
+local timer = require('haylen.timer')
 
 local task = haylen.spawn(function()
-    async.sleep(1000):await()
+    timer.waitAsync(1):await()
     print('One second passed.')
 end)
 

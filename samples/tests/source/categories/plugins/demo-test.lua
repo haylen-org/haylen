@@ -1,7 +1,7 @@
 -- The base of the tests of the category: the checks in a panel next to what the test shows and the state of the native part of the plugin `native-demo` in the status line. Without the native part a test shows why and keeps only its explanation.
-local async = require('async')
 local haylen = require('haylen')
 local json = require('json')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local Results = require('harness.results')
@@ -66,7 +66,7 @@ end
 function DemoTest.waitFor(condition, seconds)
     local deadline = haylen.elapsed() + seconds
     while not condition() and haylen.elapsed() < deadline do
-        async.sleep(10):await()
+        timer.waitAsync(0.01):await()
     end
     return condition()
 end

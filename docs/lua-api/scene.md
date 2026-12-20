@@ -413,14 +413,14 @@ Starts loading `scene` in the background with its `load` hook, without changing 
 A later `push` or `replace` of the scene takes it at once, or waits only for the rest of its load. The scene keeps the `parameters` of its preload. So a change that brings it with `parameters` stops the app with `A preloaded scene keeps the "parameters" of its preload.`. Preloading a scene that is loading, loaded or on the stack raises `The scene is already loaded or on the stack.`.
 
 ```lua
-local async = require('async')
+local timer = require('haylen.timer')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local level = {
     load = function(self, context)
         self.slot = context.parameters
-        async.sleep(300):await()
+        timer.waitAsync(0.3):await()
     end,
 }
 
@@ -444,10 +444,10 @@ scene.push({
 Unloads a preloaded scene that no change took, and stops its load when it still runs. The scene receives `unload`, and the promise of its preload resolves with `false`. A scene that is not preloaded raises `The scene is not preloaded.`.
 
 ```lua
-local async = require('async')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 
-local bonus = {load = function(self) async.sleep(5000):await() end}
+local bonus = {load = function(self) timer.waitAsync(5):await() end}
 scene.preloadAsync(bonus)
 scene.cancelPreload(bonus)
 print(scene.state(bonus)) -- unloaded
@@ -458,13 +458,13 @@ print(scene.state(bonus)) -- unloaded
 Returns two values: the progress of the load of a scene, from `0` to `1`, and its message. A scene that is loading returns the progress of its running load and the message it reported, which is empty when it reported none. A scene that loaded, or that is on the stack, returns `1`. A table whose scene has not started loading or unloaded returns `0`, and so does a table that never was a scene.
 
 ```lua
-local async = require('async')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 
 local level = {
     load = function(self, context)
         context:progress(0.25, 'Reading the map')
-        async.sleep(200):await()
+        timer.waitAsync(0.2):await()
     end,
 }
 
@@ -491,7 +491,7 @@ The view draws like the top scene, before the engine plugins draw, such as the G
 A scene on the stack can be the loading screen instead. It preloads the next scene with `scene.preloadAsync`, draws `scene.loadProgress` and replaces itself once the preload resolved, as the example of [`scene.preloadAsync`](#scenepreloadasyncscene-parameters) shows.
 
 ```lua
-local async = require('async')
+local timer = require('haylen.timer')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
@@ -510,7 +510,7 @@ local world = {
     load = function(self, context)
         for step = 1, 10 do
             context:progress(step / 10, 'Building the world')
-            async.sleep(100):await()
+            timer.waitAsync(0.1):await()
         end
     end,
 }
@@ -525,9 +525,9 @@ Returns how much of the loading view of the running change shows. It is `1` whil
 
 ```lua
 local assets = require('haylen.assets')
-local async = require('async')
 local audio = require('haylen.audio')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 
 local view = {
     enter = function(self)
@@ -542,7 +542,7 @@ local view = {
 }
 
 scene.push({name = 'menu'})
-scene.replace({load = function() async.sleep(1000):await() end}, {duration = 0.6, loading = view})
+scene.replace({load = function() timer.waitAsync(1):await() end}, {duration = 0.6, loading = view})
 ```
 
 ## SceneLoad
@@ -553,8 +553,8 @@ The progress of the load is the mean of the progress that the scene reports and 
 
 ```lua
 local assets = require('haylen.assets')
-local async = require('async')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 
 assets.defineGroup('forest', {'images/'})
 
@@ -563,7 +563,7 @@ local forest = {}
 function forest:load(context)
     context:progress(0, 'Reading the save')
     self.save = {day = context.parameters.day}
-    async.sleep(100):await()
+    timer.waitAsync(0.1):await()
     context:progress(0.5, 'Planting trees')
     context:preloadAsync('forest'):await()
     self.trees = 12
@@ -612,14 +612,14 @@ scene.push({
 Reports the progress of the work that the scene does itself. The number `value` runs from `0` to `1`. The string `message` is optional and empty by default, and loading views show it. A value outside that range raises `A load progress runs from 0 to 1.`. Once the load is over, the call changes nothing.
 
 ```lua
-local async = require('async')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 
 scene.push({
     load = function(self, context)
         for chunk = 1, 4 do
             context:progress(chunk / 4, 'Building chunk ' .. chunk)
-            async.sleep(50):await()
+            timer.waitAsync(0.05):await()
         end
     end,
 })
@@ -815,7 +815,6 @@ Calls `scene.listen(level, source, fn, options)` and returns its `Connection`.
 Calls `scene.spawn(level, fn)`.
 
 ```lua
-local async = require('async')
 local events = require('haylen.events')
 local haylen = require('haylen')
 local scene = require('haylen.scene')
@@ -830,7 +829,7 @@ end
 function Level:enter()
     self:listen('checkpoint', function(id) print('The ' .. self.name .. ' reached checkpoint ' .. id .. '.') end)
     self:spawn(function()
-        async.sleep(1000):await()
+        timer.waitAsync(1):await()
         print('The ' .. self.name .. ' has run for a second.')
     end)
 end

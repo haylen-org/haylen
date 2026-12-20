@@ -1,6 +1,5 @@
 -- A scene that shows the island by day or by night over the whole screen or over the play area of a test, with a title on a plaque, which the scene tests push, replace and pop. It reports its hooks to a listener, can take a while to load and can leave by itself.
 local assets = require('haylen.assets')
-local async = require('async')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -45,7 +44,7 @@ function Card:load(context)
     self:report('load', context.parameters)
     for step = 1, 10 do
         if self.work > 0 then
-            async.sleep(self.work * 100):await()
+            timer.waitAsync(self.work / 10):await()
         end
         if self.fail and step == 5 then
             error(self.fail, 0)

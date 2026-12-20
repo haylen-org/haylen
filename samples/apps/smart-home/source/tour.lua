@@ -1,8 +1,8 @@
 local accessibility = require('haylen.accessibility')
-local async = require('async')
 local haylen = require('haylen')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local Home = require('home')
@@ -16,7 +16,7 @@ local function waitFor(check, message)
         if result then
             return result
         end
-        async.sleep(16):await()
+        timer.waitAsync(0.016):await()
     until haylen.elapsed() >= deadline
     error(message)
 end

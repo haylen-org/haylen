@@ -55,14 +55,14 @@ end
 
 function Errors.raise.task(self)
     self:spawn(function()
-        async.sleep(10):await()
+        timer.waitAsync(0.01):await()
         error('A task of the scene failed after it waited.')
     end)
 end
 
 function Errors.raise.async()
     async.spawn(function()
-        async.sleep(10):await()
+        timer.waitAsync(0.01):await()
         error('A task of "async.spawn" failed after it waited.')
     end)
 end

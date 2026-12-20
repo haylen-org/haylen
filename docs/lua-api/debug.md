@@ -585,10 +585,11 @@ Stops the trace and writes it to the file `path` of [user storage](storage.md), 
 ```lua
 local async = require('async')
 local debug = require('haylen.debug')
+local timer = require('haylen.timer')
 
 debug.startTrace()
 async.spawn(function()
-    async.sleep(5000):await()
+    timer.waitAsync(5):await()
     local trace = debug.stopTraceAsync('traces/level.json'):await()
     print('Wrote ' .. trace.spans .. ' spans to ' .. trace.path)
 end)

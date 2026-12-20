@@ -86,7 +86,7 @@ While the app halts, the editor lets it go on or steps:
 | Step out | It halts at the next line of the same coroutine after the current function returns. |
 | Pause | It halts at the next line of Lua that runs, in any coroutine. |
 
-Steps follow the coroutine that halted, also across the `await` of a task of the async library. A step over `async.sleep(1):await()` lets every other coroutine and every frame run while the task waits, and halts at the line after the `await` in the frame where the task goes on. A step that leaves the last function of a coroutine halts at the next line of Lua that runs anywhere.
+Steps follow the coroutine that halted, also across the `await` of a task of the async library. A step over `timer.waitAsync(1):await()` lets every other coroutine and every frame run while the task waits, and halts at the line after the `await` in the frame where the task goes on. A step that leaves the last function of a coroutine halts at the next line of Lua that runs anywhere.
 
 ## Uncaught errors
 

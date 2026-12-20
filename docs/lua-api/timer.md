@@ -1,6 +1,6 @@
 # 📖 `haylen.timer`
 
-The module `haylen.timer` calls a Lua function once after a delay, or again and again at an interval. Use it for cooldowns, delayed effects and checks that repeat. For a value that changes smoothly over time, use [`haylen.tween`](tween.md). For code that reads best as a list of waits, use `async.sleep` of Varn inside `async.spawn`. The [lifecycle guide](../core/lifecycle.md) explains when timers run in the frame, how the [pause and the process modes](../core/lifecycle.md#pause-and-process-modes) stop them and how [owners](../core/lifecycle.md#subscription-scopes) end them.
+The module `haylen.timer` calls a Lua function once after a delay, or again and again at an interval. Use it for cooldowns, delayed effects and checks that repeat. For a value that changes smoothly over time, use [`haylen.tween`](tween.md). For code that reads best as a list of waits, await [`timer.waitAsync`](#timerwaitasyncseconds-options) inside `async.spawn`, which counts on the same clock. The [lifecycle guide](../core/lifecycle.md) explains when timers run in the frame, how the [pause and the process modes](../core/lifecycle.md#pause-and-process-modes) stop them and how [owners](../core/lifecycle.md#subscription-scopes) end them.
 
 ```lua
 local timer = require('haylen.timer')
@@ -19,7 +19,7 @@ local timer = require('haylen.timer')
 
 ## Options
 
-The functions `timer.after` and `timer.every` take an optional `options` table.
+The functions `timer.after`, `timer.every` and `timer.waitAsync` take an optional `options` table.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -27,10 +27,11 @@ The functions `timer.after` and `timer.every` take an optional `options` table.
 | `processMode` | string | `'inherit'` | When the timer counts while the game is paused: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. The default `'inherit'` follows the mode of the owner every frame, and without an owner it counts as `'pausable'`. The [lifecycle guide](../core/lifecycle.md#pause-and-process-modes) explains each mode. |
 | `unscaled` | boolean | `false` | Counts real time and ignores the time scale. |
 | `count` | integer | `-1` | Only for `timer.every`. The timer stops after this many calls. A negative count repeats until the timer is cancelled. |
+| `cancel` | `Cancellation` | none | Only for `timer.waitAsync`. Gives the wait up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first. |
 
 Without an `owner`, a timer that a module creates at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module cancels it.
 
-An unknown key raises `Unknown option "<key>".`, so `count` raises it for `timer.after`. A value of the wrong type raises `The option "<key>" of "<function>" is invalid: <reason>.`, such as `The option "processMode" of "after" is invalid: unknown value 'paused'.`. An `owner` that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
+An unknown key raises `Unknown option "<key>".`, so `count` raises it for `timer.after` and `timer.waitAsync`, and `cancel` for `timer.after` and `timer.every`. A value of the wrong type raises `The option "<key>" of "<function>" is invalid: <reason>.`, such as `The option "processMode" of "after" is invalid: unknown value 'paused'.`. An `owner` that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
 
 ```lua
 local timer = require('haylen.timer')
@@ -77,6 +78,26 @@ end, {count = 3})
 local level = {enemies = 0}
 timer.every(0.5, function() level.enemies = level.enemies + 1 end, {owner = level})
 scene.push(level)
+```
+
+
+### timer.waitAsync(seconds, options)
+
+Returns a Varn promise that resolves with `true` on the first frame where at least `seconds` have passed. The wait counts on the clock of the timers, so it stops while the game is paused and follows the time scale, as a timer does, and its `processMode` and `unscaled` options change that. The table `options` is optional and takes the keys of [Options](#options) except `count`.
+
+An owner that ends first, such as the default owner of a module that a [reload](hot-reload.md) replaces, or a cancellation that cancels first stops the wait, and the promise rejects with the code `cancelled` and the message `The call "timer.waitAsync" was cancelled.`, which never stops the app. A delay that is NaN or infinite raises `A timer needs a finite number of seconds.`.
+
+```lua
+local async = require('async')
+local timer = require('haylen.timer')
+
+async.spawn(function()
+    print('Three.')
+    timer.waitAsync(1):await()
+    print('Two.')
+    timer.waitAsync(1):await()
+    print('One.')
+end)
 ```
 
 ## Timer

@@ -1,6 +1,5 @@
 -- Lifecycle log: a listener on every engine event writes what happens, and the panel triggers the events an app can cause itself: scene loads and transitions, a failed load, fullscreen, a simulated notch, the pause, an asset, a GUI, sprites and a socket that retries.
 local assets = require('haylen.assets')
-local async = require('async')
 local debugging = require('haylen.debug')
 local events = require('haylen.events')
 local graphics = require('haylen.graphics')
@@ -96,7 +95,7 @@ events.on('transitionOutFinished', function(change) print(change.from, change.to
 scene.push(room, {duration = 0.8, loading = view, loadingDelay = 0.1, minimumLoadingTime = 0.6})
 function room:load(context)
     context:progress(0.5, 'Building the room')
-    async.sleep(100):await()
+    timer.waitAsync(0.1):await()
 end]]
 
 -- Writes a field of the table of an engine event for people: a scene by the name of its class in quotes, and a number without trailing zeros.
@@ -125,7 +124,7 @@ local Room = haylen.class('Room', Overlay)
 function Room:load(context)
     for step = 1, 6 do
         context:progress(step / 6, 'Building the room, part ' .. step .. ' of 6')
-        async.sleep(120):await()
+        timer.waitAsync(0.12):await()
     end
 end
 
@@ -137,7 +136,7 @@ end
 local Broken = haylen.class('Broken', Overlay)
 
 function Broken:load()
-    async.sleep(200):await()
+    timer.waitAsync(0.2):await()
     error('The server did not answer.')
 end
 

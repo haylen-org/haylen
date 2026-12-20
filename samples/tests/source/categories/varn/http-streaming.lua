@@ -3,6 +3,7 @@ local datetime = require('datetime')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local http = require('http')
+local timer = require('haylen.timer')
 
 local Test = require('harness.test')
 local localServer = require('categories.varn.local-server')
@@ -24,7 +25,7 @@ app:get('/events', function(ctx)
         if not stream:send('tick', tostring(tick)):await() then
             return
         end
-        async.sleep(150):await()
+        timer.waitAsync(0.15):await()
     end
     stream:close()
 end)]]},
@@ -37,7 +38,7 @@ app:get('/parts', function(ctx)
         if not ctx:write(line):await() then
             return
         end
-        async.sleep(100):await()
+        timer.waitAsync(0.1):await()
     end
 end)]]},
     {'Client', [[

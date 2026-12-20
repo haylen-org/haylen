@@ -124,7 +124,7 @@ TEST(TweenLuaTest, RunsCallbacksAndControlsHandles) {
     fixture.runLua(R"(
         toggle = tween.to(box, 2, {x = 20}, {autoKill = false, paused = true})
         results = {}
-        require('async').spawn(function() results[#results + 1] = tostring(toggle:wait():await()) end)
+        require('async').spawn(function() results[#results + 1] = tostring(toggle:waitAsync():await()) end)
     )");
     // clang-format on
     fixture.frames(4, 0.125);
@@ -143,7 +143,7 @@ TEST(TweenLuaTest, RunsCallbacksAndControlsHandles) {
     EXPECT_EQ(fixture.lua("return tostring(toggle.reversed)"), "true");
     fixture.frames(8, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. tostring(toggle.completed)"), "0.0 true");
-    fixture.runLua("toggle:restart():pause() toggle:resume() stopped = toggle:wait() toggle:kill()");
+    fixture.runLua("toggle:restart():pause() toggle:resume() stopped = toggle:waitAsync() toggle:kill()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(toggle.alive) .. ' ' .. tween.size()"), "false 0");
 }
@@ -157,35 +157,60 @@ TEST(TweenLuaTest, AwaitsCompletionAndKills) {
         box = {x = 0}
         spin = tween.to(box, 1, {x = 10}, {repeatCount = -1, loopMode = 'yoyo', ease = 'sineInOut'})
         results = {}
-        local function record(value) results[#results + 1] = tostring(value) end
+        local function record(waiting)
+            local completed, _, failure = waiting:await()
+            results[#results + 1] = completed and 'true' or failure.code
+        end
         async.spawn(function()
             local moved = tween.to(box, 0.5, {x = 5})
             spin:kill()
-            record(moved:wait():await())
+            record(moved:waitAsync())
             local stopped = tween.to(box, 5, {x = 50})
-            async.spawn(function() record(stopped:wait():await()) end)
+            async.spawn(function() record(stopped:waitAsync()) end)
             stopped:kill()
-            record(stopped:wait():await())
+            record(stopped:waitAsync())
         end)
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #results") == "3"; }));
-    EXPECT_EQ(fixture.lua("return table.concat(results, ',')"), "true,false,false");
-    fixture.runLua("stopped = nil local all = tween.to(box, 1, {x = 0}) async.spawn(function() stopped = all:wait():await() end) tween.killAll()");
+    EXPECT_EQ(fixture.lua("return table.concat(results, ',')"), "true,cancelled,cancelled");
+    fixture.runLua("stopped = nil local all = tween.to(box, 1, {x = 0}) async.spawn(function() local _, message, failure = all:waitAsync():await() stopped = message .. ' ' .. failure.code end) tween.killAll()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tween.size() .. ' ' .. tostring(stopped)"), "0 false");
+    EXPECT_EQ(fixture.lua("return tween.size() .. ' ' .. stopped"), "0 The tween stopped before it completed. cancelled");
 
-    // A kept tween that already completed waits for its next completion, and a kill settles the wait with `false`.
+    // A kept tween that already completed waits for its next completion, and a kill rejects the wait.
     fixture.runLua("kept = tween.to(box, 0.1, {x = 1}, {autoKill = false})");
     fixture.frames(2, 0.125);
-    fixture.runLua("late = nil async.spawn(function() late = kept:wait():await() end) kept:kill()");
+    fixture.runLua("late = nil async.spawn(function() local _, _, failure = kept:waitAsync():await() late = failure.code end) kept:kill()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tostring(kept.completed) .. ' ' .. tostring(late)"), "true false");
+    EXPECT_EQ(fixture.lua("return tostring(kept.completed) .. ' ' .. tostring(late)"), "true cancelled");
 
     // A tween that its own `onComplete` kills still completed for the code that waits on it.
-    fixture.runLua("local ending ending = tween.to(box, 0.1, {x = 2}, {onComplete = function() ending:kill() end}) ended = nil async.spawn(function() ended = ending:wait():await() end)");
+    fixture.runLua("local ending ending = tween.to(box, 0.1, {x = 2}, {onComplete = function() ending:kill() end}) ended = nil async.spawn(function() ended = ending:waitAsync():await() end)");
     fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(ended)"), "true");
+
+    // The wait gives up when its owner or its cancellation ends first, while the tween plays on.
+    // clang-format off
+    fixture.runLua(R"(
+        owner, cancellation, givenUp = {}, require('haylen').newCancellation(), {}
+        long = tween.to(box, 5, {x = 9})
+        local function giveUp(waiting)
+            async.spawn(function()
+                local _, message, failure = waiting:await()
+                givenUp[#givenUp + 1] = message .. ' ' .. failure.code
+            end)
+        end
+        giveUp(long:waitAsync({owner = owner}))
+        giveUp(long:waitAsync({cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #givenUp") == "2"; }));
+    EXPECT_EQ(fixture.lua("return givenUp[1] .. ' | ' .. givenUp[2] .. ' | ' .. tostring(long.playing)"), "The call \"tween:waitAsync\" was cancelled. cancelled | The call \"tween:waitAsync\" was cancelled. cancelled | true");
+    EXPECT_NE(fixture.lua("return select(2, pcall(long.waitAsync, long, {seconds = 1}))").find("Unknown option \"seconds\"."), std::string::npos);
 }
 
 TEST(TweenLuaTest, BuildsTimelinesAndStaggers) {

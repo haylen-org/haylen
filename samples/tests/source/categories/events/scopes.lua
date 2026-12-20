@@ -1,5 +1,4 @@
 -- Scene scopes: an arena scene connects to a signal and an event, starts a timer, a tween and a task and mounts a card, all with itself as the owner, so closing it ends every one of them without a line of cleanup. A board on the play area shows what the arena owns, lit while it runs and dimmed once it ended.
-local async = require('async')
 local debugging = require('haylen.debug')
 local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
@@ -67,7 +66,7 @@ function Arena:enter()
     end})
     self:spawn(function()
         while true do
-            async.sleep(1000):await()
+            timer.waitAsync(1):await()
             board:pulse('task')
             journal:add('The arena task wakes up.', Test.muted)
         end
