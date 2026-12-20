@@ -38,7 +38,6 @@ from haylen.platforms.android.android_bundle_install import AndroidBundleInstall
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_launcher import AndroidLauncher
-from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_project import AndroidProject
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
@@ -111,9 +110,7 @@ class AndroidBackend(PlatformBackend):
         cmake = BuildTools.CMAKE.require().parent.parent
         # The Android SDK and the CMake of this machine reach the project too, so another one prepares it again.
         inputs = hashlib.sha256(f"{preparation.state.inputs}\0{sdk.as_posix()}\0{cmake.as_posix()}".encode()).hexdigest()
-        native = AndroidNativeBuild.of(product)
-        extra = {AndroidGradleBuild.LIBRARY: native.library}
-        preparation.state = dataclasses.replace(preparation.state, inputs=inputs, extra=MappingProxyType(extra))
+        preparation.state = dataclasses.replace(preparation.state, inputs=inputs)
 
         release = None
         if product.configuration is Configuration.RELEASE:
@@ -124,7 +121,7 @@ class AndroidBackend(PlatformBackend):
         self.context.terminal.step(f"Generating the Android project `{Repository.shown(folders.project)}`")
         tree = GeneratedTree(folders.project)
         packs = AndroidProject(product, folders, sdk, cmake).write(tree, release)
-        extra |= {AndroidGradleBuild.INSTALL_PACKS: ",".join(packs.install_time), AndroidGradleBuild.DELIVERED_PACKS: ",".join(packs.delivered)}
+        extra = {AndroidGradleBuild.INSTALL_PACKS: ",".join(packs.install_time), AndroidGradleBuild.DELIVERED_PACKS: ",".join(packs.delivered)}
         preparation.state = dataclasses.replace(preparation.state, extra=MappingProxyType(extra))
         return preparation.finish(tree, folders.project)
 

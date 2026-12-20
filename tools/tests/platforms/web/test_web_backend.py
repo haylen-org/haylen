@@ -12,6 +12,7 @@ from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.web.web_backend import WebBackend
 from haylen.platforms.web.web_project import WebProject
+from haylen.platforms.web.web_runtime import WebRuntime
 from haylen.platforms.web.web_site import WebSite
 from haylen.toolchains.emscripten import Emscripten
 from tests.content.content_fixture import ContentFixture
@@ -19,11 +20,14 @@ from tests.platforms.desktop.desktop_fixture import DesktopFixture
 
 
 class WebBackendTest:
-    """The site of an app: the page of the template with the page scripts of the app, the web modules of its plugins in load order, the splash of `haylen.json` and, in Debug, the zipped package that the prebuilt web player plays."""
+    """The site of an app: the page of the template with the page scripts of the app, the web modules of its plugins in load order, the splash of `haylen.json` and, in Debug, the zipped package that the runtime of the app plays."""
 
     @pytest.fixture
     def fixture(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DesktopFixture:
-        return DesktopFixture(tmp_path, monkeypatch)
+        fixture = DesktopFixture(tmp_path, monkeypatch)
+        # The runtime that Emscripten links holds the files of the web player of the SDK.
+        monkeypatch.setattr(WebRuntime, "link", lambda runtime, prepared: prepared.product.primary.sdk.file("player"))
+        return fixture
 
     def app(self, fixture: DesktopFixture, document: dict | None = None) -> Path:
         app = fixture.app({"plugins": {"banner": {"parameters": {"color": "#1D3557"}}}, **(document or {})}, "garden")
@@ -55,7 +59,7 @@ class WebBackendTest:
         assert config["splash"] == {"logo": "splash.svg", "background": "rgba(0, 0, 0, 1.000)"}
         with zipfile.ZipFile(project / "app.zip") as archive:
             assert "plugins/banner/plugin.json" in archive.namelist()
-        assert not (project / WebProject.RUNTIME).exists()
+        assert "haylen_add_app(haylen LUA CONTENT" in (project / WebProject.RUNTIME / "CMakeLists.txt").read_text(encoding="utf-8")
 
     def test_the_page_speaks_the_fallback_language_of_the_app(self, fixture: DesktopFixture):
         for name, document, expected in (
@@ -76,7 +80,7 @@ class WebBackendTest:
         assert f"CONTENT [[{folders.package.as_posix()}]])" in cmake
         assert (project / "app.zip").is_file()
 
-    def test_a_debug_site_takes_the_prebuilt_player_and_the_sizes_of_its_downloads(self, fixture: DesktopFixture):
+    def test_a_debug_site_links_the_runtime_of_the_app_and_records_the_sizes_of_its_downloads(self, fixture: DesktopFixture):
         backend = WebBackend(fixture.context)
         product = fixture.resolve(self.app(fixture), "web")
         built = backend.build(backend.prepare(product, DesktopFixture.folders(product)))
