@@ -18,14 +18,14 @@ namespace haylen::lua::text {
 
 class TextLuaTest : public ::testing::Test {
   protected:
-    // A bitmap font, an image, the Hebrew test font and the color emoji test font.
+    // A bitmap font, an image, the Hebrew test font, the color emoji test font and font family files that name them.
     [[nodiscard]] static std::map<std::string, std::string> fontFiles() {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(32, 16, 0xFFFFFFFFU);
         const std::string png(image.begin(), image.end());
         const std::string bmfont = "info face=\"Pixel\" size=8\ncommon lineHeight=10 base=8 pages=1\npage id=0 file=\"pixel.png\"\nchar id=65 x=0 y=0 width=8 height=8 xoffset=0 yoffset=0 xadvance=9 page=0\nchar id=66 x=8 y=0 width=8 height=8 xoffset=0 yoffset=0 xadvance=9 page=0\nkerning first=65 second=66 amount=-1\n";
         const std::vector<std::uint8_t> hebrew = test::FontCollection::read("noto-sans-hebrew-regular.ttf");
         const std::vector<std::uint8_t> emoji = test::FontCollection::read("noto-color-emoji-regular.ttf");
-        return {{"content/fonts/pixel.fnt", bmfont}, {"content/fonts/pixel.png", png}, {"content/images/coin.png", png}, {"content/fonts/hebrew.ttf", {hebrew.begin(), hebrew.end()}}, {"content/fonts/emoji.ttf", {emoji.begin(), emoji.end()}}};
+        return {{"content/fonts/pixel.fnt", bmfont}, {"content/fonts/pixel.png", png}, {"content/images/coin.png", png}, {"content/fonts/hebrew.ttf", {hebrew.begin(), hebrew.end()}}, {"content/fonts/emoji.ttf", {emoji.begin(), emoji.end()}}, {"content/fonts/ui.fontfamily", R"({"regular": "fonts/hebrew.ttf", "bold": "fonts/pixel.fnt", "fallbacks": ["fonts/emoji.ttf"], "systemFonts": false})"}, {"content/fonts/plain.fontfamily", R"({"regular": "fonts/hebrew.ttf"})"}, {"content/fonts/heavy.fontfamily", R"({"regular": "fonts/hebrew.ttf", "heavy": "fonts/pixel.fnt"})"}, {"content/fonts/faceless.fontfamily", R"({"bold": "fonts/hebrew.ttf"})"}, {"content/fonts/picture.fontfamily", R"({"regular": "images/coin.png"})"}, {"content/fonts/hollow.fontfamily", R"({"regular": "fonts/hebrew.ttf", "fallbacks": [""]})"}};
     }
 
     void SetUp() override {
@@ -117,6 +117,18 @@ TEST_F(TextLuaTest, InspectsFontsAndBuildsFamilies) {
     EXPECT_EQ(lua("local shaped = font:shape('A') local glyph = font:glyphByIndex(shaped[1].index) return tostring(glyph.index == shaped[1].index and glyph.advance == font:glyph('A').advance) .. ' ' .. pixel:glyphByIndex(65).advance"), "true 9.0");
     EXPECT_NE(lua("font:glyphByIndex(1000000)").find("The font has no glyph with index 1000000."), std::string::npos);
     EXPECT_NE(lua("font:glyphByIndex(-1)").find("expected a glyph index"), std::string::npos);
+}
+
+// A font family file names the font of each face by its path, and those fonts load as the same assets that their files load as alone.
+TEST_F(TextLuaTest, LoadsFontFamiliesFromTheirFiles) {
+    fixture.runLua("family = assets.load('fonts/ui.fontfamily')");
+    EXPECT_EQ(lua("return tostring(family.regular == assets.font('fonts/hebrew.ttf')) .. ' ' .. tostring(family.bold.distanceField) .. ' ' .. tostring(family.italic == nil) .. ' ' .. #family.fallbacks .. ' ' .. tostring(family.fallbacks[1] == assets.font('fonts/emoji.ttf')) .. ' ' .. tostring(family.systemFonts)"), "true false true 1 true false");
+    EXPECT_EQ(lua("return tostring(assets.load('fonts/plain.fontfamily').systemFonts) .. ' ' .. tostring(assets.load('fonts/ui.fontfamily') == family)"), "true true");
+
+    EXPECT_NE(lua("assets.load('fonts/heavy.fontfamily')").find("Unknown key \"heavy\" in the font family \"fonts/heavy.fontfamily\"."), std::string::npos);
+    EXPECT_NE(lua("assets.load('fonts/faceless.fontfamily')").find("The font family \"fonts/faceless.fontfamily\" lacks the key \"regular\"."), std::string::npos);
+    EXPECT_NE(lua("assets.load('fonts/picture.fontfamily')").find("names \"images/coin.png\", which is no font."), std::string::npos);
+    EXPECT_NE(lua("assets.load('fonts/hollow.fontfamily')").find("names a fallback without a path."), std::string::npos);
 }
 
 // A color glyph tells it draws in its own colors and hands its vector image to the glyph, the quads of a layout and the glyphs of rich text, and the image draws as a sprite of any size.

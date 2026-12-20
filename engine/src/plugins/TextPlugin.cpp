@@ -11,6 +11,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -177,7 +178,82 @@ void TextPlugin::start(core::Engine& engine) {
             return std::vector<assets::Manager::Dependency>{{.type = "texture", .path = request.path, .options = graphics::TextureAssetOptions::pick(request.options)}};
         },
     }, getLifetime());
+
+    // A family file names the font of each face by its path, and the fonts load as assets of the types of their extensions, so families that share a font share one.
+    manager.addType<std::shared_ptr<text::FontFamily>, FamilyFile, text::FontFamily>({
+        .name = "fontFamily",
+        .extensions = {".fontfamily"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return readFamily(request); },
+        .finalize = [this, &manager](FamilyFile file, const assets::Manager::Request&) {
+            const auto load = [&manager](const std::string& path) -> std::shared_ptr<text::Font> {
+                return path.empty() ? nullptr : manager.load<std::shared_ptr<text::Font>>(manager.getTypeForPath(path), path);
+            };
+            text::FontFamily::Faces faces{.regular = load(file.regular), .bold = load(file.bold), .italic = load(file.italic), .boldItalic = load(file.boldItalic), .mono = load(file.mono)};
+            for (const std::string& fallback : file.fallbacks) {
+                faces.fallbacks.push_back(load(fallback));
+            }
+
+            if (file.systemFonts) {
+                faces.systemFonts = systemFonts;
+            }
+
+            return std::make_shared<text::FontFamily>(std::move(faces));
+        },
+        .dependencies = [&manager](const FamilyFile& file, const assets::Manager::Request& request) {
+            std::vector<assets::Manager::Dependency> fonts;
+            for (std::string& path : listFamilyFonts(file)) {
+                const std::string extension = io::Path::lowercaseExtension(path);
+                if (extension != ".ttf" && extension != ".otf" && extension != ".ttc" && extension != ".fnt") {
+                    throw std::invalid_argument("The font family \"" + request.path + "\" names \"" + path + "\", which is no font. Name a .ttf, .otf, .ttc or .fnt file.");
+                }
+
+                std::string type = manager.getTypeForPath(path);
+                fonts.push_back({.type = std::move(type), .path = std::move(path), .options = core::Json::object()});
+            }
+
+            return fonts;
+        },
+    }, getLifetime());
     // clang-format on
+}
+
+// The keys of a family file are the fields of `graphics.newFontFamily`, with the path of a font in place of each font.
+TextPlugin::FamilyFile TextPlugin::readFamily(const assets::Manager::Request& request) {
+    const std::string_view text(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size());
+    const core::Json json = core::JsonValidator::parse(text, request.path);
+    core::JsonValidator::requireKnownKeys(json, {"regular", "bold", "italic", "boldItalic", "mono", "fallbacks", "systemFonts"}, "the font family \"" + request.path + "\"");
+
+    FamilyFile file;
+    try {
+        file.regular = json.at("regular").get<std::string>();
+        file.bold = json.value("bold", std::string());
+        file.italic = json.value("italic", std::string());
+        file.boldItalic = json.value("boldItalic", std::string());
+        file.mono = json.value("mono", std::string());
+        file.fallbacks = json.value("fallbacks", std::vector<std::string>());
+        file.systemFonts = json.value("systemFonts", true);
+    } catch (const core::Json::exception& failure) {
+        throw std::invalid_argument(core::JsonValidator::describe(failure, text, "The font family \"" + request.path + "\""));
+    }
+
+    if (std::ranges::find(file.fallbacks, std::string()) != file.fallbacks.end()) {
+        throw std::invalid_argument("The font family \"" + request.path + "\" names a fallback without a path. Give every fallback the path of its font.");
+    }
+
+    return file;
+}
+
+std::vector<std::string> TextPlugin::listFamilyFonts(const FamilyFile& file) {
+    std::vector<std::string> paths;
+    for (const std::string* face : {&file.regular, &file.bold, &file.italic, &file.boldItalic, &file.mono}) {
+        if (!face->empty()) {
+            paths.push_back(*face);
+        }
+    }
+
+    paths.insert(paths.end(), file.fallbacks.begin(), file.fallbacks.end());
+    return paths;
 }
 
 // Effects registered from Lua hold Lua functions, which must go before the Lua state closes.

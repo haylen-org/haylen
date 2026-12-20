@@ -18,10 +18,12 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "text/FontBinding.hpp"
 
 namespace haylen::lua::modules {
 
-// The fonts of the text plugin, bitmap and grid fonts among them, reach Lua as the fonts they are, and a color table as the volume texture it is.
+// The fonts of the text plugin, bitmap and grid fonts among them, reach Lua as the fonts they are, a font family file as the family it describes, and a color table as the volume texture it is.
 AssetsModule::AssetsModule() {
     // clang-format off
     for (const char* type : {"texture", "colorLut"}) {
@@ -31,6 +33,7 @@ AssetsModule::AssetsModule() {
     for (const char* type : {"font", "bitmapFont", "gridFont"}) {
         addPusher<std::shared_ptr<haylen::text::Font>>(type, [](lua_State* L, const std::shared_ptr<haylen::text::Font>& font) { Stack::push(L, font); });
     }
+    addPusher<std::shared_ptr<haylen::text::FontFamily>>("fontFamily", [](lua_State* L, const std::shared_ptr<haylen::text::FontFamily>& family) { Stack::push(L, family); });
     addPusher<haylen::graphics::Shader>("shader", [](lua_State* L, const haylen::graphics::Shader& shader) { Stack::push(L, shader); });
     addPusher<haylen::graphics::VectorImage>("vectorImage", [](lua_State* L, const haylen::graphics::VectorImage& image) { Stack::push(L, image); });
     addPusher<std::shared_ptr<const haylen::core::Json>>("json", [](lua_State* L, const std::shared_ptr<const haylen::core::Json>& json) { JsonConverter::push(L, *json); });

@@ -156,7 +156,7 @@ The class `plugins::BuiltInPlugins` in `engine/src/plugins/BuiltInPlugins.cpp` a
 | `graphics2d` | Owns the 2D renderer, `graphics2d::Renderer2D`, which `Graphics2DPlugin::getRenderer` returns, adds it to the frame composer as a source of every frame and gives the composer the canvas of the screen. It starts right after the timers and the tweens, so every plugin after it draws in 2D. |
 | `graphics3d` | Owns the 3D renderer, `graphics3d::Renderer3D`, which `Graphics3DPlugin::getRenderer` returns, and adds it to the frame composer as a source of every frame, so the views of 3D take their places among the canvases of 2D. |
 | `content` | Adds the asset type `json`, whose typed loads hand out a `std::shared_ptr<const core::Json>`, and starts the content manager, which holds the start of the app while its required content downloads, drives its downloads every frame, and draws the update screen while the app waits. |
-| `text` | Owns the registry of the effects and icons that rich text markup names, and adds the asset types `font`, `bitmapFont` and `gridFont`, whose typed loads hand out a `std::shared_ptr<text::Font>`. |
+| `text` | Owns the registry of the effects and icons that rich text markup names, and adds the asset types `font`, `bitmapFont` and `gridFont`, whose typed loads hand out a `std::shared_ptr<text::Font>`, and `fontFamily`, whose typed load hands out a `std::shared_ptr<text::FontFamily>` with its fonts as assets of their files. |
 | `animation2d` | Adds the asset types `spriteAtlas2d` and `skeleton2d`. |
 | `particles2d` | Adds the asset types `particles2d` and `imageShape2d`. |
 | `audio` | Adds the asset type `sound`. |
