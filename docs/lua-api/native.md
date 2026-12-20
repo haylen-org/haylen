@@ -7,7 +7,7 @@ local ffi = require('ffi')
 local native = require('haylen.native')
 ```
 
-The browser loads no native libraries. There `native.available()` returns `false`, and `native.findSymbol` returns `nil`. The function `native.load` raises `Native libraries are not available in the browser. Call JavaScript through "haylen.bridge" instead.`, and `native.callback` raises `Native callbacks are not available in the browser. Call JavaScript through "haylen.bridge" instead.`.
+The browser loads no native libraries. There `native.available()` returns `false`, and `native.findSymbol` returns `nil`. The function `native.load` raises the error of a library that the app does not link, and `native.callback` raises the error of a platform that makes no native callback, as the table of [errors](#errors) lists.
 
 ## Functions
 
@@ -296,8 +296,8 @@ These messages are raised by the functions and methods of the module.
 
 | Message | Cause |
 | --- | --- |
-| `Native libraries are not available in the browser. Call JavaScript through "haylen.bridge" instead.` | The function `native.load` ran in the browser build. |
-| `Native callbacks are not available in the browser. Call JavaScript through "haylen.bridge" instead.` | The function `native.callback` ran in the browser build. |
+| `This platform loads no native library at run time, so the library "<name>" loads only when the app links it, which it does not. Where the platform links native libraries, list it in the "native" section of "haylen.json" with "link": "static" and the symbols that Lua calls. A web page links none, so a web app reaches JavaScript through "haylen.bridge" instead.` | The function `native.load` ran where the platform loads no library at run time, such as the browser, for a library that the app does not link. |
+| `This platform makes no native callback, since it writes no code into memory for the function pointer that native code would call. A web app reaches JavaScript through "haylen.bridge" instead.` | The function `native.callback` ran where the platform writes no code into memory, such as the browser. |
 | `A native library needs a name or a path.` | The name of `native.load` is empty. |
 | `The native library "<name>" could not be loaded. These are the places it searched: <places> Put the library in one of them or load it by its path.` | No place of the search held a library that loads. Each place comes on its own line with the reason it failed. |
 | `The native library "<name>" has no function "<init>".` | The library lacks the `init` function that the options name. |

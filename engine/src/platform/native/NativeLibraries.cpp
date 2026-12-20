@@ -107,7 +107,7 @@ NativeLibraries::Library NativeLibraries::openLinked(std::string_view name) {
         return {.name = std::string(name), .linked = true};
     }
 
-    throw std::runtime_error("This platform loads no native library at run time, so the library \"" + std::string(name) + "\" loads only when the app links it, which it does not. Link the library into the app with \"link\": \"static\" and the symbols that Lua calls.");
+    throw std::runtime_error("This platform loads no native library at run time, so the library \"" + std::string(name) + "\" loads only when the app links it, which it does not. Where the platform links native libraries, list it in the \"native\" section of \"haylen.json\" with \"link\": \"static\" and the symbols that Lua calls. A web page links none, so a web app reaches JavaScript through \"haylen.bridge\" instead.");
 }
 
 void* NativeLibraries::findSymbol(const Library& library, std::string_view name) {
