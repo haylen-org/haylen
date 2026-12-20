@@ -168,11 +168,11 @@ void TextPlugin::start(core::Engine& engine) {
         .options = {"characters", "cellWidth", "cellHeight", "spacing", "margin", "advance", "lineHeight", "baseline", "filter", "wrap"},
         .normalize = &normalizeGrid,
         .decode = [](assets::Manager::Request& request) { return readGrid(request.options); },
-        .streams = [](const core::Json&) { return true; },
         .finalize = [&manager](text::BitmapFont::Grid grid, const assets::Manager::Request& request) -> std::shared_ptr<text::Font> {
             const graphics::Texture page = manager.load<graphics::Texture>("texture", request.path, graphics::TextureAssetOptions::pick(request.options));
             return std::make_shared<text::BitmapFont>(text::BitmapFont::describeGrid(grid, page.getSize()), std::vector<graphics::Texture>{page});
         },
+        .streams = [](const core::Json&) { return true; },
         .dependencies = [](const text::BitmapFont::Grid&, const assets::Manager::Request& request) {
             return std::vector<assets::Manager::Dependency>{{.type = "texture", .path = request.path, .options = graphics::TextureAssetOptions::pick(request.options)}};
         },
