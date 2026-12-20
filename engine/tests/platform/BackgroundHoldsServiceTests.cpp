@@ -45,6 +45,14 @@ class BackgroundHoldsServiceTest : public ::testing::Test {
         return service.getClient().hold(expiry.make(), {.owner = owner, .reason = reason});
     }
 
+    // Runs what the service posted to the frame thread, as the next frame does.
+    void runFrame() {
+        const std::vector<std::function<void()>> tasks = std::exchange(frameTasks, {});
+        for (const std::function<void()>& task : tasks) {
+            task();
+        }
+    }
+
     [[nodiscard]] HaylenResult refuse(Expiry& expiry, HaylenOwner owner, std::string_view reason) {
         try {
             const BackgroundHoldClient made = hold(expiry, owner, reason);
@@ -61,6 +69,7 @@ class BackgroundHoldsServiceTest : public ::testing::Test {
     int ended = 0;
     bool refusing = false;
     std::function<void()> systemExpiry;
+    std::vector<std::function<void()>> frameTasks;
     // clang-format off
     BackgroundHoldsService service{{
         .lifetimes = [this]() -> core::LifetimesService& { return lifetimes; },
@@ -73,7 +82,8 @@ class BackgroundHoldsServiceTest : public ::testing::Test {
             systemExpiry = std::move(expired);
             return true;
         },
-        .end = [this] { ++ended; }}};
+        .end = [this] { ++ended; },
+        .post = [this](std::function<void()> task) { frameTasks.push_back(std::move(task)); }}};
     // clang-format on
 };
 
@@ -103,10 +113,10 @@ TEST_F(BackgroundHoldsServiceTest, TheEndOfTheOwnerEndsTheHold) {
 
     lifetimes.end(owner);
     EXPECT_EQ(ended, 1);
-    EXPECT_FALSE(expiry.isKept());
 
     made.release();
     EXPECT_EQ(ended, 1);
+    EXPECT_FALSE(expiry.isKept());
 }
 
 TEST_F(BackgroundHoldsServiceTest, TheSystemExpiresEveryHoldOnceAndEndsTheTask) {
@@ -122,10 +132,10 @@ TEST_F(BackgroundHoldsServiceTest, TheSystemExpiresEveryHoldOnceAndEndsTheTask) 
     EXPECT_TRUE(released.reasons.empty());
     EXPECT_FALSE(released.isKept());
     EXPECT_EQ(lasting.reasons, std::vector<std::string>{"Upload of the photos"});
-    EXPECT_FALSE(lasting.isKept());
     EXPECT_EQ(ended, 1);
 
     lastingHold.release();
+    EXPECT_FALSE(lasting.isKept());
     lifetimes.end(owner);
     EXPECT_EQ(ended, 1);
     EXPECT_EQ(lasting.reasons.size(), 1U);
@@ -149,18 +159,25 @@ TEST_F(BackgroundHoldsServiceTest, AHoldThatItsExpiryReleasesEndsOnce) {
     EXPECT_EQ(ended, 1);
 }
 
-TEST_F(BackgroundHoldsServiceTest, AHoldThatAWorkerReleasesKeepsItsExpiryUntilItsOwnerEnds) {
+TEST_F(BackgroundHoldsServiceTest, AnOwnerThatOutlivesItsHoldsKeepsNothingOfThem) {
     const HaylenOwner owner = lifetimes.create({});
-    Expiry expiry;
-    const BackgroundHoldClient made = hold(expiry, owner);
+    for (int index = 0; index < 64; ++index) {
+        Expiry expiry;
+        const BackgroundHoldClient made = hold(expiry, owner);
+        made.release();
+        EXPECT_FALSE(expiry.isKept());
+    }
 
-    std::thread worker([made] { made.release(); });
+    Expiry released;
+    const BackgroundHoldClient releasedHold = hold(released, owner);
+    std::thread worker([releasedHold] { releasedHold.release(); });
     worker.join();
-    EXPECT_EQ(ended, 1);
-    EXPECT_TRUE(expiry.isKept());
+    EXPECT_TRUE(released.isKept());
 
-    lifetimes.end(owner);
-    EXPECT_FALSE(expiry.isKept());
+    runFrame();
+    EXPECT_FALSE(released.isKept());
+    EXPECT_EQ(begun, 65);
+    EXPECT_EQ(ended, 65);
 }
 
 TEST_F(BackgroundHoldsServiceTest, RefusedHoldsReleaseTheirExpiry) {
