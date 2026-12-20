@@ -4,18 +4,22 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/SkeletonRenderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "modules/Animation2DModule.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::animation2d {
@@ -55,6 +59,10 @@ int SkeletonBinding::newSkeleton(lua_State* L) {
     lua::Runtime::getEngine(L).getService<haylen::plugins::Animation2DPlugin>().track(skeleton);
     lua::Userdata::emplace<haylen::animation2d::Skeleton>(L, std::move(skeleton));
     return 1;
+}
+
+haylen::graphics2d::SkeletonRenderer2D& SkeletonBinding::getRenderer(lua_State* L) {
+    return lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().getModule<lua::modules::Animation2DModule>().getSkeletonRenderer();
 }
 
 haylen::animation2d::Skeleton& SkeletonBinding::check(lua_State* L) {
@@ -284,12 +292,13 @@ int SkeletonBinding::point(lua_State* L) {
 }
 
 int SkeletonBinding::bounds(lua_State* L) {
-    lua::Stack::push(L, check(L).getBounds());
+    lua::Stack::push(L, getRenderer(L).getBounds(check(L)));
     return 1;
 }
 
 int SkeletonBinding::draw(lua_State* L) {
-    check(L).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    getRenderer(L).draw(renderer, check(L), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

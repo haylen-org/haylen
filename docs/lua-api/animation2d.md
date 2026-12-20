@@ -999,7 +999,7 @@ Returns the `Rect` around every region and mesh of the last pose, which culls sk
 
 ### skeleton:draw(order)
 
-Draws the slots in draw order, with the [draw order](graphics2d.md#draw-order) keys of the optional table `order`.
+Draws the slots in draw order, with the [draw order](graphics2d.md#draw-order) keys of the optional table `order`, through the skeleton renderer of the [graphics guide](../2d/graphics.md#skeletons).
 
 ### skeleton:on(event, listener, options)
 
