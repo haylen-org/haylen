@@ -1,4 +1,4 @@
--- Digging and building the walls of a map with `map:setTile` while balls bounce around: `map:buildCollision` merges the solid tiles that touch into chain loops, one around each region and one around each hole, and every change traces the loops of the regions it touches again on the same body.
+-- Digging and building the walls of a map with `map:setTile` while balls bounce around: `world:addTileCollision` merges the solid tiles that touch into chain loops, one around each region and one around each hole, and every change traces the loops of the regions it touches again on the same body.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -11,11 +11,11 @@ local MapTest = require('categories.tiled.map-test')
 local Digging = haylen.class('Digging', MapTest)
 
 Digging.code = [[
-local bodies = map:buildCollision(world)  -- Touching solid tiles merge into chain loops.
+local walls = world:addTileCollision(map)  -- Touching solid tiles merge into chain loops.
 local column, row = map:worldToCell(x, y)
-map:setTile('walls', column, row, 0)  -- Digs the cell, and the loops around it trace again.
+map:setTile('walls', column, row, 0)  -- Digs the cell, and the loops around it trace again before the next step.
 map:setTile('walls', column, row, wallGid)  -- Builds a wall back.
-print(#bodies[2]:outlines())]]
+print(#walls.bodies[2]:outlines())]]
 
 local kWallLayer = 'walls'
 local kBalls = 24
@@ -40,14 +40,15 @@ end
 
 function Digging:build()
     self.map = MapTest.loadMap('tiled/maps/collision.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.wallGid = self.map:tile(kWallLayer, 0, 0)
     if self.world then
         self.world:destroy()
     end
     self.world = physics2d.newWorld({owner = self, gravity = {0, 0}})
-    self.bodies = self.map:buildCollision(self.world)
+    self.collision = self.world:addTileCollision(self.map)
     -- The bodies come in map order, one per tile layer that collides and one per object layer with collision objects, so the walls layer gives the second one.
-    self.walls = self.bodies[2]
+    self.walls = self.collision.bodies[2]
     self.changes = 0
     self.balls = {}
     -- The balls start spread over the open cells of the yard, one cell apart, and fly off in every direction.
@@ -76,6 +77,8 @@ function Digging:toggle(column, row)
     end
     local gid = self.map:tile(kWallLayer, column, row)
     self.map:setTile(kWallLayer, column, row, gid == 0 and self.wallGid or 0)
+    -- The loops trace again at once instead of before the next step, so the outlines of this frame show the change.
+    self.collision:update()
     self.changes = self.changes + 1
 end
 
@@ -108,7 +111,7 @@ end
 
 -- The collision loops of the walls draw over the map, and the balls as polished marbles.
 function Digging:draw(area)
-    self.map:draw(self.camera)
+    self.renderer:draw(self.camera)
     MapTest.frameMap(self.map.pixelBounds)
     local unit = graphics2d.canvasUnitSize()
     for _, outline in ipairs(self.walls:outlines()) do

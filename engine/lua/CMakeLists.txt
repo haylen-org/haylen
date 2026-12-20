@@ -25,6 +25,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/graphics/StrokeBinding.cpp
   src/2d/graphics/TypeConverter2D.cpp
   src/2d/graphics/TileLayerBinding.cpp
+  src/2d/graphics/TileMapRenderer2DBinding.cpp
   src/2d/lighting/LightBinding.cpp
   src/2d/lighting/Lighting2DBinding.cpp
   src/2d/lighting/OccluderBinding.cpp
@@ -46,6 +47,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/physics/Physics2DBinding.cpp
   src/2d/physics/Senses2DBinding.cpp
   src/2d/physics/ShapeBinding.cpp
+  src/2d/physics/TileCollision2DBinding.cpp
   src/2d/physics/VehicleBinding.cpp
   src/2d/physics/WorldBinding.cpp
   src/2d/physics/WorldRaycastBinding.cpp

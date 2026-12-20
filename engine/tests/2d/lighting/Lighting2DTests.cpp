@@ -9,7 +9,7 @@
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/LightFlicker.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
-#include "haylen/2d/tiled/MapRenderer.hpp"
+#include "haylen/2d/tiled/Map.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::lighting2d {
@@ -321,14 +321,13 @@ TEST(OccluderTest, PlacesPointsAndBuildsFromMaps) {
     haylen::tiled::Layer walls{.name = "walls", .kind = haylen::tiled::Layer::Kind::Object, .offset = {4.0F, 2.0F}};
     walls.objects = {{.id = 1, .position = {10.0F, 10.0F}, .size = {20.0F, 10.0F}}, {.id = 2, .position = {40.0F, 0.0F}, .shape = haylen::tiled::Object::Shape::Polyline, .points = {{0.0F, 0.0F}, {0.0F, 30.0F}}}, {.id = 3, .position = {5.0F, 5.0F}, .shape = haylen::tiled::Object::Shape::Point}};
     map.layers = {walls};
-    const haylen::tiled::MapRenderer renderer(std::move(map));
-    const std::vector<Occluder> objects = Occluder::fromMap(renderer, "walls");
+    const std::vector<Occluder> objects = Occluder::fromMap(map, "walls");
     ASSERT_EQ(objects.size(), 2U);
     EXPECT_TRUE(objects[0].closed);
     EXPECT_EQ(objects[0].points.front(), (haylen::math::Vec2{14.0F, 12.0F}));
     EXPECT_FALSE(objects[1].closed);
     EXPECT_EQ(objects[1].points.back(), (haylen::math::Vec2{44.0F, 32.0F}));
-    EXPECT_THROW((void)Occluder::fromMap(renderer, "missing"), std::invalid_argument);
+    EXPECT_THROW((void)Occluder::fromMap(map, "missing"), std::invalid_argument);
 }
 
 } // namespace haylen::lighting2d

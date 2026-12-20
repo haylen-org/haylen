@@ -12,6 +12,7 @@
 #include "2d/physics/MoverBinding.hpp"
 #include "2d/physics/Senses2DBinding.hpp"
 #include "2d/physics/ShapeBinding.hpp"
+#include "2d/physics/TileCollision2DBinding.hpp"
 #include "2d/physics/VehicleBinding.hpp"
 #include "2d/physics/WorldBinding.hpp"
 #include "2d/physics/WorldRaycastBinding.hpp"
@@ -137,6 +138,7 @@ void Physics2DBinding::install(lua_State* L) {
     FluidBinding::install(L);
     WorldRaycastBinding::install(L);
     Senses2DBinding::install(L);
+    TileCollision2DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics2d", &open);
 }
 

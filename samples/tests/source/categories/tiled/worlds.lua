@@ -13,10 +13,10 @@ local Worlds = haylen.class('Worlds', MapTest)
 
 Worlds.code = [[
 for _, entry in ipairs(assets.load('tiled/maps/world/overworld.world')) do
-    placed[#placed + 1] = {map = tiled.newMapRenderer(assets.load(entry.path)), x = entry.x, y = entry.y}
+    placed[#placed + 1] = {renderer = graphics2d.newTileMapRenderer(tiled.newMap(assets.load(entry.path))), x = entry.x, y = entry.y}
 end
 for _, part in ipairs(placed) do
-    part.map:draw(camera, {x = part.x, y = part.y})  -- Maps the camera does not see are culled.
+    part.renderer:draw(camera, {x = part.x, y = part.y})  -- Maps the camera does not see are culled.
 end]]
 
 local kMargin = 96
@@ -26,7 +26,7 @@ function Worlds:enter()
     local area
     for _, entry in ipairs(assets.load('tiled/maps/world/overworld.world')) do
         local map = MapTest.loadMap(entry.path)
-        self.placed[#self.placed + 1] = {map = map, path = entry.path, bounds = m.rect(entry.x, entry.y, entry.width, entry.height), title = map.properties.title}
+        self.placed[#self.placed + 1] = {map = map, renderer = graphics2d.newTileMapRenderer(map), path = entry.path, bounds = m.rect(entry.x, entry.y, entry.width, entry.height), title = map.properties.title}
         area = area and area:merged(self.placed[#self.placed].bounds) or m.rect(entry.x, entry.y, entry.width, entry.height)
     end
     self.worldArea = area
@@ -106,7 +106,7 @@ function Worlds:draw(area)
         MapTest.pill('Outside the world, where no map lies', gap.x + gap.width / 2, gap.y + gap.height / 2, {anchor = {0.5, 0.5}, size = 22})
     end
     for _, placed in ipairs(self.placed) do
-        placed.map:draw(self.camera, {x = placed.bounds.x, y = placed.bounds.y})
+        placed.renderer:draw(self.camera, {x = placed.bounds.x, y = placed.bounds.y})
         MapTest.pill(placed.title, placed.bounds.x + 14 * unit, placed.bounds.y + 14 * unit, {anchor = {0, 0}, size = 22})
     end
     MapTest.frameMap(self.worldArea)

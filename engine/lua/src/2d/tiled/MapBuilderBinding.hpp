@@ -7,7 +7,7 @@ struct lua_State;
 
 namespace haylen::lua::tiled {
 
-// The functions of `haylen.tiled` that build maps at run time: `tiled.newMap` and the methods of `MapRenderer` that add and remove tilesets, layers and chunks, fill layers from grids, paint terrain and write the map as Tiled JSON.
+// The functions of `haylen.tiled` that build maps at run time: `tiled.newMap` and the methods of `Map` that add and remove tilesets, layers and chunks, fill layers from grids, paint terrain and write the map as Tiled JSON.
 class MapBuilderBinding final {
   public:
     static int newMap(lua_State* L);

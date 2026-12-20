@@ -24,6 +24,7 @@ local kLength = 1200
 
 function Raycasts:enter()
     self.map = MapTest.loadMap('tiled/maps/raycasts.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     local bounds = self.map.pixelBounds
     self:frame{
         hint = 'The ray aims at the pointer, and tapping or clicking moves the eye. Tile hits show the cell and its tile, object hits the name of the object. R or the X button puts the eye back.',
@@ -127,7 +128,7 @@ end
 
 function Raycasts:draw(area)
     local map = self.map
-    map:draw(self.camera)
+    self.renderer:draw(self.camera)
     MapTest.frameMap(map.pixelBounds)
     local unit = graphics2d.canvasUnitSize()
     for _, object in ipairs(self.objects) do

@@ -6,8 +6,8 @@
 #include <vector>
 
 #include "2d/tiled/TiledBinding.hpp"
+#include "haylen/2d/tiled/Map.hpp"
 #include "haylen/2d/tiled/MapQuery.hpp"
-#include "haylen/2d/tiled/MapRenderer.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -17,7 +17,7 @@
 namespace haylen::lua::tiled {
 
 const haylen::tiled::Map& MapQueryBinding::checkMap(lua_State* L) {
-    return lua::Userdata::check<haylen::tiled::MapRenderer>(L, 1).getMap();
+    return lua::Userdata::check<haylen::tiled::Map>(L, 1);
 }
 
 // Casts a ray over a tile layer with `raycastTiles(layer, x1, y1, x2, y2[, solid])`, where `solid(gid)` can tell which tiles block it.

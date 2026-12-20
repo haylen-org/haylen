@@ -1,4 +1,4 @@
--- Bodies sliding over the same rows of painted stone tiles in two worlds: on the left every tile is a box of its own and sliding boxes catch on the joints between them, where a red mark shows, and on the right each row is one chain loop around its tiles, as `map:buildCollision` merges the tiles of a Tiled map, so they slide to the end. The bars under the rows and the status show the same shares.
+-- Bodies sliding over the same rows of painted stone tiles in two worlds: on the left every tile is a box of its own and sliding boxes catch on the joints between them, where a red mark shows, and on the right each row is one chain loop around its tiles, as `world:addTileCollision` merges the tiles of a Tiled map, so they slide to the end. The bars under the rows and the status show the same shares.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -18,7 +18,7 @@ floor:addBox(40, 40, {offsetX = x, offsetY = y})
 -- One loop per row lets them slide.
 floor:addChain({{left, top}, {right, top}, {right, top + 40}, {left, top + 40}}, true)
 -- Merges the tiles of a Tiled map into loops like this.
-local walls = map:buildCollision(world)]]
+local walls = world:addTileCollision(map)]]
 
 TileSeams.tile = 40
 TileSeams.tiles = 17

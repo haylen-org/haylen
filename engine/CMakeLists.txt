@@ -127,6 +127,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/StrokeBuilder.cpp
   src/2d/graphics/TextPainter.cpp
   src/2d/graphics/TileLayer.cpp
+  src/2d/graphics/TileMapRenderer2D.cpp
   src/2d/graphics/VectorAtlas.cpp
   src/2d/lighting/LightFlicker.cpp
   src/2d/lighting/Light.cpp
@@ -178,6 +179,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Sight2D.cpp
   src/2d/physics/StepTasks.cpp
   src/2d/physics/Terrain.cpp
+  src/2d/physics/TileCollision2D.cpp
+  src/2d/physics/TileLayerCollision2D.cpp
   src/2d/physics/TopDownVehicle.cpp
   src/2d/physics/Vehicle.cpp
   src/2d/physics/World.cpp
@@ -208,13 +211,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/tiled/Map.cpp
   src/2d/tiled/MapParser.cpp
   src/2d/tiled/MapQuery.cpp
-  src/2d/tiled/MapRenderer.cpp
   src/2d/tiled/MapWriter.cpp
   src/2d/tiled/Object.cpp
   src/2d/tiled/ObjectFactories.cpp
   src/2d/tiled/Properties.cpp
   src/2d/tiled/PropertyTypes.cpp
-  src/2d/tiled/TileCollision.cpp
   src/2d/tiled/Tileset.cpp
   src/2d/tiled/WangSet.cpp
   src/2d/tiled/World.cpp

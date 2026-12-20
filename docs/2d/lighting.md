@@ -176,7 +176,7 @@ scene.push({
 Drawing the outline of every wall by hand is slow work. Two helpers build occluders from what the level already has:
 
 - `body:occluders()` of [`haylen.physics2d`](physics.md) returns one occluder for each shape of a body. For a body that moves, copy its position and rotation to the occluders in every frame.
-- `lighting2d.occludersFromMap(map, layer)` returns one occluder for each object of an object layer of a map of [`haylen.tiled`](tiled.md). The tile collision of a map, which `map:buildCollision(world)` turns into bodies, gives occluders through `body:occluders()` too.
+- `lighting2d.occludersFromMap(map, layer)` returns one occluder for each object of an object layer of a map of [`haylen.tiled`](tiled.md). The tile collision of a map, which `world:addTileCollision(map)` turns into bodies, gives occluders through `body:occluders()` too.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

@@ -1,4 +1,4 @@
--- Every object shape of Tiled and objects made from templates, outlined from `map:objects` and picked under the pointer, while `map:draw` draws the tile and text objects itself.
+-- Every object shape of Tiled and objects made from templates, outlined from `map:objects` and picked under the pointer, while the renderer of the map draws the tile and text objects itself.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -13,12 +13,13 @@ for _, object in ipairs(map:objects()) do
     print(object.name, object.shape, object.type, object.x, object.y, object.rotation)
     print(object.template, #object.points)  -- The template path, and the points of polygons and polylines.
 end
-map:draw(camera)  -- Draws the tile and text objects itself.]]
+renderer:draw(camera)  -- Draws the tile and text objects itself.]]
 
 local kColors = {rectangle = '#FF2F86F6', ellipse = '#FF2FB3C4', capsule = '#FFC9A0FF', point = '#FFFFC93C', polygon = '#FFF2884B', polyline = '#FFF0473E', text = '#FFF2F3FF', tile = '#FFF2F3FF'}
 
 function Objects:enter()
     self.map = MapTest.loadMap('tiled/maps/objects.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     local bounds = self.map.pixelBounds
     self:frame{
         hint = 'The lamps and the signs come from templates, and the second lamp and the second sign override what their template says.',
@@ -78,7 +79,7 @@ end
 
 function Objects:draw(area)
     local map = self.map
-    map:draw(self.camera)
+    self.renderer:draw(self.camera)
     MapTest.frameMap(map.pixelBounds)
     local unit = graphics2d.canvasUnitSize()
     if self.showOutlines then

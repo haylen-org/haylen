@@ -1,4 +1,5 @@
 -- Nested group layers: a village on an island over the sea, where the background group of the sea and its reefs lags behind the camera, the town group tints its walls, and its upstairs group of roofs adds its own offset, opacity and a parallax that lifts the roofs above the walls.
+local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')
@@ -9,7 +10,7 @@ local Pan = require('categories.tiled.pan')
 local Groups = haylen.class('Groups', MapTest)
 
 Groups.code = [[
-map:draw(camera)  -- Each group passes its offset, opacity, tint and parallax on to its layers.
+renderer:draw(camera)  -- Each group passes its offset, opacity, tint and parallax on to its layers.
 map:setLayerVisible('upstairs', false)  -- Hides the group and its children.
 for _, layer in ipairs(map:layer('town').layers) do
     print(layer.name, layer.kind, layer.offsetX, layer.parallaxX, layer.opacity)
@@ -20,6 +21,7 @@ local kSway = 90
 
 function Groups:enter()
     self.map = MapTest.loadMap('tiled/maps/groups.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     local bounds = self.map.pixelBounds
     self:frame{
         hint = 'The camera sways so the parallax of the groups shows: the background lags and the roofs lead. Drag, or use the arrows, the directional pad or the left stick, to move it yourself, and switch the groups on and off. R or the X button centers the camera.',
@@ -89,7 +91,7 @@ function Groups:update(dt)
 end
 
 function Groups:draw(area)
-    self.map:draw(self.camera)
+    self.renderer:draw(self.camera)
 end
 
 return Groups

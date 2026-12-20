@@ -6,12 +6,14 @@ This guide shows how to make levels with the [Tiled](https://www.mapeditor.org) 
 
 The module `haylen.tiled` works with a few kinds of values:
 
-- **A map asset**, a `Map`, holds the parsed data of a `.tmj` file. Load it with [`haylen.assets`](../lua-api/assets.md), which caches it by path like any asset.
-- **A playable map**, a `MapRenderer`, is what a game uses. Make one from a map asset with [`tiled.newMapRenderer`](../lua-api/tiled.md#tilednewmaprendererasset). It draws the layers, animates the tiles, answers questions about cells, layers, objects and tiles, builds physics collision and spawns entities from objects.
+- **A map asset**, a `MapAsset`, holds the parsed data of a `.tmj` file. Load it with [`haylen.assets`](../lua-api/assets.md), which caches it by path like any asset.
+- **A map**, a `Map`, is what a game uses. Make one from a map asset with [`tiled.newMap`](../lua-api/tiled.md#tilednewmapasset). It answers questions about cells, layers, objects and tiles, spawns entities from objects and takes edits, each of which makes a [revision](../lua-api/tiled.md#revisions).
+- **A renderer**, a [`TileMapRenderer2D`](../lua-api/graphics2d.md#tilemaprenderer2d) of `haylen.graphics2d`, draws a map and animates its tiles.
+- **A tile collision**, a [`TileCollision2D`](../lua-api/physics2d.md#tilecollision2d) of `haylen.physics2d`, holds the static bodies of a map in a physics world.
 - **A world** is the list of the maps of a `.world` file, with their places.
 - **Automapping rules**, an `AutoMapper`, add borders, corners and decorations to a map the way the editor does.
 
-Each playable map owns its own copy of the data. So `map:setTile` never changes the cached asset, and two maps made from the same asset are independent.
+Each map owns its own copy of the data. So `map:setTile` never changes the cached asset, and two maps made from the same asset are independent. The renderers and the collision of a map follow its revisions, so an edit of the map reaches what draws it and what collides with it, and only what the edit touched is built again.
 
 ```lua
 local assets = require('haylen.assets')
@@ -19,16 +21,17 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
+local renderer = graphics2d.newTileMapRenderer(map)
 local camera = graphics2d.newCamera()
 
 scene.push({
     update = function(self, dt)
-        map:update(dt)
+        renderer:update(dt)
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        map:draw(camera)
+        renderer:draw(camera)
     end,
 })
 ```
@@ -61,9 +64,9 @@ A map drawn smaller than its tiles reads the mipmaps of the tileset, smaller cop
 - **Blend modes**: Every mode that Tiled offers. The modes `normal`, `add`, `multiply` and `screen` draw each tile with the matching blend of the GPU. The other modes mix each color with the color below it: `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference` and `exclusion`. Such a layer draws into a [group](../lua-api/graphics2d.md#graphics2dbegingroupoptions) that blends with what the layers under it drew, as Tiled composites the layer. Tiled draws the children of a group with their own modes and never blends a group as a whole. So a group layer with any mode other than `normal` fails to load with an error, instead of being ignored.
 - **Tilesets**: Embedded in the map or external. Image tilesets with margin, spacing and tile offsets. Image collection tilesets, whose tiles can use a part of their image and keep the ids of removed tiles unused. Transparent colors and object alignment. The `grid` tile render size with the `preserve-aspect-fit` fill mode, which scales the offsets and collision shapes of the tiles with their images, as Tiled does. The grid that Tiled places tile objects on, the flips and turns that Wang painting may apply, and tile classes, probabilities and properties.
 - **Tile flips**: Horizontal, vertical and diagonal, plus the 120-degree rotation flag of hexagonal maps.
-- **Animated tiles**: Tile animations play on tile layers and on tile objects, driven by `map:update(dt)`.
+- **Animated tiles**: Tile animations play on tile layers and on tile objects, driven by `renderer:update(dt)`.
 - **Wang sets**: Corner, edge and mixed sets, with their colors and tiles, which `map:tilesets()` returns. A Wang set is the data of a terrain brush of the editor. Loading a map never repaints its tiles with it, but `map:paintTerrain` paints with it while the game runs.
-- **Objects**: Rectangles, ellipses, capsules, points, polygons, polylines, text and tile objects, with rotation, visibility, opacity, classes and custom properties, and the color of each object layer. Text draws with its size, color, wrapping, alignment, bold, italic, underline and strikeout, in the font that the map renderer holds. So its font family and its kerning switch are data for the app.
+- **Objects**: Rectangles, ellipses, capsules, points, polygons, polylines, text and tile objects, with rotation, visibility, opacity, classes and custom properties, and the color of each object layer. Text draws with its size, color, wrapping, alignment, bold, italic, underline and strikeout, in the font that the renderer holds. So its font family and its kerning switch are data for the app.
 - **Templates**: The `.tj` object templates. Their fields and properties are defaults that each instance overrides one by one. A tile template maps its tile to the map's own copy of the tileset of the template.
 - **Properties**: The `string`, `int`, `float`, `bool`, `color`, `file`, `object`, `class` and `list` values, with classes inside classes, and lists inside lists up to 64 levels deep. Colors become `Color` values, files become paths inside the `content/` folder, object references become object ids, class values become nested tables and lists become sequences. With the `project` option, the classes of the `.tiled-project` file fill in the members that Tiled leaves out because they keep their defaults.
 - **Worlds**: `.world` files with listed maps and file name patterns.
@@ -79,7 +82,7 @@ The options of a map set the texture `filter`, `wrap` and `mipmaps` of all its i
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj', nil, {filter = 'linear'}))
+local map = tiled.newMap(assets.load('maps/island.tmj', nil, {filter = 'linear'}))
 ```
 
 A large map loads in the background with `assets.loadAsync`, which parses the map and decodes its images on worker threads and returns a promise. A map can also be part of a preload group. Haylen Island loads its island this way while the boot screen shows progress:
@@ -96,10 +99,10 @@ The [Lua guide](../core/lua.md) explains promises and coroutines, and the [loadi
 
 ## Drawing
 
-There are two ways to draw a map:
+A [`TileMapRenderer2D`](../lua-api/graphics2d.md#tilemaprenderer2d) of `haylen.graphics2d` draws a map, which [`graphics2d.newTileMapRenderer(map)`](../lua-api/graphics2d.md#graphics2dnewtilemaprenderermap) makes. There are two ways to draw with it:
 
-- [`map:draw(camera, options)`](../lua-api/tiled.md#mapdrawcamera-options) draws every visible layer, in map order, into the active canvas.
-- [`map:drawLayer(name, camera, options)`](../lua-api/tiled.md#mapdrawlayername-camera-options) draws one layer, with the children of a group. The layer keeps the offset, parallax, tint and visibility it inherits from the groups above it.
+- [`renderer:draw(camera, options)`](../lua-api/graphics2d.md#rendererdrawcamera-options) draws every visible layer, in map order, into the active canvas.
+- [`renderer:drawLayer(name, camera, options)`](../lua-api/graphics2d.md#rendererdrawlayername-camera-options) draws one layer, with the children of a group. The layer keeps the offset, parallax, tint and visibility it inherits from the groups above it.
 
 Draw layer by layer to put the sprites of your game between map layers.
 
@@ -107,7 +110,7 @@ The `camera` gives the position for parallax. Culling, which skips what the view
 
 ### How a map draws fast
 
-A tile layer bakes its tiles into static batches on the GPU, in regions of cells, the first time it draws. After that, only the regions that the camera sees are drawn. A change of one cell bakes only its region again. Animated tiles are drawn every frame, with the frame that matches the time of the map. So call [`map:update(dt)`](../lua-api/tiled.md#mapupdatedt) in the `update` of the scene to move that time on.
+A tile layer bakes its tiles into static batches on the GPU, in regions of cells, the first time it draws. After that, only the regions that the camera sees are drawn. Before each draw, the renderer reads the revisions of the map since its last draw, so a change of one cell bakes only its region again. Animated tiles are drawn every frame, with the frame that matches the time of the renderer. So call [`renderer:update(dt)`](../lua-api/graphics2d.md#rendererupdatedt) in the `update` of the scene to move that time on.
 
 ### Layers in front and behind
 
@@ -122,13 +125,13 @@ local island = {}
 
 function island:drawGround(camera)
     for index, name in ipairs(groundLayers) do
-        self.map:drawLayer(name, camera, {layer = layers.ground, depth = index})
+        self.renderer:drawLayer(name, camera, {layer = layers.ground, depth = index})
     end
-    self.map:drawLayer('decorations', camera, {layer = layers.ground, depth = #groundLayers + 1})
+    self.renderer:drawLayer('decorations', camera, {layer = layers.ground, depth = #groundLayers + 1})
 end
 
 function island:drawClouds(camera)
-    self.map:drawLayer('clouds', camera, {layer = layers.clouds})
+    self.renderer:drawLayer('clouds', camera, {layer = layers.clouds})
 end
 
 function island:render(camera, player)
@@ -145,7 +148,7 @@ A layer whose parallax factor is below 1 moves slower than the camera, like a di
 
 ### Walking behind trees and walls
 
-Drawing a layer with `{ysort = true}` sorts its rows and its objects by the y they stand on. Then entities in the same layer of a canvas that sorts by `'y'` or by depth walk behind and in front of trees and walls. The [drawing rules](../lua-api/tiled.md#drawing-rules) of the reference say exactly how rows and objects sort.
+Drawing a layer with `{ysort = true}` sorts its rows and its objects by the y they stand on. Then entities in the same layer of a canvas that sorts by `'y'` or by depth walk behind and in front of trees and walls. The [drawing rules](../lua-api/graphics2d.md#drawing-rules) of the reference say exactly how rows and objects sort.
 
 ### Keeping the camera on the map
 
@@ -153,7 +156,7 @@ The property `map.pixelBounds` is the world area that the grid covers, which sui
 
 ## Reading the map
 
-A playable map answers questions about its structure, so the code of the game can read everything the designer put in Tiled.
+A map answers questions about its structure, so the code of the game can read everything the designer put in Tiled.
 
 | Function | Returns |
 | --- | --- |
@@ -175,7 +178,7 @@ The properties of the map are in `map.properties`, and its class is `map.type`. 
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 print('Seed ' .. tostring(map.properties.seed))
 
 -- Finds what lies under a world point: the cell, its tile and the class of that tile.
@@ -190,24 +193,25 @@ end
 
 ## Collision
 
-The method [`map:buildCollision(world)`](../lua-api/tiled.md#mapbuildcollisionworld) creates static bodies in a [`haylen.physics2d`](../lua-api/physics2d.md) world for the collision of the map, and returns them. A tile layer collides through the collision shapes that its tiles have in the collision editor of the tileset. An object layer collides through its objects of class `collision`. A layer whose `collision` property is `false` adds nothing, so a layer of art does not collide.
+The method [`world:addTileCollision(map, options)`](../lua-api/physics2d.md#worldaddtilecollisionmap-options) of `haylen.physics2d` adds static bodies to a world for the collision of the map, and returns a [`TileCollision2D`](../lua-api/physics2d.md#tilecollision2d) that holds them. A tile layer collides through the collision shapes that its tiles have in the collision editor of the tileset. An object layer collides through its objects of class `collision`. A layer whose `collision` property is `false` adds nothing, so a layer of art does not collide.
 
 On orthogonal maps, the solid shapes of touching tiles merge into chain loops around each solid region. A floor of square tiles, a wall and the slope up to it become one outline. Bodies slide along it without catching on the joints between tiles, which separate shapes per tile cause even when their edges line up. The [physics guide](physics.md#bodies-catch-on-the-joints-between-tiles) explains these ghost collisions.
 
-Tiled properties turn shapes into other kinds of collision. A shape whose `sensor` property is `true` becomes a sensor. A shape whose `oneWay` property is `true` becomes a one-way platform, which characters jump through from below and drop through with `body:dropThrough()` or `mover:dropThrough()`. The layer properties `category` and `mask` set the collision filter of a layer. The [reference](../lua-api/tiled.md#mapbuildcollisionworld) lists every rule.
+Tiled properties turn shapes into other kinds of collision. A shape whose `sensor` property is `true` becomes a sensor. A shape whose `oneWay` property is `true` becomes a one-way platform, which characters jump through from below and drop through with `body:dropThrough()` or `mover:dropThrough()`. The layer properties `category` and `mask` set the collision filter of a layer. The [reference](../lua-api/physics2d.md#worldaddtilecollisionmap-options) lists every rule.
 
-The collision follows the map as it changes. When `map:setTile` changes a cell, it traces the regions around the cell again, so digging, building and breaking tiles change the collision at once. Chain loops have no inside, so a point query inside a solid region finds nothing. A game that asks what fills a cell reads the tile with `map:tile` instead.
+The collision follows the map as it changes. Before each step of the world, it reads the revisions of the map and traces the regions around the cells that changed again, so digging, building and breaking tiles change the collision at once. A layer that joins or leaves the map gains or loses its body. The collision ends with its owner, or with `collision:remove()`. Chain loops have no inside, so a point query inside a solid region finds nothing. A game that asks what fills a cell reads the tile with `map:tile` instead.
 
 ```lua
 local assets = require('haylen.assets')
 local physics2d = require('haylen.physics2d')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/cave.tmj'))
+local map = tiled.newMap(assets.load('maps/cave.tmj'))
 local world = physics2d.newWorld({gravity = {0, 980}, pixelsPerMeter = 64})
-local walls = map:buildCollision(world)
--- Digs one cell out of the ground, and the collision follows.
+local walls = world:addTileCollision(map)
+-- Digs one cell out of the ground, and the collision follows before the next step.
 map:setTile('ground', 12, 9, 0)
+print(#walls.bodies)
 ```
 
 ## Spawning objects
@@ -220,7 +224,7 @@ With the object classes of the Haylen Island map, spawning looks like this:
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local spawned = map:spawn({
     campfire = function(object)
         return {kind = 'campfire', x = object.worldX, y = object.worldY}
@@ -249,7 +253,7 @@ A game does not need a physics world to ask what a line hits on a map:
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local wall = map:raycastTiles('cliffs', 100, 100, 900, 100)
 local tree = map:raycastObjects('decorations', 100, 300, 900, 300)
 print(wall and wall.column, tree and tree.name)
@@ -259,20 +263,20 @@ print(wall and wall.column, tree and tree.name)
 
 A game can build a map in code, such as a generated dungeon or the map of a level editor. It can then save the map as Tiled JSON, which both the loader and the Tiled editor read back:
 
-1. [`tiled.newMap`](../lua-api/tiled.md#tilednewmapoptions) creates an empty map, which `tiled.newMapRenderer` makes playable.
+1. [`tiled.newMap`](../lua-api/tiled.md#tilednewmapoptions) creates an empty map.
 2. [`map:addTileset`](../lua-api/tiled.md#mapaddtilesetoptions) adds a tileset cut from an image, with optional Wang sets.
 3. [`map:addLayer`](../lua-api/tiled.md#mapaddlayeroptions) adds a tile or object layer.
 4. [`map:fill`](../lua-api/tiled.md#mapfilllayer-grid-firstgid-column-row) writes a whole grid of cells at once, from a `CellGrid` of [`haylen.spatial2d`](../lua-api/spatial2d.md). On infinite maps, `map:setChunk` and `map:removeChunk` stream chunks in and out.
 5. [`map:paintTerrain`](../lua-api/tiled.md#mappaintterrainlayer-wangset-column-row-color) paints with a Wang set, like the terrain brush of the editor.
 6. [`map:toJson`](../lua-api/tiled.md#maptojsonpath) returns the map as a table of Tiled JSON, which the `json` module of Varn turns into text.
 
-Every change of cells bakes its layer again on the next draw, and keeps the collision of the layer in step. For a grid that changes every frame and needs none of the features of Tiled, a [`TileLayer`](../lua-api/graphics2d.md#tilelayer) of `haylen.graphics2d` is lighter, because it bakes only the chunks that change.
+Every change makes a revision, so the renderers of the map bake the regions it changed again on their next draw, and its collision traces them again before the next step. For a grid that changes every frame and needs none of the features of Tiled, a [`TileLayer`](../lua-api/graphics2d.md#tilelayer) of `haylen.graphics2d` is lighter, because it bakes only the chunks that change.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({width = 40, height = 24, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = 40, height = 24, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
 local floor = spatial2d.newCellGrid(40, 1, 0)
@@ -288,7 +292,7 @@ local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
 local rules = assets.load('maps/rules/rules.txt', 'tiledRules')
-local map = tiled.newMapRenderer(assets.load('maps/cave.tmj'))
+local map = tiled.newMap(assets.load('maps/cave.tmj'))
 print(map:automap(rules, {seed = 42}) .. ' matches.')
 ```
 
@@ -326,7 +330,7 @@ A `.world` file of Tiled places several maps in one large space. It loads as a p
 
 ### Placing the maps of a world
 
-Draw each map of a world through the same camera, with the position of the map as the `x` and `y` options of `map:draw`. Culling skips the maps that the camera does not see.
+Draw each map of a world through the same camera, with the position of the map as the `x` and `y` options of `renderer:draw`. Culling skips the maps that the camera does not see.
 
 ```lua
 local assets = require('haylen.assets')
@@ -337,7 +341,7 @@ local tiled = require('haylen.tiled')
 local camera = graphics2d.newCamera()
 local placed = {}
 for _, entry in ipairs(assets.load('maps/world/overworld.world')) do
-    placed[#placed + 1] = {map = tiled.newMapRenderer(assets.load(entry.path)), x = entry.x, y = entry.y}
+    placed[#placed + 1] = {renderer = graphics2d.newTileMapRenderer(tiled.newMap(assets.load(entry.path))), x = entry.x, y = entry.y}
 end
 
 scene.push({
@@ -347,7 +351,7 @@ scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
         for _, part in ipairs(placed) do
-            part.map:draw(camera, {x = part.x, y = part.y})
+            part.renderer:draw(camera, {x = part.x, y = part.y})
         end
     end,
 })
@@ -386,7 +390,7 @@ scene.push({
                 scene.spawn(self, function()
                     local data = assets.loadAsync(entry.path):await()
                     loading[entry] = nil
-                    loaded[entry] = data and tiled.newMapRenderer(data)
+                    loaded[entry] = data and graphics2d.newTileMapRenderer(tiled.newMap(data))
                 end)
             elseif loaded[entry] and not near(entry, 1024) then
                 loaded[entry] = nil
@@ -395,8 +399,8 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        for entry, map in pairs(loaded) do
-            map:draw(camera, {x = entry.x, y = entry.y})
+        for entry, renderer in pairs(loaded) do
+            renderer:draw(camera, {x = entry.x, y = entry.y})
         end
     end,
 })
@@ -433,12 +437,12 @@ The tilesets use the art in the `content/world/` folder of the sample:
 
 The game relies on these conventions:
 
-- Every tile layer has the property `collision` set to `false`. So `map:buildCollision` ignores the art and takes collision only from the `collision` layer. Those rectangles are merged from blocked cells, the water, the cliffs and the plateau. They collide with the default category 1, which is `config.category.world` in the game.
+- Every tile layer has the property `collision` set to `false`. So `world:addTileCollision` ignores the art and takes collision only from the `collision` layer. Those rectangles are merged from blocked cells, the water, the cliffs and the plateau. They collide with the default category 1, which is `config.category.world` in the game.
 - The `gameplay` layer holds one point of class `campfire` and one point of class `player_start`. It holds twelve points of class `enemy_spawn` on walkable coast cells, at twelve bearings around the fire. It holds four rectangles of class `wilds`, one per quarter of the island, where trees grow and sheep graze.
 - The `campfire` point sits on a walkable grass cell at or near the middle of the island, and the player starts two cells south of it.
 - Trees and sheep stay off the paths, which the game finds with `map:tile` on the `path` layer.
 
-The file `island.lua` uses these conventions in a few lines. It builds the physics collision with `map:buildCollision`. It marks every cell under a `collision` rectangle as blocked in a [navigation grid](../lua-api/navigation2d.md) with `map:worldToCell`. It collects the gameplay points by class, and it scatters trees with Poisson disk sampling inside the wild regions, away from the fire.
+The file `island.lua` uses these conventions in a few lines. It adds the physics collision with `world:addTileCollision`. It marks every cell under a `collision` rectangle as blocked in a [navigation grid](../lua-api/navigation2d.md) with `map:worldToCell`. It collects the gameplay points by class, and it scatters trees with Poisson disk sampling inside the wild regions, away from the fire.
 
 ```lua
 local assets = require('haylen.assets')
@@ -447,9 +451,9 @@ local physics2d = require('haylen.physics2d')
 local tiled = require('haylen.tiled')
 
 local island = {spawns = {}}
-island.map = tiled.newMapRenderer(assets.load('maps/island.tmj', nil, {filter = 'linear'}))
+island.map = tiled.newMap(assets.load('maps/island.tmj', nil, {filter = 'linear'}))
 island.world = physics2d.newWorld({gravity = {0, 0}, pixelsPerMeter = 64})
-island.walls = island.map:buildCollision(island.world)
+island.walls = island.world:addTileCollision(island.map)
 
 island.grid = navigation2d.newGrid(island.map.width, island.map.height)
 for _, wall in ipairs(island.map:objects('collision')) do
@@ -489,10 +493,10 @@ Regenerating overwrites the four files, with any edit made to them in Tiled. The
 
 The runtime is plain C++ under `haylen/2d/tiled/`, in the namespace `haylen::tiled`:
 
-- The class `tiled::Map`, in `Map.hpp`, holds the parsed data. Each part of the model has a header of its own, such as `Layer`, `Object`, `Tileset`, `Tile`, `WangSet` and `Properties`.
+- The class `tiled::Map`, in `Map.hpp`, holds the parsed data, which its methods edit, such as `setTile`, `fill`, `addLayer` and `paintTerrain`. Every edit makes a revision with a `Map::Change`, and `Map::getChangesSince` hands the changes since a revision to whatever follows the map. Each part of the model has a header of its own, such as `Layer`, `Object`, `Tileset`, `Tile`, `WangSet` and `Properties`.
 - The class `tiled::World`, in `World.hpp`, reads `.world` files.
-- The class `tiled::MapRenderer`, in `MapRenderer.hpp`, is the class behind the Lua `MapRenderer`. It draws a map through a `graphics2d::Renderer2D`, visits objects with `forEachObject` and builds collision into a `physics2d::World`.
-- The class `tiled::TileCollision`, in `TileCollision.hpp`, keeps the collision of one tile layer on one body. It merges the solid shapes of touching cells into chain loops, and traces the regions around a changed cell again.
+- The class `graphics2d::TileMapRenderer2D`, in `haylen/2d/graphics/TileMapRenderer2D.hpp`, draws a map through a `graphics2d::Renderer2D` and bakes again the regions of the cells that the revisions of its map changed.
+- The class `physics2d::TileCollision2D`, in `haylen/2d/physics/TileCollision2D.hpp`, holds the bodies of the collision of a map in a `physics2d::World`. It merges the solid shapes of touching cells into chain loops, and before each step of its world traces the regions around the cells that the revisions of its map changed again.
 - The class `tiled::ObjectFactories`, in `ObjectFactories.hpp`, registers one factory per object class and spawns them, like `map:spawn` does in Lua.
 - The class `tiled::AutoMapper`, in `AutoMapper.hpp`, applies automapping rules with `AutoMapper::apply`, like `map:automap` does in Lua.
 - With a `.tiled-project` file, `tiled::PropertyTypes` and `Map::applyPropertyTypes` fill in the members of classes that a map leaves at their defaults.

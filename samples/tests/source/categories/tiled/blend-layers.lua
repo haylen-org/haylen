@@ -1,4 +1,5 @@
 -- Layer blend modes: a map built in code whose water layer lies over the ground with any of the thirteen blend modes of Tiled. The modes up to screen draw each tile with the blending of the GPU, and the modes from overlay on draw the layer into a group that mixes every color with the ground below it, the way Tiled composites the layer.
+local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
@@ -14,7 +15,7 @@ local BlendLayers = haylen.class('BlendLayers', MapTest)
 BlendLayers.code = [[
 map:addLayer({name = 'water', blend = 'softLight'})  -- Or "mode": "soft-light" in the Tiled file.
 map:fill('water', grid, firstWater)
-map:draw(camera)  -- The layer draws into a group that mixes it with the ground below.]]
+renderer:draw(camera)  -- The layer draws into a group that mixes it with the ground below.]]
 
 BlendLayers.modes = {'alpha', 'additive', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'colorDodge', 'colorBurn', 'hardLight', 'softLight', 'difference', 'exclusion'}
 BlendLayers.tiledNames = {alpha = 'normal', additive = 'add', multiply = 'multiply', screen = 'screen', overlay = 'overlay', darken = 'darken', lighten = 'lighten', colorDodge = 'color-dodge', colorBurn = 'color-burn', hardLight = 'hard-light', softLight = 'soft-light', difference = 'difference', exclusion = 'exclusion'}
@@ -24,7 +25,8 @@ local kColumns, kRows, kTile = 40, 20, 32
 
 function BlendLayers:enter()
     self.mode = 1
-    self.map = tiled.newMapRenderer(tiled.newMap({width = kColumns, height = kRows, tileWidth = kTile, tileHeight = kTile}))
+    self.map = tiled.newMap({width = kColumns, height = kRows, tileWidth = kTile, tileHeight = kTile})
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.terrain = self.map:addTileset(BuiltMap.painted('terrain'))
     self.shore = self.map:addTileset(BuiltMap.painted('shore'))
     self.map:addLayer({name = 'ground'})
@@ -92,7 +94,7 @@ function BlendLayers:update(dt)
 end
 
 function BlendLayers:draw(area)
-    self.map:draw(self.camera)
+    self.renderer:draw(self.camera)
     MapTest.frameMap(self.map.pixelBounds)
 end
 

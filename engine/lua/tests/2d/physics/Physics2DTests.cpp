@@ -3,6 +3,7 @@
 #include <string>
 
 #include "support/LuaFixture.hpp"
+#include "support/TiledMaps.hpp"
 
 namespace haylen::lua::physics2d {
 
@@ -195,6 +196,34 @@ TEST(Physics2DLuaTest, BuildsTheOccludersOfABody) {
 
     EXPECT_EQ(fixture.lua("local list = crate:occluders() return #list .. ' ' .. #list[1].points .. ' ' .. list[1].x .. ' ' .. tostring(list[1].closed)"), "1 4 100.0 true");
     EXPECT_NE(fixture.lua("crate:destroy() crate:occluders()").find("The body was destroyed."), std::string::npos);
+}
+
+TEST(Physics2DLuaTest, FollowsTheCollisionOfATiledMap) {
+    test::LuaFixture fixture(test::TiledMaps::packageFiles());
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        tiled = require('haylen.tiled')
+        world = physics2d.newWorld({gravity = {0, 0}})
+        map = tiled.newMap(require('haylen.assets').load('maps/island.tmj'))
+        collision = world:addTileCollision(map)
+        owner = {}
+        owned = world:addTileCollision(tiled.newMap(require('haylen.assets').load('maps/island.tmj')), {owner = owner})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("local bodies = collision.bodies return #bodies .. ' ' .. bodies[1].type .. ' ' .. tostring(bodies[1].world == world) .. ' ' .. tostring(collision.valid) .. ' ' .. world.bodyCount"), "5 static true true 10");
+
+    // An edit of the map collides once the world steps.
+    EXPECT_EQ(fixture.lua("map:setTile('ground', 3, 0, 1) local before = #world:queryPoint(56, 8) world:step(1 / 60) return before .. ' ' .. #world:queryPoint(56, 8)"), "0 1");
+
+    // The collision ends with its owner or with "remove", which destroys its bodies.
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(owned.valid) .. ' ' .. world.bodyCount"), "false 5");
+    EXPECT_EQ(fixture.lua("local first = collision.bodies[1] collision:remove() return tostring(collision.valid) .. ' ' .. world.bodyCount .. ' ' .. #collision.bodies .. ' ' .. tostring(first.valid)"), "false 0 0 false");
+    EXPECT_NE(fixture.lua("world:addTileCollision(require('haylen.assets').load('maps/island.tmj'))").find("haylen.Map expected, got haylen.MapAsset"), std::string::npos);
+    EXPECT_NE(fixture.lua("world:addTileCollision(map, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::physics2d

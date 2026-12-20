@@ -35,7 +35,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.newSight(body, options)`](#physics2dnewsightbody-options) | A sight | [Sight2D](#sight2d) |
 | [`physics2d.newHearing(body, options)`](#physics2dnewhearingbody-options) | A hearing | [Hearing2D](#hearing2d) |
 
-A vehicle, top-down vehicle, mover, grabber, force field, terrain or fluid owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
+A vehicle, top-down vehicle, mover, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
 
 ## PhysicsWorld2D
 
@@ -48,6 +48,7 @@ A world has many methods. This section describes those that step and read the wo
 | Stepping and reading | [`world:step`](#worldstepdeltaseconds), [`world:wakeAll`](#worldwakeall), [`world:destroy`](#worlddestroy), [`world:readTransforms`](#worldreadtransformsbodies-buffer-first-interpolated), [`world:writeTransforms`](#worldwritetransformsbodies-buffer-first), [`world:stats`](#worldstats), [`world:stateHash`](#worldstatehashbodies) and [`world:debugDraw`](#worlddebugdraworder) |
 | Bodies | [`world:createBody`](#worldcreatebodyoptions) |
 | Joints | [`world:createJoint`](#worldcreatejointtype-a-b-options) |
+| Tiled maps | [`world:addTileCollision`](#worldaddtilecollisionmap-options) |
 | Queries | [`world:queryRect`](#worldqueryrectrect-filter), [`world:queryCircle`](#worldquerycirclex-y-radius-filter), [`world:queryPoint`](#worldquerypointx-y-filter) and [`world:pick`](#worldpickcamera-x-y-filter) |
 | Ray and shape casts | [`world:raycast`](#worldraycastx1-y1-x2-y2-filter), [`world:raycastAll`](#worldraycastallx1-y1-x2-y2-filter), [`world:castCircle`](#worldcastcirclex-y-radius-dx-dy-filter), [`world:castBox`](#worldcastboxx-y-width-height-rotation-dx-dy-filter), [`world:castCapsule`](#worldcastcapsulex1-y1-x2-y2-radius-dx-dy-filter), [`world:castPolygon`](#worldcastpolygonpoints-dx-dy-filter), [`world:bounceRay`](#worldbouncerayx-y-dx-dy-length-bounces-filter), [`world:rayFan`](#worldrayfanx-y-angle-spread-count-length-filter), [`world:lineOfSight`](#worldlineofsightx1-y1-x2-y2-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:predictPath`](#worldpredictpathx-y-vx-vy-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
 | Events | [`world.onContactBegin`](#worldoncontactbegina-b-contact), [`world.onContactEnd`](#worldoncontactenda-b-contact), [`world.onHit`](#worldonhita-b-contact), [`world.onSensorBegin`](#worldonsensorbeginsensor-visitor-shapes), [`world.onSensorEnd`](#worldonsensorendsensor-visitor-shapes) and [`world.onJointBreak`](#worldonjointbreakjoint-info) |
@@ -1093,7 +1094,7 @@ arm:addBox(8, 30, {group = -1})
 
 A shape with a `oneWay` direction blocks only the bodies that touch it from the side the direction points to. The direction is in the space of the body, so it turns with the body. With y pointing down, `{0, -1}` on a body that is not rotated makes a platform: bodies jump through it from below and land on it from above. The same platform turned upside down blocks bodies from below and lets them fall through from above. Setting `shape.oneWay = nil` makes the shape solid again. The [guide](../2d/physics.md#platforms-to-jump-through-and-drop-through) explains when a body lands on a platform and when it passes.
 
-The method [`body:dropThrough()`](#bodydropthroughseconds) lets a body fall through the platform it stands on. [Movers](#mover) pass one-way platforms the same way, and [`mover:dropThrough()`](#moverdropthroughseconds) drops a mover through. Tiled objects and tile shapes whose `oneWay` property is `true` become platforms that point up, as [Tiled collision](#tiled-collision) describes.
+The method [`body:dropThrough()`](#bodydropthroughseconds) lets a body fall through the platform it stands on. [Movers](#mover) pass one-way platforms the same way, and [`mover:dropThrough()`](#moverdropthroughseconds) drops a mover through. Tiled objects and tile shapes whose `oneWay` property is `true` become platforms that point up, as [Tiled collision](#tilecollision2d) describes.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1520,7 +1521,7 @@ end
 
 ### world:queryPoint(x, y, filter)
 
-Returns a list of the shapes that contain the point `x, y`. The optional filter is a [query filter](#query-filters). Segments and chains have no inside. So a point inside the area that a chain loop outlines finds nothing, such as inside a merged region of [Tiled collision](#tiled-collision).
+Returns a list of the shapes that contain the point `x, y`. The optional filter is a [query filter](#query-filters). Segments and chains have no inside. So a point inside the area that a chain loop outlines finds nothing, such as inside a merged region of [Tiled collision](#tilecollision2d).
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -3721,28 +3722,45 @@ Stops the hearing at once. Destroying a destroyed hearing does nothing.
 | `range`, `ear`, `mask`, `occlusion`, `occluders` and `enabled` | | read and write | The options of the same names. |
 | `valid` | boolean | read | Whether the hearing lives. |
 
-## Tiled collision
+## TileCollision2D
 
-The method [`map:buildCollision(world)`](tiled.md#mapbuildcollisionworld) of `haylen.tiled` creates static bodies in a world for the collision of a Tiled map, and returns them as a list of `Body2D` handles. On orthogonal maps the solid shapes of touching tiles merge into chain loops, so bodies slide along them without catching. Tiled shapes can also become sensors and [one-way platforms](#one-way-platforms). Chain loops have no inside, so `world:queryPoint()` finds nothing inside a merged region, and rays hit its outline only from outside. The reference of `map:buildCollision` lists every rule.
+A `TileCollision2D`, named `haylen.TileCollision2D` in messages, holds the static bodies of the collision of a [`Map`](tiled.md#map) of `haylen.tiled` in a world. On orthogonal maps the solid shapes of touching tiles merge into chain loops, so bodies slide along them without catching. Tiled shapes can also become sensors and [one-way platforms](#one-way-platforms). The [Tiled guide](../2d/tiled.md#collision) explains how the collision of a map works.
+
+### world:addTileCollision(map, options)
+
+Adds the collision of the map `map` to the world and returns a `TileCollision2D`. It makes one body for each tile layer whose `collision` property is not `false`, even when the layer has no collision shapes yet, so the tiles that `map:setTile` places later collide on it. It makes one body for each object layer with collision objects. The visibility of a layer does not matter. A loaded map asset is no map, so make one with [`tiled.newMap`](tiled.md#tilednewmapasset) first.
+
+- **Tile layers** add the collision shapes of their tiles, placed and flipped with each tile. A tileset that draws its tiles at the size of the grid scales their shapes with them. A tile layer whose `collision` property is `false` adds nothing and gets no body.
+- **Merging**: On orthogonal maps, the solid closed shapes of touching tiles merge into chain loops around each solid region, solid from the outside, with loops around the holes inside it. A region whose outline has only three corners, such as a lone triangle, stays a polygon. Sensors, polylines and shapes whose `oneWay` property is `true` stay separate shapes of the body. Isometric, staggered, hexagonal and oblique maps keep one shape for each tile shape.
+- **Object layers** whose class is `collision` add every object. Other object layers add only the objects whose class is `collision`. Points and text objects add nothing, polylines become segments, and ellipses and capsules become polygons. Tile objects cover their image where it draws, placed by the object alignment of their tileset.
+- **Sensors and platforms**: Objects and tile shapes whose `sensor` property is `true` become sensors. Those whose `oneWay` property is `true` become [one-way platforms](#one-way-platforms) that only block bodies from above, on tile layers and object layers alike.
+- **Filters**: The layer properties `category` and `mask` set the collision filter of the shapes of a layer, as integers of at least 0. The category is 1 by default and the mask is every bit. Other values raise `The collision property "<name>" of the Tiled layer "<layer>" needs an integer of at least 0.`.
+
+Before each step of the world, the collision catches up with the [revisions](tiled.md#revisions) of the map: an edit of cells traces the regions around them again, and a layer that joins or leaves the map gains or loses its body. Chain loops have no inside. So point queries such as `world:queryPoint` find nothing inside a solid region of a tile layer, ray casts hit its outline only from outside, and shape casts hit its outline from both sides.
+
+The table `options` is optional. Its only key, `owner`, a table or a userdata such as a scene, ends the collision when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. Without an `owner`, the collision takes the default owner. The collision also ends when no Lua value refers to it any more, so keep it in a variable or in the table of its scene. An unknown key raises `Unknown option "<key>".`.
 
 ```lua
-local physics2d = require('haylen.physics2d')
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')
+local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
 local tiled = require('haylen.tiled')
 
 local world = physics2d.newWorld()
-local map = tiled.newMapRenderer(assets.load('maps/level.tmj'))
-local walls = map:buildCollision(world)
+local map = tiled.newMap(assets.load('maps/level.tmj'))
+local renderer = graphics2d.newTileMapRenderer(map)
 local camera = graphics2d.newCamera()
-print(#walls, walls[1].type)
 
 scene.push({
+    load = function(self)
+        self.walls = world:addTileCollision(map, {owner = self})
+        print(#self.walls.bodies, self.walls.bodies[1].type)
+    end,
     update = function(self, dt)
         if input.mousePressed() then
-            -- Digging a tile out of the ground traces the collision around it again.
+            -- Digging a tile out of the ground traces the collision around it again before the next step.
             local column, row = map:worldToCell(camera:screenToWorld(input.mousePosition()))
             map:setTile('ground', column, row, 0)
         end
@@ -3752,10 +3770,49 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        map:draw(camera)
+        renderer:draw(camera)
         world:debugDraw()
     end,
 })
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `bodies` | table | read | The bodies of the collision in map order, as `Body2D` handles. The body of a tile layer stays while the layer does, even without shapes. |
+| `valid` | boolean | read | The value is `false` once the collision ended. |
+
+### collision:update()
+
+Catches up with the edits of the map at once, which the world also does before each step, such as before a query that must see the tile that the app just placed.
+
+```lua
+local assets = require('haylen.assets')
+local physics2d = require('haylen.physics2d')
+local tiled = require('haylen.tiled')
+
+local world = physics2d.newWorld()
+local map = tiled.newMap(assets.load('maps/level.tmj'))
+local walls = world:addTileCollision(map)
+map:setTile('ground', 3, 4, 1)
+walls:update()
+print(#world:queryPoint(56, 72))
+```
+
+### collision:remove()
+
+Destroys the bodies of the collision and stops following the map. A collision that ended does nothing.
+
+```lua
+local assets = require('haylen.assets')
+local physics2d = require('haylen.physics2d')
+local tiled = require('haylen.tiled')
+
+local world = physics2d.newWorld()
+local walls = world:addTileCollision(tiled.newMap(assets.load('maps/level.tmj')))
+walls:remove()
+print(walls.valid, world.bodyCount) -- false 0
 ```
 
 ## Errors
@@ -3853,3 +3910,5 @@ Invalid input raises Lua errors with these messages.
 | `particles count from 1` | The method `fluid:remove()` got a position below 1. It comes inside a bad argument error. |
 | `The fluid has no such particle.` | The method `fluid:remove()` got a position past the last particle. |
 | `the buffer needs two values for each particle` | The float buffer of `fluid:positions()` or `fluid:velocities()` is too short. It comes inside a bad argument error. |
+| `The collision property "<name>" of the Tiled layer "<layer>" needs an integer of at least 0.` | The property `category` or `mask` of a layer of a map of `world:addTileCollision` is not an integer of at least 0. |
+| `A tile object uses the tile "<id>", which no tileset of the map holds.` | A collision object of a map of `world:addTileCollision` uses a tile of no tileset. |

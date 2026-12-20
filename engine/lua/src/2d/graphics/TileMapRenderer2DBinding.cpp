@@ -1,0 +1,72 @@
+#include "2d/graphics/TileMapRenderer2DBinding.hpp"
+
+#include <lua.hpp>
+
+#include <string_view>
+
+#include "2d/tiled/TiledBinding.hpp"
+#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
+
+namespace haylen::lua::graphics2d {
+
+int TileMapRenderer2DBinding::create(lua_State* L) {
+    const std::shared_ptr<haylen::tiled::Map>& map = lua::Userdata::checkShared<haylen::tiled::Map>(L, 1);
+    lua::Userdata::emplace<haylen::graphics2d::TileMapRenderer2D>(L, std::make_shared<haylen::graphics2d::TileMapRenderer2D>(map, lua::Runtime::getEngine(L).getDefaultFont()));
+    return 1;
+}
+
+haylen::graphics2d::TileMapRenderer2D& TileMapRenderer2DBinding::check(lua_State* L) {
+    return lua::Userdata::check<haylen::graphics2d::TileMapRenderer2D>(L, 1);
+}
+
+// Parallax follows the point the camera shows, and culling uses the area the active canvas shows, which covers a render target canvas too.
+haylen::graphics2d::TileMapRenderer2D::View TileMapRenderer2DBinding::readView(lua_State* L, int index) {
+    if (lua_isnoneornil(L, index)) {
+        return {};
+    }
+
+    return {.center = lua::Userdata::check<haylen::graphics2d::Camera>(L, index).getRenderPosition(), .visible = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasBounds()};
+}
+
+// Reads `{layer, depth, sortOffset, visibility, blend, x, y, ysort}`, where `x` and `y` place the map origin in the world.
+haylen::graphics2d::TileMapRenderer2D::DrawOptions TileMapRenderer2DBinding::readDrawOptions(lua_State* L, int index) {
+    haylen::graphics2d::TileMapRenderer2D::DrawOptions options{.order = lua::TypeConverter2D::readDrawOrder(L, index, {kDrawFields})};
+    if (!lua_isnoneornil(L, index)) {
+        lua::Table::readField(L, index, "x", options.offset.x);
+        lua::Table::readField(L, index, "y", options.offset.y);
+        lua::Table::readField(L, index, "ysort", options.ysort);
+    }
+
+    return options;
+}
+
+int TileMapRenderer2DBinding::update(lua_State* L) {
+    check(L).update(lua::Stack::read<float>(L, 2));
+    return 0;
+}
+
+int TileMapRenderer2DBinding::draw(lua_State* L) {
+    check(L).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), readView(L, 2), readDrawOptions(L, 3));
+    return 0;
+}
+
+int TileMapRenderer2DBinding::drawLayer(lua_State* L) {
+    check(L).drawLayer(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::Stack::read<std::string_view>(L, 2), readView(L, 3), readDrawOptions(L, 4));
+    return 0;
+}
+
+void TileMapRenderer2DBinding::install(lua_State* L) {
+    lua::ClassBuilder<haylen::graphics2d::TileMapRenderer2D>(L).function("update", &lua::Binding::native<&update>).function("draw", &lua::Binding::native<&draw>).function("drawLayer", &lua::Binding::native<&drawLayer>).install();
+}
+
+} // namespace haylen::lua::graphics2d

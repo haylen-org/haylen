@@ -9,11 +9,9 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/tiled/AutoMapper.hpp"
 #include "haylen/2d/tiled/Layer.hpp"
 #include "haylen/2d/tiled/Map.hpp"
-#include "haylen/2d/tiled/MapRenderer.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/2d/tiled/Properties.hpp"
 #include "haylen/2d/tiled/Tileset.hpp"
@@ -23,6 +21,11 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::lua {
+
+template <> struct Type<const haylen::tiled::Map> {
+    static constexpr const char* name = "haylen.MapAsset";
+    using Storage = std::shared_ptr<const haylen::tiled::Map>;
+};
 
 template <> struct Type<haylen::tiled::Map> {
     static constexpr const char* name = "haylen.Map";
@@ -34,11 +37,6 @@ template <> struct Type<haylen::tiled::AutoMapper> {
     using Storage = std::shared_ptr<haylen::tiled::AutoMapper>;
 };
 
-template <> struct Type<haylen::tiled::MapRenderer> {
-    static constexpr const char* name = "haylen.MapRenderer";
-    using Storage = std::shared_ptr<haylen::tiled::MapRenderer>;
-};
-
 } // namespace haylen::lua
 
 namespace haylen::tiled {
@@ -46,13 +44,13 @@ struct World;
 }
 
 namespace haylen::lua::tiled {
-// Installs `haylen.tiled` with the `Map` asset class and the playable `MapRenderer` class. Map data crosses into Lua as plain tables.
+// Installs `haylen.tiled` with the `MapAsset` class of loaded maps and the `Map` class of the maps that the app reads and edits. Map data crosses into Lua as plain tables.
 class TiledBinding final {
   public:
     static void install(lua_State* L);
 
     // Pushes a loaded map, which the asset loader of Tiled maps hands to Lua.
-    static void pushMap(lua_State* L, std::shared_ptr<haylen::tiled::Map> data);
+    static void pushMap(lua_State* L, std::shared_ptr<const haylen::tiled::Map> data);
 
     // Pushes the maps of a loaded world as `{path, x, y, width, height}` tables.
     static void pushWorld(lua_State* L, const haylen::tiled::World& world);
@@ -62,7 +60,6 @@ class TiledBinding final {
 
   private:
     static int autoMapperRuleMaps(lua_State* L);
-    static constexpr std::array<std::string_view, 3> kMapDrawFields{"x", "y", "ysort"};
 
     static void setNumber(lua_State* L, const char* key, double value);
     static void setInteger(lua_State* L, const char* key, lua_Integer value);
@@ -86,15 +83,8 @@ class TiledBinding final {
     static void pushLayer(lua_State* L, const haylen::tiled::Layer& layer);
     static void collectObjects(const std::vector<haylen::tiled::Layer>& layers, std::vector<haylen::tiled::Object>& objects);
     static void pushTileset(lua_State* L, const haylen::tiled::Tileset& tileset, std::uint32_t firstGid);
-    [[nodiscard]] static haylen::tiled::MapRenderer::View readView(lua_State* L, int index);
-    [[nodiscard]] static haylen::tiled::MapRenderer::DrawOptions readDrawOptions(lua_State* L, int index);
-    [[nodiscard]] static haylen::tiled::MapRenderer& checkRenderer(lua_State* L);
-    [[nodiscard]] static const haylen::tiled::Map& checkMap(lua_State* L);
+    [[nodiscard]] static haylen::tiled::Map& checkMap(lua_State* L);
 
-    static int newMapRenderer(lua_State* L);
-    static int mapDraw(lua_State* L);
-    static int mapDrawLayer(lua_State* L);
-    static int mapUpdate(lua_State* L);
     static int mapTile(lua_State* L);
     static int mapSetTile(lua_State* L);
     static int mapSetLayerVisible(lua_State* L);
@@ -107,7 +97,8 @@ class TiledBinding final {
     static int mapSpawn(lua_State* L);
     static int mapTileInfo(lua_State* L);
     static int mapTilesets(lua_State* L);
-    static int mapBuildCollision(lua_State* L);
+    static int mapChangesSince(lua_State* L);
+    static int mapRevision(lua_State* L);
     static int mapWidth(lua_State* L);
     static int mapHeight(lua_State* L);
     static int mapTileWidth(lua_State* L);

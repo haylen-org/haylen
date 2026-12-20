@@ -3,18 +3,18 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "haylen/2d/tiled/Map.hpp"
 #include "haylen/2d/tiled/MapQuery.hpp"
-#include "haylen/2d/tiled/MapRenderer.hpp"
 
 namespace haylen::lighting2d {
 
-std::vector<Occluder> Occluder::fromMap(const tiled::MapRenderer& map, std::string_view layer) {
-    const tiled::MapQuery query(map.getMap());
+std::vector<Occluder> Occluder::fromMap(const tiled::Map& map, std::string_view layer) {
+    const tiled::MapQuery query(map);
     std::vector<Occluder> occluders;
     std::vector<math::Vec2> points;
     // clang-format off
     map.forEachObject(layer, [&](const tiled::Object& object, math::Vec2 position) {
-        query.getOutline(object, position - map.getMap().objectToWorld(object.position), points);
+        query.getOutline(object, position - map.objectToWorld(object.position), points);
         const bool closed = object.shape != tiled::Object::Shape::Polyline;
         if (points.size() >= (closed ? 3U : 2U)) {
             occluders.push_back({.points = points, .closed = closed});

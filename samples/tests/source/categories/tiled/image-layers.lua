@@ -1,4 +1,5 @@
 -- Image layers that repeat across the view: a still sky, clouds that repeat on both axes, two ranges of hills and the ground seen from the side, each scrolling at the parallax factor of its layer, with the bushes of a tile layer passing in front.
+local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')
@@ -9,9 +10,10 @@ local Pan = require('categories.tiled.pan')
 local ImageLayers = haylen.class('ImageLayers', MapTest)
 
 ImageLayers.code = [[
-local map = tiled.newMapRenderer(assets.load('tiled/maps/parallax.tmj', nil, {filter = 'linear'}))
+local map = tiled.newMap(assets.load('tiled/maps/parallax.tmj', nil, {filter = 'linear'}))
+local renderer = graphics2d.newTileMapRenderer(map)
 camera.x = camera.x + 160 * dt
-map:draw(camera)  -- Image layers repeat and scroll by the parallax factor of their layer.
+renderer:draw(camera)  -- Image layers repeat and scroll by the parallax factor of their layer.
 local hills = map:layer('far hills')
 print(hills.kind, hills.parallaxX, hills.repeatX, hills.repeatY)]]
 
@@ -19,6 +21,7 @@ local kScrollSpeed = 160
 
 function ImageLayers:enter()
     self.map = MapTest.loadMap('tiled/maps/parallax.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     local bounds = self.map.pixelBounds
     self:frame{
         hint = 'The camera travels along the map. Drag it, or use the arrows, the directional pad or the left stick, to see the far layers move less than the near ones. R or the X button goes back to the start.',
@@ -78,7 +81,7 @@ function ImageLayers:rows()
 end
 
 function ImageLayers:draw(area)
-    self.map:draw(self.camera)
+    self.renderer:draw(self.camera)
 end
 
 return ImageLayers

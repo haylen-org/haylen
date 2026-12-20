@@ -467,7 +467,7 @@ A box that slides over a floor made of separate boxes or segments can stop dead 
 
 A chain of segments, made with [`body:addChain`](../lua-api/physics2d.md#bodyaddchainpoints-loop-options), solves this. A chain knows the neighbors of each segment and smooths the contacts at its joints. So bodies slide along floors, walls and slopes without catching. An open chain collides along every segment between the points it lists: the world extends its first and last segments with the points that smooth the contacts at its ends. A loop closes an outline.
 
-Tiled maps get this for free. The collision that [`map:buildCollision`](tiled.md#collision) builds from an orthogonal map merges the solid shapes of touching tiles into chain loops around each solid region. So a level of square and sloped tiles behaves like one smooth outline. Round shapes help too: a character made of a capsule or a circle rides over a small step where a box would catch.
+Tiled maps get this for free. The collision that [`world:addTileCollision`](tiled.md#collision) builds from an orthogonal map merges the solid shapes of touching tiles into chain loops around each solid region. So a level of square and sloped tiles behaves like one smooth outline. Round shapes help too: a character made of a capsule or a circle rides over a small step where a box would catch.
 
 ```lua
 local physics2d = require('haylen.physics2d')

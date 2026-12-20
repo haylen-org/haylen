@@ -1,4 +1,4 @@
-#include "haylen/2d/tiled/TileCollision.hpp"
+#include "2d/physics/TileLayerCollision2D.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -6,43 +6,43 @@
 
 #include "haylen/math/Geometry2D.hpp"
 
-namespace haylen::tiled {
+namespace haylen::physics2d {
 
-TileCollision::TileCollision(physics2d::Body owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size, const physics2d::CollisionFilter& shapeFilter) : body(owner), layer(layerId), origin(corner), cellSize(size), filter(shapeFilter) {}
+TileLayerCollision2D::TileLayerCollision2D(Body owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size, const CollisionFilter& shapeFilter) : body(owner), layer(layerId), origin(corner), cellSize(size), filter(shapeFilter) {}
 
-std::int64_t TileCollision::key(int column, int row) noexcept {
+std::int64_t TileLayerCollision2D::key(int column, int row) noexcept {
     return static_cast<std::int64_t>(static_cast<std::uint64_t>(static_cast<std::uint32_t>(row)) << 32U | static_cast<std::uint32_t>(column));
 }
 
-int TileCollision::columnOf(std::int64_t cell) noexcept {
+int TileLayerCollision2D::columnOf(std::int64_t cell) noexcept {
     return static_cast<int>(static_cast<std::uint32_t>(static_cast<std::uint64_t>(cell)));
 }
 
-int TileCollision::rowOf(std::int64_t cell) noexcept {
+int TileLayerCollision2D::rowOf(std::int64_t cell) noexcept {
     return static_cast<int>(static_cast<std::uint32_t>(static_cast<std::uint64_t>(cell) >> 32U));
 }
 
-bool TileCollision::isSolid(const Cell& cell) noexcept {
+bool TileLayerCollision2D::isSolid(const Cell& cell) noexcept {
     return cell.full || !cell.outlines.empty();
 }
 
-bool TileCollision::isFull(int column, int row) const noexcept {
+bool TileLayerCollision2D::isFull(int column, int row) const noexcept {
     const auto found = cells.find(key(column, row));
     return found != cells.end() && found->second.cell.full;
 }
 
-math::Rect TileCollision::cellBounds(int column, int row) const noexcept {
+math::Rect TileLayerCollision2D::cellBounds(int column, int row) const noexcept {
     return {origin.x + static_cast<float>(column) * cellSize.x, origin.y + static_cast<float>(row) * cellSize.y, cellSize.x, cellSize.y};
 }
 
-int TileCollision::getReach() const noexcept {
+int TileLayerCollision2D::getReach() const noexcept {
     return 1 + extent * 2;
 }
 
-void TileCollision::setCell(int column, int row, Cell value) {
+void TileLayerCollision2D::setCell(int column, int row, Cell value) {
     const std::int64_t cell = key(column, row);
     if (const auto found = cells.find(cell); found != cells.end()) {
-        for (physics2d::Shape& shape : found->second.cell.shapes) {
+        for (Shape& shape : found->second.cell.shapes) {
             shape.destroy();
         }
 
@@ -77,7 +77,7 @@ void TileCollision::setCell(int column, int row, Cell value) {
     cells.emplace(cell, Stored{.cell = std::move(value), .bounds = bounds});
 }
 
-void TileCollision::update() {
+void TileLayerCollision2D::update() {
     if (changed.empty()) {
         return;
     }
@@ -108,9 +108,9 @@ void TileCollision::update() {
     }
 }
 
-void TileCollision::release(std::size_t index) {
+void TileLayerCollision2D::release(std::size_t index) {
     Region& region = regions[index];
-    for (physics2d::Shape& shape : region.shapes) {
+    for (Shape& shape : region.shapes) {
         shape.destroy();
     }
 
@@ -123,7 +123,7 @@ void TileCollision::release(std::size_t index) {
     freeRegions.push_back(index);
 }
 
-void TileCollision::gather(std::int64_t seed) {
+void TileLayerCollision2D::gather(std::int64_t seed) {
     const auto start = cells.find(seed);
     if (start == cells.end() || !isSolid(start->second.cell) || regionOf.contains(seed)) {
         return;
@@ -162,7 +162,7 @@ void TileCollision::gather(std::int64_t seed) {
     build(region);
 }
 
-std::vector<math::Polygon::Outline> TileCollision::traceFullCells(std::span<const std::int64_t> full) const {
+std::vector<math::Polygon::Outline> TileLayerCollision2D::traceFullCells(std::span<const std::int64_t> full) const {
     std::vector<Edge> edges;
     std::unordered_map<std::int64_t, std::array<int, 2>> starts;
     for (const std::int64_t cell : full) {
@@ -217,7 +217,7 @@ std::vector<math::Polygon::Outline> TileCollision::traceFullCells(std::span<cons
     return outlines;
 }
 
-void TileCollision::build(Region& region) {
+void TileLayerCollision2D::build(Region& region) {
     std::vector<std::int64_t> full;
     std::vector<math::Polygon::Outline> partial;
     for (const std::int64_t cell : region.cells) {
@@ -242,7 +242,7 @@ void TileCollision::build(Region& region) {
         }
 
         if (points.size() == 3) {
-            const std::vector<physics2d::Shape> shapes = body.addPolygon(points, {.filter = filter});
+            const std::vector<Shape> shapes = body.addPolygon(points, {.filter = filter});
             region.shapes.insert(region.shapes.end(), shapes.begin(), shapes.end());
             continue;
         }
@@ -251,4 +251,4 @@ void TileCollision::build(Region& region) {
     }
 }
 
-} // namespace haylen::tiled
+} // namespace haylen::physics2d

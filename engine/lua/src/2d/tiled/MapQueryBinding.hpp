@@ -7,7 +7,7 @@ class Map;
 }
 
 namespace haylen::lua::tiled {
-// Binds the ray casts and object outlines of `tiled::MapQuery` as methods of `MapRenderer`. Hits cross into Lua like the ray casts of `haylen.math`, with the cell or the object they hit.
+// Binds the ray casts and object outlines of `tiled::MapQuery` as methods of `Map`. Hits cross into Lua like the ray casts of `haylen.math`, with the cell or the object they hit.
 class MapQueryBinding final {
   public:
     static int raycastTiles(lua_State* L);

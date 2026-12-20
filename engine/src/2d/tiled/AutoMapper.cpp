@@ -602,6 +602,7 @@ AutoMapper::Result AutoMapper::apply(Map& map, math::Random& random) const {
     };
     // clang-format on
     target.nextLayerId = highestLayer(map.layers, highestLayer) + 1;
+    const std::uint32_t firstCreatedLayer = target.nextLayerId;
     for (const Layer* layer : layers) {
         for (const Object& object : layer->objects) {
             target.nextObjectId = std::max(target.nextObjectId, object.id + 1);
@@ -612,6 +613,32 @@ AutoMapper::Result AutoMapper::apply(Map& map, math::Random& random) const {
         if (rules.filter.empty() || matchesFilter(rules.filter, map.path)) {
             applyMap(rules, target, random);
         }
+    }
+
+    // What follows the map takes the layers the rules created and the object layers they wrote as a whole, and the tile layers they wrote over their whole area.
+    for (const std::uint32_t id : result.layers) {
+        if (id >= firstCreatedLayer) {
+            map.recordChange(Map::Change::Kind::Layer, id);
+            continue;
+        }
+
+        const Layer* layer = map.findLayerById(id);
+        int left = 0;
+        int top = 0;
+        int right = layer->width;
+        int bottom = layer->height;
+        for (const Layer::Chunk& chunk : layer->chunks) {
+            left = std::min(left, chunk.x);
+            top = std::min(top, chunk.y);
+            right = std::max(right, chunk.x + chunk.width);
+            bottom = std::max(bottom, chunk.y + chunk.height);
+        }
+
+        map.recordChange(Map::Change::Kind::Cells, id, left, top, right - left, bottom - top);
+    }
+
+    for (const std::uint32_t id : result.objectLayers) {
+        map.recordChange(Map::Change::Kind::Layer, id);
     }
 
     return result;

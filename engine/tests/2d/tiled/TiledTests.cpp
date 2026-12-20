@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include <map>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -9,25 +9,14 @@
 #include <zlib.h>
 #include <zstd.h>
 
-#include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/spatial/CellGrid.hpp"
 #include "haylen/2d/tiled/Map.hpp"
-#include "haylen/2d/tiled/MapRenderer.hpp"
 #include "haylen/2d/tiled/MapWriter.hpp"
 #include "haylen/2d/tiled/ObjectFactories.hpp"
 #include "haylen/2d/tiled/PropertyTypes.hpp"
 #include "haylen/2d/tiled/World.hpp"
-#include "haylen/assets/Manager.hpp"
-#include "haylen/core/SceneManager.hpp"
-#include "haylen/graphics/Image.hpp"
-#include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
-#include "support/DrawingScene.hpp"
-#include "support/EngineFixture.hpp"
-#include "support/Physics2DHelper.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TiledHelper.hpp"
 #include "support/TiledMaps.hpp"
@@ -269,11 +258,11 @@ TEST(MapTest, FindsTheTilesOfImageCollectionsPastTheirTileCount) {
     // Tiled keeps the ids of the tiles removed from a collection unused, so the rock keeps the id 3 in a collection of two tiles.
     haylen::core::Json document = test::TiledMaps::orthogonalMap();
     document["tilesets"][1]["tiles"][1]["id"] = 3;
-    MapRenderer map(Map::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
+    Map map = Map::parse(document, "maps/island.tmj", test::TiledMaps::reader());
 
-    EXPECT_EQ(test::TiledHelper::tileset(map.getMap(), 103).firstGid, 100U);
-    EXPECT_EQ(map.getMap().findTileset(101), nullptr);
-    EXPECT_EQ(map.getMap().findTileset(104), nullptr);
+    EXPECT_EQ(test::TiledHelper::tileset(map, 103).firstGid, 100U);
+    EXPECT_EQ(map.findTileset(101), nullptr);
+    EXPECT_EQ(map.findTileset(104), nullptr);
     map.setTile("inner", 0, 0, 103);
     EXPECT_EQ(map.getTile("inner", 0, 0), 103U);
     EXPECT_THROW(map.setTile("inner", 0, 0, 101), std::invalid_argument);
@@ -409,413 +398,59 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
     }
 }
 
-TEST(MapRendererTest, LoadsDrawsAndAnimatesMaps) {
-    test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    haylen::assets::Manager& assets = fixture.engine().getAssets();
-    const auto data = std::static_pointer_cast<Map>(assets.load("tiled", "maps/island.tmj"));
-    EXPECT_EQ(data->tilesets[0].tileset->texture, assets.texture("maps/images/terrain.png"));
-    EXPECT_TRUE(test::TiledHelper::layer(*data, "sky").texture.isValid());
-    EXPECT_NE(test::TiledHelper::layer(*data, "sky").texture, assets.texture("maps/backgrounds/sky.png")) << "Keyed images stay private.";
+TEST(MapTest, RecordsItsEditsAsChanges) {
+    Map map = Map::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
+    const std::uint32_t ground = test::TiledHelper::layer(map, "ground").id;
+    ASSERT_EQ(map.getRevision(), 0U);
+    ASSERT_TRUE(map.getChangesSince(0).has_value());
+    EXPECT_TRUE(map.getChangesSince(0)->empty());
 
-    MapRenderer map(*data, fixture.engine().getDefaultFont());
-    // clang-format off
-    const auto render = [&](const MapRenderer::View& view) {
-        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-            map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), view);
-        }));
-        fixture.frames(1);
-        return fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
-    };
-    // clang-format on
-
-    // Eleven ground tiles, two decor tiles, one nested tile, three tile objects, eight sky copies, and two glyphs of text with the lines under and through them.
-    const MapRenderer::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
-    const haylen::graphics2d::Renderer2D::Stats all = render(view);
-    EXPECT_EQ(all.sprites, 29U);
-
-    map.setLayerVisible("ground", false);
-    EXPECT_EQ(render(view).sprites, 18U);
-    map.setLayerVisible("ground", true);
-
+    // Each edit of cells records the rectangle it changed, and the visibility of a layer records nothing.
     EXPECT_EQ(map.getTile("ground", 0, 1), 3U);
     map.setTile("ground", 0, 1, 1);
     EXPECT_EQ(map.getTile("ground", 0, 1), 1U);
-    map.setTile("ground", 0, 1, 0);
-    map.update(0.15F);
-    const haylen::graphics2d::Renderer2D::Stats culled = render({.center = {1000.0F, 1000.0F}, .visible = {900.0F, 900.0F, 10.0F, 10.0F}});
-    EXPECT_LT(culled.sprites, all.sprites);
+    map.setLayerVisible("ground", false);
+    EXPECT_FALSE(test::TiledHelper::layer(map, "ground").visible);
+    map.fill("ground", spatial2d::CellGrid(2, 2, 0), 1, 1, 1);
+    const std::optional<std::span<const Map::Change>> edits = map.getChangesSince(0);
+    ASSERT_TRUE(edits.has_value());
+    ASSERT_EQ(edits->size(), 2U);
+    EXPECT_EQ((*edits)[0].revision, 1U);
+    EXPECT_EQ((*edits)[0].kind, Map::Change::Kind::Cells);
+    EXPECT_EQ((*edits)[0].layer, ground);
+    EXPECT_EQ((*edits)[1].column, 1);
+    EXPECT_EQ((*edits)[1].width, 2);
+    EXPECT_EQ(map.getChangesSince(1)->size(), 1U);
 
-    // clang-format off
-    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        map.drawLayer(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "inner", {});
-        map.drawLayer(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "things", {});
-    }));
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    // A layer that joins records itself, and one that leaves records every layer it groups.
+    Layer added{.name = "added", .kind = Layer::Kind::Tile};
+    const std::uint32_t id = map.addLayer(std::move(added)).id;
+    EXPECT_EQ(map.getChangesSince(2)->front().kind, Map::Change::Kind::Layer);
+    EXPECT_EQ(map.getChangesSince(2)->front().layer, id);
+    const std::size_t grouped = test::TiledHelper::layer(map, "group").layers.size();
+    map.removeLayer("group");
+    EXPECT_EQ(map.getChangesSince(3)->size(), grouped + 1);
+    EXPECT_EQ(map.getChangesSince(3)->back().kind, Map::Change::Kind::Removed);
+
+    // A map keeps a bounded list, so what falls further behind builds everything again.
+    for (std::size_t edit = 0; edit < Map::kMaxChanges; ++edit) {
+        map.setTile("ground", 0, 0, 1);
+    }
+
+    EXPECT_FALSE(map.getChangesSince(0).has_value());
+    EXPECT_EQ(map.getChangesSince(map.getRevision() - 1)->size(), 1U);
+    EXPECT_FALSE(map.getChangesSince(map.getRevision() + 1).has_value());
 
     EXPECT_THROW(map.setTile("things", 0, 0, 1), std::invalid_argument);
     EXPECT_THROW(map.setTile("ground", 0, 0, 5000), std::invalid_argument);
     EXPECT_THROW((void)map.getTile("missing", 0, 0), std::invalid_argument);
     EXPECT_THROW(map.setLayerVisible("missing", true), std::invalid_argument);
-    EXPECT_THROW(map.drawLayer(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "missing", {}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load("tiled", "maps/island.tmj", {{"scale", 2}}), std::invalid_argument);
 }
 
-TEST(MapRendererTest, DrawsTheSameMapAgainWithoutAllocating) {
-    test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
-    const MapRenderer::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
-    // clang-format off
-    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), view);
-    }));
-    // clang-format on
-    fixture.frames(3);
-
-    // The sky repeats across the view, and its copies reuse the storage of the frame before.
-    const test::AllocationTracker tracker;
-    fixture.frames(5);
-    EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
-}
-
-TEST(MapRendererTest, BakesTheRegionsOfChangedCellsAgain) {
-    // The ground is 40 cells wide, which makes two regions across, with one tile on the left and none on the right.
-    haylen::core::Json document = test::TiledMaps::orthogonalMap();
-    document["width"] = 40;
-    std::vector<std::uint32_t> ground(120, 0);
-    ground[0] = 5;
-    document["layers"] = haylen::core::Json::array({{{"id", 1}, {"name", "ground"}, {"type", "tilelayer"}, {"width", 40}, {"height", 3}, {"data", ground}}});
-    std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
-    files["content/maps/island.tmj"] = document.dump();
-    test::EngineFixture fixture(files);
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")));
-    // clang-format off
-    const auto sprites = [&](const MapRenderer::View& view, bool ysort) {
-        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-            map.drawLayer(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "ground", view, {.ysort = ysort});
-        }));
-        fixture.frames(1);
-        EXPECT_EQ(fixture.engine().getError(), nullptr);
-        return fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
-    };
-    // clang-format on
-
-    // A tile in an empty region makes a region that culling finds, and emptying it again removes the region, in both kinds of cache.
-    const MapRenderer::View right{.center = {570.0F, 24.0F}, .visible = {520.0F, 0.0F, 100.0F, 48.0F}};
-    for (const bool ysort : {false, true}) {
-        EXPECT_EQ(sprites({}, ysort), 1U);
-        map.setTile("ground", 35, 2, 5);
-        EXPECT_EQ(sprites({}, ysort), 2U);
-        EXPECT_EQ(sprites(right, ysort), 1U);
-        map.setTile("ground", 1, 0, 5);
-        EXPECT_EQ(sprites({}, ysort), 3U);
-        map.setTile("ground", 35, 2, 0);
-        EXPECT_EQ(sprites(right, ysort), 0U);
-        map.setTile("ground", 1, 0, 0);
-        EXPECT_EQ(sprites({}, ysort), 1U);
-    }
-}
-
-TEST(MapRendererTest, PlacesMapsAtAWorldOffset) {
-    test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
-    // clang-format off
-    const auto render = [&](const MapRenderer::View& view, haylen::math::Vec2 offset) {
-        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-            map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), view, {.offset = offset});
-        }));
-        fixture.frames(1);
-        return fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
-    };
-    // clang-format on
-
-    // A map moved by an offset draws the same way when the view moves with it, parallax included, and its tiles leave the view it left.
-    const MapRenderer::View home{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
-    const MapRenderer::View away{.center = {1032.0F, 24.0F}, .visible = {1000.0F, 0.0F, 64.0F, 48.0F}};
-    const std::size_t all = render(home, {});
-    EXPECT_EQ(all, 29U);
-    EXPECT_EQ(render(away, {1000.0F, 0.0F}), all);
-    EXPECT_LT(render(home, {1000.0F, 0.0F}), 16U);
-}
-
-TEST(MapRendererTest, SortsRowsAndObjectsByTheYTheyStandOn) {
-    test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
-    const haylen::graphics::Texture unit = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
-
-    // clang-format off
-    const auto switches = [&](haylen::graphics2d::Renderer2D::SortMode mode, bool ysort, float standing) {
-        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&, mode, ysort, standing](haylen::core::Engine& engine) {
-            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
-            renderer.beginWorld(haylen::graphics2d::Camera{}, {.sort = mode});
-            map.drawLayer(renderer, "ground", {}, {.ysort = ysort});
-            renderer.draw({.texture = unit, .position = {8.0F, standing}, .order = {.depth = standing}});
-        }));
-        fixture.frames(1);
-        return fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().textureSwitches;
-    };
-    // clang-format on
-
-    // The ground rows stand on 16, 32 and 48, so a unit between two rows splits the terrain draws, and one below the map comes last.
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Depth, true, 24.0F), 3U);
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Depth, true, 100.0F), 2U);
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Depth, false, 24.0F), 2U);
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Y, true, 40.0F), 3U);
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Y, true, 100.0F), 2U);
-
-    // Tile objects and text stand on their bottom edge.
-    // clang-format off
-    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
-        map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}}, {.ysort = true});
-    }));
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 29U);
-}
-
-TEST(MapRendererTest, DrawsObliqueMapsWithLayerBlendModes) {
-    std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
-    files["content/maps/island.tmj"] = test::TiledMaps::obliqueMap().dump();
-    test::EngineFixture fixture(files);
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
-
-    // clang-format off
-    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {});
-    }));
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
-    // Eleven ground tiles, two decor tiles, one nested tile, three tile objects and two glyphs with their two lines, with the sky hidden.
-    EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 21U);
-}
-
-TEST(MapRendererTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
-    std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
-    haylen::core::Json oblique = test::TiledMaps::obliqueMap();
-    for (haylen::core::Json& layer : oblique["layers"]) {
-        if (layer.value("name", std::string{}) == "decor") {
-            layer["mode"] = "overlay";
-        }
-    }
-
-    files["content/maps/island.tmj"] = oblique.dump();
-    test::EngineFixture fixture(files);
-    MapRenderer map(*std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj")), fixture.engine().getDefaultFont());
-
-    // clang-format off
-    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        map.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {});
-    }));
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
-    const haylen::graphics2d::Renderer2D::Stats stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
-    EXPECT_EQ(stats.sprites, 21U);
-
-    // The decor renders into a group, the map draws offscreen up to it, copies what it drew below and goes on, before it reaches the pass of the screen that the composer opens.
-    EXPECT_EQ(stats.passes, 4U);
-    const haylen::core::Json written = MapWriter::write(map.getMap(), "maps/island.tmj");
-    for (const haylen::core::Json& layer : written["layers"]) {
-        if (layer.value("name", std::string{}) == "decor") {
-            EXPECT_EQ(layer.value("mode", std::string{}), "overlay");
-        }
-    }
-}
-
-TEST(MapRendererTest, RejectsDrawingWhatItCannotPlace) {
-    test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    const auto data = std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj"));
-
-    MapRenderer textless(*data);
-    std::string error;
-    // clang-format off
-    fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-
-        try {
-            textless.drawLayer(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "things", {});
-        } catch (const std::logic_error& failure) {
-            error = failure.what();
-        }
-
-        try {
-            textless.drawLayer(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), "sky", {});
-        } catch (const std::invalid_argument& failure) {
-            error += failure.what();
-        }
-    }));
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_NE(error.find("needs a font"), std::string::npos);
-    EXPECT_NE(error.find("visible area"), std::string::npos);
-}
-
-TEST(MapRendererTest, BuildsCollisionBodies) {
-    test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    const auto data = std::static_pointer_cast<Map>(fixture.engine().getAssets().load("tiled", "maps/island.tmj"));
-    MapRenderer map(*data);
-    haylen::physics2d::World world({.gravity = {}});
-
-    // Each tile layer that collides keeps a body, empty or not, and the object layer adds one more.
-    const std::vector<haylen::physics2d::Body> bodies = map.buildCollision(world);
-    ASSERT_EQ(bodies.size(), 5U);
-    EXPECT_TRUE(bodies[1].getShapes().empty());
-
-    // Solid cells that touch merge into one chain loop, which gives two single cells on the first row and a single cell and a pair on the last row.
-    const std::vector<haylen::physics2d::Shape::Outline> outlines = bodies[0].getOutlines();
-    ASSERT_EQ(outlines.size(), 4U);
-
-    for (const haylen::physics2d::Shape::Outline& outline : outlines) {
-        EXPECT_TRUE(outline.closed);
-        EXPECT_EQ(outline.points.size(), 4U);
-        EXPECT_GT(haylen::math::Geometry2D::signedArea(outline.points), 0.0F);
-    }
-
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({24.0F, -10.0F}, {24.0F, 30.0F})).point.y, 0.0F, 0.01F);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({70.0F, 40.0F}, {30.0F, 40.0F})).point.x, 64.0F, 0.01F);
-    EXPECT_FALSE(world.raycast({20.0F, 40.0F}, {28.0F, 40.0F}).has_value());
-
-    const std::vector<haylen::physics2d::Shape> zone = world.queryPoint({-4.0F, 4.0F});
-    ASSERT_EQ(zone.size(), 1U);
-    EXPECT_TRUE(zone.front().isSensor());
-    EXPECT_GE(bodies[3].getShapes().size(), 5U);
-}
-
-TEST(MapRendererTest, TracesTileCollisionAgainAfterSetTile) {
-    // A tileset of a slope and a one-way ledge joins the terrain tiles.
-    haylen::core::Json document = test::TiledMaps::orthogonalMap();
-    // clang-format off
-    document["tilesets"].push_back(haylen::core::Json::parse(R"({"firstgid": 200, "name": "shapes", "tilewidth": 16, "tileheight": 16, "tilecount": 2, "columns": 0, "tiles": [
-        {"id": 0, "image": "props/rock.png", "imagewidth": 16, "imageheight": 16, "objectgroup": {"objects": [{"id": 1, "x": 0, "y": 0, "polygon": [{"x": 0, "y": 16}, {"x": 16, "y": 0}, {"x": 16, "y": 16}]}]}},
-        {"id": 1, "image": "props/rock.png", "imagewidth": 16, "imageheight": 16, "objectgroup": {"objects": [{"id": 1, "x": 0, "y": 0, "width": 16, "height": 4, "properties": [{"name": "oneWay", "type": "bool", "value": true}]}]}}
-    ]})"));
-    // clang-format on
-    MapRenderer map(Map::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
-    haylen::physics2d::World world({.gravity = {}});
-    const haylen::physics2d::Body ground = map.buildCollision(world).front();
-    ASSERT_EQ(ground.getOutlines().size(), 4U);
-
-    // Filling the gap of the last row joins its cells into one loop, and clearing a cell of the first row takes its loop away.
-    map.setTile("ground", 1, 2, 5);
-    EXPECT_EQ(ground.getOutlines().size(), 3U);
-    map.setTile("ground", 1, 0, 0);
-    EXPECT_EQ(ground.getOutlines().size(), 2U);
-    EXPECT_FALSE(world.raycast({24.0F, -10.0F}, {24.0F, 15.0F}).has_value());
-
-    // A slope that stands on the last row merges into its loop, and a one-way ledge stays a shape of its own.
-    map.setTile("ground", 1, 1, 200);
-    EXPECT_EQ(ground.getOutlines().size(), 2U);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({31.0F, 2.0F}, {31.0F, 40.0F})).point.y, 17.0F, 0.01F);
-    map.setTile("ground", 0, 0, 201);
-    const std::vector<haylen::physics2d::Shape> ledge = world.queryPoint({8.0F, 2.0F});
-    ASSERT_EQ(ledge.size(), 1U);
-    EXPECT_NEAR(ledge.front().getOneWay().value_or(haylen::math::Vec2{}).y, -1.0F, 1e-4F);
-
-    // Once the world is gone the map still changes its tiles.
-    std::optional<haylen::physics2d::World> gone(std::in_place);
-    (void)map.buildCollision(*gone);
-    gone.reset();
-    map.setTile("ground", 0, 0, 0);
-    EXPECT_EQ(map.getTile("ground", 0, 0), 0U);
-}
-
-TEST(MapRendererTest, BuildsObliqueAndCapsuleCollision) {
-    MapRenderer map(Map::parse(test::TiledMaps::obliqueMap(), "maps/oblique.tmj", test::TiledMaps::reader()));
-    haylen::physics2d::World world({.gravity = {}});
-    ASSERT_EQ(map.buildCollision(world).size(), 5U);
-
-    // The solid tile in the second column of the first row hangs from the skewed corner of the cell below it.
-    EXPECT_FALSE(world.queryPoint({26.0F, 18.0F}).empty());
-    EXPECT_TRUE(world.queryPoint({18.0F, 2.0F}).empty());
-
-    // The capsule keeps its round caps under the shear.
-    EXPECT_FALSE(world.queryPoint(map.getMap().objectToWorld({120.0F, 5.0F})).empty());
-    EXPECT_FALSE(world.queryPoint(map.getMap().objectToWorld({101.0F, 5.0F})).empty());
-    EXPECT_TRUE(world.queryPoint(map.getMap().objectToWorld({100.5F, 0.5F})).empty());
-
-    haylen::core::Json upright = test::TiledMaps::orthogonalMap();
-    upright["layers"][4]["objects"] = haylen::core::Json::parse(R"([{"id": 1, "type": "collision", "x": 100, "y": 0, "width": 10, "height": 40, "capsule": true}, {"id": 2, "type": "collision", "x": 200, "y": 0, "width": 12, "height": 12, "capsule": true}])");
-    MapRenderer straight(Map::parse(upright, "maps/upright.tmj", test::TiledMaps::reader()));
-    haylen::physics2d::World other({.gravity = {}});
-    (void)straight.buildCollision(other);
-    EXPECT_FALSE(other.queryPoint({105.0F, 1.0F}).empty());
-    EXPECT_FALSE(other.queryPoint({105.0F, 39.0F}).empty());
-    EXPECT_TRUE(other.queryPoint({100.5F, 0.5F}).empty());
-    EXPECT_FALSE(other.queryPoint({206.0F, 6.0F}).empty());
-    EXPECT_TRUE(other.queryPoint({200.5F, 0.5F}).empty());
-}
-
-TEST(MapRendererTest, PlacesTileObjectCollisionLikeTheirImagesAndReadsLayerFilters) {
-    // The tree tileset aligns its objects by their bottom center, so the tree at 16, 48 covers 8 to 24 across and 16 to 48 down.
-    haylen::core::Json document = test::TiledMaps::orthogonalMap();
-    document["layers"][4]["objects"] = haylen::core::Json::parse(R"([{"id": 1, "type": "collision", "x": 16, "y": 48, "width": 16, "height": 32, "gid": 100}])");
-    document["layers"][4]["properties"] = haylen::core::Json::parse(R"([{"name": "category", "type": "int", "value": 4}, {"name": "mask", "type": "int", "value": 6}])");
-    MapRenderer map(Map::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
-    haylen::physics2d::World world({.gravity = {}});
-    const std::vector<haylen::physics2d::Body> bodies = map.buildCollision(world);
-    ASSERT_EQ(bodies.size(), 5U);
-
-    const haylen::physics2d::CollisionFilter probe{.category = 2};
-    const std::vector<haylen::physics2d::Shape> tree = world.queryPoint({10.0F, 24.0F}, probe);
-    ASSERT_EQ(tree.size(), 1U);
-    EXPECT_EQ(tree.front().getFilter().category, 4U);
-    EXPECT_EQ(tree.front().getFilter().mask, 6U);
-    EXPECT_TRUE(world.queryPoint({28.0F, 24.0F}, probe).empty());
-    EXPECT_EQ(bodies[0].getShapes().front().getFilter().category, 1U);
-
-    // Collision bits are integers of at least 0, which a negative mask is not.
-    document["layers"][4]["properties"][1]["value"] = -1;
-    MapRenderer negative(Map::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
-    haylen::physics2d::World other({.gravity = {}});
-    try {
-        (void)negative.buildCollision(other);
-        FAIL() << "The negative mask was accepted.";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string(error.what()), "The collision property \"mask\" of the Tiled layer \"things\" needs an integer of at least 0.");
-    }
-}
-
-TEST(MapRendererTest, ScalesTheOffsetsAndCollisionShapesOfGridSizedTiles) {
-    // Tiles painted at 32 pixels draw on a grid of 16, so their offset of 8 pixels moves them by 4 and their collision shapes shrink with them, as Tiled draws them.
-    // clang-format off
-    const haylen::core::Json document = haylen::core::Json::parse(R"({
-        "type": "map", "orientation": "orthogonal", "renderorder": "right-down", "width": 3, "height": 2, "tilewidth": 16, "tileheight": 16, "infinite": false,
-        "tilesets": [{"firstgid": 1, "name": "painted", "tilewidth": 32, "tileheight": 32, "tilecount": 2, "columns": 2, "image": "images/painted.png", "imagewidth": 64, "imageheight": 32,
-            "tilerendersize": "grid", "tileoffset": {"x": 8, "y": 0}, "tiles": [
-                {"id": 0, "objectgroup": {"objects": [{"id": 1, "x": 0, "y": 0, "width": 32, "height": 32}]}},
-                {"id": 1, "objectgroup": {"objects": [{"id": 1, "x": 0, "y": 16, "width": 32, "height": 16}]}}
-            ]}],
-        "layers": [{"id": 1, "name": "ground", "type": "tilelayer", "width": 3, "height": 2, "data": [1, 1, 0, 0, 0, 2]}]
-    })");
-    // clang-format on
-    MapRenderer map(Map::parse(document, "maps/painted.tmj", test::TiledMaps::reader()));
-    haylen::physics2d::World world({.gravity = {}});
-    const haylen::physics2d::Body ground = map.buildCollision(world).front();
-
-    // The two full tiles of the first row fill their cells and merge into one loop, and the half tile covers the lower half of its cell.
-    EXPECT_EQ(ground.getOutlines().size(), 2U);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({-10.0F, 8.0F}, {50.0F, 8.0F})).point.x, 4.0F, 0.01F);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({50.0F, 8.0F}, {-10.0F, 8.0F})).point.x, 36.0F, 0.01F);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({44.0F, 17.0F}, {44.0F, 40.0F})).point.y, 24.0F, 0.01F);
-    EXPECT_NEAR(test::Physics2DHelper::requireHit(world.raycast({60.0F, 28.0F}, {30.0F, 28.0F})).point.x, 52.0F, 0.01F);
-}
-
-TEST(MapRendererTest, SpawnsObjectsThroughFactories) {
+TEST(MapTest, SpawnsObjectsThroughFactories) {
     haylen::core::Json document = test::TiledMaps::orthogonalMap();
     document["layers"][6]["layers"].push_back(haylen::core::Json::parse(R"({"id": 9, "name": "camp", "type": "objectgroup", "offsetx": 10, "offsety": 20, "objects": [{"id": 20, "type": "player", "x": 1, "y": 2}]})"));
-    const MapRenderer map(Map::parse(document, "maps/island.tmj", test::TiledMaps::reader()));
+    const Map map = Map::parse(document, "maps/island.tmj", test::TiledMaps::reader());
 
     std::vector<std::pair<std::string, haylen::math::Vec2>> spawned;
     ObjectFactories factories;

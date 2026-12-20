@@ -58,6 +58,7 @@ end
 
 function Properties:enter()
     self.map = MapTest.loadMap('tiled/maps/properties.tmj')
+    self.renderer = graphics2d.newTileMapRenderer(self.map)
     local map = self.map
     local owners = {
         {id = 'map', text = string.format('The map, of the class "%s"', map.type), properties = map.properties, types = map.propertyTypes},
@@ -110,7 +111,7 @@ end
 -- The haunted zone draws as the drifting mist of the color its property names, the guard as a character standing on its point, and the treasure as the chest of its tile, each named in a pill.
 function Properties:draw(area)
     local map = self.map
-    map:draw(self.camera)
+    self.renderer:draw(self.camera)
     MapTest.frameMap(map.pixelBounds)
     local unit = graphics2d.canvasUnitSize()
     for _, object in ipairs(self.objects) do

@@ -1,6 +1,6 @@
 # 📖 `haylen.tiled`
 
-The module `haylen.tiled` plays maps made with the [Tiled](https://www.mapeditor.org) map editor. Use it whenever a level is designed in Tiled, or when a game builds a Tiled map in code. The [Tiled guide](../2d/tiled.md) explains how to author maps, which features of Tiled work, and how drawing, collision, spawning, automapping and worlds fit together.
+The module `haylen.tiled` reads and edits maps made with the [Tiled](https://www.mapeditor.org) map editor. Use it whenever a level is designed in Tiled, or when a game builds a Tiled map in code. A [`TileMapRenderer2D`](graphics2d.md#tilemaprenderer2d) of `haylen.graphics2d` draws a map, and [`world:addTileCollision`](physics2d.md#worldaddtilecollisionmap-options) of `haylen.physics2d` gives it collision. The [Tiled guide](../2d/tiled.md) explains how to author maps, which features of Tiled work, and how drawing, collision, spawning, automapping and worlds fit together.
 
 ```lua
 local tiled = require('haylen.tiled')
@@ -12,7 +12,7 @@ Maps, worlds and automapping rules are assets of [`haylen.assets`](assets.md):
 
 | Asset type | Files | What it loads |
 | --- | --- | --- |
-| `tiled` | `.tmj` | A [`Map`](#map), the data of one map with its tilesets, templates and images. |
+| `tiled` | `.tmj` | A [`MapAsset`](#mapasset), the data of one map with its tilesets, templates and images. |
 | `tiledWorld` | `.world` | A plain list of the maps of a world. |
 | `tiledRules` | None, so pass the type by name | An [`AutoMapper`](#automapper), the rules of [automapping](#automapping). |
 
@@ -41,7 +41,7 @@ async.spawn(function()
         log.error(failure)
         return
     end
-    map = tiled.newMapRenderer(data)
+    map = tiled.newMap(data)
 end)
 ```
 
@@ -59,7 +59,7 @@ These errors can happen:
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj', nil, {project = 'maps/game.tiled-project', filter = 'linear'}))
+local map = tiled.newMap(assets.load('maps/island.tmj', nil, {project = 'maps/game.tiled-project', filter = 'linear'}))
 print(map.properties.difficulty)
 ```
 
@@ -86,9 +86,9 @@ end
 
 ## Functions
 
-### tiled.newMapRenderer(asset)
+### tiled.newMap(asset)
 
-Creates a playable [`MapRenderer`](#maprenderer) from a loaded [`Map`](#map). The playable map owns its own copy of the data. So changes such as `map:setTile` never touch the cached asset, and several maps made from one asset are independent.
+Creates a [`Map`](#map) from a loaded [`MapAsset`](#mapasset), which the app reads and edits. The map owns its own copy of the data. So edits such as `map:setTile` never touch the cached asset, and several maps made from one asset are independent. A [`TileMapRenderer2D`](graphics2d.md#tilemaprenderer2d) draws it, and [`world:addTileCollision`](physics2d.md#worldaddtilecollisionmap-options) gives it collision, and both follow its edits.
 
 ```lua
 local assets = require('haylen.assets')
@@ -96,25 +96,26 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
+local renderer = graphics2d.newTileMapRenderer(map)
 local camera = graphics2d.newCamera()
 camera.limits = map.pixelBounds
 camera:snapTo(map.pixelBounds.width / 2, map.pixelBounds.height / 2)
 
 scene.push({
     update = function(self, dt)
-        map:update(dt)
+        renderer:update(dt)
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        map:draw(camera)
+        renderer:draw(camera)
     end,
 })
 ```
 
 ### tiled.newMap(options)
 
-Creates an empty [`Map`](#map) for a map that code builds, such as a generated dungeon. The function `tiled.newMapRenderer` makes it playable, and the methods of [Building maps at run time](#building-maps-at-run-time) give it tilesets, layers and cells. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
+Creates an empty [`Map`](#map) for a map that code builds, such as a generated dungeon. The methods of [Building maps at run time](#building-maps-at-run-time) give it tilesets, layers and cells. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -137,7 +138,7 @@ These errors can happen:
 ```lua
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({width = 64, height = 40, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = 64, height = 40, tileWidth = 16, tileHeight = 16})
 print(map.width, map.pixelBounds.width) -- 64 1024.0
 ```
 
@@ -149,7 +150,7 @@ Returns the global tile id `gid` without its [flip flags](#flip-flags), which is
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local gid = map:tile('ground', 2, 2)
 local flipHorizontal = (gid & tiled.flipHorizontal) ~= 0
 print(tiled.tileId(gid), flipHorizontal, gid & tiled.flagMask)
@@ -172,22 +173,22 @@ Tiled stores the flips of a tile in the high bits of its global tile id. The mod
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local gid = map:tile('ground', 4, 4)
 -- Turns the tile by 90 degrees clockwise: a diagonal flip, then a horizontal one.
 map:setTile('ground', 4, 4, tiled.tileId(gid) | tiled.flipDiagonal | tiled.flipHorizontal)
 print(tiled.rotateHexagonal == 0x10000000)
 ```
 
-## Map
+## MapAsset
 
-A `Map`, named `haylen.Map` in messages, is the data of a map. Loading a `.tmj` file gives one, and so does `tiled.newMap`. Make it playable with [`tiled.newMapRenderer`](#tilednewmaprendererasset). It is cached by path like any asset, so two loads of the same map compare equal with `==`.
+A `MapAsset`, named `haylen.MapAsset` in messages, is the data of a loaded map. Loading a `.tmj` file gives one. Make a [`Map`](#map) of it with [`tiled.newMap`](#tilednewmapasset) to read, edit, draw and collide with the map. It is cached by path like any asset, so two loads of the same map compare equal with `==`.
 
-### Map properties
+### MapAsset properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `path` | string | read | The path of the map inside the content folder, or an empty string for a map made with `tiled.newMap`. |
+| `path` | string | read | The path of the map inside the content folder. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -215,24 +216,24 @@ for _, ruleMap in ipairs(rules.ruleMaps) do
 end
 ```
 
-## MapRenderer
+## Map
 
-A `MapRenderer`, named `haylen.MapRenderer` in messages, is a playable map. The function [`tiled.newMapRenderer`](#tilednewmaprendererasset) makes one. It has many methods, which the sections after this one describe by topic:
+A `Map`, named `haylen.Map` in messages, is a map that the app reads and edits. The function [`tiled.newMap`](#tilednewmapasset) makes one from a loaded asset or empty. Two maps compare equal with `==` only when they are the same map. It has many methods, which the sections after this one describe by topic:
 
 | Topic | Methods |
 | --- | --- |
-| [Drawing](#drawing) | [`map:draw`](#mapdrawcamera-options), [`map:drawLayer`](#mapdrawlayername-camera-options), [`map:update`](#mapupdatedt) and [`map:setLayerVisible`](#mapsetlayervisiblename-visible) |
 | [Cells and tiles](#cells-and-tiles) | [`map:tile`](#maptilelayer-column-row), [`map:setTile`](#mapsettilelayer-column-row-gid), [`map:cellToWorld`](#mapcelltoworldcolumn-row), [`map:worldToCell`](#mapworldtocellx-y), [`map:objectToWorld`](#mapobjecttoworldx-y), [`map:tileInfo`](#maptileinfogid) and [`map:tilesets`](#maptilesets) |
-| [Layers and objects](#layers-and-objects) | [`map:layer`](#maplayername), [`map:layers`](#maplayers), [`map:objects`](#mapobjectslayer) and [`map:spawn`](#mapspawnfactories-layer) |
-| [Collision, ray casts and outlines](#collision-ray-casts-and-outlines) | [`map:buildCollision`](#mapbuildcollisionworld), [`map:raycastTiles`](#mapraycasttileslayer-x1-y1-x2-y2-solid), [`map:raycastObjects`](#mapraycastobjectslayer-x1-y1-x2-y2) and [`map:objectOutlines`](#mapobjectoutlineslayer) |
+| [Layers and objects](#layers-and-objects) | [`map:layer`](#maplayername), [`map:layers`](#maplayers), [`map:objects`](#mapobjectslayer), [`map:spawn`](#mapspawnfactories-layer) and [`map:setLayerVisible`](#mapsetlayervisiblename-visible) |
+| [Ray casts and outlines](#ray-casts-and-outlines) | [`map:raycastTiles`](#mapraycasttileslayer-x1-y1-x2-y2-solid), [`map:raycastObjects`](#mapraycastobjectslayer-x1-y1-x2-y2) and [`map:objectOutlines`](#mapobjectoutlineslayer) |
+| [Revisions](#revisions) | [`map.revision`](#map-properties) and [`map:changesSince`](#mapchangessincerevision) |
 | [Building maps at run time](#building-maps-at-run-time) | [`map:addTileset`](#mapaddtilesetoptions), [`map:addLayer`](#mapaddlayeroptions), [`map:removeLayer`](#mapremovelayername), [`map:fill`](#mapfilllayer-grid-firstgid-column-row), [`map:setChunk`](#mapsetchunklayer-column-row-grid-firstgid), [`map:removeChunk`](#mapremovechunklayer-column-row), [`map:paintTerrain`](#mappaintterrainlayer-wangset-column-row-color) and [`map:toJson`](#maptojsonpath) |
 | [Automapping](#automapping) | [`map:automap`](#mapautomaprules-options) |
 
-### MapRenderer properties
+### Map properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `path` | string | read | The path of the map inside the content folder. |
+| `path` | string | read | The path of the map inside the content folder, or an empty string for an empty map that `tiled.newMap` made. |
 | `width`, `height` | integer | read | The size of the map in cells. |
 | `tileWidth`, `tileHeight` | number | read | The size of a cell of the grid in pixels. |
 | `pixelBounds` | Rect | read | The world area that the grid covers. On oblique maps with a negative skew it starts left of or above 0. |
@@ -248,12 +249,13 @@ A `MapRenderer`, named `haylen.MapRenderer` in messages, is a playable map. The 
 | `type` | string | read | The class of the map. |
 | `properties` | table | read | The custom properties of the map, as [custom properties](#custom-properties) describes. |
 | `propertyTypes` | table | read | The custom property type names of the map properties. |
+| `revision` | integer | read | The number of edits the map went through, as [revisions](#revisions) describe. |
 
 ```lua
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 print(map.path, map.width, map.height, map.tileWidth, map.orientation, map.type)
 print(map.infinite, map.renderOrder, map.hexSideLength, map.staggerX, map.staggerEven, map.parallaxOrigin.x, map.skewX, map.skewY)
 print(map.backgroundColor, map.pixelBounds.width)
@@ -276,7 +278,7 @@ Every table that has `properties` also has `propertyTypes`. It maps a property n
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 for name, value in pairs(map.properties) do
     print(name, value, map.propertyTypes[name])
 end
@@ -286,126 +288,6 @@ if loot then
         print(index, item)
     end
 end
-```
-
-## Drawing
-
-### Drawing rules
-
-The methods `map:draw` and `map:drawLayer` follow these rules:
-
-- **Tile layers** bake into static batches, in regions of 32 by 32 cells, the first time they draw. When a camera is given, only the regions inside the area that the active canvas shows are drawn. That is the visible area around the camera on a world canvas, and the size of the target around it on a render target canvas. The method `map:setTile` bakes only the region of its cell again, on the next draw. Animated tiles are drawn every frame, with the frame that matches the time of the map.
-- **Object layers** draw their visible tile objects and text objects. Other shapes are data for the app and for collision. Objects sort by their y position, unless the draw order of the layer is `index`. Tile objects are placed by the object alignment of their tileset, which is bottom-left by default, or bottom-center on isometric maps.
-- **Text objects** use the default font of the engine, with their size, color, wrapping, alignment, rotation, opacity, bold, italic, underline and strikeout. Their font family names a font that the map renderer does not hold, and their kerning stays on.
-- **Image layers** draw their image at the offset of the layer. A layer that repeats on an axis covers the visible area of the camera, so it needs a camera. Without one, drawing raises `Repeated image layers need the visible area of the view.`.
-- **Parallax**: A layer with a parallax factor other than 1 shifts by the distance between the camera position and the parallax origin of the map, times one minus the factor. On a map drawn with an offset, the parallax origin moves with the map.
-- **Order and blends**: Every layer draws with the draw order given to `map:draw` or `map:drawLayer`, with the blend replaced by the blend mode of the layer. Later map layers cover earlier ones, because they draw later. A layer whose blend mode mixes with the colors below it draws into a [group](graphics2d.md#graphics2dbegingroupoptions), which works only in a canvas without ambient light. In a lit canvas, such a layer raises `A group that blends with what lies below draws in a canvas without ambient light.`.
-- **Y sorting**: With the option `ysort`, tile layers bake and draw row by row, where a row is the cells that stand on the same y. That is a row of an orthogonal map and a diagonal of an isometric one. Object layers draw object by object. Every row and every object takes as its depth the y it stands on, the bottom of its cells or of its object. It also sorts by that y in canvases that sort by `'y'`. So entities drawn in the same layer of a canvas that sorts by y or by depth pass behind and in front of trees, walls and other map objects.
-- **Placement**: The options `x` and `y` place the origin of the map in the world, so several maps share one camera. Culling, parallax and repeated images follow the placed map.
-
-### map:draw(camera, options)
-
-Draws every visible layer of the map, in map order, into the active canvas, as the [drawing rules](#drawing-rules) describe.
-
-The argument `camera` is optional. With it, parallax layers follow its position, and culling and repeated images use the area that the active canvas shows. Without it, nothing is culled, and parallax layers shift as if the camera stood at the world origin.
-
-The table `options` is optional. It takes the [draw order](graphics2d.md#draw-order) keys `layer`, `depth`, `sortOffset`, `visibility` and `blend` of `haylen.graphics2d`, where each layer replaces `blend` with its own blend mode. It also takes `x` and `y`, the world position of the origin of the map, 0 by default, and `ysort`, which draws tile and object layers sorted by the y they stand on. Another key raises `Unknown option "<key>".`.
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-local tiled = require('haylen.tiled')
-
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        map:draw(camera, {layer = 0, x = 0, y = 0})
-    end,
-})
-```
-
-### map:drawLayer(name, camera, options)
-
-Draws one layer, with the children of a group layer. The layer keeps the offset, parallax, tint and visibility that it inherits from the groups above it. The arguments `camera` and `options` work as in `map:draw`. Drawing layers one by one lets the app place its own sprites between them. An unknown name raises `The map has no layer named "<name>".`.
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-local tiled = require('haylen.tiled')
-
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
-local camera = graphics2d.newCamera()
-local hero = graphics2d.newSprite(assets.texture('sprites/knight/idle.png'), {source = {0, 0, 192, 192}, x = 800, y = 600, layer = 1})
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        map:drawLayer('ground', camera, {layer = 0})
-        hero:draw()
-        map:drawLayer('decorations', camera, {layer = 2})
-    end,
-})
-```
-
-With `ysort`, a layer of trees and walls shares one layer with the entities, and every entity sorts among its rows by its feet:
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-local tiled = require('haylen.tiled')
-
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
-local camera = graphics2d.newCamera()
-local hero = graphics2d.newSprite(assets.texture('sprites/knight/idle.png'), {source = {0, 0, 192, 192}, x = 800, y = 600, pivotY = 0.7, sortOffset = 50, layer = 1})
-
-scene.push({
-    update = function(self, dt)
-        hero.y = 600 + math.sin(os.clock()) * 200
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera, {sort = 'y'})
-        map:drawLayer('ground', camera, {layer = 0})
-        map:drawLayer('decorations', camera, {layer = 1, ysort = true})
-        hero:draw()
-    end,
-})
-```
-
-### map:update(dt)
-
-Moves the time of animated tiles on by `dt` seconds. Call it from the `update` callback of a scene.
-
-```lua
-local assets = require('haylen.assets')
-local scene = require('haylen.scene')
-local tiled = require('haylen.tiled')
-
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
-
-scene.push({
-    update = function(self, dt)
-        map:update(dt)
-    end,
-})
-```
-
-### map:setLayerVisible(name, visible)
-
-Shows or hides a layer. Hiding a group also hides its children. An unknown name raises `The map has no layer named "<name>".`.
-
-```lua
-local assets = require('haylen.assets')
-local tiled = require('haylen.tiled')
-
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
-map:setLayerVisible('shadow', false)
-print(map:layer('shadow').visible) -- false
 ```
 
 ## Cells and tiles
@@ -420,14 +302,14 @@ Returns the global tile id at a cell of the tile layer `layer`, with its flip fl
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local gid = map:tile('path', 10, 12)
 print(gid ~= 0 and 'On the path.' or 'Off the path.')
 ```
 
 ### map:setTile(layer, column, row, gid)
 
-Replaces the tile at a cell. The argument `gid` is a global tile id, optionally with flip flags added, and 0 empties the cell. The region of the cell bakes again on the next draw. The collision that [`map:buildCollision`](#mapbuildcollisionworld) built for the layer follows the cell.
+Replaces the tile at a cell. The argument `gid` is a global tile id, optionally with flip flags added, and 0 empties the cell. The [renderers](graphics2d.md#tilemaprenderer2d) and the [collision](physics2d.md#tilecollision2d) of the map follow the cell, as [revisions](#revisions) describe.
 
 These errors can happen:
 
@@ -439,7 +321,7 @@ These errors can happen:
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local gid = map:tile('ground', 10, 10)
 if gid ~= 0 then
     map:setTile('ground', 11, 10, gid)
@@ -456,7 +338,7 @@ Returns the world position `x, y` of a cell. That is its top-left corner, or the
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local x, y = map:cellToWorld(3, 2)
 print(x, y) -- 192.0 128.0
 ```
@@ -472,13 +354,14 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
+local renderer = graphics2d.newTileMapRenderer(map)
 local camera = graphics2d.newCamera()
 
 scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
-        map:draw(camera)
+        renderer:draw(camera)
         local worldX, worldY = camera:screenToWorld(input.mousePosition())
         local column, row = map:worldToCell(worldX, worldY)
         local cellX, cellY = map:cellToWorld(column, row)
@@ -497,14 +380,15 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
+local renderer = graphics2d.newTileMapRenderer(map)
 local camera = graphics2d.newCamera()
 local start = map:objects('gameplay')[1]
 
 scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
-        map:draw(camera)
+        renderer:draw(camera)
         local spawnX, spawnY = map:objectToWorld(start.x, start.y)
         graphics2d.drawCircle(spawnX, spawnY, 6, '#FFFF4040', {layer = 1})
     end,
@@ -533,7 +417,7 @@ Describes a global tile id. It returns `nil` for 0 and for an id that no tileset
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local info = map:tileInfo(map:tile('ground', 3, 3))
 if info then
     print(info.tileset, info.id, info.type, info.probability, #info.collision, #info.animation, tostring(info.properties.water))
@@ -572,7 +456,7 @@ Each Wang set has `name`, `type`, its class, `kind`, which is `'corner'`, `'edge
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 for _, tileset in ipairs(map:tilesets()) do
     print(tileset.name, tileset.firstGid, tileset.tileCount, tileset.margin, tileset.spacing, tileset.objectAlignment, tileset.imageSize.x, #tileset.wangSets)
     for _, set in ipairs(tileset.wangSets) do
@@ -593,7 +477,7 @@ Returns a table that describes the layer `name`, searching group layers depth fi
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local ground = map:layer('ground')
 print(ground.width, ground.height, ground.properties.collision)
 for _, chunk in ipairs(ground.chunks) do
@@ -633,7 +517,7 @@ Returns the list of the top-level layers as layer tables. Group layers hold thei
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 for _, layer in ipairs(map:layers()) do
     print(layer.name, layer.kind, layer.blend, layer.opacity)
 end
@@ -664,7 +548,7 @@ Returns the objects of the object layer `layer`, or of every object layer in map
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 for _, object in ipairs(map:objects()) do
     if object.shape == 'polygon' then
         print(object.name, #object.points)
@@ -690,7 +574,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local warrior = assets.texture('sprites/knight/idle.png')
 
 local entities = map:spawn({
@@ -705,40 +589,20 @@ local regions = map:spawn({wilds = function(object) return {object.worldX, objec
 print(#entities, #regions)
 ```
 
-## Collision, ray casts and outlines
+### map:setLayerVisible(name, visible)
 
-### map:buildCollision(world)
-
-Creates static bodies in the [`haylen.physics2d`](physics2d.md) world `world` for the collision of the map, and returns them in map order. It makes one body for each tile layer whose `collision` property is not `false`, even when the layer has no collision shapes yet, so the tiles that `map:setTile` places later collide on it. It makes one body for each object layer with collision objects. The visibility of a layer does not matter. The [guide](../2d/tiled.md#collision) explains how the collision of a map works.
-
-- **Tile layers** add the collision shapes of their tiles, placed and flipped with each tile. A tileset that draws its tiles at the size of the grid scales their shapes with them. A tile layer whose `collision` property is `false` adds nothing and gets no body.
-- **Merging**: On orthogonal maps, the solid closed shapes of touching tiles merge into chain loops around each solid region, solid from the outside, with loops around the holes inside it. A region whose outline has only three corners, such as a lone triangle, stays a polygon. Sensors, polylines and shapes whose `oneWay` property is `true` stay separate shapes of the body. Isometric, staggered, hexagonal and oblique maps keep one shape for each tile shape.
-- **Object layers** whose class is `collision` add every object. Other object layers add only the objects whose class is `collision`. Points and text objects add nothing, polylines become segments, and ellipses and capsules become polygons. Tile objects cover their image where it draws, placed by the object alignment of their tileset.
-- **Sensors and platforms**: Objects and tile shapes whose `sensor` property is `true` become sensors. Those whose `oneWay` property is `true` become [one-way platforms](physics2d.md#one-way-platforms) that only block bodies from above, on tile layers and object layers alike.
-- **Filters**: The layer properties `category` and `mask` set the collision filter of the shapes of a layer, as integers of at least 0. The category is 1 by default and the mask is every bit. Other values raise `The collision property "<name>" of the Tiled layer "<layer>" needs an integer of at least 0.`.
-
-The method `map:setTile` traces the regions around the cell it changes again, on every body that `buildCollision` made for that layer, in every world the map built collision in. It forgets the bodies whose world is gone. Chain loops have no inside. So point queries such as `world:queryPoint` find nothing inside a solid region of a tile layer, ray casts hit its outline only from outside, and shape casts hit its outline from both sides.
+Shows or hides a layer. Hiding a group also hides its children, and a hidden layer does not draw. The visibility of a layer makes no revision, since a renderer reads it every time it draws. An unknown name raises `The map has no layer named "<name>".`.
 
 ```lua
 local assets = require('haylen.assets')
-local physics2d = require('haylen.physics2d')
-local scene = require('haylen.scene')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
-local world = physics2d.newWorld({gravity = {0, 0}})
-local walls = map:buildCollision(world)
-print(#walls .. ' collision bodies.')
-
--- Digging a cell out of the ground layer traces the collision around it again.
-map:setTile('ground', 4, 7, 0)
-
-scene.push({
-    fixedUpdate = function(self, step)
-        world:step(step)
-    end,
-})
+local map = tiled.newMap(assets.load('maps/island.tmj'))
+map:setLayerVisible('shadow', false)
+print(map:layer('shadow').visible) -- false
 ```
+
+## Ray casts and outlines
 
 ### map:raycastTiles(layer, x1, y1, x2, y2, solid)
 
@@ -752,7 +616,7 @@ Orthogonal, isometric and oblique maps take tile casts. Other orientations raise
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local water = 1
 local hit = map:raycastTiles('ground', 100, 100, 900, 100, function(gid)
     return tiled.tileId(gid) ~= water
@@ -770,7 +634,7 @@ Casts a ray from `x1, y1` to `x2, y2` against the objects of the object layer na
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local hit = map:raycastObjects(nil, 0, 200, 2000, 200)
 if hit then
     print('The arrow hits ' .. hit.name .. ' of class ' .. hit.type .. ' at ' .. hit.x .. '.')
@@ -781,14 +645,14 @@ end
 
 Returns the closed world outlines of the objects of the object layer named `layer`, or of every object layer when `layer` is left out, in map order, as a list of lists of `Vec2`. Rectangles give their corners, tile objects the corners of their image where it draws, and polygons their points. Ellipses and capsules give outlines of many sides. Points, text and polylines give nothing. The outlines are ready to become obstacles of a navigation mesh of [`haylen.navigation2d`](navigation2d.md).
 
-A name that is not an object layer raises `The map has no object layer named "<name>".`. A tile object whose tile no tileset holds raises `A tile object uses the tile "<id>", which no tileset of the map holds.`, here and in `map:draw`, `map:buildCollision` and `map:raycastObjects`.
+A name that is not an object layer raises `The map has no object layer named "<name>".`. A tile object whose tile no tileset holds raises `A tile object uses the tile "<id>", which no tileset of the map holds.`, here, in `map:raycastObjects`, and in the drawing and the collision of the map.
 
 ```lua
 local assets = require('haylen.assets')
 local navigation2d = require('haylen.navigation2d')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local map = tiled.newMap(assets.load('maps/island.tmj'))
 local area = map.pixelBounds
 local right, bottom = area.x + area.width, area.y + area.height
 local mesh = navigation2d.newNavMesh({{area.x, area.y}, {right, area.y}, {right, bottom}, {area.x, bottom}})
@@ -799,9 +663,42 @@ local path = mesh:findPath(area.x + 64, area.y + 64, right - 64, bottom - 64, 12
 print(path and #path)
 ```
 
+## Revisions
+
+Every edit of a map makes a revision, and the property `map.revision` counts them. A change of a cell, a fill, a chunk or a terrain paints a rectangle of cells, a layer that joins, a layer whose objects change and automapping change a layer as a whole, and a layer that leaves the map is removed. The renderers and the collision of a map read the changes since the revision they saw last, so they update only what the edits touched. The map keeps the last 256 changes, and whatever falls further behind reads the whole map again.
+
+### map:changesSince(revision)
+
+Returns the changes after the revision `revision`, in the order of the edits, as a list of tables, or `nil` when the map no longer keeps all of them, or when `revision` is newer than the map. A revision equal to `map.revision` gives an empty list. Each table has these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `revision` | integer | The revision that the edit made. |
+| `kind` | string | `'cells'` for the cells of a rectangle of a tile layer, `'layer'` for a layer that joined the map or changed as a whole, and `'removed'` for a layer that left it. |
+| `layer` | integer | The id of the layer, as [`map:layers`](#maplayers) gives it. |
+| `x`, `y` | integer | The column and row of the first cell of the rectangle of a change of cells, 0 otherwise. |
+| `width`, `height` | integer | The size of the rectangle in cells of a change of cells, 0 otherwise. |
+
+```lua
+local assets = require('haylen.assets')
+local tiled = require('haylen.tiled')
+
+local map = tiled.newMap(assets.load('maps/island.tmj'))
+local seen = map.revision
+map:setTile('ground', 4, 7, 0)
+
+local changes = map:changesSince(seen)
+if changes then
+    for _, change in ipairs(changes) do
+        print(change.revision, change.kind, change.layer, change.x, change.y, change.width, change.height)
+    end
+end
+seen = map.revision
+```
+
 ## Building maps at run time
 
-A map made with `tiled.newMap`, or loaded from a file, changes through these methods. So a generator or a level editor builds a map in code and saves it as Tiled JSON, which the loader and the Tiled editor read back. Every method that changes cells drops the baked batches of its layer, which bake again on the next draw. It also keeps the collision that `map:buildCollision` built in step. The [guide](../2d/tiled.md#building-maps-in-code) explains when to build a map and when a `TileLayer` suits better.
+A map made with `tiled.newMap`, or loaded from a file, changes through these methods. So a generator or a level editor builds a map in code and saves it as Tiled JSON, which the loader and the Tiled editor read back. Every method that changes the map makes a [revision](#revisions), which its renderers and its collision follow. The [guide](../2d/tiled.md#building-maps-in-code) explains when to build a map and when a `TileLayer` suits better.
 
 ### map:addTileset(options)
 
@@ -840,7 +737,7 @@ These errors can happen:
 ```lua
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16, filter = 'nearest', wangSets = {
     {name = 'rock', type = 'corner', colors = {'rock'}, tiles = {{tile = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}},
 }})
@@ -867,7 +764,7 @@ A name that is empty or taken raises `A layer of a map needs a name of its own, 
 ```lua
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
 map:addLayer({name = 'spawns', kind = 'object'})
 map:addLayer({name = 'fog', opacity = 0.5, parallaxX = 1.2, parallaxY = 1.2, blend = 'screen'})
@@ -876,12 +773,12 @@ print(#map:layers()) -- 3
 
 ### map:removeLayer(name)
 
-Removes a layer of the top level, with what it baked and the collision built from it. An unknown name raises `The map has no layer named "<name>" at its top level.`.
+Removes a layer of the top level, which leaves the renderers and the collision of the map with it. An unknown name raises `The map has no layer named "<name>" at its top level.`.
 
 ```lua
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'scratch'})
 map:removeLayer('scratch')
 print(#map:layers()) -- 0
@@ -895,7 +792,7 @@ Sets the cells of a rectangle of a tile layer from a [`CellGrid`](spatial2d.md) 
 local spatial2d = require('haylen.spatial2d')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
 
@@ -914,7 +811,7 @@ Puts a chunk of the size of `grid` at the cell `column`, `row` of a tile layer o
 local spatial2d = require('haylen.spatial2d')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
 local chunk = spatial2d.newCellGrid(16, 16, 0)
@@ -930,7 +827,7 @@ Removes the chunk that starts at the cell `column`, `row` of a tile layer of an 
 local spatial2d = require('haylen.spatial2d')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
 map:setChunk('ground', 0, 0, spatial2d.newCellGrid(16, 16, 0), first)
@@ -947,7 +844,7 @@ An unknown set raises `No tileset of the map has the Wang set "<name>".`. A colo
 ```lua
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16})
 map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16, wangSets = {
     {name = 'rock', type = 'corner', colors = {'rock'}, tiles = {{tile = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}},
 }})
@@ -964,7 +861,7 @@ local json = require('json')
 local spatial2d = require('haylen.spatial2d')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
 map:fill('ground', spatial2d.newCellGrid(32, 1, 0), first, 0, 31)
@@ -977,7 +874,7 @@ Automapping applies the rules of Tiled to a map at run time, the way the editor 
 
 ### map:automap(rules, options)
 
-Applies the rules to the map and returns how many times they matched. The layers they changed bake again on their next draw, and trace their collision again. The table `options` is optional. Its only key, `seed`, makes the random outputs and probabilities the same every time. Without it, they differ from call to call. An unknown key raises `Unknown option "<key>".`.
+Applies the rules to the map and returns how many times they matched. The renderers and the collision of the map follow the layers they changed. The table `options` is optional. Its only key, `seed`, makes the random outputs and probabilities the same every time. Without it, they differ from call to call. An unknown key raises `Unknown option "<key>".`.
 
 These errors can happen, some when the rules load and some when they apply:
 
@@ -991,7 +888,7 @@ These errors can happen, some when the rules load and some when they apply:
 local assets = require('haylen.assets')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(tiled.newMap({width = 32, height = 24, tileWidth = 16, tileHeight = 16}))
+local map = tiled.newMap({width = 32, height = 24, tileWidth = 16, tileHeight = 16})
 map:addTileset({name = 'cave', image = 'tiles/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
 for column = 0, 31 do
@@ -1043,20 +940,16 @@ The functions and methods raise these errors:
 | Message | Cause |
 | --- | --- |
 | `Unknown option "<key>".` | An options table has a key that the call does not take. |
-| `The map has no layer named "<name>".` | The methods `map:layer`, `map:drawLayer` or `map:setLayerVisible` got an unknown layer. |
+| `The map has no layer named "<name>".` | The methods `map:layer` or `map:setLayerVisible` got an unknown layer. |
 | `The map has no tile layer named "<name>".` | The methods `map:tile`, `map:setTile` or `map:raycastTiles` got a name that is not a tile layer. |
 | `The map has no object layer named "<name>".` | The methods `map:objects`, `map:spawn`, `map:raycastObjects` or `map:objectOutlines` got a name that is not an object layer. |
 | `The map has no layer named "<name>" at its top level.` | The method `map:removeLayer` got a name that is not a top-level layer. |
-| `Repeated image layers need the visible area of the view.` | A repeating image layer was drawn without a camera. |
-| `A group that blends with what lies below draws in a canvas without ambient light.` | A layer whose blend mode mixes with the colors below it was drawn in a lit canvas. |
 | `The tile "<gid>" belongs to no tileset of the map.` | The method `map:setTile` or `map:fill` got a gid of no tileset. |
 | `The cell is outside the tile layer.` | The method `map:setTile` got a cell outside a finite layer. |
 | `The cell is outside every chunk of the infinite tile layer.` | The method `map:setTile` or `map:fill` got a cell outside the chunks of an infinite layer. |
 | `The factory for the Tiled class "<name>" is not a function.` | The table of `map:spawn` holds something other than a function. |
-| `The collision property "<name>" of the Tiled layer "<layer>" needs an integer of at least 0.` | The property `category` or `mask` of a layer is not an integer of at least 0. |
 | `Tile ray casts need an orthogonal, isometric or oblique map.` | The method `map:raycastTiles` ran on a staggered or hexagonal map. |
 | `A tile object uses the tile "<id>", which no tileset of the map holds.` | A tile object names a tile of no tileset. |
-| `A tile layer uses the tile "<id>", which no tileset of the map holds.` | The method `map:draw` or `map:drawLayer` met a cell whose gid no tileset holds. |
 | `A tileset needs a positive tile size and at least one tile.` | The method `map:addTileset` got an image too small to hold one tile, or a `tileCount` of 0. |
 | `A map needs a positive tile size, and a finite map a positive width and height in cells.` | The function `tiled.newMap` got a bad size. |
 | `A map holds at most 16777216 cells.` | The function `tiled.newMap` got a width and height of more than 16777216 cells. |

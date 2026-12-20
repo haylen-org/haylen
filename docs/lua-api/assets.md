@@ -37,7 +37,7 @@ The file extension picks the asset type, and the type decides what Lua receives.
 | `particles` | `.particles` | A particle effect for `particles2d.newEmitter()` and `particles2d.newSystem()` from [`haylen.particles2d`](particles2d.md). | The `filter` and `wrap` of its textures, which replace the ones that the file names. |
 | `imageShape` | None, so load an image with the type `'imageShape'` | An `ImageShape` from [`haylen.particles2d`](particles2d.md#imageshape), the visible pixels of the image for the `image` shape of emitters. | The option `source` is the `{x, y, width, height}` part of the image to read, the whole image by default. The option `alphaThreshold` is the alpha that a pixel needs to count, `0.5` by default. |
 | `navmesh` | `.navmesh` | `NavMesh3D` from [`haylen.navigation3d`](navigation3d.md#navmesh3d), a baked navigation mesh that [`mesh:encode`](navigation3d.md#meshencode) wrote, checked and assembled on a worker thread. | None. |
-| `tiled` | `.tmj` | Tiled map data for `tiled.newMapRenderer()` from [`haylen.tiled`](tiled.md). | The `filter` and `wrap` of its tileset and layer images, and the `project` file whose classes fill in default members. |
+| `tiled` | `.tmj` | A `MapAsset`, Tiled map data for `tiled.newMap()` from [`haylen.tiled`](tiled.md). | The `filter` and `wrap` of its tileset and layer images, and the `project` file whose classes fill in default members. |
 | `tiledWorld` | `.world` | A list of the maps of a Tiled world. | None. |
 | `tiledRules` | None, so load a rules file or a rule map with the type `'tiledRules'` | Automapping rules for `map:automap()` from [`haylen.tiled`](tiled.md#automapping). | The `filter` and `wrap` of the tileset images of its rule maps. |
 
@@ -664,7 +664,7 @@ scene.push({
 
 ### Tiled maps
 
-A `.tmj` file is a Tiled map in the JSON format. Its tilesets and images load with it. The asset is map data with a `path` property, and `tiled.newMapRenderer()` from [`haylen.tiled`](tiled.md) turns it into a map to draw and query.
+A `.tmj` file is a Tiled map in the JSON format. Its tilesets and images load with it. The asset is map data with a `path` property, and `tiled.newMap()` from [`haylen.tiled`](tiled.md) turns it into a map to query and edit, which `graphics2d.newTileMapRenderer()` from [`haylen.graphics2d`](graphics2d.md#tilemaprenderer2d) draws.
 
 ```lua
 local assets = require('haylen.assets')
@@ -672,7 +672,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local tiled = require('haylen.tiled')
 
-local map = tiled.newMapRenderer(assets.load('maps/island.tmj'))
+local renderer = graphics2d.newTileMapRenderer(tiled.newMap(assets.load('maps/island.tmj')))
 
 scene.push({
     enter = function(self)
@@ -680,7 +680,7 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginWorld(self.camera)
-        map:draw(self.camera)
+        renderer:draw(self.camera)
     end,
 })
 ```
@@ -695,7 +695,7 @@ local tiled = require('haylen.tiled')
 
 local maps = {}
 for _, entry in ipairs(assets.load('maps/world/overworld.world')) do
-    maps[#maps + 1] = {map = tiled.newMapRenderer(assets.load(entry.path)), x = entry.x, y = entry.y}
+    maps[#maps + 1] = {map = tiled.newMap(assets.load(entry.path)), x = entry.x, y = entry.y}
 end
 ```
 

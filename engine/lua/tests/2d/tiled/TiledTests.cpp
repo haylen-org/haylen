@@ -8,7 +8,6 @@
 #include <zstd.h>
 
 #include "haylen/2d/tiled/Map.hpp"
-#include "haylen/2d/tiled/MapRenderer.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -29,7 +28,7 @@ TEST(TiledLuaTest, HandsDeeplyNestedGroupsToLua) {
     files["content/maps/island.tmj"] = document.dump();
 
     test::LuaFixture fixture(files);
-    EXPECT_EQ(fixture.lua("local layers = require('haylen.tiled').newMapRenderer(require('haylen.assets').load('maps/island.tmj')):layers() local layer = layers[#layers] for level = 1, 60 do layer = layer.layers[1] end return layer.name"), "deepest");
+    EXPECT_EQ(fixture.lua("local layers = require('haylen.tiled').newMap(require('haylen.assets').load('maps/island.tmj')):layers() local layer = layers[#layers] for level = 1, 60 do layer = layer.layers[1] end return layer.name"), "deepest");
 }
 
 TEST(TiledLuaTest, UsesMapsFromLua) {
@@ -38,22 +37,13 @@ TEST(TiledLuaTest, UsesMapsFromLua) {
     fixture.runLua(R"(
         tiled = require('haylen.tiled')
         assets = require('haylen.assets')
-        graphics2d = require('haylen.graphics2d')
-        physics2d = require('haylen.physics2d')
         data = assets.load('maps/island.tmj')
-        map = tiled.newMapRenderer(data)
-        camera = graphics2d.newCamera()
-        require('haylen.scene').push({render = function()
-            graphics2d.beginWorld(camera)
-            map:draw(camera, {layer = 1})
-            map:drawLayer('inner', nil, {layer = 2})
-        end})
+        map = tiled.newMap(data)
     )");
     // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 
-    EXPECT_EQ(fixture.lua("return data.path .. ' ' .. map.path .. ' ' .. tostring(data == assets.load('maps/island.tmj'))"), "maps/island.tmj maps/island.tmj true");
+    // The map is a copy of the asset, so its edits never reach the asset or the other maps made from it.
+    EXPECT_EQ(fixture.lua("return data.path .. ' ' .. map.path .. ' ' .. tostring(data == assets.load('maps/island.tmj')) .. ' ' .. tostring(map == tiled.newMap(data)) .. ' ' .. map.revision"), "maps/island.tmj maps/island.tmj true false 0");
     EXPECT_EQ(fixture.lua("return map.width .. 'x' .. map.height .. ' ' .. map.tileWidth .. ' ' .. map.tileHeight .. ' ' .. map.pixelBounds.width .. ' ' .. map.pixelBounds.height .. ' ' .. map.skewX"), "4x3 16.0 16.0 64.0 48.0 0.0");
     EXPECT_EQ(fixture.lua("return map.orientation .. ' ' .. map.type .. ' ' .. map.backgroundColor:toHex()"), "orthogonal level #FF102030");
     EXPECT_EQ(fixture.lua("local p = map.properties return p.title .. p.level .. p.gravity .. tostring(p.safe) .. p.sky:toHex() .. tostring(p.unset) .. p.music .. p.boss .. p.spawn.kind"), "Island39.5true#FF0000FFnilaudio/theme.ogg7goblin");
@@ -77,65 +67,41 @@ TEST(TiledLuaTest, UsesMapsFromLua) {
     )"), "spawn@10.0,20.0 1 3 1");
     // clang-format on
     // A factory that removes the layer of the objects still to come leaves them whole.
-    EXPECT_EQ(fixture.lua("local copy = tiled.newMapRenderer(assets.load('maps/island.tmj')) local names = {} copy:spawn({player = function() copy:removeLayer('things') end, collision = function(object) names[#names + 1] = object.name end}) return table.concat(names, ' ')"), "zone pond wall fence");
+    EXPECT_EQ(fixture.lua("local copy = tiled.newMap(assets.load('maps/island.tmj')) local names = {} copy:spawn({player = function() copy:removeLayer('things') end, collision = function(object) names[#names + 1] = object.name end}) return table.concat(names, ' ')"), "zone pond wall fence");
     EXPECT_NE(fixture.lua("map:spawn({rock = 5})").find("The factory for the Tiled class \"rock\" is not a function."), std::string::npos);
     EXPECT_NE(fixture.lua("map:spawn({}, 'ground')").find("The map has no object layer named \"ground\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("local x, y = map:cellToWorld(2, 1) local c, r = map:worldToCell(40, 20) local ox, oy = map:objectToWorld(3, 4) return x .. ',' .. y .. ' ' .. c .. ',' .. r .. ' ' .. ox .. ',' .. oy"), "32.0,16.0 2,1 3.0,4.0");
 
-    fixture.runLua("map:setTile('ground', 0, 0, 3) map:setLayerVisible('decor', false) map:update(0.1)");
-    EXPECT_EQ(fixture.lua("return map:tile('ground', 0, 0) .. ' ' .. tostring(map:layer('decor').visible)"), "3 false");
-    EXPECT_EQ(fixture.lua("local world = physics2d.newWorld({gravity = {0, 0}}) local bodies = map:buildCollision(world) return #bodies .. ' ' .. bodies[1].type .. ' ' .. tostring(bodies[1].world == world)"), "5 static true");
+    fixture.runLua("map:setTile('ground', 0, 0, 3) map:setLayerVisible('decor', false)");
+    EXPECT_EQ(fixture.lua("return map:tile('ground', 0, 0) .. ' ' .. tostring(map:layer('decor').visible) .. ' ' .. tiled.newMap(data):tile('ground', 0, 0)"), "3 false 1");
+
+    // Each edit makes a revision with the change it made, which whatever follows the map reads since the revision it saw last.
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local before = map.revision
+        map:setTile('ground', 2, 1, 1)
+        map:addLayer({name = 'marks'})
+        map:removeLayer('marks')
+        local changes = map:changesSince(before)
+        local first, second, third = changes[1], changes[2], changes[3]
+        return map.revision - before .. ' ' .. first.kind .. ' ' .. first.layer .. ' ' .. first.x .. ',' .. first.y .. ' ' .. first.width .. 'x' .. first.height .. ' ' .. second.kind .. ' ' .. third.kind .. ' ' .. third.revision .. ' ' .. #map:changesSince(map.revision) .. ' ' .. tostring(map:changesSince(map.revision + 1))
+    )"), "3 cells 1 2,1 1x1 layer removed 4 0 nil");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("for edit = 1, 300 do map:setTile('ground', 0, 0, 3) end return tostring(map:changesSince(0)) .. ' ' .. #map:changesSince(map.revision - 1)"), "nil 1");
     EXPECT_EQ(fixture.lua("local w = assets.load('maps/world/level.world') return #w .. ' ' .. w[1].path .. ' ' .. w[3].x .. ' ' .. w[3].width"), "3 maps/island.tmj 64.0 64.0");
 
     EXPECT_NE(fixture.lua("map:layer('missing')").find("The map has no layer named \"missing\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("map:draw(camera, {layer = 1, z = 2})").find("Unknown option \"z\""), std::string::npos);
     EXPECT_NE(fixture.lua("map:objects('ground')").find("The map has no object layer named \"ground\"."), std::string::npos);
     EXPECT_NE(fixture.lua("map:setTile('things', 0, 0, 1)").find("The map has no tile layer named \"things\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("tiled.newMapRenderer('map')").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("tiled.newMap('map')").find("error: "), std::string::npos);
 
-    // The Lua types carry the names of the C++ classes they wrap.
-    EXPECT_NE(fixture.lua("local draw = map.draw draw(assets.load('maps/island.tmj'))").find("haylen.MapRenderer expected, got haylen.Map"), std::string::npos);
-}
-
-TEST(TiledLuaTest, CullsWithTheActiveCanvasAndPlacesWorldMaps) {
-    test::LuaFixture fixture(test::TiledMaps::packageFiles());
-    // clang-format off
-    fixture.runLua(R"(
-        tiled = require('haylen.tiled')
-        graphics = require('haylen.graphics')
-        graphics2d = require('haylen.graphics2d')
-        map = tiled.newMapRenderer(require('haylen.assets').load('maps/island.tmj'))
-        camera = graphics2d.newCamera()
-        target = graphics.newRenderTarget(64, 64)
-        require('haylen.scene').push({render = function()
-            if canvas == 'target' then
-                graphics2d.beginTarget(target, camera)
-            else
-                graphics2d.beginWorld(camera)
-            end
-            map:drawLayer('ground', camera, {x = offsetX, ysort = ysort})
-        end})
-    )");
-    const auto groundSprites = [&](const std::string& setup) {
-        fixture.runLua(setup);
-        fixture.frames(1);
-        EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
-        return fixture.lua("return graphics2d.stats().sprites");
-    };
-    // clang-format on
-
-    // The render target shows 64 units around the camera, so the ground far to its left is culled, while the wide world canvas still sees it.
-    EXPECT_EQ(groundSprites("canvas = 'target' offsetX = 0 camera.position = {600, 24}"), "0");
-    EXPECT_EQ(groundSprites("canvas = 'world'"), "11");
-    EXPECT_EQ(groundSprites("canvas = 'target' offsetX = 600 camera.position = {632, 24}"), "11");
-    EXPECT_EQ(groundSprites("canvas = 'world' offsetX = 3000"), "0");
-    EXPECT_EQ(groundSprites("canvas = 'world' offsetX = 0 ysort = true"), "11");
-    EXPECT_NE(fixture.lua("map:drawLayer('ground', camera, {ysort = 1})").find("The option \"ysort\""), std::string::npos);
+    // A loaded map is an asset, which only the maps made from it edit.
+    EXPECT_NE(fixture.lua("local layers = map.layers layers(data)").find("haylen.Map expected, got haylen.MapAsset"), std::string::npos);
 }
 
 TEST(TiledLuaTest, ExposesMapTilesetLayerAndPropertyDetails) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
-    fixture.runLua("tiled = require('haylen.tiled') assets = require('haylen.assets') map = tiled.newMapRenderer(assets.load('maps/island.tmj')) endless = tiled.newMapRenderer(assets.load('maps/infinite.tmj'))");
+    fixture.runLua("tiled = require('haylen.tiled') assets = require('haylen.assets') map = tiled.newMap(assets.load('maps/island.tmj')) endless = tiled.newMap(assets.load('maps/infinite.tmj'))");
 
     EXPECT_EQ(fixture.lua("return tostring(map.infinite) .. ' ' .. map.renderOrder .. ' ' .. map.hexSideLength .. ' ' .. tostring(map.staggerX) .. ' ' .. tostring(map.staggerEven) .. ' ' .. map.parallaxOrigin.x .. ' ' .. tostring(endless.infinite)"), "false rightDown 0 false false 0.0 true");
     EXPECT_EQ(fixture.lua("local types = map.propertyTypes return types.spawn .. ' ' .. tostring(types.title)"), "Spawn nil");
@@ -152,16 +118,16 @@ TEST(TiledLuaTest, ExposesMapTilesetLayerAndPropertyDetails) {
     EXPECT_NE(fixture.lua("endless:removeChunk('ground', -2 + 2^32, 0)").find("integer out of range"), std::string::npos);
     EXPECT_EQ(fixture.lua("return #endless:layer('ground').chunks"), "2");
     // An infinite layer without chunks holds no cells, though its file gave it a size.
-    EXPECT_EQ(fixture.lua("endless:removeChunk('ground', -2, 0) endless:removeChunk('ground', 0, 0) endless:draw() return endless:tile('ground', 1, 1) .. ' ' .. #endless:layer('ground').chunks .. ' ' .. tostring(endless:layer('ground').infinite) .. ' ' .. tostring(map:layer('ground').infinite)"), "0 0 true false");
+    EXPECT_EQ(fixture.lua("endless:removeChunk('ground', -2, 0) endless:removeChunk('ground', 0, 0) return endless:tile('ground', 1, 1) .. ' ' .. #endless:layer('ground').chunks .. ' ' .. tostring(endless:layer('ground').infinite) .. ' ' .. tostring(map:layer('ground').infinite)"), "0 0 true false");
     EXPECT_NE(fixture.lua("endless:setTile('ground', 1, 1, 2)").find("outside every chunk"), std::string::npos);
 
     EXPECT_EQ(fixture.lua("local t = map:tilesets()[1] return t.grid.orientation .. ' ' .. t.grid.width .. 'x' .. t.grid.height .. ' ' .. tostring(t.transformations.flipHorizontal) .. ' ' .. tostring(t.transformations.flipVertical) .. ' ' .. tostring(t.transformations.rotate) .. ' ' .. tostring(t.transformations.preferUntransformed)"), "isometric 32.0x16.0 true false true true");
     EXPECT_EQ(fixture.lua("local layer = map:layer('things') local sign for _, object in ipairs(layer.objects) do if object.name == 'sign' then sign = object end end return layer.color:toHex() .. ' ' .. tostring(sign.text.underline) .. ' ' .. tostring(sign.text.strikeout) .. ' ' .. tostring(sign.text.kerning) .. ' ' .. tostring(map:layer('ground').color)"), "#FFA0C040 true true false nil");
     EXPECT_EQ(fixture.lua("return tostring(map:tileInfo(1 | tiled.rotateHexagonal).rotateHexagonal) .. ' ' .. tostring(map:tileInfo(1).rotateHexagonal)"), "true false");
-    EXPECT_EQ(fixture.lua("local filled = tiled.newMapRenderer(assets.load('maps/island.tmj', nil, {project = 'maps/game.tiled-project'})) return filled.properties.difficulty .. ' ' .. filled.properties.spawn.reward.coins .. ' ' .. tostring(map.properties.difficulty)"), "1 5 nil");
+    EXPECT_EQ(fixture.lua("local filled = tiled.newMap(assets.load('maps/island.tmj', nil, {project = 'maps/game.tiled-project'})) return filled.properties.difficulty .. ' ' .. filled.properties.spawn.reward.coins .. ' ' .. tostring(map.properties.difficulty)"), "1 5 nil");
     EXPECT_NE(fixture.lua("assets.load('maps/island.tmj', nil, {project = 3})").find("The \"project\" of a Tiled map is the path of its \".tiled-project\" file."), std::string::npos);
     // Automapping rules load as an asset of their own and write the map, whose new layer draws with the terrain of the island.
-    fixture.runLua("rules = assets.load('maps/rules.txt', 'tiledRules') shaded = tiled.newMapRenderer(assets.load('maps/island.tmj'))");
+    fixture.runLua("rules = assets.load('maps/rules.txt', 'tiledRules') shaded = tiled.newMap(assets.load('maps/island.tmj'))");
     EXPECT_EQ(fixture.lua("local grounds = 0 for row = 0, shaded.height - 1 do for column = 0, shaded.width - 1 do if shaded:tile('ground', column, row) ~= 0 then grounds = grounds + 1 end end end return tostring(shaded:automap(rules, {seed = 3}) == grounds) .. ' ' .. shaded:tile('shade', 0, 0) .. ' ' .. rules.ruleMaps[1].path .. ' ' .. rules.ruleMaps[1].filter .. '|'"), "true 3 maps/automap.tmj |");
     EXPECT_NE(fixture.lua("shaded:automap(rules, {seeds = 1})").find("Unknown option \"seeds\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("return string.format('%X %X %X %X %X', tiled.flipHorizontal, tiled.flipVertical, tiled.flipDiagonal, tiled.rotateHexagonal, tiled.flagMask)"), "80000000 40000000 20000000 10000000 F0000000");
@@ -177,7 +143,8 @@ TEST(TiledLuaTest, BuildsMapsAtRunTime) {
         graphics2d = require('haylen.graphics2d')
         camera = graphics2d.newCamera()
         camera.anchor = 'topLeft'
-        map = tiled.newMapRenderer(tiled.newMap({width = 8, height = 4, tileWidth = 16, tileHeight = 16, backgroundColor = '#FF203040'}))
+        map = tiled.newMap({width = 8, height = 4, tileWidth = 16, tileHeight = 16, backgroundColor = '#FF203040'})
+        drawing = graphics2d.newTileMapRenderer(map)
         first = map:addTileset({name = 'terrain', image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, wangSets = {
             {name = 'grass', type = 'corner', colors = {'grass'}, tiles = {
                 {tile = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}},
@@ -194,7 +161,7 @@ TEST(TiledLuaTest, BuildsMapsAtRunTime) {
         map:fill('ground', grid, first, 5, 2)
         require('haylen.scene').push({render = function()
             graphics2d.beginWorld(camera)
-            map:draw(camera)
+            drawing:draw(camera)
         end})
     )");
     // clang-format on
@@ -224,7 +191,7 @@ TEST(TiledLuaTest, BuildsMapsAtRunTime) {
     // An infinite map takes and drops chunks of cells.
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
-        local open = tiled.newMapRenderer(tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16}))
+        local open = tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16})
         local gid = open:addTileset({name = 'terrain', texture = require('haylen.assets').texture('maps/images/terrain.png'), tileWidth = 16, tileHeight = 16})
         open:addLayer({name = 'ground'})
         open:setChunk('ground', -16, 0, grid, gid)
@@ -233,7 +200,7 @@ TEST(TiledLuaTest, BuildsMapsAtRunTime) {
         return before .. ' ' .. open:tile('ground', -15, 1) .. ' ' .. open:toJson().tilesets[1].image
     )"), "4 0 maps/images/terrain.png");
     EXPECT_NE(fixture.lua(R"(
-        local open = tiled.newMapRenderer(tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16}))
+        local open = tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16})
         open:addLayer({name = 'ground'})
         open:setChunk('ground', 2147483640, 0, grid)
     )").find("The chunk at 2147483640, 0 reaches farther than 16777216 cells from the origin."), std::string::npos);
